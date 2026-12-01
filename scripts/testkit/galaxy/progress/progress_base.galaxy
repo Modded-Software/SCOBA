@@ -1,0 +1,186 @@
+// Progression harness (REQ-PROGRESSION), the part every group shares: the
+// reset, the units a scenario places, the rows of a kill, the watch on one
+// victim's death, and a second played seat.
+// The groups are the other files of this folder. progress.galaxy runs them.
+// Engine state: unit properties, player minerals and gas, unit owner, life.
+// Script state where the engine gives nothing back: the texts sent to a
+// dialog item or a text tag.
+
+const string c_PG_DAMAGE = "AutoTurret";    // damage effect, as herodrop's kill
+const fixed c_PG_NEAR = 10.0;               // beyond Tosh's range, inside c_XP_FULL_R
+const fixed c_PG_MID = 50.0;
+const fixed c_PG_FAR = 100.0;
+const fixed c_PG_XP_LIFE = 400.0;           // the XP victims: 50 XP near, 4 or 5 far
+const int c_PG_STRAY_ROWS = 6;              // stray deaths logged per scenario
+
+// The map's test globals hold the last death on the whole map, and a lane
+// fight goes on far away. So the watched victim's row is taken at its own
+// death event (gt_PgDeath), and every other death is logged as a stray.
+trigger gt_PgDeath;
+unit gv_pgWatch;
+string gv_pgWatchSection = "";
+int gv_pgStrays;
+
+void gf_PgWatch (string lp_s, unit lp_victim) {
+    gv_pgWatchSection = lp_s;
+    gv_pgWatch = lp_victim;
+    gv_pgStrays = 0;
+    if (lp_s != "") {
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "killSeen", false);
+        BankValueSetFromInt(gv_dbgBank, lp_s, "strays", 0);
+    }
+}
+
+int gf_Pg1000 (fixed lp_v) {
+    return FixedToInt(lp_v * 1000.0);
+}
+
+// A point lp_dist from the anchor, toward the map centre: inside the map.
+point gf_PgAt (fixed lp_dist) {
+    return PointWithOffsetPolar(gv_dbgAnchor, lp_dist, AngleBetweenPoints(gv_dbgAnchor, Point(128.0, 128.0)));
+}
+
+// A stunned unit: it gives no order of its own and takes script damage.
+unit gf_PgUnit (string lp_type, int lp_owner, point lp_at) {
+    UnitCreate(1, lp_type, c_unitCreateIgnorePlacement, lp_owner, lp_at, 0.0);
+    UnitSetState(UnitLastCreated(), c_unitStateStunned, true);
+    return UnitLastCreated();
+}
+
+// An enemy victim with lp_life left: one script hit kills it, with XP
+// below one level. More life than the type has: its max goes up first.
+unit gf_PgVictim (string lp_type, fixed lp_dist, fixed lp_life) {
+    unit lv_u = gf_PgUnit(lp_type, 4, gf_PgAt(lp_dist));
+
+    if (lp_life > UnitGetPropertyFixed(lv_u, c_unitPropLifeMax, c_unitPropCurrent)) {
+        UnitSetPropertyFixed(lv_u, c_unitPropLifeMax, lp_life);
+    }
+    UnitSetPropertyFixed(lv_u, c_unitPropLife, lp_life);
+    return lv_u;
+}
+
+void gf_PgStatsClear () {
+    int lv_s;
+
+    for (lv_s = 0; lv_s < c_STAT_COUNT; lv_s += 1) {
+        gv_sTATLEVEL[1][lv_s] = 0;
+    }
+    for (lv_s = 0; lv_s < c_STAT_RANDOM; lv_s += 1) {
+        gf_StatApply(1, lv_s);
+    }
+    gv_availableStatPoints[1] = 0;
+    gv_statLastPick[1] = -1;
+}
+
+// lp_points clicks of player 1 on one stat row.
+void gf_PgSpend (int lp_stat, int lp_points) {
+    int lv_i;
+
+    gv_availableStatPoints[1] = lp_points;
+    for (lv_i = 0; lv_i < lp_points; lv_i += 1) {
+        gf_UnitSelectionSpend(1, lp_stat);
+    }
+}
+
+// Every scenario: Tosh at the anchor, Attack single (no shot of his own),
+// no enemy near, no stat point, no XP, wallet 100/100, no target, waves
+// stopped, the Medic away (its heal is XP and life).
+void gf_PgReset (string lp_s) {
+    TimerPause(gv_sPAWNTIMER, true);
+    gf_DbgReset(lp_s, false, true);
+    if (UnitIsValid(gv_sCOBAMedic[1])) {
+        UnitIssueOrder(gv_sCOBAMedic[1], Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+        UnitSetState(gv_sCOBAMedic[1], c_unitStateStunned, true);
+        UnitSetPosition(gv_sCOBAMedic[1], Point(20.0, 20.0), false);
+    }
+    gf_PgStatsClear();
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifePercent, 100.0);
+    gv_xP[1] = 0;
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 100);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 100);
+    Wait(0.25, c_timeGame);
+}
+
+// Seat 2 played by the harness (one client), with its hero and wallet.
+unit gf_PgSeat2 (bool lp_on) {
+    unit lv_two = gv_tPSUNIT[2];
+
+    if (lp_on) {
+        gf_RosterPlay(2, true);
+        lv_two = gf_RosterHeroCreate(2);
+        gf_HeroBindPlayer(2, lv_two);
+        PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 100);
+        PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 100);
+        gv_xP[2] = 0;
+        gv_xpLastAward[2] = 0;
+        Wait(0.5, c_timeGame);
+        return lv_two;
+    }
+    gf_RosterPlay(2, false);
+    if (UnitIsValid(lv_two)) {
+        UnitRemove(lv_two);
+    }
+    gv_tPSUNIT[2] = null;
+    gv_rosterHero[2] = null;
+    return null;
+}
+
+// --- the rows of a kill -------------------------------------------------
+
+void gf_PgXpRow (string lp_s, string lp_t, int lp_player) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Xp", gv_xP[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Level", gv_lEVEL[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Award", gv_xpLastAward[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Damage100", gv_xpLastDamage100[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Dist100", gv_xpLastDist100[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Factor1000", gv_xpLastFactor1000[lp_player]);
+}
+
+void gf_PgKillRow (string lp_s, string lp_t, unit lp_victim) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Dead", !UnitIsAlive(lp_victim));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Deaths", gv_bountyDeaths);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "KillerValid", gv_bountyLastKillerValid);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "KillerOwner", gv_bountyLastKillerOwner);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "KillerHero", gv_bountyLastKillerHero);
+}
+
+// The watched victim: the "kill" rows, at its death. This trigger is made
+// after the map's death triggers, so their globals are this death's. Any
+// other death: a "strayN" row with who died, who killed it, how far from
+// the hero, and player 1's XP globals then.
+bool gt_PgDeath_Func (bool testConds, bool runActions) {
+    unit lv_u = EventUnit();
+    unit lv_k = EventUnitDamageSourceUnit();
+    string lv_s = gv_pgWatchSection;
+    string lv_t;
+
+    if (!runActions || lv_s == "") {
+        return true;
+    }
+    if (lv_u == gv_pgWatch) {
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "killSeen", true);
+        gf_PgXpRow(lv_s, "kill", 1);
+        gf_PgXpRow(lv_s, "killp2", 2);
+        gf_PgKillRow(lv_s, "kill", lv_u);
+        return true;
+    }
+    gv_pgStrays += 1;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "strays", gv_pgStrays);
+    if (gv_pgStrays > c_PG_STRAY_ROWS) {
+        return true;
+    }
+    lv_t = "stray" + IntToString(gv_pgStrays);
+    BankValueSetFromString(gv_dbgBank, lv_s, lv_t + "Type", UnitGetType(lv_u));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lv_t + "Owner", UnitGetOwner(lv_u));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lv_t + "KillerValid", UnitIsValid(lv_k));
+    BankValueSetFromString(gv_dbgBank, lv_s, lv_t + "KillerType", UnitGetType(lv_k));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lv_t + "KillerOwner", UnitGetOwner(lv_k));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lv_t + "Dist100", FixedToInt(DistanceBetweenPoints(UnitGetPosition(gv_tPSUNIT[1]), UnitGetPosition(lv_u)) * 100.0));
+    gf_PgXpRow(lv_s, lv_t, 1);
+    return true;
+}
+
+void gf_PgDeathInit () {
+    gt_PgDeath = TriggerCreate("gt_PgDeath_Func");
+    TriggerAddEventUnitDied(gt_PgDeath, null);
+}

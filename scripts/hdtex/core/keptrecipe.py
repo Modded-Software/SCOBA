@@ -14,7 +14,7 @@ from . import dds, encode, results, variants
 from .interfaces import Texture
 from .progress import RequestError
 from .roles import ROLES  # loading it registers the roles
-from .store import GameStore, RecipeKept, SizeKept
+from .store import ACCEPTED, GameStore, RecipeKept, SizeKept
 
 LOG = logging.getLogger(__name__)
 
@@ -149,3 +149,44 @@ def with_size(game: GameStore, texture: Texture, kept: dict, size: int, original
             raise
         LOG.info("%s: another request added it meanwhile; that one is the result", given)
         return now
+
+
+def beside(
+    game: GameStore,
+    texture: Texture,
+    kept: dict,
+    revision_recipe: str,
+    size: int,
+    original: bytes,
+    reference: dict | None,
+) -> dict:
+    """A new variant beside a kept recipe, holding `size`, with its own entry (R-HD-86).
+
+    The kept entry is not touched: each size is its own variant. The file is
+    encoded from the kept planes, or cut from a larger kept file when the
+    recipe holds no planes. The new variant carries no acceptance mark: a
+    person marks each variant accepted (R-HD-90).
+    """
+    given = variants.variant_id(revision_recipe, size)
+    if reason := size_refusal(kept, size):
+        raise RequestError(f"{given}: {reason}")
+    role = ROLES.get(texture.role or "")
+    if kept["planes"]:
+        upscaled = {name: game.get_plane(key) for name, key in kept["planes"].items()}
+        encoded = encode.encode(original, role, upscaled, reference, tiles=texture.tiles)
+        data = encoded.file(size)
+        numbers, enc_size, mips, codec = encoded.numbers, list(encoded.size), encoded.mips, encoded.format
+    else:
+        data = _cut(game, texture, kept["recipe"], kept, size)
+        numbers, enc_size, mips, codec = kept["numbers"], kept["size"], kept["mips"], kept["codec"]
+    entry = {
+        **kept,
+        "recipe": revision_recipe,
+        "numbers": numbers,
+        "size": enc_size,
+        "mips": mips,
+        "codec": codec,
+    }
+    entry.pop(ACCEPTED, None)
+    LOG.info("%s: a new variant beside the kept %s", given, kept["recipe"])
+    return game.write_recipe(texture.origin, revision_recipe, entry, {size: data})

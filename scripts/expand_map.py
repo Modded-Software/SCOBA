@@ -15,6 +15,8 @@ import workpaths
 from attack_cooldown_link import apply as apply_attack_cooldown_link
 from bootstrap_galaxy import write_bootstrap
 from character_anim_assets import generate as generate_character_anim
+from cinematic_expansion import clear as cine_clear
+from cinematic_expansion import grass as cine_grass
 from doodad_occlusion import disable_doodad_occlusion, disable_unit_silhouettes
 from expand_helpers import (
     clone_cells,
@@ -29,8 +31,8 @@ from flora.lift import lift_doodads, sink_trees
 from footfall.fx import generate as generate_footfall_fx
 from hdtex.sc2.game import package_map as package_hd_textures
 from hdtex.sc2.model_backfaces import generate as generate_back_faces
-from hitvolumes.intro_trees import apply_intro_tree_clearing
 from mapgen import loading_screen
+from mapgen.cine_dot import apply as apply_cine_dot
 from mapgen.footprints.build import apply_scaled_footprints
 from mapgen.melee_map import apply as apply_melee_map
 from mapgen.player_slots import apply as apply_player_slots
@@ -225,7 +227,7 @@ def expand_fluff(src: Path, dst: Path) -> None:
 
 def expand_water(src: Path, dst: Path) -> None:
     data = read(src)
-    magic, version, amount = struct.unpack_from("<4sII", data, 0)
+    magic, _version, amount = struct.unpack_from("<4sII", data, 0)
     assert magic == b"WATR"
     assert len(data) == 32 + amount * 56
     out = bytearray(data[:32])
@@ -301,13 +303,13 @@ def expand_terrain_xml(src: Path, dst: Path) -> None:
         r"<blockTextureSetList num=\"\d+\">.*?</blockTextureSetList>",
         lambda _: block_texture_sets(),
         text,
-        flags=re.S,
+        flags=re.DOTALL,
     )
     text = re.sub(
         r"<cliffCellList num=\"\d+\" numOccupied=\"\d+\">.*?</cliffCellList>",
         lambda _: cliff_cells(src),
         text,
-        flags=re.S,
+        flags=re.DOTALL,
     )
     dst.write_text(text, encoding="utf-8")
 
@@ -347,7 +349,6 @@ def expand_minimap(src: Path, dst: Path) -> None:
     assert image_type == 2
     width, height = struct.unpack_from("<HH", data, 12)
     depth = data[16]
-    desc = data[17]
     assert width == OLD_CELLS and height == OLD_CELLS and depth == 24
     offset = 18 + id_len + cmap
     pixel_size = 3
@@ -404,6 +405,8 @@ def main() -> int:
     strip_triggers(dst)
     write_bootstrap(dst)
     expand_minimap(src / "Minimap.tga", dst / "Minimap.tga")
+    # R-CINE-12: the disc texture of the cinematic crosshair's dots.
+    apply_cine_dot(dst)
     if os.environ.get("SC2_NO_WATER_SPLASHES") != "1":
         apply_water_splashes(dst)
     apply_attack_cooldown_link(dst)
@@ -428,8 +431,14 @@ def main() -> int:
     # R-INTRO-17: before footprints and flora. Flora plans from the trees
     # and its validator re-plans from the built map, so both see the same
     # trees. The seeded scatter re-rolls (operator 2026-11-21: accepted).
-    apply_intro_tree_clearing(dst)
+    # The cinematic set (tree clearing + jungle grass) is optional, default
+    # on, and runs on its own too: make cinematic-expansion. The clearing
+    # goes before footprints, the grass after them (the scene reads them).
+    if os.environ.get("SC2_NO_CINEMATIC_EXPANSION") != "1":
+        cine_clear(dst)
     apply_scaled_footprints(dst)
+    if os.environ.get("SC2_NO_CINEMATIC_EXPANSION") != "1":
+        cine_grass(dst)
     if os.environ.get("SC2_NO_FLORA") != "1":
         apply_flora(dst)
     # Occlusion is disabled after every step that places doodads: a doodad model added later would fade when it hides a unit.

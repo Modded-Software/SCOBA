@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <!-- Cinematic letterbox (REQ-CINEMATIC R-CINE-5, R-CINE-10): two black
-     bars, 60 high (16:10 to 16:9), above the game UI. Script hooks them up
-     by name, shows them, and sends the events "In" and "Out": each bar
-     slides 60 from off screen in, or back out, in 0.4 s. No mouse. -->
+     bars, 120 high (16:10 to 16:8, operator 2026-11-29), above the game
+     UI. Script hooks them up by name, shows them, and sends the events
+     "In" and "Out": each bar slides 120 from off screen in, or back out,
+     in 0.4 s. No mouse. RenderPriority 550: above the console and the
+     dialogs (512..515), below the deploy prompt frame (600) below. -->
 <Desc>
-    <Constant name="ScobaCineBarH" val="60"/>
-    <Constant name="ScobaCineBarHNegative" val="-60"/>
+    <Constant name="ScobaCineBarH" val="120"/>
+    <Constant name="ScobaCineBarHNegative" val="-120"/>
 
     <Frame type="Frame" name="GameUI" file="GameUI">
         <Frame type="Image" name="ScobaCineTop">
+            <RenderPriority val="550"/>
             <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
             <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
             <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
@@ -34,6 +37,7 @@
         </Frame>
 
         <Frame type="Image" name="ScobaCineBottom">
+            <RenderPriority val="550"/>
             <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
             <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
             <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
@@ -56,6 +60,20 @@
                     <Key type="Curve" time="0.4" value="#ScobaCineBarH" in="Auto"/>
                 </Controller>
             </Animation>
+        </Frame>
+
+        <!-- Deploy prompt. A sibling of the bars in GameUI: a script dialog
+             lives in another container, so no priority lifts it over the
+             bars (operator 2026-11-30). Script hooks it up by name. -->
+        <Frame type="Label" name="ScobaCinePrompt">
+            <RenderPriority val="600"/>
+            <Anchor side="Bottom" relative="$parent" pos="Max" offset="-24"/>
+            <Anchor side="Left" relative="$parent" pos="Mid" offset="-450"/>
+            <Width val="900"/>
+            <Height val="48"/>
+            <Style val="SCOBAIntroPrompt"/>
+            <AcceptsMouse val="false"/>
+            <Visible val="false"/>
         </Frame>
     </Frame>
 </Desc>

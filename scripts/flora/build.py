@@ -184,7 +184,7 @@ def apply_flora(map_dir: Path) -> bool:
     append_catalog(data / "FootprintData.xml", none_footprint_xml())
     append_catalog(data / "ActorData.xml", plant_actors_xml() + border.actor_xml(config.NONE_FOOTPRINT))
     loaded = terrain_mod.load(map_dir)
-    (map_dir / crush.DATA_FILE).write_text(crush.galaxy(crush_rows(p, loaded, objects.read_text(encoding="utf-8")), crush.water_spans(loaded)), encoding="utf-8")
+    (map_dir / crush.DATA_FILE).write_text(crush.galaxy(crush_rows(p, loaded, objects.read_text(encoding="utf-8"), map_dir), crush.water_spans(loaded)), encoding="utf-8")
     variations = {k: f.variations for k, f in config.FAMILIES.items()} | config.HAZARD_VARIATIONS
     add_preload(map_dir / "Preload.xml", sorted({h.kind for h in p.hazards} | {pl.kind for pl in p.plants}), variations)
     hazard_paint.paint(map_dir, [(h.kind, h.x, h.y) for h in p.hazards])
@@ -195,6 +195,24 @@ def apply_flora(map_dir: Path) -> bool:
 def family_problems(p: Plan) -> list[str]:
     counts = Counter(pl.kind for pl in p.plants)
     return [f"family {kind} has no instance" for kind in config.FAMILIES if counts[kind] == 0]
+
+
+CINE_REPORT = "cinematic_expansion_report.txt"
+CINE_GRASS = "ZerusTallGrassCluster"
+
+
+def cine_grass_rows(map_dir: Path) -> list[tuple[int, float, float, float, float]]:
+    """(id, x, y, z, scale) of the cinematic expansion's jungle grass
+    (scripts/cinematic_expansion.py). Empty when the set is off."""
+    path = Path(map_dir) / CINE_REPORT
+    if not path.exists():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if parts and parts[0] == "grass" and len(parts) == 7:
+            rows.append((int(parts[1]), float(parts[2]), float(parts[3]), float(parts[4]), float(parts[5])))
+    return rows
 
 
 def placed_doodads(map_dir: Path) -> list[tuple[str, float, float, float, bool]]:
@@ -227,6 +245,9 @@ def check_flora(map_dir: Path) -> list[str]:
     edge = {(k, f"{x:g}", f"{y:g}") for k, _v, x, y, _z, _r, _s in border.plan(terrain0, objects_text)}
     placed_edge = [d for d in placed if (d[0], f"{d[1]:g}", f"{d[2]:g}") in edge]
     placed = [d for d in placed if (d[0], f"{d[1]:g}", f"{d[2]:g}") not in edge]
+    # The cinematic jungle grass is its own set (cinematic_expansion.check).
+    cine = {(CINE_GRASS, f"{x:g}", f"{y:g}") for _i, x, y, _z, _s in cine_grass_rows(map_dir)}
+    placed = [d for d in placed if (d[0], f"{d[1]:g}", f"{d[2]:g}") not in cine]
     edge_brambles = sum(1 for k, *_ in edge if k == border.BRAMBLE)
     edge_trees = len(re.findall(r'Type="' + border.BORDER_TREE + '"', objects_text))
     problems_edge = []
@@ -275,7 +296,7 @@ def check_flora(map_dir: Path) -> list[str]:
         if k in ("ZerusTallGrassCluster", "ZerusWaterPlant") and min(math.hypot(x - lx, y - ly) for lx, ly in lane_points) <= config.GRASS_LANE_CLEAR - 1:
             problems.append(f"{k} at ({x:.1f},{y:.1f}) is on a lane")
     try:
-        want_crush = crush.galaxy(crush_rows(p, terrain, (map_dir / "Objects").read_text(encoding="utf-8")), crush.water_spans(terrain))
+        want_crush = crush.galaxy(crush_rows(p, terrain, (map_dir / "Objects").read_text(encoding="utf-8"), map_dir), crush.water_spans(terrain))
     except ValueError as exc:
         problems.append(str(exc))
         want_crush = None
@@ -302,7 +323,7 @@ def placed_ids(objects: str) -> dict[tuple[str, str], int]:
     return {(t, f"{x},{y}"): int(i) for i, x, y, t in re.findall(pattern, objects)}
 
 
-def crush_rows(p: Plan, terrain: terrain_mod.Terrain, objects: str) -> list[tuple[str, float, float, float, float, int]]:
+def crush_rows(p: Plan, terrain: terrain_mod.Terrain, objects: str, map_dir: Path) -> list[tuple[str, float, float, float, float, int]]:
     """(kind, x, y, z, scale, doodad id) per plant; z is the placed doodad
     height. The id lets the crush fade the placed doodad (operator 2026-11-16)."""
     ids = placed_ids(objects)
@@ -312,4 +333,6 @@ def crush_rows(p: Plan, terrain: terrain_mod.Terrain, objects: str) -> list[tupl
         if ident is None:
             raise ValueError(f"crush: no placed doodad for {pl.kind} at ({pl.x:g},{pl.y:g})")
         rows.append((pl.kind, pl.x, pl.y, round(terrain_mod.ground_z(terrain, pl.x, pl.y) + lift_of(pl.kind, pl.scale), 3), pl.scale, ident))
+    for ident, x, y, z, scale in cine_grass_rows(map_dir):
+        rows.append((CINE_GRASS, x, y, round(z, 3), scale, ident))
     return rows

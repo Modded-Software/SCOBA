@@ -56,7 +56,7 @@ actions:
   jump [group]           rebuild, build jump test map, run one scenario group
                          (arc, body, hero) or the full suite when no group is given
   slowwalk [group]       rebuild, build slow walk test map, run one scenario group
-                         (walk, mode, hero, jump) or the full suite when no group is given
+                         (walk, mode, hero, stat, jump) or the full suite when no group is given
   intro [group]          rebuild, build intro test map, run one scenario group
                          (boot, shots, wrap, gate, deploy; boot always runs) or the full suite
   herodrop [group]       rebuild, build hero drop test map, run one scenario group
@@ -68,6 +68,8 @@ actions:
   aircreep [group]       rebuild, build air creep test map, run one scenario group
                          (timer, wave, route, fight, ground, cap, balance) or the full suite
   ui                     rebuild, check stats and abilities panels stay open on XP
+  progress [group]       rebuild, build progression test map, run one scenario group
+                         (hero, stats, xp, bounty, hire, weapon, floater, save) or the full suite
   baseai [group]         rebuild, build base AI test map, run one scenario group
                          (probe) or the full suite
   aim                    rebuild, build aim test map, run aim profile
@@ -79,6 +81,8 @@ actions:
   fprot                  rebuild, build footprint rotation probe map, run it
   flora                  rebuild, build flora and lane hazard test map, run it
   crushtest              rebuild, build the grass crush test map, run it
+  defenses [group]       rebuild, build the map defense test map, run one scenario group
+                         (stats, sunken, spore; placed always runs) or the full suite
   waterprobe             rebuild, build the water test probe map, run it
   ground                 rebuild, engine ground vs render ground, flyer over a
                          hill
@@ -116,6 +120,7 @@ profile_timeout() {
         treepath) printf '%s\n' "${SC2_CASE_TIMEOUT:-240}" ;;
         flora) printf '%s\n' "${SC2_CASE_TIMEOUT:-300}" ;;
         crushtest) printf '%s\n' "${SC2_CASE_TIMEOUT:-240}" ;;
+        defenses) printf '%s\n' "${SC2_CASE_TIMEOUT:-150}" ;;
         combat|tps)
             if [ "${SC2_TEST_GROUP:-all}" = all ]; then
                 printf '%s\n' "${SC2_CASE_TIMEOUT:-420}"
@@ -138,8 +143,9 @@ profile_timeout() {
         podbirth) printf '%s\n' "${SC2_CASE_TIMEOUT:-90}" ;;
         aimdof) printf '%s\n' "${SC2_CASE_TIMEOUT:-60}" ;;
         ui) printf '%s\n' "${SC2_CASE_TIMEOUT:-90}" ;;
-        intro) printf '%s\n' "${SC2_CASE_TIMEOUT:-120}" ;;
-        aircreep) printf '%s\n' "${SC2_CASE_TIMEOUT:-240}" ;;
+        progress) printf '%s\n' "${SC2_CASE_TIMEOUT:-150}" ;;
+        intro) printf '%s\n' "${SC2_CASE_TIMEOUT:-240}" ;;
+        aircreep) printf '%s\n' "${SC2_CASE_TIMEOUT:-420}" ;;
         baseai) printf '%s\n' "${SC2_CASE_TIMEOUT:-300}" ;;
         pitch) printf '%s\n' "${SC2_CASE_TIMEOUT:-30}" ;;
         aimfreeze) printf '%s\n' "${SC2_CASE_TIMEOUT:-20}" ;;
@@ -161,7 +167,7 @@ fresh_build() {
 build_profile() {
     local profile="$1"
     case "$profile" in
-        combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|podbirth|aimdof|skyduel|ui|aim|motion|controls|pitch|aimfreeze|rungun|pncprobe|treepath|fprot|flora|crushtest|waterprobe|roster|ground|waterfeat|hdbake|loadwait|cinematic) ;;
+        combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|podbirth|aimdof|skyduel|ui|aim|motion|controls|pitch|aimfreeze|rungun|pncprobe|treepath|fprot|flora|crushtest|defenses|waterprobe|roster|ground|waterfeat|hdbake|loadwait|cinematic) ;;
         *) fail "unknown profile: $profile" ;;
     esac
     log "building profile map: $profile"
@@ -213,7 +219,7 @@ case "$ACTION" in
         export SC2_MAP_SOURCE="$FRESH_MAP"
         exec bash "$ROOT_DIR/scripts/launch-and-check.sh"
         ;;
-    combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop)
+    combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|defenses)
         export SC2_TEST_GROUP="${1:-all}"
         run_profile "$ACTION"
         ;;

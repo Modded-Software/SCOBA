@@ -17,7 +17,10 @@ def default_map():
 
 
 SPORE_SCALE = 3.0
-SPORE_UNITS = {"SporeCannon", "SporeCrawler"}
+# Placed units drawn SPORE_SCALE larger. None since 2026-12-01 (operator):
+# the Spore Crawler is stock and the Spore Cannon that replaces it on the
+# map keeps its stock scale. The MissileDefault speed step below stays.
+SPORE_UNITS: frozenset[str] = frozenset()
 PROJECTILE_FACTOR = 1.5
 MOVER_ID = "MissileDefault"
 # The map's psi destroyer is the placed PsiDecimator unit.

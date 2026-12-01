@@ -84,7 +84,9 @@ BINDINGS: dict[str, tuple[str, ...]] = {
     ),
     "At level 20, one ultimate from a skill tree with 3 points in it": (
         "(gv_lEVEL[lp_player] == 20)",
-        "if ((gv_allocatedAbilityPoints[0][lv_localPlayer] >= 3)) {",
+        # gf_SkillCanPick: an ultimate is refused below 3 skills in its tree.
+        "const int c_SKILL_ULT_NEED = 3;",
+        "if (gv_allocatedAbilityPoints[gf_SkillTree(lp_i)][lp_player] < c_SKILL_ULT_NEED) {",
     ),
 }
 # Tip phrase -> the button names it speaks of (Base.SC2Data ButtonData.xml).

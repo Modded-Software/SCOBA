@@ -124,6 +124,22 @@ def patch_base_ai(root: Path) -> None:
     path.write_text(text.replace(BASE_AI_ON, BASE_AI_OFF), encoding="utf-8")
 
 
+HERO_SAVE_FILE = Path("scripts") / "app" / "core" / "hero_save.galaxy"
+HERO_SAVE_ON = "const bool c_HERO_SAVE_ENABLED = true;"
+HERO_SAVE_OFF = "const bool c_HERO_SAVE_ENABLED = false;"
+
+
+def patch_hero_save(root: Path) -> None:
+    """The hero save off in every profile (SPEC-PROGRESSION 8): a test run
+    reads no save of a played game and writes none. The progress harness
+    turns it on for its own bank."""
+    path = root / HERO_SAVE_FILE
+    text = path.read_text(encoding="utf-8")
+    if text.count(HERO_SAVE_ON) != 1:
+        raise SystemExit(f"{HERO_SAVE_FILE}: expected one '{HERO_SAVE_ON}'")
+    path.write_text(text.replace(HERO_SAVE_ON, HERO_SAVE_OFF), encoding="utf-8")
+
+
 def build_instrumented_map(spec: TestMapSpec) -> Path:
     if spec.profile not in PROFILE_MAPS:
         raise SystemExit(f"unknown test profile: {spec.profile}")
@@ -140,6 +156,7 @@ def build_instrumented_map(spec: TestMapSpec) -> Path:
     patch_map_options(spec.output, spec.options)
     patch_intro(spec.output, spec.profile)
     patch_base_ai(spec.output)
+    patch_hero_save(spec.output)
     if spec.patch is not None:
         spec.patch(spec.output)
     # wait_for_key: the map keeps the built map's wait (profile loadwait).

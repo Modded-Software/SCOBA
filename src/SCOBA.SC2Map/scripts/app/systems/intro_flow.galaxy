@@ -72,10 +72,13 @@ void gf_IntroStartSeat (int lp_player) {
     gf_CameraFollowStop(lp_player);
     CameraUseHeightSmoothing(lp_player, false);
     gv_introHumOn[lp_player] = false;
+    // The beat grid's zero is the music's start (R-INTRO-20).
+    gv_introLoopStart[lp_player] = TimerGetElapsed(gv_sCOBA_Clock);
+    gv_introCutTrace[lp_player] = "";
     SoundPlay(SoundLink(c_INTRO_MUSIC, c_soundIndexAny), PlayerGroupSingle(lp_player), 100.0, 0.0);
     gv_introMusicSound[lp_player] = SoundLastPlayed();
     gv_introMusic[lp_player] = true;
-    DialogSetVisible(gv_introPrompt, PlayerGroupSingle(lp_player), true);
+    gf_IntroPromptShow(lp_player);
     gv_introPass[lp_player] = 0;
     gf_IntroCut(lp_player, 0, 0.0);
 }
@@ -102,6 +105,10 @@ void gf_IntroStart () {
     SoundtrackPlay(PlayerGroupAll(), c_soundtrackCategoryMusic, c_INTRO_SILENCE, c_soundtrackCueAny, c_soundtrackIndexAny, true);
     gf_IntroSeed();
     gf_IntroPromptCreate();
+    // Still black (gf_IntroPrepare): render the S2 line once so its cut does
+    // not hitch, before any seat's music and beat grid start (operator
+    // 2026-11-30).
+    gf_IntroPrewarm();
     for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
         gf_IntroStartSeat(lv_p);
     }
@@ -202,6 +209,7 @@ void gf_IntroEnd (int lp_player) {
     gf_IntroMusicStop(lp_player);
     gf_IntroChatHide(lp_player, false);
     gv_introDof[lp_player] = false;
+    gv_introFarDof[lp_player] = false;
     gv_introCamHeld[lp_player] = false;
     gf_SceneLeave(lp_player, c_SCENE_INTRO);
     gv_introState[lp_player] = c_INTRO_DONE;

@@ -18,7 +18,8 @@ S7_LAND_TOL_MS = 150  # two game ticks and the trigger start
 S6_SEARCH_100 = 1600  # the spot search may leave the 3-cell circle (ring search)
 ESCORT_TURN_100 = 100  # pods face as the hero pod, within 1 degree
 DROP_YAW = 225.0  # c_DROP_YAW: southwest
-POD_SPACING_100 = 400  # c_POD_SPOT_SPACING
+POD_SPACING_100 = 900  # c_POD_SPOT_SPACING: two pod radii (3.7) and a buffer
+GOLIATH_NEAR_100 = 1400  # c_POD_SPOT_HERO_MAX plus the cell snap
 
 
 def check_scenery(checks) -> None:
@@ -63,7 +64,7 @@ def check_scenery(checks) -> None:
 
 def check_escort(checks) -> None:
     s = "drop_escort"
-    keys = ("aliveWaves", "alivePods", "waves", "heroFacing100", "heroTravel100", "escortFacing100", "podReads", "podTurn100", "podNear100", "podGap100", "units", "unitsAlive", "unitsOwned", "unitsHidden", "unitsOrdered", "unitTypes", "podsLeft", "goliathsBefore", "ownGoliathInWave")
+    keys = ("aliveWaves", "alivePods", "waves", "heroFacing100", "heroTravel100", "escortFacing100", "podReads", "podTurn100", "podNear100", "podGap100", "goliathPodHero100", "units", "unitsAlive", "unitsOwned", "unitsHidden", "unitsOrdered", "unitTypes", "podsLeft", "goliathsBefore", "ownGoliathInWave")
     print(f"{s} raw " + " ".join(f"{k}={checks.value(s, '', k)}" for k in keys))
     # Negative: the hero alive, no escort and no pod.
     checks.eq(s, "", "aliveWaves", 0)
@@ -78,6 +79,9 @@ def check_escort(checks) -> None:
     # Off the hero pod and off each other.
     checks.between(s, "", "podNear100", POD_SPACING_100, 999999)
     checks.between(s, "", "podGap100", POD_SPACING_100, 999999)
+    # The Goliath pod lands next to the hero (operator 2026-11-30): within
+    # c_POD_SPOT_HERO_MAX; negative: not on top of the hero pod.
+    checks.between(s, "", "goliathPodHero100", POD_SPACING_100, GOLIATH_NEAR_100)
     checks.true(s, "", "landed")
     checks.true(s, "", "heroAlive")
     # The wave's own units: 4 Marines, 2 Marauders, 1 Firebat and always a

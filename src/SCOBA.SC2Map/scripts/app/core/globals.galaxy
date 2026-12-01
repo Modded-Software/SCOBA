@@ -94,6 +94,23 @@ fixed[8][4] gv_uiFloaterAt;
 int[8][4] gv_uiFloaterX;
 int[8][4] gv_uiFloaterY;
 trigger gt_UiFloaterTick;
+// Damage numbers in flight (systems/damage_floaters). One slot per number.
+bool[c_FLOATER_ARC_POOL] gv_floaterArcOn;
+int[c_FLOATER_ARC_POOL] gv_floaterArcTag;
+fixed[c_FLOATER_ARC_POOL] gv_floaterArcAt;      // game time at the start
+fixed[c_FLOATER_ARC_POOL] gv_floaterArcX;       // start point
+fixed[c_FLOATER_ARC_POOL] gv_floaterArcY;
+fixed[c_FLOATER_ARC_POOL] gv_floaterArcSideX;   // side velocity
+fixed[c_FLOATER_ARC_POOL] gv_floaterArcSideY;
+fixed[c_FLOATER_ARC_POOL] gv_floaterArcStart;   // start height above the ground
+fixed[c_FLOATER_ARC_POOL] gv_floaterArcUp;      // up speed at the start
+fixed[c_FLOATER_ARC_POOL] gv_floaterArcFlight;  // seconds until it lands
+int[c_FLOATER_ARC_POOL] gv_floaterArcSign;      // 1: screen right, -1: left
+fixed[c_FLOATER_ARC_POOL] gv_floaterArcHeight;  // height the last tick set
+int gv_floaterArcCount;     // for tests: numbers started
+int gv_floaterArcLanded;    // for tests: numbers that reached the ground
+int gv_floaterArcLast;      // for tests: the slot of the last number
+trigger gt_FloaterArcTick;
 int[8] gv_animUpperState;
 int[8] gv_animLowerState;
 int[8] gv_animAttackState;
@@ -190,6 +207,7 @@ string[c_ANIM_HERO_COUNT][c_ANIM_LOWER_COUNT][c_ANIM_DIR_COUNT] gv_animAimClip;
 fixed[8] gv_cAMERAFOV;
 fixed[8] gv_cameraDofNear;     // applied near strength 0..1 (REQ-CAMERA-DOF)
 fixed[8] gv_cameraDofFar;      // applied far strength 0..1
+bool[8] gv_cameraDofCine;      // the cinematic near falloffs are applied (R-DOF-7)
 fixed[8] gv_cameraDistanceDesired;
 fixed[8] gv_cameraDistanceApplied;
 fixed[8] gv_cameraHeightApplied;  // last height offset written by gf_CameraHeightApply
@@ -220,6 +238,7 @@ fixed[8] gv_sCOBA_AttackPeriod;
 bool[8] gv_pncSingleShot;
 int gv_sCOBAOrderDialog;
 int gv_sCOBAOrderButton;
+int gv_sCOBAOrderCost;                  // hire cost label, right of the button
 int gv_reticleImage;
 bool[8] gv_reticleShown;
 int[8] gv_reticleKind;
@@ -246,6 +265,14 @@ int[8] gv_pbNrgDlg;
 int[8] gv_pbNrgBg;
 int[8] gv_pbNrgFill;
 int[8] gv_pbNrgText;
+// What the HUD bars and the target bar last showed (tests: the engine gives
+// no dialog text back).
+int[8] gv_pbHpCur;
+int[8] gv_pbHpMax;
+int[8] gv_pbNrgCur;
+int[8] gv_pbNrgMax;
+int[8] gv_bossBarCur;
+int[8] gv_bossBarMax;
 int[8] gv_xP;
 int[8] gv_lEVEL;
 int[8][6] gv_sTATLEVEL;
@@ -262,6 +289,9 @@ int gv_singleButtonLabel;
 int gv_userSelectionDialog;
 int[gv_cButtonAmount + 1] gv_userSelectionButtons;
 int[gv_cButtonAmount + 1] gv_userSelectionIcons;
+int[gv_cButtonAmount + 1] gv_userSelectionValues;   // value label per row
+string[8][c_STAT_COUNT] gv_statValueText;           // last value text per row (tests)
+int[8] gv_statLastPick;                             // the stat the last point went to (tests)
 int gv_userSelectionLabel;
 int gv_nUnitButtons;
 gs_UnitButtonRecord[gv_cButtonAmount + 1] gv_unitButtons;

@@ -1,5 +1,6 @@
 {
-  "about": "Skin names and whether each is one (R-HD-137, R-HD-138). Data of hdtex.core: skins.check_name (test_skins.py) and the viewer's skinNameRefusal (tests/unit/skin-choices.spec.mjs, through REPO_ROOT) are each tested against every row.",
+  "about": "Skin names and whether each is one (R-HD-137, R-HD-138). The single source of the name rule (D43): 'pattern' is the canonical regex. skins.check_name reads it; the viewer's skinNameRefusal is proven equal to it (tests/unit/skin-choices.spec.mjs, through REPO_ROOT). Both are tested against every row.",
+  "pattern": "(?=.{1,40}$)[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*",
   "names": [
     { "name": "mine", "ok": true },
     { "name": "New Skin 1", "ok": true },

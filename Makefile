@@ -156,6 +156,14 @@ map-stage: ## Expand the map into OUT=<folder> without checks or publish (for me
 host-tests: ## Rebuild, then run the Python unittest suite for the tooling
 	$(SCRIPT_BASH) $(PLAYTEST) host-tests
 
+.PHONY: intro-shots
+intro-shots: ## Regenerate the intro shot table (ARGS=--check)
+	$(PATHS) $(PYMOD) hitvolumes.intro_shots $(ARGS)
+
+.PHONY: cinematic-expansion
+cinematic-expansion: ## Apply the optional cinematic expansion set to the built map (ARGS="--map <folder>" | "--off" | "--check")
+	$(PATHS) $(PYMOD) cinematic_expansion $(ARGS)
+
 .PHONY: host-test
 host-test: ## Run the named host test modules, no map rebuild (ARGS="testkit.tests.textures.test_edits ...")
 	test -n "$(ARGS)" || { echo "ERROR: name the test modules: make host-test ARGS=<module>" >&2; exit 1; }

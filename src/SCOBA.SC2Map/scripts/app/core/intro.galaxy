@@ -25,6 +25,15 @@ const int c_INTRO_ROW_PSI = 8;
 // Doodad_HybridUltraliskShackled_*, category Doodad) way down (operator
 // 2026-11-18). The seat's Doodad channel volume, percent.
 const int c_INTRO_ROW_CAGED = 3;
+// S5 (row 4): the Shackled Hybrid close-up. S4 and S5 both frame the one
+// pre-placed HybridUltraliskShackled; each cut starts its idle pose
+// (operator 2026-11-30: S4 Stand 02, S5 Stand 03).
+const int c_INTRO_ROW_SHACKLED = 4;
+// S2 (row 1): the Zerus line, the moving side-shot. Pre-warmed during the
+// opening black so its first render does not hitch the cut (operator
+// 2026-11-30).
+const int c_INTRO_ROW_LINE = 1;
+const fixed c_INTRO_PREWARM = 1.0;   // seconds of S2 rendered before the fade
 const fixed c_INTRO_CAGED_VOLUME = 15.0;
 const fixed c_INTRO_CAGED_FADE = 0.25;
 const string c_INTRO_SILENCE = "Music_Silence";   // default music after touchdown: none
@@ -65,6 +74,12 @@ bool[16] gv_introMouseHidden;     // relative mouse, no rotate (R-INTRO-19)
 int[16] gv_introShot;             // row of the shot on screen
 int[16] gv_introPass;
 fixed[16] gv_introShotStart;      // gv_sCOBA_Clock at the cut
+// The beat grid (R-INTRO-20): the loop's zero on gv_sCOBA_Clock, set with
+// the music. Cuts fire on the tick nearest each row's beat boundary, so no
+// drift accumulates across cuts or passes.
+fixed[16] gv_introLoopStart;
+// Cut times since the loop start, ms, comma separated (tests).
+string[16] gv_introCutTrace;
 int gv_introPrompt;           // dialog
 int gv_introPromptLabel;
 bool[16] gv_introPromptLow;       // pulse direction
@@ -77,6 +92,7 @@ fixed[16] gv_introFov;
 fixed[16] gv_introHeight;         // height offset written
 fixed[16] gv_introGround;         // ground under the target (U3)
 bool[16] gv_introDof;
+bool[16] gv_introFarDof;      // the row's far DOF (S2 only); near is every scene
 // Engine target, read at each tick: the loop after the last pan, the one
 // loop CameraGetTarget reads right (SPEC-HERO-DROP F6). Gap to what was sent.
 point[16] gv_introSent;
@@ -105,6 +121,13 @@ bool gv_introBeepValid;            // the beep sound id resolves (tests)
 bool[16] gv_introCamHeld;
 actor gv_introTree;  // the S2 Zerus tree (systems/visual_tuning)
 actor gv_introTree2; // the second, smaller one next to it
+// The S4/S5 shackled Hybrid (systems/intro): the pre-placed unit, found once,
+// and the idle poses started at the cuts (tests).
+unit gv_introUltraUnit;
+bool gv_introUltraSearched;
+int gv_introUltraStand02;
+int gv_introUltraStand03;
+int gv_introPrewarms;   // S2 pre-warm passes before the loop (tests)
 int[16] gv_introSpaceIgnored;
 // The chat lines and the AI voice lines stay out of the intro (R-INTRO-18).
 const string c_INTRO_CHAT_FRAME = "UIContainer/FullscreenUpperContainer/ChatDisplay";

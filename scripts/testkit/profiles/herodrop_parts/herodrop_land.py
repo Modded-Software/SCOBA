@@ -56,10 +56,16 @@ def check_land(checks) -> None:
     # Audibility is an operator check.
     checks.true(s, "tafter", "PodSoundValid")
     checks.eq(s, "tafter", "PodSounds", (checks.value(s, "t0", "PodSounds") or 0) + 1)
+    # The heavy touchdown impact (operator 2026-11-28): one per landing,
+    # none at the death (negative). Audibility is an operator check.
+    checks.true(s, "tafter", "LandSoundValid")
+    checks.eq(s, "tdead", "LandSounds", checks.value(s, "t0", "LandSounds"))
+    checks.eq(s, "tafter", "LandSounds", (checks.value(s, "t0", "LandSounds") or 0) + 1)
 
 
-SPOT_PICKS = 6 * 4 * 3 + 1 + 24  # lanes x rounds x pods, the depot spot, the depot picks
-SPOT_SPACING_100 = 400  # c_POD_SPOT_SPACING
+SPOT_PICKS = 6 * 4 * 3 + 1 + 24  # lanes x rounds x pods, the depot spot, the depot picks (read before the hall case)
+SPOT_SPACING_100 = 900  # c_POD_SPOT_SPACING
+SPOT_HALL_100 = 1330  # c_POD_HALL_RADIUS 9.6 + c_POD_RADIUS 3.7
 SPOT_DEPOT_CHEB = 3.0  # 4x4 pod square vs 2x2 depot: overlap below 3
 
 
@@ -81,3 +87,10 @@ def check_spot(checks) -> None:
     checks.false(s, "", "depotSpotFree")
     checks.eq(s, "", "onDepot", 0)
     checks.between(s, "", "minDepot100", int(SPOT_DEPOT_CHEB * 100), 999999)
+    # Negative: a Command Center. Its legs alone block; no pick lands within
+    # its drawn radius plus the pod radius (operator 2026-11-30).
+    print(f"{s} raw minHall100={checks.value(s, '', 'minHall100')} noneHall={checks.value(s, '', 'noneHall')}")
+    checks.true(s, "", "hallValid")
+    checks.false(s, "", "hallSpotFree")
+    checks.between(s, "", "minHall100", SPOT_HALL_100, 999999)
+    checks.eq(s, "", "noneHall", checks.value(s, "", "none0") or 0)

@@ -198,16 +198,11 @@ agent's own rows.
 
 ## 4. Operator Checks
 
-Only a person can judge these. The tooling does not claim them.
-
-| ID | Check |
-| --- | --- |
-| O-PC-1 | PhotoCraft in the editor window looks right and is usable: its panels, tools, menus and shortcuts. |
-| O-PC-2 | Painting is quick enough to work with at the sizes of our textures. |
-| O-PC-3 | The **Edit Texture** button reads well on a tile and is easy to hit. |
-| O-PC-4 | The transfer dialog and the session list read well and say what will happen. |
-| O-PC-5 | An edited variant looks right in the texture window, on a model and in the game. |
-| O-PC-6 | The scratch reads as a professional layered document: the plane groups, their names and their order make sense to someone who edits textures. |
+Only a person can judge these. The tooling does not claim them. The visual
+acceptance checklist O-PC-1 to O-PC-6 lives in
+[OPERATOR-CHECKS](OPERATOR-CHECKS.md), accepted by the operator on
+2026-11-29 and moved out of this specification. A verdict on each needs the
+operator to look at the game; none is marked verified here.
 
 ## 5. Open
 
@@ -217,9 +212,9 @@ Only a person can judge these. The tooling does not claim them.
 | O-PC-11 | Closed (operator 2026-11-25): not one plane as a PNG. Every plane, as layers of one document (3.4). |
 | O-PC-12 | Closed (operator 2026-11-25): a transfer makes the new variant and nothing else. |
 | O-PC-13 | Closed (operator 2026-11-25): the limits apply to variants a model made. A user-made variant is baked whatever its numbers (3.8). |
-| O-PC-14 | R-HD-121 says a variant is made from an input, a model and a size. An edited variant is made from an input and a scratch. R-HD-121, R-HD-124, R-HD-11 and R-HD-90 now have a sentence for it, in the agent's words. The operator has not read them. [agent] |
+| O-PC-14 | Closed (operator 2026-11-29): the agent's sentences for the edited variant in R-HD-121, R-HD-124, R-HD-11 and R-HD-90 are approved. |
 | O-PC-15 | Closed (operator 2026-11-25): the build brings its own toolchain. |
-| O-PC-16 | Datasets that hold the same original share its variants (R-HD-87). The design shares its edit sessions the same way. [agent] |
+| O-PC-16 | Closed (operator 2026-11-29): datasets that hold the same original share its edit sessions, as they share its variants (R-HD-87). One session can show in two datasets' lists (O-PCS-5). |
 | O-PC-17 | Closed (operator 2026-11-25): yes. A variant a model makes from an edited variant is compared with its edited input (R-PC-83). |
 | O-PC-18 | Closed (operator 2026-11-25): "separate alpha layer better than alpha channel". The alpha plane is a plane group, not a channel of the document (R-PC-70). |
 | O-PC-19 | Closed (operator 2026-11-25): "leave it out and say so". A layer outside the plane groups is left out and named (R-PC-76). |

@@ -228,6 +228,57 @@ void gf_SwKerrigan (string lp_s, int lp_mode) {
     BankSave(gv_dbgBank);
 }
 
+// Movement speed points and the slow walk (R-SLOW-23, REQ-PROGRESSION
+// R-PROG-17). One walk: no points, c_SW_STAT_POINTS points, the slow walk
+// with them, released, the points taken back. The engine facts under it
+// are not confirmed (O-PROG-27): the raw speed property, the data value,
+// the wanted value and the stacks are banked at every window.
+const int c_SW_STAT_POINTS = 20;
+
+void gf_SwStatPoints (int lp_points) {
+    gv_sTATLEVEL[1][c_STAT_SPEED] = lp_points;
+    gf_StatApply(1, c_STAT_SPEED);
+}
+
+void gf_SwStatWindow (string lp_s, string lp_tag) {
+    unit lv_hero = gv_tPSUNIT[1];
+
+    // Each window starts at the anchor with a fresh order: five windows in
+    // one line would leave the ground the other walks are proven on.
+    UnitSetPosition(lv_hero, gv_dbgAnchor, false);
+    gf_SwStart(c_SW_PNC);
+    Wait(c_SW_SETTLE, c_timeGame);
+    gf_SwWindow(lp_s, lp_tag);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Stacks", UnitBehaviorCount(lv_hero, c_STAT_SPEED_BUFF));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Points", gv_sTATLEVEL[1][c_STAT_SPEED]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Data1000", FixedToInt(UnitGetPropertyFixed(lv_hero, c_unitPropMovementSpeed, c_unitPropNormal) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Want1000", FixedToInt(gf_StatValue(1, c_STAT_SPEED) * 1000.0));
+    BankSave(gv_dbgBank);
+}
+
+void gf_SwStat () {
+    string lv_s = "slow_stat";
+
+    gf_SwReset(lv_s, c_SW_PNC);
+    gf_SwStatPoints(0);
+    gf_SwStatWindow(lv_s, "base");
+    gf_SwStatPoints(c_SW_STAT_POINTS);
+    gf_SwStatWindow(lv_s, "ref");
+    gf_SlowWalkSet(1, true);
+    gf_SwRamp(lv_s, "in");
+    gf_SwStatWindow(lv_s, "slow");
+    gf_SlowWalkSet(1, false);
+    gf_SwRamp(lv_s, "out");
+    gf_SwStatWindow(lv_s, "after");
+    // Negative: the points taken back, the speed is the data value again.
+    gf_SwStatPoints(0);
+    gf_SwStatWindow(lv_s, "none");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "presses", gv_slowPresses[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "starts", gv_slowStarts[1]);
+    gf_SwStop();
+    BankSave(gv_dbgBank);
+}
+
 // Hero switch with Shift held (R-SLOW-6): the old unit loses the buff; back on
 // Tosh the slow walk starts again.
 void gf_SwSwitch () {
@@ -338,6 +389,9 @@ bool gt_SlowWalkTest_Func (bool testConds, bool runActions) {
         gf_SwKerrigan("slow_kerrigan_aim", c_SW_AIM);
         gf_SwSwitch();
         gf_SwIntro();
+    }
+    if (gf_DbgGroup("stat")) {
+        gf_SwStat();
     }
     if (gf_DbgGroup("jump")) {
         gf_SwJump("slow_jump_aim", c_SW_AIM);

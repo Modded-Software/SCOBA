@@ -1,0 +1,73 @@
+// Progression harness (REQ-PROGRESSION): the runner. One group per
+// requirement block, each in its own file, included before this one:
+//   hero, stats      progress_stats
+//   xp               progress_xp
+//   bounty, hire     progress_bounty
+//   weapon, floater  progress_floater
+//   save             progress_save
+//   wallet           progress_wallet (after progress_save: it uses its bank and switch)
+//   killline         progress_kill_line
+//   skills           progress_skills
+// progress_base holds what they share. A new group: its file, its include
+// in the profile (testkit/profiles/progress/), its line here.
+trigger gt_ProgressTest;
+
+bool gt_ProgressTest_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBAPROGRESS", 1);
+    BankValueSetFromString(gv_dbgBank, "meta", "profile", "progress");
+    BankValueSetFromString(gv_dbgBank, "meta", "group", gv_dbgGroup);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    BankValueSetFromFlag(gv_dbgBank, "meta", "hero", UnitIsValid(gv_tPSUNIT[1]));
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    gf_DbgProbeInit();
+    BankValueSetFromInt(gv_dbgBank, "progress_start", "ready", 1);
+    BankSave(gv_dbgBank);
+    if (gf_DbgGroup("hero")) {
+        gf_PgHeroStart();
+    }
+    if (gf_DbgGroup("stats")) {
+        gf_PgStats();
+    }
+    if (gf_DbgGroup("xp")) {
+        gf_PgXp();
+    }
+    if (gf_DbgGroup("bounty")) {
+        gf_PgBounty();
+    }
+    if (gf_DbgGroup("hire")) {
+        gf_PgHire();
+    }
+    if (gf_DbgGroup("weapon")) {
+        gf_PgToshDamage();
+    }
+    if (gf_DbgGroup("floater")) {
+        gf_PgFloater();
+    }
+    if (gf_DbgGroup("save")) {
+        gf_PgSave();
+    }
+    if (gf_DbgGroup("wallet")) {
+        gf_PgWallet();
+    }
+    if (gf_DbgGroup("killline")) {
+        gf_PgKillLine();
+    }
+    if (gf_DbgGroup("skills")) {
+        gf_PgSkills();
+    }
+    gf_PgReset("progress_end");
+    BankValueSetFromInt(gv_dbgBank, "progress_end", "RealClicks", gv_dbgRealClicks);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_ProgressTest_Init () {
+    gt_ProgressTest = TriggerCreate("gt_ProgressTest_Func");
+    TriggerAddEventMapInit(gt_ProgressTest);
+    gf_PgDeathInit();
+}

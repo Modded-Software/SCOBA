@@ -1,0 +1,213 @@
+// Progression harness, group `killline`: the line a hero says on its own
+// killing shot (R-PROG-70 to 73). What is read: the counters of
+// systems/progress/kill_line (lines started, kills inside the gap, kills with no
+// line), the sound of the last line, and whether the game has that sound
+// (the catalog, engine state). That the line is heard is the operator's
+// check (O-PROG-8).
+
+const fixed c_PG_KL_INSIDE = 0.5;   // a kill this soon after a line: inside c_KILL_LINE_GAP
+const fixed c_PG_KL_PAST = 2.5;     // a kill this long after: past it
+const string c_PG_KL_NO_SOUND = "SCOBANoSuchSound";
+
+// No seat has said a line: every scenario starts outside any gap.
+void gf_PgKlClear () {
+    int lv_p;
+
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_killLineAt[lv_p] = -1.0;
+        gv_killLines[lv_p] = 0;
+        gv_killLineSkips[lv_p] = 0;
+        gv_killLineMute[lv_p] = 0;
+        gv_killLineLast[lv_p] = "";
+    }
+}
+
+// The counters of one seat. The times in hundredths: a long run is past
+// what a fixed holds in thousandths.
+void gf_PgKlRow (string lp_s, string lp_t, int lp_player) {
+    string lv_k = lp_t + "P" + IntToString(lp_player);
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Lines", gv_killLines[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Skips", gv_killLineSkips[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Mute", gv_killLineMute[lp_player]);
+    BankValueSetFromString(gv_dbgBank, lp_s, lv_k + "Last", gv_killLineLast[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "At100", FixedToInt(gv_killLineAt[lp_player] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Now100", FixedToInt(GameGetMissionTime() * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Bounties", gv_bountyCount[lp_player]);
+}
+
+// A hero: its type, the sound the table has for it, and whether the game
+// has that sound.
+void gf_PgKlHeroRow (string lp_s, string lp_k, unit lp_hero) {
+    string lv_sound = gf_KillLineSound(UnitGetType(lp_hero));
+
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "Type", UnitGetType(lp_hero));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "Sound", lv_sound);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "SoundValid", CatalogEntryIsValid(c_gameCatalogSound, lv_sound));
+}
+
+// lp_from lands the killing shot on a fresh enemy lp_type with 10 life.
+// True: the victim died.
+bool gf_PgKlKill (unit lp_from, string lp_type) {
+    unit lv_v = gf_PgVictim(lp_type, c_PG_NEAR, 10.0);
+    bool lv_dead;
+
+    UnitDamage(lp_from, c_PG_DAMAGE, lv_v, 100.0);
+    Wait(0.25, c_timeGame);
+    lv_dead = !UnitIsAlive(lv_v);
+    if (UnitIsValid(lv_v)) {
+        UnitRemove(lv_v);
+    }
+    return lv_dead;
+}
+
+// The hero's killing shot: one line, the sound of its type. The victim
+// costs nothing: a line needs no bounty.
+void gf_PgKlHero () {
+    string lv_s = "kill_line_hero";
+
+    gf_PgReset(lv_s);
+    gf_PgKlClear();
+    gf_PgKlHeroRow(lv_s, "hero", gv_tPSUNIT[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "gap1000", gf_Pg1000(c_KILL_LINE_GAP));
+    gf_PgKlRow(lv_s, "t0", 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "dead", gf_PgKlKill(gv_tPSUNIT[1], "Broodling"));
+    gf_PgKlRow(lv_s, "t1", 1);
+    BankSave(gv_dbgBank);
+}
+
+// Three kills: the second inside the gap of the first line, the third past
+// it. Negative: the second starts no line.
+void gf_PgKlGap () {
+    string lv_s = "kill_line_gap";
+    unit lv_hero;
+
+    gf_PgReset(lv_s);
+    gf_PgKlClear();
+    lv_hero = gv_tPSUNIT[1];
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "firstDead", gf_PgKlKill(lv_hero, "Zergling"));
+    gf_PgKlRow(lv_s, "first", 1);
+    Wait(c_PG_KL_INSIDE, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "insideDead", gf_PgKlKill(lv_hero, "Zergling"));
+    gf_PgKlRow(lv_s, "inside", 1);
+    Wait(c_PG_KL_PAST, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "pastDead", gf_PgKlKill(lv_hero, "Zergling"));
+    gf_PgKlRow(lv_s, "past", 1);
+    BankSave(gv_dbgBank);
+}
+
+// Negative: the hero damages the Thor, a Marine of the same player lands
+// the killing shot (a wave unit, a hired unit). No line.
+void gf_PgKlWave () {
+    string lv_s = "kill_line_wave";
+    unit lv_v;
+    unit lv_m;
+
+    gf_PgReset(lv_s);
+    gf_PgKlClear();
+    lv_v = gf_PgVictim("Thor", c_PG_NEAR, 50.0);
+    lv_m = gf_PgUnit("Marine", 1, gf_PgAt(c_PG_NEAR + 4.0));
+    gf_PgWatch(lv_s, lv_v);
+    UnitDamage(gv_tPSUNIT[1], c_PG_DAMAGE, lv_v, 0.0);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "chipAlive", UnitIsAlive(lv_v));
+    UnitDamage(lv_m, c_PG_DAMAGE, lv_v, 100.0);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "dead", !UnitIsAlive(lv_v));
+    gf_PgKlRow(lv_s, "t1", 1);
+    gf_PgWatch("", null);
+    BankSave(gv_dbgBank);
+    if (UnitIsValid(lv_v)) {
+        UnitRemove(lv_v);
+    }
+    UnitRemove(lv_m);
+}
+
+// Two seats. Hero 2 damages, hero 1 kills: the line is seat 1's. Negative:
+// none for seat 2. Then hero 2 kills, inside seat 1's gap: its own line,
+// the sound of its own type. Negative: none more for seat 1.
+void gf_PgKlSeats () {
+    string lv_s = "kill_line_seats";
+    unit lv_two;
+    unit lv_v;
+
+    gf_PgReset(lv_s);
+    gf_PgKlClear();
+    lv_two = gf_PgSeat2(true);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "hero2Valid", UnitIsValid(lv_two) && gv_tPSUNIT[2] == lv_two);
+    gf_PgKlHeroRow(lv_s, "p1", gv_tPSUNIT[1]);
+    gf_PgKlHeroRow(lv_s, "p2", lv_two);
+    lv_v = gf_PgVictim("Thor", c_PG_NEAR, 50.0);
+    UnitDamage(lv_two, c_PG_DAMAGE, lv_v, 0.0);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "chipAlive", UnitIsAlive(lv_v));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "chipLife1000", gf_Pg1000(UnitGetPropertyFixed(lv_v, c_unitPropLife, c_unitPropCurrent)));
+    UnitDamage(gv_tPSUNIT[1], c_PG_DAMAGE, lv_v, 100.0);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "assistDead", !UnitIsAlive(lv_v));
+    gf_PgKlRow(lv_s, "assist", 1);
+    gf_PgKlRow(lv_s, "assist", 2);
+    if (UnitIsValid(lv_v)) {
+        UnitRemove(lv_v);
+    }
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "ownDead", gf_PgKlKill(lv_two, "Zergling"));
+    gf_PgKlRow(lv_s, "own", 1);
+    gf_PgKlRow(lv_s, "own", 2);
+    BankSave(gv_dbgBank);
+    gf_PgSeat2(false);
+}
+
+// Unit test of gf_HeroKillPlayer and gf_KillLine. Whose kill it is: the
+// hero's on an enemy only. Negative: no seat, no hero, a unit type with no
+// line set, a line set to a sound the game does not have. Each says
+// nothing. Control: the hero itself says its line.
+void gf_PgKlUnit () {
+    string lv_s = "kill_line_unit";
+    unit lv_hero;
+    unit lv_own;
+    unit lv_ally;
+    unit lv_enemy;
+
+    gf_PgReset(lv_s);
+    gf_PgKlClear();
+    lv_hero = gv_tPSUNIT[1];
+    lv_own = gf_PgUnit("Marine", 1, gf_PgAt(c_PG_NEAR));
+    lv_ally = gf_PgUnit("Marine", 2, gf_PgAt(c_PG_NEAR + 2.0));
+    lv_enemy = gf_PgUnit("Marine", 4, gf_PgAt(c_PG_NEAR + 4.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroEnemy", gf_HeroKillPlayer(lv_hero, lv_enemy));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroAlly", gf_HeroKillPlayer(lv_hero, lv_ally));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroOwn", gf_HeroKillPlayer(lv_hero, lv_own));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "marineEnemy", gf_HeroKillPlayer(lv_own, lv_enemy));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noneEnemy", gf_HeroKillPlayer(null, lv_enemy));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "seat0Said", gf_KillLine(0, lv_hero));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "seat7Said", gf_KillLine(7, lv_hero));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "noHeroSaid", gf_KillLine(1, null));
+    gf_PgKlRow(lv_s, "none", 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "noSetSaid", gf_KillLine(1, lv_own));
+    gf_PgKlRow(lv_s, "noSet", 1);
+    gf_KillLineSet("Marine", c_PG_KL_NO_SOUND);
+    BankValueSetFromString(gv_dbgBank, lv_s, "badSound", gf_KillLineSound("Marine"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "badValid", CatalogEntryIsValid(c_gameCatalogSound, c_PG_KL_NO_SOUND));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "badSaid", gf_KillLine(1, lv_own));
+    gf_PgKlRow(lv_s, "bad", 1);
+    // The map's table again, without the harness's row.
+    gf_KillLineInit();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "sets", gv_killLineSets);
+    BankValueSetFromString(gv_dbgBank, lv_s, "marineSound", gf_KillLineSound("Marine"));
+    gf_PgKlHeroRow(lv_s, "hero", lv_hero);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "heroSaid", gf_KillLine(1, lv_hero));
+    gf_PgKlRow(lv_s, "hero", 1);
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_own);
+    UnitRemove(lv_ally);
+    UnitRemove(lv_enemy);
+}
+
+void gf_PgKillLine () {
+    gf_PgKlHero();
+    gf_PgKlGap();
+    gf_PgKlWave();
+    gf_PgKlSeats();
+    gf_PgKlUnit();
+    gf_PgKlClear();
+}

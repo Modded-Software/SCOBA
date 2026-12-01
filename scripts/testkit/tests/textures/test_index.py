@@ -103,7 +103,7 @@ class StateTest(IndexCase):
                 rock["variants"],
                 rock["bake"],
                 rock["bakeProblem"],
-                rock["packaged"],
+                rock["terrainPackage"],
                 rock["requests"],
                 rock["colour"],
             ),
@@ -136,26 +136,24 @@ class StateTest(IndexCase):
         self.add(ROCK)
 
         def ask() -> None:
-            # Each size is asked for: one request keeps one size (R-HD-123).
-            for variant in (UP, HALF):
-                found = self.dataset()
-                requests.make(found, self.runner, found.texture(ROCK), variant, wait=lambda _seconds: self.runner.advance())
+            found = self.dataset()
+            requests.make(found, self.runner, found.texture(ROCK), UP, wait=lambda _seconds: self.runner.advance())
 
         def remakes() -> dict[str, str]:
             return {one["id"]: one["remake"] for one in self.state()["variants"]}
 
         ask()
         self.ok("index", "--asset", ROCK)
-        # Negative: sound, each is its own.
-        self.assertEqual(remakes(), {UP: UP, HALF: HALF})
+        # Negative: sound, it is its own.
+        self.assertEqual(remakes(), {UP: UP})
         self.add(ROCK, tiles=False)  # the same file: it no longer repeats
         self.ok("index", "--asset", ROCK)
-        self.assertEqual(remakes(), {UP: "pbrify~2@256", HALF: "pbrify~2@128"})
-        # The request writes the state: the revision is listed beside the kept one, and serves both.
+        self.assertEqual(remakes(), {UP: "pbrify~2@256"})
+        # The request writes the state: the revision is listed beside the kept one, and serves it.
         ask()
         self.assertEqual(
             remakes(),
-            {UP: "pbrify~2@256", HALF: "pbrify~2@128", "pbrify~2@256": "pbrify~2@256", "pbrify~2@128": "pbrify~2@128"},
+            {UP: "pbrify~2@256", "pbrify~2@256": "pbrify~2@256"},
         )
         titles = {one["id"]: (one["title"], one["recipe"], one["edgesOff"]) for one in self.state()["variants"]}
         self.assertEqual(titles[UP], ("PBRify at 256", "pbrify", True))
@@ -238,11 +236,11 @@ class StateTest(IndexCase):
         )
         self.assertEqual(inputs(rock), ["original", UP])
         self.assertEqual(askable(rock, UP), MODELS)
-        # The half, asked for, is added: a variant and an input of its own.
+        # The half, asked for, is a variant beside: its own id and an input of its own (R-HD-86).
         self.ok("request", "--asset", ROCK, "--variant", HALF)
         rock = self.state()
-        self.assertEqual([one["id"] for one in rock["variants"]], [UP, HALF])
-        self.assertEqual(inputs(rock), ["original", UP, HALF])
+        self.assertEqual([one["id"] for one in rock["variants"]], [UP, "pbrify~2@128"])
+        self.assertEqual(inputs(rock), ["original", UP, "pbrify~2@128"])
         self.assertEqual(
             rock["asks"][1]["models"]["pbrify"]["factors"],
             {"2": {"size": 512, "reason": ""}, "4": {"size": 1024, "reason": ""}},
@@ -283,15 +281,15 @@ class StateTest(IndexCase):
         self.ok("request", "--asset", SAND, "--variant", UP)
         self.ok("bake", "--asset", SAND, "--variant", UP)
         self.assertEqual(
-            (self.state(SAND)["bake"], self.state(SAND)["packaged"]),
+            (self.state(SAND)["bake"], self.state(SAND)["terrainPackage"]),
             (UP, None),
             "negative: baked is not packaged",
         )
         self.ok("package")
-        self.assertEqual(self.state(SAND)["packaged"], {"variant": UP, "held": True})
+        self.assertEqual(self.state(SAND)["terrainPackage"], {"variant": UP, "held": True})
         self.ok("unbake", "--asset", SAND)
         self.assertEqual(
-            self.state(SAND)["packaged"],
+            self.state(SAND)["terrainPackage"],
             {"variant": UP, "held": False},
             "negative: the bake moved on",
         )

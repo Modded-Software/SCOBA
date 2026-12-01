@@ -1,0 +1,238 @@
+// Module: systems/progress/wallet
+// Hero minerals and gas (REQ-PROGRESSION 3.4): each hero starts with 100
+// minerals and 100 gas, or with the wallet of its save (systems/progress/hero_save,
+// R-PROG-54). Only a killing shot of the hero itself pays:
+// c_BOUNTY_PERCENT of the victim's mineral and gas cost, with a floater at
+// the victim. The amounts show at the top centre of the screen. The money
+// is the player's own resource property, so hiring (systems/hire) spends it.
+
+const int c_WALLET_START_MINERALS = 100;
+const int c_WALLET_START_VESPENE = 100;
+const int c_WALLET_HUD_W = 360;
+const int c_WALLET_HUD_H = 36;
+const int c_WALLET_HUD_Y = 8;          // above the target bar (boss bar at 50)
+
+int gv_walletDialog = c_invalidDialogId;
+int gv_walletLabel = c_invalidDialogControlId;
+int[16] gv_bountyCount;                // paid bounties per player (tests)
+int[16] gv_bountyMinerals;             // last bounty per player (tests)
+int[16] gv_bountyVespene;
+int[16] gv_bountyFloaters;             // bounty floaters made per player (tests)
+string[16] gv_bountyFloaterText;       // last floater text per player (tests)
+int gv_bountyDeaths;                   // deaths the bounty trigger saw (tests)
+bool gv_bountyLastKillerValid;         // the last death had a damage source unit (tests)
+int gv_bountyLastKillerOwner;          // its owner, -1 for none (tests)
+int gv_bountyLastKillerHero;           // the hero player it is, 0 for none (tests)
+text[16] gv_walletHudText;             // last HUD text per player (tests)
+string[16] gv_walletHudString;         // the same, as a string (tests compare it)
+trigger gt_Bounty;
+trigger gt_WalletHud;
+
+// The played seats (core/roster, R-ROSTER-5): an unplayed seat has no wallet.
+bool gf_WalletPlayer (int lp_player) {
+    return gf_RosterPlayed(lp_player);
+}
+
+// c_BOUNTY_PERCENT of a cost, rounded to the nearest whole (R-PROG-21).
+int gf_BountyShare (int lp_cost) {
+    if (lp_cost <= 0) {
+        return 0;
+    }
+    return ((lp_cost * c_BOUNTY_PERCENT) + 50) / 100;
+}
+
+// The stock top-bar resource icons (core assets.txt
+// UI/ResourceIconNoBackground0, _1_Terr, _1_Zerg).
+const string c_WALLET_ICON_MINERALS = "Assets\\Textures\\icon-mineral-nobg.dds";
+const string c_WALLET_ICON_GAS_TERRAN = "Assets\\Textures\\icon-gas-terran-nobg.dds";
+const string c_WALLET_ICON_GAS_ZERG = "Assets\\Textures\\icon-gas-zerg_nobg.dds";
+
+string gf_WalletGasIcon (int lp_player) {
+    if (PlayerRace(lp_player) == "Zerg") {
+        return c_WALLET_ICON_GAS_ZERG;
+    }
+    return c_WALLET_ICON_GAS_TERRAN;
+}
+
+// absolutemiddle: the icon centred on the text line, not on its baseline
+// (operator 2026-11-18).
+string gf_WalletIcon (string lp_path, int lp_size) {
+    return "<img path=\"" + lp_path + "\" alignment=\"absolutemiddle\" width=\"" + IntToString(lp_size) + "\" height=\"" + IntToString(lp_size) + "\"/>";
+}
+
+// Minerals and gas as one line: icon, value, icon, value. The one form of
+// every resource text (R-PROG-31): the HUD, the hire cost, the bounty
+// floater. lp_prefix stands before each value ("+" on a gain).
+string gf_WalletResourceText (int lp_player, string lp_prefix, int lp_minerals, int lp_vespene, int lp_iconSize) {
+    return gf_WalletIcon(c_WALLET_ICON_MINERALS, lp_iconSize) + " " + lp_prefix + IntToString(lp_minerals)
+        + "     " + gf_WalletIcon(gf_WalletGasIcon(lp_player), lp_iconSize) + " " + lp_prefix + IntToString(lp_vespene);
+}
+
+void gf_WalletHudUpdate (int lp_player) {
+    string lv_s;
+    text lv_t;
+
+    if (!gf_WalletPlayer(lp_player) || gv_walletLabel == c_invalidDialogControlId) {
+        return;
+    }
+    lv_s = gf_WalletResourceText(lp_player, "", PlayerGetPropertyInt(lp_player, c_playerPropMinerals), PlayerGetPropertyInt(lp_player, c_playerPropVespene), c_WALLET_ICON_SIZE);
+    lv_t = StringToText(lv_s);
+    gv_walletHudString[lp_player] = lv_s;
+    gv_walletHudText[lp_player] = lv_t;
+    libNtve_gf_SetDialogItemText(gv_walletLabel, lv_t, PlayerGroupSingle(lp_player));
+}
+
+void gf_WalletHudCreate () {
+    int lv_p;
+
+    DialogCreate(c_WALLET_HUD_W, c_WALLET_HUD_H, c_anchorTop, 0, c_WALLET_HUD_Y, true);
+    gv_walletDialog = DialogLastCreated();
+    DialogSetImageVisible(gv_walletDialog, false);
+    libNtve_gf_CreateDialogItemLabel(gv_walletDialog, c_WALLET_HUD_W, c_WALLET_HUD_H, c_anchorCenter, 0, 0, StringToText(""), Color(100,100,100), false, 0.0);
+    gv_walletLabel = DialogControlLastCreated();
+    libNtve_gf_SetDialogItemStyle(gv_walletLabel, "SCOBAHudLine", PlayerGroupAll());
+    DialogSetVisible(gv_walletDialog, PlayerGroupAll(), false);
+    for (lv_p = 1; lv_p <= 6; lv_p += 1) {
+        if (gf_WalletPlayer(lv_p)) {
+            DialogSetVisible(gv_walletDialog, PlayerGroupSingle(lv_p), true);
+            gf_WalletHudUpdate(lv_p);
+        }
+    }
+}
+
+// The wallet a seat starts a game with (R-PROG-55). False, and nothing
+// changed: no played seat, or its wallet came from its save (R-PROG-54).
+// The start values are no new progress: the save knows them, so they
+// alone cause no write.
+bool gf_WalletStart (int lp_player) {
+    if (!gf_WalletPlayer(lp_player)) {
+        return false;
+    }
+    // Its own test: the index is a seat's only past the one above.
+    if (gv_heroSaveWallet[lp_player]) {
+        return false;
+    }
+    PlayerModifyPropertyInt(lp_player, c_playerPropMinerals, c_playerPropOperSetTo, c_WALLET_START_MINERALS);
+    PlayerModifyPropertyInt(lp_player, c_playerPropVespene, c_playerPropOperSetTo, c_WALLET_START_VESPENE);
+    gf_HeroSaveWalletKnown(lp_player);
+    return true;
+}
+
+// After the save load of app/init: a loaded wallet is there already.
+void gf_WalletInit () {
+    int lv_p;
+
+    for (lv_p = 1; lv_p <= 6; lv_p += 1) {
+        gf_WalletStart(lv_p);
+    }
+    gf_WalletHudCreate();
+}
+
+// The gain at the victim, as the damage numbers show (R-PROG-23): the
+// mineral and gas icons with the amounts, for the paid player only.
+void gf_BountyFloater (int lp_player, unit lp_victim, int lp_minerals, int lp_vespene) {
+    string lv_text = gf_WalletResourceText(lp_player, "+", lp_minerals, lp_vespene, c_FLOATER_SIZE_BASE);
+
+    gv_bountyFloaterText[lp_player] = lv_text;
+    gv_bountyFloaters[lp_player] += 1;
+    gf_FloaterCreate(lp_player, UnitGetPosition(lp_victim), StringToText(lv_text), Color(100.0, 100.0, 100.0), c_FLOATER_SIZE_BASE);
+}
+
+// The player whose hero lp_killer is, when lp_victim is its enemy; 0 for
+// none. The one rule of a hero kill, for the bounty and the kill line: a
+// kill by any other unit counts for nobody, not a wave unit, not a hired
+// unit, not a companion; an own or allied victim neither (R-PROG-20,
+// R-PROG-71).
+int gf_HeroKillPlayer (unit lp_killer, unit lp_victim) {
+    int lv_player;
+    int lv_owner;
+
+    if (!UnitIsValid(lp_killer) || !UnitIsValid(lp_victim)) {
+        return 0;
+    }
+    lv_player = gf_HeroPlayerFromUnit(lp_killer);
+    if (lv_player == 0 || !gf_WalletPlayer(lv_player)) {
+        return 0;
+    }
+    lv_owner = UnitGetOwner(lp_victim);
+    if (lv_owner == lv_player || libNtve_gf_PlayerIsEnemy(lv_player, lv_owner, libNtve_ge_PlayerRelation_Enemy) == false) {
+        return 0;
+    }
+    return lv_player;
+}
+
+// Pays the player whose hero lp_killer is for killing lp_victim; returns
+// false when it pays nothing: no hero kill (gf_HeroKillPlayer), or a
+// victim that costs nothing. Damage without the killing shot pays nothing
+// either: only the death event calls this.
+bool gf_BountyPay (unit lp_killer, unit lp_victim) {
+    int lv_player = gf_HeroKillPlayer(lp_killer, lp_victim);
+    string lv_type;
+    int lv_m;
+    int lv_g;
+
+    if (lv_player == 0) {
+        return false;
+    }
+    lv_type = UnitGetType(lp_victim);
+    lv_m = gf_BountyShare(UnitTypeGetCost(lv_type, c_unitCostMinerals));
+    lv_g = gf_BountyShare(UnitTypeGetCost(lv_type, c_unitCostVespene));
+    if ((lv_m + lv_g) <= 0) {
+        return false;
+    }
+    PlayerModifyPropertyInt(lv_player, c_playerPropMinerals, c_playerPropOperAdd, lv_m);
+    PlayerModifyPropertyInt(lv_player, c_playerPropVespene, c_playerPropOperAdd, lv_g);
+    gv_bountyCount[lv_player] += 1;
+    gv_bountyMinerals[lv_player] = lv_m;
+    gv_bountyVespene[lv_player] = lv_g;
+    gf_BountyFloater(lv_player, lp_victim, lv_m, lv_g);
+    return true;
+}
+
+// The killing shot: the damage source unit of the death event. It pays the
+// bounty, and the hero says its kill line (systems/progress/kill_line): also for a
+// victim that costs nothing.
+bool gt_Bounty_Func (bool testConds, bool runActions) {
+    unit lv_killer = EventUnitDamageSourceUnit();
+
+    if (!runActions) {
+        return true;
+    }
+    gf_KillLine(gf_HeroKillPlayer(lv_killer, EventUnit()), lv_killer);
+    gv_bountyDeaths += 1;
+    gv_bountyLastKillerValid = UnitIsValid(lv_killer);
+    gv_bountyLastKillerOwner = -1;
+    gv_bountyLastKillerHero = 0;
+    if (UnitIsValid(lv_killer)) {
+        gv_bountyLastKillerOwner = UnitGetOwner(lv_killer);
+        gv_bountyLastKillerHero = gf_HeroPlayerFromUnit(lv_killer);
+    }
+    gf_BountyPay(lv_killer, EventUnit());
+    return true;
+}
+
+bool gt_WalletHud_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (!runActions) {
+        return true;
+    }
+    // The event fires for every player, AI owners 9 and 10 too: past the
+    // end of the per-hero arrays (unit[8] gv_unitTarget).
+    if (!gf_WalletPlayer(lv_p)) {
+        return true;
+    }
+    gf_WalletHudUpdate(lv_p);
+    if (UnitIsValid(gv_unitTarget[lv_p])) {
+        gf_HireButtonApply(lv_p);
+    }
+    return true;
+}
+
+void gt_Wallet_Init () {
+    gt_Bounty = TriggerCreate("gt_Bounty_Func");
+    TriggerAddEventUnitDied(gt_Bounty, null);
+    gt_WalletHud = TriggerCreate("gt_WalletHud_Func");
+    TriggerAddEventPlayerPropChange(gt_WalletHud, c_playerAny, c_playerPropMinerals);
+    TriggerAddEventPlayerPropChange(gt_WalletHud, c_playerAny, c_playerPropVespene);
+}

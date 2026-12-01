@@ -1,122 +1,33 @@
 // Module: ui/abilities_dialog_update
+// The abilities panel of one player: what it shows, its key column, its
+// clicks. It reads the player's skill state (core/skills) and changes none
+// of it: a click is a pick (gf_AbilityLearn, systems/progress/skills).
 
-void gf_AbilitiesSelectionDialogLockAbilities (int lp_buttonClicked, int lp_localPlayer) {
-    int autoDC7462C3_ae;
-    int autoDC7462C3_ai;
-
-    // Variable Declarations
-    int lv_startOfRow;
-    int lv_iButton;
-    int lv_nButtons;
-    int lv_skipButton;
-
-    // Variable Initialization
-    lv_startOfRow = (gf_GetNextRow(lp_buttonClicked) - 4);
-    lv_nButtons = (gf_GetNextRow(lp_buttonClicked) - 1);
-    lv_skipButton = lp_buttonClicked;
-
-    // Implementation
-    autoDC7462C3_ae = lv_nButtons;
-    autoDC7462C3_ai = 1;
-    lv_iButton = lv_startOfRow;
-    for ( ; ( (autoDC7462C3_ai >= 0 && lv_iButton <= autoDC7462C3_ae) || (autoDC7462C3_ai <= 0 && lv_iButton >= autoDC7462C3_ae) ) ; lv_iButton += autoDC7462C3_ai ) {
-        if ((lv_iButton != lv_skipButton)) {
-            gv_abilitiesButtons[lv_iButton].lv_enabled = false;
-        }
-
-    }
-}
-
-void gf_AbilitiesSelectionDialogUnlockAbilities (int lp_buttonClicked, int lp_localPlayer) {
-    int autoA462D043_ae;
-    int autoA462D043_ai;
-
-    // Variable Declarations
-    int lv_startOfRow;
-    int lv_iButton;
-    int lv_nButtons;
-
-    // Variable Initialization
-    lv_startOfRow = gf_GetNextRow(lp_buttonClicked);
-    lv_nButtons = (gf_GetNextRow(lp_buttonClicked) + 3);
-
-    // Implementation
-    autoA462D043_ae = lv_nButtons;
-    autoA462D043_ai = 1;
-    lv_iButton = lv_startOfRow;
-    for ( ; ( (autoA462D043_ai >= 0 && lv_iButton <= autoA462D043_ae) || (autoA462D043_ai <= 0 && lv_iButton >= autoA462D043_ae) ) ; lv_iButton += autoA462D043_ai ) {
-        gv_abilitiesButtons[lv_iButton].lv_enabled = true;
-    }
-    gv_abilitiesButtons[lp_buttonClicked].lv_enabled = false;
-    gv_abilitiesButtons[lp_buttonClicked].lv_learned = true;
-    UnitAbilityEnable(gv_tPSUNIT[lp_localPlayer], gv_abilitiesButtons[lp_buttonClicked].lv_ability, true);
-    UnitAbilityShow(gv_tPSUNIT[lp_localPlayer], gv_abilitiesButtons[lp_buttonClicked].lv_ability, true);
-    if ((lp_buttonClicked > 15) && (lp_buttonClicked < 20)) {
-        gf_AbilitiesSelectionDialogUnlockUltimates(lp_localPlayer);
-    }
-
-}
-
+// The colour icon and the button of each skill, for one player's panel
+// (R-PROG-61). A skill the player can pick: its colour icon and its
+// button. A skill it has learned: its colour icon, no button. Any other:
+// its gray icon, no button. The dialog items are one set for all players;
+// each call sets them for lp_iPlayer alone.
 void gf_AbilitiesSelectionDialogUpdateButtonsandIcons (int lp_iPlayer) {
-    int auto6C461372_ae;
-    int auto6C461372_ai;
-
-    // Variable Declarations
-    int lv_iButton;
-    int lv_nButtons;
-
-    // Variable Initialization
-    lv_nButtons = gv_nAbilitiesButtons;
-
-    // Implementation
-    // Buttons are 0 .. n - 1; index n has no dialog control.
-    auto6C461372_ae = lv_nButtons - 1;
-    auto6C461372_ai = 1;
-    lv_iButton = 0;
-    for ( ; ( (auto6C461372_ai >= 0 && lv_iButton <= auto6C461372_ae) || (auto6C461372_ai <= 0 && lv_iButton >= auto6C461372_ae) ) ; lv_iButton += auto6C461372_ai ) {
-        if ((gv_abilitiesButtons[lv_iButton].lv_enabled == false) && (gv_abilitiesButtons[lv_iButton].lv_learned == false)) {
-            libNtve_gf_SetDialogItemImage(gv_abilitiesSelectionIcons[lv_iButton], gv_abilitiesButtons[lv_iButton].lv_grayIcon, PlayerGroupSingle(lp_iPlayer));
-            DialogControlSetVisible(gv_abilitiesSelectionButtons[lv_iButton], PlayerGroupSingle(lp_iPlayer), false);
-            libNtve_gf_SetDialogItemRenderPriority(gv_abilitiesSelectionIcons[lv_iButton], 515, PlayerGroupSingle(lp_iPlayer));
-        }
-
-        if ((gv_abilitiesButtons[lv_iButton].lv_enabled == false) && (gv_abilitiesButtons[lv_iButton].lv_learned == true)) {
-            libNtve_gf_SetDialogItemImage(gv_abilitiesSelectionIcons[lv_iButton], gv_abilitiesButtons[lv_iButton].lv_icon, PlayerGroupSingle(lp_iPlayer));
-            DialogControlSetVisible(gv_abilitiesSelectionButtons[lv_iButton], PlayerGroupSingle(lp_iPlayer), false);
-            libNtve_gf_SetDialogItemRenderPriority(gv_abilitiesSelectionIcons[lv_iButton], 515, PlayerGroupSingle(lp_iPlayer));
-        }
-
-        if ((gv_abilitiesButtons[lv_iButton].lv_enabled == true) && (gv_abilitiesButtons[lv_iButton].lv_learned == false)) {
-            libNtve_gf_SetDialogItemImage(gv_abilitiesSelectionIcons[lv_iButton], gv_abilitiesButtons[lv_iButton].lv_icon, PlayerGroupSingle(lp_iPlayer));
-            DialogControlSetVisible(gv_abilitiesSelectionButtons[lv_iButton], PlayerGroupSingle(lp_iPlayer), true);
-            libNtve_gf_SetDialogItemRenderPriority(gv_abilitiesSelectionIcons[lv_iButton], 515, PlayerGroupSingle(lp_iPlayer));
-        }
-
-    }
-}
-
-void gf_AbilitiesSelectionDialogUnlockUltimates (int lp_localPlayer) {
-    int autoB3DD060F_ae;
-    int autoB3DD060F_ai;
-
-    // Variable Declarations
-    const int lv_pointsRequired = 2;
     int lv_i;
-    const int lv_rowStart = 20;
+    bool lv_open;
+    bool lv_learned;
+    string lv_image;
 
-    // Variable Initialization
-
-    // Implementation
-    autoB3DD060F_ae = 3;
-    autoB3DD060F_ai = 1;
-    lv_i = 0;
-    for ( ; ( (autoB3DD060F_ai >= 0 && lv_i <= autoB3DD060F_ae) || (autoB3DD060F_ai <= 0 && lv_i >= autoB3DD060F_ae) ) ; lv_i += autoB3DD060F_ai ) {
-        if ((gv_allocatedAbilityPoints[lv_i][lp_localPlayer] > lv_pointsRequired)) {
-            gv_abilitiesButtons[(lv_rowStart + lv_i)].lv_enabled = true;
+    if (!gf_SkillPlayer(lp_iPlayer)) {
+        return;
+    }
+    // Buttons are 0 .. n - 1; index n has no dialog control.
+    for (lv_i = 0; lv_i < gv_nAbilitiesButtons; lv_i += 1) {
+        lv_open = gv_skillOpen[lp_iPlayer][lv_i];
+        lv_learned = gv_skillLearned[lp_iPlayer][lv_i];
+        lv_image = gv_abilitiesButtons[lv_i].lv_icon;
+        if (!lv_open && !lv_learned) {
+            lv_image = gv_abilitiesButtons[lv_i].lv_grayIcon;
         }
-        else {
-            gv_abilitiesButtons[(lv_rowStart + lv_i)].lv_enabled = false;
-        }
+        libNtve_gf_SetDialogItemImage(gv_abilitiesSelectionIcons[lv_i], lv_image, PlayerGroupSingle(lp_iPlayer));
+        DialogControlSetVisible(gv_abilitiesSelectionButtons[lv_i], PlayerGroupSingle(lp_iPlayer), lv_open && !lv_learned);
+        libNtve_gf_SetDialogItemRenderPriority(gv_abilitiesSelectionIcons[lv_i], 515, PlayerGroupSingle(lp_iPlayer));
     }
 }
 
@@ -130,6 +41,12 @@ void gf_AbilitiesSelectionDialogUpdateKeyColumn (int lp_localPlayer, string lp_i
     lv_borderHeight = (gv_cDialogBorderAbilities + gv_cHeaderHeightAbilities + gv_cRowGapAbilities);
 
     // Implementation
+    // The column has gv_abilitiesSelectionTotalColumnButtons slots. A pick
+    // past the last one (the development key, or a save made with it) has
+    // no slot: it was an index past the arrays.
+    if (gv_abilitiesSelectionAdditionalColumnAllocatedPoints[lp_localPlayer] > gv_abilitiesSelectionTotalColumnButtons) {
+        return;
+    }
     libNtve_gf_SetDialogItemImage(gv_abilitiesSelectionAdditionaColumnImages[gv_abilitiesSelectionAdditionalColumnAllocatedPoints[lp_localPlayer]], lp_imageToChange, PlayerGroupSingle(lp_localPlayer));
     libNtve_gf_SetDialogItemTooltip(gv_abilitiesSelectionAdditionaColumnKeys[gv_abilitiesSelectionAdditionalColumnAllocatedPoints[lp_localPlayer]], lp_toolTipToChange, PlayerGroupSingle(lp_localPlayer));
     gv_abilitiesSelectionAdditionalColumnAllocatedPoints[lp_localPlayer] += 1;
@@ -173,6 +90,8 @@ bool gt_AbilitiesandStatsTriggerDevelopment_Func (bool testConds, bool runAction
 
     gv_availableAbilityPoints[lv_iPlayer] += 1;
     gv_availableStatPoints[lv_iPlayer] += 9;
+    // These points are progress as any other: they go into the save.
+    gf_HeroSaveMark(lv_iPlayer);
     gf_SBDialogShowStatsButton(0);
     gf_SBDialogShowAbilitiesButton(lv_iPlayer);
     return true;
@@ -219,7 +138,6 @@ void gt_SBDialogAbilitiesCallback_Init () {
 bool gt_AbilitiesSelectionDialogCallback_Func (bool testConds, bool runActions) {
     int autoF8ECBB8E_ae;
     int autoF8ECBB8E_ai;
-    int autoF1950733_val;
 
     // Variable Declarations
     int lv_localPlayer;
@@ -246,80 +164,12 @@ bool gt_AbilitiesSelectionDialogCallback_Func (bool testConds, bool runActions) 
     lv_iButton = 0;
     for ( ; ( (autoF8ECBB8E_ai >= 0 && lv_iButton <= autoF8ECBB8E_ae) || (autoF8ECBB8E_ai <= 0 && lv_iButton >= autoF8ECBB8E_ae) ) ; lv_iButton += autoF8ECBB8E_ai ) {
         if ((EventDialogControl() == gv_abilitiesSelectionButtons[lv_iButton])) {
-            if ((gv_abilitiesButtons[lv_iButton].lv_enabled == true) && (gv_abilitiesButtons[lv_iButton].lv_learned == false) && (gv_availableAbilityPoints[lv_localPlayer] > 0) && (lv_iButton < 20)) {
-                gv_abilitiesButtons[lv_iButton].lv_enabled = false;
-                gv_abilitiesButtons[lv_iButton].lv_learned = true;
-                gv_availableAbilityPoints[lv_localPlayer] -= 1;
-                gf_AbilitiesSelectionDialogLockAbilities(lv_iButton, lv_localPlayer);
-                gf_AbilitiesSelectionDialogUnlockAbilities(lv_iButton, lv_localPlayer);
-                gf_AbilitiesSelectionDialogUpdateButtonsandIcons(lv_localPlayer);
-                gv_allocatedAbilityPoints[gf_GetTalentTreeType(lv_iButton)][lv_localPlayer] += 1;
-                gf_AbilitiesSelectionDialogUpdateKeyColumn(lv_localPlayer, gv_abilitiesButtons[lv_iButton].lv_icon, gv_abilitiesButtons[lv_iButton].lv_tooltip);
-            }
-            else {
+            // The pick is gf_AbilityLearn. No skill point: say so. Any other
+            // pick that cannot be made shows no message, as before.
+            if (!gf_AbilityLearn(lv_localPlayer, lv_iButton)) {
                 if ((gv_availableAbilityPoints[lv_localPlayer] == 0)) {
                     UIClearMessages(PlayerGroupSingle(lv_localPlayer), c_messageAreaAll);
                     UIDisplayMessage(PlayerGroupSingle(lv_localPlayer), c_messageAreaSubtitle, StringExternal("Param/Value/CE73F468"));
-                }
-                else {
-                    if ((gv_abilitiesButtons[lv_iButton].lv_enabled == true) && (gv_abilitiesButtons[lv_iButton].lv_learned == false) && (gv_availableAbilityPoints[lv_localPlayer] > 0) && (lv_iButton >= 20)) {
-                        autoF1950733_val = lv_iButton;
-                        if (autoF1950733_val == 20) {
-                            if ((gv_allocatedAbilityPoints[0][lv_localPlayer] >= 3)) {
-                                gv_abilitiesButtons[lv_iButton].lv_enabled = false;
-                                gv_abilitiesButtons[lv_iButton].lv_learned = true;
-                                gv_availableAbilityPoints[lv_localPlayer] -= 1;
-                                gf_AbilitiesSelectionDialogLockAbilities(lv_iButton, lv_localPlayer);
-                                gf_AbilitiesSelectionDialogUnlockAbilities(lv_iButton, lv_localPlayer);
-                                gf_AbilitiesSelectionDialogUpdateButtonsandIcons(lv_localPlayer);
-                                gv_allocatedAbilityPoints[gf_GetTalentTreeType(lv_iButton)][lv_localPlayer] += 1;
-                                gf_AbilitiesSelectionDialogUpdateKeyColumn(lv_localPlayer, gv_abilitiesButtons[lv_iButton].lv_icon, gv_abilitiesButtons[lv_iButton].lv_tooltip);
-                            }
-
-                        }
-                        else if (autoF1950733_val == 21) {
-                            if ((gv_allocatedAbilityPoints[1][lv_localPlayer] >= 3)) {
-                                gv_abilitiesButtons[lv_iButton].lv_enabled = false;
-                                gv_abilitiesButtons[lv_iButton].lv_learned = true;
-                                gv_availableAbilityPoints[lv_localPlayer] -= 1;
-                                gf_AbilitiesSelectionDialogLockAbilities(lv_iButton, lv_localPlayer);
-                                gf_AbilitiesSelectionDialogUnlockAbilities(lv_iButton, lv_localPlayer);
-                                gf_AbilitiesSelectionDialogUpdateButtonsandIcons(lv_localPlayer);
-                                gv_allocatedAbilityPoints[gf_GetTalentTreeType(lv_iButton)][lv_localPlayer] += 1;
-                                gf_AbilitiesSelectionDialogUpdateKeyColumn(lv_localPlayer, gv_abilitiesButtons[lv_iButton].lv_icon, gv_abilitiesButtons[lv_iButton].lv_tooltip);
-                            }
-
-                        }
-                        else if (autoF1950733_val == 22) {
-                            if ((gv_allocatedAbilityPoints[2][lv_localPlayer] >= 3)) {
-                                gv_abilitiesButtons[lv_iButton].lv_enabled = false;
-                                gv_abilitiesButtons[lv_iButton].lv_learned = true;
-                                gv_availableAbilityPoints[lv_localPlayer] -= 1;
-                                gf_AbilitiesSelectionDialogLockAbilities(lv_iButton, lv_localPlayer);
-                                gf_AbilitiesSelectionDialogUnlockAbilities(lv_iButton, lv_localPlayer);
-                                gf_AbilitiesSelectionDialogUpdateButtonsandIcons(lv_localPlayer);
-                                gv_allocatedAbilityPoints[gf_GetTalentTreeType(lv_iButton)][lv_localPlayer] += 1;
-                                gf_AbilitiesSelectionDialogUpdateKeyColumn(lv_localPlayer, gv_abilitiesButtons[lv_iButton].lv_icon, gv_abilitiesButtons[lv_iButton].lv_tooltip);
-                            }
-
-                        }
-                        else if (autoF1950733_val == 23) {
-                            if ((gv_allocatedAbilityPoints[3][lv_localPlayer] >= 3)) {
-                                gv_abilitiesButtons[lv_iButton].lv_enabled = false;
-                                gv_abilitiesButtons[lv_iButton].lv_learned = true;
-                                gv_availableAbilityPoints[lv_localPlayer] -= 1;
-                                gf_AbilitiesSelectionDialogLockAbilities(lv_iButton, lv_localPlayer);
-                                gf_AbilitiesSelectionDialogUnlockAbilities(lv_iButton, lv_localPlayer);
-                                gf_AbilitiesSelectionDialogUpdateButtonsandIcons(lv_localPlayer);
-                                gv_allocatedAbilityPoints[gf_GetTalentTreeType(lv_iButton)][lv_localPlayer] += 1;
-                                gf_AbilitiesSelectionDialogUpdateKeyColumn(lv_localPlayer, gv_abilitiesButtons[lv_iButton].lv_icon, gv_abilitiesButtons[lv_iButton].lv_tooltip);
-                            }
-
-                        }
-                        else {
-                        }
-                    }
-
                 }
             }
         }

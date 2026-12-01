@@ -43,10 +43,11 @@ fixed gf_QuakeAmp (fixed lp_d, fixed lp_radius, fixed lp_move) {
 }
 
 // Speed share 0-1: current speed over full speed. Without a full speed, any
-// movement counts as full.
+// movement counts as full. The full speed is the unit's speed now: a hero
+// with speed points was "full" below its own speed with the data value.
 fixed gf_QuakeMove (unit lp_u) {
     fixed lv_now = UnitGetPropertyFixed(lp_u, c_unitPropMovementSpeedCurrent, c_unitPropCurrent);
-    fixed lv_max = UnitGetPropertyFixed(lp_u, c_unitPropMovementSpeed, c_unitPropNormal);
+    fixed lv_max = UnitGetPropertyFixed(lp_u, c_unitPropMovementSpeed, c_unitPropCurrent);
 
     if (lv_now <= 0.0) {
         return 0.0;

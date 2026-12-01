@@ -155,7 +155,7 @@ def _check_target(checks) -> None:
 
 FLOATERS = ("FloatRange", "FloatMiss", "FloatFriendly")
 
-# Crosshair kinds, R-TPS-23 to 26: white, green, yellow, gray.
+# Crosshair kinds, R-TPS-23 to 26: white, green, yellow, dark green.
 RETICLE_NORMAL, RETICLE_ENEMY, RETICLE_FRIENDLY, RETICLE_ENEMY_FAR = 0, 1, 2, 3
 
 

@@ -23,6 +23,141 @@ void gf_FloaterCreate (int lp_player, point lp_point, text lp_text, color lp_col
     TextTagShow(lv_tag, PlayerGroupSingle(lp_player), true);
 }
 
+// --- damage number arc (R-PROG-41) -------------------------------------
+
+// The height a damage number starts at, above the ground under the unit:
+// the middle of the unit's hit volume in z (operator 2026-11-30; a fixed
+// 1.6 before), on top of the unit's own height above the ground (a flyer).
+// A type without a hit volume: the unit's origin. This lookup records no
+// missing type; that count is the TPS pick's (gf_HvTypeIndex).
+fixed gf_FloaterArcStart (unit lp_unit) {
+    string lv_key;
+    fixed lv_height;
+
+    lv_key = "HV_" + UnitGetType(lp_unit);
+    lv_height = UnitGetHeight(lp_unit);
+    if (DataTableValueExists(true, lv_key)) {
+        lv_height += gf_HvMidZ(DataTableGetInt(true, lv_key));
+    }
+    return MaxF(lv_height, 0.0);
+}
+
+// Height above the ground lp_age seconds after the start: the start height,
+// the up speed, and gravity pulling down. Never below the ground.
+fixed gf_FloaterArcHeight (fixed lp_start, fixed lp_up, fixed lp_age) {
+    return MaxF(lp_start + lp_up * lp_age - (c_FLOATER_ARC_GRAVITY * lp_age * lp_age) / 2.0, 0.0);
+}
+
+// Seconds from the start until the number is on the ground.
+fixed gf_FloaterArcFlight (fixed lp_start, fixed lp_up) {
+    return (lp_up + SquareRoot(lp_up * lp_up + 2.0 * c_FLOATER_ARC_GRAVITY * lp_start)) / c_FLOATER_ARC_GRAVITY;
+}
+
+void gf_FloaterArcEnd (int lp_slot) {
+    if (!gv_floaterArcOn[lp_slot]) {
+        return;
+    }
+    TextTagDestroy(gv_floaterArcTag[lp_slot]);
+    gv_floaterArcOn[lp_slot] = false;
+}
+
+// The free slot, or the oldest one when all fly: its number ends early.
+int gf_FloaterArcSlot () {
+    int lv_slot;
+    int lv_oldest;
+
+    lv_oldest = 0;
+    for (lv_slot = 0; lv_slot < c_FLOATER_ARC_POOL; lv_slot += 1) {
+        if (!gv_floaterArcOn[lv_slot]) {
+            return lv_slot;
+        }
+        if (gv_floaterArcAt[lv_slot] < gv_floaterArcAt[lv_oldest]) {
+            lv_oldest = lv_slot;
+        }
+    }
+    gf_FloaterArcEnd(lv_oldest);
+    return lv_oldest;
+}
+
+// A number that flies an arc from the middle of lp_victim's hit volume: up
+// and to the left or the right of the player's screen (a coin flip), then
+// down to the ground under gravity. The tick moves it; the engine only
+// fades it.
+void gf_FloaterArcCreate (int lp_player, unit lp_victim, text lp_text, color lp_color, int lp_size) {
+    int lv_slot;
+    int lv_tag;
+    point lv_point;
+    fixed lv_angle;
+    fixed lv_side;
+    fixed lv_flight;
+
+    lv_slot = gf_FloaterArcSlot();
+    lv_point = PointWithOffset(UnitGetPosition(lp_victim), RandomFixed(0.0 - c_FLOATER_JITTER, c_FLOATER_JITTER), RandomFixed(0.0 - c_FLOATER_JITTER, c_FLOATER_JITTER));
+    gv_floaterArcStart[lv_slot] = gf_FloaterArcStart(lp_victim);
+    // The camera yaw is the direction the player looks along: screen right
+    // is 90 degrees clockwise of it.
+    gv_floaterArcSign[lv_slot] = 1;
+    lv_angle = CameraGetYaw(lp_player) - 90.0;
+    if (RandomInt(0, 1) == 0) {
+        gv_floaterArcSign[lv_slot] = -1;
+        lv_angle = CameraGetYaw(lp_player) + 90.0;
+    }
+    lv_side = RandomFixed(c_FLOATER_ARC_SIDE_MIN, c_FLOATER_ARC_SIDE_MAX);
+    gv_floaterArcUp[lv_slot] = RandomFixed(c_FLOATER_ARC_UP_MIN, c_FLOATER_ARC_UP_MAX);
+    lv_flight = gf_FloaterArcFlight(gv_floaterArcStart[lv_slot], gv_floaterArcUp[lv_slot]);
+    gv_floaterArcFlight[lv_slot] = lv_flight;
+    gv_floaterArcX[lv_slot] = PointGetX(lv_point);
+    gv_floaterArcY[lv_slot] = PointGetY(lv_point);
+    gv_floaterArcSideX[lv_slot] = Cos(lv_angle) * lv_side;
+    gv_floaterArcSideY[lv_slot] = Sin(lv_angle) * lv_side;
+    gv_floaterArcAt[lv_slot] = GameGetMissionTime();
+    gv_floaterArcHeight[lv_slot] = gv_floaterArcStart[lv_slot];
+
+    TextTagCreate(lp_text, lp_size, lv_point, gv_floaterArcStart[lv_slot], true, false, PlayerGroupSingle(lp_player));
+    lv_tag = TextTagLastCreated();
+    TextTagSetColor(lv_tag, c_textTagColorText, lp_color);
+    // The script ends the tag at the landing. The engine's own end is a
+    // second later: a tag id the engine has freed is never moved.
+    TextTagSetTime(lv_tag, c_textTagTimeDuration, lv_flight + 1.0);
+    TextTagSetTime(lv_tag, c_textTagTimeFadeOut, lv_flight * c_FLOATER_ARC_FADE_FROM);
+    TextTagSetTime(lv_tag, c_textTagTimeFadeDuration, lv_flight * (1.0 - c_FLOATER_ARC_FADE_FROM));
+    TextTagShow(lv_tag, PlayerGroupSingle(lp_player), true);
+    gv_floaterArcTag[lv_slot] = lv_tag;
+    gv_floaterArcOn[lv_slot] = true;
+    gv_floaterArcLast = lv_slot;
+    gv_floaterArcCount += 1;
+}
+
+// Moves every number in flight and ends it on the ground.
+bool gt_FloaterArcTick_Func (bool testConds, bool runActions) {
+    int lv_slot;
+    fixed lv_age;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_slot = 0; lv_slot < c_FLOATER_ARC_POOL; lv_slot += 1) {
+        if (!gv_floaterArcOn[lv_slot]) {
+            continue;
+        }
+        lv_age = GameGetMissionTime() - gv_floaterArcAt[lv_slot];
+        if (lv_age >= gv_floaterArcFlight[lv_slot]) {
+            gv_floaterArcHeight[lv_slot] = 0.0;
+            gv_floaterArcLanded += 1;
+            gf_FloaterArcEnd(lv_slot);
+            continue;
+        }
+        gv_floaterArcHeight[lv_slot] = gf_FloaterArcHeight(gv_floaterArcStart[lv_slot], gv_floaterArcUp[lv_slot], lv_age);
+        TextTagSetPosition(gv_floaterArcTag[lv_slot], Point(gv_floaterArcX[lv_slot] + gv_floaterArcSideX[lv_slot] * lv_age, gv_floaterArcY[lv_slot] + gv_floaterArcSideY[lv_slot] * lv_age), gv_floaterArcHeight[lv_slot]);
+    }
+    return true;
+}
+
+void gt_FloaterArcTick_Init () {
+    gt_FloaterArcTick = TriggerCreate("gt_FloaterArcTick_Func");
+    TriggerAddEventTimePeriodic(gt_FloaterArcTick, c_FLOATER_ARC_TICK, c_timeGame);
+}
+
 bool gt_DamageFloater_Func (bool testConds, bool runActions) {
     unit lv_victim;
     unit lv_source;
@@ -57,7 +192,7 @@ bool gt_DamageFloater_Func (bool testConds, bool runActions) {
 
     lv_amount = FixedToInt(Round(lv_damage));
     lv_text = StringToText(IntToString(lv_amount));
-    gf_FloaterCreate(lv_player, UnitGetPosition(lv_victim), lv_text, Color(100.0, 25.0, 25.0), gf_FloaterDamageSize(lv_damage));
+    gf_FloaterArcCreate(lv_player, lv_victim, lv_text, Color(100.0, 25.0, 25.0), gf_FloaterDamageSize(lv_damage));
     return true;
 }
 

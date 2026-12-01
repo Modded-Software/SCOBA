@@ -77,7 +77,7 @@ States: `[planned]` = not built; `[built]` = code exists, no test passed;
 | Module | Job |
 | --- | --- |
 | `systems/hero_drop` | Per seat: one death trigger for all played seats (`gf_UnitIsHero`); the wave calls `gf_HeroDropGo(p, podA, podB)`; the drop sequence per seat (SPEC-HERO-DROP 3a): scene, zoom, pod, its clock and its camera shot, touchdown. Fixed yaw `c_DROP_YAW`. |
-| `systems/hero_return` | Touchdown: a fresh hero unit of the dead hero's type at the pod; current stat values (`c_unitPropCurrent`) and learned abilities carried; the dead unit removed; `gf_HeroBindPlayer(p, unit)`. No `UnitRevive`. |
+| `systems/hero_return` | Touchdown: a fresh hero unit of the dead hero's type at the pod; current stat values (`c_unitPropCurrent`) carried, its player's skills put on (`gf_SkillsApply`); the dead unit removed; `gf_HeroBindPlayer(p, unit)`. No `UnitRevive`. |
 | `core/input_hold`, `systems/scene` | `gv_inputHeld[p]`, written only by the scene (`gf_SceneEnter`, `gf_SceneLeave`). Every gated trigger checks `gf_InputHeld(player)` first; no trigger is disabled. |
 | camera guards | No separate owner module. The writers read the seat's own state: `camera_refollow` (intro, pending, pod), `camera_dof` (intro, pod), `camera` clamp (pod), all `[p]`. |
 | `systems/intro`, `intro_flow` | State, prompt, countdown, shot per seat; Space per seat (`EventPlayer()`). Scenery (seed units, prompt dialog) once for the game. |
@@ -114,8 +114,9 @@ Two clients and the lobby are operator checks (AC-ROSTER-1, 2).
 
 ## 6. Known limits
 
-- `gv_abilitiesButtons` (learned abilities) and the dialog ids are one table
-  for all players: a second played seat shares them. Not per seat yet.
+- Skills are per seat since 2026-11-30 (SPEC-PROGRESSION 9, R-PROG-60 to
+  63): what a seat learned and can pick. `gv_abilitiesButtons` (what a skill
+  is) and the dialog ids stay one table for all players. Not run in a game.
 - Two seats run the intro on one client in the `intro` `seats` test only; real network sync is untested (operator).
 - `gv_heroActive`, `gv_heroTosh`, `gv_heroKerrigan` are player 1's
   developer switch state.

@@ -17,6 +17,7 @@ PROFILE_MAPS = {
         "fprot": "SCOBA256_fprot.SC2Map",
         "flora": "SCOBA256_flora.SC2Map",
         "crushtest": "SCOBA256_crushtest.SC2Map",
+        "defenses": "SCOBA256_defenses.SC2Map",
         "fxgallery": "SCOBA256_fxgallery.SC2Map",
         "waterprobe": "SCOBA256_waterprobe.SC2Map",
         "dissolveview": "SCOBA256_dissolveview.SC2Map",
@@ -37,6 +38,7 @@ PROFILE_MAPS = {
         "hdbake": "SCOBA256_hdbake.SC2Map",
         "loadwait": "SCOBA256_loadwait.SC2Map",
         "cinematic": "SCOBA256_cinematic.SC2Map",
+        "progress": "SCOBA256_progress.SC2Map",
 }
 
 
@@ -59,6 +61,7 @@ PROFILE_BANKS = {
     "fprot": ("SCOBAFPROT",),
     "flora": ("SCOBAFLORA",),
     "crushtest": ("SCOBACRUSH",),
+    "defenses": ("SCOBADEFENSES",),
     "fxgallery": (),
     "waterprobe": ("SCOBAWATERPROBE",),
     "dissolveview": ("SCOBADISSOLVE",),
@@ -79,6 +82,8 @@ PROFILE_BANKS = {
     "hdbake": ("SCOBAHDBAKE",),
     "loadwait": ("SCOBALOADWAIT",),
     "cinematic": ("SCOBACINETEST",),
+    # The second is the save and wallet groups' own hero save (galaxy/progress/progress_save.galaxy).
+    "progress": ("SCOBAPROGRESS", "SCOBAPROGSAVE"),
 }
 
 
@@ -122,6 +127,9 @@ def profile_module(name):
     if name == "crushtest":
         from . import crushtest
         return crushtest
+    if name == "defenses":
+        from .defenses import spec as defenses
+        return defenses
     if name == "waterprobe":
         from . import waterprobe
         return waterprobe
@@ -173,4 +181,7 @@ def profile_module(name):
     if name == "cinematic":
         from . import cinematic
         return cinematic
+    if name == "progress":
+        from .progress import spec as progress
+        return progress
     raise SystemExit(f"unknown test profile: {name}")

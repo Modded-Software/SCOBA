@@ -1,9 +1,10 @@
 // The state index is worked out again when the pipeline's code changed
 // (SPEC-VIEWER 17.1). The head names the hash of the code that wrote it
-// (scripts/hdtex/core/view.py `code`); the server makes the same hash
-// (core/textures.ts `pipelineCode`) and, at its start, indexes a dataset
-// whose head names another. A server of its own: it is stopped, its head is
-// given another code, and it is started again on the same store.
+// (scripts/hdtex/core/view.py `code`); the server reads that same hash from
+// the pipeline (`hd_textures.py code`, core/textures.ts `pipelineCode`, D41)
+// and, at its start, indexes a dataset whose head names another. A server of
+// its own: it is stopped, its head is given another code, and it is started
+// again on the same store.
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join, resolve } from 'node:path';
@@ -40,7 +41,7 @@ function putHead(store, head) {
 
 test('the head names the code that wrote it; a head of other code is indexed again at the start, one of this code is not', async ({ worker }, testInfo) => {
   const { pipelineCode } = await source('src/server/core/textures.ts');
-  const code = pipelineCode(REPO);
+  const code = pipelineCode(REPO, process.env);
   expect(code).toMatch(/^[0-9a-f]{64}$/);
   let server = await ownServer(worker, testInfo.parallelIndex, 'index-code');
   const { store, datasets, root, port } = server;

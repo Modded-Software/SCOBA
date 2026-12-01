@@ -4,8 +4,10 @@
 **Status:** Variants, skins and bake (3.2, 3.5, 3.7, 3.8) are stated by the
 operator on 2026-11-24, second statement. They replace steps, kinds, chains,
 selections and picks (section 6). Rows marked [agent] are the agent's, not
-the operator's. Awaiting operator review of this text. Not built: the
-specification lists the state of each requirement.
+the operator's. Built and host-tested (SPEC-HD-TEXTURES 10 lists the runs),
+except the shared-actor copy of R-HD-141 (code fix decided 2026-11-29). The
+size model of R-HD-86 changes by the operator decision of 2026-11-29 (A3);
+code pending. The specification lists the state of each requirement.
 
 Operator statement (2026-11-24): "each individual texture can have
 variants; introduce concept of skins - configurable presets for each of
@@ -134,7 +136,7 @@ Implementation lives in
 | ID | Requirement |
 | --- | --- |
 | R-HD-85 | One texture store MUST hold the variants, the skins, the bakes and the edit sessions (REQ-PHOTOCRAFT) of every game and every dataset, in one layout. It MUST be outside git. One machine setting MUST name its place. |
-| R-HD-86 | Variants MUST exist side by side. Making one MUST NOT change another. |
+| R-HD-86 | Variants MUST exist side by side. Making one MUST NOT change another. Each size of a recipe MUST be its own kept variant with its own entry: asking a new size MUST make a new variant beside the kept ones, and MUST NOT rewrite a kept entry (operator 2026-11-29, A3: sizes moved out of the shared entry, so add_size no longer rewrites one). |
 | R-HD-87 | Datasets that hold the same original MUST share its variants. |
 | R-HD-158 | A kept variant MUST NOT be changed or overwritten by a request. A request that would make a kept variant again MUST make a new variant with a new id beside it. A skin or bake that names the old one MUST keep naming it, with its files and its marks as they were (operator 2026-11-26, after the remake of O-HDS-18). The new id MUST be the old one with a revision on its last step: `pbrify~2@512` beside `pbrify@512`. A request MUST NOT make a further revision while a kept one can serve it; its reply MUST name the variant that serves it. [agent: the last two sentences] |
 | R-HD-159 | A request of several steps MUST take a kept variant as the input of a step where one holds that step's result, and MUST NOT make it again (operator 2026-11-26). That holds for an input kept without its planes and for one whose edges were made for the other rule (R-HD-91). A stale input (R-HD-88) MUST refuse the request with the reason. [agent: the stale rule] |
@@ -167,7 +169,7 @@ skin of that name.
 
 | ID | Requirement |
 | --- | --- |
-| R-HD-97 | A variant MUST be made on request only. Nothing MUST be upscaled that was not asked for. |
+| R-HD-97 | A variant MUST be made on request only. Nothing MUST be upscaled that was not asked for. A request whose input variant is not made yet MUST make that input first, as part of the same ask: the chain of inputs the asked variant needs is asked by the one request (operator 2026-11-29, A2: keep make-input-first). |
 | R-HD-98 | Requests MUST be queued. The GPU work MUST run on GPU 1, one plane at a time (operator 2026-11-24: "move it to GPU1"). GPU 0 drives the desktop and MUST NOT be used. |
 | R-HD-99 | A request MUST report its state: queued, upscaling, encoding, done, or failed with the reason. The state MUST outlive the program that asked. |
 | R-HD-100 | A failed request MUST NOT leave a variant. |
@@ -252,25 +254,23 @@ solid color". The second replaces the gray.
 
 ## 4. Operator Checks
 
-Only a person can judge these. The tooling does not claim them.
-
-| ID | Check |
-| --- | --- |
-| O-HD-1 | The ground in the game looks sharper than before and keeps its look. |
-| O-HD-2 | No seams, grain, or invented patterns show on the ground. |
-| O-HD-3 | Lighting on the ground looks as before: no flat or inverted bumps, no new shine. |
-| O-HD-4 | The game runs as smoothly as before. |
-| O-HD-5 | Models with baked skins look sharper and keep their look: edges of leaves, team colour, glow, and shine. |
-| O-HD-6 | The classic units look and animate right in the game: stand, walk, attack, death, portrait; the Hive at its scale of the map. |
-| O-HD-7 | The psi destroyer shows no see-through holes from any side or from below. What was a hole shows the texture of the surface, with no flicker, and its lighting fits the model. |
-| O-HD-8 | Whether a variant is good enough to bake. The limits of 3.3 only flag what is measurably wrong. |
+Only a person can judge these. The tooling does not claim them. The visual
+acceptance checklist O-HD-1 to O-HD-8 lives in
+[OPERATOR-CHECKS](OPERATOR-CHECKS.md), accepted by the operator on
+2026-11-29 and moved out of this specification. A verdict on each needs the
+operator to look at the game; none is marked verified here.
 
 ## 5. Open
 
 | ID | Question |
 | --- | --- |
-| O-HD-9 | R-HD-90 keeps today's rule: a problem refuses a bake unless the variant is accepted. The operator asked to show the numbers; he did not say whether a problem may still be baked. [agent] |
-| O-HD-10 | Today `pbrify` gets colour planes only; data planes get `fast`, because `pbrify` draws a crosshatch into masks and normal maps. The operator named only `seedvr2` as blocked. The design keeps today's rule for `pbrify`. [agent] |
+| O-HD-9 | Closed (operator 2026-11-29): a problem refuses a bake unless the variant is accepted. Today's rule stands. R-HD-90 keeps it. |
+| O-HD-10 | Closed (operator 2026-11-29): `pbrify` gets colour planes only; data planes get `fast`, as today. R-HD-122 keeps it. |
+| O-HD-11 | Closed (operator 2026-11-29, A1): R-HD-158 stands. A request of a kept variant makes a new revision beside it; it is never overwritten. The duplicate this produces is by design. |
+| O-HD-12 | Closed (operator 2026-11-29, C33): the texture window lists every file the store holds for a texture, old and new together. No size is hidden. |
+| O-HD-13 | Closed (operator 2026-11-29, A8): R-HD-141 stands. A unit bake copies its actors and models so it changes that unit only. The shared-actor gap (SPEC-HD-TEXTURES 5.2) is a code fix, not a rule change. |
+| O-HD-14 | Closed (operator 2026-11-29, B18): the 1% triangle-share rule is accepted. Raw values for `belshirtreea_diffuse` (`scratch/tiling_probe.py`): 190 layers, 23050 triangles, 0 spans, share 0.000000, no scroll -> does not tile, correct for a tree doodad. The kept entry's `tiles: true` was the migration's blanket (D34), wrong data. The remediation's second step (`scratch/store_tiles.py`) corrects the store's `tiles` from the heuristic; the operator runs it. |
+| O-HD-15 | Open (operator 2026-11-29, A9/D34): the live store holds wrong data the migration wrote (`tiles: true` blanket) and 244 program-written `accepted` marks (R-HD-161). A one-time remediation script is written under scratch; the operator runs it as store owner. The store is read-only otherwise. |
 
 ## 6. Withdrawn
 

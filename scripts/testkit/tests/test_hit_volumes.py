@@ -211,6 +211,56 @@ class GalaxyTests(unittest.TestCase):
         self.assertEqual(galaxy.stale(galaxy.OUT_DIR, files), [])
 
 
+class MidZTests(unittest.TestCase):
+    """The z middle of a volume: where a damage number starts (R-PROG-41)."""
+
+    def test_sphere_and_capsule_extent(self) -> None:
+        self.assertEqual(galaxy.z_extent({"k": "sphere", "c": [3, 4, 1.0], "r": 0.5}), (0.5, 1.5))
+        # A leaning capsule: the lower end less the radius, the upper end plus it.
+        cap = {"k": "capsule", "a": [0, 0, 2.0], "b": [5, 0, 0.5], "r": 0.25}
+        self.assertEqual(galaxy.z_extent(cap), (0.25, 2.25))
+
+    def test_box_extent_is_exact(self) -> None:
+        upright = {"k": "box", "c": [0, 0, 2], "u": AXES, "h": [1, 2, 4]}
+        self.assertEqual(galaxy.z_extent(upright), (-2, 6))
+        # Turned 90 degrees about x: the half size 2 now stands in z.
+        turned = {"k": "box", "c": [0, 0, 2], "u": [[1, 0, 0], [0, 0, 1], [0, -1, 0]], "h": [1, 2, 4]}
+        self.assertEqual(galaxy.z_extent(turned), (0, 4))
+        # Tilted 45 degrees about x: both of the last two half sizes count.
+        d = math.sqrt(0.5)
+        tilted = {"k": "box", "c": [0, 0, 0], "u": [[1, 0, 0], [0, d, d], [0, -d, d]], "h": [1, 2, 4]}
+        lo, hi = galaxy.z_extent(tilted)
+        self.assertAlmostEqual(hi, 6 * d)
+        self.assertAlmostEqual(lo, -6 * d)
+
+    def test_middle_spans_all_shapes(self) -> None:
+        shapes = [{"k": "sphere", "c": [0, 0, 0.5], "r": 0.5}, {"k": "capsule", "a": [0, 0, 1], "b": [0, 0, 3], "r": 1.0}]
+        # Lowest 0, highest 4.
+        self.assertAlmostEqual(galaxy.mid_z(shapes), 2.0)
+        # Negative: it is not the mean of the shape centres (0.5 and 2 give 1.25).
+        self.assertNotAlmostEqual(galaxy.mid_z(shapes), 1.25)
+
+    def test_the_map_divides_the_pick_factor_out(self) -> None:
+        # The map holds the enlarged shapes: their middle, divided by the
+        # factor, is the measured middle.
+        shapes = [{"k": "sphere", "c": [0, 0, 0.5], "r": 0.5}, {"k": "box", "c": [0, 0, 2], "u": AXES, "h": [1, 2, 1]}]
+        big = [galaxy.inflate(s, galaxy.HV_INFLATE) for s in shapes]
+        self.assertAlmostEqual(galaxy.mid_z(big) / galaxy.HV_INFLATE, galaxy.mid_z(shapes))
+        source = (galaxy.ROOT / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "systems" / "hit_volumes.galaxy")
+        self.assertIn(f"const fixed c_HV_INFLATE = {galaxy.HV_INFLATE};", source.read_text(encoding="utf-8"))
+
+    def test_middle_matches_the_measured_z_range(self) -> None:
+        # Spheres and capsules only: the JSON z range is exact for them.
+        units = galaxy.load_json()["units"]
+        for name in ("Marine", "Zergling", "Thor", "ToshSCOBA"):
+            rec = units[name]
+            self.assertTrue(all(s["k"] != "box" for s in rec["shapes"]), name)
+            self.assertAlmostEqual(galaxy.mid_z(rec["shapes"]), (rec["zmin"] + rec["zmax"]) / 2.0, places=3, msg=name)
+        # The old fixed 1.6 fits neither: above a Marine's middle, below a Thor's.
+        self.assertLess(galaxy.mid_z(units["Marine"]["shapes"]), 1.6 - 0.5)
+        self.assertGreater(galaxy.mid_z(units["Thor"]["shapes"]), 1.6 + 0.5)
+
+
 # The tpspick.galaxy cases: (type, dx, facing, model point, picks the unit).
 IN_GAME = {
     ("tps_pick_medic", "thead"): ("Medic", 6.0, 0.0, (0.0, 0.0, 0.85), True),

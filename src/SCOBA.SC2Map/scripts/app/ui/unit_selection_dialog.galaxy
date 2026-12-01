@@ -1,69 +1,28 @@
 // Module: ui/unit_selection_dialog
+// The stats panel (REQ-PROGRESSION 3.3, REQ-UI-PANELS). One row per stat:
+// icon, name, the hero's value now with the percent of its points, and a
+// plus button that spends one point. The values come from ui/stats_dialog.
 
-void gf_UnitSelectionDialogUpdateToolTip (int lp_iPlayer) {
-    int autoC22E70DE_ae;
-    int autoC22E70DE_ai;
-    int auto6617BAFF_val;
-
-    // Variable Declarations
-    fixed lv_hpAmount;
-    fixed lv_hpAmount2;
-    text lv_uHP;
-    fixed lv_nrgAmount;
-    fixed lv_nrgAmount2;
-    text lv_uNRG;
-    fixed lv_hpregenAmount;
-    text lv_uHPREGEN;
-    fixed lv_nrgregenAmount;
-    text lv_uNRGREGEN;
-    fixed lv_maxspeedAmount;
-    text lv_uMAXSPEED;
+// The value column of every row, for one player. The texts are kept for
+// the tests: the engine gives no text of a dialog item back.
+void gf_UnitSelectionDialogUpdateValues (int lp_iPlayer) {
     int lv_iButton;
+    string lv_value;
 
-    // Variable Initialization
-    lv_hpAmount = (gf_GetToolTipLifeandEnergyFormula(lp_iPlayer, 0) - gf_GetLifeandEnergyStatFormula(lp_iPlayer, 0));
-    lv_hpAmount2 = ((300.0 + Pow(2.0, (1.0 + gv_sTATLEVEL[lp_iPlayer][0]))) - (300.0 + Pow(2.0, gv_sTATLEVEL[lp_iPlayer][0])));
-    lv_uHP = (StringExternal("Param/Value/1EFA9A4F") + IntToText(FixedToInt(lv_hpAmount)));
-    lv_nrgAmount = (gf_GetToolTipLifeandEnergyFormula(lp_iPlayer, 2) - gf_GetLifeandEnergyStatFormula(lp_iPlayer, 2));
-    lv_nrgAmount2 = ((300.0 + Pow(2.0, (1.0 + gv_sTATLEVEL[lp_iPlayer][2]))) - (300.0 + Pow(2.0, gv_sTATLEVEL[lp_iPlayer][2])));
-    lv_uNRG = (StringExternal("Param/Value/0A5F7310") + IntToText(FixedToInt(lv_nrgAmount)));
-    lv_hpregenAmount = ((UnitGetPropertyFixed(gv_tPSUNIT[lp_iPlayer], c_unitPropLifeRegen, c_unitPropCurrent) + 0.1) + (UnitGetPropertyFixed(gv_tPSUNIT[lp_iPlayer], c_unitPropLifeRegen, c_unitPropCurrent) + 0.1));
-    lv_uHPREGEN = StringExternal("Param/Value/DEC74C6A");
-    lv_nrgregenAmount = ((UnitGetPropertyFixed(gv_tPSUNIT[lp_iPlayer], c_unitPropEnergyRegen, c_unitPropCurrent) + 0.1) + (UnitGetPropertyFixed(gv_tPSUNIT[lp_iPlayer], c_unitPropEnergyRegen, c_unitPropCurrent) + 0.1));
-    lv_uNRGREGEN = StringExternal("Param/Value/648DE532");
-    lv_maxspeedAmount = ((UnitGetPropertyFixed(gv_tPSUNIT[lp_iPlayer], c_unitPropMovementSpeed, c_unitPropCurrent) + 0.005) + (UnitGetPropertyFixed(gv_tPSUNIT[lp_iPlayer], c_unitPropMovementSpeed, c_unitPropCurrent) + 0.005));
-    lv_uMAXSPEED = StringExternal("Param/Value/AA467D80");
-
-    // Implementation
-    autoC22E70DE_ae = gv_nUnitButtons;
-    autoC22E70DE_ai = 1;
-    lv_iButton = 0;
-    for ( ; ( (autoC22E70DE_ai >= 0 && lv_iButton <= autoC22E70DE_ae) || (autoC22E70DE_ai <= 0 && lv_iButton >= autoC22E70DE_ae) ) ; lv_iButton += autoC22E70DE_ai ) {
-        auto6617BAFF_val = lv_iButton;
-        if (auto6617BAFF_val == 0) {
-            libNtve_gf_SetDialogItemTooltip(gv_userSelectionButtons[lv_iButton], lv_uHP, PlayerGroupSingle(lp_iPlayer));
-        }
-        else if (auto6617BAFF_val == 1) {
-            libNtve_gf_SetDialogItemTooltip(gv_userSelectionButtons[lv_iButton], lv_uHPREGEN, PlayerGroupSingle(lp_iPlayer));
-        }
-        else if (auto6617BAFF_val == 2) {
-            libNtve_gf_SetDialogItemTooltip(gv_userSelectionButtons[lv_iButton], lv_uNRG, PlayerGroupSingle(lp_iPlayer));
-        }
-        else if (auto6617BAFF_val == 3) {
-            libNtve_gf_SetDialogItemTooltip(gv_userSelectionButtons[lv_iButton], lv_uNRGREGEN, PlayerGroupSingle(lp_iPlayer));
-        }
-        else if (auto6617BAFF_val == 4) {
-            libNtve_gf_SetDialogItemTooltip(gv_userSelectionButtons[lv_iButton], lv_uMAXSPEED, PlayerGroupSingle(lp_iPlayer));
-        }
-        else {
-        }
+    if (lp_iPlayer < 0 || lp_iPlayer > 7) {
+        return;
+    }
+    for (lv_iButton = 0; lv_iButton < gv_nUnitButtons; lv_iButton += 1) {
+        lv_value = gf_StatValueString(lp_iPlayer, lv_iButton);
+        gv_statValueText[lp_iPlayer][lv_iButton] = lv_value;
+        libNtve_gf_SetDialogItemText(gv_userSelectionValues[lv_iButton], StringToText(lv_value), PlayerGroupSingle(lp_iPlayer));
     }
 }
 
-// Tooltips and points label, without changing visibility.
+// Values and points label, without changing visibility.
 void gf_UnitSelectionDialogRefresh (int lp_iPlayer) {
-    gf_UnitSelectionDialogUpdateToolTip(lp_iPlayer);
-    libNtve_gf_SetDialogItemText(gv_userSelectionLabel, (StringExternal("Param/Value/75E1E0B5") + IntToText(gv_availableStatPoints[lp_iPlayer])), PlayerGroupSingle(lp_iPlayer));
+    gf_UnitSelectionDialogUpdateValues(lp_iPlayer);
+    libNtve_gf_SetDialogItemText(gv_userSelectionLabel, StringToText("Stat points: " + IntToString(gv_availableStatPoints[lp_iPlayer])), PlayerGroupSingle(lp_iPlayer));
 }
 
 void gf_UnitSelectionDialogShow (int lp_iPlayer) {
@@ -73,110 +32,91 @@ void gf_UnitSelectionDialogShow (int lp_iPlayer) {
 }
 
 void gf_UnitSelectionDialogCreate () {
-    int auto3B379B76_ae;
-    int auto3B379B76_ai;
-    int autoEE5F218B_ae;
-    int autoEE5F218B_ai;
-
-    // Variable Declarations
-    text lv_dialogLabel;
-    int lv_bAnchor;
-    int lv_nRows;
-    int lv_cDialogWidth;
-    int lv_cDialogHeight;
-    int lv_headerWidth;
+    int lv_rowWidth = c_STAT_ICON + c_STAT_COL_GAP + c_STAT_NAME_W + c_STAT_COL_GAP + c_STAT_VALUE_W + c_STAT_COL_GAP + c_STAT_PLUS;
+    int lv_width = gv_cDialogExtra + lv_rowWidth;
+    int lv_height = gv_cDialogExtra + gv_cHeaderHeight + gv_cRowGap + (c_STAT_ROW_H * gv_nUnitButtons) + (c_STAT_ROW_GAP * (gv_nUnitButtons - 1));
+    int lv_iconPad = (c_STAT_ROW_H - c_STAT_ICON) / 2;
+    int lv_plusPad = (c_STAT_ROW_H - c_STAT_PLUS) / 2;
     int lv_x;
-    int lv_y;
-    int lv_iRow;
-    int lv_iCol;
+    int lv_y = gv_cDialogBorder + gv_cHeaderHeight + gv_cRowGap;
     int lv_iButton;
 
-    // Variable Initialization
-    lv_dialogLabel = StringToText("");
-    lv_bAnchor = c_anchorBottom;
-    lv_nRows = CeilingI((IntToFixed(gv_nUnitButtons) / IntToFixed(gv_nCols)));
-    lv_cDialogWidth = (gv_cDialogExtra + (gv_cButtonSize * gv_nCols) + (gv_cButtonGap * (gv_nCols - 1)));
-    lv_cDialogHeight = (gv_cDialogExtra + (gv_cButtonSize * lv_nRows) + (gv_cButtonGap * (lv_nRows - 1)) + gv_cHeaderHeight + gv_cRowGap);
-    lv_headerWidth = (lv_cDialogWidth + gv_cDialogExtra);
-    lv_x = gv_cDialogBorder;
-    lv_y = (gv_cDialogBorder + gv_cHeaderHeight + gv_cRowGap);
-
-    // Implementation
-    DialogCreate(lv_cDialogWidth, lv_cDialogHeight, lv_bAnchor, 0, 20, true);
+    DialogCreate(lv_width, lv_height, c_anchorBottom, 0, 20, true);
     gv_userSelectionDialog = DialogLastCreated();
-    libNtve_gf_CreateDialogItemLabel(DialogLastCreated(), lv_headerWidth, gv_cHeaderHeight, c_anchorTopLeft, gv_cDialogBorder, gv_cDialogBorder, lv_dialogLabel, Color(100,100,100), false, 2.0);
+    libNtve_gf_CreateDialogItemLabel(gv_userSelectionDialog, lv_rowWidth, gv_cHeaderHeight, c_anchorTopLeft, gv_cDialogBorder, gv_cDialogBorder, StringToText(""), Color(100,100,100), false, 2.0);
     gv_userSelectionLabel = DialogControlLastCreated();
-    auto3B379B76_ae = lv_nRows;
-    auto3B379B76_ai = 1;
-    lv_iRow = 1;
-    for ( ; ( (auto3B379B76_ai >= 0 && lv_iRow <= auto3B379B76_ae) || (auto3B379B76_ai <= 0 && lv_iRow >= auto3B379B76_ae) ) ; lv_iRow += auto3B379B76_ai ) {
+    for (lv_iButton = 0; lv_iButton < gv_nUnitButtons; lv_iButton += 1) {
         lv_x = gv_cDialogBorder;
-        autoEE5F218B_ae = gv_nCols;
-        autoEE5F218B_ai = 1;
-        lv_iCol = 1;
-        for ( ; ( (autoEE5F218B_ai >= 0 && lv_iCol <= autoEE5F218B_ae) || (autoEE5F218B_ai <= 0 && lv_iCol >= autoEE5F218B_ae) ) ; lv_iCol += autoEE5F218B_ai ) {
-            if ((lv_iButton < gv_nUnitButtons)) {
-                libNtve_gf_CreateDialogItemButton(DialogLastCreated(), gv_cButtonSize, gv_cButtonSize, c_anchorTopLeft, lv_x, lv_y, gv_unitButtons[lv_iButton].lv_tooltip, StringToText(""), "");
-                gv_userSelectionButtons[lv_iButton] = DialogControlLastCreated();
-                libNtve_gf_CreateDialogItemImage(DialogLastCreated(), gv_cIconSize, gv_cIconSize, c_anchorTopLeft, (lv_x + gv_cButtonInlay), (lv_y + gv_cButtonInlay), StringToText(""), gv_unitButtons[lv_iButton].lv_icon, c_triggerImageTypeNormal, false, Color(100,100,100), c_triggerBlendModeNormal);
-                gv_userSelectionIcons[lv_iButton] = DialogControlLastCreated();
-            }
-
-            lv_x += (gv_cButtonSize + gv_cButtonGap);
-            lv_iButton += 1;
-        }
-        lv_y += (gv_cButtonSize + gv_cButtonGap);
+        libNtve_gf_CreateDialogItemImage(gv_userSelectionDialog, c_STAT_ICON, c_STAT_ICON, c_anchorTopLeft, lv_x, lv_y + lv_iconPad, gv_unitButtons[lv_iButton].lv_tooltip, gv_unitButtons[lv_iButton].lv_icon, c_triggerImageTypeNormal, false, Color(100,100,100), c_triggerBlendModeNormal);
+        gv_userSelectionIcons[lv_iButton] = DialogControlLastCreated();
+        lv_x += c_STAT_ICON + c_STAT_COL_GAP;
+        libNtve_gf_CreateDialogItemLabel(gv_userSelectionDialog, c_STAT_NAME_W, c_STAT_ROW_H, c_anchorTopLeft, lv_x, lv_y, gv_unitButtons[lv_iButton].lv_name, Color(100,100,100), false, 2.0);
+        libNtve_gf_SetDialogItemStyle(DialogControlLastCreated(), "SCOBAStatLine", PlayerGroupAll());
+        lv_x += c_STAT_NAME_W + c_STAT_COL_GAP;
+        libNtve_gf_CreateDialogItemLabel(gv_userSelectionDialog, c_STAT_VALUE_W, c_STAT_ROW_H, c_anchorTopLeft, lv_x, lv_y, StringToText(""), Color(100,100,100), false, 2.0);
+        gv_userSelectionValues[lv_iButton] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemStyle(gv_userSelectionValues[lv_iButton], "SCOBAStatLine", PlayerGroupAll());
+        lv_x += c_STAT_VALUE_W + c_STAT_COL_GAP;
+        libNtve_gf_CreateDialogItemButton(gv_userSelectionDialog, c_STAT_PLUS, c_STAT_PLUS, c_anchorTopLeft, lv_x, lv_y + lv_plusPad, gv_unitButtons[lv_iButton].lv_tooltip, StringToText("+"), "");
+        gv_userSelectionButtons[lv_iButton] = DialogControlLastCreated();
+        lv_y += c_STAT_ROW_H + c_STAT_ROW_GAP;
     }
 }
 
+// The rows, in the order of the c_STAT_ constants.
 void gf_InitializeUnitButtons () {
-    // Implementation
-    gf_AddUnitButton(c_unitPropLifeMax, c_unitPropLifeMax, "Assets\\Textures\\btn-ability-terran-heal-color.dds", StringExternal("Param/Value/8C1F8D30"));
-    gf_AddUnitButton(c_unitPropLifeRegen, c_unitPropLifeRegen, "Assets\\Textures\\btn-upgrade-zerg-stukov-regenrate.dds", StringExternal("Param/Value/28B806A0"));
-    gf_AddUnitButton(c_unitPropEnergyMax, c_unitPropEnergyMax, "Assets\\Textures\\icon-energy-nobg.dds", StringExternal("Param/Value/9FCCE5A8"));
-    gf_AddUnitButton(c_unitPropEnergyRegen, c_unitPropEnergyRegen, "Assets\\Textures\\talent-vorazun-level07-improvedshieldregeneration.dds", StringExternal("Param/Value/3B6E434F"));
-    gf_AddUnitButton(c_unitPropMovementSpeed, c_unitPropMovementSpeed, "Assets\\Textures\\btn-upgrade-terran-nova-liferegen.dds", StringExternal("Param/Value/CF6A2539"));
+    gf_AddUnitButton(c_unitPropLifeMax, c_unitPropLifeMax, "Assets\\Textures\\btn-ability-terran-heal-color.dds", StringToText("One point: +1% max HP"), StringToText("Max HP"));
+    gf_AddUnitButton(c_unitPropLifeRegen, c_unitPropLifeRegen, "Assets\\Textures\\btn-upgrade-zerg-stukov-regenrate.dds", StringToText("One point: +0.1% of max HP per second"), StringToText("HP Regen"));
+    gf_AddUnitButton(c_unitPropEnergyMax, c_unitPropEnergyMax, "Assets\\Textures\\icon-energy-nobg.dds", StringToText("One point: +1% max energy"), StringToText("Max Energy"));
+    gf_AddUnitButton(c_unitPropEnergyRegen, c_unitPropEnergyRegen, "Assets\\Textures\\talent-vorazun-level07-improvedshieldregeneration.dds", StringToText("One point: +1% energy regen"), StringToText("Energy Regen"));
+    gf_AddUnitButton(c_unitPropMovementSpeed, c_unitPropMovementSpeed, "Assets\\Textures\\btn-upgrade-terran-nova-liferegen.dds", StringToText("One point: +1% base movement speed"), StringToText("Movement Speed"));
+    // Random has no unit property. Its icon is the XP bar's.
+    gf_AddUnitButton(-1, -1, "Assets\\Textures\\btn-ability-kerrigan_revive.dds", StringToText("One point into one of the five stats above, picked at random"), StringToText("Random"));
 }
 
-void gf_AddUnitButton (int lp_statGet, int lp_statSet, string lp_icon, text lp_tooltip) {
+void gf_AddUnitButton (int lp_statGet, int lp_statSet, string lp_icon, text lp_tooltip, text lp_name) {
     // Implementation
     gv_unitButtons[gv_nUnitButtons].lv_statGet = lp_statGet;
     gv_unitButtons[gv_nUnitButtons].lv_statSet = lp_statSet;
     gv_unitButtons[gv_nUnitButtons].lv_icon = lp_icon;
     gv_unitButtons[gv_nUnitButtons].lv_tooltip = lp_tooltip;
+    gv_unitButtons[gv_nUnitButtons].lv_name = lp_name;
     gv_nUnitButtons += 1;
 }
 
-// Spends one stat point on button lp_iButton. At 0 points it spends
-// nothing and returns false. The panel stays open, also after the last
-// point (REQ-UI-PANELS R-UI-3).
+// Spends one stat point on row lp_iButton. At 0 points it spends nothing
+// and returns false. Random puts the point into one of the five stats; its
+// own count is the points spent on Random. The panel stays open, also after
+// the last point (REQ-UI-PANELS R-UI-3).
 bool gf_UnitSelectionSpend (int lp_player, int lp_iButton) {
     int lv_hpBar = gf_BossBarId(lp_player, 1);
     int lv_nrgBar = gf_BossBarId(lp_player, 2);
-    int lv_stat = gv_unitButtons[lp_iButton].lv_statSet;
+    int lv_stat = lp_iButton;
 
+    if (lp_iButton < 0 || lp_iButton >= gv_nUnitButtons) {
+        return false;
+    }
     if ((gv_availableStatPoints[lp_player] <= 0)) {
         UIClearMessages(PlayerGroupSingle(lp_player), c_messageAreaAll);
         UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaSubtitle, StringToText("No stat points"));
         return false;
     }
-    if ((lv_stat == c_unitPropLifeMax) || (lv_stat == c_unitPropEnergyMax)) {
-        gv_sTATLEVEL[lp_player][lp_iButton] += 1;
-        UnitSetPropertyFixed(gv_tPSUNIT[lp_player], lv_stat, gf_GetLifeandEnergyStatFormula(lp_player, lp_iButton));
+    if (lv_stat == c_STAT_RANDOM) {
+        gv_sTATLEVEL[lp_player][c_STAT_RANDOM] += 1;
+        lv_stat = RandomInt(0, c_STAT_RANDOM - 1);
+    }
+    gv_sTATLEVEL[lp_player][lv_stat] += 1;
+    gv_statLastPick[lp_player] = lv_stat;
+    gf_StatApply(lp_player, lv_stat);
+    if (UnitIsValid(gv_tPSUNIT[lp_player])) {
         libNtve_gf_SetBossBarMaximumValue(lv_hpBar, FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lp_player], c_unitPropLifeMax, c_unitPropCurrent)), true);
         libNtve_gf_SetBossBarBoss(lv_hpBar, gv_tPSUNIT[lp_player], true);
         libNtve_gf_SetBossBarMaximumValue(lv_nrgBar, FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lp_player], c_unitPropEnergyMax, c_unitPropCurrent)), true);
     }
-    if ((lv_stat == c_unitPropLifeRegen) || (lv_stat == c_unitPropEnergyRegen)) {
-        UnitSetPropertyFixed(gv_tPSUNIT[lp_player], lv_stat, gf_GetRegenStatFormula(lp_player, lp_iButton));
-        libNtve_gf_SetBossBarMaximumValue(lv_nrgBar, FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lp_player], c_unitPropEnergyMax, c_unitPropCurrent)), true);
-    }
-    if (lv_stat == c_unitPropMovementSpeed) {
-        UnitSetPropertyFixed(gv_tPSUNIT[lp_player], lv_stat, gf_GetMovementStatFormula(lp_player, lp_iButton));
-    }
-    gf_UnitSelectionDialogUpdateToolTip(lp_player);
     gv_availableStatPoints[lp_player] -= 1;
-    libNtve_gf_SetDialogItemText(gv_userSelectionLabel, (StringExternal("Param/Value/6E52D896") + IntToText(gv_availableStatPoints[lp_player])), PlayerGroupSingle(lp_player));
+    // A spent point is written at once (R-PROG-51).
+    gf_HeroSaveWrite(lp_player);
+    gf_UnitSelectionDialogRefresh(lp_player);
     libNtve_gf_SetDialogItemText(gv_singleButtonLabel, IntToText(gv_availableStatPoints[lp_player]), PlayerGroupSingle(lp_player));
     return true;
 }

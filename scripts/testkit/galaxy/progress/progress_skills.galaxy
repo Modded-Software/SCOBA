@@ -1,0 +1,263 @@
+// Progression harness, group `skills`: the skills of each player (R-PROG-60
+// to 63). Two seats, played by the harness. Script state: what a seat can
+// pick and has picked, its points, trees and pick order. Engine state: the
+// skill's ability on a hero unit, and the pick button on a seat's panel.
+// How the panels look is the operator's check (O-PROG-9).
+
+const int c_PGK_A = 1;          // VoodooShield: first row, tree 1
+const int c_PGK_B = 5;          // BlindingCloud: second row, tree 1
+const int c_PGK_OTHER = 2;      // PoisonNova: first row, tree 2
+const int c_PGK_NEXT = 4;       // GuardianShield: second row, tree 0
+const int c_PGK_ULT = 21;       // the ultimate of tree 1
+const int c_PGK_ULT_OTHER = 20; // the ultimate of tree 0
+
+// A seat as in a first game: no skill, no point, its hero and panel so.
+void gf_PgkClear (int lp_player) {
+    gf_SkillStateReset(lp_player);
+    gf_SkillsApply(lp_player, gv_tPSUNIT[lp_player]);
+    gf_AbilitiesSelectionDialogUpdateButtonsandIcons(lp_player);
+    gv_availableAbilityPoints[lp_player] = 0;
+    gv_skillPicks[lp_player] = 0;
+    gv_skillRefused[lp_player] = 0;
+}
+
+// The skills of the table that are on a unit.
+int gf_PgkOn (unit lp_u) {
+    int lv_i;
+    int lv_n = 0;
+
+    for (lv_i = 0; lv_i < gv_nAbilitiesButtons; lv_i += 1) {
+        if (UnitAbilityCheck(lp_u, gv_abilitiesButtons[lv_i].lv_ability, true)) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+// One skill on one unit: the unit type has the ability at all, and it is on.
+void gf_PgkAbil (string lp_s, string lp_k, unit lp_u, int lp_i) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Has", UnitAbilityExists(lp_u, gv_abilitiesButtons[lp_i].lv_ability));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Abil", UnitAbilityCheck(lp_u, gv_abilitiesButtons[lp_i].lv_ability, true));
+}
+
+// A unit: the four skills of the scenarios on it, and how many skills in all.
+void gf_PgkUnitRow (string lp_s, string lp_t, unit lp_u) {
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Type", UnitGetType(lp_u));
+    gf_PgkAbil(lp_s, lp_t + "A", lp_u, c_PGK_A);
+    gf_PgkAbil(lp_s, lp_t + "B", lp_u, c_PGK_B);
+    gf_PgkAbil(lp_s, lp_t + "Other", lp_u, c_PGK_OTHER);
+    gf_PgkAbil(lp_s, lp_t + "Next", lp_u, c_PGK_NEXT);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "On", gf_PgkOn(lp_u));
+    BankSave(gv_dbgBank);
+}
+
+// One skill of one seat: its state, its ability on the seat's hero, and
+// its pick button on the seat's panel.
+void gf_PgkSkillRow (string lp_s, string lp_k, int lp_player, int lp_i) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Open", gv_skillOpen[lp_player][lp_i]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Learned", gv_skillLearned[lp_player][lp_i]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Abil", UnitAbilityCheck(gv_tPSUNIT[lp_player], gv_abilitiesButtons[lp_i].lv_ability, true));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Button", DialogControlIsVisible(gv_abilitiesSelectionButtons[lp_i], lp_player));
+}
+
+// One seat: its points, counters, pick order, trees and skills.
+void gf_PgkRow (string lp_s, string lp_t, int lp_player) {
+    string lv_k = lp_t + "P" + IntToString(lp_player);
+    int lv_tree;
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Points", gv_availableAbilityPoints[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Picks", gv_skillPicks[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Refused", gv_skillRefused[lp_player]);
+    BankValueSetFromString(gv_dbgBank, lp_s, lv_k + "Order", gv_heroSkillOrder[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "KeyColumn", gv_abilitiesSelectionAdditionalColumnAllocatedPoints[lp_player]);
+    for (lv_tree = 0; lv_tree < c_SKILL_TREES; lv_tree += 1) {
+        BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Tree" + IntToString(lv_tree), gv_allocatedAbilityPoints[lv_tree][lp_player]);
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "On", gf_PgkOn(gv_tPSUNIT[lp_player]));
+    gf_PgkSkillRow(lp_s, lv_k + "A", lp_player, c_PGK_A);
+    gf_PgkSkillRow(lp_s, lv_k + "B", lp_player, c_PGK_B);
+    gf_PgkSkillRow(lp_s, lv_k + "Other", lp_player, c_PGK_OTHER);
+    gf_PgkSkillRow(lp_s, lv_k + "Next", lp_player, c_PGK_NEXT);
+    gf_PgkSkillRow(lp_s, lv_k + "Ult", lp_player, c_PGK_ULT);
+    gf_PgkSkillRow(lp_s, lv_k + "UltOther", lp_player, c_PGK_ULT_OTHER);
+    BankSave(gv_dbgBank);
+}
+
+void gf_PgkRows (string lp_s, string lp_t) {
+    gf_PgkRow(lp_s, lp_t, 1);
+    gf_PgkRow(lp_s, lp_t, 2);
+}
+
+// The picks of a list like "1 5 9" for one seat, in order: how many were made.
+int gf_PgkPicks (int lp_player, string lp_list) {
+    int lv_n = 1;
+    int lv_made = 0;
+    string lv_word = StringWord(lp_list, lv_n);
+
+    while (lv_word != "") {
+        if (gf_AbilityLearn(lp_player, StringToInt(lv_word))) {
+            lv_made += 1;
+        }
+        lv_n += 1;
+        lv_word = StringWord(lp_list, lv_n);
+    }
+    return lv_made;
+}
+
+// Every scenario: both seats played and as in a first game. Returns hero 2.
+unit gf_PgkStart (string lp_s) {
+    unit lv_two;
+
+    gf_PgReset(lp_s);
+    lv_two = gf_PgSeat2(true);
+    gf_PgkClear(1);
+    gf_PgkClear(2);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "hero2Valid", UnitIsValid(lv_two) && gv_tPSUNIT[2] == lv_two);
+    return lv_two;
+}
+
+void gf_PgkEnd () {
+    gf_PgkClear(1);
+    gf_PgkClear(2);
+    gf_PgSeat2(false);
+}
+
+// Each seat picks its own skills (R-PROG-60, 61). Seat 1 picks A: its first
+// row closes for seat 1 alone. Seat 2 then picks Other, a skill of that
+// row. Negative: a pick changes nothing of the other seat, not its state,
+// not its hero, not its panel.
+void gf_PgkSeats () {
+    string lv_s = "skills_seats";
+    unit lv_two;
+
+    lv_two = gf_PgkStart(lv_s);
+    gf_PgkUnitRow(lv_s, "hero1", gv_tPSUNIT[1]);
+    gf_PgkUnitRow(lv_s, "hero2", lv_two);
+    gv_availableAbilityPoints[1] = 2;
+    gv_availableAbilityPoints[2] = 2;
+    gf_PgkRows(lv_s, "t0");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "p1A", gf_AbilityLearn(1, c_PGK_A));
+    gf_PgkRows(lv_s, "a");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "p2Other", gf_AbilityLearn(2, c_PGK_OTHER));
+    gf_PgkRows(lv_s, "other");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "p1B", gf_AbilityLearn(1, c_PGK_B));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "p2Next", gf_AbilityLearn(2, c_PGK_NEXT));
+    gf_PgkRows(lv_s, "end");
+    gf_PgkEnd();
+}
+
+// A hero unit has the skills of its own player and no other (R-PROG-63).
+// Seat 1 has A and B, seat 2 has Other and Next. A fresh Tosh unit, given
+// to each seat in turn, to nobody, and to a seat that is none. Then the
+// switch of player 1's body, and the return of seat 2's hero.
+void gf_PgkUnit () {
+    string lv_s = "skills_unit";
+    unit lv_two;
+    unit lv_u;
+    unit lv_new;
+
+    lv_two = gf_PgkStart(lv_s);
+    gv_availableAbilityPoints[1] = 2;
+    gv_availableAbilityPoints[2] = 2;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "p1Made", gf_PgkPicks(1, "1 5"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "p2Made", gf_PgkPicks(2, "2 4"));
+    lv_u = gf_PgUnit("ToshSCOBA", 1, Point(24.0, 24.0));
+    gf_PgkUnitRow(lv_s, "fresh", lv_u);
+    gf_SkillsApply(1, lv_u);
+    gf_PgkUnitRow(lv_s, "one", lv_u);
+    gf_SkillsApply(2, lv_u);
+    gf_PgkUnitRow(lv_s, "two", lv_u);
+    gf_SkillsApply(c_SKILL_NO_PLAYER, lv_u);
+    gf_PgkUnitRow(lv_s, "nobody", lv_u);
+    gf_SkillsApply(1, lv_u);
+    gf_SkillsApply(9, lv_u);
+    gf_PgkUnitRow(lv_s, "noSeat", lv_u);
+    UnitRemove(lv_u);
+
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "switched", gv_tPSUNIT[1] == gv_heroKerrigan);
+    gf_PgkUnitRow(lv_s, "kerrigan", gv_tPSUNIT[1]);
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "back", gv_tPSUNIT[1] == gv_heroTosh);
+    gf_PgkUnitRow(lv_s, "tosh", gv_tPSUNIT[1]);
+
+    gf_PgkUnitRow(lv_s, "before", lv_two);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "returns0", gv_heroReturns[2]);
+    lv_new = gf_HeroReturn(2, lv_two, UnitGetPosition(lv_two), 225.0);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "returned", UnitIsValid(lv_new) && lv_new != lv_two);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "returns1", gv_heroReturns[2]);
+    gf_PgkUnitRow(lv_s, "returned", lv_new);
+    // The harness's seat 2 is this unit now: gf_PgSeat2 removes it.
+    gf_HeroBindPlayer(2, lv_new);
+    gf_PgkUnitRow(lv_s, "bound", lv_new);
+    gf_PgkEnd();
+}
+
+// Negative (R-PROG-61, 62): each pick that cannot be made. A closed skill,
+// a learned one, an ultimate that is not open, an index that is no skill,
+// a player that is no seat, no skill point. Each changes nothing, and
+// nothing of seat 2.
+void gf_PgkRefuse () {
+    string lv_s = "skills_refuse";
+
+    gf_PgkStart(lv_s);
+    gv_availableAbilityPoints[1] = 3;
+    gv_availableAbilityPoints[2] = 1;
+    gf_PgkRows(lv_s, "t0");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "a", gf_AbilityLearn(1, c_PGK_A));
+    gf_PgkRow(lv_s, "a", 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "closed", gf_AbilityLearn(1, c_PGK_OTHER));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "twice", gf_AbilityLearn(1, c_PGK_A));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "ultEarly", gf_AbilityLearn(1, c_PGK_ULT));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "indexLow", gf_AbilityLearn(1, -1));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "indexEnd", gf_AbilityLearn(1, gv_nAbilitiesButtons));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "indexFar", gf_AbilityLearn(1, 99));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "seatLow", gf_AbilityLearn(-1, c_PGK_B));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "seatHigh", gf_AbilityLearn(c_SKILL_PLAYERS, c_PGK_B));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "skills", gv_nAbilitiesButtons);
+    gf_PgkRow(lv_s, "refused", 1);
+    gv_availableAbilityPoints[1] = 0;
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "noPoint", gf_AbilityLearn(1, c_PGK_B));
+    gf_PgkRow(lv_s, "noPoint", 1);
+    gf_PgkRow(lv_s, "end", 2);
+    gf_PgkEnd();
+}
+
+// The ultimates (R-PROG-62). Five skills of tree 1: its ultimate is open,
+// no other. Negative: one skill in each tree and a second in tree 0 opens
+// none. Raw only (O-PROG-28): tree 1 reaches 3 skills with the fifth-row
+// pick itself.
+void gf_PgkUlt () {
+    string lv_s = "skills_ult";
+
+    gf_PgkStart(lv_s);
+    gv_availableAbilityPoints[1] = 6;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "treeMade", gf_PgkPicks(1, "1 5 9 13 17"));
+    gf_PgkRow(lv_s, "tree", 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "ultOther", gf_AbilityLearn(1, c_PGK_ULT_OTHER));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "ult", gf_AbilityLearn(1, c_PGK_ULT));
+    gf_PgkRow(lv_s, "ult", 1);
+
+    gf_PgkClear(1);
+    gv_availableAbilityPoints[1] = 6;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "spreadMade", gf_PgkPicks(1, "0 5 10 15 16"));
+    gf_PgkRow(lv_s, "spread", 1);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "spreadUlts", gf_PgkPicks(1, "20 21 22 23"));
+    gf_PgkRow(lv_s, "spreadEnd", 1);
+
+    gf_PgkClear(1);
+    gv_availableAbilityPoints[1] = 6;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "edgeMade", gf_PgkPicks(1, "1 5 8 12 17"));
+    gf_PgkRow(lv_s, "edge", 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "edgeUlt", gf_AbilityLearn(1, c_PGK_ULT));
+    gf_PgkEnd();
+}
+
+void gf_PgSkills () {
+    gf_PgkSeats();
+    gf_PgkUnit();
+    gf_PgkRefuse();
+    gf_PgkUlt();
+}

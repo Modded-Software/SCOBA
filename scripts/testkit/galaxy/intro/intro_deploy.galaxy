@@ -1,0 +1,109 @@
+// Intro harness, the deploy of seat 1: SPACE, countdown, zoom, pod fall,
+// touchdown (deploy). It ends the intro and runs last.
+
+// The third SPACE: a direct gf_IntroDeployPress 1 s into the fall, so the
+// host's varying key latency cannot misplace it. The first two presses
+// are real host keys; this one proves the deploy ignores SPACE.
+fixed gv_itReqAt = -1.0;     // clock at the first request
+fixed gv_itKeyAt = -1.0;     // clock at the first press in the engine
+bool gv_itThirdSent;
+int gv_itThirdIgnored = -1;  // SpaceIgnored when the third was sent
+int gv_itThirdState = -1;    // intro state when the third arrived
+
+void gf_ItThirdTick () {
+    if (gv_itKeyAt < 0.0 && gv_introCountAt[1] >= 0.0) {
+        gv_itKeyAt = gv_introCountAt[1];
+    }
+    // A direct call, not a host key: the delivery lag varies per press
+    // (up to seconds), and the fall is only 2.2 s. The real-key SPACE path
+    // is the first two presses; this one proves the deploy ignores SPACE.
+    if (!gv_itThirdSent && gv_dropPhase[1] == c_DROP_PHASE_FALL && gf_HeroDropClipNow(1) >= 1.0) {
+        gv_itThirdSent = true;
+        gv_itThirdIgnored = gv_introSpaceIgnored[1];
+        gv_itThirdState = gv_introState[1];
+        gf_IntroDeployPress(1);
+    }
+}
+
+// SPACE: zoom, pod fall, touchdown (R-INTRO-10, 11, 12, 15).
+void gf_ItDeploy () {
+    string lv_s = "deploy";
+    string lv_trace = "";
+    string lv_raw = "";
+    unit lv_pod;
+    int lv_i;
+    int lv_space;
+    int lv_fallMs;
+    int lv_pressAt;
+
+    gf_IntroGoto(1, 4, 1.0, 0);
+    Wait(2.0 * c_INTRO_TICK, c_timeGame);
+    gf_ItSnap(lv_s, "t0");
+    // Two presses 150 ms apart: the second lands in the countdown.
+    gv_itReqAt = TimerGetElapsed(gv_sCOBA_Clock);
+    gf_ItHost("space,space", 2, 60, 150);
+    lv_pressAt = gf_ItMs();
+    // The engine's press time: gf_IntroDeployPress keeps it in
+    // gv_introCountAt (the host's key latency is not part of the countdown).
+    // Up to 30 s: the host key arrives 6..7.4 s after the request in game
+    // time (keyLatencyMs), then the 3 s countdown. 10 s was too tight
+    // (intro/20261201-171256: countAt 106.00 for a request at 98.62).
+    for (lv_i = 0; lv_i < 480 && gv_introState[1] == c_INTRO_LOOP; lv_i += 1) {
+        // Raw: every 8th wait, clock100 / countAt100 / shown / active / tick on.
+        if (lv_i % 8 == 0) {
+            lv_raw = lv_raw + IntToString(gf_It100(TimerGetElapsed(gv_sCOBA_Clock))) + "/" + IntToString(gf_It100(gv_introCountAt[1])) + "/" + IntToString(gv_introCountShown[1]) + "/" + IntToString(BoolToInt(gv_introActive[1])) + "/" + IntToString(BoolToInt(TriggerIsEnabled(gt_IntroTick))) + " ";
+        }
+        gf_ItThirdTick();
+        Wait(c_INTRO_TICK, c_timeGame);
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "countRaw", lv_raw);
+    lv_space = gf_ItMs();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "seenState", gv_introState[1]);
+    BankValueSetFromString(gv_dbgBank, lv_s, "countTrace", gv_introCountTrace[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "requestMs", lv_space - lv_pressAt);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "countMs", -1);
+    if (gv_itKeyAt >= 0.0) {
+        BankValueSetFromInt(gv_dbgBank, lv_s, "countMs", FixedToInt((TimerGetElapsed(gv_sCOBA_Clock) - gv_itKeyAt) * 1000.0));
+        BankValueSetFromInt(gv_dbgBank, lv_s, "keyLatencyMs", FixedToInt((gv_itKeyAt - gv_itReqAt) * 1000.0));
+    }
+    gf_ItSnap(lv_s, "tzoom");
+    // The drop's own zoom (common.galaxy), the same rows as herodrop.
+    gf_DbgZoomBank(lv_s, "zoom", 1);
+    for (lv_i = 0; lv_i < 16 && !UnitIsValid(gv_dropPod[1]); lv_i += 1) {
+        Wait(c_DROP_TICK, c_timeGame);
+    }
+    lv_fallMs = gf_ItMs() - lv_space;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "zoomToFallMs", lv_fallMs);
+    gf_ItSnap(lv_s, "tfall");
+    lv_pod = gv_dropPod[1];
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "podSeen", UnitIsValid(lv_pod));
+    BankValueSetFromString(gv_dbgBank, lv_s, "podType", UnitGetType(lv_pod));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "podToDrop100", gf_ItDist100(UnitGetPosition(lv_pod), gv_dropGoAt[1]));
+    // Engine pod position and facing: the host recomputes the Birth root.
+    BankValueSetFromString(gv_dbgBank, lv_s, "podAt100", IntToString(FixedToInt(PointGetX(UnitGetPosition(lv_pod)) * 100.0)) + "," + IntToString(FixedToInt(PointGetY(UnitGetPosition(lv_pod)) * 100.0)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "podFacing100", FixedToInt(UnitGetFacing(lv_pod) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "camBase100", FixedToInt(c_SCOBA_CAMERA_HEIGHT_OFFSET * 100.0));
+    // Per loop: ms since the pod's create loop, engine pod unit height,
+    // applied camera height, engine camera target x,y, hero hidden, engine
+    // camera yaw and distance (x100).
+    lv_trace = "";
+    for (lv_i = 0; lv_i < 64 && UnitIsValid(gv_dropPod[1]); lv_i += 1) {
+        lv_trace = lv_trace + IntToString(FixedToInt((TimerGetElapsed(gv_sCOBA_Clock) - gv_dropStartAt[1]) * 1000.0)) + ":" + IntToString(FixedToInt(UnitGetHeight(lv_pod) * 100.0)) + "/" + IntToString(FixedToInt(gv_cameraHeightApplied[1] * 100.0)) + "/" + IntToString(FixedToInt(PointGetX(CameraGetTarget(1)) * 100.0)) + "," + IntToString(FixedToInt(PointGetY(CameraGetTarget(1)) * 100.0)) + "/" + IntToString(BoolToInt(UnitTestState(gv_heroActive, c_unitStateHidden))) + "/" + IntToString(FixedToInt(CameraGetYaw(1) * 100.0)) + "/" + IntToString(FixedToInt(CameraGetDistance(1) * 100.0)) + " ";
+        gf_ItThirdTick();
+        Wait(c_DROP_TICK, c_timeGame);
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "fall", lv_trace);
+    BankValueSetFromString(gv_dbgBank, lv_s, "phases", gv_dropPhaseTrace[1]);
+    // Ground reference for the pod unit height: the hero stands at the pod.
+    BankValueSetFromInt(gv_dbgBank, lv_s, "landHeroH100", FixedToInt(UnitGetHeight(gv_heroActive) * 100.0));
+    gf_ItSnap(lv_s, "tland");
+    // The third press may still be on its way: wait for it, at most 4 s.
+    for (lv_i = 0; lv_i < 64 && gv_itThirdState < 0; lv_i += 1) {
+        gf_ItThirdTick();
+        Wait(c_INTRO_TICK, c_timeGame);
+    }
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "thirdSent", gv_itThirdSent);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "thirdState", gv_itThirdState);
+    Wait(1.0, c_timeGame);
+    gf_ItSnap(lv_s, "tafter");
+}

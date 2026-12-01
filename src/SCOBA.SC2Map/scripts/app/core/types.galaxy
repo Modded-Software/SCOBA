@@ -5,12 +5,13 @@ struct gs_UnitButtonRecord {
     int lv_statSet;
     string lv_icon;
     text lv_tooltip;
+    text lv_name;
 };
 
+// What a skill is, for all players (REQ-PROGRESSION R-PROG-62). What a
+// player did with it is core/skills.
 struct gs_AbilitiesButtonRecord {
     string lv_ability;
-    bool lv_enabled;
-    bool lv_learned;
     string lv_icon;
     string lv_grayIcon;
     text lv_tooltip;

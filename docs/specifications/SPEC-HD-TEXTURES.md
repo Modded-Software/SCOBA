@@ -1,14 +1,20 @@
 # SPEC-HD-TEXTURES: Upscaled Textures
 
 **Date:** 2026-11-24
-**Status:** Sections 4 to 7 are design. Variants, skins and bakes (4.3,
-4.6, 4.8, 4.9, 5.2, 7) are [plan]. Section 8 gives the state of each
-requirement. Sections 13 and 14 are built.
+**Status:** Sections 4 to 7 are built and host-tested (`RUNS-HD-TEXTURES.md`
+lists the runs). Section 8 gives the state of each requirement. Sections 13
+and 14 are built. The size model of 4.7 (A3, R-HD-86) is built: each size is
+its own variant beside the kept ones, no kept entry rewritten. The unit copy
+of 5.2 (R-HD-141) is proven per unit (A8); the game showing is an operator
+check.
 **Requirements:** [REQ-HD-TEXTURES](../requirements/REQ-HD-TEXTURES.md)
 **Viewer side:** [SPEC-VIEWER](SPEC-VIEWER.md), section 17.
+**Runs:** [RUNS-HD-TEXTURES](RUNS-HD-TEXTURES.md).
 
 Names and types of every interface are in the code. This document states
-duties and rules.
+duties and rules. A normative rule lives once, in the requirement it cites
+(R-...); this spec states only how the code meets it and cites the id, it
+does not restate the rule (F56, operator 2026-11-29).
 
 ## 1. Principle
 
@@ -261,9 +267,10 @@ upscale reads its source once, and keeps no link to it.
 
 - `original` is no entry: it names nothing (R-HD-132). A name is 1 to 40
   characters: words of letters, digits, `-` or `_`, one space between
-  them. `original` is refused as a name, in any case. The rule's cases
-  are data of `hdtex.core`, `skin_names.json`: `skins.check_name` and the
-  viewer's `skinNameRefusal` are each tested against every row. The names
+  them. `original` is refused as a name, in any case. The rule lives once
+  (D43): `skin_names.json` holds the canonical `pattern` and the cases;
+  `skins.check_name` reads that pattern, and the viewer's `SKIN_NAME` is
+  proven equal to it (`skin-choices` unit). Both are tested against every row. The names
   of an owner are unique ignoring case (R-HD-138): a copy, an upscale or a rename to a
   name another skin holds is refused. A case change of one skin is no
   clash.
@@ -330,6 +337,12 @@ upscale reads its source once, and keeps no link to it.
   `core/skinbakes.py` renames or deletes a skin. A rename is checked
   first, then writes the bake, then the skins, so the owner's state never
   holds the new name beside the old bake name.
+- The viewer's Save to Skin… is the one caller that bakes after a skin
+  change (SPEC-VIEWER 17.6.2, operator 2026-11-29: a pick of the original
+  must reach the game): when a bake stands in the owner's chain, it bakes
+  the target skin once the picks are set, so the game shows them after a
+  build; a save into Original unbakes the owner. A skin `set` alone still
+  changes no bake.
 - Pins (R-HD-160). `bakes.json` may hold `pins`: under
   `owners`, per owner and asset, and under `textures`, per asset, the
   SHA-256 of the variant file the bake took (the entry's hash of that
@@ -350,6 +363,17 @@ upscale reads its source once, and keeps no link to it.
 ### 4.7 Requests and the queue
 
 A request is one texture and one variant id (R-HD-97).
+
+**Design: a process per click (D42, operator 2026-11-29).** This is the
+chosen architecture of a single-operator tool, not a set of accidents. Each
+change the viewer asks for spawns the CLI as its own process; a request
+outlives the server that asked for it and is read back by polling
+`request.json` (its pid and start time) and the runner's `job.json`. The
+index is opened in WAL mode with a busy wait, and a schema mismatch empties
+it and reindexes. One operator means one writer at a time, so a process per
+click keeps each change isolated and recoverable: a crashed request leaves
+its note and log, and the next reader sees the failure. The cost (process
+startup, polling) is accepted for that isolation.
 
 Each state has one source. The index holds a copy of it for readers
 (4.9).
@@ -380,15 +404,26 @@ Each state has one source. The index holds a copy of it for readers
 - A refused request leaves nothing: a texture without a role, a model or
   size of 4.3 that is refused, an original that cannot be read.
 - A request for a variant that exists and is sound is done at once.
-- A request for a size that a sound kept recipe lacks adds that size
-  (`store.add_size`, `[host]`, O-HDS-19). No job runs.
-  - Kept with planes: the planes are encoded again, and the file of that
-    size is kept. An entry of another encoder version is refused.
+- A request for a size that a sound kept recipe lacks makes a new variant
+  of that size beside the kept ones, with its own entry (R-HD-86, operator
+  2026-11-29, A3: sizes moved out of the shared entry). No job runs when
+  the planes are kept. `results.served` passes over a sound recipe that
+  lacks the size and names the first free revision; `requests._make` cuts
+  that revision from the kept plain recipe (`keptrecipe.beside`), which
+  writes its own folder and entry. The old `store.add_size` rewrite of the
+  kept entry is no longer used by a request: it broke R-HD-86 (making one
+  changed another). Host: `test_requests.py`
+  (`test_a_new_size_is_a_variant_beside_and_the_kept_entry_is_untouched`),
+  `test_requests_kept.py` (`OneSizeTest`), `test_index.py`, `test_removal.py`,
+  `test_sc2_owners.py`, run 2026-11-29 (A3); full host suite 1623 OK.
+  - Kept with planes: the planes are encoded again at the new size, and
+    the new variant's file is kept. An entry of another encoder version is
+    refused.
   - Kept without planes: the file is the mip chain of a larger kept file
     without its largest levels. No larger file: refused with the reason.
-  - The entry gains the size's hash. Its other keys, its marks and its
-    other files stay byte for byte. A size that is there is never
-    written again.
+  - The kept entry, its marks and its other files stay byte for byte. The
+    new size is a new variant beside (a revision id, `recipe~N@size`), not a
+    key added to the kept entry. The new variant carries no acceptance mark.
   - A step before the last is not given a size: its planes are the input
     (below).
 - Kept variants are never written again (R-HD-158). A request
@@ -675,12 +710,16 @@ folder on top. The caller names the folder; this code finds none itself.
   - The wrap bits alone say nothing: 97% of the 200990 layers of the
     cache set both. An animation reference counts as animated when its
     `animFlags` hold 6; whether its keys move is not read.
-  - The share 1% is a choice (2026-11-26). In the cache, 3426 batches
+  - The share 1% is a choice (2026-11-26), accepted by the operator
+    2026-11-29 (O-HD-14, B18). In the cache, 3426 batches
     of 2370 model files have a triangle that spans a line of `uv0`;
     their shares run from 0.002% to 100%: 72 at most 0.1%, 430 at most
     1%, 1627 at most 10%. A texture drawn only by the 430 no longer
     tiles. `thorbirth.m3` spans 3 of 4152 triangles; over Thor's two
-    files `Thor_Diffuse` spans 3 of 10090.
+    files `Thor_Diffuse` spans 3 of 10090. `belshirtreea_diffuse`
+    (2026-11-29 probe): 190 layers, 23050 triangles, 0 spans, share 0 ->
+    does not tile, correct for a tree doodad; its kept entry's `tiles: true`
+    was the migration's blanket, corrected by `scratch/store_tiles.py`.
   - Measured 2026-11-26: on `battlecruiser_remastered.m3` the hull
     textures (0 of 4644) and the particle textures do not tile;
     `FireTile4`, `WarpLine2_Orange` (they scroll), `grad3` (tiling 3)
@@ -724,10 +763,18 @@ The package writes one copy for each distinct result.
 | `unit:<id>` | the same for the unit's actor, the actor of the unit's id, with the unit's bake over the actor's: entry `<CModel>_hd_<actor>` (R-HD-141) | other actors and units keep their entries |
 
 - Placed instances name the unit or doodad type, so they show its bake.
-- [plan] An actor that serves more than one unit is not copied apart: a
-  unit bake changes that actor for every unit that has it. Models the
-  actor names in its event lines (death, placement, portrait) keep what
-  the model layer shows (R-HD-144).
+- A unit bake changes that unit only (R-HD-141). The owner model links each
+  unit to the actor of its own id (`owners.py`: `unit:<id>` shows `by_actor[id]`),
+  so two units of one model have two actors and no actor serves two units.
+  The copy is keyed by that id (`<CModel>_hd_<id>`, folder `<id>`), one per
+  unit; the actor of another unit keeps the stock entry. Host:
+  `test_sc2_owners.py` `UnitBakeTest`
+  (`test_a_unit_bake_copies_its_actors_model_and_changes_that_unit_only`,
+  `test_a_unit_bake_leaves_another_unit_of_the_same_model_unchanged`), run
+  2026-11-29 (A8). Whether the game shows the copy as it shows the stock
+  entry (E-1, E-2) is an operator check. Models the actor names in its event
+  lines (death, placement, portrait) keep what the model layer shows
+  (R-HD-144).
 - A copy for an actor lies in a folder of the actor's name, so two copies
   may share a file name. `sc2/check.py` reads those folders too.
 - A baked variant that no catalog line and no model copy names is not
@@ -989,36 +1036,9 @@ passed on that day.
 
 ## 10. Runs
 
-Launches 1 to 4 and the model launch are with the code of 2026-11-15.
-
-| Name | What | Result |
-| --- | --- | --- |
-| Launch 1 | `launch-check`, files named like the originals | 16 texture warnings (H9) |
-| Launch 2 | `launch-check`, files with the prefix | stamp matched, no script error, no texture warning |
-| Launch 3 | the Generative 4x variant: `host-tests`, `launch-check` | 215 host tests passed; clean log |
-| Launch 4 | the Upscale 4x variant, the same | the same |
-| Model launch | 2026-11-20, doodads, Command Center, psi destroyer | no texture warning; not launched with the later units |
-| `tps/20261124-185130` | the store's package, mark in front of the name | failures 0, but the Goliath copy lost its slot `main` (H13); the log check did not fail on it then |
-| Build 2026-11-26 | `scripts/playtest.sh build` after the remake of O-HDS-18 | failed: "2 baked textures of scoba cannot be packaged", `glow_haze1` and `glow_red1` `pbrify@512`; the message named Barracks only |
-| Fix 2026-11-26 | the fix of O-HDS-18, first on a copy of the store, then on the store | each: 172 commands (118 `skin set`, 52 `bake`, 2 `index`), none failed; against the backup, no change the plan did not name. `status` after: 227 named variants, none refused, none with a problem |
-| Build 2026-11-26, 2 | `scripts/playtest.sh build` after the fix | failed in the check: `battlecruiser_diffuse_scoba_hd_edb63b_m.dds` "must end with _scoba_hd". The first build with two baked variants of one texture (5.2) |
-| Build 2026-11-26, 3 | the same, with `sources.is_marked` taking the tagged name | passed: 225 files, 145 owners, 16 textures, 0 bakes unused; stamp `04c0c150339e-5d3d092e8802f3b9` |
-| Host 2026-11-26 | `scripts/playtest.sh host-tests` on that build | 1379 tests, 1 failure, not of the texture code: `test_workpaths` `CallerTest` on `test_install_dock_icon.py:216` |
-| Launch 2026-11-26 | `scripts/playtest.sh launch-check` on that build | exit 0: runtime stamp `04c0c150339e-5d3d092e8802f3b9` matched, no script error, no load failure; the run's Graphics log (18.08.24) holds no texture warning and no `scoba_hd` line. Not checked: that a unit with a tagged file (`unit:MengskBC`) was on screen |
-| Immutable 2026-11-26 | R-HD-158 and R-HD-159: `make host-test` over every module of `testkit.tests.textures`; `make viewer-test ARGS="texture-service-api skin-choices"` | host: 546 tests, all passed; the 26 new ones were red before the code. Viewer: 16 passed; the 2 new ones were red before. `make viewer-test-e2e ARGS="texture- ghost-upscale"`: 39 passed, no new e2e test. Not run after this change: the map build, the full host suite, the other e2e specs, and no controlled request on the live store (Live store) |
-| Guards 2026-11-26, pins | R-HD-160: `make host-test` over every module of `testkit.tests.textures` | 550 tests, all passed; the 4 new ones were red before the code (2 errors, 2 failures). Not run after this change: the map build, the full host suite, the viewer tests. The live `bakes.json` holds no pin |
-| Guards 2026-11-26, accepted | R-HD-161: the same host modules; `make viewer-test ARGS="skin-choices texture-service-api"` | host: 553 tests, all passed; of the 3 new ones 2 were red before the code, as was the changed `list` test; the package one passed before too. Viewer: 17 passed; the new one was red with its word taken back. Not run: e2e, the map build, the full host suite. The label for the old store's blanket mark, built in this run, was deleted the same day (Old mark removed) |
-| Guards 2026-11-26, revert | R-HD-162: the same host modules; `make viewer-test ARGS="texture-service-api skin-choices"` | host: 558 tests, all passed; the 5 new ones were red before the code. Viewer: 18 passed; the new one was red before the server passed the skin (the skin kept `firetile4`, `grad3` and `warpline2_orange` at `fast`). A first try on `unit:Thor` proved nothing: none of its variants missed a limit with the tests' runner. `make viewer-test-e2e ARGS="texture- ghost-"`: 72 passed, 1 failed, `ghost-upscale.spec.mjs:308`: it made its skin by an Upscale Skin over the crate's variant that misses the seam limit, which R-HD-162 now refuses. Its setup became a skin set by hand, with the refusal asserted; `make viewer-test-e2e ARGS="ghost-upscale"` after: 8 passed. The full `texture- ghost-` set was not run again after that change |
-| Named by 2026-11-26 | R-HD-156: `make host-test` over every module of `testkit.tests.textures`; `make viewer-test` (every unit spec) | host: 560 tests, all passed; the 2 new ones were red before the code (`KeyError: 'namedBy'`). Viewer unit: 139 passed, with the state's new `namedBy`; no page reads `namedBy` yet. Not run after this change: e2e, the map build, the full host suite |
-| Shared 2026-11-26 | R-VIEW-160, 161 and the tile line of R-HD-161: `make viewer-test ARGS="skin-choices"`; `make viewer-test-e2e ARGS="texture-shared"` | unit: 10 passed; the new one was red before the code (`usersBadge is not a function`). e2e: 2 passed; both were red before: the badge was undefined, and the tile said "4096" with the mark's words taken back for that run. A first setup looked for a Corruptor texture one model file reads; there is none, so that negative is the unit test's |
-| Full 2026-11-26 | after R-HD-156 and R-HD-158 to 162, R-VIEW-160 and 161, with StarCraft II closed: `scripts/playtest.sh build`; `scripts/playtest.sh host-tests`; `make viewer-test`; `make viewer-test-e2e` | Build: passed, 225 files, 145 owners, 16 textures, 0 bakes unused; stamp `04c0c150339e-5d3d092e8802f3b9`, as before. Host: 1423 tests, 2 failures and 6 errors, none of the texture code: 7 in `test_loading_screen` (untracked work of another task; its tests call `read_document_header`, `check_document_header`, `sync_document_header` and `expand_document_header`, which are not there) and `test_workpaths` `CallerTest` on `test_install_dock_icon.py:216`, as on the earlier run. Viewer unit: 140 passed. Viewer e2e, every spec: 321 passed. Not run: `launch-check`, and no request, bake or package with a pin on the live store (its 145 bakes hold none) |
-| One size 2026-11-26 | the fix of O-HDS-19, with StarCraft II closed: `make host-test` over every module of `testkit.tests.textures`; `make viewer-test`; `make viewer-test-e2e`; `scripts/playtest.sh host-tests` (it builds the map first) | Host, texture modules: 574 tests, all passed. The 16 new ones were red before the code (`add_size` and `Encoded.file` were not there); 14 older tests relied on a size nobody asked for; each asks for it now, or asserts its absence. Viewer unit: 140 passed; the new check in `texture-service-api` (one request, one listed variant) was red with the old line back for one run: the state listed `fast@2048` and `fast@1024` beside `fast@4096`. Viewer e2e, every spec, before that check was added: 321 passed. Build: passed, 225 files, 145 owners, 16 textures, 0 bakes unused; stamp `04c0c150339e-f67c488649676c4e`. Full host suite: 1443 tests, 1 failure, not of the texture code: `test_workpaths` `CallerTest` on `test_install_dock_icon.py:216`, as before. Not run: `launch-check`, and no controlled request on the live store (Live store) or with a real upscaler |
-| Delete dialog 2026-11-26 | R-VIEW-162, the Delete Variant dialog only (the Upscale dialog's line was dropped, operator 2026-11-26): `make viewer-test`; `make viewer-test-e2e` | Unit: 141 passed; the new one in `skin-choices` was red before the code (`removalWarning is not a function`). e2e, every spec: 321 passed; the changed `texture-shared` test was red before (the dialog had no `.variant-named-head`). One start of the unit run failed before any test: the files of `webviewer/patches` were being written again at that moment; started again, it ran. Not run after this change: the host suite and the map build (no Python changed) |
-| Old mark removed 2026-11-26 | The label for the old store's blanket mark and its code path deleted, in the pipeline and the viewer, with their 4 tests; the mark in the store is not touched. Files over 512 lines split: `keptrecipe.py` from `requests.py`, `statewriter.py` from `dataset.py`, `test_requests_kept.py`, `test_index_named.py`, `test_dataset_bakes.py`, `test_cli_skins.py`. `store.kept_sizes` is now `offered_sizes`. `make host-test` over every module of `testkit.tests.textures`; `make viewer-test`; `make viewer-test-e2e`; the commit hook's checks, each alone | Host: 572 tests, all passed. Viewer unit: 140 passed. Viewer e2e, every spec: 320 passed. Hook: file length and banned words pass, as do all others but one: the rule `py-subprocess-pipe-no-progress` fails on `scripts/testkit/tests/test_launch_dialog.py:170`, a file of another task. `ruff`: 11 findings, each at HEAD too (6 files unchanged; `cli.py`, `test_edit_transfer.py`, `test_dataset.py` checked at HEAD). Then `scripts/playtest.sh host-tests` (operator 2026-11-26, 23:34): the build passed, 225 files and 155 model entries packaged, stamp `04c0c150339e-f67c488649676c4e` as before; 1441 tests, all passed. By file times under the store's `sc2`, the build wrote `datasets/scoba/package.json` and nothing else there. Not run: `launch-check` |
-| Live store 2026-11-26 | Read only, 22:22: file times under the store's `sc2/variants` and `sc2/locks`; entries by content | 285 `entry.json`. 257 were last written at 13:44; 12 between 14:51 and 15:01; 16 between 20:30 and 20:56, with 16 lock files of those times. So requests ran on the live store that day, through the working tree's code of the hour, not through a controlled run. The evening's Thor entries hold two or three sizes each (`thor_diffuse` `pbrify@2048+seedvr2`: 1024, 2048, 4096): made before the fix of O-HDS-19. At 22:22 no file there was newer than 20:56. 244 entries hold `accepted`, each with the blanket text; the same 244 hold no planes. Read again at 23:39: 296 entries. 11 are new, of 22:37 to 22:42 (the Command Center's textures) and of 23:15 (three Marine textures, dataset `stock`), with 11 lock files and upscaler jobs of those times; no run of the agent was going then. Each new entry holds one size file. 6 are revisions (`pbrify~2`, `fast~2`); the kept recipes beside them hold no file newer than 20:56. That is what the fix of O-HDS-19 and R-HD-158 ask for, seen in the store's files; it is not a controlled run, and R-HD-159 to 162 are not shown there |
-
-One 1024x1024 plane on one Arc A770 took about 72 s with `seedvr2`, 27 s
-with `pbrify`, 7 s with `fast`.
+The dated run log lives in `RUNS-HD-TEXTURES.md` (F55, operator 2026-11-29):
+one place per run record, cited here by name. The normative text above cites
+a run as "(section 10, <name>)"; the row itself is in that file.
 
 ## 11. Setup
 

@@ -106,7 +106,7 @@ class SyncTest(IndexCase):
         self.ok("index", "--asset", ROCK, "--asset", SAND)
         before, owner = self.read(ROCK, SAND), self.owner()
         self.assertEqual(
-            before["textures"][SAND]["packaged"], {"variant": UP, "held": True}
+            before["textures"][SAND]["terrainPackage"], {"variant": UP, "held": True}
         )
         for path in self.store.root.glob(FILE + "*"):
             path.unlink()

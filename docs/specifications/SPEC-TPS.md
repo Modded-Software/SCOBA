@@ -297,8 +297,11 @@ not repeated here.
   moves nothing (R-TPS-37). That these fields scale the drag scroll is
   [operator].
 - The crosshair is one image tinted by kind: normal white, enemy in range
-  green, enemy out of range gray, friendly yellow (`gf_ReticleKind`,
-  `gf_ReticleColor`).
+  green (15, 100, 15), enemy out of range dark green (6, 40, 6; operator
+  2026-12-01, gray before), friendly yellow (`gf_ReticleKind`,
+  `gf_ReticleColor`). The tint multiplies the crosshair texture: the colour
+  on screen is the operator's check. Host:
+  `tests/cinematic/test_cine_hud.py` `ReticleColourTest`.
 
 ### 5.4 Aiming (R-TPS-40 to 44)
 
@@ -481,6 +484,12 @@ not repeated here.
   `c_FLOATER_JITTER` (0.5) in x and y, then rises at `c_FLOATER_RISE_SPEED` (1.05 per second, operator
   2026-11-27; was 1.40 earlier that day, before that 0.70) for its 1.6 s
   life: 1.68 high.
+  Changed 2026-11-30: a damage number no longer rises. It starts at the
+  same random x and y offset and flies an arc (`gf_FloaterArcCreate`,
+  R-PROG-41, SPEC-PROGRESSION section 5). Its start height is no longer
+  1.6: it is the z middle of the victim's hit volume (R-PROG-43,
+  `gf_HvMidZ`). The straight rise from 1.6 stays for the bounty floater and
+  the Point & Click text.
   [built]. That a positive label offset
   from the bottom anchor is upward is not measured.
 - Assumption for O-TPS-3: the damage floater stays at the enemy.
@@ -510,7 +519,7 @@ not repeated here.
 - In range (`gf_AimTargetInRange`): hero centre to the target edge (unit
   `Radius`) within `UnitWeaponRange` and not below the weapon
   `MinimumRange`; never for an invulnerable unit. Facing does not matter
-  (T36). Beyond range: gray reticle and `Out of range`, no damage.
+  (T36). Beyond range: dark green reticle and `Out of range`, no damage.
 - Each unit is tested against its hit volume: spheres, capsules and boxes
   from the rest-pose m3 hit-test shapes, with actor `Scale` x model
   `ScaleMax` baked in, then scaled x1.15 about the unit origin
@@ -582,7 +591,8 @@ not repeated here.
 - Player 1 only. Bank `SCOBAAIMLOG`, section `aimlog`, cleared at map start;
   `meta/build` holds the build stamp. At most 3000 entries.
 - Entries: `mark` (key M: state now, then `before`, the last 30 polls of
-  0.1 s), `gray` (shown reticle turned gray, at most once per second),
+  0.1 s), `gray` (shown reticle turned to the out-of-range kind, at most
+  once per second; dark green since 2026-12-01, the key keeps its name),
   `press` (left mouse press in TPS).
 - State: shown and recomputed reticle kind, pick, range check and its
   inputs (weapons, enabled flags, ranges, `SCOBAAttackEnd`,

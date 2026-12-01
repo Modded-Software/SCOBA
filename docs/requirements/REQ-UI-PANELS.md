@@ -16,6 +16,15 @@ seconds by themselves").
   (operator 2026-11-18). Implemented in `UI/Layout/Custom/ScobaMinimap.SC2Layout`
   (`Minimap` frame `AcceptsMouse` false). Operator check.
 
+- R-UI-6 Hovering a skill in the abilities panel shows its normal tooltip,
+  not the name alone: the name, the energy cost and the cooldown, and the
+  description its command button has (operator 2026-11-30). A skill whose
+  ability is not in the game data keeps its name alone. How the hover looks
+  is an operator check (O-UI-1 in OPERATOR-CHECKS).
+
+The rows of the stats panel and what a stat point buys: REQ-PROGRESSION
+section 3.3.
+
 Verification: profile `ui` (`scripts/playtest.sh ui`). Panel visibility is
 read from the engine with `DialogIsVisible`. How the panels look is an
 operator check.

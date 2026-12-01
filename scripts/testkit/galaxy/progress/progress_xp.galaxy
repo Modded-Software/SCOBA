@@ -1,0 +1,93 @@
+// Progression harness, group `xp`: kill XP by damage and distance
+// (R-PROG-5 to 7) and heal XP (R-PROG-8).
+
+// The hero's damage kills a Zergling with lp_life, lp_dist away. The damage
+// is the script's, so the distance does not limit it.
+void gf_PgXpKill (string lp_s, fixed lp_dist, fixed lp_life) {
+    unit lv_v;
+
+    gf_PgReset(lp_s);
+    lv_v = gf_PgVictim("Zergling", lp_dist, lp_life);
+    gf_PgWatch(lp_s, lv_v);
+    // No wait from here to the hit: no stray XP between t0 and the kill row.
+    gv_xP[1] = 0;
+    gv_xpLastAward[1] = 0;
+    gf_PgXpRow(lp_s, "t0", 1);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "realDist100", FixedToInt(DistanceBetweenPoints(UnitGetPosition(gv_tPSUNIT[1]), UnitGetPosition(lv_v)) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "victimLife1000", gf_Pg1000(UnitGetPropertyFixed(lv_v, c_unitPropLife, c_unitPropCurrent)));
+    UnitDamage(gv_tPSUNIT[1], c_PG_DAMAGE, lv_v, lp_life + 60.0);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "dead", !UnitIsAlive(lv_v));
+    gf_PgXpRow(lp_s, "t1", 1);
+    gf_PgWatch("", null);
+    BankSave(gv_dbgBank);
+    if (UnitIsValid(lv_v)) {
+        UnitRemove(lv_v);
+    }
+}
+
+// One heal for player lp_player: its XP, added to the list lp_list.
+string gf_PgHealStep (string lp_list, int lp_player, fixed lp_amount) {
+    string lv_xp = IntToString(gf_XpHealAward(lp_player, lp_amount));
+
+    if (lp_list == "") {
+        return lv_xp;
+    }
+    return lp_list + "," + lv_xp;
+}
+
+// Unit test of gf_XpHealAward (R-PROG-8): 1 XP per 8 whole HP healed, the
+// rest kept for the next heal. The heal event itself is not staged.
+void gf_PgXpHeal () {
+    string lv_s = "xp_heal";
+    string lv_list = "";
+    int lv_i;
+    int lv_sum = 0;
+
+    gv_xpHealCarry[1] = 0.0;
+    // 8, then 4 + 4, then 100 (12 and a half), then 4 fills the half.
+    lv_list = gf_PgHealStep(lv_list, 1, 8.0);
+    lv_list = gf_PgHealStep(lv_list, 1, 4.0);
+    lv_list = gf_PgHealStep(lv_list, 1, 4.0);
+    lv_list = gf_PgHealStep(lv_list, 1, 100.0);
+    lv_list = gf_PgHealStep(lv_list, 1, 4.0);
+    // 7.9 counts as 7 whole HP, then 1 more makes 8.
+    lv_list = gf_PgHealStep(lv_list, 1, 7.9);
+    lv_list = gf_PgHealStep(lv_list, 1, 1.0);
+    BankValueSetFromString(gv_dbgBank, lv_s, "steps", lv_list);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "carry1000", gf_Pg1000(gv_xpHealCarry[1]));
+    // 100 heals of 8 HP: 100 XP, none lost and none made.
+    for (lv_i = 0; lv_i < 100; lv_i += 1) {
+        lv_sum += gf_XpHealAward(1, 8.0);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "sum800", lv_sum);
+    // 100 heals of 3 HP: 300 HP is 37 XP and a half.
+    lv_sum = 0;
+    for (lv_i = 0; lv_i < 100; lv_i += 1) {
+        lv_sum += gf_XpHealAward(1, 3.0);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "sum300", lv_sum);
+    // Negative: heals below 1 HP pay nothing, however many (as before).
+    gv_xpHealCarry[1] = 0.0;
+    lv_sum = 0;
+    for (lv_i = 0; lv_i < 100; lv_i += 1) {
+        lv_sum += gf_XpHealAward(1, 0.9);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "sumSmall", lv_sum);
+    // Negative: no heal, a heal below 0, a player that is no hero player.
+    BankValueSetFromInt(gv_dbgBank, lv_s, "zero", gf_XpHealAward(1, 0.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "below", gf_XpHealAward(1, -50.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noHero", gf_XpHealAward(9, 800.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "carryEnd1000", gf_Pg1000(gv_xpHealCarry[1]));
+    gv_xpHealCarry[1] = 0.0;
+    BankSave(gv_dbgBank);
+}
+
+void gf_PgXp () {
+    gf_PgXpKill("xp_near", c_PG_NEAR, c_PG_XP_LIFE);
+    gf_PgXpKill("xp_mid", c_PG_MID, c_PG_XP_LIFE);
+    gf_PgXpKill("xp_far", c_PG_FAR, c_PG_XP_LIFE);
+    // 35 damage far away is below 1 XP: the least award (R-PROG-7).
+    gf_PgXpKill("xp_floor", c_PG_FAR, 35.0);
+    gf_PgXpHeal();
+}

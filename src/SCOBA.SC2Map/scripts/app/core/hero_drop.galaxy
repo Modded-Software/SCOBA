@@ -63,6 +63,12 @@ const fixed c_DROP_ARM_MAX = 0.5;
 const string c_DROP_SOUND = "SCOBAHeroPodFall";
 int[8] gv_dropSounds;        // pod fall sounds played (tests)
 bool gv_dropSoundValid;      // the sound id resolves (tests)
+// Heavy ground impact at touchdown (operator 2026-11-28: the model's own
+// impact is too quiet here). Every touchdown, intro and revive alike, as
+// the fall sound plays at every Birth. SoundData SCOBAHeroPodLand.
+const string c_DROP_LAND_SOUND = "SCOBAHeroPodLand";
+int[8] gv_dropLandSounds;    // touchdown impacts played (tests)
+bool gv_dropLandSoundValid;  // the sound id resolves (tests)
 
 // The crash zoom onto the drop point (was the intro's zoom row, values
 // unchanged). It starts once the pod births and ends on the fall camera at

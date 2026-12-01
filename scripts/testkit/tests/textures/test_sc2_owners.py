@@ -16,6 +16,7 @@ from hdtex.sc2.sources import HD_MARK, MODEL_MARK
 from hdtex.sc2.storage import GAP_ACTORS
 
 from testkit.tests.textures.sc2_fixtures import (
+    ACTORS,
     GAMEDATA,
     PLACED,
     TEXTURES,
@@ -252,6 +253,30 @@ class UnitBakeTest(OwnerCase):
             "negative: the doodad of the same model is unchanged",
         )
 
+    def test_a_unit_bake_leaves_another_unit_of_the_same_model_unchanged(self) -> None:
+        # R-HD-141: a unit bake changes that unit only. Each unit links to the
+        # actor of its own id (owners.py), so two units of one model have two
+        # actors; the copy is keyed by that id, one per unit.
+        self.casc.files[GAMEDATA + "unitdata.xml"] = (
+            '<Catalog><CUnit id="Guard"/><CUnit id="Scout"/></Catalog>'.encode()
+        )
+        self.casc.files[GAMEDATA + "actordata.xml"] = ACTORS.replace(
+            "</Catalog>",
+            '<CActorUnit id="Scout"><Model value="Rock"/></CActorUnit></Catalog>',
+        ).encode()
+        self.made(NORMAL)
+        self.bake("unit:Guard", {NORMAL: FAST})
+        package.package(self.dataset(), self.map_dir)
+        self.assertEqual(
+            self.value("ActorData.xml", "CActorUnit", "Guard", "Model"), "Rock_hd_Guard"
+        )
+        # Negative: the other unit of the same model keeps the stock entry, no copy.
+        self.assertIsNone(
+            self.value("ActorData.xml", "CActorUnit", "Scout", "Model"),
+            "the other unit of the same model is unchanged",
+        )
+        self.assertFalse(self.map_file(f"{HD_MODEL_DIR}\\Scout\\Rock.m3").exists())
+
     def test_a_unit_bake_goes_over_its_actors_bake(self) -> None:
         # Operator 2026-11-25: a texture a skin does not name shows its
         # original, baked too. The unit's skin names one original; the bake
@@ -302,22 +327,23 @@ class UnitBakeTest(OwnerCase):
         # its model file bakes. The pack step gave the second file a tag of
         # its variant id, and the check refused that name.
         self.made(SPEC)
-        self.made(SPEC, variant=HALF)  # a size is kept when it is asked for (R-HD-123)
+        self.made(SPEC, variant=HALF)  # a new size is a variant beside: fast~2@128 (R-HD-86)
+        half_kept = "fast~2@128"
         self.bake(ROCK_MODEL, {SPEC: FAST})
-        self.bake("unit:Guard", {SPEC: HALF})
+        self.bake("unit:Guard", {SPEC: half_kept})
         package.package(self.dataset(), self.map_dir)  # ends with the check
         check.check(self.map_dir)
-        # The variant id that sorts first keeps the plain name (pack.packaged_paths): fast@128 before fast@256.
-        tag = hashlib.sha256(FAST.encode()).hexdigest()[:6]
-        self.assertEqual(
-            self.paths(f"{HD_MODEL_DIR}\\Guard\\Rock.m3")[0].lower(),
-            f"{HD_DIR}\\rock_spec{MODEL_MARK}.dds".lower(),
-            "the unit's variant, first by id, keeps the plain name",
-        )
+        # The variant id that sorts first keeps the plain name (pack.packaged_paths): fast@256 before fast~2@128.
+        tag = hashlib.sha256(half_kept.encode()).hexdigest()[:6]
         self.assertEqual(
             self.paths(f"{HD_MODEL_DIR}\\Rock.m3")[0].lower(),
+            f"{HD_DIR}\\rock_spec{MODEL_MARK}.dds".lower(),
+            "the model's variant, first by id, keeps the plain name",
+        )
+        self.assertEqual(
+            self.paths(f"{HD_MODEL_DIR}\\Guard\\Rock.m3")[0].lower(),
             f"{HD_DIR}\\rock_spec{HD_MARK}_{tag}_m.dds".lower(),
-            "the model file's variant has a file of its own, with the tag of its id",
+            "the unit's variant has a file of its own, with the tag of its id",
         )
         self.assertNotEqual(
             self.map_file(self.paths(f"{HD_MODEL_DIR}\\Rock.m3")[0]).read_bytes(),

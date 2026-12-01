@@ -50,6 +50,9 @@ AIR_ACTOR = "SCOBAToshAirAttack"
 # too fast; 0.25 from 2026-11-16). The release value is
 # ("SCOBAAttackCooldown10", "1").
 TOSH_CLOCK = ("SCOBAAttackCooldown01", "0.15")
+# Tosh's shot damage, Amount and Random of ToshU: 1 plus 0..3, so 1 to 4 a
+# hit (R-PROG-40, operator 2026-11-30; 8 and 4 before).
+TOSH_DAMAGE = ("1", "3")
 
 # The aim shot runs the hero weapon's effect (R-TPS-1, R-TPS-3). The aim-shot
 # abilities, their effects, and their actors are gone and must stay gone.
@@ -214,6 +217,18 @@ def check_aim_shot_data(map_dir: Path) -> None:
             if removed in text:
                 fail(f"{name} still has the removed aim-shot data: {removed}")
     check_air_shot_data(gamedata)
+    check_tosh_damage(gamedata)
+
+
+def check_tosh_damage(gamedata: Path) -> None:
+    """R-PROG-40: 1 plus a random 0..3, so 1 to 4 a hit."""
+    effects = ET.parse(gamedata / "EffectData.xml").getroot()
+    found = tuple(
+        None if node is None else node.get("value")
+        for node in (effects.find(f"CEffectDamage[@id='ToshU']/{field}") for field in ("Amount", "Random"))
+    )
+    if found != TOSH_DAMAGE:
+        fail(f"ToshU damage must be Amount {TOSH_DAMAGE[0]} and Random {TOSH_DAMAGE[1]}, got {found}")
 
 
 def check_air_shot_data(gamedata: Path) -> None:

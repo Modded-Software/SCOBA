@@ -131,6 +131,64 @@ const fixed c_FLOATER_JITTER = 0.5;
 // that day, before that 0.35.
 const fixed c_FLOATER_RISE_SPEED = 1.05;
 const fixed c_FLOATER_DAMAGE_FULL = 1000.0;
+// Damage numbers fly an arc (R-PROG-41, operator 2026-11-30): up and to one
+// side of the screen, then down to the ground. Speeds in game units per
+// second, the gravity in game units per second squared. The start height is
+// the middle of the victim's hit volume (gf_FloaterArcStart), no constant.
+const int c_FLOATER_ARC_POOL = 48;
+const fixed c_FLOATER_ARC_TICK = 0.03;
+const fixed c_FLOATER_ARC_GRAVITY = 9.81;
+const fixed c_FLOATER_ARC_UP_MIN = 3.5;
+const fixed c_FLOATER_ARC_UP_MAX = 4.5;
+const fixed c_FLOATER_ARC_SIDE_MIN = 1.0;
+const fixed c_FLOATER_ARC_SIDE_MAX = 2.0;
+// The number fades over the last part of the flight, from this share on.
+const fixed c_FLOATER_ARC_FADE_FROM = 0.6;
+// Hero stats (REQ-PROGRESSION 3.3). The index is the panel row and the
+// second index of gv_sTATLEVEL. c_STAT_RANDOM picks one of the rows below it.
+const int c_STAT_LIFE = 0;
+const int c_STAT_LIFE_REGEN = 1;
+const int c_STAT_ENERGY = 2;
+const int c_STAT_ENERGY_REGEN = 3;
+const int c_STAT_SPEED = 4;
+const int c_STAT_RANDOM = 5;
+const int c_STAT_COUNT = 6;
+// One point: +1 % of the data value (R-PROG-10).
+const fixed c_STAT_PERCENT_STEP = 1.0;
+// Movement speed is not written by script (R-PROG-17): one stack of this
+// buff per point, +1 % each (BehaviorData.xml, UnifiedMoveSpeedFactor 0.01).
+const string c_STAT_SPEED_BUFF = "SCOBAStatSpeed";
+// HP regen: 1 HP per second with no point; one point adds 0.1 % of the
+// max HP per second (R-PROG-11).
+const fixed c_STAT_REGEN_BASE = 1.0;
+const int c_STAT_REGEN_TENTHS = 1;
+// Stats panel rows: icon, name, value, plus button.
+const int c_STAT_ROW_H = 48;
+const int c_STAT_ROW_GAP = 4;
+const int c_STAT_ICON = 44;
+const int c_STAT_NAME_W = 170;
+const int c_STAT_VALUE_W = 250;
+const int c_STAT_PLUS = 44;
+const int c_STAT_COL_GAP = 8;
+// Kill XP (REQ-PROGRESSION 3.2): XP per point of damage, and the distance
+// from the hero to the victim that cuts it. Never 0.
+const fixed c_XP_DAMAGE_MULT = 1.0;     // operator 2026-11-30 (2.0 earlier that day, 6.0 before)
+// Every XP gain, kill and heal, is its base amount divided by this
+// (operator 2026-11-30).
+const fixed c_XP_BASE_DIVISOR = 8.0;
+const fixed c_XP_FULL_R = 20.0;
+const fixed c_XP_FAR_R = 80.0;
+const fixed c_XP_FAR_FLOOR = 0.1;
+// Kill bounty: percent of the victim's mineral and gas cost (R-PROG-21).
+const int c_BOUNTY_PERCENT = 10;
+// Resource icon size in the wallet HUD and the hire cost (systems/progress/wallet).
+const int c_WALLET_ICON_SIZE = 24;
+// The Order dialog: the button, and the hire cost to its right (R-PROG-30).
+const int c_ORDER_BUTTON_W = 120;
+const int c_ORDER_BUTTON_H = 56;
+const int c_ORDER_COST_GAP = 6;
+const int c_ORDER_COST_W = 180;
+const int c_ORDER_DIALOG_W = 306;       // button + gap + cost
 const fixed c_SCOBA_ZOOM_BLEND = 0.18;
 const fixed c_SCOBA_COLLISION_CLAMP_BLEND = 0.06;
 const fixed c_SCOBA_COLLISION_RESTORE_BLEND = 0.28;

@@ -1,0 +1,209 @@
+// Progression harness, groups `bounty` and `hire`: the hero-kill bounty
+// (R-PROG-20 to 23) and the hire cost text (R-PROG-30, 31). Both read the
+// player's minerals and gas.
+
+// --- bounty (R-PROG-20 to 23) -----------------------------------------
+
+void gf_PgWalletRow (string lp_s, string lp_t, int lp_player) {
+    string lv_p = lp_t + "P" + IntToString(lp_player);
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_p + "Minerals", PlayerGetPropertyInt(lp_player, c_playerPropMinerals));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_p + "Vespene", PlayerGetPropertyInt(lp_player, c_playerPropVespene));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_p + "Bounties", gv_bountyCount[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_p + "Floaters", gv_bountyFloaters[lp_player]);
+    BankValueSetFromString(gv_dbgBank, lp_s, lv_p + "FloaterText", gv_bountyFloaterText[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_p + "LastMinerals", gv_bountyMinerals[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_p + "LastVespene", gv_bountyVespene[lp_player]);
+}
+
+void gf_PgCostRow (string lp_s, string lp_type) {
+    BankValueSetFromString(gv_dbgBank, lp_s, "victimType", lp_type);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "costMinerals", UnitTypeGetCost(lp_type, c_unitCostMinerals));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "costVespene", UnitTypeGetCost(lp_type, c_unitCostVespene));
+}
+
+// The rounding alone (R-PROG-21).
+void gf_PgBountyShare () {
+    string lv_s = "bounty_share";
+
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c0", gf_BountyShare(0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c4", gf_BountyShare(4));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c5", gf_BountyShare(5));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c25", gf_BountyShare(25));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c50", gf_BountyShare(50));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c125", gf_BountyShare(125));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c300", gf_BountyShare(300));
+    BankSave(gv_dbgBank);
+}
+
+// The hero's shot kills lp_type of player lp_owner.
+void gf_PgBountyHero (string lp_s, string lp_type, int lp_owner) {
+    unit lv_v;
+
+    gf_PgReset(lp_s);
+    gf_PgCostRow(lp_s, lp_type);
+    lv_v = gf_PgUnit(lp_type, lp_owner, gf_PgAt(c_PG_NEAR));
+    UnitSetPropertyFixed(lv_v, c_unitPropLife, 10.0);
+    gf_PgWatch(lp_s, lv_v);
+    gf_PgWalletRow(lp_s, "t0", 1);
+    gf_PgKillRow(lp_s, "t0", lv_v);
+    UnitDamage(gv_tPSUNIT[1], c_PG_DAMAGE, lv_v, 100.0);
+    Wait(0.5, c_timeGame);
+    gf_PgWalletRow(lp_s, "t1", 1);
+    gf_PgKillRow(lp_s, "t1", lv_v);
+    gf_PgWatch("", null);
+    BankSave(gv_dbgBank);
+    if (UnitIsValid(lv_v)) {
+        UnitRemove(lv_v);
+    }
+}
+
+// Unit test of gf_BountyPay. The engine drops the hero's script damage on
+// an ally (run 20261130-194722: the allied Marine lived), so no allied
+// death can be made here. Negative: an allied victim pays nothing.
+// Control: the same unit type as an enemy pays. Raw: the ally after a hit.
+void gf_PgBountyAlly () {
+    string lv_s = "bounty_ally";
+    unit lv_ally;
+    unit lv_enemy;
+
+    gf_PgReset(lv_s);
+    gf_PgCostRow(lv_s, "Marine");
+    lv_ally = gf_PgUnit("Marine", 2, gf_PgAt(c_PG_NEAR));
+    lv_enemy = gf_PgUnit("Marine", 4, gf_PgAt(c_PG_NEAR + 4.0));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "allyIsEnemy", libNtve_gf_PlayerIsEnemy(1, 2, libNtve_ge_PlayerRelation_Enemy));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "enemyIsEnemy", libNtve_gf_PlayerIsEnemy(1, 4, libNtve_ge_PlayerRelation_Enemy));
+    gf_PgWalletRow(lv_s, "t0", 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "allyPaid", gf_BountyPay(gv_tPSUNIT[1], lv_ally));
+    gf_PgWalletRow(lv_s, "t1", 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "enemyPaid", gf_BountyPay(gv_tPSUNIT[1], lv_enemy));
+    gf_PgWalletRow(lv_s, "t2", 1);
+    UnitDamage(gv_tPSUNIT[1], c_PG_DAMAGE, lv_ally, 100.0);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "allyAliveAfterHit", UnitIsAlive(lv_ally));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "allyLifeAfterHit1000", gf_Pg1000(UnitGetPropertyFixed(lv_ally, c_unitPropLife, c_unitPropCurrent)));
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_ally);
+    UnitRemove(lv_enemy);
+}
+
+// Assist: hero 2 damages the Thor, hero 1 lands the killing shot. Hero 1
+// is paid. Negative: hero 2 gets no minerals and no gas. Its XP stays.
+void gf_PgBountyAssist () {
+    string lv_s = "bounty_assist";
+    unit lv_two;
+    unit lv_v;
+
+    gf_PgReset(lv_s);
+    lv_two = gf_PgSeat2(true);
+    gf_PgCostRow(lv_s, "Thor");
+    lv_v = gf_PgVictim("Thor", c_PG_NEAR, 50.0);
+    gf_PgWatch(lv_s, lv_v);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "hero2Valid", UnitIsValid(lv_two) && gv_tPSUNIT[2] == lv_two);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "wallet2", gf_WalletPlayer(2));
+    gf_PgWalletRow(lv_s, "t0", 1);
+    gf_PgWalletRow(lv_s, "t0", 2);
+    gf_PgKillRow(lv_s, "t0", lv_v);
+    UnitDamage(lv_two, c_PG_DAMAGE, lv_v, 0.0);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "chipAlive", UnitIsAlive(lv_v));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "chipLife1000", gf_Pg1000(UnitGetPropertyFixed(lv_v, c_unitPropLife, c_unitPropCurrent)));
+    UnitDamage(gv_tPSUNIT[1], c_PG_DAMAGE, lv_v, 100.0);
+    Wait(0.5, c_timeGame);
+    gf_PgWalletRow(lv_s, "t1", 1);
+    gf_PgWalletRow(lv_s, "t1", 2);
+    gf_PgKillRow(lv_s, "t1", lv_v);
+    gf_PgXpRow(lv_s, "t1p2", 2);
+    gf_PgWatch("", null);
+    BankSave(gv_dbgBank);
+    if (UnitIsValid(lv_v)) {
+        UnitRemove(lv_v);
+    }
+    gf_PgSeat2(false);
+}
+
+// Negative: the hero damages the Thor, a Marine of the same player lands
+// the killing shot (a wave unit, a hired unit). Nobody is paid.
+void gf_PgBountyWave () {
+    string lv_s = "bounty_wave";
+    unit lv_v;
+    unit lv_m;
+
+    gf_PgReset(lv_s);
+    gf_PgCostRow(lv_s, "Thor");
+    lv_v = gf_PgVictim("Thor", c_PG_NEAR, 50.0);
+    lv_m = gf_PgUnit("Marine", 1, gf_PgAt(c_PG_NEAR + 4.0));
+    gf_PgWatch(lv_s, lv_v);
+    gf_PgWalletRow(lv_s, "t0", 1);
+    gf_PgKillRow(lv_s, "t0", lv_v);
+    UnitDamage(gv_tPSUNIT[1], c_PG_DAMAGE, lv_v, 0.0);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "chipAlive", UnitIsAlive(lv_v));
+    UnitDamage(lv_m, c_PG_DAMAGE, lv_v, 100.0);
+    Wait(0.5, c_timeGame);
+    gf_PgWalletRow(lv_s, "t1", 1);
+    gf_PgKillRow(lv_s, "t1", lv_v);
+    gf_PgWatch("", null);
+    BankSave(gv_dbgBank);
+    if (UnitIsValid(lv_v)) {
+        UnitRemove(lv_v);
+    }
+    UnitRemove(lv_m);
+}
+
+void gf_PgBounty () {
+    gf_PgBountyShare();
+    gf_PgBountyHero("bounty_kill", "Thor", 4);
+    gf_PgBountyHero("bounty_free", "Broodling", 4);
+    gf_PgBountyAlly();
+    gf_PgBountyAssist();
+    gf_PgBountyWave();
+}
+
+// --- hire cost (R-PROG-30, 31) ----------------------------------------
+
+void gf_PgHireRow (string lp_s, string lp_t, unit lp_u) {
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Button", gv_hireButtonText[1]);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Cost", gv_hireCostText[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Dialog", DialogIsVisible(gv_sCOBAOrderDialog, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Check", gf_HireCheck(1, lp_u));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Owner", UnitGetOwner(lp_u));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Minerals", PlayerGetPropertyInt(1, c_playerPropMinerals));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Vespene", PlayerGetPropertyInt(1, c_playerPropVespene));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Hud", gv_walletHudString[1]);
+    BankSave(gv_dbgBank);
+}
+
+// A Marauder of the lane's base owner (player 9): "Hire" and its cost as
+// the wallet line shows money. Too poor: still offered, not hired. The
+// wallet at exactly the cost: the HUD line and the cost are one text.
+// Hired: paid, the player's unit, "Order", no cost. No target: no dialog.
+void gf_PgHire () {
+    string lv_s = "hire_cost";
+    unit lv_u;
+
+    gf_PgReset(lv_s);
+    gf_PgCostRow(lv_s, "Marauder");
+    BankValueSetFromString(gv_dbgBank, lv_s, "race", PlayerRace(1));
+    lv_u = gf_PgUnit("Marauder", 9, PointWithOffset(gv_dbgAnchor, 4.0, 0.0));
+    gf_PgHireRow(lv_s, "none", lv_u);
+    gf_UnitTargetSet(1, lv_u);
+    Wait(0.25, c_timeGame);
+    gf_PgHireRow(lv_s, "target", lv_u);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 0);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "poorHired", gf_HireExecute(1, lv_u));
+    gf_PgHireRow(lv_s, "poor", lv_u);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, gf_HireMinerals(lv_u));
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, gf_HireVespene(lv_u));
+    Wait(0.25, c_timeGame);
+    gf_PgHireRow(lv_s, "exact", lv_u);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "hired", gf_HireExecute(1, lv_u));
+    Wait(0.25, c_timeGame);
+    gf_PgHireRow(lv_s, "own", lv_u);
+    gf_UnitTargetSet(1, null);
+    Wait(0.25, c_timeGame);
+    gf_PgHireRow(lv_s, "clear", lv_u);
+    UnitRemove(lv_u);
+}

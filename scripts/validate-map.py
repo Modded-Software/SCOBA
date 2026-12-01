@@ -15,6 +15,7 @@ sys.path.insert(0, str(SCRIPT_DIR / "vendor" / "m3addon"))
 
 import m3
 from animation_tokens import normalized_animation_name, validate_animation_name
+from cinematic_expansion import check as check_cinematic_expansion
 from flora.build import check_flora
 from flora.config import MARKER as FLORA_MARKER
 from hdtex.sc2.check import check_hd_textures
@@ -27,6 +28,7 @@ from input_gate_check import gated as check_input_gate
 from jumpanim.validate import check_jump
 from mapgen.base_mode import check_script as check_base_mode
 from mapgen.footprints.build import check_scaled_footprints
+from mapgen.hero_save import check as check_hero_save
 from mapgen.loading_screen import check as check_loading_screen
 from mapgen.melee_map import check as check_melee_map
 from mapgen.player_slots import check as check_player_slots
@@ -454,7 +456,6 @@ def check_script(map_dir: Path) -> None:
         fail("scripts missing toggle setters")
     if "c_ANIM_ATTACK_START_TIME" not in combined or combined.count("AnimSetTime ") < 2:
         fail("scripts missing attack windup skip")
-    
     if "gf_FloaterCreate" not in combined:
         fail("scripts missing shared floater helper")
 
@@ -500,7 +501,7 @@ def main() -> int:
         for problem in check_flora(map_dir):
             fail(problem)
     check_script(map_dir)
-    for problem in intro_problems(map_dir):
+    for problem in [*check_cinematic_expansion(map_dir), *check_hero_save(map_dir), *intro_problems(map_dir)]:
         fail(problem)
     check_animation_names(map_dir)
     check_stamp(map_dir)

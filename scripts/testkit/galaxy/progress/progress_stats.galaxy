@@ -1,0 +1,266 @@
+// Progression harness, groups `hero` and `stats`: the start values of the
+// heroes (R-PROG-1), the percent stats (R-PROG-10 to 14), the pools and
+// their bars (R-PROG-15), the points on a body switched to (R-PROG-16).
+
+// --- hero: start values (R-PROG-1) -----------------------------------
+
+void gf_PgHeroRow (string lp_k, unit lp_u) {
+    string lv_s = "hero_start";
+
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_k + "Valid", UnitIsValid(lp_u));
+    BankValueSetFromString(gv_dbgBank, lv_s, lp_k + "Type", UnitGetType(lp_u));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "LifeMax1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropLifeMax, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "LifeMaxData1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropLifeMax, c_unitPropNormal)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "Life1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropLife, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "EnergyMax1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropEnergyMax, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "Energy1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropEnergy, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "LifeRegen1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropLifeRegen, c_unitPropCurrent)));
+}
+
+// A fresh unit of one type: what the data alone gives.
+void gf_PgHeroFresh (string lp_k, string lp_type) {
+    unit lv_u = gf_PgUnit(lp_type, 1, Point(24.0, 24.0));
+
+    gf_PgHeroRow(lp_k, lv_u);
+    UnitRemove(lv_u);
+}
+
+// Before any scenario touches a hero: "tosh" is the played hero as the game
+// made it, with its behaviors and no stat written by a reset. Its HP regen
+// here is what a player sees at 0 points. A fresh unit of each type too.
+void gf_PgHeroStart () {
+    gf_PgHeroRow("tosh", gv_heroTosh);
+    gf_PgHeroRow("kerrigan", gv_heroKerrigan);
+    gf_PgHeroRow("viking", gv_heroViking);
+    gf_PgHeroFresh("newTosh", "ToshSCOBA");
+    gf_PgHeroFresh("newKerrigan", "KerriganSCOBA");
+    gf_PgHeroFresh("newViking", "SCOBAVikingHero");
+    gf_PgHeroFresh("newVikingLanded", "SCOBAVikingHeroAssault");
+    // Negative: a unit that is no hero keeps its own life.
+    gf_PgHeroFresh("marine", "Marine");
+    BankSave(gv_dbgBank);
+}
+
+// --- stats (R-PROG-10 to 14) ------------------------------------------
+
+void gf_PgStatRow (string lp_s, string lp_t) {
+    unit lv_hero = gv_tPSUNIT[1];
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_STAT_COUNT; lv_i += 1) {
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "L" + IntToString(lv_i), gv_sTATLEVEL[1][lv_i]);
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Text" + IntToString(lv_i), gv_statValueText[1][lv_i]);
+    }
+    for (lv_i = 0; lv_i < c_STAT_RANDOM; lv_i += 1) {
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "V" + IntToString(lv_i), gf_Pg1000(UnitGetPropertyFixed(lv_hero, gf_HeroStatProp(lv_i), c_unitPropCurrent)));
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "B" + IntToString(lv_i), gf_Pg1000(UnitGetPropertyFixed(lv_hero, gf_HeroStatProp(lv_i), c_unitPropNormal)));
+    }
+    // The speed stat is a buff (R-PROG-17): its stacks, raw.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "SpeedStacks", UnitBehaviorCount(lv_hero, c_STAT_SPEED_BUFF));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Points", gv_availableStatPoints[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Pick", gv_statLastPick[1]);
+    BankSave(gv_dbgBank);
+}
+
+// One point into each stat alone: +1 % of the data value; HP regen 0.1 %
+// of the max HP per second. Negative: the other four stay.
+void gf_PgStatPct () {
+    string lv_s = "stat_pct";
+    int lv_i;
+
+    gf_PgReset(lv_s);
+    gf_PgStatRow(lv_s, "t0");
+    for (lv_i = 0; lv_i < c_STAT_RANDOM; lv_i += 1) {
+        gf_PgStatsClear();
+        gv_availableStatPoints[1] = 1;
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "s" + IntToString(lv_i) + "Spent", gf_UnitSelectionSpend(1, lv_i));
+        Wait(0.125, c_timeGame);
+        gf_PgStatRow(lv_s, "s" + IntToString(lv_i));
+    }
+}
+
+// HP regen follows the max HP: 50 regen points, then 50 max HP points.
+// Then the engine heals: life 20, 2 s. With no regen point the engine
+// heals the base alone: 1 HP/s.
+void gf_PgStatRegen () {
+    string lv_s = "stat_regen";
+    unit lv_hero;
+    int lv_i;
+
+    gf_PgReset(lv_s);
+    lv_hero = gv_tPSUNIT[1];
+    UnitSetPropertyFixed(lv_hero, c_unitPropLife, 20.0);
+    Wait(2.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noneLife1000", gf_Pg1000(UnitGetPropertyFixed(lv_hero, c_unitPropLife, c_unitPropCurrent)));
+    gv_availableStatPoints[1] = 100;
+    for (lv_i = 0; lv_i < 50; lv_i += 1) {
+        gf_UnitSelectionSpend(1, c_STAT_LIFE_REGEN);
+    }
+    gf_PgStatRow(lv_s, "regen");
+    for (lv_i = 0; lv_i < 50; lv_i += 1) {
+        gf_UnitSelectionSpend(1, c_STAT_LIFE);
+    }
+    gf_PgStatRow(lv_s, "life");
+    // The base and 5 % of 150 per second: 8.5 HP/s.
+    UnitSetPropertyFixed(lv_hero, c_unitPropLife, 20.0);
+    Wait(2.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "healLife1000", gf_Pg1000(UnitGetPropertyFixed(lv_hero, c_unitPropLife, c_unitPropCurrent)));
+    BankSave(gv_dbgBank);
+}
+
+// No highest level: 120 points into max HP. Negative: no point, no gain;
+// a row that does not exist spends nothing.
+void gf_PgStatNoCap () {
+    string lv_s = "stat_nocap";
+    int lv_i;
+    int lv_ok = 0;
+
+    gf_PgReset(lv_s);
+    gv_availableStatPoints[1] = 150;
+    for (lv_i = 0; lv_i < 120; lv_i += 1) {
+        if (gf_UnitSelectionSpend(1, c_STAT_LIFE)) {
+            lv_ok += 1;
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "spends", lv_ok);
+    gf_PgStatRow(lv_s, "t120");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "badLow", gf_UnitSelectionSpend(1, -1));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "badHigh", gf_UnitSelectionSpend(1, c_STAT_COUNT));
+    gf_PgStatRow(lv_s, "bad");
+    gv_availableStatPoints[1] = 0;
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "emptySpent", gf_UnitSelectionSpend(1, c_STAT_LIFE));
+    gf_PgStatRow(lv_s, "empty");
+}
+
+// Random: every point goes into one of the five stats.
+void gf_PgStatRandom () {
+    string lv_s = "stat_random";
+    string lv_picks = "";
+    int lv_i;
+    int lv_j;
+    int lv_sum;
+    int lv_before;
+    int lv_bad = 0;
+
+    gf_PgReset(lv_s);
+    gv_availableStatPoints[1] = 40;
+    for (lv_i = 0; lv_i < 40; lv_i += 1) {
+        lv_before = lv_sum;
+        gf_UnitSelectionSpend(1, c_STAT_RANDOM);
+        lv_sum = 0;
+        for (lv_j = 0; lv_j < c_STAT_RANDOM; lv_j += 1) {
+            lv_sum += gv_sTATLEVEL[1][lv_j];
+        }
+        if (lv_sum != lv_before + 1 || gv_statLastPick[1] < 0 || gv_statLastPick[1] >= c_STAT_RANDOM) {
+            lv_bad += 1;
+        }
+        lv_picks = lv_picks + IntToString(gv_statLastPick[1]);
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "picks", lv_picks);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "badSteps", lv_bad);
+    gf_PgStatRow(lv_s, "t40");
+}
+
+// --- the pools and their bars (R-PROG-15, 16) --------------------------
+
+// The hero's life and energy, their max, and what the HUD bars show for
+// them. The bars are updated here: no wait, so no regen between the rows.
+void gf_PgPoolRow (string lp_s, string lp_t) {
+    unit lv_hero = gv_tPSUNIT[1];
+
+    gf_PlayerBarsUpdate();
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Life1000", gf_Pg1000(UnitGetPropertyFixed(lv_hero, c_unitPropLife, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LifeMax1000", gf_Pg1000(UnitGetPropertyFixed(lv_hero, c_unitPropLifeMax, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Energy1000", gf_Pg1000(UnitGetPropertyFixed(lv_hero, c_unitPropEnergy, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "EnergyMax1000", gf_Pg1000(UnitGetPropertyFixed(lv_hero, c_unitPropEnergyMax, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarHpCur", gv_pbHpCur[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarHpMax", gv_pbHpMax[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarNrgCur", gv_pbNrgCur[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarNrgMax", gv_pbNrgMax[1]);
+    BankSave(gv_dbgBank);
+}
+
+void gf_PgTargetRow (string lp_s, string lp_t, unit lp_u) {
+    gf_BossBarUpdate(1);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Cur", gv_bossBarCur[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Max", gv_bossBarMax[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Life1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropLife, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LifeMax1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropLifeMax, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LifeMaxData1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropLifeMax, c_unitPropNormal)));
+}
+
+// A max HP point raises the max pool, and the HUD bar shows that max. At
+// full life one point (raw: what the engine does to the life). At half life
+// ten points: the pool is larger than the life in it. The same for energy.
+// Then the pools filled: life and energy reach the new max. The target bar:
+// a Marine whose max was raised shows that max.
+void gf_PgStatPool () {
+    string lv_s = "stat_pool";
+    unit lv_hero;
+    unit lv_m;
+
+    gf_PgReset(lv_s);
+    lv_hero = gv_tPSUNIT[1];
+    UnitSetPropertyFixed(lv_hero, c_unitPropEnergyPercent, 100.0);
+    gf_PgPoolRow(lv_s, "t0");
+    gf_PgSpend(c_STAT_LIFE, 1);
+    gf_PgPoolRow(lv_s, "full");
+    gf_PgStatsClear();
+    UnitSetPropertyFixed(lv_hero, c_unitPropLife, 50.0);
+    UnitSetPropertyFixed(lv_hero, c_unitPropEnergy, 50.0);
+    gf_PgPoolRow(lv_s, "half");
+    gf_PgSpend(c_STAT_LIFE, 10);
+    gf_PgPoolRow(lv_s, "life");
+    gf_PgSpend(c_STAT_ENERGY, 10);
+    gf_PgPoolRow(lv_s, "energy");
+    UnitSetPropertyFixed(lv_hero, c_unitPropLifePercent, 100.0);
+    UnitSetPropertyFixed(lv_hero, c_unitPropEnergyPercent, 100.0);
+    gf_PgPoolRow(lv_s, "top");
+
+    lv_m = gf_PgUnit("Marine", 4, gf_PgAt(c_PG_NEAR));
+    gf_UnitTargetSet(1, lv_m);
+    gf_PgTargetRow(lv_s, "plain", lv_m);
+    UnitSetPropertyFixed(lv_m, c_unitPropLifeMax, 90.0);
+    UnitSetPropertyFixed(lv_m, c_unitPropLife, 90.0);
+    gf_PgTargetRow(lv_s, "raised", lv_m);
+    UnitSetPropertyFixed(lv_m, c_unitPropLife, 30.0);
+    gf_PgTargetRow(lv_s, "hurt", lv_m);
+    gf_UnitTargetSet(1, null);
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_m);
+}
+
+// The points are the player's: after a switch to Kerrigan her stats hold
+// them. Negative: with the points cleared she has her data values, and
+// Tosh, switched back to, has his.
+void gf_PgStatSwitch () {
+    string lv_s = "stat_switch";
+
+    gf_PgReset(lv_s);
+    gf_PgSpend(c_STAT_LIFE, 10);
+    gf_PgSpend(c_STAT_SPEED, 10);
+    gf_PgSpend(c_STAT_LIFE_REGEN, 10);
+    BankValueSetFromString(gv_dbgBank, lv_s, "toshType", UnitGetType(gv_tPSUNIT[1]));
+    gf_PgStatRow(lv_s, "tosh");
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "switched", gv_tPSUNIT[1] == gv_heroKerrigan);
+    BankValueSetFromString(gv_dbgBank, lv_s, "kerriganType", UnitGetType(gv_tPSUNIT[1]));
+    gf_PgStatRow(lv_s, "kerrigan");
+    gf_PgPoolRow(lv_s, "kerriganBar");
+    gf_PgStatsClear();
+    gf_PgStatRow(lv_s, "cleared");
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "back", gv_tPSUNIT[1] == gv_heroTosh);
+    gf_PgStatRow(lv_s, "back");
+}
+
+void gf_PgStats () {
+    gf_PgStatPct();
+    gf_PgStatRegen();
+    gf_PgStatNoCap();
+    gf_PgStatRandom();
+    gf_PgStatPool();
+    gf_PgStatSwitch();
+}

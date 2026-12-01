@@ -50,7 +50,9 @@ void gf_AcRouteOne (string lp_s, int lp_side, bool lp_topFirst, bool lp_loop) {
     Wait(2.0, c_timeGame);
     gf_AcUnit(lp_s, "p2", lv_u, null);
     BankValueSetFromInt(gv_dbgBank, lp_s, "p2First100", gf_Ac100(DistanceBetweenPoints(UnitGetPosition(lv_u), lv_first)));
-    Wait(4.0, c_timeGame);
+    // Wide window: the unit first finishes the leg to the far waypoint
+    // (up to 3 away) and turns there; 4 s netted only 2 (20261129-115308).
+    Wait(8.0, c_timeGame);
     gf_AcUnit(lp_s, "p6", lv_u, null);
     BankValueSetFromInt(gv_dbgBank, lp_s, "p6First100", gf_Ac100(DistanceBetweenPoints(UnitGetPosition(lv_u), lv_first)));
     BankSave(gv_dbgBank);

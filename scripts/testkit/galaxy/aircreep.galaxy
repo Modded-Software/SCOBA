@@ -11,6 +11,7 @@ unitgroup gv_acWatch;       // units whose damage is counted
 int gv_acCreepHits;         // damage events on watched units from air creeps
 int gv_acOtherHits;         // damage events on watched units from anything else
 string gv_acSources;        // raw: source type of every damage event
+bool gv_acLongResetDone;    // the worst-case wave wait is needed only once
 
 // Damage on a watched unit: counted by source. An air creep hitting a
 // ground unit or a non-creep air unit is what must not happen; other
@@ -107,12 +108,19 @@ unitgroup gf_AcAll (int lp_side) {
 void gf_AcReset () {
     int lv_side;
     unitgroup lv_g;
+    fixed lv_wait = 0.5;
 
     TimerPause(gv_airCreepTimer, true);
     TriggerEnable(gt_AirCreepTick, false);
     // A wave already running waits per unit for its weapon removal
-    // (c_AIR_CREEP_ARM_TRIES ticks at most): let it finish first.
-    Wait(IntToFixed(c_AIR_CREEP_MAX_PER_WAVE * c_AIR_CREEP_ARM_TRIES) * 0.0625 + 0.25, c_timeGame);
+    // (c_AIR_CREEP_ARM_TRIES ticks at most): let it finish first. Only the
+    // first reset can meet one: the tick is off and the map-start thread
+    // is done by then, so later resets wait a short settle only.
+    if (!gv_acLongResetDone) {
+        lv_wait = IntToFixed(c_AIR_CREEP_MAX_PER_WAVE * c_AIR_CREEP_ARM_TRIES) * 0.0625 + 0.25;
+        gv_acLongResetDone = true;
+    }
+    Wait(lv_wait, c_timeGame);
     for (lv_side = 0; lv_side < 2; lv_side += 1) {
         lv_g = gf_AcAll(lv_side);
         UnitGroupLoopBegin(lv_g);

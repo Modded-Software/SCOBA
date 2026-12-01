@@ -24,10 +24,12 @@ void InitGlobals () {
     for (init_i = 0; init_i <= 7; init_i += 1) {
         gv_lEVEL[init_i] = 1;
     }
+    // Points spent per stat: 0 at the start (R-PROG-10).
     for (init_i = 0; init_i <= 7; init_i += 1) {
         for (init_j = 0; init_j <= 5; init_j += 1) {
-            gv_sTATLEVEL[init_i][init_j] = 1;
+            gv_sTATLEVEL[init_i][init_j] = 0;
         }
+        gv_statLastPick[init_i] = -1;
     }
     gv_tERRANALLIANCE = PlayerGroupEmpty();
     gv_zERGALLIANCE = PlayerGroupEmpty();
@@ -41,6 +43,7 @@ void InitGlobals () {
     }
     for (init_i = 0; init_i <= gv_cButtonAmount; init_i += 1) {
         gv_userSelectionIcons[init_i] = c_invalidDialogControlId;
+        gv_userSelectionValues[init_i] = c_invalidDialogControlId;
     }
     gv_userSelectionLabel = c_invalidDialogControlId;
     for (init_i = 0; init_i <= gv_cButtonAmount; init_i += 1) {
@@ -76,9 +79,6 @@ void InitGlobals () {
         gv_abilitiesSelectionIcons[init_i] = c_invalidDialogControlId;
     }
     gv_abilitiesSelectionLabel = c_invalidDialogControlId;
-    for (init_i = 0; init_i <= gv_cButtonAmountAbilities; init_i += 1) {
-        gv_abilitiesButtons[init_i].lv_enabled = true;
-    }
     gv_cButtonInlayAbilities = ((gv_cButtonSizeAbilities / 2) - (gv_cIconSizeAbilities / 2));
     gv_cDialogExtraAbilities = (gv_cDialogBorderAbilities * 2);
 }

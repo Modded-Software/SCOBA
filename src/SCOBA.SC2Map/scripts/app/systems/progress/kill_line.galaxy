@@ -1,0 +1,83 @@
+// Module: systems/progress/kill_line
+// The line a hero says on a kill (REQ-PROGRESSION 3.8): on its own killing
+// shot on an enemy, one of its click lines, for its player. Which sound a
+// hero type has is the table below, stated once. The engine picks the line
+// of the sound. The death trigger of systems/progress/wallet calls gf_KillLine with
+// the player gf_HeroKillPlayer names.
+
+const int c_KILL_LINE_SETS = 8;             // rows the table can hold
+// No new line this soon after the hero's last one (R-PROG-73): several
+// kills at once give one line.
+const fixed c_KILL_LINE_GAP = 1.5;
+const fixed c_KILL_LINE_VOLUME = 100.0;
+
+string[c_KILL_LINE_SETS] gv_killLineUnit;   // hero unit type
+string[c_KILL_LINE_SETS] gv_killLineSound;  // its click line sound (SoundData id)
+int gv_killLineSets;
+fixed[16] gv_killLineAt;                    // game time of the seat's last line; below 0: none yet
+int[16] gv_killLines;                       // lines started (tests)
+int[16] gv_killLineSkips;                   // kills inside the gap (tests)
+int[16] gv_killLineMute;                    // kills of a hero with no line set, or whose sound the game lacks (tests)
+string[16] gv_killLineLast;                 // the sound of the seat's last line (tests)
+
+void gf_KillLineSet (string lp_unit, string lp_sound) {
+    if (gv_killLineSets >= c_KILL_LINE_SETS) {
+        return;
+    }
+    gv_killLineUnit[gv_killLineSets] = lp_unit;
+    gv_killLineSound[gv_killLineSets] = lp_sound;
+    gv_killLineSets += 1;
+}
+
+// The table (R-PROG-72). Kerrigan and the Viking: the click lines of their
+// stock units. The stock Tosh unit has none: the Spectre's (O-PROG-24).
+void gf_KillLineInit () {
+    int lv_p;
+
+    gv_killLineSets = 0;
+    gf_KillLineSet("ToshSCOBA", "Spectre_What");
+    gf_KillLineSet(c_SCOBA_UNIT_KERRIGAN, "Kerrigan_What");
+    gf_KillLineSet("SCOBAVikingHero", "Viking_What");
+    gf_KillLineSet("SCOBAVikingHeroAssault", "Viking_What");
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_killLineAt[lv_p] = -1.0;
+    }
+}
+
+// The click line sound of a unit type; "" for a type with no line set.
+string gf_KillLineSound (string lp_type) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < gv_killLineSets; lv_i += 1) {
+        if (gv_killLineUnit[lv_i] == lp_type) {
+            return gv_killLineSound[lv_i];
+        }
+    }
+    return "";
+}
+
+// The hero lp_hero of lp_player made a kill: it says a line. False, and
+// nothing played: no such seat, a dead hero, no line set for its type, a
+// sound the game does not have, or a line of this hero within the gap.
+bool gf_KillLine (int lp_player, unit lp_hero) {
+    string lv_sound;
+    fixed lv_now = GameGetMissionTime();
+
+    if (lp_player < 1 || lp_player > 6 || !UnitIsValid(lp_hero) || !UnitIsAlive(lp_hero)) {
+        return false;
+    }
+    lv_sound = gf_KillLineSound(UnitGetType(lp_hero));
+    if (lv_sound == "" || !CatalogEntryIsValid(c_gameCatalogSound, lv_sound)) {
+        gv_killLineMute[lp_player] += 1;
+        return false;
+    }
+    if (gv_killLineAt[lp_player] >= 0.0 && (lv_now - gv_killLineAt[lp_player]) < c_KILL_LINE_GAP) {
+        gv_killLineSkips[lp_player] += 1;
+        return false;
+    }
+    gv_killLineAt[lp_player] = lv_now;
+    gv_killLines[lp_player] += 1;
+    gv_killLineLast[lp_player] = lv_sound;
+    SoundPlay(SoundLink(lv_sound, c_soundIndexAny), PlayerGroupSingle(lp_player), c_KILL_LINE_VOLUME, 0.0);
+    return true;
+}

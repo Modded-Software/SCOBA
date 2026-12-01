@@ -18,7 +18,7 @@
 import type { DecodedTexture } from '../core/ddsdecode';
 import { inGameOf, textureTiles, tickElapsed, type TileState } from '../core/tiles';
 import type { PageOwner } from '../core/texturewindow';
-import { firstSaveInto, hasSkin, namedByLines, namedInto, ORIGINAL, ORIGINAL_SKIN, skinLabel, textureRoutes, usersBadge, type TextureJudgeAsk, type TextureState } from '../../shared/textures';
+import { applyBase, firstSaveInto, hasSkin, namedByLines, ORIGINAL, ORIGINAL_SKIN, skinLabel, textureRoutes, usersBadge, type TextureJudgeAsk, type TextureState } from '../../shared/textures';
 import { detailsOf } from './cards';
 import { bindControls } from './controls';
 import { createImageView, type Side } from './imageview';
@@ -106,6 +106,9 @@ let user = '';
 let owner: PageOwner | null = null;
 /** The skin the instance shows, as the window said last; null: the window is on no instance. */
 let skin: string | null = null;
+/** The pick model (D37): one selection, derived views. `picks`: the chosen variant per asset; `compared`: the preview
+ * set; `baseOf`: the one baseline (the shared `applyBase`, as the save dialog counts); `pickedOf`, `shownOf` and the
+ * highlight derive from these. No second baseline resolver lives here. */
 /** The variants in the picture beside the original, by asset; absent: the pick, else In game. May be empty. */
 const compared = new Map<string, Set<string>>();
 /** The picks, by asset: only those that differ from In game (R-VIEW-133). */
@@ -132,12 +135,14 @@ function categoryOf(item: Entry): string {
 /** What the game shows for an entry (R-VIEW-131). */
 const inGame = (item: Entry): ReturnType<typeof inGameOf> => inGameOf(item.asset ?? '', stateOf(item), owner);
 /**
- * What a pick is a change against (R-VIEW-133): with an owner, what the target Save to Skin… offers first names
- * (`firstSaveInto`), so the bar and the dialog count the same picks. Without an owner there is nothing to save: In game.
+ * What a pick is a change against (R-VIEW-133, operator 2026-11-29): while a bake stands in the owner's chain,
+ * what the game shows now, so a pick of the original is a change and the save applies it; else what the target
+ * Save to Skin… offers first names (`firstSaveInto`), so the bar and the dialog count the same picks.
+ * Without an owner there is nothing to save: In game.
  */
 function baseOf(item: Entry): string {
   if (item.asset === null) return ORIGINAL;
-  return owner && asked?.save ? namedInto(owner, firstSaveInto(owner, skin), item.asset) : inGame(item).variant;
+  return owner && asked?.save ? applyBase(owner, firstSaveInto(owner, skin), item.asset) : inGame(item).variant;
 }
 /** The tiles an entry shows beside its original. */
 function shownOf(item: Entry): Set<string> {

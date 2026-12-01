@@ -8,8 +8,16 @@ requirement and the run that backs it.
 ## 1. Cause
 
 A footprint is a fixed shape. Stock `ZerusTree` uses `FootprintDoodad1x1`.
-The scaled mesh of an 8x tree is up to 15 cells wide. Spores keep their stock
+The scaled mesh of an 8x tree is up to 15 cells wide. Spores kept their stock
 footprint at 3x scale.
+
+**2026-12-01 (operator): no spores.** The placed Spore Crawlers are now
+Spore Cannons at stock scale with the stock footprint
+([REQ-DEFENSES](../requirements/REQ-DEFENSES.md)). `SPORE_UNITS` is empty in
+`mapgen/spore_scale.py` and `mapgen/footprints/config.py`, so the spore
+steps below run on nothing. The spore code, its tests (fixture spores) and
+the spore slices in `footprint_slices.json` stay for a later use. The
+`treepath` profile no longer has spore sections.
 
 ## 2. Engine behaviour (probe profile `fprot`)
 
@@ -77,7 +85,8 @@ Fit checks (R-FP-07), against the eroded mesh: covered ≥ `MIN_MESH_COVERED`
   model than where it now meets the ground. The ground calibration
   (`flora.terrain._offset`) adds the sink back. Host test:
   `test_tree_sink.py`.
-- `UnitData.xml`: `SporeCannon`, `SporeCrawler` `Footprint`.
+- `UnitData.xml`: the `Footprint` of each unit in `SPORE_UNITS` (none since
+  2026-12-01).
 - Square units (`config.SQUARE_UNITS`, `HybridUltraliskShackled` 12): a fixed
   12x12 `CFootprint` (Shape square, Check and Place rows) linked in `UnitData.xml`.
 - `ActorData.xml`: the square unit's `CActorUnit` entry gets
@@ -219,7 +228,7 @@ Run `out/test-runs/treepath/20261115-133439` (built-in textures),
 | ID | State | Evidence |
 |---|---|---|
 | R-FP-01 | [tested] | up to 16 points inside each tree `Shape` not passable |
-| R-FP-02 | [tested] | same for cannon and crawler |
+| R-FP-02 | withdrawn | 2026-12-01: no spores (section 1). Was tested in this run for one cannon and one crawler |
 | R-FP-03 | [tested] | lean and turned trees: inner blocked, outer open |
 | R-FP-04 | [tested] | up to 16 points 1.0 outside each `Shape` passable |
 | R-FP-05 | [tested] | hero reaches far side (≤ 0.4); path depth inside `Shape` ≤ 0.49 |
@@ -240,7 +249,6 @@ implemented, not verified.
 
 - Blocker edge against roots and trunks (in-game look).
 - Variation 12-14 trees: which model the engine shows.
-- Spores (operator will test).
 - Groves still leave intended paths open.
 - Sunk large trees (scale > 4) sit right on the ground, not buried.
 - Caged ultralisk: the terrain under its 12x12 footprint looks flat, and the

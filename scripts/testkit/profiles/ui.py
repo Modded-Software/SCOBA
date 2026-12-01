@@ -124,6 +124,74 @@ def check(ctx, data: dict, checks) -> None:
     _derived(checks, "killXpAwarded", awarded)
     checks.true("derived", "", "killXpAwarded")
 
+    check_tips(checks)
+
+
+SKILLS = 24                     # gf_InitializeAbilitiesButtons
+TIP_LINK = "Button/Tooltip/"    # the stock text key of a command button
+
+
+def cost_line(energy: int, cooldown10: int) -> str:
+    """gf_AbilityCostLine: a part that is 0 is left out."""
+    parts = []
+    if energy > 0:
+        parts.append(f"Energy: {energy}")
+    if cooldown10 > 0:
+        parts.append(f"Cooldown: {cooldown10 // 10}.{cooldown10 % 10} s")
+    return "   ".join(parts)
+
+
+def _tip_ok(checks, name: str, ok: bool, detail: str) -> None:
+    status = "PASS" if ok else "FAIL"
+    print(f"tips {name}: {detail} {status}")
+    checks.results.append({"section": "tips", "tag": "", "key": name, "got": detail, "want": "", "status": status})
+    if not ok:
+        checks.failures += 1
+
+
+def check_tips(checks) -> None:
+    """R-UI-6: every skill's hover text has its button's description and its cost.
+
+    The data the panel read is script state; the button is checked against
+    the engine catalog in the harness. What the hover draws is an operator
+    check.
+    """
+    s = "tips"
+
+    def v(key: str):
+        return checks.value(s, "", key)
+
+    checks.eq(s, "", "count", SKILLS)
+    hero_energy = v("heroEnergyMax")
+    with_cost, too_dear = [], []
+    for i in range(v("count") or 0):
+        k = f"a{i}"
+        abil, face, link = v(f"{k}Abil"), v(f"{k}Face") or "", v(f"{k}Link") or ""
+        energy, cooldown, cost = v(f"{k}Energy"), v(f"{k}Cooldown10"), v(f"{k}Cost") or ""
+        print(f"{s} raw {k}: abil={abil} valid={v(f'{k}AbilValid')} class={v(f'{k}Scope')} face={face!r} "
+              f"faceValid={v(f'{k}FaceValid')} link={link!r} hasCost={v(f'{k}HasCost')} energy={energy} "
+              f"cooldown10={cooldown} cost={cost!r}")
+        _tip_ok(checks, f"{k} {abil} description", bool(face) and v(f"{k}FaceValid") is True
+                and link.startswith(TIP_LINK) and len(link) > len(TIP_LINK), f"face={face!r} link={link!r}")
+        want = cost_line(energy or 0, cooldown or 0)
+        _tip_ok(checks, f"{k} {abil} cost line", energy is not None and cooldown is not None and cost == want,
+                f"got={cost!r} want={want!r}")
+        if cost:
+            with_cost.append(abil)
+        if energy is not None and hero_energy is not None and energy > hero_energy:
+            too_dear.append(f"{abil}={energy}")
+    # The cost line is in use: not every skill is free.
+    _tip_ok(checks, "some skill has a cost", len(with_cost) > 0, f"with cost: {len(with_cost)} of {v('count')}")
+    # Raw, no verdict: skills the hero cannot pay with a full bar (R-PROG-1).
+    print(f"{s} raw: hero max energy={hero_energy}; skills above it: {too_dear}")
+    # Negative: no ability, no button. No cost, no line.
+    checks.eq(s, "", "noneFace", "")
+    checks.eq(s, "", "emptyFace", "")
+    checks.eq(s, "", "costNone", "")
+    checks.eq(s, "", "costEnergy", "Energy: 50")
+    checks.eq(s, "", "costCooldown", "Cooldown: 10.5 s")
+    checks.eq(s, "", "costBoth", "Energy: 75   Cooldown: 10.0 s")
+
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:
     return TestRunSpec(

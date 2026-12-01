@@ -16,8 +16,10 @@ import { make } from './dom';
 export const IN_GAME_TILE = 'in-game';
 /** The first line of every tooltip of an info mark (R-VIEW-135). */
 export const BAND_LEGEND = 'Amber: near a limit. Red: misses a limit.';
-/** The amber line of In game when the package does not hold the bake. */
+/** The amber line of In game when the package holds no bake of the owner. */
 export const NOT_PACKAGED = 'not in the package yet: build the map';
+/** The amber line of In game when the package holds another bake: this one was made or changed outside the editor (R-VIEW-131, operator 2026-11-29). */
+export const EXTERNAL_BAKE = 'the baked texture was modified externally: not in the package yet: build the map';
 
 export type TileKind = 'in-game' | 'original' | 'variant' | 'request' | 'upscale';
 
@@ -106,26 +108,38 @@ export interface TileEdits {
   open(variant: string): void;
 }
 
-/** What the game shows for one texture after a build (R-VIEW-131). */
+/** What the game shows for one texture (R-VIEW-131, D39): `variant` is what the bake chain resolves now; `held`/`packaged` are the build state of the package, labelled apart by `gameNote`. */
 export interface InGame {
   variant: string;
   baked: boolean;
   /** The package holds it as it is. */
   held: boolean;
+  /** The package holds the bake the owner shows (a terrain texture: of itself); false: none. */
+  packaged: boolean;
+  /** Whose bake it shows: the owner and skin; null: none, or a terrain bake (O-VSPEC-7). */
+  baker: { owner: string; skin: string } | null;
 }
 
 /**
  * In game: the owner's `shows` (its bake, else the bake below, else the original); without an owner,
- * the texture's own bake (a ground texture), else the original. It names no skin.
+ * the texture's own bake (a ground texture), else the original. It names no skin as its choice; a line
+ * names the owner and skin whose bake it shows (O-VSPEC-7).
  */
-export function inGameOf(asset: string, state: TextureState | undefined, owner: Pick<OwnerState, 'shows' | 'held' | 'bake' | 'below'> | null): InGame {
+export function inGameOf(asset: string, state: TextureState | undefined, owner: Pick<OwnerState, 'shows' | 'held' | 'bake' | 'below' | 'packaged' | 'baker'> | null): InGame {
   if (owner) {
     const variant = owner.shows[asset] ?? ORIGINAL;
-    const baked = owner.bake !== null || owner.below.some((one) => one.bake !== null);
-    return { variant, baked, held: owner.held };
+    // Baked is per asset: a bake that names the original for it shows no bake (D40).
+    const baked = variant !== ORIGINAL;
+    return { variant, baked, held: owner.held, packaged: owner.packaged, baker: baked ? owner.baker : null };
   }
   const bake = state?.bake ?? null;
-  return { variant: bake ?? ORIGINAL, baked: bake !== null, held: state?.packaged?.held ?? false };
+  return { variant: bake ?? ORIGINAL, baked: bake !== null, held: state?.terrainPackage?.held ?? false, packaged: state?.terrainPackage != null, baker: null };
+}
+
+/** The amber line of In game (R-VIEW-131): a bake the package holds another of was modified externally; one it holds none of is not in the package yet. */
+export function gameNote(game: InGame): string {
+  if (!game.baked || game.held) return '';
+  return game.packaged ? EXTERNAL_BAKE : NOT_PACKAGED;
 }
 
 export interface TilesInput {
@@ -258,12 +272,14 @@ export function textureTiles(input: TilesInput): { nodes: HTMLElement[]; tiles: 
     made.included = box.checked;
   }
 
-  // In game (R-VIEW-131): what the game holds; no skin name.
+  // In game (R-VIEW-131, D39): two axes, labelled apart. The variant is what the
+  // bake chain resolves now (the owner's `shows`); the note is the build state of
+  // the package (none of this bake yet, or one modified externally). No skin name.
   const game = input.inGame;
-  const note = game.baked && !game.held ? NOT_PACKAGED : '';
+  const note = gameNote(game);
   const sized = sizeOf(game.variant);
   clickable(
-    add({ id: IN_GAME_TILE, kind: 'in-game', variant: game.variant, highlighted: input.highlighted(game.variant), band: null, info: '', note, included: null, edit: null, ...plain() }, 'In game', [`${game.variant}${sized ? ` · ${sized}` : ''}`, game.baked ? 'baked' : 'not baked'], { preview: input.preview(game.variant) }),
+    add({ id: IN_GAME_TILE, kind: 'in-game', variant: game.variant, highlighted: input.highlighted(game.variant), band: null, info: '', note, included: null, edit: null, ...plain() }, 'In game', [`${game.variant}${sized ? ` · ${sized}` : ''}`, game.baked ? 'baked' : 'not baked', ...(game.baker ? [`baked by ${game.baker.owner} · ${game.baker.skin}`] : [])], { preview: input.preview(game.variant) }),
     game.variant,
   );
   clickable(add({ id: ORIGINAL, kind: 'original', variant: ORIGINAL, highlighted: input.highlighted(ORIGINAL), band: null, info: '', note: '', included: null, edit: null, ...plain() }, 'Original', [input.originalSize], { preview: input.preview(ORIGINAL) }), ORIGINAL);

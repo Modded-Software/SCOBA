@@ -1,0 +1,230 @@
+// Hero save harness (REQ-PROGRESSION 3.6): the `save` group of the progress
+// profile. A test map has the save off. This group turns it on for its own
+// bank, never the played game's, and off again at its end.
+// What it proves: the script's write and load against the bank the engine
+// holds. That the file is there in the next game is the operator's check.
+const string c_PGS_BANK = "SCOBAPROGSAVE";
+const int c_PGS_SKILL_A = 1;        // VoodooShield: first row
+const int c_PGS_SKILL_B = 5;        // BlindingCloud: second row, open after a first-row pick
+const int c_PGS_SKILL_OTHER = 2;    // PoisonNova: first row, closed by the pick of A
+const int c_PGS_SKILL_ULT = 20;     // an ultimate: its tree needs 3 skills
+
+// The seat's save counts as looked for: the harness loads when it wants,
+// and the map's periodic load must not run inside a scenario.
+void gf_PgsOn (bool lp_on) {
+    gv_heroSaveBank = c_PGS_BANK;
+    gv_heroSaveReady[1] = true;
+    gv_heroSaveOn = lp_on;
+}
+
+// The skills as at map start: the first row open, nothing learned, no
+// ability of a learned skill left on the hero. The map's own reset and
+// apply (systems/progress/skills), so the harness holds no second copy of them.
+void gf_PgsSkillsClear () {
+    gf_SkillStateReset(1);
+    gf_SkillsApply(1, gv_tPSUNIT[1]);
+    gv_availableAbilityPoints[1] = 0;
+}
+
+// Player 1 as in a first game: level 1, no XP, no point, no skill.
+void gf_PgsClear () {
+    gf_PgStatsClear();
+    gf_PgsSkillsClear();
+    gv_lEVEL[1] = 1;
+    gv_xP[1] = 0;
+    gv_heroSaveDirty[1] = false;
+}
+
+void gf_PgsSkillRow (string lp_s, string lp_k, int lp_i) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Learned", gv_skillLearned[1][lp_i]);
+    // Engine state: the skill's ability is enabled on the hero.
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Abil", UnitAbilityCheck(gv_tPSUNIT[1], gv_abilitiesButtons[lp_i].lv_ability, true));
+}
+
+// The progress of player 1 now. Engine state: the hero's life, its max,
+// its speed and the skills' abilities. The rest is script state.
+void gf_PgsRow (string lp_s, string lp_t) {
+    unit lv_hero = gv_tPSUNIT[1];
+    int lv_i;
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Level", gv_lEVEL[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Xp", gv_xP[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "StatPoints", gv_availableStatPoints[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "SkillPoints", gv_availableAbilityPoints[1]);
+    for (lv_i = 0; lv_i < c_STAT_COUNT; lv_i += 1) {
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "L" + IntToString(lv_i), gv_sTATLEVEL[1][lv_i]);
+    }
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Skills", gv_heroSkillOrder[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Tree", gv_allocatedAbilityPoints[1][1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "KeyColumn", gv_abilitiesSelectionAdditionalColumnAllocatedPoints[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Writes", gv_heroSaveWrites[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Loads", gv_heroSaveLoads[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "SkillsBack", gv_heroSaveSkillsBack[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Dirty", gv_heroSaveDirty[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Ready", gv_heroSaveReady[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LifeMax1000", gf_Pg1000(UnitGetPropertyFixed(lv_hero, c_unitPropLifeMax, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Life1000", gf_Pg1000(UnitGetPropertyFixed(lv_hero, c_unitPropLife, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Speed1000", gf_Pg1000(UnitGetPropertyFixed(lv_hero, c_unitPropMovementSpeed, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "SpeedData1000", gf_Pg1000(UnitGetPropertyFixed(lv_hero, c_unitPropMovementSpeed, c_unitPropNormal)));
+    gf_PgsSkillRow(lp_s, lp_t + "A", c_PGS_SKILL_A);
+    gf_PgsSkillRow(lp_s, lp_t + "B", c_PGS_SKILL_B);
+    gf_PgsSkillRow(lp_s, lp_t + "Other", c_PGS_SKILL_OTHER);
+    gf_PgsSkillRow(lp_s, lp_t + "Ult", c_PGS_SKILL_ULT);
+    BankSave(gv_dbgBank);
+}
+
+// What the save bank holds now.
+void gf_PgsFileRow (string lp_s, string lp_t) {
+    bank lv_b = BankLoad(c_PGS_BANK, 1);
+    string lv_k = lp_t + "File";
+
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lv_k + "There", BankSectionExists(lv_b, c_HERO_SAVE_SECTION));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Version", BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, "version"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Level", BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, "level"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Xp", BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, "xp"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "StatPoints", BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, "statPoints"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "SkillPoints", BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, "skillPoints"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "L0", BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, "stat0"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "L4", BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, "stat4"));
+    BankValueSetFromString(gv_dbgBank, lp_s, lv_k + "Skills", BankValueGetAsString(lv_b, c_HERO_SAVE_SECTION, "skills"));
+    BankSave(gv_dbgBank);
+}
+
+// When the save is written (R-PROG-51): each spent point and each learned
+// skill at once; XP below a level with the periodic write, not before; a
+// new level at once.
+void gf_PgsWrite () {
+    string lv_s = "save_write";
+
+    gf_PgReset(lv_s);
+    gf_PgsClear();
+    gf_PgsOn(true);
+    gf_PgsRow(lv_s, "t0");
+    gf_PgSpend(c_STAT_LIFE, 3);
+    gf_PgSpend(c_STAT_SPEED, 2);
+    gf_PgsRow(lv_s, "spent");
+    gv_availableAbilityPoints[1] = 2;
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "learnA", gf_AbilityLearn(1, c_PGS_SKILL_A));
+    gf_PgsRow(lv_s, "learned");
+    gf_PgsFileRow(lv_s, "learned");
+    gf_AwardExperience(1, 5);
+    gf_PgsRow(lv_s, "xp");
+    gf_PgsFileRow(lv_s, "xp");
+    Wait(c_HERO_SAVE_PERIOD + 1.5, c_timeGame);
+    gf_PgsRow(lv_s, "period");
+    gf_PgsFileRow(lv_s, "period");
+    // Level 1 ends at 300 XP: level 2 with 5 XP and 3 stat points.
+    gf_AwardExperience(1, 300);
+    gf_PgsRow(lv_s, "level");
+    gf_PgsFileRow(lv_s, "level");
+}
+
+// A save goes back onto the hero (R-PROG-50, 52): written, the player
+// cleared to a first game, then loaded.
+void gf_PgsLoad () {
+    string lv_s = "save_load";
+
+    gf_PgReset(lv_s);
+    gf_PgsClear();
+    gf_PgsOn(true);
+    gf_PgSpend(c_STAT_LIFE, 3);
+    gf_PgSpend(c_STAT_SPEED, 2);
+    gv_availableStatPoints[1] = 4;
+    gv_availableAbilityPoints[1] = 3;
+    gf_AbilityLearn(1, c_PGS_SKILL_A);
+    gf_AbilityLearn(1, c_PGS_SKILL_B);
+    gv_lEVEL[1] = 7;
+    gv_xP[1] = 123;
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "wrote", gf_HeroSaveWrite(1));
+    gf_PgsRow(lv_s, "saved");
+    gf_PgsFileRow(lv_s, "saved");
+    gf_PgsClear();
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLife, 40.0);
+    // As at map start: the save was not looked for. The load does that.
+    gv_heroSaveReady[1] = false;
+    gf_PgsRow(lv_s, "cleared");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "loaded", gf_HeroSaveLoad(1));
+    gf_PgsRow(lv_s, "back");
+    gf_PgsFileRow(lv_s, "back");
+}
+
+// Negative (R-PROG-53): the save off, a save not looked for yet, a file of
+// another version, no file, a seat no person plays. Each time nothing is
+// read and nothing written.
+void gf_PgsRefuse () {
+    string lv_s = "save_refuse";
+    bank lv_b;
+
+    gf_PgReset(lv_s);
+    gf_PgsClear();
+    gf_PgsOn(true);
+    gf_PgSpend(c_STAT_LIFE, 3);
+    gv_lEVEL[1] = 7;
+    gv_availableAbilityPoints[1] = 1;
+    gf_AbilityLearn(1, c_PGS_SKILL_A);
+    gf_HeroSaveWrite(1);
+    gf_PgsClear();
+    gf_PgsRow(lv_s, "t0");
+    gf_PgsFileRow(lv_s, "t0");
+    gf_PgsOn(false);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "offWrote", gf_HeroSaveWrite(1));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "offLoaded", gf_HeroSaveLoad(1));
+    gf_PgsRow(lv_s, "off");
+    gf_PgsFileRow(lv_s, "off");
+    gf_PgsOn(true);
+    // Before the seat's save was looked for, a write would go over it.
+    gv_heroSaveReady[1] = false;
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "earlyWrote", gf_HeroSaveWrite(1));
+    gf_PgsRow(lv_s, "early");
+    gf_PgsFileRow(lv_s, "early");
+    gv_heroSaveReady[1] = true;
+    lv_b = BankLoad(c_PGS_BANK, 1);
+    BankValueSetFromInt(lv_b, c_HERO_SAVE_SECTION, "version", c_HERO_SAVE_VERSION + 1);
+    BankSave(lv_b);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "versionLoaded", gf_HeroSaveLoad(1));
+    gf_PgsRow(lv_s, "version");
+    BankSectionRemove(lv_b, c_HERO_SAVE_SECTION);
+    BankSave(lv_b);
+    gv_heroSaveReady[1] = false;
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "noneLoaded", gf_HeroSaveLoad(1));
+    gf_PgsRow(lv_s, "none");
+    gf_PgsFileRow(lv_s, "none");
+    // A first game: no save was found, and from now on one is written.
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "firstWrote", gf_HeroSaveWrite(1));
+    gf_PgsFileRow(lv_s, "first");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "seat2Wrote", gf_HeroSaveWrite(2));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "seat2Loaded", gf_HeroSaveLoad(2));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "seat2Writes", gv_heroSaveWrites[2]);
+    BankSave(gv_dbgBank);
+}
+
+// Negative (R-PROG-53): a file a person edited. Values below their least
+// are raised to it. A skill word that is no number, no skill, learned
+// already or not open is not picked, and its point stays free.
+void gf_PgsBad () {
+    string lv_s = "save_bad";
+    bank lv_b;
+
+    gf_PgReset(lv_s);
+    gf_PgsClear();
+    gf_PgsOn(true);
+    gf_HeroSaveWrite(1);
+    lv_b = BankLoad(c_PGS_BANK, 1);
+    BankValueSetFromInt(lv_b, c_HERO_SAVE_SECTION, "level", -3);
+    BankValueSetFromInt(lv_b, c_HERO_SAVE_SECTION, "xp", -5);
+    BankValueSetFromInt(lv_b, c_HERO_SAVE_SECTION, "stat0", -2);
+    BankValueSetFromString(lv_b, c_HERO_SAVE_SECTION, "skills", "1 x 99 1 20 5");
+    BankSave(lv_b);
+    gf_PgsFileRow(lv_s, "edited");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "loaded", gf_HeroSaveLoad(1));
+    gf_PgsRow(lv_s, "back");
+}
+
+void gf_PgSave () {
+    gf_PgsWrite();
+    gf_PgsLoad();
+    gf_PgsRefuse();
+    gf_PgsBad();
+    gf_PgsClear();
+    gf_PgsOn(false);
+}

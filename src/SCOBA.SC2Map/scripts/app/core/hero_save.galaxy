@@ -1,0 +1,35 @@
+// Module: core/hero_save
+// The hero's progress between games (REQ-PROGRESSION 3.6): constants and
+// state. The code is systems/progress/hero_save.
+
+// Test maps set this false (scripts/testkit/map_builder.py): a test run
+// reads no save and writes none. The build check wants true in the map.
+const bool c_HERO_SAVE_ENABLED = true;
+
+const string c_HERO_SAVE_BANK = "SCOBAHERO";    // one file per player; listed in BankList.xml
+const string c_HERO_SAVE_SECTION = "Hero";
+const int c_HERO_SAVE_VERSION = 1;              // another version in the file: not read
+const fixed c_HERO_SAVE_PERIOD = 5.0;           // seconds between writes of new XP
+const int c_HERO_SAVE_SKILLS = 24;              // most skill picks read from a save
+
+bool gv_heroSaveOn = c_HERO_SAVE_ENABLED;       // the progress harness turns it on for its own bank
+string gv_heroSaveBank = c_HERO_SAVE_BANK;      // the progress harness names its own
+bool[8] gv_heroSaveReady;                       // the seat's save was looked for: writes may go
+bool[8] gv_heroSaveDirty;                       // progress not written yet
+bool[8] gv_heroSaveBusy;                        // a load is running: no write of half a state
+string[8] gv_heroSkillOrder;                    // the skills learned, in pick order: "1 6 9"
+int[8] gv_heroSaveWrites;                       // writes so far (tests)
+int[8] gv_heroSaveLoads;                        // loads that found a save (tests)
+int[8] gv_heroSaveSkillsBack;                   // picks of the last load that could not be made again (tests)
+// The wallet in the save (R-PROG-54). No event marks it: the periodic write
+// compares the wallet with what the save has.
+bool[8] gv_heroSaveWallet;                      // the seat's wallet came from its save: gf_WalletInit leaves it
+int[8] gv_heroSaveMinerals;                     // the wallet as the save has it
+int[8] gv_heroSaveVespene;
+trigger gt_HeroSave;
+
+// Called before they are defined (the app header is at its length limit).
+bool gf_HeroSaveWrite (int lp_player);          // systems/progress/hero_save
+void gf_HeroSaveMark (int lp_player);
+bool gf_HeroSaveLoad (int lp_player);
+bool gf_AbilityLearn (int lp_player, int lp_i); // systems/progress/skills

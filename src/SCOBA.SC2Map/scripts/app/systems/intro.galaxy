@@ -70,6 +70,8 @@ void gf_IntroSceneDof (int lp_player, int lp_row, bool lp_far) {
     // (aimdof pick: near 0.2..1.8 blurred hardest). Strength divides them.
     fixed lv_k = lv_d / c_INTRO_DOF_FOCUS / (c_INTRO_SCENE_NEAR_SCALE * gv_introRow_near[lp_row]);
 
+    gv_introFarDof[lp_player] = lp_far;
+
     gf_IntroDofSet(lp_player, true);
     // Near DOF scaled to the shot's arm and lowered (operator 2026-11-17:
     // the S8 Predator arm is 2, intro near 1..6 is for focus 16).
@@ -135,6 +137,29 @@ void gf_IntroApply (int lp_player, int lp_row, fixed lp_u, fixed lp_time) {
     CameraSetValue(lp_player, c_cameraValueHeightOffset, gv_introHeight[lp_player], lp_time, 0.0, 0.0);
 }
 
+// Pre-warm the S2 Zerus line while the screen is still black, before the
+// fade reveals S1 (operator 2026-11-30): its first render streamed the tree
+// models and the region at the cut and hitched. Sweep the shot's path for
+// c_INTRO_PREWARM so the assets are in before the loop starts. One seat is
+// enough: the loaded assets are shared. Runs before the beat grid's zero.
+void gf_IntroPrewarm () {
+    int lv_p;
+
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        if (gv_introState[lv_p] != c_INTRO_LOOP) {
+            continue;
+        }
+        gv_introPrewarms += 1;
+        gf_IntroApply(lv_p, c_INTRO_ROW_LINE, 0.0, 0.0);
+        Wait(c_INTRO_PREWARM / 3.0, c_timeGame);
+        gf_IntroApply(lv_p, c_INTRO_ROW_LINE, 0.5, 0.0);
+        Wait(c_INTRO_PREWARM / 3.0, c_timeGame);
+        gf_IntroApply(lv_p, c_INTRO_ROW_LINE, 1.0, 0.0);
+        Wait(c_INTRO_PREWARM / 3.0, c_timeGame);
+        return;
+    }
+}
+
 // The Psi Destroyer hum: on for the whole of S9, off elsewhere (operator
 // 2026-11-18). One loop per seat; it fades out on the cut away.
 void gf_IntroHum (int lp_player, bool lp_on) {
@@ -181,6 +206,37 @@ void gf_IntroChatHide (int lp_player, bool lp_on) {
     UIClearMessages(PlayerGroupSingle(lp_player), c_messageAreaChat);
 }
 
+// S4/S5: start the shackled Hybrid's idle pose at the cut (operator
+// 2026-11-30). S4 Stand 02, S5 Stand 03. One pre-placed unit; found once.
+// The pose itself is an operator check; the counters record the sends.
+void gf_IntroUltraAnim (int lp_row) {
+    string lv_clip;
+
+    if (lp_row == c_INTRO_ROW_CAGED) {
+        lv_clip = "Stand 02";
+    }
+    else if (lp_row == c_INTRO_ROW_SHACKLED) {
+        lv_clip = "Stand 03";
+    }
+    else {
+        return;
+    }
+    if (!gv_introUltraSearched) {
+        gv_introUltraSearched = true;
+        gv_introUltraUnit = UnitGroupUnit(UnitGroup("HybridUltraliskShackled", c_playerAny, RegionEntireMap(), UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32))), 0), 1);
+    }
+    if (gv_introUltraUnit == null) {
+        return;
+    }
+    ActorSend(libNtve_gf_MainActorofUnit(gv_introUltraUnit), "AnimPlay " + lv_clip + " PlayForever 0.15");
+    if (lp_row == c_INTRO_ROW_CAGED) {
+        gv_introUltraStand02 += 1;
+    }
+    else {
+        gv_introUltraStand03 += 1;
+    }
+}
+
 // Cut to row lp_row at time lp_t into it. lp_sounds false after the
 // deploy: the shot sounds stay off (the camera hold, gv_introCamHeld).
 void gf_IntroCutAt (int lp_player, int lp_row, fixed lp_t, bool lp_sounds) {
@@ -188,8 +244,10 @@ void gf_IntroCutAt (int lp_player, int lp_row, fixed lp_t, bool lp_sounds) {
         gf_IntroHum(lp_player, lp_row == c_INTRO_ROW_PSI);
         gf_IntroQuiet(lp_player, lp_row == c_INTRO_ROW_CAGED);
     }
+    gf_IntroUltraAnim(lp_row);
     gv_introShot[lp_player] = lp_row;
     gv_introShotStart[lp_player] = TimerGetElapsed(gv_sCOBA_Clock) - lp_t;
+    gv_introCutTrace[lp_player] = gv_introCutTrace[lp_player] + IntToString(FixedToInt((TimerGetElapsed(gv_sCOBA_Clock) - gv_introLoopStart[lp_player]) * 1000.0)) + ",";
     // The first Overmind orbit: the foreground pods, once per game
     // (systems/scenery, REQ-SCENERY R-SCN-2).
     if (lp_row == c_INTRO_S6_ROW && gv_introPass[lp_player] == 0) {
@@ -197,42 +255,48 @@ void gf_IntroCutAt (int lp_player, int lp_row, fixed lp_t, bool lp_sounds) {
     }
     gv_introCuts[lp_player] += 1;
     gf_IntroSceneDof(lp_player, lp_row, gv_introRow_dof[lp_row]);
-    gf_IntroApply(lp_player, lp_row, lp_t / gv_introRow_length[lp_row], 0.0);
+    // The clip shows CUT_U of the move: the cut lands mid-motion (R-INTRO-21).
+    gf_IntroApply(lp_player, lp_row, lp_t / gv_introRow_move[lp_row], 0.0);
 }
 
 void gf_IntroCut (int lp_player, int lp_row, fixed lp_t) {
     gf_IntroCutAt(lp_player, lp_row, lp_t, true);
 }
 
-// Tests: jump to shot lp_row at lp_t seconds, pass lp_pass.
+// Tests: jump to shot lp_row at lp_t seconds, pass lp_pass. The loop's zero
+// moves with the jump, so the schedule stays absolute from there.
 void gf_IntroGoto (int lp_player, int lp_row, fixed lp_t, int lp_pass) {
     if (gv_introState[lp_player] != c_INTRO_LOOP) {
         return;
     }
     gv_introPass[lp_player] = lp_pass;
+    gv_introLoopStart[lp_player] = TimerGetElapsed(gv_sCOBA_Clock) - (IntToFixed(lp_pass) * c_INTRO_LOOP_LENGTH + gv_introRow_at[lp_row] + lp_t);
+    gv_introCutTrace[lp_player] = "";
     gf_IntroCut(lp_player, lp_row, lp_t);
 }
 
+// The beat grid (R-INTRO-20): the row whose boundary is nearest below the
+// loop time, cut on the tick nearest that boundary (half a tick early at
+// most). No chained timers: a long frame lands on the right row, and no
+// cut drift accumulates across a pass.
 void gf_IntroLoopStep (int lp_player, bool lp_sounds) {
-    fixed lv_t = TimerGetElapsed(gv_sCOBA_Clock) - gv_introShotStart[lp_player];
-    int lv_row = gv_introShot[lp_player];
+    fixed lv_el = TimerGetElapsed(gv_sCOBA_Clock) - gv_introLoopStart[lp_player];
+    // The wrap is a cut too: nearest tick, half a tick early at most.
+    int lv_pass = FixedToInt((lv_el + c_INTRO_TICK / 2.0) / c_INTRO_LOOP_LENGTH);
+    fixed lv_t = lv_el - IntToFixed(lv_pass) * c_INTRO_LOOP_LENGTH;
+    int lv_row = c_INTRO_SHOTS - 1;
+    fixed lv_ts;
 
-    if (lv_t >= gv_introRow_length[lv_row]) {
-        lv_t -= gv_introRow_length[lv_row];
-        lv_row += 1;
-        if (lv_row >= c_INTRO_SHOTS) {
-            lv_row = 0;
-            gv_introPass[lp_player] += 1;
-        }
-        // A long frame never skips a shot: the next one starts at its top
-        // if the time left over is longer than it.
-        if (lv_t >= gv_introRow_length[lv_row]) {
-            lv_t = 0.0;
-        }
-        gf_IntroCutAt(lp_player, lv_row, lv_t, lp_sounds);
+    while (lv_row > 0 && lv_t < gv_introRow_at[lv_row] - c_INTRO_TICK / 2.0) {
+        lv_row -= 1;
+    }
+    lv_ts = MaxF(lv_t - gv_introRow_at[lv_row], 0.0);
+    if (lv_row != gv_introShot[lp_player] || lv_pass != gv_introPass[lp_player]) {
+        gv_introPass[lp_player] = lv_pass;
+        gf_IntroCutAt(lp_player, lv_row, lv_ts, lp_sounds);
         return;
     }
-    gf_IntroApply(lp_player, lv_row, (lv_t + c_INTRO_TICK) / gv_introRow_length[lv_row], c_INTRO_TICK);
+    gf_IntroApply(lp_player, lv_row, (lv_ts + c_INTRO_TICK) / gv_introRow_move[lv_row], c_INTRO_TICK);
 }
 
 // --- Prompt ------------------------------------------------------------
@@ -241,16 +305,23 @@ void gf_IntroPromptCreate () {
     DialogCreate(c_INTRO_PROMPT_W, c_INTRO_PROMPT_H, c_anchorBottom, 0, c_INTRO_PROMPT_OFFSET, false);
     gv_introPrompt = DialogLastCreated();
     DialogSetImageVisible(gv_introPrompt, false);
-    libNtve_gf_CreateDialogItemLabel(gv_introPrompt, c_INTRO_PROMPT_W, c_INTRO_PROMPT_H, c_anchorCenter, 0, 0, StringToText("Press SPACE to deploy"), Color(100,100,100), false, 0.0);
-    gv_introPromptLabel = DialogControlLastCreated();
-    libNtve_gf_SetDialogItemStyle(gv_introPromptLabel, "SCOBAIntroPrompt", PlayerGroupAll());
-    DialogSetRenderPriority(gv_introPrompt, 600);
+    // The text is the layout frame ScobaCinePrompt, a sibling of the bars:
+    // a dialog item never draws over the hooked bars, whatever its priority
+    // (operator 2026-11-30). The empty dialog keeps the per-seat state.
+    gv_introPromptLabel = DialogControlHookupStandard(c_triggerControlTypeLabel, "ScobaCinePrompt");
+    libNtve_gf_SetDialogItemText(gv_introPromptLabel, StringToText("Press SPACE to deploy"), PlayerGroupAll());
     // Shown per seat (gf_IntroStartSeat).
+}
+
+void gf_IntroPromptShow (int lp_player) {
+    DialogSetVisible(gv_introPrompt, PlayerGroupSingle(lp_player), true);
+    DialogControlSetVisible(gv_introPromptLabel, PlayerGroupSingle(lp_player), true);
 }
 
 void gf_IntroPromptHide (int lp_player) {
     if (gv_introPrompt != c_invalidDialogId) {
         DialogSetVisible(gv_introPrompt, PlayerGroupSingle(lp_player), false);
+        DialogControlSetVisible(gv_introPromptLabel, PlayerGroupSingle(lp_player), false);
     }
 }
 

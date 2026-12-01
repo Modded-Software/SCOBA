@@ -19,6 +19,13 @@ WATER = 7.15
 BOUNDS = 254.0
 TICK = 0.0625
 
+# Soundtrack grid (operator 2026-11-28): cuts land on whole beats of the
+# intro theme, 102 bpm. A clip shows only CUT_U of its camera move, so every
+# cut lands mid-motion, before the row's final state.
+BPM = 102.0
+BEAT = 60.0 / BPM
+CUT_U = 0.85
+
 # Easing codes, shared with core/intro.galaxy.
 EASES = {"E": 0, "L": 1, "S": 2, "A": 3, "O": 4, "Z": 5}
 ARC_RAMP = 0.1  # A: smoothstep share at each end
@@ -35,7 +42,7 @@ VAR_NONE, VAR_TARGET, VAR_YAW = 0, 1, 2
 
 class Shot(NamedTuple):
     name: str
-    length: float
+    beats: int
     ease: str
     x0: float
     y0: float
@@ -60,6 +67,16 @@ class Shot(NamedTuple):
     far: float = 0.0
     # Focal distance; 0 = the shot's arm (dist0). Near falloffs scale with it.
     focus: float = 0.0
+
+    @property
+    def length(self) -> float:
+        """On-screen clip: whole beats of the theme (operator 2026-11-28)."""
+        return self.beats * BEAT
+
+    @property
+    def move(self) -> float:
+        """The camera move's full span; the cut lands at CUT_U of it."""
+        return self.length / CUT_U
 
 
 def dolly_k() -> float:
@@ -87,15 +104,20 @@ S4_DIST = round(math.hypot(_S4_FLAT, S4_EYE_Z - (S4_GROUND + S4_TZ)), 2)
 HIVE = (21.0, 9.0)
 NYDUS = (59.0, 59.0)
 PSI = (240.0, 248.0)
-# S8 start: the placed Predator nearest the Tosh spawn (Terran jungle).
+# The placed Predator nearest the Tosh spawn (Terran Jungle Left, region
+# 12). S8 roams the Right jungle's Predator pair instead (operator
+# 2026-11-29).
 PREDATOR = (177.84, 135.15)
-# S8 roams (operator 2026-11-17: not attached to the Predator): from the
-# Predator spot north through the jungle, looking along the path.
-# Third jungle spot (operator 2026-11-17): the Predator pair at (117.7,
-# 157.1) and (116.1, 166.5), passed on the east, north, 8 s at 2.5 cells/s.
-JUNGLE_START = (120.0, 150.0)
-# S8 ends 1 s earlier at the same 2.5 cells/s (operator 2026-11-18: 8, 7.5, then 7 s): 2.5 cells short of 170.
-JUNGLE_END = (120.0, 167.5)
+# S8 roams (operator 2026-11-17: not attached to the Predator), looking along
+# the path. Operator 2026-11-29: back to the Right jungle (region 13), the
+# Predator pair at (117.7, 157.1) and (116.1, 166.5) passed on the east;
+# start 2 cells north of the first one (was 150.0), 17.5 cells over 12 beats.
+JUNGLE_START = (120.0, 152.0)
+JUNGLE_END = (120.0, 169.5)
+# Region centres in built (x2) cells, from src Regions 12 and 13.
+JUNGLE_LEFT = (184.0594, 121.641)
+JUNGLE_RIGHT = (124.3554, 178.794)
+JUNGLE_R = 24.0
 BRAMBLE = (194.85, 162.8)  # S4 eye: survey spot 3 cells back along the yaw (operator 2026-11-17)
 # S1: the eye sits at the Brakk mob boss (Objects) and looks at the
 # battlecruiser (operator 2026-11-17). Target = eye + arm along the yaw.
@@ -135,20 +157,23 @@ S2_GROUND = (4.16, 4.17)
 # Absolute heights SPEC-INTRO 3.4 asks for: z start, z end.
 ABSOLUTE = {"S2 Line": (WATER + 1.2, WATER + 1.2)}
 
+# Lengths in whole beats of the 102 bpm theme (operator 2026-11-28):
+# 20/20/17/10/7/10/12/12/14 = 122 beats, about 71.76 s (was 72 s of seconds).
 SHOTS: tuple[Shot, ...] = (
-    Shot("S1 Pride", 12, "E", *S1_T0, *S1_T1, S1_Z, S1_Z, S1_YAW, S1_YAW, S1_P0, S1_P1, S1_D0, S1_D1, 50, 40, False, VAR_NONE, 2.0, 0.0, S1_FOCUS),  # more near DOF (operator 2026-11-18)
-    Shot("S2 Line", 12, "L", 119.6, 113.1, 131.0, 124.5, round(WATER + 1.2 - S2_GROUND[0], 2), round(WATER + 1.2 - S2_GROUND[1], 2), 135, 135, 6, 6, 16, 16, 50, 50, True, VAR_TARGET),
+    Shot("S1 Pride", 20, "E", *S1_T0, *S1_T1, S1_Z, S1_Z, S1_YAW, S1_YAW, S1_P0, S1_P1, S1_D0, S1_D1, 50, 40, False, VAR_NONE, 2.0, 0.0, S1_FOCUS),  # more near DOF (operator 2026-11-18)
+    Shot("S2 Line", 20, "L", 119.6, 113.1, 131.0, 124.5, round(WATER + 1.2 - S2_GROUND[0], 2), round(WATER + 1.2 - S2_GROUND[1], 2), 135, 135, 6, 6, 16, 16, 50, 50, True, VAR_TARGET),
     # S3 and S6: 1.5x the arm, FOV narrowed to keep the framing (operator
     # 2026-11-18: farther, tighter lens). S3 was 150 / 22, S6 66 / 55.
-    Shot("S3 Map", 10, "E", *X, *X, 0, 0, 45, 75, 80, 80, 225, 225, 14.8, 14.8, False, VAR_NONE, 1.3),
-    Shot("S4 Brambles", 6, "E", *HYBRID, *HYBRID, S4_TZ, S4_TZ, S4_YAW, S4_YAW, S4_PITCH, S4_PITCH, S4_DIST, S4_DIST, 70, 45, False, VAR_NONE),
-    Shot("S5 Shackled", 4, "E", *HYBRID, *HYBRID, 4, 4, 90.8, 90.8, 8, 8, 18, 12, 48, 44, False, VAR_NONE, 0.3, 0.15),
-    # S6 orbit at half the rate (operator 2026-11-18): 20 degrees in 6 s, was 40.
-    Shot("S6 Overmind", 6, "A", *HIVE, *HIVE, 3, 3, 215, 235, 18, 18, 99, 99, 38.3, 38.3, False, VAR_YAW, 1.5, 0.3),  # near DOF: 4.0 was too much (operator 2026-11-18)
-    # S7 4 s longer (operator 2026-11-18: +2 s, then +2 s): the pitch up over 7 s, was 3.
-    Shot("S7 Worm", 7, "O", *NYDUS, *NYDUS, 6, 12, 225, 225, -20, -35, 9, 9, 80, 80, False, VAR_NONE, 6.0),  # near DOF up (operator 2026-11-18: 2.0, 4.0, then 6.0)
-    Shot("S8 Jungle", 7, "L", *JUNGLE_START, *JUNGLE_END, 2, 2, 90, 90, 12, 12, 6, 6, 60, 60, False, VAR_NONE, 2.0, 1.5),
-    Shot("S9 Decimator", 8, "Z", *PSI, *PSI, 4, 4, 45, 45, 10, 10, DOLLY_DIST, round(dolly_dist(24), 1), 70, 24, False, VAR_NONE, 2.0),
+    Shot("S3 Map", 17, "E", *X, *X, 0, 0, 45, 75, 80, 80, 225, 225, 14.8, 14.8, False, VAR_NONE, 1.3),
+    Shot("S4 Brambles", 10, "E", *HYBRID, *HYBRID, S4_TZ, S4_TZ, S4_YAW, S4_YAW, S4_PITCH, S4_PITCH, S4_DIST, S4_DIST, 70, 45, False, VAR_NONE),
+    Shot("S5 Shackled", 7, "E", *HYBRID, *HYBRID, 4, 4, 90.8, 90.8, 8, 8, 18, 12, 48, 44, False, VAR_NONE, 0.3, 0.15),
+    # S6 orbit at half the rate (operator 2026-11-18): 20 degrees, was 40.
+    Shot("S6 Overmind", 10, "A", *HIVE, *HIVE, 3, 3, 215, 235, 18, 18, 99, 99, 38.3, 38.3, False, VAR_YAW, 1.5, 0.3),  # near DOF: 4.0 was too much (operator 2026-11-18)
+    # S7: smoothstep since 2026-11-28, so the cut at CUT_U lands mid-motion
+    # (out-cubic was nearly stopped there). The pitch up, was 3 s then 7.
+    Shot("S7 Worm", 12, "E", *NYDUS, *NYDUS, 6, 12, 225, 225, -20, -35, 9, 9, 80, 80, False, VAR_NONE, 6.0),  # near DOF up (operator 2026-11-18: 2.0, 4.0, then 6.0)
+    Shot("S8 Jungle", 12, "L", *JUNGLE_START, *JUNGLE_END, 2, 2, 90, 90, 12, 12, 6, 6, 60, 60, False, VAR_NONE, 2.0, 1.5),
+    Shot("S9 Decimator", 14, "Z", *PSI, *PSI, 4, 4, 45, 45, 10, 10, DOLLY_DIST, round(dolly_dist(24), 1), 70, 24, False, VAR_NONE, 2.0),
 )
 # The crash zoom after SPACE is the hero drop's (core/hero_drop.galaxy,
 # SPEC-HERO-DROP 3a), not a row here.
@@ -160,7 +185,7 @@ def smooth(u: float) -> float:
 
 
 def ease(code: str, u: float) -> float:
-    """Eased progress at u = time in shot / length, in [0, 1]."""
+    """Eased progress at u = time in shot / move, in [0, 1]."""
     u = min(max(u, 0.0), 1.0)
     if code in ("E", "Z"):
         return smooth(u)
@@ -300,6 +325,7 @@ def galaxy() -> str:
         f"// Rows 0..{len(SHOTS) - 1}: shots S1..S{len(SHOTS)}.",
         f"const int c_INTRO_SHOTS = {len(SHOTS)};",
         f"const fixed c_INTRO_LOOP_LENGTH = {_f(LOOP_LENGTH)};",
+        f"const fixed c_INTRO_BEAT = {_f(BEAT)};",
         f"const fixed c_INTRO_DOLLY_K = {_f(dolly_k())};",
         f"const fixed c_INTRO_ARC_RAMP = {_f(ARC_RAMP)};",
     ]
@@ -339,15 +365,20 @@ def galaxy() -> str:
         f"fixed[{len(s6_pods())}] gv_introS6PodX;",
         f"fixed[{len(s6_pods())}] gv_introS6PodY;",
     ]
-    fields = ("length", "x0", "y0", "x1", "y1", "z0", "z1", "yaw0", "yaw1", "pitch0", "pitch1", "dist0", "dist1", "fov0", "fov1", "near", "far")
-    for name in fields + ("focus",):
+    fields = ("x0", "y0", "x1", "y1", "z0", "z1", "yaw0", "yaw1", "pitch0", "pitch1", "dist0", "dist1", "fov0", "fov1", "near", "far")
+    for name in ("length", "move", "at") + fields + ("focus",):
         lines.append(f"fixed[{n}] gv_introRow_{name};")
     for name in ("ease", "variant"):
         lines.append(f"int[{n}] gv_introRow_{name};")
     lines.append(f"bool[{n}] gv_introRow_dof;")
     lines += ["", "void gf_IntroShotsLoad () {"]
+    lv_at = 0.0
     for i, s in enumerate(rows):
         lines.append(f"    // {s.name}")
+        lines.append(f"    gv_introRow_length[{i}] = {_f(s.length)};")
+        lines.append(f"    gv_introRow_move[{i}] = {_f(s.move)};")
+        lines.append(f"    gv_introRow_at[{i}] = {_f(lv_at)};")
+        lv_at += s.length
         for name in fields:
             lines.append(f"    gv_introRow_{name}[{i}] = {_f(s._asdict()[name])};")
         lines.append(f"    gv_introRow_focus[{i}] = {_f(s.focus or s.dist0)};")

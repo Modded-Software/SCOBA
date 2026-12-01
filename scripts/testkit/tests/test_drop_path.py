@@ -36,7 +36,7 @@ class DropPathTest(unittest.TestCase):
         self.assertTrue(D.problems(self.with_added("systems/roster.galaxy", "void x () { gv_inputHeld[1] = false; }")))
 
     def test_other_go_caller_fails(self) -> None:
-        self.assertTrue(D.problems(self.with_added("systems/xp.galaxy", "void x () { gf_HeroDropGo(1, null, null); }")))
+        self.assertTrue(D.problems(self.with_added("systems/progress/xp.galaxy", "void x () { gf_HeroDropGo(1, null, null); }")))
 
     def test_missing_go_call_fails(self) -> None:
         files = dict(self.files)

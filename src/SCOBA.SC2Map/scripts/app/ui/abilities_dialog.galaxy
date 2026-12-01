@@ -1,86 +1,7 @@
 // Module: ui/abilities_dialog
-
-int gf_GetTalentTreeType (int lp_clickedButton) {
-    int auto56AC2C60_ae;
-    int auto56AC2C60_ai;
-
-    // Variable Declarations
-    int lv_i;
-    const int lv_maxColumn = 5;
-    const int lv_maxSkillTree = 3;
-    const int lv_supportSkillTree = 0;
-    const int lv_defenseSkillTree = 1;
-    const int lv_offenseSkillTree = 2;
-    const int lv_specialistSkillTree = 3;
-    const int lv_columnAddition = 4;
-
-    // Variable Initialization
-
-    // Implementation
-    auto56AC2C60_ae = lv_maxColumn;
-    auto56AC2C60_ai = 1;
-    lv_i = 0;
-    for ( ; ( (auto56AC2C60_ai >= 0 && lv_i <= auto56AC2C60_ae) || (auto56AC2C60_ai <= 0 && lv_i >= auto56AC2C60_ae) ) ; lv_i += auto56AC2C60_ai ) {
-        if ((lp_clickedButton == (0 + (lv_columnAddition * lv_i)))) {
-            return 0;
-        }
-
-        if ((lp_clickedButton == (1 + (lv_columnAddition * lv_i)))) {
-            return 1;
-        }
-
-        if ((lp_clickedButton == (2 + (lv_columnAddition * lv_i)))) {
-            return 2;
-        }
-
-        if ((lp_clickedButton == (3 + (lv_columnAddition * lv_i)))) {
-            return 3;
-        }
-
-    }
-    return 0;
-}
-
-int gf_GetNextRow (int lp_clickedButton) {
-    // Variable Declarations
-    int lv_buttonClicked;
-
-    // Variable Initialization
-    lv_buttonClicked = lp_clickedButton;
-
-    // Implementation
-    if ((lv_buttonClicked >= 0) && (lv_buttonClicked <= 3)) {
-        return 4;
-    }
-    else {
-        if ((lv_buttonClicked >= 4) && (lv_buttonClicked <= 7)) {
-            return 8;
-        }
-        else {
-            if ((lv_buttonClicked >= 8) && (lv_buttonClicked <= 11)) {
-                return 12;
-            }
-            else {
-                if ((lv_buttonClicked >= 12) && (lv_buttonClicked <= 15)) {
-                    return 16;
-                }
-                else {
-                    if ((lv_buttonClicked >= 16) && (lv_buttonClicked <= 19)) {
-                        return 20;
-                    }
-                    else {
-                        if ((lv_buttonClicked >= 20) && (lv_buttonClicked <= 23)) {
-                            return 24;
-                        }
-                        else {
-                            return 24;
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+// The abilities panel: its dialogs, buttons, icons and hover texts. What a
+// skill is, and which skills a player can pick or has picked, is
+// systems/progress/skills. The panel shows that state per player; it holds none.
 
 bool gf_CanLevelAbility (int lp_numberToCheck) {
     // Implementation
@@ -246,6 +167,96 @@ void gf_AbilitiesSelectionDialogAddKeyColumn () {
     }
 }
 
+// The hover text of a skill (REQ-UI-PANELS R-UI-6): its name, the energy
+// cost and cooldown of its ability, and the stock description of its
+// command button. Kept per skill for the tests: the engine gives no dialog
+// text back.
+string[gv_cButtonAmountAbilities + 1] gv_abilityTipScope;   // ability class
+string[gv_cButtonAmountAbilities + 1] gv_abilityTipFace;    // command button
+string[gv_cButtonAmountAbilities + 1] gv_abilityTipLink;    // its tooltip text key
+string[gv_cButtonAmountAbilities + 1] gv_abilityTipCost;    // the cost line, "" for none
+int[gv_cButtonAmountAbilities + 1] gv_abilityTipEnergy;
+int[gv_cButtonAmountAbilities + 1] gv_abilityTipCooldown10; // tenths of a second
+bool[gv_cButtonAmountAbilities + 1] gv_abilityTipHasCost;   // the ability has a cost entry
+
+// The command of an ability that holds its button: a behavior ability
+// (a cloak) has On and Off, every other one here has Execute.
+string gf_AbilityCmd (string lp_ability) {
+    if (CatalogEntryScope(c_gameCatalogAbil, lp_ability) == "CAbilBehavior") {
+        return "On";
+    }
+    return "Execute";
+}
+
+// The command button of an ability; "" for an ability that is not there.
+string gf_AbilityButtonFace (string lp_ability) {
+    if (lp_ability == "" || !CatalogEntryIsValid(c_gameCatalogAbil, lp_ability)) {
+        return "";
+    }
+    return CatalogFieldValueGet(c_gameCatalogAbil, lp_ability, "CmdButtonArray[" + gf_AbilityCmd(lp_ability) + "].DefaultButtonFace", c_playerAny);
+}
+
+// An ability with a first cost entry. Reading a field of an entry that is
+// not there is a trigger error (ui run of 2026-11-30 20:22: 3 of 24 skills).
+bool gf_AbilityHasCost (string lp_ability) {
+    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogAbil, lp_ability), "Cost")) {
+        return false;
+    }
+    return CatalogFieldValueCount(c_gameCatalogAbil, lp_ability, "Cost", c_playerAny) > 0;
+}
+
+// "Energy: 50   Cooldown: 10.0 s"; a part that is 0 is left out.
+string gf_AbilityCostLine (int lp_energy, int lp_cooldown10) {
+    string lv_line = "";
+
+    if (lp_energy > 0) {
+        lv_line = "Energy: " + IntToString(lp_energy);
+    }
+    if (lp_cooldown10 > 0) {
+        if (lv_line != "") {
+            lv_line = lv_line + "   ";
+        }
+        lv_line = lv_line + "Cooldown: " + IntToString(lp_cooldown10 / 10) + "." + IntToString(ModI(lp_cooldown10, 10)) + " s";
+    }
+    return lv_line;
+}
+
+// Reads the data of skill lp_i and returns its hover text. A skill whose
+// ability or button is not in the data keeps its name alone.
+text gf_AbilityTooltip (int lp_i) {
+    string lv_ability = gv_abilitiesButtons[lp_i].lv_ability;
+    text lv_tip = gv_abilitiesButtons[lp_i].lv_tooltip;
+    string lv_face = gf_AbilityButtonFace(lv_ability);
+
+    gv_abilityTipScope[lp_i] = "";
+    gv_abilityTipFace[lp_i] = lv_face;
+    gv_abilityTipLink[lp_i] = "";
+    gv_abilityTipCost[lp_i] = "";
+    gv_abilityTipEnergy[lp_i] = 0;
+    gv_abilityTipCooldown10[lp_i] = 0;
+    gv_abilityTipHasCost[lp_i] = false;
+    if (lv_ability == "" || !CatalogEntryIsValid(c_gameCatalogAbil, lv_ability)) {
+        return lv_tip;
+    }
+    gv_abilityTipScope[lp_i] = CatalogEntryScope(c_gameCatalogAbil, lv_ability);
+    gv_abilityTipHasCost[lp_i] = gf_AbilityHasCost(lv_ability);
+    if (gv_abilityTipHasCost[lp_i]) {
+        gv_abilityTipEnergy[lp_i] = FixedToInt(StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, lv_ability, "Cost[0].Vital[Energy]", c_playerAny)));
+        gv_abilityTipCooldown10[lp_i] = FixedToInt(StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, lv_ability, "Cost[0].Cooldown.TimeUse", c_playerAny)) * 10.0);
+    }
+    gv_abilityTipCost[lp_i] = gf_AbilityCostLine(gv_abilityTipEnergy[lp_i], gv_abilityTipCooldown10[lp_i]);
+    if (gv_abilityTipCost[lp_i] != "") {
+        lv_tip = lv_tip + StringToText("<n/>" + gv_abilityTipCost[lp_i]);
+    }
+    if (lv_face != "" && CatalogEntryIsValid(c_gameCatalogButton, lv_face)) {
+        gv_abilityTipLink[lp_i] = CatalogFieldValueGet(c_gameCatalogButton, lv_face, "Tooltip", c_playerAny);
+    }
+    if (gv_abilityTipLink[lp_i] != "") {
+        lv_tip = lv_tip + StringToText("<n/><n/>") + StringExternal(gv_abilityTipLink[lp_i]);
+    }
+    return lv_tip;
+}
+
 void gf_AbilitiesSelectionDialogCreate () {
     int auto5387B8BF_ae;
     int auto5387B8BF_ai;
@@ -296,7 +307,7 @@ void gf_AbilitiesSelectionDialogCreate () {
         lv_iCol = 1;
         for ( ; ( (auto0B066007_ai >= 0 && lv_iCol <= auto0B066007_ae) || (auto0B066007_ai <= 0 && lv_iCol >= auto0B066007_ae) ) ; lv_iCol += auto0B066007_ai ) {
             if ((lv_iButton < gv_nAbilitiesButtons)) {
-                libNtve_gf_CreateDialogItemButton(DialogLastCreated(), gv_cButtonSizeAbilities, gv_cButtonSizeAbilities, c_anchorTopLeft, lv_x, lv_y, gv_abilitiesButtons[lv_iButton].lv_tooltip, StringToText(""), "");
+                libNtve_gf_CreateDialogItemButton(DialogLastCreated(), gv_cButtonSizeAbilities, gv_cButtonSizeAbilities, c_anchorTopLeft, lv_x, lv_y, gf_AbilityTooltip(lv_iButton), StringToText(""), "");
                 libNtve_gf_SetDialogItemRenderPriority(DialogControlLastCreated(), lv_zRender, PlayerGroupAll());
                 gv_abilitiesSelectionButtons[lv_iButton] = DialogControlLastCreated();
                 libNtve_gf_CreateDialogItemImage(DialogLastCreated(), gv_cIconSizeAbilities, gv_cIconSizeAbilities, c_anchorTopLeft, (lv_x + gv_cButtonInlayAbilities), (lv_y + gv_cButtonInlayAbilities), StringToText(""), gv_abilitiesButtons[lv_iButton].lv_icon, c_triggerImageTypeNormal, false, Color(100,100,100), c_triggerBlendModeNormal);
@@ -309,45 +320,6 @@ void gf_AbilitiesSelectionDialogCreate () {
         }
         lv_y += (gv_cButtonSizeAbilities + gv_cButtonGapAbilities);
     }
-}
-
-void gf_InitializeAbilitiesButtons () {
-    // Implementation
-    gf_AddAbilitiesButton("heal", true, false, "Assets\\Textures\\btn-ability-terran-heal-color.dds", "Assets\\Textures\\btn-ability-terran-heal.dds", StringExternal("Param/Value/78739C46"));
-    gf_AddAbilitiesButton("VoodooShield", true, false, "Assets\\Textures\\btn-tips-terran-psishield.dds", "Assets\\Textures\\btn-techupgrade-terran-defensivematrix.dds", StringExternal("Param/Value/AC299BD5"));
-    gf_AddAbilitiesButton("PoisonNova", true, false, "Assets\\Textures\\btn-ability-zerg-poisonnova.dds", "Assets\\Textures\\btn-ability-zerg-corruption-multi.dds", StringExternal("Param/Value/1A3B9060"));
-    gf_AddAbilitiesButton("ZHybridGravitonPrison", true, false, "Assets\\Textures\\btn-ability-protoss-gravitonbeam-color.dds", "Assets\\Textures\\btn-ability-protoss-gravitonbeam.dds", StringExternal("Param/Value/3AB661E9"));
-    gf_AddAbilitiesButton("GuardianShield", false, false, "Assets\\Textures\\btn-ability-protoss-shieldbattery-color.dds", "Assets\\Textures\\btn-ability-protoss-shieldbattery.dds", StringExternal("Param/Value/F9E12FDD"));
-    gf_AddAbilitiesButton("BlindingCloud", false, false, "Assets\\Textures\\btn-ability-zerg-blindingcloud.dds", "Assets\\Textures\\btn-ability-zerg-sporecloud.dds", StringExternal("Param/Value/856DDACE"));
-    gf_AddAbilitiesButton("Siphon", false, false, "Assets\\Textures\\btn-ability-zerg-rapidregeneration-color.dds", "Assets\\Textures\\btn-ability-zerg-rapidregeneration.dds", StringExternal("Param/Value/9EE4043D"));
-    gf_AddAbilitiesButton("ForceField", false, false, "Assets\\Textures\\btn-ability-protoss-forcefield-color.dds", "Assets\\Textures\\btn-ability-protoss-forcefield.dds", StringExternal("Param/Value/80B73629"));
-    gf_AddAbilitiesButton("InvulnerabilityShield", false, false, "Assets\\Textures\\btn-ability-protoss-shieldbattery-color.dds", "Assets\\Textures\\btn-ability-protoss-shieldbattery.dds", StringExternal("Param/Value/CF93B7D2"));
-    gf_AddAbilitiesButton("DisablingCloud", false, false, "Assets\\Textures\\btn-ability-zerg-blindingcloud.dds", "Assets\\Textures\\btn-ability-zerg-sporecloud.dds", StringExternal("Param/Value/EFCCB93B"));
-    gf_AddAbilitiesButton("Irradiate", false, false, "Assets\\Textures\\btn-unit-terran-shredderirradiate.dds", "Assets\\Textures\\btn-ability-terran-irradiate.dds", StringExternal("Param/Value/FC6AEECD"));
-    gf_AddAbilitiesButton("TemporalField", false, false, "Assets\\Textures\\btn-ability-protoss-timewarp.dds", "Assets\\Textures\\btn-ability-protoss-hardenedshields.dds", StringExternal("Param/Value/A3D99625"));
-    gf_AddAbilitiesButton("BuildingStasis", false, false, "Assets\\Textures\\btn-ability-protoss-phaseshift2.dds", "Assets\\Textures\\btn-ability-protoss-phasemine-zeratul.dds", StringExternal("Param/Value/6684CA66"));
-    gf_AddAbilitiesButton("ZeratulBlink", false, false, "Assets\\Textures\\btn-ability-protoss-blink-color.dds", "Assets\\Textures\\btn-ability-protoss-blink.dds", StringExternal("Param/Value/7A27952B"));
-    gf_AddAbilitiesButton("KarassPsiStorm", false, false, "Assets\\Textures\\btn-ability-protoss-psistorm-color.dds", "Assets\\Textures\\btn-ability-protoss-psistorm.dds", StringExternal("Param/Value/531ACB38"));
-    gf_AddAbilitiesButton("StunningBlast", false, false, "Assets\\Textures\\btn-ability-kerrigan-kineticblast.dds", "Assets\\Textures\\btn-ability-terran-tosh-mindblast.dds", StringExternal("Param/Value/33D32B34"));
-    gf_AddAbilitiesButton("Frenzy", false, false, "Assets\\Textures\\btn-ability-zerg-frenzied-color.dds", "Assets\\Textures\\btn-ability-zerg-frenzied.dds", StringExternal("Param/Value/6DFD3775"));
-    gf_AddAbilitiesButton("RogueGhostCloak", false, false, "Assets\\Textures\\btn-ability-terran-cloak-color.dds", "Assets\\Textures\\btn-ability-terran-cloak.dds", StringExternal("Param/Value/FC048C54"));
-    gf_AddAbilitiesButton("HydraliskFrenzy", false, false, "Assets\\Textures\\btn-upgrade-zerg-frenzy.dds", "Assets\\Textures\\btn-ability-zerg-frenzied.dds", StringExternal("Param/Value/2E6C15FD"));
-    gf_AddAbilitiesButton("ArtanisVortex", false, false, "Assets\\Textures\\btn-ability-protoss-blackhole-color.dds", "Assets\\Textures\\btn-ability-protoss-blackhole.dds", StringExternal("Param/Value/363C7ABD"));
-    gf_AddAbilitiesButton("SummonCompanion", false, false, "Assets\\Textures\\btn-unit-terran-predator.dds", "Assets\\Textures\\wireframe-terran-predator.dds", StringExternal("Param/Value/930EDE1A"));
-    gf_AddAbilitiesButton("BansheeCloak", false, false, "Assets\\Textures\\btn-ability-protoss-cloakfield-color.dds", "Assets\\Textures\\btn-ability-protoss-cloakfield.dds", StringExternal("Param/Value/29787CF1"));
-    gf_AddAbilitiesButton("HeroNuclearStrike", false, false, "Assets\\Textures\\btn-ability-terran-nuclearstrike-color.dds", "Assets\\Textures\\btn-ability-terran-nuclearstrike.dds", StringExternal("Param/Value/788BF123"));
-    gf_AddAbilitiesButton("ZHybridPsionicShockwave", false, false, "Assets\\Textures\\btn-tips-terran-energynova.dds", "Assets\\Textures\\btn-ability-protoss-prismaticbeam.dds", StringExternal("Param/Value/54A2B26E"));
-}
-
-void gf_AddAbilitiesButton (string lp_ability, bool lp_enabled, bool lp_learned, string lp_icon, string lp_grayIcon, text lp_tooltip) {
-    // Implementation
-    gv_abilitiesButtons[gv_nAbilitiesButtons].lv_ability = lp_ability;
-    gv_abilitiesButtons[gv_nAbilitiesButtons].lv_enabled = lp_enabled;
-    gv_abilitiesButtons[gv_nAbilitiesButtons].lv_learned = lp_learned;
-    gv_abilitiesButtons[gv_nAbilitiesButtons].lv_icon = lp_icon;
-    gv_abilitiesButtons[gv_nAbilitiesButtons].lv_grayIcon = lp_grayIcon;
-    gv_abilitiesButtons[gv_nAbilitiesButtons].lv_tooltip = lp_tooltip;
-    gv_nAbilitiesButtons += 1;
 }
 
 bool gt_AbilitiesandStatsCreateTrigger_Func (bool testConds, bool runActions) {

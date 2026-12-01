@@ -1,0 +1,149 @@
+// Intro harness, the loop while it plays: the map start and the seeded
+// fight (boot), the cuts on the beat grid (rhythm), the wrap to the first
+// shot (wrap), real keys that move nothing (gate).
+
+// Missing life plus dead units of a seeded group, x100.
+int gf_ItGroupHurt (unitgroup lp_group, int lp_start) {
+    fixed lv_lost = 0.0;
+    int lv_alive = UnitGroupCount(lp_group, c_unitCountAlive);
+
+    UnitGroupLoopBegin(lp_group);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        if (UnitIsAlive(UnitGroupLoopCurrent())) {
+            lv_lost += UnitGetPropertyFixed(UnitGroupLoopCurrent(), c_unitPropLifeMax, c_unitPropCurrent) - UnitGetPropertyFixed(UnitGroupLoopCurrent(), c_unitPropLife, c_unitPropCurrent);
+        }
+    }
+    UnitGroupLoopEnd();
+    return FixedToInt(lv_lost * 100.0) + (lp_start - lv_alive) * 100000;
+}
+
+// Ground units only: the air creep waves patrol these Xs by their own
+// requirement (REQ-AIR-CREEP), they are not lane creep (R-INTRO-13).
+int gf_ItNear (int lp_player, point lp_at) {
+    return UnitGroupCount(UnitGroup(null, lp_player, RegionCircle(lp_at, 16.0), UnitFilter(0, 0, (1 << c_targetFilterAir), (1 << (c_targetFilterDead - 32))), 0), c_unitCountAlive);
+}
+
+int gf_ItLaneUnits () {
+    int lv_p;
+    int lv_n = 0;
+
+    for (lv_p = 1; lv_p <= 6; lv_p += 1) {
+        lv_n += gf_ItNear(lv_p, RegionGetCenter(gv_xLOCATIONS[2]));
+        lv_n += gf_ItNear(lv_p, RegionGetCenter(gv_xLOCATIONS[3]));
+    }
+    return lv_n;
+}
+
+// Map start, no input (R-INTRO-1, 2, 8, 9, 13, 14, 15).
+void gf_ItBoot (int lp_earlyState, int lp_firstCutMs) {
+    string lv_s = "boot";
+    point lv_x = RegionGetCenter(gv_xLOCATIONS[1]);
+    int lv_terran = UnitGroupCount(gv_introSeedTerran, c_unitCountAlive);
+    int lv_zerg = UnitGroupCount(gv_introSeedZerg, c_unitCountAlive);
+    int lv_i;
+    int lv_meetMs = -1;
+
+    BankValueSetFromInt(gv_dbgBank, lv_s, "earlyState", lp_earlyState);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "firstCutMs", lp_firstCutMs);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "prewarms", gv_introPrewarms);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "seeded", gv_introSeeded);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "seedTerran", lv_terran);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "seedZerg", lv_zerg);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "laneUnits0", gf_ItLaneUnits());
+    gf_ItSnap(lv_s, "t0");
+    Wait(1.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1TerranAtX", gf_ItNear(1, lv_x));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1ZergAtX", gf_ItNear(4, lv_x));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1TerranSeedAtX", UnitGroupCount(UnitGroupFilterRegion(gv_introSeedTerran, RegionCircle(lv_x, 16.0), 0), c_unitCountAlive));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1ZergSeedAtX", UnitGroupCount(UnitGroupFilterRegion(gv_introSeedZerg, RegionCircle(lv_x, 16.0), 0), c_unitCountAlive));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1TerranHurt100", gf_ItGroupHurt(gv_introSeedTerran, lv_terran));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1ZergHurt100", gf_ItGroupHurt(gv_introSeedZerg, lv_zerg));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1TerranToX10", FixedToInt(DistanceBetweenPoints(UnitGroupCenterOfGroup(gv_introSeedTerran), lv_x) * 10.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1ZergToX10", FixedToInt(DistanceBetweenPoints(UnitGroupCenterOfGroup(gv_introSeedZerg), lv_x) * 10.0));
+    gf_ItSnap(lv_s, "t1");
+    // The groups start c_INTRO_SEED_BACK back and walk in: poll, at most
+    // 40 s, until both have a unit at X and both are hurt.
+    for (lv_i = 0; lv_i < 640 && (lv_meetMs < 0 || gf_ItGroupHurt(gv_introSeedTerran, lv_terran) <= 0 || gf_ItGroupHurt(gv_introSeedZerg, lv_zerg) <= 0); lv_i += 1) {
+        if (lv_meetMs < 0 && UnitGroupCount(UnitGroupFilterRegion(gv_introSeedTerran, RegionCircle(lv_x, 16.0), 0), c_unitCountAlive) > 0 && UnitGroupCount(UnitGroupFilterRegion(gv_introSeedZerg, RegionCircle(lv_x, 16.0), 0), c_unitCountAlive) > 0) {
+            lv_meetMs = lv_i * 62;
+        }
+        Wait(c_INTRO_TICK, c_timeGame);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "meetMs", lv_meetMs);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "fightMs", lv_i * 62);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t6TerranHurt100", gf_ItGroupHurt(gv_introSeedTerran, lv_terran));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t6ZergHurt100", gf_ItGroupHurt(gv_introSeedZerg, lv_zerg));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "laneUnits6", gf_ItLaneUnits());
+    gf_ItSnap(lv_s, "t6");
+    // Negative: a reinforcement in the loop drops no hero pod (R-INTRO-11).
+    TimerStart(gv_sPAWNTIMER, 0.1, false, c_timeGame);
+    Wait(1.0, c_timeGame);
+    gf_ItSnap(lv_s, "treinf");
+    TimerStart(gv_sPAWNTIMER, 40.0, true, c_timeReal);
+}
+
+// R-INTRO-20: natural cuts on the beat grid, into the second pass. No goto
+// here: the trace must stay on the music's own zero.
+void gf_ItRhythm () {
+    string lv_s = "rhythm";
+    int lv_i;
+
+    for (lv_i = 0; lv_i < 1400 && gv_introCuts[1] < 10; lv_i += 1) {
+        Wait(c_INTRO_TICK, c_timeGame);
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "cuts", gv_introCutTrace[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "count", gv_introCuts[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "loopMs", FixedToInt(c_INTRO_LOOP_LENGTH * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "beatMs", FixedToInt(c_INTRO_BEAT * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "done", 1);
+    BankSave(gv_dbgBank);
+}
+
+// Wrap S8 to S1, pass + 1; S7 lasts its row length (R-INTRO-3).
+void gf_ItWrap () {
+    string lv_s = "wrap";
+    int lv_i;
+    int lv_start;
+
+    gf_IntroGoto(1, c_INTRO_SHOTS - 1, gv_introRow_length[c_INTRO_SHOTS - 1] - 0.5, 0);
+    gf_ItSnap(lv_s, "t0");
+    Wait(1.0, c_timeGame);
+    gf_ItSnap(lv_s, "t1");
+    // Negative: no cut before the row length (12 beats, about 7.06 s).
+    gf_IntroGoto(1, 6, 0.0, 0);
+    lv_start = gf_ItMs();
+    for (lv_i = 0; lv_i < 160 && gv_introShot[1] == 6; lv_i += 1) {
+        Wait(c_INTRO_TICK, c_timeGame);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "s7Ms", gf_ItMs() - lv_start);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "s7LenMs", FixedToInt(gv_introRow_length[6] * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "afterS7", gv_introShot[1]);
+    BankSave(gv_dbgBank);
+}
+
+const int c_IT_GATE_ROW = 0;  // S1, 11.76 s: the longest row
+
+// Real keys in the loop move nothing (R-INTRO-9).
+void gf_ItGate () {
+    string lv_s = "gate";
+
+    gf_IntroGoto(1, c_IT_GATE_ROW, 0.0, 0);
+    Wait(2.0 * c_INTRO_TICK, c_timeGame);
+    gf_ItSnap(lv_s, "t0");
+    // Each key from the start of the longest row (11.76 s): the host takes
+    // up to 7.4 s, then the hold and a margin; the snapshot falls in the
+    // same row. gf_ItHost waits for the key to go down. The goto is before
+    // the key, so it never undoes what a key did.
+    gf_IntroGoto(1, c_IT_GATE_ROW, 0.0, 0);
+    gf_ItHost("w", 1, 1000, 0);
+    Wait(2.5, c_timeGame);
+    gf_ItSnap(lv_s, "tw");
+    gf_IntroGoto(1, c_IT_GATE_ROW, 0.0, 0);
+    gf_ItHost("1", 1, 100, 0);
+    Wait(1.5, c_timeGame);
+    gf_ItSnap(lv_s, "t1");
+    gf_IntroGoto(1, c_IT_GATE_ROW, 0.0, 0);
+    gf_ItHost("f", 1, 100, 0);
+    Wait(1.5, c_timeGame);
+    gf_ItSnap(lv_s, "tf");
+}

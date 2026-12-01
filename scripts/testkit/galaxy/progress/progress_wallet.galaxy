@@ -1,0 +1,157 @@
+// Progression harness, group `wallet`: minerals and gas in the hero save
+// (R-PROG-54, R-PROG-55). It uses the save group's own bank and switch
+// (progress_save: gf_PgsOn, gf_PgsClear), never the played game's save.
+// Engine state: the player's minerals and gas. The `File` keys are what
+// the save bank holds, read back in the game. No scenario waits: the
+// periodic write is its function, called here (gf_HeroSaveFlush). That the
+// timer calls it is the save group's `period` row.
+
+const int c_PGW_SAVED_MINERALS = 250;
+const int c_PGW_SAVED_VESPENE = 75;
+const int c_PGW_SPENT_MINERALS = 300;
+const int c_PGW_OTHER = 5;          // a wallet that is no start value and no saved one
+
+void gf_PgwSet (int lp_minerals, int lp_vespene) {
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, lp_minerals);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, lp_vespene);
+}
+
+// Player 1's wallet, what the save knows of it, and what the bank holds.
+void gf_PgwRow (string lp_s, string lp_t) {
+    bank lv_b = BankLoad(c_PGS_BANK, 1);
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Minerals", PlayerGetPropertyInt(1, c_playerPropMinerals));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Vespene", PlayerGetPropertyInt(1, c_playerPropVespene));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "FromSave", gv_heroSaveWallet[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Changed", gf_HeroSaveWalletChanged(1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Writes", gv_heroSaveWrites[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Loads", gv_heroSaveLoads[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "FileThere", BankSectionExists(lv_b, c_HERO_SAVE_SECTION));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "FileHasKeys", BankKeyExists(lv_b, c_HERO_SAVE_SECTION, "minerals") && BankKeyExists(lv_b, c_HERO_SAVE_SECTION, "vespene"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "FileMinerals", BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, "minerals"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "FileVespene", BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, "vespene"));
+    BankSave(gv_dbgBank);
+}
+
+// Every scenario: a first game with no save file, the start wallet, the
+// save on and looked for.
+void gf_PgwStart (string lp_s) {
+    bank lv_b;
+
+    gf_PgReset(lp_s);
+    gf_PgsClear();
+    gf_PgsOn(true);
+    lv_b = BankLoad(c_PGS_BANK, 1);
+    BankSectionRemove(lv_b, c_HERO_SAVE_SECTION);
+    BankSave(lv_b);
+    gv_heroSaveWallet[1] = false;
+    gf_HeroSaveWalletKnown(1);
+}
+
+// A new game: a wallet that is not the save's, and the seat's save not
+// looked for yet.
+void gf_PgwNewGame () {
+    gf_PgwSet(c_PGW_OTHER, c_PGW_OTHER);
+    gv_heroSaveWallet[1] = false;
+    gv_heroSaveReady[1] = false;
+}
+
+// The wallet is in each write (R-PROG-54). A wallet change alone is new
+// progress for the periodic write. Negative: it is not written at once,
+// and with no change the periodic write writes nothing.
+void gf_PgwWrite () {
+    string lv_s = "wallet_write";
+
+    gf_PgwStart(lv_s);
+    gf_PgwRow(lv_s, "t0");
+    gf_PgwSet(c_PGW_SAVED_MINERALS, c_PGW_SAVED_VESPENE);
+    gf_PgwRow(lv_s, "changed");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "wrote", gf_HeroSaveWrite(1));
+    gf_PgwRow(lv_s, "written");
+    gf_HeroSaveFlush();
+    gf_PgwRow(lv_s, "idle");
+    gf_PgwSet(c_PGW_SPENT_MINERALS, c_PGW_SAVED_VESPENE);
+    gf_PgwRow(lv_s, "spent");
+    gf_HeroSaveFlush();
+    gf_PgwRow(lv_s, "flushed");
+}
+
+// The saved wallet comes back with the load (R-PROG-54). Negative: before
+// the load the new game's wallet is not written over the save, and after
+// it the wallet start does not put the start values over the loaded one.
+void gf_PgwLoad () {
+    string lv_s = "wallet_load";
+
+    gf_PgwStart(lv_s);
+    gf_PgwSet(c_PGW_SAVED_MINERALS, c_PGW_SAVED_VESPENE);
+    gf_HeroSaveWrite(1);
+    gf_PgwRow(lv_s, "saved");
+    gf_PgwNewGame();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "earlyWrote", gf_HeroSaveWrite(1));
+    gf_PgwRow(lv_s, "early");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "loaded", gf_HeroSaveLoad(1));
+    gf_PgwRow(lv_s, "back");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "keptStarted", gf_WalletStart(1));
+    gf_PgwRow(lv_s, "kept");
+}
+
+// The start wallet (R-PROG-55). A save from before the wallet was kept
+// has no wallet keys: the rest loads, the wallet is the start one, and the
+// start values alone cause no write. A value below 0 becomes 0. No save:
+// the start wallet. Negative: a seat nobody plays gets none.
+void gf_PgwOld () {
+    string lv_s = "wallet_old";
+    bank lv_b;
+
+    gf_PgwStart(lv_s);
+    gv_lEVEL[1] = 4;
+    gf_HeroSaveWrite(1);
+    lv_b = BankLoad(c_PGS_BANK, 1);
+    BankKeyRemove(lv_b, c_HERO_SAVE_SECTION, "minerals");
+    BankKeyRemove(lv_b, c_HERO_SAVE_SECTION, "vespene");
+    BankSave(lv_b);
+    gv_lEVEL[1] = 1;
+    gf_PgwNewGame();
+    gf_PgwRow(lv_s, "old");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "oldLoaded", gf_HeroSaveLoad(1));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "oldLevel", gv_lEVEL[1]);
+    gf_PgwRow(lv_s, "oldBack");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "oldStarted", gf_WalletStart(1));
+    gf_PgwRow(lv_s, "oldStart");
+    gf_HeroSaveFlush();
+    gf_PgwRow(lv_s, "oldIdle");
+
+    BankValueSetFromInt(lv_b, c_HERO_SAVE_SECTION, "minerals", -50);
+    BankValueSetFromInt(lv_b, c_HERO_SAVE_SECTION, "vespene", -1);
+    BankSave(lv_b);
+    gf_PgwNewGame();
+    gf_PgwRow(lv_s, "below");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "belowLoaded", gf_HeroSaveLoad(1));
+    gf_PgwRow(lv_s, "belowBack");
+
+    BankSectionRemove(lv_b, c_HERO_SAVE_SECTION);
+    BankSave(lv_b);
+    gf_PgwNewGame();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "noneLoaded", gf_HeroSaveLoad(1));
+    gf_PgwRow(lv_s, "none");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "noneStarted", gf_WalletStart(1));
+    gf_PgwRow(lv_s, "noneStart");
+
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "seat3Played", gf_RosterPlayed(3));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "seat3Before", PlayerGetPropertyInt(3, c_playerPropMinerals));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "seat3Started", gf_WalletStart(3));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "seat3After", PlayerGetPropertyInt(3, c_playerPropMinerals));
+    BankSave(gv_dbgBank);
+}
+
+// The last step: the save off, a first-game player, the start wallet.
+void gf_PgWallet () {
+    gf_PgwWrite();
+    gf_PgwLoad();
+    gf_PgwOld();
+    gf_PgsClear();
+    gf_PgsOn(false);
+    gv_heroSaveWallet[1] = false;
+    gf_PgwSet(100, 100);
+    gf_HeroSaveWalletKnown(1);
+}

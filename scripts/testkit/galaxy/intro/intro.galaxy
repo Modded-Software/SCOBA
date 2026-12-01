@@ -1,0 +1,74 @@
+// Intro harness (REQ-INTRO, SPEC-INTRO 4.2): the runner. One file per
+// subject, included before this one:
+//   boot, rhythm, wrap, gate   intro_loop
+//   shots, motion              intro_shots
+//   seats                      intro_seats
+//   deploy                     intro_deploy
+// intro_base holds what they share. A new group: its function in the file
+// of its subject, its line here, its checks in profiles/intro_parts/.
+//
+// Order: boot, rhythm, shots, motion, wrap, gate and seats stay in the
+// loop; deploy ends the intro and runs last.
+
+trigger gt_IntroTest;
+
+bool gt_IntroTest_Func (bool testConds, bool runActions) {
+    int lv_early;
+    int lv_i;
+    int lv_firstCut;
+
+    if (!runActions) {
+        return true;
+    }
+    Wait(c_INTRO_TICK, c_timeGame);
+    lv_early = gv_introState[1];
+    for (lv_i = 0; lv_i < 160 && gv_introCuts[1] == 0; lv_i += 1) {
+        Wait(c_INTRO_TICK, c_timeGame);
+    }
+    lv_firstCut = gf_ItMs();
+    gv_dbgBank = BankLoad("SCOBAINTRO", 1);
+    gv_bINPUTLOG = false;
+    BankValueSetFromString(gv_dbgBank, "meta", "profile", "intro");
+    BankValueSetFromString(gv_dbgBank, "meta", "group", gv_dbgGroup);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    BankValueSetFromInt(gv_dbgBank, "intro_host", "req", 0);
+    gf_DbgProbeInit();
+    BankValueSetFromInt(gv_dbgBank, "intro_start", "ready", 1);
+    BankSave(gv_dbgBank);
+    // Boot always runs: it is the map start.
+    gf_ItBoot(lv_early, lv_firstCut);
+    // Rhythm before any goto: the trace stays on the music's zero.
+    if (gf_DbgGroup("rhythm")) {
+        gf_ItRhythm();
+    }
+    if (gf_DbgGroup("shots")) {
+        gf_ItShots();
+    }
+    if (gf_DbgGroup("motion")) {
+        gf_ItMotion();
+    }
+    if (gf_DbgGroup("wrap")) {
+        gf_ItWrap();
+    }
+    if (gf_DbgGroup("gate")) {
+        gf_ItGate();
+    }
+    // Before deploy: the deploy ends seat 1's intro.
+    if (gf_DbgGroup("seats")) {
+        gf_ItSeats();
+    }
+    if (gf_DbgGroup("deploy")) {
+        gf_ItDeploy();
+    }
+    BankValueSetFromInt(gv_dbgBank, "intro_end", "RealClicks", gv_dbgRealClicks);
+    BankValueSetFromInt(gv_dbgBank, "intro_end", "HostLate", gv_itHostLate);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_IntroTest_Init () {
+    gt_IntroTest = TriggerCreate("gt_IntroTest_Func");
+    TriggerAddEventMapInit(gt_IntroTest);
+    gf_ItKeyDownInit();
+}

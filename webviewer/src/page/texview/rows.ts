@@ -54,7 +54,7 @@ export function listRow(item: Listed, { index, current, state, picked, owner }: 
   if (picked !== null) meta.append(badge('picked', 'PICKED', `picked: ${picked}, not saved`));
   if (made.length) meta.append(badge('hd', 'HD', made.join(', ')));
   if (item.asset !== null && hasEdit(item.asset)) meta.append(badge('edit', 'EDIT'));
-  if (state?.packaged?.held) meta.append(badge('packaged', 'PKG'));
+  if (state?.terrainPackage?.held) meta.append(badge('packaged', 'PKG'));
   if (state && Object.values(state.requests).some((request) => request.state === 'failed')) meta.append(badge('failed', 'FAILED'));
   else if (state && Object.keys(state.requests).length) meta.append(badge('running', 'QUEUED'));
   meta.append(`${item.plane} · ${item.size.join('x')} · ${item.format}`);

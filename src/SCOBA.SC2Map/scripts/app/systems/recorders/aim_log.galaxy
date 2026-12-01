@@ -5,8 +5,8 @@
 // writes bank SCOBAAIMLOG, section `aimlog`, one key per entry:
 // - `mark`: key M. The range state now, then `before`: the state of the
 //   last c_AIMLOG_RING polls (3 s).
-// - `gray`: the shown reticle turned gray (enemy out of range), at most
-//   once per c_AIMLOG_GRAY_GAP.
+// - `gray`: the shown reticle turned to the out-of-range kind (dark green
+//   since 2026-12-01; the key keeps its name), once per c_AIMLOG_GRAY_GAP.
 // - `press`: a left mouse press in TPS.
 // It changes no game state. The bank is cleared at map start.
 

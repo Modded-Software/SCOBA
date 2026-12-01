@@ -182,9 +182,7 @@ bool gt_VisualTuning_Func (bool testConds, bool runActions) {
     gf_TripleDeathTime("RoachCorpser");
     gf_TripleDeathTime("SCV");
     gf_TripleDeathTime("SensorTower");
-    gf_TripleDeathTime("SpineCrawler");
     gf_TripleDeathTime("SporeCannon");
-    gf_TripleDeathTime("SporeCrawler");
     gf_TripleDeathTime("SupplyDepot");
     gf_TripleDeathTime("Thor");
     gf_TripleDeathTime("Tosh");

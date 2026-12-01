@@ -108,10 +108,11 @@ def of(game: GameStore, texture: Texture, original_sha256: str) -> dict[str, Mad
 def served(made: dict[str, Made], variant: str) -> str:
     """The id that serves a request of `variant` of a texture with these recipes (R-HD-158).
 
-    From the revision asked for upward: the first recipe that is sound, or
-    not kept. A kept variant is never made again, so one that is stale or
-    has edges of the other rule is passed over; what is made gets the first
-    free revision. The original serves itself.
+    From the revision asked for upward: the first recipe that is sound and
+    holds the size, or is not kept. A kept variant is never made again, so
+    one that is stale, has edges of the other rule, or lacks the size asked
+    for is passed over; what is made gets the first free revision beside it
+    (R-HD-86, R-HD-158). The original serves itself.
     """
     if variant == variants.ORIGINAL:
         return variant
@@ -119,7 +120,7 @@ def served(made: dict[str, Made], variant: str) -> str:
     plain, revision = variants.revision_of(recipe)
     while True:
         one = variants.revised(plain, revision)
-        if one not in made or made[one].sound:
+        if one not in made or (made[one].sound and str(size) in made[one].entry["files"]):
             return variants.variant_id(one, size)
         revision += 1
 

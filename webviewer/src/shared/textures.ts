@@ -11,8 +11,8 @@ export const ORIGINAL = 'original';
 export const ORIGINAL_SKIN = 'original';
 /** What a list shows for a skin name. */
 export const skinLabel = (name: string): string => (name === ORIGINAL_SKIN ? 'Original' : name);
-/** A skin name (scripts/hdtex/core/skins.py check_name; both are tested against hdtex.core's skin_names.json). */
-const SKIN_NAME = /^(?=.{1,40}$)[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*$/;
+/** A skin name: the canonical pattern of hdtex.core skin_names.json (D43, single source). skins.check_name reads that file; this regex is proven equal to it by tests/unit/skin-choices.spec.mjs. */
+export const SKIN_NAME = /^(?=.{1,40}$)[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*$/;
 /** Why `name` is no skin name; empty: it is one. */
 export function skinNameRefusal(name: string): string {
   if (!SKIN_NAME.test(name)) return 'a name is 1 to 40 letters, digits, - or _, with one space between words';
@@ -28,14 +28,22 @@ export function namedIn(owner: { owner: string; skins: readonly { name: string; 
   if (!found) throw new Error(`${owner.owner} has no skin "${skin}"`);
   return found.textures[asset] ?? ORIGINAL;
 }
-/** Where Save to Skin… sets the picks (R-VIEW-133): a skin made by the save (its name comes from the pipeline), or a skin the owner has. */
+/** Where Save to Skin… sets the picks (R-VIEW-133): a skin made by the save (its name comes from the pipeline), or a skin the owner has. The save changes no bake (R-HD-136, R-PC-56); the Original target and auto re-bake of 2026-11-29 were reverted. */
 export type SaveInto = { kind: 'new' } | { kind: 'existing'; skin: string };
 /** The target Save to Skin… offers first: the skin the instance shows when the owner has it and it is not Original; else a new skin. */
 export const firstSaveInto = (owner: { skins: readonly { name: string }[] }, shown: string | null): SaveInto =>
   shown !== null && shown !== ORIGINAL_SKIN && hasSkin(owner, shown) ? { kind: 'existing', skin: shown } : { kind: 'new' };
 /** What a save target names for a texture before the save. A new skin is made from Original, so it names the original. */
 export const namedInto = (owner: { owner: string; skins: readonly { name: string; textures: Record<string, string> }[] }, into: SaveInto, asset: string): string =>
-  into.kind === 'new' ? ORIGINAL : namedIn(owner, into.skin, asset);
+  into.kind === 'existing' ? namedIn(owner, into.skin, asset) : ORIGINAL;
+/** A bake stands in the owner's chain: its own, or one below (SPEC-VIEWER 17.6.2). */
+export const bakeStands = (owner: Pick<OwnerState, 'bake' | 'below'>): boolean => owner.bake !== null || owner.below.some((one) => one.bake !== null);
+/**
+ * What a pick changes against (R-VIEW-133, operator 2026-11-29): while a bake stands, what the game shows now,
+ * for the window's bar and the save dialog alike; else what the target names.
+ */
+export const applyBase = (owner: Pick<OwnerState, 'owner' | 'bake' | 'below' | 'shows' | 'skins'>, into: SaveInto, asset: string): string =>
+  bakeStands(owner) ? (owner.shows[asset] ?? ORIGINAL) : namedInto(owner, into, asset);
 /** Joins the steps of a recipe; `@` parts a step's model from its size. */
 const JOIN = '+';
 const AT = '@';
@@ -146,8 +154,8 @@ export interface TextureState {
   bake: string | null;
   /** Why that bake would be refused; empty: it would not. */
   bakeProblem: string;
-  /** What the package holds of that bake, and whether it is the file the bake names. Null: nothing. */
-  packaged: { variant: string | null; held: boolean } | null;
+  /** What the package holds of that terrain bake, and whether it is the file the bake names. Null: nothing. (D38: distinct from an owner's `packaged` boolean.) */
+  terrainPackage: { variant: string | null; held: boolean } | null;
   /**
    * Each owner of the dataset whose bake or skin names a variant of it other than the original (R-HD-156):
    * sorted by owner, the bake before the skins. The pipeline works it out; nothing here does.
@@ -232,8 +240,12 @@ export interface OwnerState {
   /** Per asset: what the owner shows now: its bake, else the nearest bake below, else the original. */
   shows: Record<string, string>;
   bake: { skin: string; textures: Record<string, string> } | null;
-  /** The package holds the bake as it is. */
+  /** The package holds the bake as it is: its map matches and its files' hashes match the variant files now (R-HD-160). */
   held: boolean;
+  /** The package holds the bake the owner shows (its own or one below); false: none (O-VSPEC-7). */
+  packaged: boolean;
+  /** Whose bake the owner shows: the owner and skin; null: no bake. The In game tile names it (O-VSPEC-7). */
+  baker: { owner: string; skin: string } | null;
 }
 
 /** What holds for every texture of a dataset. */

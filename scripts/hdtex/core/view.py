@@ -18,7 +18,7 @@ from typing import TypedDict
 from project_root import project_root
 
 from . import limits, progress, results, skins, variants
-from .bakes import Bakes
+from .bakes import Bake, Bakes
 from .interfaces import FAILED, Owner, Runner, Texture
 from .results import Made, Original
 from .store import GameStore
@@ -214,7 +214,7 @@ def texture_state(
         "requests": open_requests,
         "bake": bake,
         "bakeProblem": results.refusal(made, bake) if bake else "",
-        "packaged": _held(held, bake, found),
+        "terrainPackage": _held(held, bake, found),
         "namedBy": list(named),
     }
 
@@ -233,7 +233,14 @@ def _held(held: dict | None, bake: str | None, found: list[VariantState]) -> dic
 
 
 def shown_now(owner: Owner, asset: str, baked: Bakes) -> str:
-    """What an owner shows of one texture in the game now: its own bake, then the nearest bake below that names it, then the texture's own bake, then the original."""
+    """What an owner shows of one texture in the game now: its own bake, then the nearest bake below that names it, then the texture's own bake, then the original.
+
+    The single bake-chain resolver (D44): `owner_state` writes it per asset as
+    `shows`, and the viewer reads `shows` everywhere (the In game tile, the pick
+    baseline `applyBase`, the tile actions). No viewer code walks the chain again.
+    The skin chain (`namedIn`) and the preview's availability rules are
+    presentation, not a second bake-chain resolution.
+    """
     for name in (owner.id, *owner.below):
         bake = baked.owners.get(name)
         if bake is not None and asset in bake.textures:
@@ -242,14 +249,49 @@ def shown_now(owner: Owner, asset: str, baked: Bakes) -> str:
 
 
 def owner_state(
-    owner: Owner, found: dict[str, skins.Skin], baked: Bakes, record: dict | None
+    owner: Owner,
+    found: dict[str, skins.Skin],
+    baked: Bakes,
+    record: dict | None,
+    current_sha: Callable[[str, str], str | None] | None = None,
 ) -> dict:
-    """The state of one owner: its skins, what it shows now, its bake (SPEC-VIEWER 17.2)."""
+    """The state of one owner: its skins, what it shows now, its bake (SPEC-VIEWER 17.2).
+
+    `held` and `packaged` follow the bake the owner shows: its own, else the
+    nearest bake below (O-VSPEC-7, operator 2026-11-29). `held` also compares
+    the packaged file's hash with the variant file's hash now, so a bake
+    modified outside the editor since the build reads not held (R-VIEW-131,
+    B19). `current_sha(asset, variant)` gives that hash now; None skips the
+    hash check. `baker` names the owner and skin whose bake the owner shows.
+    """
     below = {name: baked.owners.get(name) for name in owner.below}
     shows = {asset: shown_now(owner, asset, baked) for asset in owner.textures}
     listed = [{"name": skin.name, "textures": skin.textures} for skin in sorted(found.values())]
     bake = baked.owners.get(owner.id)
-    held = None if record is None else record.get("owners", {}).get(owner.id)
+    # The bake the owner shows: its own, else the nearest below that has one (O-VSPEC-7).
+    serving_owner, serving_bake = owner.id, bake
+    if bake is None:
+        for name in owner.below:
+            below_bake = baked.owners.get(name)
+            if below_bake is not None:
+                serving_owner, serving_bake = name, below_bake
+                break
+    held = None if record is None else record.get("owners", {}).get(serving_owner)
+    packaged_files = {} if record is None else {(f["asset"], f["variant"]): f["sha256"] for f in record.get("files", [])}
+
+    def hashes_hold(bake: Bake) -> bool:
+        # The packaged file is the variant file as it is now (R-HD-160, B19).
+        if current_sha is None:
+            return True
+        for asset, variant in bake.textures.items():
+            if variant == variants.ORIGINAL:
+                continue
+            now = current_sha(asset, variant)
+            recorded = packaged_files.get((asset, variant))
+            if now is None or recorded is None or now != recorded:
+                return False
+        return True
+
     return {
         "owner": owner.id,
         "title": owner.title,
@@ -267,8 +309,14 @@ def owner_state(
         if bake is None
         else {"skin": bake.skin, "textures": bake.textures},
         "held": held is not None
-        and bake is not None
-        and held.get("textures") == bake.textures,
+        and serving_bake is not None
+        and held.get("textures") == serving_bake.textures
+        and hashes_hold(serving_bake),
+        # The package holds the bake the owner shows (its own or one below);
+        # `held` says it holds this one as it is (SPEC-VIEWER 17.6.1).
+        "packaged": held is not None,
+        # Whose bake the owner shows: the In game tile names it (O-VSPEC-7).
+        "baker": None if serving_bake is None else {"owner": serving_owner, "skin": serving_bake.skin},
     }
 
 

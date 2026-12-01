@@ -89,7 +89,7 @@ const render = createFrame({ host, camera, scene, selection, games, events });
 const ui = installUi({ games, api, scene, selection, camera, status, store, events });
 const tests = createTestApi();
 // Ctrl+L (the loop choice) stays the viewer's inside the texture window's frame.
-const textureWindow = createTextureWindow(ui, render, events, ['l']);
+const textureWindow = createTextureWindow(ui, render, events, ['l'], status.reportFailure);
 
 const context: FeatureContext = { games, render, scene, selection, camera, status, store, events, api, ui, textureWindow, skins, testApi: tests.builder };
 

@@ -5,7 +5,7 @@
 // (R-VIEW-128); a delete is red (R-VIEW-136). A change goes through
 // core/skins.ts, so each instance follows without a reload.
 
-import { firstSaveInto, hasSkin, namedInto, ORIGINAL_SKIN, removalWarning, skinLabel, skinNameRefusal, textureRoutes, type OwnerState, type SaveInto, type SkinBody, type TextureRemoveAsk } from '../../../shared/textures';
+import { applyBase, firstSaveInto, hasSkin, ORIGINAL, ORIGINAL_SKIN, removalWarning, skinLabel, skinNameRefusal, textureRoutes, type OwnerState, type SaveInto, type SkinBody, type TextureRemoveAsk } from '../../../shared/textures';
 import type { FeatureContext } from '../../core/context';
 import { make } from '../../core/dom';
 import type { Item } from '../../core/types';
@@ -85,7 +85,8 @@ export function createSkinActions({ skins, scene, events }: Pick<FeatureContext,
   const renaming = new ConfirmDialog({ id: 'skin-rename-dialog', title: 'Rename Skin', yesText: 'Rename Skin', content: [renameQuestion, nameBox, renameWhy] });
   const all = [deleting, removing, { dialog: renaming }];
 
-  // Save to Skin (17.6.2): a new skin, or an existing one picked from the owner's skins; one line per pick; the question.
+  // Save to Skin (17.6.2): a new skin or an existing one picked from the owner's skins; one line per pick; the
+  // question. The save changes no bake (R-HD-136, R-PC-56); the Original target and auto re-bake were reverted.
   const intoNew = make('input', { id: 'skin-save-new', type: 'radio', name: 'skin-save-into' });
   const intoExisting = make('input', { id: 'skin-save-existing', type: 'radio', name: 'skin-save-into' });
   const newLabel = make('span', { className: 'skin-save-next' });
@@ -193,11 +194,8 @@ export function createSkinActions({ skins, scene, events }: Pick<FeatureContext,
     return true;
   }
 
-  async function saveTo(ask: SaveAsk): Promise<string | null> {
-    const found = await skins.readOwner(ask.game, ask.dataset, ask.owner);
-    if (!found) throw new Error(`${ask.dataset} has no owner ${ask.owner} with textures`);
-    const owner: OwnerState = found;
-    const item = ask.item === null ? null : (scene.items.find((one) => one.id === ask.item) ?? null);
+  /** Fill the save dialog and wire its controls; return the picks that change the chosen target. */
+  function prepareDraft(owner: OwnerState, item: { skin: string } | null, ask: SaveAsk): () => TexturePick[] {
     const saved = owner.skins.map((skin) => skin.name);
     newLabel.textContent = `New skin: ${owner.next}`;
     existing.replaceChildren(...saved.map((name) => make('option', { value: name, textContent: name })));
@@ -208,14 +206,14 @@ export function createSkinActions({ skins, scene, events }: Pick<FeatureContext,
     intoNew.checked = first.kind === 'new';
     intoExisting.checked = first.kind === 'existing';
     if (first.kind === 'existing') existing.value = first.skin;
-    /** The picks that change the target. */
-    const real = (): TexturePick[] => ask.picks.filter((pick) => namedInto(owner, intoNow(), pick.asset) !== pick.variant);
+    /** The picks that change the target: against what the game shows while a bake stands, else the target's naming. */
+    const real = (): TexturePick[] => ask.picks.filter((pick) => applyBase(owner, intoNow(), pick.asset) !== pick.variant);
     const labelOf = (into: SaveInto): string => (into.kind === 'new' ? owner.next : skinLabel(into.skin));
     function show(): void {
       const into = intoNow();
       changes.replaceChildren(
         ...ask.picks.map((pick) => {
-          const from = namedInto(owner, into, pick.asset);
+          const from = applyBase(owner, into, pick.asset);
           const line = make('li', { className: from === pick.variant ? 'same' : 'change', textContent: `${fileOf(pick.asset)}: ${from === pick.variant ? `${from}, no change` : `${from} → ${pick.variant}`}`, title: pick.asset });
           line.dataset['asset'] = pick.asset;
           return line;
@@ -223,7 +221,7 @@ export function createSkinActions({ skins, scene, events }: Pick<FeatureContext,
       );
       question.textContent = [
         `${owner.title} (${owner.owner}) in ${ask.dataset}: ${real().length} of ${ask.picks.length} textures change in ${labelOf(into)}.`,
-        'Bakes, Original and the other skins do not change.',
+        'The save changes no bake. Bake the target skin (Bake Skin) and build to show the change in the game.',
         ...(into.kind === 'new' ? [`${owner.next} will be made from Original; the textures not picked show their original.`] : []),
         item ? `This instance will show ${labelOf(into)}.` : 'No instance changes its skin.',
       ].join(' ');
@@ -236,6 +234,15 @@ export function createSkinActions({ skins, scene, events }: Pick<FeatureContext,
       show();
     };
     show();
+    return real;
+  }
+
+  async function saveTo(ask: SaveAsk): Promise<string | null> {
+    const found = await skins.readOwner(ask.game, ask.dataset, ask.owner);
+    if (!found) throw new Error(`${ask.dataset} has no owner ${ask.owner} with textures`);
+    const owner: OwnerState = found;
+    const item = ask.item === null ? null : (scene.items.find((one) => one.id === ask.item) ?? null);
+    const real = prepareDraft(owner, item, ask);
     const answer = draft.ask();
     draft.no.focus();
     if (!(await answer)) return null;
@@ -243,7 +250,8 @@ export function createSkinActions({ skins, scene, events }: Pick<FeatureContext,
     const chosen = intoNow();
     // The pipeline names a new skin; the page takes the name it answers.
     const into = chosen.kind === 'new' ? await made(ask.game, ask.dataset, ask.owner, ORIGINAL_SKIN) : chosen.skin;
-    for (const pick of picked) await skins.change(ask.game, ask.dataset, textureRoutes.skin(ask.game, ask.dataset), { owner: ask.owner, action: 'set', name: into, asset: pick.asset, variant: pick.variant });
+    for (const pick of picked) await skins.change(ask.game, ask.dataset, textureRoutes.skin(ask.game, ask.dataset), { owner: ask.owner, action: 'set', name: into, asset: pick.asset, variant: pick.variant === ORIGINAL ? null : pick.variant });
+    // The save sets picks only; it bakes nothing (R-HD-136, R-PC-56). A bake stays a separate act.
     if (item && item.skin !== into) await skins.set(item, into);
     return into;
   }

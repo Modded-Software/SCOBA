@@ -29,6 +29,8 @@ Each rule comes from a source and drives a choice below.
 | P12 | A changed aspect ratio tells the player control is off. | Haigh-Hutchinson, *Fundamentals of Real-Time Camera Design*, GDC 2005. | Letterbox. |
 | P13 | Shots are states with a minimum length; an exception exits any state. | He, Cohen, Salesin, *The Virtual Cinematographer*, SIGGRAPH 1996. | Loop state machine; SPACE. |
 | P14 | Path coherency: no sudden change of speed inside a shot. | Christie, Olivier, Normand, *Camera Control in Computer Graphics*, CGF 27(8), 2008. | Easing; host checks. |
+| P15 | Cuts land on the music's beat grid: clip lengths are whole beats of the theme (102 bpm). | Operator 2026-11-28. | Shot lengths; the cut schedule. |
+| P16 | Cut while the camera is still moving: never on a settled frame. | Operator 2026-11-28. | Every out; the clip shows 85 % of its move. |
 
 ## 2. Geography
 
@@ -49,11 +51,13 @@ Zerg side south-west. The center X sits in the river.
 
 ## 3. Structure
 
-Eight shots, 59 s a pass. Two movements:
+Nine shots, 122 beats a pass (about 71.76 s at 102 bpm, P15). Every clip
+shows only 85 % of its camera move, so each cut lands mid-motion (P16).
+Two movements:
 
-- **Movement I, the world (S1 to S3, 34 s).** Long takes. Awe, then calm.
+- **Movement I, the world (S1 to S3, 57 beats).** Long takes. Awe, then calm.
   Affinity: slow moves, one direction, deep then flat space.
-- **Movement II, the threat (S4 to S8, 25 s).** Short takes, getting
+- **Movement II, the threat (S4 to S9, 65 beats).** Short takes, getting
   shorter. Dread, menace, shock. Contrast: static against moving, low
   against high, still subject against a swelling world.
 
@@ -67,8 +71,8 @@ intensity
       |   ___               .-'               |
   low |__/   \_____________/                  |__ (loop) S1
       +-----------------------------------------> time
-        S1    S2      S3   S4 S5 S6  S7 S8
-        12s   12s     10s  6  4  6   3  6
+        S1    S2      S3   S4 S5 S6  S7 S8 S9
+        20    20      17   10 7  10  12 12 14  (beats)
 ```
 
 Space alternates on purpose: S1 deep, S2 deep, S3 flat, S4 deep, S5
@@ -81,7 +85,7 @@ flat-ish (long lens), S6 deep, S7 deep and distorted, S8 deep to flat.
 Black. The Zerus theme starts. Fade in over 4 s into S1. First pass
 only.
 
-### S1: THE PRIDE (12 s, awe)
+### S1: THE PRIDE (20 beats, 11.76 s, awe)
 
 **Picture.** Water fills the frame. The lens sits a hand above the
 surface, 14 cells downstream of the battlecruiser, looking up-river to the
@@ -102,7 +106,7 @@ widen that keeps the ship growing as the camera backs off.
 
 **Out.** Hard cut on the widest frame.
 
-### S2: THE LINE (12 s, tension under calm)
+### S2: THE LINE (20 beats, 11.76 s, tension under calm)
 
 **Picture.** Low, chest height, across the center X. The two creep
 groups fight in the shallows. The camera tracks sideways along the line
@@ -124,7 +128,7 @@ shot (P14).
 
 **Out.** Hard cut. Depth of field off in the same loop.
 
-### S3: THE MAP (10 s, calm)
+### S3: THE MAP (17 beats, 10 s, calm)
 
 **Picture.** Straight down from high above the center X. A long lens
 flattens the river, the lanes and the jungle into a map. The frame turns
@@ -140,7 +144,7 @@ last calm before Movement II. Its flat space is the contrast for S4.
 
 **Out.** Hard cut from the highest, flattest frame to the lowest.
 
-### S4: THE BRAMBLES (6 s, dread)
+### S4: THE BRAMBLES (10 beats, 5.88 s, dread)
 
 **Picture.** Inside a bramble on the east side of the Terran base,
 camera a step above the ground. Thorns frame the picture on all sides.
@@ -158,7 +162,7 @@ motion (P3).
 
 **Out.** Hard cut on axis to S5. Same yaw, closer: a cut-in.
 
-### S5: THE SHACKLED (4 s, menace)
+### S5: THE SHACKLED (7 beats, 4.12 s, menace)
 
 **Picture.** The Hybrid, closer, on the same axis as S4. The camera
 creeps in. The chains strain.
@@ -173,7 +177,7 @@ Distance 18 to 12. Lens 48 to 44.
 
 **Out.** Hard cut across the map.
 
-### S6: THE HIVE (6 s, menace)
+### S6: THE HIVE (10 beats, 5.88 s, menace)
 
 **Picture.** The Overmind in the south-west corner, from the north-east, a
 little above. The camera arcs around it, slow and even.
@@ -189,7 +193,7 @@ Lens 55. Yaw 205 to 245: a 40° arc.
 
 **Out.** Hard cut.
 
-### S7: THE WORM (3 s, shock)
+### S7: THE WORM (12 beats, 7.06 s, shock)
 
 **Picture.** Too close. The Greater Nydus Worm towers over a wide,
 distorting lens. The camera tilts up its body. The frame has no centre to
@@ -198,7 +202,8 @@ rest on.
 **Camera.** Target the worm. Height 6 to 12 above its ground. Yaw 225.
 Pitch -20 to -35. Distance 9. Lens 80.
 
-**Easing.** Fast in, slow out.
+**Easing.** Slow in, slow out (operator 2026-11-28: was fast in, slow
+out, which had nearly stopped at the cut; P16).
 
 **Function.** Inflection: magnifies the threat. The one cut that breaks
 the eye-trace and the scale of the shot before it (P2). Emotion wins over
@@ -206,7 +211,28 @@ eye-trace (Murch).
 
 **Out.** Hard cut.
 
-### S8: THE DECIMATOR (6 s, unease, the spike)
+### S8: THE JUNGLE (12 beats, 7.06 s, unease)
+
+**Picture.** Inside the Terran jungle on the Right (region 13), at
+walking height. The camera roams north along a path past the Predator
+pair on its east, looking along the way. Trunks and leaves slide past
+on both sides (operator 2026-11-29: back to the Right jungle, start 2
+cells north; was the Left one on 2026-11-28). Tall grass clusters fill
+the bare expansion areas of both jungles, kept 3 off this camera path
+(R-INTRO-25, SPEC-INTRO 3.13).
+
+**Camera.** Target moves (120.0, 152.0) to (120.0, 169.5), 2 above the
+ground under it. Yaw 90. Pitch 12. Distance 6. Lens 60.
+
+**Easing.** Linear: a constant-speed roam (P14). The cut lands at 85 %
+of the move, still walking (P16).
+
+**Function.** Orientation: the Terran half's jungle. Pacing: maintains
+before the spike.
+
+**Out.** Hard cut across the map to the Decimator.
+
+### S9: THE DECIMATOR (14 beats, 8.24 s, unease, the spike)
 
 **Picture.** The PsiDecimator in the north-east corner, against the rim
 of the jungle and the sky. It holds its size. The world behind it swells
@@ -227,9 +253,13 @@ to the water.
 
 ## 5. Prompt
 
-"Press SPACE to deploy", in the bottom letterbox bar, centred, white. It
-fades between full and 45 % over 1.6 s and back. It shows from the first
-loop frame to the SPACE press.
+"Press SPACE to deploy", in the bottom letterbox bar, centred, white,
+drawn on top of the bar (prompt priority 600, bars 550; R-INTRO-24,
+operator 2026-11-29). It fades between full and 45 % over 1.6 s and
+back. It shows from the first loop frame to the SPACE press; the
+"Deploying in n..." countdown uses the same label. The bars are the
+16:8 letterbox (REQ-CINEMATIC R-CINE-5), for the entire intro and every
+drop (R-INTRO-23, operator 2026-11-28).
 
 ## 6. Deploy
 
@@ -240,13 +270,16 @@ loop frame to the SPACE press.
    12 in 0.3 s, fast in, hard stop. The only crash zoom in the intro (P9).
 3. **The ride.** Hard cut to the hero pod, already dropping, as the hero
    drop does it: pod height 40, camera locked to the pod, arm 20.
-4. **Touchdown.** Impact, quake, the pod opens. The letterbox slides away
-   over 0.5 s. The UI comes back. Tosh stands at the pod. Control is the
-   player's. The theme fades out; no music from here on.
+4. **Touchdown.** Impact, quake, a heavy ground impact sound for the
+   seat (R-DROP-15, operator 2026-11-28: the model's own impact is too
+   quiet), the pod opens. The letterbox slides away over 0.5 s. The UI
+   comes back. Tosh stands at the pod. Control is the player's. The
+   theme fades out; no music from here on.
 
 ## 7. Not in this script
 
-- Sound design beyond the theme: none.
+- Sound design beyond the theme, the pod fall (R-DROP-12), the S4/S9
+  scene sounds and the touchdown impact (R-DROP-15): none.
 - Music after touchdown: none (operator, 2026-11-17; moved from deploy to
   touchdown 2026-11-18).
 - Text other than the prompt: none.

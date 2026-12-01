@@ -35,7 +35,7 @@ const COLOUR = {
   requests: {},
   bake: null,
   bakeProblem: '',
-  packaged: null,
+  terrainPackage: null,
 };
 /** A data texture (no colour plane): only fast is offered. */
 const DATA = { ...COLOUR, asset: 'n.dds', colour: false, variants: [], asks: [{ input: 'original', models: { fast: { reason: '', factors: { 2: at(1024), 4: at(1024, ADDS_NOTHING) } }, pbrify: { reason: 'no colour plane', factors: {} }, seedvr2: { reason: 'no colour plane', factors: {} } } }] };
@@ -76,7 +76,7 @@ test('the factors are the dataset\'s, each with the side it gives and the pipeli
 
 test('an owner upscale asks for each texture that can have the factor, with its side; a data texture gets fast; the rest keep what the skin shows, with why', async () => {
   const { ownerPlan } = await choices();
-  const owner = { owner: 'unit:X', title: 'X', layer: 'unit', textures: ['a.dds', 'n.dds', 'u.dds', 'gone.dds'], below: [], skins: [{ name: 'hd', textures: { 'a.dds': 'fast@2048' } }], shows: {}, bake: null, held: false };
+  const owner = { owner: 'unit:X', title: 'X', layer: 'unit', textures: ['a.dds', 'n.dds', 'u.dds', 'gone.dds'], below: [], skins: [{ name: 'hd', textures: { 'a.dds': 'fast@2048' } }], shows: {}, bake: null, held: false, packaged: false };
   const states = new Map([['a.dds', COLOUR], ['n.dds', DATA], ['u.dds', { ...COLOUR, asset: 'u.dds', judged: false }]]);
   const unread = [{ asset: 'u.dds', reason: 'not read yet' }, { asset: 'gone.dds', reason: 'no state' }];
   expect(ownerPlan(owner, 'original', states, 'pbrify', 2)).toEqual({ data: 1, kept: unread, asked: [{ asset: 'a.dds', size: 2048 }, { asset: 'n.dds', size: 1024 }] });
@@ -173,10 +173,12 @@ test('the Delete Variant dialog lists the other owners that name the variant, th
 });
 
 test('the skin name rule agrees with the pipeline on every row of hdtex.core skin_names.json', async () => {
-  const { skinNameRefusal } = await source('src/shared/textures.ts');
+  const { skinNameRefusal, SKIN_NAME } = await source('src/shared/textures.ts');
   const root = process.env['REPO_ROOT'];
   expect(root, 'REPO_ROOT, exported by webviewer/scripts/paths.sh').toBeTruthy();
-  const { names } = JSON.parse(readFileSync(join(root, 'scripts', 'hdtex', 'core', 'skin_names.json'), 'utf8'));
+  const { names, pattern } = JSON.parse(readFileSync(join(root, 'scripts', 'hdtex', 'core', 'skin_names.json'), 'utf8'));
+  // D43: one canonical pattern; the viewer's regex is it anchored (Python uses fullmatch).
+  expect(SKIN_NAME.source).toBe(`^${pattern}$`);
   expect(names.some((row) => row.ok) && names.some((row) => !row.ok)).toBe(true);
   for (const row of names) expect(skinNameRefusal(row.name) === '', JSON.stringify(row.name)).toBe(row.ok);
 });

@@ -20,13 +20,17 @@ from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
 SLOW_CORE = ROOT / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "core" / "slow_walk.galaxy"
-GROUPS = ("walk", "mode", "hero", "jump")
+GROUPS = ("walk", "mode", "hero", "stat", "jump")
 SECTIONS = {
     "walk": ("slow_free", "slow_pnc"),
     "mode": ("slow_strafe", "slow_back", "slow_aim"),
     "hero": ("slow_kerrigan", "slow_kerrigan_aim", "slow_switch", "slow_intro"),
+    "stat": ("slow_stat",),
     "jump": ("slow_jump_aim", "slow_jump_pnc"),
 }
+# R-SLOW-23, R-PROG-17: c_SW_STAT_POINTS movement speed points, +1 % each.
+STAT_POINTS = 20
+STAT_RATIO = (1.14, 1.26)
 # R-SLOW-2, 3, 5: travel ratios against the normal walk window.
 SLOW_RATIO = (0.25, 0.35)  # operator 2026-11-22: 30 % (was 40 %)
 SAME_RATIO = (0.95, 1.05)
@@ -295,6 +299,45 @@ def check_kerrigan_aim(checks) -> None:
     _report(checks, f"{s} engine walk is slowed", ok, f"slow={rate} normal={normal} want < {KERRIGAN_ENGINE_SLOW_MAX} x")
 
 
+def _travel_ratio(checks, section: str, tag: str, base: str, window: tuple[float, float], label: str) -> None:
+    """Engine travel of one window over another's."""
+    den, num = checks.value(section, base, "Speed1000"), checks.value(section, tag, "Speed1000")
+    ratio = None if not den or num is None else num / den
+    ok = ratio is not None and window[0] <= ratio <= window[1]
+    _report(checks, f"{section} {label}", ok, f"{base}={den} {tag}={num} ratio={ratio} want={window}")
+
+
+def check_stat(checks) -> None:
+    """R-SLOW-23, R-PROG-17: movement speed points join the slow walk.
+    Travel is the proof; the speed property, the data value and the stacks
+    are raw (the engine facts are not confirmed, O-PROG-27)."""
+    s = "slow_stat"
+    tags = ("base", "ref", "slow", "after", "none")
+    for tag in tags:
+        raw = {key: checks.value(s, tag, key) for key in ("Speed1000", "SpeedProp1000", "Data1000", "Want1000", "Stacks", "Points", "Buff", "Level", "Steps")}
+        print(f"{s} {tag} raw: {raw}")
+    checks.eq(s, "", "resetBuff", 0)
+    for tag, points in zip(tags, (0, STAT_POINTS, STAT_POINTS, STAT_POINTS, 0)):
+        checks.eq(s, tag, "Points", points)
+        checks.eq(s, tag, "Stacks", points)
+    # The points speed the walk up: +1 % each.
+    _travel_ratio(checks, s, "ref", "base", STAT_RATIO, f"{STAT_POINTS} points walk {STAT_POINTS} % faster")
+    # The slow walk slows the speed with the points: the regression was a
+    # slow walk at full speed.
+    checks.eq(s, "slow", "Buff", 1)
+    checks.true(s, "slow", "SlowOn")
+    checks.eq(s, "slow", "FullState", LOWER_SLOW)
+    _ratio(checks, s, "slow", SLOW_RATIO, "slow walk with points is 30 % of the walk with points")
+    _ramp(checks, s)
+    # Released: the walk with points again.
+    checks.eq(s, "after", "Buff", 0)
+    _ratio(checks, s, "after", SAME_RATIO, "walk with points after the release")
+    # Negative: the points taken back, the data speed again; no stack left.
+    _travel_ratio(checks, s, "none", "base", SAME_RATIO, "no points, the first speed again")
+    checks.eq(s, "", "presses", 1)
+    checks.eq(s, "", "starts", 1)
+
+
 def check_switch(checks) -> None:
     s = "slow_switch"
     checks.eq(s, "", "toshBuffBefore", 1)
@@ -358,6 +401,7 @@ CHECKS = {
     "slow_kerrigan_aim": check_kerrigan_aim,
     "slow_switch": check_switch,
     "slow_intro": check_intro,
+    "slow_stat": check_stat,
     "slow_jump_aim": check_jump_aim,
     "slow_jump_pnc": check_jump_pnc,
 }

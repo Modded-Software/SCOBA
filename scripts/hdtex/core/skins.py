@@ -25,8 +25,10 @@ FOLDER = "skins"
 ORIGINAL_SKIN = "original"
 NEW_PREFIX = "New Skin"
 NUMBERED = re.compile(r"new skin ([0-9]+)")
-# Words of letters, digits, '-' or '_', one space between them; 1 to 40 characters.
-NAME = re.compile(r"(?=.{1,40}$)[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*")
+# The name rule lives once, in skin_names.json (D43): words of letters, digits,
+# '-' or '_', one space between them, 1 to 40 characters. The viewer uses the
+# same pattern, proven equal by its unit test.
+NAME = re.compile(read_json(Path(__file__).parent / "skin_names.json")["pattern"])
 OWNER = re.compile(r"(unit|actor|model):(.+)")
 
 

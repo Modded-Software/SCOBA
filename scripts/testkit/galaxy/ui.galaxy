@@ -157,6 +157,39 @@ void gf_UiKill () {
     gf_DbgClearEnemies();
 }
 
+// The hover text of every skill (R-UI-6): what the panel read from the
+// game data when it was made. Raw: the ability class. The button is checked
+// against the engine catalog again here. Negative: an ability that is not
+// in the data has no button; a cost of 0 gives no cost line.
+void gf_UiTips () {
+    string lv_s = "tips";
+    string lv_k;
+    int lv_i;
+
+    BankValueSetFromInt(gv_dbgBank, lv_s, "count", gv_nAbilitiesButtons);
+    for (lv_i = 0; lv_i < gv_nAbilitiesButtons; lv_i += 1) {
+        lv_k = "a" + IntToString(lv_i);
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_k + "Abil", gv_abilitiesButtons[lv_i].lv_ability);
+        BankValueSetFromFlag(gv_dbgBank, lv_s, lv_k + "AbilValid", CatalogEntryIsValid(c_gameCatalogAbil, gv_abilitiesButtons[lv_i].lv_ability));
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_k + "Scope", gv_abilityTipScope[lv_i]);
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_k + "Face", gv_abilityTipFace[lv_i]);
+        BankValueSetFromFlag(gv_dbgBank, lv_s, lv_k + "FaceValid", CatalogEntryIsValid(c_gameCatalogButton, gv_abilityTipFace[lv_i]));
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_k + "Link", gv_abilityTipLink[lv_i]);
+        BankValueSetFromFlag(gv_dbgBank, lv_s, lv_k + "HasCost", gv_abilityTipHasCost[lv_i]);
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_k + "Cost", gv_abilityTipCost[lv_i]);
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Energy", gv_abilityTipEnergy[lv_i]);
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Cooldown10", gv_abilityTipCooldown10[lv_i]);
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "noneFace", gf_AbilityButtonFace("SCOBANoSuchAbility"));
+    BankValueSetFromString(gv_dbgBank, lv_s, "emptyFace", gf_AbilityButtonFace(""));
+    BankValueSetFromString(gv_dbgBank, lv_s, "costNone", gf_AbilityCostLine(0, 0));
+    BankValueSetFromString(gv_dbgBank, lv_s, "costEnergy", gf_AbilityCostLine(50, 0));
+    BankValueSetFromString(gv_dbgBank, lv_s, "costCooldown", gf_AbilityCostLine(0, 105));
+    BankValueSetFromString(gv_dbgBank, lv_s, "costBoth", gf_AbilityCostLine(75, 100));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroEnergyMax", FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[1], c_unitPropEnergyMax, c_unitPropCurrent)));
+    BankSave(gv_dbgBank);
+}
+
 bool gt_UiTest_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
@@ -178,6 +211,7 @@ bool gt_UiTest_Func (bool testConds, bool runActions) {
     gf_UiSpend();
     gf_UiToggle();
     gf_UiKill();
+    gf_UiTips();
     gf_UiReset();
     BankValueSetFromInt(gv_dbgBank, "ui_end", "RealClicks", gv_dbgRealClicks);
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);

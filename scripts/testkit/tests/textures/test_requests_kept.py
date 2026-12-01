@@ -215,9 +215,9 @@ class ChainTest(KeptCase):
     def test_a_first_step_without_planes_and_without_the_file_of_its_size_refuses_the_chain(self) -> None:
         self.add(size=16)
         self.make(variant=self.FIRST)
-        self.make(variant="pbrify@32")  # its half, asked for: the only file the entry is left with
         entry = self.entry(self.FIRST)
-        self.rewrite(self.FIRST, planes={}, files={"32": entry["files"]["32"]})
+        # Kept without planes and without the file of its size (64): only a 32 is named.
+        self.rewrite(self.FIRST, planes={}, files={"32": entry["files"]["64"]})
         asked = len(self.runner.asked)
         with self.assertRaisesRegex(RequestError, "pbrify@64 is not kept"):
             self.make(variant=TWO)
@@ -278,25 +278,26 @@ class OneSizeTest(KeptCase):
         self.assertEqual(self.files(), ["256.dds"])
         self.assertEqual(self.listed(), [UP])
 
-    def test_a_larger_size_asked_for_later_is_added_with_no_job_and_changes_no_kept_file(self) -> None:
+    def test_a_larger_size_asked_for_later_is_a_variant_beside_with_no_job(self) -> None:
+        # R-HD-86: the new size is its own variant beside; the kept entry is not touched.
         self.add()
-        self.make(variant=HALF)
-        kept = self.rewrite(accepted=self.MARK)
+        self.make(variant=HALF)  # pbrify@128
+        self.rewrite(accepted=self.MARK)
         before = self.held()
         asked = len(self.runner.asked)
-        made = self.make()
-        self.assertEqual(sorted(made["files"]), ["128", "256"])
-        self.assertEqual(self.listed(), [HALF, UP])
+        made = self.make()  # pbrify@256 -> pbrify~2@256 beside
+        self.assertEqual((made["recipe"], sorted(made["files"])), ("pbrify~2", ["256"]))
+        self.assertEqual(self.listed(), [HALF, "pbrify~2@256"])
         # The two files are one mip chain: the half is the own size without its largest level.
-        self.assertEqual(self.level(UP, 1), self.level(HALF))
-        # Negative: no job, no revision, no request left; the kept file, its hash, the mark and every other key as they were.
+        self.assertEqual(self.level("pbrify~2@256", 1), self.level(HALF))
+        # Negative: no job, no request left; the kept entry byte for byte, mark and all.
         self.assertEqual(len(self.runner.asked), asked)
-        self.assertEqual(self.game().recipes(ORIGIN), ["pbrify"])
+        self.assertEqual(self.game().recipes(ORIGIN), ["pbrify", "pbrify~2"])
         self.assertIsNone(self.read())
         self.assertFalse(self.note().exists())
-        self.assertEqual(self.held()["128.dds"], before["128.dds"])
-        self.assertEqual({**made, "files": kept["files"]}, kept)
-        self.assertEqual(made["files"]["128"], kept["files"]["128"])
+        self.assertEqual(self.held(), before)
+        self.assertEqual(self.entry()[results.ACCEPTED], self.MARK)
+        self.assertNotIn(results.ACCEPTED, made)
         # Asked for again, either size: nothing is written.
         now = self.held()
         self.make()
@@ -304,43 +305,44 @@ class OneSizeTest(KeptCase):
         self.assertEqual(self.held(), now)
         self.assertEqual(len(self.runner.asked), asked)
 
-    def test_a_smaller_size_asked_for_later_is_added_with_no_job(self) -> None:
+    def test_a_smaller_size_asked_for_later_is_a_variant_beside_with_no_job(self) -> None:
         self.add()
-        self.make()
+        self.make()  # pbrify@256
         before = self.held()
         asked = len(self.runner.asked)
-        made = self.make(variant=HALF)
-        self.assertEqual(sorted(made["files"]), ["128", "256"])
-        self.assertEqual(self.level(HALF), self.level(UP, 1))
+        made = self.make(variant=HALF)  # pbrify~2@128 beside
+        self.assertEqual((made["recipe"], sorted(made["files"])), ("pbrify~2", ["128"]))
+        self.assertEqual(self.level("pbrify~2@128"), self.level(UP, 1))
         # Negative: no job, and the own size is the same byte for byte.
         self.assertEqual(len(self.runner.asked), asked)
-        self.assertEqual(self.held()["256.dds"], before["256.dds"])
+        self.assertEqual(self.held(), before)
 
-    def test_a_recipe_kept_without_planes_gives_a_smaller_size_from_its_larger_file(self) -> None:
+    def test_a_recipe_kept_without_planes_gives_a_smaller_size_beside_from_its_larger_file(self) -> None:
         self.add()
-        self.make()
+        self.make()  # pbrify@256
         self.rewrite(planes={}, accepted=self.MARK)
         before = self.held()
         asked = len(self.runner.asked)
-        made = self.make(variant=HALF)
-        self.assertEqual(sorted(made["files"]), ["128", "256"])
-        self.assertEqual(self.level(HALF), self.level(UP, 1))
-        small = dds.parse(self.game().variant_file(ORIGIN, "pbrify", 128).read_bytes())
+        made = self.make(variant=HALF)  # pbrify~2@128, cut from the kept 256
+        self.assertEqual((made["recipe"], sorted(made["files"])), ("pbrify~2", ["128"]))
+        self.assertEqual(self.level("pbrify~2@128"), self.level(UP, 1))
+        small = dds.parse(self.game().variant_file(ORIGIN, "pbrify~2", 128).read_bytes())
         large = dds.parse(before["256.dds"])
         self.assertEqual((small.width, len(small.levels), small.trailer), (128, len(large.levels) - 1, large.trailer))
-        # Negative: no job; the larger file and the mark as they were.
+        # Negative: no job; the larger file and the mark as they were; the new variant carries no mark.
         self.assertEqual(len(self.runner.asked), asked)
         self.assertEqual(self.held()["256.dds"], before["256.dds"])
-        self.assertEqual(made[results.ACCEPTED], self.MARK)
+        self.assertEqual(self.entry()[results.ACCEPTED], self.MARK)
+        self.assertNotIn(results.ACCEPTED, made)
 
     def test_a_recipe_kept_without_planes_cannot_give_a_larger_size_and_is_refused(self) -> None:
         self.add()
-        self.make(variant=HALF)
+        self.make(variant=HALF)  # pbrify@128
         self.rewrite(planes={})
         before = self.held()
         asked = len(self.runner.asked)
-        with self.assertRaisesRegex(RequestError, "pbrify@256.*holds no planes"):
-            self.make()
+        with self.assertRaisesRegex(RequestError, "pbrify~2@256.*holds no planes"):
+            self.make()  # pbrify@256 -> pbrify~2, refused
         # Negative: a refusal leaves nothing: no job, no request, no file, no revision.
         self.assertEqual(len(self.runner.asked), asked)
         self.assertEqual(self.held(), before)

@@ -40,8 +40,8 @@ PHASE_MS = 10000
 # First (Zerg) slot: 1 s into the first S7 of the intro, the shot that
 # looks up at the Overmind (50..57 s; operator 2026-11-20: the Mutalisks
 # are born in that shot).
-S7_START_MS = 50000
-S7_END_MS = 57000
+S7_START_MS = 49412  # 84 beats of the 102 bpm theme (data/intro_shots)
+S7_END_MS = 56471    # 96 beats
 START_MS = 51000
 EARLY_MS = 5000  # c_AIR_CREEP_EARLY: Mutalisks; Wraiths at twice this
 EARLY_TOL_MS = 1500  # under half the stagger: 5 s and 10 s must differ
@@ -121,7 +121,8 @@ def check_timer(checks) -> None:
     z0, t0 = checks.value(s, "", "start5Zerg") or 0, checks.value(s, "", "start5Terran") or 0
     # Waves at START (Zerg), START + 10 (Terran), START + 20 (Zerg),
     # START + 30 (Terran) s.
-    checks.eq(s, "", "shiftMs", START_MS - 10000)
+    # The galaxy truncates the fixed shift to whole ms: allow the last ms.
+    checks.between(s, "", "shiftMs", S7_START_MS + 1000 - 10000 - 1, S7_START_MS + 1000 - 10000)
     checks.between(s, "", "zerg2Ms", START_MS - WAVE_TOL_MS, START_MS + WAVE_TOL_MS)
     # Inside the first S7, with room for the 1.4 s Birth clip.
     checks.between(s, "", "zerg2Ms", S7_START_MS, S7_END_MS - 2000)
@@ -314,7 +315,9 @@ def check_route(checks) -> None:
     checks.eq(s, "p6", "Orders", 1)
     d2 = _num(checks, s, "p2First100")
     d6 = _num(checks, s, "p6First100")
-    _report(checks, f"{s} patrol turns back to X Top", d2 is not None and d6 is not None and d6 < d2 - 5.0, f"d2={d2} d6={d6}")
+    # Net progress toward the first X: the engine patrols slowly near the
+    # turn (2.5 in 8 s, 20261129-231x); a unit still outbound grows d.
+    _report(checks, f"{s} patrol turns back to X Top", d2 is not None and d6 is not None and d6 < d2 - 1.0, f"d2={d2} d6={d6}")
 
 
 # --- fight ------------------------------------------------------------------

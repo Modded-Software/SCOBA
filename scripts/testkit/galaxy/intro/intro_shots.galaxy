@@ -1,0 +1,106 @@
+// Intro harness, the camera table: each shot sampled against its row
+// (shots), and the camera still moving at a cut (motion).
+
+// The written camera's distance to the row's final state: yaw, pitch, arm,
+// FOV and target. FOV and target have no engine getter (F5, F13).
+fixed gf_ItEndGap (int lp_row) {
+    // The dolly zoom's arm comes from the FOV, not the rounded table dist1.
+    fixed lv_d1 = gv_introRow_dist1[lp_row];
+    fixed lv_gap;
+
+    if (gv_introRow_ease[lp_row] == c_INTRO_EASE_Z) {
+        lv_d1 = c_INTRO_DOLLY_K / Tan(gv_introRow_fov1[lp_row] / 2.0);
+    }
+    lv_gap = MaxF(AbsF(gv_introYaw[1] - gv_introRow_yaw1[lp_row]), MaxF(AbsF(gv_introPitch[1] - gv_introRow_pitch1[lp_row]), AbsF(gv_introDist[1] - lv_d1)));
+    lv_gap = MaxF(lv_gap, AbsF(gv_introFov[1] - gv_introRow_fov1[lp_row]));
+    return MaxF(lv_gap, DistanceBetweenPoints(gv_introTarget[1], Point(gv_introRow_x1[lp_row], gv_introRow_y1[lp_row])));
+}
+
+// R-INTRO-21: at the last loops before a cut the camera is still moving and
+// has not reached the row's end; the full move's end does settle (negative).
+void gf_ItMotion () {
+    string lv_s = "motion";
+    string lv_k;
+    int lv_row;
+    fixed lv_y0;
+    fixed lv_p0;
+    fixed lv_d0;
+    fixed lv_gap;
+
+    for (lv_row = 0; lv_row < c_INTRO_SHOTS; lv_row += 1) {
+        lv_k = "m" + IntToString(lv_row);
+        gf_IntroGoto(1, lv_row, gv_introRow_length[lv_row] - 4.0 * c_INTRO_TICK, 0);
+        Wait(2.0 * c_INTRO_TICK, c_timeGame);
+        lv_y0 = CameraGetYaw(1);
+        lv_p0 = CameraGetPitch(1);
+        lv_d0 = CameraGetDistance(1);
+        Wait(c_INTRO_TICK, c_timeGame);
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "EngMove100", gf_It100(MaxF(AbsF(CameraGetYaw(1) - lv_y0), MaxF(AbsF(CameraGetPitch(1) - lv_p0), AbsF(CameraGetDistance(1) - lv_d0)))));
+        lv_gap = gf_ItEndGap(lv_row);
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "CutGap100", gf_It100(lv_gap));
+        gf_IntroApply(1, lv_row, 1.0, 0.0);
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "EndGap100", gf_It100(gf_ItEndGap(lv_row)));
+    }
+    // R-INTRO-23 negative: the cine keys do nothing inside the scene.
+    gf_CineKeyPress(1, true);
+    gf_CineKeyPress(1, false);
+    gf_ItSnap(lv_s, "tbox");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "done", 1);
+    BankSave(gv_dbgBank);
+}
+
+// One shot sample: goto, two loops, read (R-INTRO-3, 4, 6, 7).
+void gf_ItShotSample (int lp_row, int lp_pass, int lp_u10) {
+    string lv_k = "s" + IntToString(lp_row) + "p" + IntToString(lp_pass) + "u" + IntToString(lp_u10);
+
+    gf_IntroGoto(1, lp_row, gv_introRow_length[lp_row] * IntToFixed(lp_u10) / 10.0, lp_pass);
+    Wait(2.0 * c_INTRO_TICK, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, "shots", lv_k + "Quiet", gv_introQuiet[1]);
+    BankValueSetFromFlag(gv_dbgBank, "shots", lv_k + "Hum", gv_introHumOn[1]);
+    BankValueSetFromString(gv_dbgBank, "shots", lv_k,
+        IntToString(gv_introShot[1]) + "/" + IntToString(gv_introPass[1])
+        + "/" + IntToString(gf_It100(CameraGetYaw(1))) + "/" + IntToString(gf_It100(CameraGetPitch(1))) + "/" + IntToString(gf_It100(CameraGetDistance(1)))
+        + "/" + IntToString(gf_It100(gv_introYaw[1])) + "/" + IntToString(gf_It100(gv_introPitch[1])) + "/" + IntToString(gf_It100(gv_introDist[1]))
+        + "/" + IntToString(gf_It100(gv_introFov[1])) + "/" + IntToString(gf_It100(gv_introHeight[1])) + "/" + IntToString(gf_It100(gv_introGround[1]))
+        + "/" + IntToString(BoolToInt(gv_introDof[1])) + "/" + IntToString(gf_ItDist100(CameraGetTarget(1), gv_introTarget[1]))
+        + "/" + IntToString(FixedToInt(PointGetX(gv_introTarget[1]) * 100.0)) + "/" + IntToString(FixedToInt(PointGetY(gv_introTarget[1]) * 100.0))
+        + "/" + IntToString(FixedToInt(PointGetX(CameraGetTarget(1)) * 100.0)) + "/" + IntToString(FixedToInt(PointGetY(CameraGetTarget(1)) * 100.0))
+        + "/" + IntToString(gf_It100(gv_introCamGap[1])) + "/" + IntToString(BoolToInt(gv_introFarDof[1])));
+}
+
+void gf_ItShots () {
+    int lv_row;
+    int lv_pass;
+    int lv_passes;
+    point lv_hero = UnitGetPosition(gv_heroActive);
+
+    // Raw ground probes (U3): the hero cell, the X, the Hybrid.
+    BankValueSetFromInt(gv_dbgBank, "shots", "groundHero100", gf_It100(WorldHeight(c_heightMapGround, lv_hero)));
+    BankValueSetFromInt(gv_dbgBank, "shots", "groundX100", gf_It100(WorldHeight(c_heightMapGround, RegionGetCenter(gv_xLOCATIONS[1]))));
+    BankValueSetFromInt(gv_dbgBank, "shots", "groundHybrid100", gf_It100(WorldHeight(c_heightMapGround, Point(194.4, 193.1))));
+    BankValueSetFromInt(gv_dbgBank, "shots", "heroZ100", gf_It100(UnitGetHeight(gv_heroActive)));
+    BankValueSetFromInt(gv_dbgBank, "shots", "heightMapGround", c_heightMapGround);
+    BankValueSetFromInt(gv_dbgBank, "shots", "xAir100", gf_It100(WorldHeight(c_heightMapAir, RegionGetCenter(gv_xLOCATIONS[1]))));
+    BankValueSetFromInt(gv_dbgBank, "shots", "xGlide100", gf_It100(WorldHeight(c_heightMapGlide, RegionGetCenter(gv_xLOCATIONS[1]))));
+    BankValueSetFromInt(gv_dbgBank, "shots", "xGroundFlat100", gf_It100(WorldHeight(c_heightMapGround, Point(125.0, 119.0))));
+    BankValueSetFromInt(gv_dbgBank, "shots", "marineZ100", gf_It100(UnitGetHeight(UnitGroupUnit(gv_introSeedTerran, 1))));
+    // S4/S5 idle poses (operator 2026-11-30): count only this section's cuts.
+    gv_introUltraStand02 = 0;
+    gv_introUltraStand03 = 0;
+    for (lv_row = 0; lv_row < c_INTRO_SHOTS; lv_row += 1) {
+        lv_passes = 1;
+        if (gv_introRow_variant[lv_row] != c_INTRO_VAR_NONE) {
+            lv_passes = 2;
+        }
+        for (lv_pass = 0; lv_pass < lv_passes; lv_pass += 1) {
+            gf_ItShotSample(lv_row, lv_pass, 1);
+            gf_ItShotSample(lv_row, lv_pass, 5);
+            gf_ItShotSample(lv_row, lv_pass, 9);
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, "shots", "ultraStand02", gv_introUltraStand02);
+    BankValueSetFromInt(gv_dbgBank, "shots", "ultraStand03", gv_introUltraStand03);
+    BankValueSetFromFlag(gv_dbgBank, "shots", "ultraFound", gv_introUltraUnit != null);
+    BankValueSetFromInt(gv_dbgBank, "shots", "done", 1);
+    BankSave(gv_dbgBank);
+}

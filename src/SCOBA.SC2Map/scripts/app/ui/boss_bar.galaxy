@@ -31,12 +31,31 @@ void gf_BossBarEnsure () {
     gv_sCOBABB_Border = DialogControlLastCreated();
     DialogControlSetPosition(gv_sCOBABB_Panel, PlayerGroupAll(), c_anchorTop, 0, 50);
     if (gv_sCOBAOrderDialog != c_invalidDialogId && gv_sCOBABB_Panel != c_invalidDialogControlId) {
-DialogControlSetPosition(gv_sCOBAOrderDialog, PlayerGroupAll(), c_anchorTop, -157, 50 + DialogControlGetHeight(gv_sCOBABB_Panel, 1) + 8);
+DialogControlSetPosition(gv_sCOBAOrderDialog, PlayerGroupAll(), c_anchorTop, gf_OrderDialogX(-157), 50 + DialogControlGetHeight(gv_sCOBABB_Panel, 1) + 8);
     }
     gv_sCOBABB_HpMaxWidth = DialogControlGetWidth(gv_sCOBABB_HpImage, 1);
     if (gv_sCOBABB_HpMaxWidth < 10) {
         gv_sCOBABB_HpMaxWidth = 200;
     }
+}
+
+// The target bar of a seat: at its place, shown while a target is held.
+// Cinematic mode keeps it off; the target stays (R-CINE-11). The one
+// writer of its visibility: gf_UnitTargetSet and gf_CineSet call it.
+void gf_TargetBarApply (int lp_player) {
+    int lv_bar = gf_BossBarId(lp_player, 4);
+    bool lv_target;
+
+    if (lv_bar == 0) {
+        return;
+    }
+    lv_target = UnitIsValid(gv_unitTarget[lp_player]);
+    if (lv_target && gf_CineOn(lp_player)) {
+        gv_targetBarHides[lp_player] += 1;
+    }
+    gv_targetBarShown[lp_player] = lv_target && !gf_CineOn(lp_player);
+    libNtve_gf_MoveBossBar(lv_bar, c_anchorTop, 0, 50);
+    libNtve_gf_ShowHideBossBar(gv_targetBarShown[lp_player], lv_bar);
 }
 
 void gf_BossBarUpdate (int lp_player) {
@@ -45,15 +64,14 @@ void gf_BossBarUpdate (int lp_player) {
     int lv_max;
     int lv_width;
 
-    if (gv_sCOBABB_Panel == c_invalidDialogControlId) {
-        return;
-    }
     lv_unit = gv_unitTarget[lp_player];
     if (!UnitIsValid(lv_unit)) {
         return;
     }
+    // The target's max now, not its data value: a hero with max HP points,
+    // or any unit whose max was raised, read "100/100" at 110 life.
     lv_cur = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropLife, c_unitPropCurrent));
-    lv_max = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropLifeMax, c_unitPropNormal));
+    lv_max = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropLifeMax, c_unitPropCurrent));
     if (lv_max < 1) {
         lv_max = 1;
     }
@@ -62,6 +80,11 @@ void gf_BossBarUpdate (int lp_player) {
     }
     if (lv_cur > lv_max) {
         lv_cur = lv_max;
+    }
+    gv_bossBarCur[lp_player] = lv_cur;
+    gv_bossBarMax[lp_player] = lv_max;
+    if (gv_sCOBABB_Panel == c_invalidDialogControlId) {
+        return;
     }
     lv_width = ((gv_sCOBABB_HpMaxWidth * lv_cur) / lv_max);
     DialogControlSetSize(gv_sCOBABB_HpImage, PlayerGroupSingle(lp_player), lv_width, DialogControlGetHeight(gv_sCOBABB_HpImage, 1));

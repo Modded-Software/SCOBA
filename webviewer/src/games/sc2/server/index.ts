@@ -81,12 +81,12 @@ export async function startSc2(core: CoreSettings, env: NodeJS.ProcessEnv = proc
   /**
    * The servable path of a texture (R-VIEW-112). A texture the pipeline indexes lies where it says, so a result
    * and the original shown beside it are of one file; the pipeline knows the archives its dataset loads.
-   * One it does not index (another archive's) is the dataset's own lookup. Indexed but not found where the
-   * pipeline says is an error, not another file.
+   * The viewer does not decide the original itself: an asset the index does not name is reported, not guessed
+   * from the dataset's own listing (B16, 2026-11-29). Indexed but not found where the pipeline says is an error.
    */
   function textureOf(data: Dataset, key: string): string | undefined {
     const origin = textures.origin(data.id, key);
-    if (origin === null) return data.assets.get(key);
+    if (origin === null) throw new HttpError(404, { error: `${key}: the texture index names no original for it; reindex the dataset (R-VIEW-112)` });
     if (!origin.startsWith(OWN)) return origin;
     const own = data.assets.overlay.get(key);
     if (own === undefined) throw new HttpError(500, { error: `${key}: the texture index says it is the map's own, and ${data.id}'s map has no such file; reindex the dataset` });

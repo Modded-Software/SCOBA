@@ -224,14 +224,15 @@ int gf_ReticleKind (int lp_player) {
     return c_RETICLE_ENEMY_FAR;
 }
 
-// Green on an enemy in range, gray on one out of range, yellow on a
-// friendly unit, white otherwise.
+// Green on an enemy in range, dark green on one out of range (R-TPS-23,
+// operator 2026-12-01; gray before), yellow on a friendly unit only, white
+// otherwise.
 color gf_ReticleColor (int lp_kind) {
     if (lp_kind == c_RETICLE_ENEMY) {
         return Color(15.0, 100.0, 15.0);
     }
     if (lp_kind == c_RETICLE_ENEMY_FAR) {
-        return Color(50.0, 50.0, 50.0);
+        return Color(6.0, 40.0, 6.0);
     }
     if (lp_kind == c_RETICLE_FRIENDLY) {
         return Color(100.0, 90.0, 10.0);
@@ -250,18 +251,60 @@ void gf_ReticleHookup () {
     gv_reticleImage = DialogControlLastCreated();
 }
 
+// The pixel crosshair of cinematic mode (R-CINE-12): the frame and its
+// four arm dots. The centre dot keeps the green of the layout.
+void gf_CineReticleHookup () {
+    int lv_i;
+
+    if (gv_cineReticlePanel != c_invalidDialogControlId) {
+        return;
+    }
+    DialogControlHookupStandard(c_triggerControlTypePanel, c_UI_CINE_RETICLE_FRAME);
+    gv_cineReticlePanel = DialogControlLastCreated();
+    for (lv_i = 0; lv_i < c_CINE_RETICLE_ARMS; lv_i += 1) {
+        DialogControlHookup(gv_cineReticlePanel, c_triggerControlTypeImage, "Arm" + IntToString(lv_i));
+        gv_cineReticleArm[lv_i] = DialogControlLastCreated();
+    }
+}
+
+// The arms in the colour the regular crosshair has for lp_kind.
+void gf_CineReticleTint (int lp_player, int lp_kind) {
+    int lv_i;
+
+    gv_cineReticleKind[lp_player] = lp_kind;
+    gv_cineReticleTints[lp_player] += 1;
+    for (lv_i = 0; lv_i < c_CINE_RETICLE_ARMS; lv_i += 1) {
+        libNtve_gf_SetDialogItemColor(gv_cineReticleArm[lv_i], gf_ReticleColor(lp_kind), PlayerGroupSingle(lp_player));
+    }
+}
+
+// Shows or hides the pixel crosshair of a seat. Shown, it starts in the
+// normal colour.
+void gf_CineReticleShow (int lp_player, bool lp_on) {
+    if (lp_on == gv_cineReticleShown[lp_player]) {
+        return;
+    }
+    gf_CineReticleHookup();
+    gv_cineReticleShown[lp_player] = lp_on;
+    DialogControlSetVisible(gv_cineReticlePanel, PlayerGroupSingle(lp_player), lp_on);
+    gf_CineReticleTint(lp_player, c_RETICLE_NORMAL);
+}
+
 bool gt_AimCursorTick_Func (bool testConds, bool runActions) {
     int lv_player;
     int lv_kind;
     playergroup lv_group;
     bool lv_visible;
+    bool lv_cine;
 
     if (!runActions) {
         return true;
     }
     for (lv_player = c_SCOBA_HERO_FIRST; lv_player <= c_SCOBA_HERO_LAST; lv_player += 1) {
-        // Input hold of this player (systems/input_hold).
+        // Input hold of this player (systems/input_hold): a scene shows no
+        // crosshair, the pixel one too.
         if (gf_InputHeld(lv_player)) {
+            gf_CineReticleShow(lv_player, false);
             continue;
         }
         if (!gf_IsHeroPlayer(lv_player)) {
@@ -269,8 +312,20 @@ bool gt_AimCursorTick_Func (bool testConds, bool runActions) {
         }
         gf_ReticleHookup();
         lv_group = PlayerGroupSingle(lv_player);
-        // Cinematic mode hides it (REQ-CINEMATIC; core/scene).
+        // Cinematic mode hides the regular crosshair and shows the pixel
+        // one in its place (REQ-CINEMATIC R-CINE-2, R-CINE-12; core/scene).
         lv_visible = gf_TpsActive(lv_player) && !gv_mOUSEMIDDLE[lv_player] && !gv_cineOn[lv_player];
+        lv_cine = gf_TpsActive(lv_player) && !gv_mOUSEMIDDLE[lv_player] && gv_cineOn[lv_player];
+        gf_CineReticleShow(lv_player, lv_cine);
+        if (lv_cine) {
+            // No status bar over a unit in the mode: the arms say what is
+            // under the crosshair.
+            gf_TpsStatusHover(lv_player, null);
+            lv_kind = gf_ReticleKind(lv_player);
+            if (lv_kind != gv_cineReticleKind[lv_player]) {
+                gf_CineReticleTint(lv_player, lv_kind);
+            }
+        }
         if (lv_visible != gv_reticleShown[lv_player]) {
             gv_reticleShown[lv_player] = lv_visible;
             DialogControlSetVisible(gv_reticleImage, lv_group, lv_visible);

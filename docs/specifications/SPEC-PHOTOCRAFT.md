@@ -681,7 +681,7 @@ claim for every clause of every requirement in it.
 | O-PCS-2 | The bound of section 7 (1 GiB), the 2 s of 9.3 and the 60 s of 9.2 are the agent's numbers. |
 | O-PCS-3 | Two editors on one session have no lock (section 8). |
 | O-PCS-4 | An edited variant has one size. A smaller size of it would be its mip chain without the largest levels, as for other variants; not designed. |
-| O-PCS-5 | The session list is per dataset. Sessions are shared by origin (O-PC-16), so one session can show in two datasets' lists. |
+| O-PCS-5 | Confirmed (operator 2026-11-29, O-PC-16 closed): the session list is per dataset; sessions are shared by origin, so one session can show in two datasets' lists. |
 | O-PCS-6 | By its id an edited variant can be the input of an upscale request. Whether the request code takes it as one is not read and not designed. |
 | O-PCS-7 | The session and transfer routes write into the texture store, as the request and skin routes do. The server listens on this machine only. No further guard is designed. |
 | O-PCS-8 | The editor opens showing the colour group, whichever plane's tile was clicked. Showing the tile's plane would need the bridge to run an engine command at open; whether the shell can is not read. |

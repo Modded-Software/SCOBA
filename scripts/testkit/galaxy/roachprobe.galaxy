@@ -156,7 +156,7 @@ void gf_RoachProbeHero (string lp_s, int lp_h) {
 // ZergDropPod 50 to 58 from Tosh won the pick over a Spine Crawler at 3.4
 // that the ray hit at 1.82. Its volume is the model bounds, a box 88 wide
 // (hit_volumes_18), so the ray starts inside it at t 0. The pod is
-// invulnerable: gray crosshair. Here a pod 30 behind the hero and a Roach 3
+// invulnerable: out-of-range crosshair. Here a pod 30 behind the hero and a Roach 3
 // ahead: the pick must be the Roach. Raw: the pod's ray entry.
 void gf_RoachProbePod (string lp_s) {
     unit lv_pod;

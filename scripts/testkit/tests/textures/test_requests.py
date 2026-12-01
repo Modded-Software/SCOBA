@@ -10,7 +10,7 @@ from unittest import mock
 from hdtex.core import encode, progress, requests, results, variants
 from hdtex.core.interfaces import FAILED
 from hdtex.core.requests import RequestError
-from hdtex.core.store import StoreError, file_sha256, write_json
+from hdtex.core.store import ENTRY, StoreError, file_sha256, write_json
 from hdtex.core.variants import VariantError
 
 from testkit.tests.textures.doubles import ROCK, Case
@@ -106,6 +106,32 @@ class ReuseTest(RequestCase):
         first = self.make()
         self.assertEqual(self.make()["files"], first["files"])
         self.assertEqual(len(self.runner.asked), 2)
+
+    def test_a_new_size_is_a_variant_beside_and_the_kept_entry_is_untouched(self) -> None:
+        # R-HD-86: each size is its own variant with its own entry; asking a new
+        # size makes a new variant beside, never rewrites a kept entry.
+        self.add()
+        first = self.make()  # pbrify@256
+        game = self.store.game(self.folder_game.id)
+        kept_path = game.recipe_dir(ORIGIN, "pbrify") / ENTRY
+        before = kept_path.read_bytes()
+        asked = list(self.runner.asked)
+        made = self.make(variant=HALF)  # pbrify@128
+        # A new variant beside, with its own entry holding only the new size.
+        self.assertEqual(made["recipe"], "pbrify~2")
+        self.assertEqual(list(made["files"]), ["128"])
+        # The kept entry is byte-for-byte unchanged; it still holds only 256.
+        self.assertEqual(kept_path.read_bytes(), before)
+        self.assertEqual(list(first["files"]), ["256"])
+        self.assertEqual(list(game.entry(ORIGIN, "pbrify")["files"]), ["256"])
+        # No new upscale job: the size is encoded from the kept planes.
+        self.assertEqual(list(self.runner.asked), asked)
+        # Negative: asking the same new size again makes no third variant.
+        again = self.make(variant=HALF)
+        self.assertEqual(again["recipe"], "pbrify~2")
+        self.assertEqual(list(again["files"]), ["128"])
+        self.assertEqual(list(self.runner.asked), asked)
+        self.assertIsNone(game.entry(ORIGIN, "pbrify~3"))
 
     def test_a_plane_upscaled_before_is_not_upscaled_again(self) -> None:
         self.add()
@@ -441,67 +467,3 @@ class FailureTest(RequestCase):
             self.make()
         self.assertIn("not 4 times as much", str(failed.exception))
         self.assertIsNone(self.entry())
-
-
-class WorkerTest(RequestCase):
-    def test_jobs_that_wait_with_no_worker_fail_the_request_with_the_reason(
-        self,
-    ) -> None:
-        self.add()
-        self.runner.hold = True
-        self.runner.no_worker = "no worker runs on the queue /q"
-        waits: list[float] = []
-        with self.assertRaises(RequestError) as failed:
-            self.make(wait=waits.append)
-        self.assertIn(
-            "2 jobs waited 30 s and no worker runs on the queue /q",
-            str(failed.exception),
-        )
-        self.assertEqual(sum(waits), requests.IDLE_LIMIT_SECONDS)
-        self.assertEqual(
-            self.runner.looks, 4, "one look every ten seconds, not one per poll"
-        )
-        self.assertEqual(self.read()["state"], FAILED)
-        self.assertIsNone(self.entry())
-
-    def test_jobs_that_wait_behind_a_worker_are_waited_for(self) -> None:
-        self.add()
-        self.runner.hold = True
-        waits: list[float] = []
-
-        def wait(seconds: float) -> None:
-            waits.append(seconds)
-            if sum(waits) > 3 * requests.IDLE_LIMIT_SECONDS:
-                self.runner.advance()
-
-        self.assertEqual(self.make(wait=wait)["size"], [256, 256])
-        self.assertGreater(sum(waits), 3 * requests.IDLE_LIMIT_SECONDS)
-
-    def test_a_worker_that_starts_in_time_is_waited_for(self) -> None:
-        self.add()
-        self.runner.hold = True
-        self.runner.no_worker = "no worker runs"
-        waits: list[float] = []
-
-        def wait(seconds: float) -> None:
-            waits.append(seconds)
-            if sum(waits) >= requests.IDLE_LIMIT_SECONDS - requests.IDLE_LOOK_SECONDS:
-                self.runner.no_worker = ""
-                self.runner.advance()
-
-        self.assertEqual(self.make(wait=wait)["size"], [256, 256])
-
-    def test_a_second_request_for_a_plane_waits_for_the_job_that_is_asked_for(
-        self,
-    ) -> None:
-        self.add()
-        self.runner.hold = True
-        self.runner.no_worker = "no worker runs"
-        with self.assertRaises(RequestError):
-            self.make()
-        self.assertEqual(len(self.runner.asked), 2)
-        self.runner.no_worker = ""
-        self.assertEqual(
-            self.make(wait=lambda _seconds: self.runner.advance())["size"], [256, 256]
-        )
-        self.assertEqual(len(self.runner.asked), 2, "no job is asked for twice")

@@ -1,35 +1,69 @@
 // Module: systems/spawns
 
 // Drop pod spots (operator 2026-11-20: pods landed on buildings): a free
-// 4x4 cell square in or near the spawn region. Free: all 16 cells ground
-// pathable on one cliff level (buildings and doodad footprints block), no
-// living, shown ground unit within c_POD_SPOT_CLEAR, and at least
-// c_POD_SPOT_SPACING from the other pods of the wave.
+// spot in or near the spawn region. Free: every cell within c_POD_RADIUS
+// ground pathable on one cliff level (buildings and doodad footprints
+// block), no Command Center (any form) within its drawn radius plus the
+// pod's, no living, shown ground unit within c_POD_SPOT_CLEAR, and at
+// least c_POD_SPOT_SPACING from the other pods of the wave and the hero pod.
+// c_POD_RADIUS: the DropPodFalling mesh (0.823) x actor Scale 4.5
+// (test_pod_spacing). Spacing: two radii and a buffer; pods overlapped
+// in flight and landing at 4.0 (operator 2026-11-30).
 const int c_POD_SPOT_TRIES = 24;        // random spots in the region
-const fixed c_POD_SPOT_CLEAR = 2.5;     // unit-free radius around the center
-const fixed c_POD_SPOT_SPACING = 4.0;   // between pod centers
+const fixed c_POD_RADIUS = 3.7;         // the pod's scaled ground radius
+// The Command Center blocks only its legs; pods landed under its body
+// (operator 2026-11-30). Its drawn ground radius: leg reach 3.341 x
+// ScaleMax 0.8 x actor Scale 3.6 (test_pod_spacing). Same for its morphs.
+const fixed c_POD_HALL_RADIUS = 9.6;
+const fixed c_POD_SPOT_CLEAR = 4.0;     // unit-free radius around the center
+const fixed c_POD_SPOT_SPACING = 9.0;   // between pod centers
 const fixed c_POD_SPOT_NEAR = 12.0;     // ring search past the region edge
 const int c_POD_SPOT_RING_STEPS = 16;   // angles per ring
 int gv_podSpotPicks;                    // spots picked (tests)
 int gv_podSpotRing;                     // picked by the ring search (tests)
+const fixed c_POD_SPOT_HERO_MAX = 13.0;  // the escort Goliath pod: this close to the hero
+int gv_podSpotHero;                     // picked next to the hero (tests)
 int gv_podSpotNone;                     // no free spot found: region center (tests)
 
-// The 4x4 square centered on lp_at (a cell corner) is free of terrain,
-// buildings and ground units.
+// A living hall (any form) whose drawn body would touch a pod at lp_at.
+bool gf_DropPodNearHall (point lp_at) {
+    region lv_r = RegionCircle(lp_at, c_POD_HALL_RADIUS + c_POD_RADIUS);
+    unitfilter lv_f = UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32)));
+
+    if (UnitGroupCount(UnitGroup("CommandCenter", c_playerAny, lv_r, lv_f, 1), c_unitCountAll) > 0) {
+        return true;
+    }
+    if (UnitGroupCount(UnitGroup("OrbitalCommand", c_playerAny, lv_r, lv_f, 1), c_unitCountAll) > 0) {
+        return true;
+    }
+    return UnitGroupCount(UnitGroup("PlanetaryFortress", c_playerAny, lv_r, lv_f, 1), c_unitCountAll) > 0;
+}
+
+// Every cell center within c_POD_RADIUS of lp_at (a cell corner) is
+// pathable on one cliff level, so buildings and doodads stay at least the
+// pod's scaled radius away (operator 2026-11-30); no ground unit within
+// c_POD_SPOT_CLEAR.
 bool gf_DropPodSpotFree (point lp_at) {
     int lv_i;
     int lv_j;
+    int lv_n = FixedToInt(c_POD_RADIUS + 0.5);
     point lv_c;
-    fixed lv_level = PointPathingCliffLevel(PointWithOffset(lp_at, -1.5, -1.5));
+    fixed lv_level = PointPathingCliffLevel(PointWithOffset(lp_at, -0.5, -0.5));
     unitgroup lv_near;
 
-    for (lv_i = 0; lv_i < 4; lv_i += 1) {
-        for (lv_j = 0; lv_j < 4; lv_j += 1) {
-            lv_c = PointWithOffset(lp_at, IntToFixed(lv_i) - 1.5, IntToFixed(lv_j) - 1.5);
+    for (lv_i = -lv_n; lv_i < lv_n; lv_i += 1) {
+        for (lv_j = -lv_n; lv_j < lv_n; lv_j += 1) {
+            lv_c = PointWithOffset(lp_at, IntToFixed(lv_i) + 0.5, IntToFixed(lv_j) + 0.5);
+            if (DistanceBetweenPoints(lp_at, lv_c) > c_POD_RADIUS) {
+                continue;
+            }
             if (!PointPathingPassable(lv_c) || PointPathingCliffLevel(lv_c) != lv_level) {
                 return false;
             }
         }
+    }
+    if (gf_DropPodNearHall(lp_at)) {
+        return false;
     }
     lv_near = UnitGroup(null, c_playerAny, RegionCircle(lp_at, c_POD_SPOT_CLEAR), UnitFilter(0, 0, (1 << c_targetFilterMissile) | (1 << c_targetFilterAir), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32))), 1);
     return UnitGroupCount(lv_near, c_unitCountAll) == 0;
@@ -91,6 +125,25 @@ point gf_DropPodPoint (region lp_region, point lp_usedA, point lp_usedB) {
     }
     gv_podSpotNone += 1;
     return lv_center;
+}
+
+// The free spot nearest lp_hero, rings outward from the pod spacing to
+// c_POD_SPOT_HERO_MAX. None: gf_DropPodPoint in lp_region.
+point gf_DropPodPointNear (region lp_region, point lp_hero) {
+    int lv_k;
+    point lv_pick;
+    fixed lv_r;
+
+    for (lv_r = c_POD_SPOT_SPACING; lv_r <= c_POD_SPOT_HERO_MAX; lv_r += 1.0) {
+        for (lv_k = 0; lv_k < c_POD_SPOT_RING_STEPS; lv_k += 1) {
+            lv_pick = gf_DropPodSpotSnap(PointWithOffsetPolar(lp_hero, lv_r, IntToFixed(lv_k) * 360.0 / IntToFixed(c_POD_SPOT_RING_STEPS)));
+            if (gf_DropPodSpotGap(lv_pick, lp_hero, null) >= c_POD_SPOT_SPACING && gf_DropPodSpotFree(lv_pick)) {
+                gv_podSpotHero += 1;
+                return lv_pick;
+            }
+        }
+    }
+    return gf_DropPodPoint(lp_region, lp_hero, null);
 }
 
 // Wave units are script units: the base AI of their owner leaves them
@@ -206,7 +259,10 @@ bool gt_DropEscort_Func (bool testConds, bool runActions) {
         return true;
     }
     lv_seat = gf_RosterSeat(lv_map);
-    lv_podA = gf_EscortPoint(gv_sPAWNLOCATIONS[lv_map], lv_hero, null, lv_facing);
+    // Pod A carries the Terran Goliath: it lands next to the hero
+    // (operator 2026-11-30).
+    lv_podA = gf_DropPodPointNear(gv_sPAWNLOCATIONS[lv_map], lv_hero);
+    PointSetFacing(lv_podA, lv_facing);
     lv_podB = gf_EscortPoint(gv_sPAWNLOCATIONS[lv_map], lv_hero, lv_podA, lv_facing);
     gv_escortWaves[lv_seat] += 1;
     gv_escortPodFacing[lv_seat] = lv_facing;

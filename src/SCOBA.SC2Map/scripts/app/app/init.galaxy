@@ -66,6 +66,9 @@ bool gt_MapInit_Func (bool testConds, bool runActions) {
             CameraSetValue(lv_localPlayer, c_cameraValuePitch, 30.0, 1.0, -1, 10);
             CameraSetValue(lv_localPlayer, c_cameraValueFarClip, 500.0, 1.0, -1, 10);
             UnitBehaviorAddPlayer(gv_tPSUNIT[lv_localPlayer], "UnitDirectControl", lv_localPlayer, 1);
+            // Every stat from the first moment (R-PROG-11, R-PROG-16), as
+            // gf_HeroBindPlayer.
+            gf_StatApplyAll(lv_localPlayer);
             UnitXPGainEnable(gv_tPSUNIT[lv_localPlayer], null, true);
             UnitSetState(gv_tPSUNIT[lv_localPlayer], c_unitStateStatusBar, false);
             libNtve_gf_StoreUnitSelection(lv_localPlayer, libNtve_ge_UnitSelectionStoreOption_DoNotClearUnitSelection);
@@ -82,11 +85,11 @@ bool gt_MapInit_Func (bool testConds, bool runActions) {
             CameraUseHeightSmoothing(lv_localPlayer, false);
             gf_ShowStasLevelingInterface(lv_localPlayer);
             gf_ShowAbilityLevelingInterface(lv_localPlayer);
-            libNtve_gf_DisplayBossBar(lv_localHPBar, "Assets\\Textures\\btn-ability-terran-heal-color.dds", StringExternal("Param/Value/667BCC52"), FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lv_localPlayer], c_unitPropLife, c_unitPropNormal)), PlayerGroupSingle(lv_localPlayer));
+            libNtve_gf_DisplayBossBar(lv_localHPBar, "Assets\\Textures\\btn-ability-terran-heal-color.dds", StringExternal("Param/Value/667BCC52"), FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lv_localPlayer], c_unitPropLifeMax, c_unitPropCurrent)), PlayerGroupSingle(lv_localPlayer));
             libNtve_gf_SetBossBarCurrentValue(lv_localHPBar, FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lv_localPlayer], c_unitPropLife, c_unitPropCurrent)), true);
             libNtve_gf_SetBossBarBoss(lv_localHPBar, gv_tPSUNIT[lv_localPlayer], true);
             libNtve_gf_MoveBossBar(lv_localHPBar, c_anchorBottomLeft, 0, 130);
-            libNtve_gf_DisplayBossBar(lv_localNRGBar, "Assets\\Textures\\btn-ability-protoss-psistorm-color.dds", StringExternal("Param/Value/213EE36E"), FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lv_localPlayer], c_unitPropEnergyMax, c_unitPropNormal)), PlayerGroupSingle(lv_localPlayer));
+            libNtve_gf_DisplayBossBar(lv_localNRGBar, "Assets\\Textures\\btn-ability-protoss-psistorm-color.dds", StringExternal("Param/Value/213EE36E"), FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lv_localPlayer], c_unitPropEnergyMax, c_unitPropCurrent)), PlayerGroupSingle(lv_localPlayer));
             libNtve_gf_SetBossBarCurrentValue(lv_localNRGBar, FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lv_localPlayer], c_unitPropEnergy, c_unitPropCurrent)), true);
             libNtve_gf_MoveBossBar(lv_localNRGBar, c_anchorBottomLeft, 0, 20);
             libNtve_gf_DisplayBossBar(lv_localXPBar, "Assets\\Textures\\btn-ability-kerrigan_revive.dds", (StringExternal("Param/Value/8C6298BA") + IntToText(gv_lEVEL[lv_localPlayer])), ((gv_lEVEL[lv_localPlayer] * 298) + PowI(2.0, gv_lEVEL[lv_localPlayer])), PlayerGroupSingle(lv_localPlayer));
@@ -109,6 +112,12 @@ bool gt_MapInit_Func (bool testConds, bool runActions) {
     BankSave(lv_bank);
     gt_ToggleCommands_Init();
     gf_HeroSwitchInit();
+    // The save of each seat goes onto its hero (R-PROG-52). After the bind
+    // and the default abilities: the saved skills are picked again on it.
+    // A seat with no bound hero yet is loaded by gf_HeroSaveFlush.
+    for (lv_localPlayer = 1; lv_localPlayer <= 6; lv_localPlayer += 1) {
+        gf_HeroSaveLoad(lv_localPlayer);
+    }
     gt_HallPaint_Init();
     gt_AttackEvent_Init();
     for (lv_localPlayer = 1; lv_localPlayer <= 6; lv_localPlayer += 1) {

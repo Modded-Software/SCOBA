@@ -19,7 +19,7 @@ import type { DecodedTexture } from './ddsdecode';
 import { make, messageOf } from './dom';
 
 /** What the page needs of the owner: what it shows, its bakes, whether the package holds them. */
-export type PageOwner = Pick<OwnerState, 'owner' | 'shows' | 'held' | 'bake' | 'below' | 'skins'>;
+export type PageOwner = Pick<OwnerState, 'owner' | 'shows' | 'held' | 'bake' | 'below' | 'skins' | 'packaged' | 'baker'>;
 
 const MARGIN = 16;
 const TOP = 48; // below the view tools
@@ -127,7 +127,7 @@ function pageOf(frame: HTMLIFrameElement): TexturePage {
  * The one texture window of the page. `viewerKeys`: Ctrl+<key> that belong
  * to the viewer, kept from the browser inside the frame too.
  */
-export function createTextureWindow(ui: Pick<UiService, 'floatingWindow'>, render: Pick<RenderHost, 'visibleRect'>, events: EventBus<ViewerEvents>, viewerKeys: readonly string[]): TextureWindow {
+export function createTextureWindow(ui: Pick<UiService, 'floatingWindow'>, render: Pick<RenderHost, 'visibleRect'>, events: EventBus<ViewerEvents>, viewerKeys: readonly string[], report: (error: unknown) => void): TextureWindow {
   const frame = make('iframe', { id: 'texture-frame', title: 'textures' });
   const win = ui.floatingWindow({ id: 'texture-window', title: 'textures' });
   win.body.append(frame);
@@ -231,7 +231,8 @@ export function createTextureWindow(ui: Pick<UiService, 'floatingWindow'>, rende
   function reread(mine: NonNullable<typeof shown>): void {
     readOwner(mine.game, mine.dataset, mine.owner)
       .then((owner) => (shown === mine ? pageOf(frame).refresh(owner, mine.skin) : undefined))
-      .catch((error: unknown) => console.error(`the texture window was not read again: ${messageOf(error)}`));
+      // A failure reaches the message log, not only the console (R-VIEW-64).
+      .catch((error: unknown) => report(new Error(`the texture window was not read again: ${messageOf(error)}`)));
   }
 
   /** The instance of the window shows another skin: the title names it, and the page counts its picks against it (R-VIEW-133). */

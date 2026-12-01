@@ -96,21 +96,28 @@ void gf_PlayerBarsUpdate () {
             gv_pbXpIconPath[lv_player] = lv_icon;
             libNtve_gf_SetDialogItemImage(gv_pbXpIcon[lv_player], lv_icon, PlayerGroupSingle(lv_player));
         }
+        // The max is the unit's max now (c_unitPropCurrent): a stat point
+        // raises it. c_unitPropNormal is the data value and never moves, so
+        // the bar read 101/100 after a max HP point (operator 2026-11-30).
         lv_cur = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropLife, c_unitPropCurrent));
-        lv_max = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropLifeMax, c_unitPropNormal));
+        lv_max = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropLifeMax, c_unitPropCurrent));
         if (lv_max < 1) {
             lv_max = 1;
         }
-        lv_width = ((410 * lv_cur) / lv_max);
+        gv_pbHpCur[lv_player] = lv_cur;
+        gv_pbHpMax[lv_player] = lv_max;
+        lv_width = MinI(410, ((410 * lv_cur) / lv_max));
         DialogControlSetSize(gv_pbHpFill[lv_player], PlayerGroupSingle(lv_player), lv_width, 20);
         libNtve_gf_SetDialogItemText(gv_pbHpText[lv_player], StringToText(IntToString(lv_cur) + "/" + IntToString(lv_max)), PlayerGroupSingle(lv_player));
 
         lv_cur = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropEnergy, c_unitPropCurrent));
-        lv_max = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropEnergyMax, c_unitPropNormal));
+        lv_max = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropEnergyMax, c_unitPropCurrent));
         if (lv_max < 1) {
             lv_max = 1;
         }
-        lv_width = ((410 * lv_cur) / lv_max);
+        gv_pbNrgCur[lv_player] = lv_cur;
+        gv_pbNrgMax[lv_player] = lv_max;
+        lv_width = MinI(410, ((410 * lv_cur) / lv_max));
         DialogControlSetSize(gv_pbNrgFill[lv_player], PlayerGroupSingle(lv_player), lv_width, 20);
         libNtve_gf_SetDialogItemText(gv_pbNrgText[lv_player], StringToText(IntToString(lv_cur) + "/" + IntToString(lv_max)), PlayerGroupSingle(lv_player));
 

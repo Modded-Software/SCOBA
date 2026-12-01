@@ -1,0 +1,218 @@
+// Module: systems/progress/skills
+// The skills of the heroes (REQ-PROGRESSION 3.7, SPEC-PROGRESSION 9).
+// - The table: what a skill is, stated once for all players
+//   (gv_abilitiesButtons). A skill's place in the table is its place on
+//   the panel: four skills are a row, the place in the row is the tree.
+// - The state of each player (core/skills): which skills it can pick and
+//   has picked. With it: its points per tree, its key column, its pick
+//   order, its free skill points.
+// - The pick (gf_AbilityLearn): one code path for the click and for the
+//   loaded save.
+// - The unit (gf_SkillsApply): one code path for how a player's skills
+//   are on a hero unit, for the map start, the return and the switch.
+// The panel (ui/abilities_dialog) shows a player's state. It holds none.
+
+// --- the table (R-PROG-62) ---------------------------------------------
+
+void gf_AddAbilitiesButton (string lp_ability, string lp_icon, string lp_grayIcon, text lp_tooltip) {
+    if (gv_nAbilitiesButtons >= gv_cButtonAmountAbilities) {
+        return;
+    }
+    gv_abilitiesButtons[gv_nAbilitiesButtons].lv_ability = lp_ability;
+    gv_abilitiesButtons[gv_nAbilitiesButtons].lv_icon = lp_icon;
+    gv_abilitiesButtons[gv_nAbilitiesButtons].lv_grayIcon = lp_grayIcon;
+    gv_abilitiesButtons[gv_nAbilitiesButtons].lv_tooltip = lp_tooltip;
+    gv_nAbilitiesButtons += 1;
+}
+
+bool gf_SkillIs (int lp_i) {
+    return lp_i >= 0 && lp_i < gv_nAbilitiesButtons;
+}
+
+bool gf_SkillPlayer (int lp_player) {
+    return lp_player >= 0 && lp_player < c_SKILL_PLAYERS;
+}
+
+int gf_SkillRow (int lp_i) {
+    return lp_i / c_SKILL_TREES;
+}
+
+int gf_SkillTree (int lp_i) {
+    return ModI(lp_i, c_SKILL_TREES);
+}
+
+// --- the state of a player (R-PROG-60) ---------------------------------
+
+// Opens or closes every skill of a row. A row past the table: nothing.
+void gf_SkillRowOpen (int lp_player, int lp_row, bool lp_open) {
+    int lv_i;
+
+    for (lv_i = lp_row * c_SKILL_TREES; lv_i < (lp_row + 1) * c_SKILL_TREES; lv_i += 1) {
+        if (gf_SkillIs(lv_i)) {
+            gv_skillOpen[lp_player][lv_i] = lp_open;
+        }
+    }
+}
+
+// Each ultimate is open when its tree has the skills it needs.
+void gf_SkillUltimatesOpen (int lp_player) {
+    int lv_tree;
+    int lv_i;
+
+    for (lv_tree = 0; lv_tree < c_SKILL_TREES; lv_tree += 1) {
+        lv_i = (c_SKILL_ULT_ROW * c_SKILL_TREES) + lv_tree;
+        if (gf_SkillIs(lv_i)) {
+            gv_skillOpen[lp_player][lv_i] = gv_allocatedAbilityPoints[lv_tree][lp_player] >= c_SKILL_ULT_NEED;
+        }
+    }
+}
+
+// A player as in a first game: the first row open, nothing learned, no
+// point in a tree, an empty key column and pick list. Its free skill
+// points and its hero unit are not touched.
+void gf_SkillStateReset (int lp_player) {
+    int lv_i;
+
+    if (!gf_SkillPlayer(lp_player)) {
+        return;
+    }
+    for (lv_i = 0; lv_i <= gv_cButtonAmountAbilities; lv_i += 1) {
+        gv_skillOpen[lp_player][lv_i] = false;
+        gv_skillLearned[lp_player][lv_i] = false;
+    }
+    gf_SkillRowOpen(lp_player, 0, true);
+    for (lv_i = 0; lv_i < c_SKILL_TREES; lv_i += 1) {
+        gv_allocatedAbilityPoints[lv_i][lp_player] = 0;
+    }
+    gv_abilitiesSelectionAdditionalColumnAllocatedPoints[lp_player] = 1;
+    gv_heroSkillOrder[lp_player] = "";
+}
+
+// The table. Called at map init for the panel, and by the first hero unit
+// that needs it: it fills once.
+void gf_InitializeAbilitiesButtons () {
+    int lv_p;
+
+    if (gv_nAbilitiesButtons > 0) {
+        return;
+    }
+    gf_AddAbilitiesButton("heal", "Assets\\Textures\\btn-ability-terran-heal-color.dds", "Assets\\Textures\\btn-ability-terran-heal.dds", StringExternal("Param/Value/78739C46"));
+    gf_AddAbilitiesButton("VoodooShield", "Assets\\Textures\\btn-tips-terran-psishield.dds", "Assets\\Textures\\btn-techupgrade-terran-defensivematrix.dds", StringExternal("Param/Value/AC299BD5"));
+    gf_AddAbilitiesButton("PoisonNova", "Assets\\Textures\\btn-ability-zerg-poisonnova.dds", "Assets\\Textures\\btn-ability-zerg-corruption-multi.dds", StringExternal("Param/Value/1A3B9060"));
+    gf_AddAbilitiesButton("ZHybridGravitonPrison", "Assets\\Textures\\btn-ability-protoss-gravitonbeam-color.dds", "Assets\\Textures\\btn-ability-protoss-gravitonbeam.dds", StringExternal("Param/Value/3AB661E9"));
+    gf_AddAbilitiesButton("GuardianShield", "Assets\\Textures\\btn-ability-protoss-shieldbattery-color.dds", "Assets\\Textures\\btn-ability-protoss-shieldbattery.dds", StringExternal("Param/Value/F9E12FDD"));
+    gf_AddAbilitiesButton("BlindingCloud", "Assets\\Textures\\btn-ability-zerg-blindingcloud.dds", "Assets\\Textures\\btn-ability-zerg-sporecloud.dds", StringExternal("Param/Value/856DDACE"));
+    gf_AddAbilitiesButton("Siphon", "Assets\\Textures\\btn-ability-zerg-rapidregeneration-color.dds", "Assets\\Textures\\btn-ability-zerg-rapidregeneration.dds", StringExternal("Param/Value/9EE4043D"));
+    gf_AddAbilitiesButton("ForceField", "Assets\\Textures\\btn-ability-protoss-forcefield-color.dds", "Assets\\Textures\\btn-ability-protoss-forcefield.dds", StringExternal("Param/Value/80B73629"));
+    gf_AddAbilitiesButton("InvulnerabilityShield", "Assets\\Textures\\btn-ability-protoss-shieldbattery-color.dds", "Assets\\Textures\\btn-ability-protoss-shieldbattery.dds", StringExternal("Param/Value/CF93B7D2"));
+    gf_AddAbilitiesButton("DisablingCloud", "Assets\\Textures\\btn-ability-zerg-blindingcloud.dds", "Assets\\Textures\\btn-ability-zerg-sporecloud.dds", StringExternal("Param/Value/EFCCB93B"));
+    gf_AddAbilitiesButton("Irradiate", "Assets\\Textures\\btn-unit-terran-shredderirradiate.dds", "Assets\\Textures\\btn-ability-terran-irradiate.dds", StringExternal("Param/Value/FC6AEECD"));
+    gf_AddAbilitiesButton("TemporalField", "Assets\\Textures\\btn-ability-protoss-timewarp.dds", "Assets\\Textures\\btn-ability-protoss-hardenedshields.dds", StringExternal("Param/Value/A3D99625"));
+    gf_AddAbilitiesButton("BuildingStasis", "Assets\\Textures\\btn-ability-protoss-phaseshift2.dds", "Assets\\Textures\\btn-ability-protoss-phasemine-zeratul.dds", StringExternal("Param/Value/6684CA66"));
+    gf_AddAbilitiesButton("ZeratulBlink", "Assets\\Textures\\btn-ability-protoss-blink-color.dds", "Assets\\Textures\\btn-ability-protoss-blink.dds", StringExternal("Param/Value/7A27952B"));
+    gf_AddAbilitiesButton("KarassPsiStorm", "Assets\\Textures\\btn-ability-protoss-psistorm-color.dds", "Assets\\Textures\\btn-ability-protoss-psistorm.dds", StringExternal("Param/Value/531ACB38"));
+    gf_AddAbilitiesButton("StunningBlast", "Assets\\Textures\\btn-ability-kerrigan-kineticblast.dds", "Assets\\Textures\\btn-ability-terran-tosh-mindblast.dds", StringExternal("Param/Value/33D32B34"));
+    gf_AddAbilitiesButton("Frenzy", "Assets\\Textures\\btn-ability-zerg-frenzied-color.dds", "Assets\\Textures\\btn-ability-zerg-frenzied.dds", StringExternal("Param/Value/6DFD3775"));
+    gf_AddAbilitiesButton("RogueGhostCloak", "Assets\\Textures\\btn-ability-terran-cloak-color.dds", "Assets\\Textures\\btn-ability-terran-cloak.dds", StringExternal("Param/Value/FC048C54"));
+    gf_AddAbilitiesButton("HydraliskFrenzy", "Assets\\Textures\\btn-upgrade-zerg-frenzy.dds", "Assets\\Textures\\btn-ability-zerg-frenzied.dds", StringExternal("Param/Value/2E6C15FD"));
+    gf_AddAbilitiesButton("ArtanisVortex", "Assets\\Textures\\btn-ability-protoss-blackhole-color.dds", "Assets\\Textures\\btn-ability-protoss-blackhole.dds", StringExternal("Param/Value/363C7ABD"));
+    gf_AddAbilitiesButton("SummonCompanion", "Assets\\Textures\\btn-unit-terran-predator.dds", "Assets\\Textures\\wireframe-terran-predator.dds", StringExternal("Param/Value/930EDE1A"));
+    gf_AddAbilitiesButton("BansheeCloak", "Assets\\Textures\\btn-ability-protoss-cloakfield-color.dds", "Assets\\Textures\\btn-ability-protoss-cloakfield.dds", StringExternal("Param/Value/29787CF1"));
+    gf_AddAbilitiesButton("HeroNuclearStrike", "Assets\\Textures\\btn-ability-terran-nuclearstrike-color.dds", "Assets\\Textures\\btn-ability-terran-nuclearstrike.dds", StringExternal("Param/Value/788BF123"));
+    gf_AddAbilitiesButton("ZHybridPsionicShockwave", "Assets\\Textures\\btn-tips-terran-energynova.dds", "Assets\\Textures\\btn-ability-protoss-prismaticbeam.dds", StringExternal("Param/Value/54A2B26E"));
+    for (lv_p = 0; lv_p < c_SKILL_PLAYERS; lv_p += 1) {
+        gf_SkillStateReset(lv_p);
+    }
+}
+
+// --- the unit (R-PROG-63) ----------------------------------------------
+
+// One skill's ability on a hero unit, or off it.
+void gf_SkillGrant (unit lp_hero, int lp_i, bool lp_on) {
+    UnitAbilityEnable(lp_hero, gv_abilitiesButtons[lp_i].lv_ability, lp_on);
+    UnitAbilityShow(lp_hero, gv_abilitiesButtons[lp_i].lv_ability, lp_on);
+}
+
+// The skills of lp_player on lp_hero: each learned one on, every other one
+// off. So a unit never keeps a skill of another player. c_SKILL_NO_PLAYER:
+// every skill off, a hero unit as the map makes it.
+void gf_SkillsApply (int lp_player, unit lp_hero) {
+    bool lv_seat = gf_SkillPlayer(lp_player);
+    bool lv_on;
+    int lv_i;
+
+    gf_InitializeAbilitiesButtons();
+    if (!UnitIsValid(lp_hero)) {
+        return;
+    }
+    for (lv_i = 0; lv_i < gv_nAbilitiesButtons; lv_i += 1) {
+        lv_on = false;
+        if (lv_seat) {
+            lv_on = gv_skillLearned[lp_player][lv_i];
+        }
+        gf_SkillGrant(lp_hero, lv_i, lv_on);
+    }
+}
+
+// --- the pick (R-PROG-61, R-PROG-62) -----------------------------------
+
+// lp_player can pick skill lp_i now: the skill is open to it, not learned
+// by it, it has a skill point, and an ultimate's tree has the skills it
+// needs. A skill past the ultimates has no tree: never.
+bool gf_SkillCanPick (int lp_player, int lp_i) {
+    if (!gf_SkillPlayer(lp_player) || !gf_SkillIs(lp_i)) {
+        return false;
+    }
+    // Their own test: the indexes are in range only past the one above.
+    if (!gv_skillOpen[lp_player][lp_i] || gv_skillLearned[lp_player][lp_i] || gv_availableAbilityPoints[lp_player] <= 0) {
+        return false;
+    }
+    if (gf_SkillRow(lp_i) > c_SKILL_ULT_ROW) {
+        return false;
+    }
+    if (gf_SkillRow(lp_i) == c_SKILL_ULT_ROW) {
+        if (gv_allocatedAbilityPoints[gf_SkillTree(lp_i)][lp_player] < c_SKILL_ULT_NEED) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// One skill pick of lp_player on skill lp_i: what a click on its button
+// does, and what the load of a save does for each saved skill
+// (systems/progress/hero_save). False, and nothing changed: gf_SkillCanPick.
+// Only lp_player changes: its state, its hero unit, its panel, its save.
+// The steps and their order are the click's of before the skills were per
+// player: the ultimates open on the tree counts before this pick is
+// counted (O-PROG-28).
+bool gf_AbilityLearn (int lp_player, int lp_i) {
+    int lv_row;
+
+    if (!gf_SkillCanPick(lp_player, lp_i)) {
+        if (gf_SkillPlayer(lp_player)) {
+            gv_skillRefused[lp_player] += 1;
+        }
+        return false;
+    }
+    lv_row = gf_SkillRow(lp_i);
+    gv_availableAbilityPoints[lp_player] -= 1;
+    // The row of the pick closes, the next row opens.
+    gf_SkillRowOpen(lp_player, lv_row, false);
+    gf_SkillRowOpen(lp_player, lv_row + 1, true);
+    gv_skillLearned[lp_player][lp_i] = true;
+    gf_SkillGrant(gv_tPSUNIT[lp_player], lp_i, true);
+    if ((lv_row + 1) == c_SKILL_ULT_ROW) {
+        gf_SkillUltimatesOpen(lp_player);
+    }
+    gf_AbilitiesSelectionDialogUpdateButtonsandIcons(lp_player);
+    gv_allocatedAbilityPoints[gf_SkillTree(lp_i)][lp_player] += 1;
+    gf_AbilitiesSelectionDialogUpdateKeyColumn(lp_player, gv_abilitiesButtons[lp_i].lv_icon, gv_abilitiesButtons[lp_i].lv_tooltip);
+    // The pick order is the save's skill list (R-PROG-50).
+    if (gv_heroSkillOrder[lp_player] != "") {
+        gv_heroSkillOrder[lp_player] = gv_heroSkillOrder[lp_player] + " ";
+    }
+    gv_heroSkillOrder[lp_player] = gv_heroSkillOrder[lp_player] + IntToString(lp_i);
+    gv_skillPicks[lp_player] += 1;
+    gf_HeroSaveWrite(lp_player);
+    return true;
+}

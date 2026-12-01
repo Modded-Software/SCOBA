@@ -13,4 +13,10 @@
     <Bank Name="SCOBAANIMLOG" Player="1"/>
     <Bank Name="SCOBAFRAMELOG" Player="1"/>
     <Bank Name="SCOBACLIPMETRICS" Player="1"/>
+    <Bank Name="SCOBAHERO" Player="1"/>
+    <Bank Name="SCOBAHERO" Player="2"/>
+    <Bank Name="SCOBAHERO" Player="3"/>
+    <Bank Name="SCOBAHERO" Player="4"/>
+    <Bank Name="SCOBAHERO" Player="5"/>
+    <Bank Name="SCOBAHERO" Player="6"/>
 </BankList>

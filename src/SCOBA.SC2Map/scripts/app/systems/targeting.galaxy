@@ -103,7 +103,7 @@ void gf_UnitTargetSet (int lp_player, unit lp_unit) {
     gv_unitTarget[lp_player] = lp_unit;
     gf_HireButtonApply(lp_player);
     if (!UnitIsValid(lp_unit)) {
-        libNtve_gf_ShowHideBossBar(false, lv_bar);
+        gf_TargetBarApply(lp_player);
         return;
     }
     if (!gf_TpsStatusIs(lp_player, lp_unit)) {
@@ -123,7 +123,7 @@ void gf_UnitTargetSet (int lp_player, unit lp_unit) {
         libNtve_gf_SetBossBarRace(lv_bar, libNtve_ge_BossBarRace_Zerg, true);
     }
     libNtve_gf_SetBossBarBoss(lv_bar, lp_unit, true);
-    libNtve_gf_MoveBossBar(lv_bar, c_anchorTop, 0, 50);
+    gf_TargetBarApply(lp_player);
 }
 
 bool gf_IsClickEnemy (int lp_player, unit lp_unit) {

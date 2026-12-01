@@ -321,6 +321,10 @@ void gf_HeroDropLand (int lp_player) {
     CameraSetValue(lp_player, c_cameraValuePitch, c_DROP_LAND_PITCH, 0.5, 0.0, 0.0);
     CameraSetValue(lp_player, c_cameraValueDistance, c_DROP_CAM_DISTANCE, 0.5, 0.0, 0.0);
     gf_PodImpactNow(lv_at);
+    // The heavy ground impact, this seat, every touchdown (R-DROP-15).
+    gv_dropLandSoundValid = CatalogEntryIsValid(c_gameCatalogSound, c_DROP_LAND_SOUND);
+    SoundPlay(SoundLink(c_DROP_LAND_SOUND, c_soundIndexAny), PlayerGroupSingle(lp_player), 100.0, 0.0);
+    gv_dropLandSounds[lp_player] += 1;
     // Facing: the drop yaw (the camera yaw of every drop); no camera read.
     if (!UnitIsAlive(lv_hero)) {
         lv_hero = gf_HeroReturn(lp_player, lv_hero, lv_at, c_DROP_YAW);

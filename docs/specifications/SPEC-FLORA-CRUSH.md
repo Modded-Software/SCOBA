@@ -9,7 +9,10 @@ Implements REQ-FLORA-CRUSH.
 - Rows: x, y, z, kind, effect size. Sorted into 8 x 8 cell buckets on a 32 x 32 grid.
 - Effect size = doodad scale x family spacing / 3.0.
 - `src/` holds an empty table; `apply_flora` writes the real table and
-  `check_flora` fails the build when it differs from the plan.
+  `check_flora` fails the build when it differs from the plan. The
+  cinematic expansion's jungle grass (SPEC-INTRO 3.13) joins the rows
+  (`flora/build.crush_rows` reads its report), so it crushes too; the
+  flora plan comparison excludes it.
 
 ## Stomp config (`scripts/app/systems/stomp.galaxy`)
 
@@ -101,7 +104,9 @@ replaces a row (16 rows).
 
 - Every 1/16 s per hero player: each live unit of a stomp row adds
   amp = shake x 0.04 x radius x speed share x (1 - d / (12 x radius)); d from
-  the hero. The step rate is the row's `stepHz`.
+  the hero. The step rate is the row's `stepHz`. The speed share is the
+  unit's speed this moment over its full speed now (`c_unitPropCurrent`, so
+  a hero's speed points count), at most 1.
 - Stepped wave: a jolt per footfall (2 Hz at full speed), then x(-0.35) per
   tick, random 0.7-1.0 per step; roll random sign.
 - Sum capped: height +-0.06, roll +-0.5 deg. Written with `CameraSetValue`,

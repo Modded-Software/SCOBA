@@ -16,6 +16,8 @@ const int c_HIRE_POOR = 8;
 
 int[16] gv_hireCount;               // hires per player (tests)
 int[16] gv_hireLast;                // last gf_HireCheck result per player (tests)
+string[16] gv_hireButtonText;       // last button text per player (tests)
+string[16] gv_hireCostText;         // last cost text per player, "" for none (tests)
 
 int gf_HireMinerals (unit lp_unit) {
     return UnitTypeGetCost(UnitGetType(lp_unit), c_unitCostMinerals);
@@ -92,21 +94,28 @@ bool gf_HireExecute (int lp_player, unit lp_unit) {
     return true;
 }
 
-// The Order dialog for the current target: "Hire m/g" on a hireable unit,
-// "Order" on an own unit, hidden otherwise.
+// The Order dialog for the current target: "Hire" on a hireable unit, with
+// its cost right of the button as the wallet shows money (mineral and gas
+// icons with the amounts, R-PROG-30); "Order" on an own unit, no cost;
+// hidden otherwise.
 void gf_HireButtonApply (int lp_player) {
     unit lv_unit = gv_unitTarget[lp_player];
     bool lv_own = UnitIsValid(lv_unit) && (UnitGetOwner(lv_unit) == lp_player);
     bool lv_hire = gf_HireOffered(lp_player, lv_unit);
-    text lv_label = StringToText("Order");
+    string lv_label = "Order";
+    string lv_cost = "";
     text lv_tip = StringToText("Order this unit");
 
     if (lv_hire) {
-        lv_label = StringToText("Hire " + IntToString(gf_HireMinerals(lv_unit)) + "/" + IntToString(gf_HireVespene(lv_unit)));
+        lv_label = "Hire";
+        lv_cost = gf_WalletResourceText(lp_player, "", gf_HireMinerals(lv_unit), gf_HireVespene(lv_unit), c_WALLET_ICON_SIZE);
         lv_tip = StringToText("Hire this unit for its minerals and gas");
     }
-    libNtve_gf_SetDialogItemText(gv_sCOBAOrderButton, lv_label, PlayerGroupSingle(lp_player));
+    gv_hireButtonText[lp_player] = lv_label;
+    gv_hireCostText[lp_player] = lv_cost;
+    libNtve_gf_SetDialogItemText(gv_sCOBAOrderButton, StringToText(lv_label), PlayerGroupSingle(lp_player));
     libNtve_gf_SetDialogItemTooltip(gv_sCOBAOrderButton, lv_tip, PlayerGroupSingle(lp_player));
+    libNtve_gf_SetDialogItemText(gv_sCOBAOrderCost, StringToText(lv_cost), PlayerGroupSingle(lp_player));
     DialogSetVisible(gv_sCOBAOrderDialog, PlayerGroupSingle(lp_player), lv_own || lv_hire);
 }
 

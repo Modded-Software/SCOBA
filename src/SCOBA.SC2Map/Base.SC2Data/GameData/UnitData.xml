@@ -316,26 +316,16 @@
         <LifeMax value="100"/>
         <KillXP value="100"/>
     </CUnit>
-    <CUnit id="Infestor">
-        <LifeStart value="2500"/>
-        <LifeMax value="2500"/>
-        <EnergyStart value="500"/>
-        <EnergyMax value="500"/>
-    </CUnit>
-    <CUnit id="InfestorBurrowed">
-        <LifeStart value="2500"/>
-        <LifeMax value="2500"/>
-        <EnergyStart value="500"/>
-        <EnergyMax value="500"/>
-    </CUnit>
     <CUnit id="Kerrigan">
         <FlagArray index="Invulnerable" value="0"/>
         <DefaultAcquireLevel value="None"/>
         <Response value="Nothing"/>
-        <LifeStart value="300"/>
-        <LifeMax value="300"/>
-        <EnergyStart value="300"/>
-        <EnergyMax value="300"/>
+        <!-- Heroes start at 100 life and 100 energy (operator 2026-11-30;
+             R-PROG-1). -->
+        <LifeStart value="100"/>
+        <LifeMax value="100"/>
+        <EnergyStart value="100"/>
+        <EnergyMax value="100"/>
         <AbilArray Link="SCOBAAutoAttackStatus"/>
         <AbilArray Link="SCOBAAutoAttackToggle"/>
         <AbilArray Link="SCOBARightClickToggle"/>
@@ -569,10 +559,9 @@
         <Footprint value=""/>
         <PlacementFootprint value=""/>
     </CUnit>
+    <!-- Stock weapons (AcidSpines, Talons, TalonsMissile; operator
+         2026-12-01). Only size, push and speed differ. -->
     <CUnit id="Queen">
-        <WeaponArray index="0" Link="Talons"/>
-        <WeaponArray index="1" Link="TalonsMissile"/>
-        <WeaponArray index="2" removed="1"/>
         <Radius value="3"/>
         <PushPriority value="11"/>
         <Speed value="2"/>
@@ -614,18 +603,14 @@
         <Footprint value="Footprint4x4"/>
         <PlacementFootprint value="Footprint4x4Contour"/>
     </CUnit>
-    <CUnit id="SpineCrawler">
+    <!-- Map defenses (operator 2026-12-01): the Sunken Colony (ground) and
+         the Spore Cannon (air) carry the stats the Spine and Spore Crawler
+         overrides had; both crawlers are stock again. Weapons: WeaponData.xml. -->
+    <CUnit id="SunkenColony">
         <LifeStart value="2000"/>
         <LifeMax value="2000"/>
     </CUnit>
     <CUnit id="SporeCannon">
-        <LifeStart value="6000"/>
-        <LifeMax value="6000"/>
-        <WeaponArray index="0" removed="1"/>
-        <Footprint value="Footprint5x5Contour"/>
-        <PlacementFootprint value="Footprint3x3Creep"/>
-    </CUnit>
-    <CUnit id="SporeCrawler">
         <LifeStart value="2000"/>
         <LifeMax value="2000"/>
     </CUnit>
@@ -644,8 +629,12 @@
         <PushPriority value="11"/>
         <DefaultAcquireLevel value="None"/>
         <Response value="Nothing"/>
-        <EnergyStart value="300"/>
-        <EnergyMax value="300"/>
+        <!-- Heroes start at 100 life and 100 energy (operator 2026-11-30;
+             R-PROG-1). The stat points add percent of these (R-PROG-10). -->
+        <LifeStart value="100"/>
+        <LifeMax value="100"/>
+        <EnergyStart value="100"/>
+        <EnergyMax value="100"/>
         <Speed value="3.1015"/>
         <AbilArray index="3" Link="heal"/>
         <AbilArray index="4" Link="GuardianShield"/>
@@ -823,6 +812,10 @@
          air speed 12 holds after lift-off (operator 2026-11-18: 16, then 12).
          Stock slot 3 is AssaultMode. -->
     <CUnit id="SCOBAVikingHero" parent="VikingFighter">
+        <!-- 100 life, as every hero (R-PROG-1); both morph states. The
+             Viking has no energy. -->
+        <LifeStart value="100"/>
+        <LifeMax value="100"/>
         <Height value="7.5"/>
         <Speed value="12"/>
         <Acceleration value="15.75"/>
@@ -839,6 +832,8 @@
          in place (operator 2026-11-18; stock in-place rate 999.8). Script
          turns follow these rates too (systems/turn_rate). -->
     <CUnit id="SCOBAVikingHeroAssault" parent="VikingAssault">
+        <LifeStart value="100"/>
+        <LifeMax value="100"/>
         <!-- Operator 2026-11-18: stock VikingAssault 2.25 + 25 %. -->
         <Speed value="2.8125"/>
         <TurningRate value="90"/>

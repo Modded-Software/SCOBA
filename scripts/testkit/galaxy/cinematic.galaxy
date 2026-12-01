@@ -4,9 +4,39 @@
 
 trigger gt_CineTest;
 
+// The engine's own answer: the target bar dialog is shown to the seat.
+bool gf_CineTargetBarVisible (int lp_player) {
+    int lv_dialog = libNtve_gv__BB_Dialog[gf_BossBarId(lp_player, 4)];
+
+    return lv_dialog != c_invalidDialogId && DialogIsVisible(lv_dialog, lp_player);
+}
+
+// Target bar, crosshairs and near DOF (R-CINE-11 to 13). Engine state
+// first (visible to the seat), the script's flags and counters beside it.
+void gf_CineSnapHud (string lp_tag) {
+    int lv_p = 1;
+
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "Target", UnitIsValid(gv_unitTarget[lv_p]));
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "TargetBar", gf_CineTargetBarVisible(lv_p));
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "TargetBarFlag", gv_targetBarShown[lv_p]);
+    BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "TargetBarHides", gv_targetBarHides[lv_p]);
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "ReticleVisible", gv_reticleImage != c_invalidDialogControlId && DialogControlIsVisible(gv_reticleImage, lv_p));
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "CineReticle", gv_cineReticleShown[lv_p]);
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "CineReticleVisible", gv_cineReticlePanel != c_invalidDialogControlId && DialogControlIsVisible(gv_cineReticlePanel, lv_p));
+    BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "CineKind", gv_cineReticleKind[lv_p]);
+    BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "CineTints", gv_cineReticleTints[lv_p]);
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "Tps", gf_TpsActive(lv_p));
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "DofCine", gv_cameraDofCine[lv_p]);
+    BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "DofNear100", FixedToInt(gv_cameraDofNear[lv_p] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "DofFar100", FixedToInt(gv_cameraDofFar[lv_p] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "Arm100", FixedToInt(CameraGetDistance(lv_p) * 100.0));
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "Aim", gv_aIMACTIVE[lv_p]);
+}
+
 void gf_CineSnap (string lp_tag) {
     int lv_p = 1;
 
+    gf_CineSnapHud(lp_tag);
     BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "On", gv_cineOn[lv_p]);
     BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "Box", gv_cineBox[lv_p]);
     BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "Bars", gf_CineBarsVisible(lv_p));
@@ -22,22 +52,39 @@ void gf_CineSnap (string lp_tag) {
     BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "Leaving", gf_CineBarsLeaving(lv_p));
     BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "SlideIns", gv_cineSlideIns[lv_p]);
     BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "SlideOuts", gv_cineSlideOuts[lv_p]);
-    if (gv_cineBarCtl[0] != c_invalidDialogControlId) {
-        BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "BarH", DialogControlGetHeight(gv_cineBarCtl[0], lv_p));
-        BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "BarH2", DialogControlGetHeight(gv_cineBarCtl[1], lv_p));
-    }
+    // The bar height has no engine getter on a hooked layout frame
+    // (DialogControlGetHeight errors there): the host test reads it from
+    // the layout file (test_cine_bars).
     BankSave(gv_dbgBank);
 }
 
-// Hero position x 100, for the input check.
+// Hero position x 100, for the input check. Raw state too: a walk that
+// does not happen must show why.
 void gf_CineSnapPos (string lp_tag) {
-    point lv_at = UnitGetPosition(gv_tPSUNIT[1]);
+    unit lv_u = gv_tPSUNIT[1];
+    point lv_at = UnitGetPosition(lv_u);
 
     BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "X100", FixedToInt(PointGetX(lv_at) * 100.0));
     BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "Y100", FixedToInt(PointGetY(lv_at) * 100.0));
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "Valid", UnitIsValid(lv_u));
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "Alive", UnitIsAlive(lv_u));
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "Paused", UnitTestState(lv_u, c_unitStatePaused));
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "MoveSup", UnitTestState(lv_u, c_unitStateMoveSuppressed));
+    BankValueSetFromFlag(gv_dbgBank, "cine", lp_tag + "Hidden", UnitTestState(lv_u, c_unitStateHidden));
+    BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "Orders", UnitOrderCount(lv_u));
+    BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "Stand", UnitBehaviorCount(lv_u, c_SCOBA_STAND_BEHAVIOR));
+    BankValueSetFromInt(gv_dbgBank, "cine", lp_tag + "Root", UnitBehaviorCount(lv_u, "SCOBAStandRoot"));
+    if (UnitOrderCount(lv_u) > 0) {
+        BankValueSetFromString(gv_dbgBank, "cine", lp_tag + "O0Abil", AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(lv_u, 0))));
+    }
 }
 
 bool gt_CineTest_Func (bool testConds, bool runActions) {
+    int lv_stand;
+    int lv_root;
+    bool lv_issued;
+    unit lv_enemy;
+
     if (!runActions) {
         return true;
     }
@@ -64,9 +111,25 @@ bool gt_CineTest_Func (bool testConds, bool runActions) {
     Wait(0.5, c_timeGame);
     gf_CineSnap("on");
 
-    // Input stays free: a move order walks the hero.
+    // Input stays free: a move order walks the hero. Combat stand stops
+    // click-move by design (gt_DisableClickMove): drop it for the walk.
+    lv_stand = UnitBehaviorCount(gv_tPSUNIT[1], c_SCOBA_STAND_BEHAVIOR);
+    if (lv_stand > 0) {
+        UnitBehaviorRemove(gv_tPSUNIT[1], c_SCOBA_STAND_BEHAVIOR, lv_stand);
+    }
+    // The root behavior suppresses movement until the sync tick drops it:
+    // drop it here too, or the move order lands on a rooted hero.
+    lv_root = UnitBehaviorCount(gv_tPSUNIT[1], "SCOBAStandRoot");
+    if (lv_root > 0) {
+        UnitBehaviorRemove(gv_tPSUNIT[1], "SCOBAStandRoot", lv_root);
+    }
     gf_CineSnapPos("moveA");
-    UnitIssueOrder(gv_tPSUNIT[1], OrderTargetingPoint(AbilityCommand("move", 0), PointWithOffset(gv_dbgAnchor, 3.0, 0.0)), c_orderQueueReplace);
+    // Toward the map centre: due east of the spawn can be blocked ground,
+    // and the engine drops an unreachable move order (20261129-231x).
+    lv_issued = UnitIssueOrder(gv_tPSUNIT[1], OrderTargetingPoint(AbilityCommand("move", 0), PointWithOffsetPolar(gv_dbgAnchor, 3.0, AngleBetweenPoints(gv_dbgAnchor, Point(128.0, 128.0)))), c_orderQueueReplace);
+    BankValueSetFromFlag(gv_dbgBank, "cine", "moveIssued", lv_issued);
+    BankValueSetFromInt(gv_dbgBank, "cine", "moveOrders0", UnitOrderCount(gv_tPSUNIT[1]));
+    BankSave(gv_dbgBank);
     Wait(1.5, c_timeGame);
     gf_CineSnapPos("moveB");
 
@@ -97,6 +160,38 @@ bool gt_CineTest_Func (bool testConds, bool runActions) {
     gf_CineSnap("off");
     Wait(1.0, c_timeGame);
     gf_CineSnap("offDone");
+
+    // Target bar, pixel crosshair, near DOF (R-CINE-11 to 13). A target
+    // held before the mode: its bar shows.
+    lv_enemy = gf_DbgSpawnOne("cine", 8.0, 500.0);
+    gf_UnitTargetSet(1, lv_enemy);
+    Wait(0.5, c_timeGame);
+    gf_CineSnap("hud0");
+    gf_CineKeyPress(1, false);
+    Wait(0.5, c_timeGame);
+    gf_CineSnap("hud1");
+    // Negative: a target taken in the mode shows no bar.
+    gf_UnitTargetSet(1, null);
+    gf_UnitTargetSet(1, lv_enemy);
+    Wait(0.5, c_timeGame);
+    gf_CineSnap("hud2");
+    // Negative: TPS off in the mode, no pixel crosshair.
+    UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("SCOBATPSToggle", 1)), c_orderQueueReplace);
+    Wait(0.5, c_timeGame);
+    gf_CineSnap("hud3");
+    UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("SCOBATPSToggle", 0)), c_orderQueueReplace);
+    Wait(0.5, c_timeGame);
+    // Off with the target still held: the bar is back.
+    gf_CineKeyPress(1, false);
+    Wait(0.5, c_timeGame);
+    gf_CineSnap("hud4");
+    // Negative: the target is dropped in the mode; the leave shows no bar.
+    gf_CineKeyPress(1, false);
+    gf_UnitTargetSet(1, null);
+    gf_CineKeyPress(1, false);
+    Wait(0.5, c_timeGame);
+    gf_CineSnap("hud5");
+    gf_DbgClearEnemies();
 
     UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("SCOBATPSToggle", 1)), c_orderQueueReplace);
     Wait(0.3, c_timeGame);

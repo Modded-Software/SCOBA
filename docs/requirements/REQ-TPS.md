@@ -75,7 +75,7 @@ Implementation lives in [SPEC-TPS](../specifications/SPEC-TPS.md).
 | R-TPS-20 | The mouse cursor MUST be hidden in TPS. |
 | R-TPS-21 | Mouse look MUST be on in TPS. |
 | R-TPS-22 | The crosshair MUST be shown at the screen center. |
-| R-TPS-23 | The crosshair MUST be gray over an enemy that is out of range. |
+| R-TPS-23 | The crosshair MUST be dark green over an enemy that is out of range (operator 2026-12-01; gray before). It MUST NOT be yellow: yellow is for a friendly unit only (R-TPS-25). |
 | R-TPS-24 | The crosshair MUST be green over an enemy that is in range. |
 | R-TPS-25 | The crosshair MUST be yellow over a friendly unit. |
 | R-TPS-26 | The crosshair MUST have its normal color over anything else. |
@@ -180,7 +180,7 @@ uses for each.
 | AC-TPS-4 | Aiming, look up and down slowly: the torso pitches. The head does not tilt separately. |
 | AC-TPS-4a | In TPS, not aiming, flick the camera sideways or up and down: the head turns ahead of the torso, then settles back. |
 | AC-TPS-5 | Enter TPS: the cursor is hidden, the crosshair shows, mouse look is on. |
-| AC-TPS-6 | Point the crosshair at an out-of-range enemy, an in-range enemy, a friendly unit, and the ground: it is gray, green, yellow, and normal. |
+| AC-TPS-6 | Point the crosshair at an out-of-range enemy, an in-range enemy, a friendly unit, and the ground: it is dark green, green, yellow, and normal. |
 | AC-TPS-7 | Click the middle button and release it: the camera stops turning, the cursor shows, the crosshair hides. Click it again: all three return. |
 | AC-TPS-8 | Press Alt in TPS: nothing changes. |
 | AC-TPS-9 | Hold the right button: the camera moves to the side arm and the field of view drops. Release: both return. |

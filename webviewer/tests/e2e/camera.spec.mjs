@@ -27,12 +27,14 @@ const groundAt = (page, box, x, y) => page.evaluate(([x, y]) => window.scobaedit
 const eyeOf = (c) => [0, 1, 2].map((i) => c.target[i] + c.distance * [Math.cos(c.pitch) * Math.cos(c.yaw), Math.cos(c.pitch) * Math.sin(c.yaw), Math.sin(c.pitch)][i]);
 const gap = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 
-async function drag(page, button, from, to, alt = false) {
+async function drag(page, button, from, to, alt = false, ctrl = false) {
   await page.mouse.move(from[0], from[1]);
   if (alt) await page.keyboard.down('Alt');
+  if (ctrl) await page.keyboard.down('Control');
   await page.mouse.down({ button });
   await page.mouse.move(to[0], to[1], { steps: 4 });
   await page.mouse.up({ button });
+  if (ctrl) await page.keyboard.up('Control');
   if (alt) await page.keyboard.up('Alt');
 }
 
@@ -114,4 +116,61 @@ test('negative: a middle drag without alt moves the eye', async ({ page }) => {
   const c0 = await camera(page);
   await drag(page, 'middle', centre, [centre[0] + 100, centre[1]]);
   expect(gap(eyeOf(c0), eyeOf(await camera(page)))).toBeGreaterThan(0.5);
+});
+
+test('Ctrl makes a camera drag a quarter of its rate (R-VIEW-143)', async ({ page }) => {
+  const box = await open(page);
+  const press = [box.x + box.width * 0.7, box.y + box.height * 0.7];
+  const c0 = await camera(page);
+  await drag(page, 'middle', press, [press[0] + 100, press[1] - 40], false, true);
+  const c1 = await camera(page);
+  // A quarter of the normal turn for the same pixels.
+  expect(c0.yaw - c1.yaw).toBeCloseTo(100 * RATE * 0.25, 3);
+  expect(c0.pitch - c1.pitch).toBeCloseTo(40 * RATE * 0.25, 3);
+  // Negative: without Ctrl the same drag turns four times as far.
+  await page.evaluate((v) => window.scobaeditor.view(v), VIEW);
+  const d0 = await camera(page);
+  await drag(page, 'middle', press, [press[0] + 100, press[1] - 40]);
+  const d1 = await camera(page);
+  expect(d0.yaw - d1.yaw).toBeCloseTo(100 * RATE, 3);
+});
+
+test('a quick press under 2 px is a click, not a drag; a fast 12 px flick is a drag (R-VIEW-142)', async ({ page }) => {
+  const box = await open(page);
+  const at = [box.x + box.width * 0.6, box.y + box.height * 0.6];
+  const c0 = await camera(page);
+  // A press with a 1 px move, released at once: under 2 px and under the hold time, a click.
+  await page.mouse.move(at[0], at[1]);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(at[0] + 1, at[1], { steps: 1 });
+  await page.mouse.up({ button: 'middle' });
+  const c1 = await camera(page);
+  expect(c1.yaw).toBeCloseTo(c0.yaw, 9);
+  expect(c1.pitch).toBeCloseTo(c0.pitch, 9);
+  expect(c1.target).toEqual(c0.target);
+  // A fast 12 px flick at once: over the travel threshold, a drag, the camera turns.
+  await page.mouse.move(at[0], at[1]);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(at[0] + 12, at[1], { steps: 1 });
+  await page.mouse.up({ button: 'middle' });
+  const c2 = await camera(page);
+  expect(Math.abs(c2.yaw - c1.yaw)).toBeGreaterThan(0.001);
+});
+
+test('Ctrl quarters a stored sensitivity too (R-VIEW-150, R-VIEW-143)', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('viewer.mouse.sensitivity', JSON.stringify(1)));
+  const box = await open(page);
+  const rate = 0.004 * 1; // sensitivity 1 stored
+  const press = [box.x + box.width * 0.7, box.y + box.height * 0.7];
+  const c0 = await camera(page);
+  await drag(page, 'middle', press, [press[0] + 100, press[1]], false, true);
+  const c1 = await camera(page);
+  // Ctrl: a quarter of the stored-sensitivity rate.
+  expect(c0.yaw - c1.yaw).toBeCloseTo(100 * rate * 0.25, 3);
+  // Negative: without Ctrl the full stored rate.
+  await page.evaluate((v) => window.scobaeditor.view(v), VIEW);
+  const d0 = await camera(page);
+  await drag(page, 'middle', press, [press[0] + 100, press[1]]);
+  const d1 = await camera(page);
+  expect(d0.yaw - d1.yaw).toBeCloseTo(100 * rate, 3);
 });

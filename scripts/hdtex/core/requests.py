@@ -243,6 +243,22 @@ def _make(
                 reference = planes
                 reference_id = variants.variant_id(prefix, max(kept["size"]))
             continue
+        if last:
+            # A free revision whose plain recipe is kept and sound: the size is
+            # a new variant beside it, encoded from the kept planes, no job
+            # (R-HD-86). The kept entry is not touched.
+            plain, rev = variants.revision_of(recipe)
+            if rev > 1:
+                plain_kept = game.entry(texture.origin, plain)
+                if (
+                    plain_kept is not None
+                    and plain_kept["original"]["sha256"] == sha256
+                    and not results.edges_off(plain_kept, texture.tiles)
+                ):
+                    note(step=index + 1, phase=ENCODING, jobs=[])
+                    return keptrecipe.beside(
+                        game, texture, plain_kept, recipe, size, original, reference
+                    )
         if recipe_steps[index].edit:
             # No model makes an edit: only its transfer does.
             raise RequestError(
@@ -365,9 +381,12 @@ def make(
     """Make a variant of a texture: its recipe, at the size asked for, and the recipes before it. Returns the entry
     of the recipe that serves the request.
 
-    Its size is at most the largest side (variants.max_side). The file of
-    that size is kept, and of no other (R-HD-123). A recipe that is kept
-    and lacks the size gets it with no job (`keptrecipe.with_size`).
+    Its size is at most the largest side (variants.max_side, R-HD-123).
+    A request keeps the file of the size it asks for; each size of a recipe
+    is its own variant beside the kept ones (R-HD-86, operator 2026-11-29,
+    A3). The keep-one-size choice was the agent's, not R-HD-123's; it is
+    now R-HD-86's rule. A recipe that is kept and lacks the size makes a
+    new variant of that size with no job (`keptrecipe.with_size`).
 
     A kept variant is never made again (R-HD-158). One that is sound is
     the answer. One that is stale, or has edges of the other rule, stays

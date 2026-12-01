@@ -100,6 +100,15 @@ void gf_HeroBindPlayer (int lp_player, unit lp_hero) {
     gf_HeroApplyToggles(lp_hero);
     UnitBehaviorRemove(lp_hero, "UnitDirectControl", 1);
     UnitBehaviorAdd(lp_hero, "UnitDirectControl", lp_hero, 1);
+    // The player's stat points go with the player: every stat is written
+    // to the body it now plays (R-PROG-16). Before, a body switched to kept
+    // its data values while the panel showed the player's percents.
+    // HP regen holds from the first moment, not from the first point spent
+    // (R-PROG-11; operator 2026-11-30: the panel read 2.00 /s at 0 points).
+    gf_StatApplyAll(lp_player);
+    // The skills go with the player too: the body has the ones its player
+    // learned, and no other (R-PROG-63).
+    gf_SkillsApply(lp_player, lp_hero);
     UnitSetState(lp_hero, c_unitStateStatusBar, false);
     UnitXPGainEnable(lp_hero, null, true);
     gf_ControlApply(lp_player);

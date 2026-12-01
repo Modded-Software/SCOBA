@@ -34,7 +34,10 @@ TREE_TYPE = "ZerusTree"
 # The map's ModelData sets VariationCount 12; placed trees name 0-14. A
 # variation >= 12 may show its own model or the wrapped one: fill both.
 TREE_VARIATION_COUNT = 12
-SPORE_UNITS = ("SporeCannon", "SporeCrawler")
+# Placed units that get a round blocker from their measured mesh. None since
+# 2026-12-01 (operator): the Spore Cannon is drawn at stock scale and keeps
+# its stock footprint; the Spore Crawler is stock and no longer placed.
+SPORE_UNITS: tuple[str, ...] = ()
 # Units with a fixed square blocker, side in cells (operator, 2026-11-20:
 # 12x12 for the caged ultralisk, "increase the blocking and terrain
 # flattening footprint"; its hit shapes reach 5 to 6.8 from the centre. Before, 2026-11-19:

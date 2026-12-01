@@ -1,0 +1,199 @@
+// Module: systems/progress/hero_save
+// The hero's progress between games (REQ-PROGRESSION 3.6, SPEC-PROGRESSION
+// 8): level, XP, the free stat and skill points, the points per stat, the
+// skills learned, and the wallet. One bank per player (c_HERO_SAVE_BANK).
+// Written when a point is spent, a skill is learned or a level is gained,
+// and every c_HERO_SAVE_PERIOD seconds while there is new XP or the wallet
+// changed. Read once per seat: at map init, or with the periodic write
+// once its hero is bound.
+
+// A seat with a save: a hero player that a person plays.
+bool gf_HeroSavePlayer (int lp_player) {
+    return gf_IsHeroPlayer(lp_player) && PlayerType(lp_player) == c_playerTypeUser && PlayerStatus(lp_player) == c_playerStatusActive;
+}
+
+// The wallet as the save has it: after a write, a load, and the start
+// values (gf_WalletInit). A wallet that differs is progress not written
+// yet (R-PROG-54).
+void gf_HeroSaveWalletKnown (int lp_player) {
+    gv_heroSaveMinerals[lp_player] = PlayerGetPropertyInt(lp_player, c_playerPropMinerals);
+    gv_heroSaveVespene[lp_player] = PlayerGetPropertyInt(lp_player, c_playerPropVespene);
+}
+
+bool gf_HeroSaveWalletChanged (int lp_player) {
+    return PlayerGetPropertyInt(lp_player, c_playerPropMinerals) != gv_heroSaveMinerals[lp_player]
+        || PlayerGetPropertyInt(lp_player, c_playerPropVespene) != gv_heroSaveVespene[lp_player];
+}
+
+// Writes the player's progress to its bank, now (R-PROG-51). False, and
+// nothing written: the save is off, the player has no save, its save was
+// not looked for yet (a write then would go over it), or its load is
+// still running.
+bool gf_HeroSaveWrite (int lp_player) {
+    bank lv_bank;
+    int lv_i;
+
+    if (!gv_heroSaveOn || !gf_HeroSavePlayer(lp_player)) {
+        return false;
+    }
+    // Their own test: the index is a seat's only past the one above.
+    if (!gv_heroSaveReady[lp_player] || gv_heroSaveBusy[lp_player]) {
+        return false;
+    }
+    lv_bank = BankLoad(gv_heroSaveBank, lp_player);
+    BankSectionCreate(lv_bank, c_HERO_SAVE_SECTION);
+    BankValueSetFromInt(lv_bank, c_HERO_SAVE_SECTION, "version", c_HERO_SAVE_VERSION);
+    BankValueSetFromInt(lv_bank, c_HERO_SAVE_SECTION, "level", gv_lEVEL[lp_player]);
+    BankValueSetFromInt(lv_bank, c_HERO_SAVE_SECTION, "xp", gv_xP[lp_player]);
+    BankValueSetFromInt(lv_bank, c_HERO_SAVE_SECTION, "statPoints", gv_availableStatPoints[lp_player]);
+    BankValueSetFromInt(lv_bank, c_HERO_SAVE_SECTION, "skillPoints", gv_availableAbilityPoints[lp_player]);
+    for (lv_i = 0; lv_i < c_STAT_COUNT; lv_i += 1) {
+        BankValueSetFromInt(lv_bank, c_HERO_SAVE_SECTION, "stat" + IntToString(lv_i), gv_sTATLEVEL[lp_player][lv_i]);
+    }
+    BankValueSetFromString(lv_bank, c_HERO_SAVE_SECTION, "skills", gv_heroSkillOrder[lp_player]);
+    BankValueSetFromInt(lv_bank, c_HERO_SAVE_SECTION, "minerals", PlayerGetPropertyInt(lp_player, c_playerPropMinerals));
+    BankValueSetFromInt(lv_bank, c_HERO_SAVE_SECTION, "vespene", PlayerGetPropertyInt(lp_player, c_playerPropVespene));
+    BankValueSetFromString(lv_bank, c_HERO_SAVE_SECTION, "build", c_SCOBA_BUILD_STAMP);
+    BankSave(lv_bank);
+    gf_HeroSaveWalletKnown(lp_player);
+    gv_heroSaveDirty[lp_player] = false;
+    gv_heroSaveWrites[lp_player] += 1;
+    return true;
+}
+
+// New progress that can wait for the next periodic write: XP.
+void gf_HeroSaveMark (int lp_player) {
+    if (gf_IsHeroPlayer(lp_player)) {
+        gv_heroSaveDirty[lp_player] = true;
+    }
+}
+
+// Writes every seat that has new progress. A seat whose save was not
+// looked for yet (no hero bound at map init) is loaded here instead.
+void gf_HeroSaveFlush () {
+    int lv_p;
+
+    for (lv_p = 1; lv_p <= 6; lv_p += 1) {
+        if (!gv_heroSaveReady[lv_p]) {
+            gf_HeroSaveLoad(lv_p);
+        }
+        else if (gv_heroSaveDirty[lv_p] || gf_HeroSaveWalletChanged(lv_p)) {
+            gf_HeroSaveWrite(lv_p);
+        }
+    }
+}
+
+// The script state of the player's save (R-PROG-50). False, and nothing
+// changed: the save is off, the player has none, or the file is of another
+// version (R-PROG-53). A value below its least is raised to it: a bank is
+// a file a person can edit.
+bool gf_HeroSaveReadState (int lp_player) {
+    bank lv_bank;
+    int lv_i;
+
+    if (!gv_heroSaveOn || !gf_HeroSavePlayer(lp_player)) {
+        return false;
+    }
+    lv_bank = BankLoad(gv_heroSaveBank, lp_player);
+    if (!BankSectionExists(lv_bank, c_HERO_SAVE_SECTION) || !BankKeyExists(lv_bank, c_HERO_SAVE_SECTION, "version")) {
+        return false;
+    }
+    if (BankValueGetAsInt(lv_bank, c_HERO_SAVE_SECTION, "version") != c_HERO_SAVE_VERSION) {
+        return false;
+    }
+    gv_lEVEL[lp_player] = MaxI(BankValueGetAsInt(lv_bank, c_HERO_SAVE_SECTION, "level"), 1);
+    gv_xP[lp_player] = MaxI(BankValueGetAsInt(lv_bank, c_HERO_SAVE_SECTION, "xp"), 0);
+    gv_availableStatPoints[lp_player] = MaxI(BankValueGetAsInt(lv_bank, c_HERO_SAVE_SECTION, "statPoints"), 0);
+    gv_availableAbilityPoints[lp_player] = MaxI(BankValueGetAsInt(lv_bank, c_HERO_SAVE_SECTION, "skillPoints"), 0);
+    for (lv_i = 0; lv_i < c_STAT_COUNT; lv_i += 1) {
+        gv_sTATLEVEL[lp_player][lv_i] = MaxI(BankValueGetAsInt(lv_bank, c_HERO_SAVE_SECTION, "stat" + IntToString(lv_i)), 0);
+    }
+    // The wallet (R-PROG-54, 55). A save from before it was kept has no
+    // such keys: the wallet stays as it is, the start values.
+    if (BankKeyExists(lv_bank, c_HERO_SAVE_SECTION, "minerals") && BankKeyExists(lv_bank, c_HERO_SAVE_SECTION, "vespene")) {
+        PlayerModifyPropertyInt(lp_player, c_playerPropMinerals, c_playerPropOperSetTo, MaxI(BankValueGetAsInt(lv_bank, c_HERO_SAVE_SECTION, "minerals"), 0));
+        PlayerModifyPropertyInt(lp_player, c_playerPropVespene, c_playerPropOperSetTo, MaxI(BankValueGetAsInt(lv_bank, c_HERO_SAVE_SECTION, "vespene"), 0));
+        gv_heroSaveWallet[lp_player] = true;
+        gf_HeroSaveWalletKnown(lp_player);
+    }
+    return true;
+}
+
+// A word of the skill list that is a whole number, as it was written.
+bool gf_HeroSaveIsIndex (string lp_word) {
+    return lp_word != "" && IntToString(StringToInt(lp_word)) == lp_word;
+}
+
+// Puts the player's save onto its bound hero (R-PROG-52). The script state
+// first. Then each saved skill is picked again in its order, through the
+// code a click runs (gf_AbilityLearn): the rows, the trees and the key
+// column end as they were. A pick that cannot be made again leaves its
+// point free (R-PROG-53). Then the stats are written and the pools filled.
+// False, and nothing changed: the save is off, the player has none, no
+// hero is bound yet (gf_HeroSaveFlush tries again), or no save was read.
+// With a bound hero the seat's save counts as looked for: from then on
+// its progress is written.
+bool gf_HeroSaveLoad (int lp_player) {
+    unit lv_hero;
+    string lv_list;
+    string lv_word;
+    int lv_n = 1;
+
+    if (!gv_heroSaveOn || !gf_HeroSavePlayer(lp_player)) {
+        return false;
+    }
+    lv_hero = gv_tPSUNIT[lp_player];
+    if (!UnitIsValid(lv_hero)) {
+        return false;
+    }
+    gv_heroSaveReady[lp_player] = true;
+    if (!gf_HeroSaveReadState(lp_player)) {
+        return false;
+    }
+    // No write while the picks run: the state is half the save.
+    gv_heroSaveBusy[lp_player] = true;
+    lv_list = BankValueGetAsString(BankLoad(gv_heroSaveBank, lp_player), c_HERO_SAVE_SECTION, "skills");
+    // The seat's skills are the save's: none from before the load. The
+    // table first: an empty one has no first row to open.
+    gf_InitializeAbilitiesButtons();
+    gf_SkillStateReset(lp_player);
+    gv_heroSaveSkillsBack[lp_player] = 0;
+    lv_word = StringWord(lv_list, lv_n);
+    while (lv_word != "" && lv_n <= c_HERO_SAVE_SKILLS) {
+        // The point this pick took, then the pick takes it again.
+        gv_availableAbilityPoints[lp_player] += 1;
+        if (!gf_HeroSaveIsIndex(lv_word) || !gf_AbilityLearn(lp_player, StringToInt(lv_word))) {
+            gv_heroSaveSkillsBack[lp_player] += 1;
+        }
+        lv_n += 1;
+        lv_word = StringWord(lv_list, lv_n);
+    }
+    // The unit and the panel as the state is now, also with no pick made.
+    gf_SkillsApply(lp_player, lv_hero);
+    gf_AbilitiesSelectionDialogUpdateButtonsandIcons(lp_player);
+    gf_StatApplyAll(lp_player);
+    UnitSetPropertyFixed(lv_hero, c_unitPropLifePercent, 100.0);
+    UnitSetPropertyFixed(lv_hero, c_unitPropEnergyPercent, 100.0);
+    gf_XpBarRefresh(lp_player);
+    // The scene hides the map dialogs (as gf_AwardExperience).
+    if (!gf_SceneActive(lp_player)) {
+        gf_ShowStasLevelingInterface(lp_player);
+        gf_ShowAbilityLevelingInterface(lp_player);
+    }
+    gv_heroSaveBusy[lp_player] = false;
+    gv_heroSaveLoads[lp_player] += 1;
+    return true;
+}
+
+bool gt_HeroSave_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    gf_HeroSaveFlush();
+    return true;
+}
+
+void gt_HeroSave_Init () {
+    gt_HeroSave = TriggerCreate("gt_HeroSave_Func");
+    TriggerAddEventTimePeriodic(gt_HeroSave, c_HERO_SAVE_PERIOD, c_timeGame);
+}

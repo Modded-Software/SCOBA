@@ -10,7 +10,7 @@ from __future__ import annotations
 import sqlite3
 from typing import TYPE_CHECKING
 
-from . import bakes, index, skins, view
+from . import bakes, index, skins, variants, view
 from .bakes import Bakes
 from .index import Row
 from .interfaces import Owner, Texture
@@ -18,6 +18,19 @@ from .results import Original
 
 if TYPE_CHECKING:
     from .dataset import Dataset
+
+
+def _current_sha(dataset: Dataset):
+    """The hash of a variant's file as its entry holds it now; None when it is not made (B19)."""
+
+    def resolve(asset: str, variant: str) -> str | None:
+        recipe, size = variants.split(variant)
+        made = dataset.made(dataset.texture(asset))
+        files = made[recipe].entry["files"] if recipe in made else {}
+        one = files.get(str(size))
+        return None if one is None else one["sha256"]
+
+    return resolve
 
 
 class StateWriter:
@@ -83,7 +96,7 @@ class StateWriter:
         """Work out an owner's state and write its row. False: it is as `before`, and nothing was written."""
         dataset = self.dataset
         baked, record = self.of(dataset.name)
-        state = view.owner_state(owner, dataset.skins_of(owner.id), baked, record)
+        state = view.owner_state(owner, dataset.skins_of(owner.id), baked, record, _current_sha(dataset))
         if before == (owner, state):
             return False
         index.put_owner(self.con, dataset.adapter.id, dataset.name, owner, state)

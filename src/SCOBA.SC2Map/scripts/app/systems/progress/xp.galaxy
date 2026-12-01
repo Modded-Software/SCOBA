@@ -1,7 +1,65 @@
-// Module: systems/xp
+// Module: systems/progress/xp
+// Hero XP (REQ-PROGRESSION 3.2). A death pays every hero player that
+// damaged the victim: its damage x c_XP_DAMAGE_MULT x the distance factor
+// / c_XP_BASE_DIVISOR. A heal pays its whole HP / c_XP_BASE_DIVISOR.
+
+fixed[16] gv_xpHealCarry;       // heal XP below 1 so far, kept for the next heal
+int[16] gv_xpLastAward;         // last death award per player (tests)
+int[16] gv_xpLastDamage100;     // its damage x 100
+int[16] gv_xpLastDist100;       // its hero-to-victim distance x 100
+int[16] gv_xpLastFactor1000;    // its distance factor x 1000
 
 bool gf_IsHeroPlayer (int lp_player) {
     return (lp_player >= 1 && lp_player <= 6);
+}
+
+// The share of the kill XP by the distance from the player's hero to the
+// victim (R-PROG-6): 1 up to c_XP_FULL_R, then a straight line down to
+// c_XP_FAR_FLOOR at c_XP_FAR_R, and the floor beyond. Never 0.
+fixed gf_XpDistanceFactor (int lp_player, unit lp_victim) {
+    fixed lv_dist;
+
+    if (!gf_IsHeroPlayer(lp_player) || !UnitIsValid(gv_tPSUNIT[lp_player]) || !UnitIsValid(lp_victim)) {
+        return c_XP_FAR_FLOOR;
+    }
+    lv_dist = DistanceBetweenPoints(UnitGetPosition(gv_tPSUNIT[lp_player]), UnitGetPosition(lp_victim));
+    if (lv_dist <= c_XP_FULL_R) {
+        return 1.0;
+    }
+    if (lv_dist >= c_XP_FAR_R) {
+        return c_XP_FAR_FLOOR;
+    }
+    return 1.0 - ((1.0 - c_XP_FAR_FLOOR) * (lv_dist - c_XP_FULL_R)) / (c_XP_FAR_R - c_XP_FULL_R);
+}
+
+// The XP of one player for one death: at least 1 for any damage (R-PROG-7).
+int gf_XpDeathAward (int lp_player, unit lp_victim, fixed lp_damage) {
+    fixed lv_factor = gf_XpDistanceFactor(lp_player, lp_victim);
+    int lv_xp = MaxI(FixedToInt((lp_damage * c_XP_DAMAGE_MULT * lv_factor) / c_XP_BASE_DIVISOR), 1);
+
+    gv_xpLastAward[lp_player] = lv_xp;
+    gv_xpLastDamage100[lp_player] = FixedToInt(lp_damage * 100.0);
+    gv_xpLastFactor1000[lp_player] = FixedToInt(lv_factor * 1000.0);
+    gv_xpLastDist100[lp_player] = -1;
+    if (UnitIsValid(gv_tPSUNIT[lp_player]) && UnitIsValid(lp_victim)) {
+        gv_xpLastDist100[lp_player] = FixedToInt(DistanceBetweenPoints(UnitGetPosition(gv_tPSUNIT[lp_player]), UnitGetPosition(lp_victim)) * 100.0);
+    }
+    return lv_xp;
+}
+
+// The XP of one heal (R-PROG-8): the whole HP healed, as before, divided by
+// c_XP_BASE_DIVISOR. Heals are small and many, so the part below 1 XP is
+// kept for the player's next heal; cutting it per heal would pay nothing.
+int gf_XpHealAward (int lp_player, fixed lp_amount) {
+    int lv_xp;
+
+    if (!gf_IsHeroPlayer(lp_player) || lp_amount <= 0.0) {
+        return 0;
+    }
+    gv_xpHealCarry[lp_player] += IntToFixed(FixedToInt(lp_amount)) / c_XP_BASE_DIVISOR;
+    lv_xp = FixedToInt(gv_xpHealCarry[lp_player]);
+    gv_xpHealCarry[lp_player] -= IntToFixed(lv_xp);
+    return lv_xp;
 }
 
 int gf_BossBarId (int lp_player, int lp_slot) {
@@ -30,9 +88,26 @@ void gf_ClearDamageRecord (int lp_tag) {
     }
 }
 
+// The XP boss bar of the player: its level text, its range and its value.
+// It stays hidden; the HUD bar (ui/player_bars) is the one shown.
+void gf_XpBarRefresh (int lp_player) {
+    int lv_xpBar = gf_BossBarId(lp_player, 3);
+    int lv_threshold;
+
+    if (lv_xpBar == 0) {
+        return;
+    }
+    lv_threshold = ((gv_lEVEL[lp_player] * 298) + PowI(2.0, gv_lEVEL[lp_player]));
+    libNtve_gf_DisplayBossBar(lv_xpBar, "Assets\\Textures\\btn-ability-kerrigan_revive.dds", (StringExternal("Param/Value/5E8CE3E3") + IntToText(gv_lEVEL[lp_player])), lv_threshold, PlayerGroupSingle(lp_player));
+    libNtve_gf_SetBossBarCurrentValue(lv_xpBar, gv_xP[lp_player], true);
+    libNtve_gf_SetBossBarMaximumValue(lv_xpBar, lv_threshold, true);
+    libNtve_gf_ShowHideBossBar(false, lv_xpBar);
+}
+
 void gf_AwardExperience (int lp_player, int lp_amount) {
     int lv_threshold;
     int lv_xpBar;
+    int lv_levelBefore;
 
     if (!gf_IsHeroPlayer(lp_player)) {
         return;
@@ -44,6 +119,7 @@ void gf_AwardExperience (int lp_player, int lp_amount) {
         return;
     }
 
+    lv_levelBefore = gv_lEVEL[lp_player];
     gv_xP[lp_player] += lp_amount;
     lv_xpBar = gf_BossBarId(lp_player, 3);
     libNtve_gf_SetBossBarCurrentValue(lv_xpBar, gv_xP[lp_player], true);
@@ -78,10 +154,15 @@ void gf_AwardExperience (int lp_player, int lp_amount) {
         lv_threshold = ((gv_lEVEL[lp_player] * 298) + PowI(2.0, gv_lEVEL[lp_player]));
     }
 
-    libNtve_gf_DisplayBossBar(lv_xpBar, "Assets\\Textures\\btn-ability-kerrigan_revive.dds", (StringExternal("Param/Value/5E8CE3E3") + IntToText(gv_lEVEL[lp_player])), lv_threshold, PlayerGroupSingle(lp_player));
-    libNtve_gf_SetBossBarCurrentValue(lv_xpBar, gv_xP[lp_player], true);
-    libNtve_gf_SetBossBarMaximumValue(lv_xpBar, lv_threshold, true);
-    libNtve_gf_ShowHideBossBar(false, lv_xpBar);
+    // The save (R-PROG-51): a new level and its points at once, XP alone
+    // with the next periodic write.
+    if (gv_lEVEL[lp_player] != lv_levelBefore) {
+        gf_HeroSaveWrite(lp_player);
+    }
+    else {
+        gf_HeroSaveMark(lp_player);
+    }
+    gf_XpBarRefresh(lp_player);
     // The scene hides the map dialogs; they come back at touchdown (R-INTRO-2).
     if (gf_SceneActive(lp_player)) {
         return;
@@ -187,7 +268,7 @@ bool gt_HealAward_Func (bool testConds, bool runActions) {
         return true;
     }
 
-    gf_AwardExperience(lv_healer, FixedToInt(lv_healAmount));
+    gf_AwardExperience(lv_healer, gf_XpHealAward(lv_healer, lv_healAmount));
     return true;
 }
 
@@ -232,7 +313,7 @@ bool gt_DeathAward_Func (bool testConds, bool runActions) {
         lv_damage = DataTableGetFixed(true, lv_key);
         if (lv_damage > 0.0) {
             if (lv_victimOwner != lv_player && libNtve_gf_PlayerIsEnemy(lv_player, lv_victimOwner, libNtve_ge_PlayerRelation_Ally) == false) {
-                lv_xp = FixedToInt(lv_damage * 6.0);
+                lv_xp = gf_XpDeathAward(lv_player, lv_victim, lv_damage);
                 gf_AwardExperience(lv_player, lv_xp);
             }
         }

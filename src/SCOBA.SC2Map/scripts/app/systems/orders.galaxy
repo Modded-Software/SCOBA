@@ -1,11 +1,23 @@
 // Module: systems/orders
 
+// The dialog is the button plus the hire cost to its right (R-PROG-30).
+// The button keeps its place: for a button centre lp_buttonX from the top
+// centre, the dialog centre is half the added width further right. No
+// dialog image: the cost stands on the screen as the wallet line does.
+int gf_OrderDialogX (int lp_buttonX) {
+    return lp_buttonX + ((c_ORDER_DIALOG_W - c_ORDER_BUTTON_W) / 2);
+}
+
 void gf_OrderCreate () {
-    DialogCreate(120, 56, c_anchorTop, -160, 160, false);
+    DialogCreate(c_ORDER_DIALOG_W, c_ORDER_BUTTON_H, c_anchorTop, gf_OrderDialogX(-160), 160, false);
     gv_sCOBAOrderDialog = DialogLastCreated();
-    libNtve_gf_CreateDialogItemButton(gv_sCOBAOrderDialog, 120, 56, c_anchorCenter, 0, 0, StringToText("Order this unit"), StringToText("Order"), "");
+    DialogSetImageVisible(gv_sCOBAOrderDialog, false);
+    libNtve_gf_CreateDialogItemButton(gv_sCOBAOrderDialog, c_ORDER_BUTTON_W, c_ORDER_BUTTON_H, c_anchorTopLeft, 0, 0, StringToText("Order this unit"), StringToText("Order"), "");
     gv_sCOBAOrderButton = DialogControlLastCreated();
     libNtve_gf_SetDialogItemRenderPriority(gv_sCOBAOrderButton, 900, PlayerGroupAll());
+    libNtve_gf_CreateDialogItemLabel(gv_sCOBAOrderDialog, c_ORDER_COST_W, c_ORDER_BUTTON_H, c_anchorTopLeft, c_ORDER_BUTTON_W + c_ORDER_COST_GAP, 0, StringToText(""), Color(100,100,100), false, 0.0);
+    gv_sCOBAOrderCost = DialogControlLastCreated();
+    libNtve_gf_SetDialogItemStyle(gv_sCOBAOrderCost, "SCOBAHudLineLeft", PlayerGroupAll());
     libNtve_gf_CreateDialogItemImage(gv_sCOBAOrderDialog, 9, 3, c_anchorTopLeft, 70, 41, StringToText(""), "Assets\\Textures\\white.dds", c_triggerImageTypeNormal, false, Color(255,255,255), c_triggerBlendModeNormal);
     libNtve_gf_SetDialogItemRenderPriority(DialogControlLastCreated(), 920, PlayerGroupAll());
     DialogSetVisible(gv_sCOBAOrderDialog, PlayerGroupAll(), false);

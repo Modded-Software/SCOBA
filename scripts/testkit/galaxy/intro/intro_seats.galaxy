@@ -18,6 +18,9 @@ void gf_ItSeatSnap (string lp_s, string lp_t) {
         BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Pods", gv_dropPods[lv_p]);
         BankValueSetFromFlag(gv_dbgBank, lp_s, lv_k + "HeroHidden", UnitTestState(gv_tPSUNIT[lv_p], c_unitStateHidden));
         BankValueSetFromFlag(gv_dbgBank, lp_s, lv_k + "HeroAlive", UnitIsAlive(gv_tPSUNIT[lv_p]));
+        BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Bars", gf_CineBarsVisible(lv_p));
+        BankValueSetFromFlag(gv_dbgBank, lp_s, lv_k + "BarsLeaving", gf_CineBarsLeaving(lv_p));
+        BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "LandSounds", gv_dropLandSounds[lv_p]);
     }
     BankSave(gv_dbgBank);
 }

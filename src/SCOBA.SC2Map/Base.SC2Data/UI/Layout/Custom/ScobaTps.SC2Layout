@@ -15,7 +15,60 @@
         <Visible val="false"/>
     </Frame>
 
+    <!-- One dot of the cinematic crosshair: a round dot of radius 1, the
+         white disc texture the build makes (scripts/mapgen/cine_dot.py),
+         tinted. 2 x 2 UI units. A UI unit is one pixel only on a screen
+         1200 high: at 1080 a frame of 1 unit is 0.9 pixel and is not drawn
+         where no pixel centre falls in it (operator 2026-12-01: three of
+         five 1 x 1 frames were gone). A frame of 2 always holds one. -->
+    <Frame type="Image" name="CineDotTemplate">
+        <Width val="2"/>
+        <Height val="2"/>
+        <Texture val="Ico\ScobaCineDot.dds"/>
+        <Color val="255,255,255"/>
+        <AcceptsMouse val="false"/>
+    </Frame>
+
     <Frame type="Frame" name="GameUI/UIContainer/FullscreenUpperContainer" file="GameUI">
+        <!-- Cinematic crosshair (R-CINE-12): a 10 x 10 frame at the screen
+             centre. Dot is the green centre dot. Arm0 to Arm3 stand above,
+             below, left and right of it, with a space of 2 between the
+             dots (a space of 1 can vanish as a 1 x 1 frame does). Script
+             shows the frame and tints the arms; the centre keeps its
+             colour. -->
+        <Frame type="Frame" name="ScobaCineCrosshair">
+            <Anchor side="Top" relative="$parent" pos="Mid" offset="0"/>
+            <Anchor side="Bottom" relative="$parent" pos="Mid" offset="0"/>
+            <Anchor side="Left" relative="$parent" pos="Mid" offset="0"/>
+            <Anchor side="Right" relative="$parent" pos="Mid" offset="0"/>
+            <Width val="10"/>
+            <Height val="10"/>
+            <AcceptsMouse val="false"/>
+            <Visible val="false"/>
+
+            <Frame type="Image" name="Dot" template="ScobaTps/CineDotTemplate">
+                <Anchor side="Top" relative="$parent" pos="Min" offset="4"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="4"/>
+                <Color val="38,255,38"/>
+            </Frame>
+            <Frame type="Image" name="Arm0" template="ScobaTps/CineDotTemplate">
+                <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="4"/>
+            </Frame>
+            <Frame type="Image" name="Arm1" template="ScobaTps/CineDotTemplate">
+                <Anchor side="Top" relative="$parent" pos="Min" offset="8"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="4"/>
+            </Frame>
+            <Frame type="Image" name="Arm2" template="ScobaTps/CineDotTemplate">
+                <Anchor side="Top" relative="$parent" pos="Min" offset="4"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+            </Frame>
+            <Frame type="Image" name="Arm3" template="ScobaTps/CineDotTemplate">
+                <Anchor side="Top" relative="$parent" pos="Min" offset="4"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="8"/>
+            </Frame>
+        </Frame>
+
         <Frame type="Image" name="ScobaCrosshair">
             <Anchor side="Top" relative="$parent" pos="Mid" offset="0"/>
             <Anchor side="Bottom" relative="$parent" pos="Mid" offset="0"/>

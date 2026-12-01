@@ -168,9 +168,11 @@
         <ScaleMax value="0.000500,0.000500,0.000500"/>
         <ScaleMin value="0.000500,0.000500,0.000500"/>
     </CModel>
+    <!-- Spore Crawler shot impact, fired by the Spore Cannon: 8x
+         (operator 2026-12-01; 4x before). -->
     <CModel id="SporeCrawlerAttackImpact">
-        <ScaleMax value="4.000000,4.000000,4.000000"/>
-        <ScaleMin value="4.000000,4.000000,4.000000"/>
+        <ScaleMax value="8.000000,8.000000,8.000000"/>
+        <ScaleMin value="8.000000,8.000000,8.000000"/>
         <Model value="Assets\Effects\Zerg\BioPlasmidMissileImpactEx1\BioPlasmidMissileImpactEx1.m3"/>
     </CModel>
     <CModel id="WarfieldFortress">

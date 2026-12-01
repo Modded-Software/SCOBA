@@ -12,7 +12,8 @@ from testkit.tests.textures.doubles import ROCK, Case
 
 ORIGIN = f"storage\\{ROCK}"
 UP = "pbrify@256"  # of a 64 texture: its own size
-SMALL = "pbrify@128"  # its half, the 2x size: kept when it is asked for (R-HD-123)
+SMALL = "pbrify@128"  # its half, the 2x size: asked for, made as a revision beside (R-HD-86)
+SMALL_KEPT = "pbrify~2@128"  # the variant that ask makes: its own entry beside pbrify
 ON_TOP = "pbrify@64+seedvr2@256"  # of a 16 texture: made from pbrify@64
 ROOM = "model:room"
 
@@ -36,31 +37,33 @@ class RemovalCase(Case):
 
 class RemoveTest(RemovalCase):
     def both(self) -> None:
-        """The recipe at two sizes: each asked for."""
+        """Two variants beside: pbrify@256 and pbrify~2@128, each asked for (R-HD-86)."""
         self.add()
         self.make()
         self.make(SMALL)
 
     def test_the_last_size_takes_the_recipe_folder(self) -> None:
         self.both()
-        self.remove(SMALL)
-        self.assertTrue(self.folder().exists(), "negative: one size is left")
+        self.remove(SMALL_KEPT)
+        self.assertTrue(self.folder().exists(), "negative: the other variant is left")
+        self.assertFalse(self.folder("pbrify~2").exists())
         self.remove()
         self.assertFalse(self.folder().exists())
         self.assertEqual(self.dataset().made(self.dataset().texture(ROCK)), {})
 
     def test_one_size_goes_and_the_others_stay(self) -> None:
         self.both()
-        self.remove(SMALL)
-        self.assertFalse((self.folder() / "128.dds").exists())
+        self.remove(SMALL_KEPT)
+        self.assertFalse(self.folder("pbrify~2").exists())
         self.assertTrue((self.folder() / "256.dds").is_file())
         made = self.dataset().made(self.dataset().texture(ROCK))
         self.assertEqual(made["pbrify"].sizes(), [256])
+        self.assertNotIn("pbrify~2", made)
 
     def test_a_failed_request_keeps_its_note(self) -> None:
         self.both()
         write_json(self.folder() / progress.FILE, {"pid": 1, "started": 0, "step": 1, "steps": 1, "phase": "upscaling", "jobs": [], "failed": "it broke"})
-        self.remove(SMALL)
+        self.remove(SMALL_KEPT)
         self.remove()
         self.assertTrue((self.folder() / progress.FILE).is_file())
         self.assertFalse((self.folder() / ENTRY).exists())

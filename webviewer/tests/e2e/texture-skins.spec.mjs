@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures.mjs';
-import { cleanOwner, menu, openPage, ownerOf, place, shown, skinChoices, viewState } from '../skins.mjs';
+import { cleanOwner, makeSkin, menu, openPage, ownerOf, place, shown, skinChoices, viewState } from '../skins.mjs';
 
 // The skins of the instances (SPEC-VIEWER 17.4, src/page/core/skins.ts): an
 // instance shows one skin of its owner. Original names nothing: it shows the
@@ -120,5 +120,51 @@ test('Ctrl+L never reaches the browser, in the page, a text field or the texture
   expect(await cancelled('j', 'page')).toBe(false);
   expect(await cancelled('l', 'page', { ctrlKey: true, shiftKey: true })).toBe(false);
   expect(await cancelled('l', 'page', {})).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('choosing a skin keeps the list open; a second click on its button closes it (R-VIEW-139)', async ({ page, request }) => {
+  await cleanOwner(request, 'scoba', 'unit:Zergling');
+  await makeSkin(request, 'scoba', 'unit:Zergling', 'hd', {});
+  const errors = await openPage(page);
+  const zergling = await place(page, 'Zergling');
+  await menu(page, zergling);
+  const list = page.locator('#anim-menu ul.skin-list');
+  const button = page.locator('#anim-menu button.skin-choice');
+  await button.click();
+  await expect(list).toBeVisible();
+  // Choosing the skin keeps the list open and marks the row.
+  await page.locator('#anim-menu ul.skin-list li[data-skin="hd"] button.skin-pick').click();
+  await expect(button).toContainText('hd');
+  await expect(list).toBeVisible();
+  await expect(page.locator('#anim-menu ul.skin-list li[data-skin="hd"] button.skin-pick')).toHaveClass(/chosen/);
+  // Negative: a second click on the button closes it.
+  await button.click();
+  await expect(list).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('a drag on the menu title moves it and keeps it open; Escape closes it (R-VIEW-138)', async ({ page }) => {
+  const errors = await openPage(page);
+  const marine = await place(page, 'Marine');
+  await menu(page, marine);
+  const node = page.locator('#anim-menu');
+  await expect(node).toBeVisible();
+  const before = await node.boundingBox();
+  const handle = node.locator('.title');
+  const h = await handle.boundingBox();
+  // A left drag on the title moves the menu with the pointer.
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + h.width / 2 + 60, h.y + h.height / 2 + 40, { steps: 5 });
+  await page.mouse.up();
+  const after = await node.boundingBox();
+  expect(after.x).toBeCloseTo(before.x + 60, 0);
+  expect(after.y).toBeCloseTo(before.y + 40, 0);
+  // It stays open while moved.
+  await expect(node).toBeVisible();
+  // Escape closes it.
+  await page.keyboard.press('Escape');
+  await expect(node).toBeHidden();
   expect(errors).toEqual([]);
 });

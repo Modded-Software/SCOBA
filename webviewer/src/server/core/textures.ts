@@ -14,10 +14,10 @@
 // none runs, with the command the pipeline names (its GPU is the pipeline's
 // rule).
 
-import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { basename, join, relative, sep } from 'node:path';
+import { basename, join, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { asksFrom, ORIGINAL, recipeOf, variantId, type TextureAsk, type BakeAsk, type BakeBody, type OwnerBody, type OwnerLookup, type SkinAsk, type SkinBody, type SkinUpscaled, type TextureRemoveAsk, type TextureRequestAsk, type TexturesBody, type TexturesHead, type TextureState, type UnbakeAsk } from '../../shared/textures';
 import { HttpError } from './backend';
@@ -110,24 +110,21 @@ const text = (value: unknown, what: string): string => {
 };
 
 /**
- * The hash of the code that works states out, as scripts/hdtex/core/view.py `code` makes it: every `.py` under
- * scripts/hdtex/ and every file under sql/texture-index/, by path from the repository root, in path order.
- * A head of other code is indexed again at the start, so a change of the pipeline needs no step of a person.
+ * The hash of the code that works states out, read from the pipeline itself (D41): `hd_textures.py code`
+ * answers scripts/hdtex/core/view.py `code`. The rule lives in one language; the server does not re-hash
+ * the files. A head of other code is indexed again at the start, so a change of the pipeline needs no step
+ * of a person.
  */
-export function pipelineCode(repoRoot: string): string {
-  const files = [
-    ...readdirSync(join(repoRoot, 'scripts', 'hdtex'), { recursive: true, withFileTypes: true }).filter((one) => one.isFile() && one.name.endsWith('.py')),
-    ...readdirSync(join(repoRoot, 'sql', 'texture-index'), { recursive: true, withFileTypes: true }).filter((one) => one.isFile()),
-  ].map((one) => relative(repoRoot, join(one.parentPath, one.name)).split(sep).join('/'));
-  // Python sorts str by code point; so does this for the ASCII paths of the repository.
-  files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  const digest = createHash('sha256');
-  for (const one of files) {
-    digest.update(`${one}\0`);
-    digest.update(readFileSync(join(repoRoot, one)));
-    digest.update('\0');
-  }
-  return digest.digest('hex');
+export function pipelineCode(repoRoot: string, env: NodeJS.ProcessEnv): string {
+  const clean = { ...env };
+  delete clean['VIRTUAL_ENV'];
+  delete clean['PYTHONPATH'];
+  const out = execFileSync(
+    'uv',
+    ['run', '--project', repoRoot, 'python', join(repoRoot, 'scripts', 'hd_textures.py'), 'code'],
+    { cwd: repoRoot, env: clean, encoding: 'utf8' },
+  );
+  return String(asObject(JSON.parse(out))['code']);
 }
 
 /** The sides TEXTURE_MAX_SIDE may name (scripts/hdtex/core/variants.py MAX_SIDES); unset, the largest. */
@@ -162,7 +159,7 @@ export function pipelineTextures(settings: PipelineSettings): TextureService {
   const current = (head: TexturesHead): boolean => typeof head.bake === 'string' && head.maxSide === maxSide;
   // The pipeline's code at the start. Only the start compares it: the code may change while the server runs,
   // and the next command writes the head of the code it ran.
-  const code = pipelineCode(settings.repoRoot);
+  const code = pipelineCode(settings.repoRoot, env);
   /** The dataset's head was written by this code: its states need not be worked out again. */
   const sameCode = (head: TexturesHead): boolean => head.code === code;
   /** The dataset's head is of this pipeline and this code, written with another largest side: its states are written again, its files not listed. */
@@ -195,7 +192,7 @@ export function pipelineTextures(settings: PipelineSettings): TextureService {
       entries: texts(described['entries']),
       variants: state.variants.map((variant) => variant.id),
       bake: state.bake,
-      packaged: state.packaged !== null,
+      packaged: state.terrainPackage !== null,
     }));
   }
 

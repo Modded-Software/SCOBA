@@ -155,9 +155,11 @@ async function walk(dir: string, out: string[]): Promise<string[]> {
 }
 
 /**
- * A fingerprint of what a dataset is built from: the path, size and
- * change time of every file of its stock data and its map layer. It
- * changes when any of them is edited, added or removed.
+ * A fingerprint of what a dataset is built from: the path, size and content
+ * hash of every file of its stock data and its map layer. It changes when
+ * any of them is edited, added or removed. A touch that changes only the
+ * change time, not the bytes, does not change it (E45, 2026-11-29: a rebuild
+ * that only touched files marked every dataset changed).
  */
 export async function signature(dataset: Pick<DatasetDef, 'stockDir' | 'mapDir'>): Promise<string> {
   const hash = createHash('sha1');
@@ -168,7 +170,8 @@ export async function signature(dataset: Pick<DatasetDef, 'stockDir' | 'mapDir'>
     hash.update(`[${part}]\n`);
     for (const full of files) {
       const info = await stat(full);
-      hash.update(`${relative(base, full)}\t${info.size}\t${info.mtimeMs}\n`);
+      const content = createHash('sha1').update(await readFile(full)).digest('hex');
+      hash.update(`${relative(base, full)}\t${info.size}\t${content}\n`);
     }
   }
   return hash.digest('hex');

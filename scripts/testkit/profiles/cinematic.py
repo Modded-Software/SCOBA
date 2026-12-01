@@ -1,5 +1,5 @@
 """Cinematic mode profile (REQ-CINEMATIC): F9 hides the UI, Shift+F9 the
-16:9 bars. The look of the screen is an operator check."""
+16:8 bars. The look of the screen is an operator check."""
 
 from __future__ import annotations
 
@@ -47,6 +47,58 @@ def _ui_shown(checks, tag: str, dialogs) -> None:
     checks.eq(S, tag, "Bars", 0)
 
 
+def _mode_hud(checks, tag: str, target: bool) -> None:
+    """In the mode with TPS on: no target bar, the pixel crosshair in place
+    of the regular one, the near DOF at aim strength without aiming."""
+    checks.true(S, tag, "On")
+    checks.eq(S, tag, "Target", target)
+    checks.false(S, tag, "TargetBar")
+    checks.false(S, tag, "ReticleVisible")
+    checks.true(S, tag, "CineReticleVisible")
+    checks.false(S, tag, "Aim")
+    checks.true(S, tag, "DofCine")
+    checks.eq(S, tag, "DofNear100", 100)
+
+
+def _regular_hud(checks, tag: str, target: bool) -> None:
+    """Out of the mode with TPS on: the bar with a target and only then,
+    the regular crosshair, no pixel one, the regular near DOF."""
+    checks.false(S, tag, "On")
+    checks.eq(S, tag, "Target", target)
+    checks.eq(S, tag, "TargetBar", target)
+    checks.true(S, tag, "ReticleVisible")
+    checks.false(S, tag, "CineReticleVisible")
+    checks.false(S, tag, "DofCine")
+    checks.lt(S, tag, "DofNear100", 100)
+
+
+def check_hud(checks) -> None:
+    """R-CINE-11 to 13. Raw beside each: the arm, the far DOF, the tints."""
+    for tag in ("hud0", "hud1", "hud2", "hud3", "hud4", "hud5"):
+        raw = {key: checks.value(S, tag, key) for key in ("Arm100", "DofNear100", "DofFar100", "CineKind", "CineTints", "TargetBarHides", "TargetBarFlag")}
+        print(f"cine {tag} raw: {raw}")
+    # The first F9 of the run had no target: the pixel crosshair alone.
+    checks.true(S, "on", "CineReticleVisible")
+    checks.false(S, "on", "ReticleVisible")
+    checks.false(S, "base", "CineReticleVisible")
+    checks.false(S, "offDone", "CineReticleVisible")
+    _regular_hud(checks, "hud0", True)
+    _mode_hud(checks, "hud1", True)
+    checks.gt(S, "hud1", "CineTints", 0)
+    checks.gt(S, "hud1", "TargetBarHides", 0)
+    # Negative: a target taken in the mode shows no bar.
+    _mode_hud(checks, "hud2", True)
+    # Negative: TPS off in the mode: no crosshair of either kind, no bar.
+    checks.false(S, "hud3", "Tps")
+    checks.false(S, "hud3", "CineReticleVisible")
+    checks.false(S, "hud3", "ReticleVisible")
+    checks.false(S, "hud3", "TargetBar")
+    # Off with the target held: the bar and the regular DOF are back.
+    _regular_hud(checks, "hud4", True)
+    # Negative: the target was dropped in the mode: the leave shows no bar.
+    _regular_hud(checks, "hud5", False)
+
+
 def check(ctx, data: dict, checks) -> None:
     for error in ctx.errors:
         print(f"{error} FAIL")
@@ -74,14 +126,15 @@ def check(ctx, data: dict, checks) -> None:
     # R-CINE-3: no hold, the hero walked.
     checks.false(S, "on", "InputHeld")
     ax, bx = checks.value(S, "moveA", "X100"), checks.value(S, "moveB", "X100")
-    moved = ax is not None and bx is not None and bx - ax >= 100
-    print(f"cine hero moved in the mode: dx100={None if None in (ax, bx) else bx - ax} want>=100 {'PASS' if moved else 'FAIL'}")
+    ay, by = checks.value(S, "moveA", "Y100"), checks.value(S, "moveB", "Y100")
+    dist = None if None in (ax, bx, ay, by) else abs(bx - ax) + abs(by - ay)
+    moved = dist is not None and dist >= 100
+    print(f"cine hero moved in the mode: d100={dist} want>=100 {'PASS' if moved else 'FAIL'}")
     if not moved:
         checks.failures += 1
-    # R-CINE-5, 10: bars slide in, 60 high (16:10 to 16:9).
+    # R-CINE-5, 10: bars slide in. The 120 height (16:10 to 16:8) is a
+    # host check: test_cine_bars reads the layout, no engine getter.
     checks.eq(S, "box1", "Bars", 2)
-    checks.eq(S, "box1", "BarH", 60)
-    checks.eq(S, "box1", "BarH2", 60)
     checks.eq(S, "box1", "SlideIns", 1)
     checks.false(S, "box1", "Leaving")
     # R-CINE-10: a slide out keeps them shown, then hides them.
@@ -111,6 +164,7 @@ def check(ctx, data: dict, checks) -> None:
     checks.eq(S, "offDone", "Bars", 0)
     _ui_shown(checks, "offDone", base)
     checks.eq(S, "offDone", "Toggles", 2)
+    check_hud(checks)
 
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:

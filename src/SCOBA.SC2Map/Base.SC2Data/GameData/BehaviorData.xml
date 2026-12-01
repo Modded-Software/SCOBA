@@ -460,7 +460,7 @@
             <WeaponRange value="2"/>
             <WeaponScanBonus value="1"/>
             <Radar value="25"/>
-            <VitalRegenArray index="Life" value="2"/>
+            <!-- No life regen here: the stats own it (REQ-PROGRESSION R-PROG-11). -->
             <VitalRegenArray index="Shields" value="2"/>
             <DeathResponse>
                 <Cost>
@@ -813,6 +813,19 @@
         <BehaviorCategories index="Permanent" value="1"/>
         <EditorCategories value="AbilityorEffectType:Units"/>
         <Modification MoveSpeedMultiplier="0.5"/>
+    </CBehaviorBuff>
+    <!-- Movement speed stat (REQ-PROGRESSION R-PROG-10, R-PROG-17): one stack
+         per point, +1 % of the unit's speed each. Data, not a script write
+         of the speed property: the engine joins it with the slow walk and
+         the jump burst. Operator 2026-11-30: the slow walk no longer
+         slowed the hero; the script-set speed is the suspected cause, not
+         confirmed in a game. 10000 stacks is the data's bound (O-PROG-27). -->
+    <CBehaviorBuff id="SCOBAStatSpeed">
+        <InfoFlags index="Hidden" value="1"/>
+        <BehaviorCategories index="Permanent" value="1"/>
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <MaxStackCount value="10000"/>
+        <Modification UnifiedMoveSpeedFactor="0.01"/>
     </CBehaviorBuff>
     <!-- TPS friendly fire: on the hero. Its damage to own and allied units is
          zero. Same form as stock ImmuneToFriendlySplash and InfightLowDamage. -->

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="us-ascii"?>
 <Catalog>
-    <CSound id="SporeCannon_AttackLaunch">
-        <Volume value="-96.000000,-96.000000"/>
-    </CSound>
     <!-- Intro theme (operator 2026-11-18). The build encodes
          res/audio/SCOBA_IntroTheme.wav to Assets\Sounds\SCOBA_IntroTheme.ogg.
          Played with SoundPlay per seat (systems/intro_flow). -->
@@ -24,6 +21,15 @@
          drop camera starts 60 cells off. Played per seat (systems/hero_drop). -->
     <CSound id="SCOBAHeroPodFall" parent="Ghost_DropPodImpact">
         <Mode value="2D"/>
+    </CSound>
+    <!-- Hero pod touchdown impact (operator 2026-11-28: the Birth model's
+         own impact is too quiet here). The stock Thor landing thump, 2D as
+         the fall sound, a touch louder and lower. Played for the seat at
+         every touchdown, intro and revive (systems/hero_drop). -->
+    <CSound id="SCOBAHeroPodLand" parent="Thor_Land">
+        <Mode value="2D"/>
+        <Pitch value="-2.000000,0.000000"/>
+        <Volume value="0.000000,2.000000"/>
     </CSound>
     <!-- Hero jump touchdown sound (REQ-JUMP R-JUMP-8, operator 2026-11-20:
          "a more appropriate small dirt hit or impact"): the stock light

@@ -1,0 +1,220 @@
+// Intro harness (REQ-INTRO, SPEC-INTRO 4.2): what the groups share. The
+// host key request, the time and scale helpers, the scene readers and the
+// snapshot of seat 1 (gf_ItSnap).
+//
+// Engine state where the engine has a getter: camera yaw, pitch, distance,
+// target; unit position, orders, states, behaviors; trigger enabled flags;
+// dialog visibility. FOV, height offset and DOF have no getter: script
+// state, labelled In*.
+//
+// Host keys: the harness bumps intro_host.req with a key list; the host
+// (profiles/intro.py, on_ready) injects it. The host path takes 6..7.4 s
+// of game time (intro/20261201-171256), so gf_ItHost waits until the game
+// has seen every key go down (gt_ItKeyDown), at most c_IT_HOST_WAIT. A
+// later snapshot then reads the state after the keys, not before.
+
+const fixed c_IT_HOST_WAIT = 30.0;
+int gv_itReq;
+int gv_itKeyDowns;          // W, 1, F, SPACE down on seat 1
+int gv_itHostLate;          // requests not seen within c_IT_HOST_WAIT
+trigger gt_ItKeyDown;
+
+bool gt_ItKeyDown_Func (bool testConds, bool runActions) {
+    if (runActions && EventPlayer() == 1) {
+        gv_itKeyDowns += 1;
+    }
+    return true;
+}
+
+void gf_ItKeyDownInit () {
+    gt_ItKeyDown = TriggerCreate("gt_ItKeyDown_Func");
+    TriggerAddEventKeyPressed(gt_ItKeyDown, c_playerAny, c_keyW, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    TriggerAddEventKeyPressed(gt_ItKeyDown, c_playerAny, c_key1, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    TriggerAddEventKeyPressed(gt_ItKeyDown, c_playerAny, c_keyF, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    TriggerAddEventKeyPressed(gt_ItKeyDown, c_playerAny, c_keySpace, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+}
+
+// lp_count: the keys in lp_keys. Returns once they went down, or late.
+void gf_ItHost (string lp_keys, int lp_count, int lp_holdMs, int lp_gapMs) {
+    int lv_want = gv_itKeyDowns + lp_count;
+    fixed lv_end;
+
+    gv_itReq += 1;
+    BankValueSetFromString(gv_dbgBank, "intro_host", "keys", lp_keys);
+    BankValueSetFromInt(gv_dbgBank, "intro_host", "holdMs", lp_holdMs);
+    BankValueSetFromInt(gv_dbgBank, "intro_host", "gapMs", lp_gapMs);
+    BankValueSetFromInt(gv_dbgBank, "intro_host", "req", gv_itReq);
+    BankSave(gv_dbgBank);
+    lv_end = TimerGetElapsed(gv_sCOBA_Clock) + c_IT_HOST_WAIT;
+    while (gv_itKeyDowns < lv_want && TimerGetElapsed(gv_sCOBA_Clock) < lv_end) {
+        Wait(c_INTRO_TICK, c_timeGame);
+    }
+    if (gv_itKeyDowns < lv_want) {
+        gv_itHostLate += 1;
+    }
+    BankValueSetFromInt(gv_dbgBank, "intro_host", "late", gv_itHostLate);
+}
+
+int gf_ItMs () {
+    return FixedToInt(GameGetMissionTime() * 1000.0);
+}
+
+int gf_It100 (fixed lp_v) {
+    return FixedToInt(lp_v * 100.0);
+}
+
+int gf_ItDist100 (point lp_a, point lp_b) {
+    if (lp_a == null || lp_b == null) {
+        return -1;
+    }
+    return FixedToInt(DistanceBetweenPoints(lp_a, lp_b) * 100.0);
+}
+
+int gf_ItTriggersOn () {
+    int lv_i;
+    int lv_n = 0;
+
+    for (lv_i = 0; lv_i < c_SCENE_TRIGGERS; lv_i += 1) {
+        if (gf_SceneTrigger(lv_i) != null && TriggerIsEnabled(gf_SceneTrigger(lv_i))) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+// The gated triggers (gf_SceneTrigger): all stay on with the per-player
+// hold (core/input_hold); none is disabled.
+int gf_ItTriggersAll () {
+    int lv_i;
+    int lv_n = 0;
+
+    for (lv_i = 0; lv_i < c_SCENE_TRIGGERS; lv_i += 1) {
+        if (gf_SceneTrigger(lv_i) != null) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+// Bit i: scene dialog i visible to player 1 (raw, for failures).
+int gf_ItDialogMask () {
+    int lv_i;
+    int lv_d;
+    int lv_mask = 0;
+
+    for (lv_i = 0; lv_i < c_SCENE_DIALOGS; lv_i += 1) {
+        lv_d = gf_SceneDialog(1, lv_i);
+        if (lv_d != c_invalidDialogId && DialogIsVisible(lv_d, 1)) {
+            lv_mask = lv_mask | (1 << lv_i);
+        }
+    }
+    return lv_mask;
+}
+
+int gf_ItDialogsKept () {
+    int lv_i;
+    int lv_n = 0;
+
+    for (lv_i = 0; lv_i < c_SCENE_DIALOGS; lv_i += 1) {
+        if (gv_sceneDialogKept[1][lv_i]) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+void gf_ItSnap (string lp_s, string lp_t) {
+    unit lv_hero = gv_heroActive;
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Ms", gf_ItMs());
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "State", gv_introState[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Active", gv_introActive[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Shot", gv_introShot[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Pass", gv_introPass[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Cuts", gv_introCuts[1]);
+    // Engine count of hero pod units in the whole map.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HeroPodUnits", UnitGroupCount(UnitGroup(c_DROP_POD_UNIT, c_playerAny, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 0), c_unitCountAll));
+    // Scene and drop phase: Cinematic, Dialogs, DialogReshown, SceneDrop,
+    // SceneIntro, SceneEnters, Phase, Zooms (common.galaxy).
+    gf_DbgSceneSnap(lp_s, lp_t, 1);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Music", gv_introMusic[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "MusicValid", gv_introMusicValid);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Hum", gv_introHumOn[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Quiet", gv_introQuiet[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HumValid", gv_introHumValid);
+    // R-INTRO-18: the script flag, the hooked frame, and what the engine
+    // reports for the frame.
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "ChatHidden", gv_introChatHidden[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ChatFrame", gv_introChatFrame);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "ChatShown", DialogControlIsVisible(gv_introChatFrame, 1));
+    // R-INTRO-19: the intro's mouse hide, what was last sent to the engine,
+    // and the control rule (TPS free cursor or PNC) for comparison.
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "MouseHidden", gv_introMouseHidden[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "SentRelative", gv_ctrlSentRelative[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "SentCursor", gv_ctrlSentCursor[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "CursorRule", !gf_TpsActive(1) || gv_mOUSEMIDDLE[1]);
+    // Countdown beeps (operator 2026-11-20) and the intro camera hold.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Beeps", gv_introCountBeeps[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "BeepValid", gv_introBeepValid);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "CamHeld", gv_introCamHeld[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "SilenceValid", gv_introSilenceValid);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Dof", gv_introDof[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "DialogsKept", gf_ItDialogsKept());
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "DialogMask", gf_ItDialogMask());
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Prompt", gv_introPrompt != c_invalidDialogId && DialogIsVisible(gv_introPrompt, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "TrigOn", gf_ItTriggersOn());
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "TrigAll", gf_ItTriggersAll());
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "JumpKeyOn", TriggerIsEnabled(gt_JumpKey));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "TickOn", TriggerIsEnabled(gt_IntroTick));
+    // Hero.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HeroTag", UnitGetTag(lv_hero));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Alive", UnitIsAlive(lv_hero));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Hidden", UnitTestState(lv_hero, c_unitStateHidden));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Paused", UnitTestState(lv_hero, c_unitStatePaused));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Selectable", UnitTestState(lv_hero, c_unitStateSelectable));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Selected", UnitIsSelected(lv_hero, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Orders", UnitOrderCount(lv_hero));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HeroX10", FixedToInt(PointGetX(UnitGetPosition(lv_hero)) * 10.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HeroY10", FixedToInt(PointGetY(UnitGetPosition(lv_hero)) * 10.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Life", FixedToInt(UnitGetPropertyFixed(lv_hero, c_unitPropLife, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LifeMax", FixedToInt(UnitGetPropertyFixed(lv_hero, c_unitPropLifeMax, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Direct", UnitBehaviorCount(lv_hero, "UnitDirectControl"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Single", UnitBehaviorCount(lv_hero, c_SCOBA_SINGLE_BEHAVIOR));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Stand", UnitBehaviorCount(lv_hero, c_SCOBA_STAND_BEHAVIOR));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "TpsMode", gf_TpsActive(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "OrderMode", gv_sCOBAOrderMode[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HeroIsTosh", gv_heroActive == gv_heroTosh);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HeroTps", gv_tPSUNIT[1] == gv_heroActive);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HeroToPod100", gf_ItDist100(UnitGetPosition(lv_hero), gv_dropAt[1]));
+    // Drop and jump counters.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Pods", gv_dropPods[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Landings", gv_dropLandings[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Pending", gv_dropPending[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "InputHeld", gv_inputHeld[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "InputHeld2", gv_inputHeld[2]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Deploys", gv_introDeploys[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "SpaceIgnored", gv_introSpaceIgnored[1]);
+    // R-INTRO-23: the 16:8 bars, their slide out, and refused cine keys.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Bars", gf_CineBarsVisible(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "BarsLeaving", gf_CineBarsLeaving(1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CineRefused", gv_cineSceneRefused[1]);
+    // R-DROP-15: the touchdown impact, every drop.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LandSounds", gv_dropLandSounds[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "LandSoundValid", gv_dropLandSoundValid);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "JumpPresses", gv_jumpPresses[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "JumpStarts", gv_jumpStarts[1]);
+    // Camera: engine getters and script values.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CamYaw100", gf_It100(CameraGetYaw(1)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CamPitch100", gf_It100(CameraGetPitch(1)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CamDist100", gf_It100(CameraGetDistance(1)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CamToIn100", gf_ItDist100(CameraGetTarget(1), gv_introTarget[1]));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "InYaw100", gf_It100(gv_introYaw[1]));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "InPitch100", gf_It100(gv_introPitch[1]));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "InDist100", gf_It100(gv_introDist[1]));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "InFov100", gf_It100(gv_introFov[1]));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CamDesired100", gf_It100(gv_cameraDistanceDesired[1]));
+    // World.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Clock100", gf_It100(TimerGetElapsed(gv_sCOBA_Clock)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "SpawnLeft100", gf_It100(TimerGetRemaining(gv_sPAWNTIMER)));
+    BankSave(gv_dbgBank);
+}

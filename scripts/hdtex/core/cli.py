@@ -29,7 +29,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from . import bakes, edits, edittransfer, package, photocraft, progress, removal, requests, skinbakes, skins, variants, view  # fmt: skip
+from . import bakes, edits, edittransfer, package, photocraft, progress, removal, requests, skinbakes, skins, statewriter, variants, view  # fmt: skip
 from .dataset import Dataset, DatasetError
 from .interfaces import GameError, Runner, Texture
 from .registry import RUNNERS, RegistryError
@@ -121,6 +121,7 @@ def status(
                 dataset.skins_of(owner),
                 baked,
                 package.record(dataset),
+                statewriter._current_sha(dataset),
             )
             for owner in sorted(set(baked.owners) | set(skins.owners(dataset.folder)))
             if owner in dataset.owners
@@ -276,6 +277,13 @@ def packaged(
     return {**made, "gaps": dataset.adapter.gaps(dataset.name)}
 
 
+def code(
+    _dataset: Dataset | None, _runner: Callable[[], Runner], _args: argparse.Namespace
+) -> dict:
+    """The hash of the pipeline code that works states out (D41): the single source the server reads, so the rule lives in one language."""
+    return {"code": view.code()}
+
+
 def upscaler(
     _dataset: Dataset, runner: Callable[[], Runner], args: argparse.Namespace
 ) -> dict:
@@ -404,6 +412,8 @@ def parser() -> argparse.ArgumentParser:
     unbaking.add_argument("--owner")
     unbaking.add_argument("--asset")
     command("package", packaged)
+    # `code` needs no game or dataset: the hash is of the pipeline code alone (D41).
+    commands.add_parser("code").set_defaults(run=code)
     command("upscaler", upscaler).add_argument(
         "--log", type=Path, required=True, help="the file the worker logs to"
     )
@@ -447,12 +457,16 @@ def main(
     try:
         _check(args)
         made = runner if runner is not None else _runner
-        dataset = Dataset(
-            store if store is not None else Store(),
-            args.game,
-            args.dataset,
-            args.layer,
-            made,
+        dataset = (
+            None
+            if args.command == "code"
+            else Dataset(
+                store if store is not None else Store(),
+                args.game,
+                args.dataset,
+                args.layer,
+                made,
+            )
         )
         answer = args.run(dataset, made, args)
     except (*REFUSED, UsageError) as error:

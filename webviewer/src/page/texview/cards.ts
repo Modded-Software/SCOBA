@@ -41,7 +41,7 @@ export function detailsOf(size: readonly number[], format: string, facts: readon
     const named = namedByLines(state);
     if (named.length) add('named by', lineBox('named-by', named));
     if (state.reason) add('cannot be upscaled', state.reason);
-    if (state.bake) add('baked', `${state.bake}${state.packaged?.held ? ', packaged' : ''}`);
+    if (state.bake) add('baked', `${state.bake}${state.terrainPackage?.held ? ', packaged' : ''}`);
   }
   // The game's own facts may be long (a Ghost material and its shader): two lines each, label then value.
   for (const [name, value] of facts) add(name, value, 'fact');

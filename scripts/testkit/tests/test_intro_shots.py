@@ -51,9 +51,44 @@ class TableTest(unittest.TestCase):
             self.assertEqual(S.check(Path(tmp)), [])
 
     def test_lengths(self) -> None:
-        self.assertAlmostEqual(S.LOOP_LENGTH, 72.0)  # S7 7 s, S8 7 s (operator 2026-11-18)
+        # Whole beats of the 102 bpm theme (operator 2026-11-28): 122 beats.
+        self.assertAlmostEqual(S.LOOP_LENGTH, 122 * S.BEAT, places=6)
         for shot in S.SHOTS:
             self.assertGreaterEqual(shot.length, 3.0, shot.name)
+            self.assertAlmostEqual(shot.length / S.BEAT, round(shot.length / S.BEAT), places=6, msg=shot.name)
+        # Negative case: the old seconds table was off the beat grid.
+        self.assertGreater(abs(12.0 / S.BEAT - round(12.0 / S.BEAT)), 0.01)
+
+    def test_cut_lands_mid_motion(self) -> None:
+        # R-INTRO-21: the clip shows CUT_U of the move, and the eased speed
+        # there is still a fair share of the move's peak speed.
+        for shot in S.SHOTS:
+            self.assertGreater(shot.move, shot.length, shot.name)
+            self.assertAlmostEqual(shot.length / shot.move, S.CUT_U, places=9, msg=shot.name)
+            speeds = [abs(S.ease(shot.ease, min(u + 0.001, 1.0)) - S.ease(shot.ease, u)) / 0.001 for u in us()]
+            at_cut = abs(S.ease(shot.ease, S.CUT_U + 0.001) - S.ease(shot.ease, S.CUT_U)) / 0.001
+            self.assertGreaterEqual(at_cut, 0.4 * max(speeds), f"{shot.name} ease {shot.ease}")
+        # Negative case: out-cubic is nearly stopped at the cut.
+        stopped = abs(S.ease("O", S.CUT_U + 0.001) - S.ease("O", S.CUT_U)) / 0.001
+        self.assertLess(stopped, 0.4 * 3.0)
+
+    def test_s8_in_the_right_terran_jungle(self) -> None:
+        # R-INTRO-22 (operator 2026-11-29): back to the Right jungle
+        # (region 13), start 2 cells north of the first one.
+        s8 = next(s for s in S.SHOTS if s.name.startswith("S8"))
+        # The roam ends inside the region circle; the start sits at its
+        # south edge, where the jungle's trees begin (the pair's spot).
+        self.assertLess(math.hypot(s8.x1 - S.JUNGLE_RIGHT[0], s8.y1 - S.JUNGLE_RIGHT[1]), S.JUNGLE_R)
+        self.assertLess(math.hypot(s8.x0 - S.JUNGLE_RIGHT[0], s8.y0 - S.JUNGLE_RIGHT[1]), S.JUNGLE_R + 6.0)
+        for x, y in ((s8.x0, s8.y0), (s8.x1, s8.y1)):
+            self.assertGreater(math.hypot(x - S.JUNGLE_LEFT[0], y - S.JUNGLE_LEFT[1]), S.JUNGLE_R)
+        self.assertAlmostEqual(s8.y0 - 150.0, 2.0, places=6)
+        # The roam passes the Predator pair on its east.
+        self.assertGreater(s8.x0, 117.7)
+        self.assertLess(s8.y0, 157.1)
+        self.assertGreater(s8.y1, 166.5)
+        # Negative case: the Left jungle path of 2026-11-28 is not it.
+        self.assertLess(math.hypot(180.0 - S.JUNGLE_LEFT[0], 118.0 - S.JUNGLE_LEFT[1]), S.JUNGLE_R)
 
     def test_dof_in_s2_only(self) -> None:
         self.assertEqual([s.name for s in S.SHOTS if s.dof], ["S2 Line"])
@@ -126,6 +161,12 @@ class TableTest(unittest.TestCase):
         self.assertIn(f"gv_introRow_dof[{len(S.SHOTS) - 1}] = false;", text)
         self.assertIn("gv_introRow_dof[1] = true;", text)
         self.assertIn("gv_introRow_ease[8] = c_INTRO_EASE_Z;", text)
+        # The beat grid and the move spans reach the map (R-INTRO-20, 21).
+        self.assertIn(f"const fixed c_INTRO_BEAT = {S.BEAT:.4f};", text)
+        for i, shot in enumerate(S.SHOTS):
+            self.assertIn(f"gv_introRow_length[{i}] = {shot.length:.4f};", text)
+            self.assertIn(f"gv_introRow_move[{i}] = {shot.move:.4f};", text)
+            self.assertIn(f"gv_introRow_at[{i}] = {sum(s.length for s in S.SHOTS[:i]):.4f};", text)
         # Negative case: no row past the shots (the zoom row is gone).
         self.assertNotIn(f"gv_introRow_dof[{len(S.SHOTS)}]", text)
 
@@ -155,7 +196,7 @@ class TableTest(unittest.TestCase):
             for j in range(i + 1, 3):
                 self.assertGreater(math.hypot(pods[i][0] - pods[j][0], pods[i][1] - pods[j][1]), 8.0)
         text = S.galaxy()
-        self.assertIn("const fixed c_INTRO_S7_START = 50.0000;", text)
+        self.assertIn(f"const fixed c_INTRO_S7_START = {sum(s.length for s in S.SHOTS[:S.s7_row()]):.4f};", text)
         self.assertIn(f"const int c_INTRO_S6_ROW = {S.s6_row()};", text)
         self.assertIn(f"gv_introS6PodX[2] = {pods[2][0]:.4f};", text)
 

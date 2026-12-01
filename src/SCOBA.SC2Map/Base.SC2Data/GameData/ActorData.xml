@@ -313,34 +313,30 @@
     <!--                                                                                         -->
     <!-- Super Spore Colony .................................................................... -->
     <!--                                                                                         -->
+    <!-- Stock scale (operator 2026-12-01). -->
     <CActorUnit id="SporeCannon">
         <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-        <Scale value="2.000000"/>
     </CActorUnit>
-    <CActorAction id="SporeCannonFire">
-        <LaunchSound value=""/>
-        <LaunchTerrainSquibSound value=""/>
-        <ContainerSound value=""/>
-        <ContainerTerrainSquibSound value=""/>
-        <ImpactSound value=""/>
-        <ImpactTerrainSquibSound value=""/>
-        <DamageSound value=""/>
-        <DamageTerrainSquibSound value=""/>
-    </CActorAction>
-    <!-- Super Spore Colony Fire                                                                 -->
-    <CActorMissile id="SporeCannonFireMissile">
-        <Scale value="2.000000,1.000000,1.000000"/>
-    </CActorMissile>
-    <CActorUnit id="SporeCrawler">
-        <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-        <Scale value="1.500000"/>
-    </CActorUnit>
-    <!--                                                                                         -->
+    <!-- The Spore Cannon fires the Spore Crawler shot (WeaponData.xml),
+         drawn 8x (operator 2026-12-01; 4x before). No Spore Crawler is
+         placed, so only the cannons show it. Impact: ModelData.xml. -->
     <CActorMissile id="SporeCrawlerAttackMissile">
-        <Scale value="4.000000"/>
+        <Scale value="8.000000"/>
     </CActorMissile>
+    <!-- The shot's death (its impact model, SporeCrawlerAttackImpact) plays
+         2x slower (operator 2026-12-01). Stock it spawns in the shared
+         GenericAttackImpactModel; this copy of GenericAttackModel adds the
+         half time scale and serves only this attack. -->
+    <CActorAction id="SporeCrawlerAttack">
+        <ImpactModel value="SCOBASporeShotImpact"/>
+    </CActorAction>
+    <CActorModel id="SCOBASporeShotImpact" parent="ModelAnimationStyleOneShotNoOrphan">
+        <Inherits index="Visibility" value="1"/>
+        <ModelFlags index="AllowHitTest" value="0"/>
+        <Flags index="SuppressCreationErrors" value="1"/>
+        <On Terms="ActorCreation" Send="AnimSetTimeScaleGlobal 0.500000"/>
+    </CActorModel>
     <CActorUnit id="Stalker">
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
         <Scale value="1.500000"/>
@@ -586,10 +582,6 @@
     <CActorUnit id="SCV">
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
         <Scale value="2.000000"/>
-    </CActorUnit>
-    <CActorUnit id="SpineCrawler">
-        <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
     </CActorUnit>
     <!-- Air creeps (REQ-AIR-CREEP): the stock art at 5x. The parents are
          templates, as for the stock MutaliskViper and MengskWraith actors:

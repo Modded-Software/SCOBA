@@ -23,48 +23,113 @@ void gf_ShowStasLevelingInterface (int lp_iPlayer) {
     gf_SBDialogShowStatsButton(lp_iPlayer);
 }
 
-fixed gf_GetLifeandEnergyStatFormula (int lp_localPlayer, int lp_iButton) {
-    // Variable Declarations
-    fixed lv_levelingFormula;
-
-    // Variable Initialization
-    lv_levelingFormula = (300.0 + (PowI(gv_sTATLEVEL[lp_localPlayer][lp_iButton], 2.0) * 2));
-
-    // Implementation
-    return lv_levelingFormula;
+// A stat row with a unit property: every row but Random.
+bool gf_StatIsValue (int lp_stat) {
+    return lp_stat >= 0 && lp_stat < c_STAT_RANDOM;
 }
 
-fixed gf_GetToolTipLifeandEnergyFormula (int lp_localPlayer, int lp_iButton) {
-    // Variable Declarations
-    fixed lv_levelingFormula2;
+// The value of a stat at its points (REQ-PROGRESSION R-PROG-10, R-PROG-11).
+// HP regen: c_STAT_REGEN_BASE per second, plus 0.1 % of the hero's max HP
+// per second and point. The script owns it: no behavior adds life regen.
+// Every other stat: the unit's data value plus 1 % of it per point. No
+// highest level. The divisions come last: a fixed keeps 1/4096.
+// Movement speed: the value its points give with no other speed change;
+// gf_StatApply sets it as buff stacks, not as a property.
+fixed gf_StatValue (int lp_player, int lp_stat) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+    fixed lv_level;
+    fixed lv_base;
 
-    // Variable Initialization
-    lv_levelingFormula2 = (300.0 + (PowI((1.0 + gv_sTATLEVEL[lp_localPlayer][lp_iButton]), 2.0) * 2));
-
-    // Implementation
-    return lv_levelingFormula2;
+    if (!UnitIsValid(lv_hero) || !gf_StatIsValue(lp_stat)) {
+        return 0.0;
+    }
+    lv_level = IntToFixed(gv_sTATLEVEL[lp_player][lp_stat]);
+    if (lp_stat == c_STAT_LIFE_REGEN) {
+        lv_base = UnitGetPropertyFixed(lv_hero, c_unitPropLifeMax, c_unitPropCurrent);
+        return c_STAT_REGEN_BASE + ((lv_base / 10.0) * lv_level * IntToFixed(c_STAT_REGEN_TENTHS)) / 100.0;
+    }
+    lv_base = UnitGetPropertyFixed(lv_hero, gf_HeroStatProp(lp_stat), c_unitPropNormal);
+    return lv_base + (lv_base * lv_level * c_STAT_PERCENT_STEP) / 100.0;
 }
 
-fixed gf_GetMovementStatFormula (int lp_localPlayer, int lp_iButton) {
-    // Variable Declarations
-    fixed lv_levelingFormula;
+// Movement speed: lp_points stacks of c_STAT_SPEED_BUFF on the hero, no
+// more and no less. The speed property is never written (R-PROG-17): the
+// engine joins the stacks with the slow walk and the jump burst.
+void gf_StatSpeedApply (unit lp_hero, int lp_points) {
+    int lv_have = UnitBehaviorCount(lp_hero, c_STAT_SPEED_BUFF);
 
-    // Variable Initialization
-    lv_levelingFormula = (UnitGetPropertyFixed(gv_tPSUNIT[lp_localPlayer], gv_unitButtons[lp_iButton].lv_statGet, c_unitPropCurrent) + 0.005);
-
-    // Implementation
-    return lv_levelingFormula;
+    if (lv_have < lp_points) {
+        UnitBehaviorAdd(lp_hero, c_STAT_SPEED_BUFF, lp_hero, lp_points - lv_have);
+    }
+    else if (lv_have > lp_points) {
+        UnitBehaviorRemove(lp_hero, c_STAT_SPEED_BUFF, lv_have - lp_points);
+    }
 }
 
-fixed gf_GetRegenStatFormula (int lp_localPlayer, int lp_iButton) {
-    // Variable Declarations
-    fixed lv_levelingFormula;
+// Writes one stat to the hero. HP regen follows the max HP.
+void gf_StatApply (int lp_player, int lp_stat) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
 
-    // Variable Initialization
-    lv_levelingFormula = (UnitGetPropertyFixed(gv_tPSUNIT[lp_localPlayer], gv_unitButtons[lp_iButton].lv_statGet, c_unitPropCurrent) + 0.1);
+    if (!UnitIsValid(lv_hero) || !gf_StatIsValue(lp_stat)) {
+        return;
+    }
+    if (lp_stat == c_STAT_SPEED) {
+        gf_StatSpeedApply(lv_hero, gv_sTATLEVEL[lp_player][lp_stat]);
+        return;
+    }
+    UnitSetPropertyFixed(lv_hero, gf_HeroStatProp(lp_stat), gf_StatValue(lp_player, lp_stat));
+    if (lp_stat == c_STAT_LIFE) {
+        UnitSetPropertyFixed(lv_hero, c_unitPropLifeRegen, gf_StatValue(lp_player, c_STAT_LIFE_REGEN));
+    }
+}
 
-    // Implementation
-    return lv_levelingFormula;
+// Writes every stat to the player's hero. Max HP goes before HP regen, which
+// reads it.
+void gf_StatApplyAll (int lp_player) {
+    int lv_stat;
+
+    for (lv_stat = 0; lv_stat < c_STAT_RANDOM; lv_stat += 1) {
+        gf_StatApply(lp_player, lv_stat);
+    }
+}
+
+// The points of a stat as its percent text: "+12%", or for HP regen "1.2%".
+string gf_StatPercentString (int lp_player, int lp_stat) {
+    int lv_level = gv_sTATLEVEL[lp_player][lp_stat];
+
+    if (lp_stat == c_STAT_LIFE_REGEN) {
+        lv_level = lv_level * c_STAT_REGEN_TENTHS;
+        return IntToString(lv_level / 10) + "." + IntToString(ModI(lv_level, 10)) + "%";
+    }
+    return "+" + IntToString(FixedToInt(IntToFixed(lv_level) * c_STAT_PERCENT_STEP)) + "%";
+}
+
+// The value column of a row: the engine value of the hero now, and the
+// percent its points give (R-PROG-13).
+string gf_StatValueString (int lp_player, int lp_stat) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+    fixed lv_now;
+
+    if (lp_stat < 0 || lp_stat >= c_STAT_COUNT) {
+        return "";
+    }
+    if (lp_stat == c_STAT_RANDOM) {
+        return IntToString(gv_sTATLEVEL[lp_player][lp_stat]) + " spent";
+    }
+    if (!UnitIsValid(lv_hero)) {
+        return "-";
+    }
+    lv_now = UnitGetPropertyFixed(lv_hero, gf_HeroStatProp(lp_stat), c_unitPropCurrent);
+    if (lp_stat == c_STAT_LIFE_REGEN) {
+        return FixedToString(lv_now, 2) + " /s  (" + gf_StatPercentString(lp_player, lp_stat) + " of max HP)";
+    }
+    if (lp_stat == c_STAT_ENERGY_REGEN) {
+        return FixedToString(lv_now, 2) + " /s  (" + gf_StatPercentString(lp_player, lp_stat) + ")";
+    }
+    if (lp_stat == c_STAT_SPEED) {
+        return FixedToString(lv_now, 2) + "  (" + gf_StatPercentString(lp_player, lp_stat) + ")";
+    }
+    return FixedToString(lv_now, 0) + "  (" + gf_StatPercentString(lp_player, lp_stat) + ")";
 }
 
 void gf_SBDialogShowStatsButton (int lp_iPlayer) {

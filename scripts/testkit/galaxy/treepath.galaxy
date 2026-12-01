@@ -1,4 +1,4 @@
-// Tree and spore pathing blocker test profile.
+// Tree and caged ultralisk pathing blocker test profile.
 // Targets and probe points come from the generated treepath_targets.galaxy.
 
 trigger gt_TreePath;

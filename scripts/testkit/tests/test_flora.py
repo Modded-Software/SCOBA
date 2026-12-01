@@ -42,7 +42,7 @@ def world(river: bool = True) -> tuple[Terrain, Scene]:
     units = [
         Unit("100", "GreaterNydusWorm", "8", 12.0, 12.0),
         Unit("101", "HybridUltraliskShackled", "7", 72.0, 72.0),
-        Unit("102", "SporeCrawler", "8", 30.0, 15.0),
+        Unit("102", "SporeCannon", "8", 30.0, 15.0),
         Unit("103", "Marine", "7", 50.0, 30.0),
     ]
     keepout = np.zeros((N, N), bool)

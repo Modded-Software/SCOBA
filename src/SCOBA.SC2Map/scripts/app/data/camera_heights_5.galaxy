@@ -52,9 +52,9 @@ void gf_CamHeightLoad5 () {
     gf_CamHeightType("SpineCrawler", 2.5238);
     gf_CamHeightType("SpineCrawlerUprooted", 2.5238);
     gf_CamHeightType("Spire", 4.5424);
-    gf_CamHeightType("SporeCannon", 9.2382);
-    gf_CamHeightType("SporeCrawler", 2.6719);
-    gf_CamHeightType("SporeCrawlerUprooted", 2.6719);
+    gf_CamHeightType("SporeCannon", 4.6191);
+    gf_CamHeightType("SporeCrawler", 1.7813);
+    gf_CamHeightType("SporeCrawlerUprooted", 1.7813);
     gf_CamHeightType("Stalker", 2.6763);
     gf_CamHeightType("StalkerPurifier", 1.7842);
     gf_CamHeightType("StalkerShakuras", 1.7842);

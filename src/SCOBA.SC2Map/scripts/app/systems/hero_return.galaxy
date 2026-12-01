@@ -6,7 +6,11 @@
 // (current unit properties, kept every loop while alive), the learned abilities,
 // the toggles and the control mode (systems/hero_drop).
 
-const int c_HERO_STATS = 5;
+// The four stats kept as unit properties: max life, life regen, max
+// energy, energy regen (gf_HeroStatProp 0..3). Movement speed is not one:
+// no script writes it (R-PROG-17). Its buff stacks come with the bind
+// (gf_StatApplyAll), which follows every return.
+const int c_HERO_STATS = 4;
 
 fixed[16][c_HERO_STATS] gv_heroStat;   // current values while alive
 bool[16] gv_heroStatSeen;
@@ -29,7 +33,9 @@ void gf_HeroWeaponsSet (unit lp_hero) {
     }
 }
 
-// The hero abilities at map start (app/init and every return).
+// The hero abilities at map start (app/init and every return): the four
+// toggles on, every skill off. The skills come from the skill table
+// (systems/progress/skills), not from a second list here.
 void gf_HeroAbilitiesDefault (unit lp_hero) {
     gf_HeroWeaponsSet(lp_hero);
     UnitAbilityEnable(lp_hero, "SCOBAAutoAttackStatus", true);
@@ -40,54 +46,7 @@ void gf_HeroAbilitiesDefault (unit lp_hero) {
     UnitAbilityShow(lp_hero, "SCOBATPSToggle", true);
     UnitAbilityEnable(lp_hero, "SCOBARightClickToggle", true);
     UnitAbilityShow(lp_hero, "SCOBARightClickToggle", true);
-    UnitAbilityEnable(lp_hero, "heal", false);
-    UnitAbilityShow(lp_hero, "heal", false);
-    UnitAbilityEnable(lp_hero, "GuardianShield", false);
-    UnitAbilityShow(lp_hero, "GuardianShield", false);
-    UnitAbilityEnable(lp_hero, "InvulnerabilityShield", false);
-    UnitAbilityShow(lp_hero, "InvulnerabilityShield", false);
-    UnitAbilityEnable(lp_hero, "BuildingStasis", false);
-    UnitAbilityShow(lp_hero, "BuildingStasis", false);
-    UnitAbilityEnable(lp_hero, "Frenzy", false);
-    UnitAbilityShow(lp_hero, "Frenzy", false);
-    UnitAbilityEnable(lp_hero, "SummonCompanion", false);
-    UnitAbilityShow(lp_hero, "SummonCompanion", false);
-    UnitAbilityEnable(lp_hero, "VoodooShield", false);
-    UnitAbilityShow(lp_hero, "VoodooShield", false);
-    UnitAbilityEnable(lp_hero, "BlindingCloud", false);
-    UnitAbilityShow(lp_hero, "BlindingCloud", false);
-    UnitAbilityEnable(lp_hero, "DisablingCloud", false);
-    UnitAbilityShow(lp_hero, "DisablingCloud", false);
-    UnitAbilityEnable(lp_hero, "ZeratulBlink", false);
-    UnitAbilityShow(lp_hero, "ZeratulBlink", false);
-    UnitAbilityEnable(lp_hero, "RogueGhostCloak", false);
-    UnitAbilityShow(lp_hero, "RogueGhostCloak", false);
-    UnitAbilityEnable(lp_hero, "BansheeCloak", false);
-    UnitAbilityShow(lp_hero, "BansheeCloak", false);
-    UnitAbilityEnable(lp_hero, "PoisonNova", false);
-    UnitAbilityShow(lp_hero, "PoisonNova", false);
-    UnitAbilityEnable(lp_hero, "Siphon", false);
-    UnitAbilityShow(lp_hero, "Siphon", false);
-    UnitAbilityEnable(lp_hero, "Irradiate", false);
-    UnitAbilityShow(lp_hero, "Irradiate", false);
-    UnitAbilityEnable(lp_hero, "KarassPsiStorm", false);
-    UnitAbilityShow(lp_hero, "KarassPsiStorm", false);
-    UnitAbilityEnable(lp_hero, "HydraliskFrenzy", false);
-    UnitAbilityShow(lp_hero, "HydraliskFrenzy", false);
-    UnitAbilityEnable(lp_hero, "HeroNuclearStrike", false);
-    UnitAbilityShow(lp_hero, "HeroNuclearStrike", false);
-    UnitAbilityEnable(lp_hero, "ZHybridGravitonPrison", false);
-    UnitAbilityShow(lp_hero, "ZHybridGravitonPrison", false);
-    UnitAbilityEnable(lp_hero, "ForceField", false);
-    UnitAbilityShow(lp_hero, "ForceField", false);
-    UnitAbilityEnable(lp_hero, "TemporalField", false);
-    UnitAbilityShow(lp_hero, "TemporalField", false);
-    UnitAbilityEnable(lp_hero, "StunningBlast", false);
-    UnitAbilityShow(lp_hero, "StunningBlast", false);
-    UnitAbilityEnable(lp_hero, "ArtanisVortex", false);
-    UnitAbilityShow(lp_hero, "ArtanisVortex", false);
-    UnitAbilityEnable(lp_hero, "ZHybridPsionicShockwave", false);
-    UnitAbilityShow(lp_hero, "ZHybridPsionicShockwave", false);
+    gf_SkillsApply(c_SKILL_NO_PLAYER, lp_hero);
 }
 
 // Every loop while the hero lives (gf_HeroDropTrack).
@@ -113,19 +72,6 @@ void gf_HeroStatsApply (int lp_player, unit lp_hero) {
     }
 }
 
-// Learned abilities. gv_abilitiesButtons is one table for all players
-// (SPEC-ROSTER known limit), so every seat gets the learned set.
-void gf_HeroAbilitiesLearned (unit lp_hero) {
-    int lv_i;
-
-    for (lv_i = 0; lv_i < gv_nAbilitiesButtons; lv_i += 1) {
-        if (gv_abilitiesButtons[lv_i].lv_learned) {
-            UnitAbilityEnable(lp_hero, gv_abilitiesButtons[lv_i].lv_ability, true);
-            UnitAbilityShow(lp_hero, gv_abilitiesButtons[lv_i].lv_ability, true);
-        }
-    }
-}
-
 // A fresh hero of lp_old's type at lp_at for lp_player; lp_old is removed.
 // Player 1's switch handles (gv_heroTosh, gv_heroKerrigan) follow it.
 unit gf_HeroReturn (int lp_player, unit lp_old, point lp_at, fixed lp_facing) {
@@ -139,7 +85,8 @@ unit gf_HeroReturn (int lp_player, unit lp_old, point lp_at, fixed lp_facing) {
     }
     gv_heroReturns[lp_player] += 1;
     gf_HeroAbilitiesDefault(lv_new);
-    gf_HeroAbilitiesLearned(lv_new);
+    // The skills its own player learned, and no other player's (R-PROG-63).
+    gf_SkillsApply(lp_player, lv_new);
     gf_HeroStatsApply(lp_player, lv_new);
     UnitSetPropertyFixed(lv_new, c_unitPropLifePercent, 100.0);
     UnitSetPropertyFixed(lv_new, c_unitPropEnergyPercent, 100.0);

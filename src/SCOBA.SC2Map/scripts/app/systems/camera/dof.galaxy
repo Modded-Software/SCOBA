@@ -9,17 +9,22 @@
 // Far: kf = (d - 3) / (40 - 3), falloffs = max / kf; kf <= 0: none (R-DOF-3).
 // Not aiming: k and kf times c_CAM_DOF_STRENGTH, capped (R-DOF-6).
 // k = 0 and kf <= 0, no aim: DOF off (R-DOF-5; only at strength 0).
+// Cinematic mode, no aim: near at k = 1 with the aim falloffs at their
+// share of the arm (aim focus 2: start 0.1, end 0.9 of it); the far DOF
+// stays by distance (R-DOF-7).
 void gf_CameraDofApply (int lp_player) {
     fixed lv_d;
     fixed lv_k;
     fixed lv_kf;
     bool lv_aim;
+    bool lv_cine;
 
     if (gf_SceneActive(lp_player) || UnitIsValid(gv_dropPod[lp_player]) || !UnitIsValid(gv_tPSUNIT[lp_player])) {
         return;
     }
     lv_d = CameraGetDistance(lp_player);
     lv_aim = gv_aIMACTIVE[lp_player];
+    lv_cine = gf_CineOn(lp_player) && !lv_aim;
     lv_k = MaxF(MinF((lv_d - c_CAM_DOF_NEAR_MIN_ARM) / (c_CAM_DOF_MAX_ARM - c_CAM_DOF_NEAR_MIN_ARM), 1.0), 0.0);
     lv_k = c_CAM_DOF_NEAR_FLOOR + (1.0 - c_CAM_DOF_NEAR_FLOOR) * lv_k;
     lv_kf = MaxF(MinF((lv_d - c_CAM_DOF_FAR_MIN_ARM) / (c_CAM_DOF_MAX_ARM - c_CAM_DOF_FAR_MIN_ARM), 1.0), 0.0);
@@ -29,6 +34,10 @@ void gf_CameraDofApply (int lp_player) {
         lv_k = 1.0;
         lv_kf = 0.0;
     }
+    if (lv_cine) {
+        lv_k = 1.0;
+    }
+    gv_cameraDofCine[lp_player] = lv_cine;
     gv_cameraDofNear[lp_player] = lv_k;
     gv_cameraDofFar[lp_player] = lv_kf;
     if (lv_k <= 0.0 && lv_kf <= 0.0) {
@@ -46,6 +55,11 @@ void gf_CameraDofApply (int lp_player) {
         CameraSetValue(lp_player, c_cameraValueFocalDepth, c_CAM_DOF_AIM_FOCUS, 0.0, 0.0, 0.0);
         CameraSetValue(lp_player, c_cameraValueFalloffStartNear, c_CAM_DOF_AIM_NEAR_START, c_CAM_DOF_BLEND, 0.0, 0.0);
         CameraSetValue(lp_player, c_cameraValueFalloffEndNear, c_CAM_DOF_AIM_NEAR_END, c_CAM_DOF_BLEND, 0.0, 0.0);
+    }
+    else if (lv_cine) {
+        // The aim falloffs at the arm: the focus stays on the hero.
+        CameraSetValue(lp_player, c_cameraValueFalloffStartNear, lv_d * c_CAM_DOF_AIM_NEAR_START / c_CAM_DOF_AIM_FOCUS, c_CAM_DOF_BLEND, 0.0, 0.0);
+        CameraSetValue(lp_player, c_cameraValueFalloffEndNear, lv_d * c_CAM_DOF_AIM_NEAR_END / c_CAM_DOF_AIM_FOCUS, c_CAM_DOF_BLEND, 0.0, 0.0);
     }
     else {
         CameraSetValue(lp_player, c_cameraValueFalloffStartNear, lv_d * c_CAM_DOF_NEAR_START_FRAC, c_CAM_DOF_BLEND, 0.0, 0.0);

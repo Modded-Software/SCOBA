@@ -1,17 +1,31 @@
 <?xml version="1.0" encoding="us-ascii"?>
 <Catalog>
-    <CWeaponLegacy id="AcidSpew">
-        <Range value="128"/>
-        <Period value="4"/>
-    </CWeaponLegacy>
     <CWeaponLegacy id="AutoTurret">
         <Period value="1"/>
     </CWeaponLegacy>
     <CWeaponLegacy id="BrakkClaws">
         <Range value="0.3"/>
     </CWeaponLegacy>
-    <CWeaponLegacy id="ImpalerTentacle">
+    <!-- Map defenses (operator 2026-12-01). Both are campaign weapons used
+         only by their own unit, so they are tuned in place: the stock attack
+         actors key on these ids. The Sunken Colony takes the former Spine
+         Crawler period 1.2 (stock 2.1); damage: EffectData.xml. -->
+    <CWeaponLegacy id="SunkenColony">
         <Period value="1.2"/>
+    </CWeaponLegacy>
+    <!-- The Spore Cannon takes the former Spore Crawler tune: air only,
+         range 128, period 4. Stock, it is a cinematic weapon: no target
+         filters, a 2.8 s channel, a missile thrown straight up that deals
+         nothing. Here it fires the stock Spore Crawler shot (effect
+         SporeCrawler: its missile and SporeCrawlerU), drawn 8x in
+         ActorData.xml and ModelData.xml (operator 2026-12-01). -->
+    <CWeaponLegacy id="SporeCannon">
+        <TargetFilters value="Air,Visible;Missile,Stasis,Dead,Hidden,Invulnerable"/>
+        <Range value="128"/>
+        <Period value="4"/>
+        <Effect value="SporeCrawler"/>
+        <DisplayEffect value="SporeCrawlerU"/>
+        <Options index="Hidden" value="0"/>
     </CWeaponLegacy>
     <CWeaponLegacy id="KraithSpineVolley">
         <TargetFilters value="-;Missile,Stasis,Dead,Invulnerable"/>

@@ -1,0 +1,343 @@
+// Map defense test (REQ-DEFENSES). Groups:
+//   placed - the placed defense types on the map;
+//   stats  - unit and weapon values of the reset and the tuned types;
+//   sunken - Sunken Colony hits a ground target; never an air one;
+//   spore  - Spore Cannon hits an air target past the stock crawler range;
+//            never a ground one; the stock Spore Crawler as the control.
+// Defenses belong to player 8 (Zerg alliance), targets to player 7 (Terran
+// alliance). Each scenario picks a spot with no owned unit near, reveals it
+// to player 8, and removes everything it made before the next one.
+
+trigger gt_DefTest;
+const int c_DEF_OWNER = 8;
+const int c_DEF_ENEMY = 7;
+const fixed c_DEF_CLEAR = 24.0;
+const fixed c_DEF_TARGET_LIFE = 2000.0;
+const fixed c_DEF_TICK = 0.0625;
+point gv_defAt;
+unitgroup gv_defMade;
+// Effect event counters (raw, for diagnosis): the cannon weapon's launch
+// and the hit it carries.
+int gv_defLaunches;
+int gv_defImpacts;
+trigger gt_DefLaunch;
+trigger gt_DefImpact;
+
+bool gt_DefLaunch_Func (bool testConds, bool runActions) {
+    gv_defLaunches += 1;
+    return true;
+}
+
+bool gt_DefImpact_Func (bool testConds, bool runActions) {
+    gv_defImpacts += 1;
+    return true;
+}
+
+void gf_DefEventsInit () {
+    gt_DefLaunch = TriggerCreate("gt_DefLaunch_Func");
+    TriggerAddEventPlayerEffectUsed(gt_DefLaunch, c_playerAny, "SporeCrawler");
+    gt_DefImpact = TriggerCreate("gt_DefImpact_Func");
+    TriggerAddEventPlayerEffectUsed(gt_DefImpact, c_playerAny, "SporeCrawlerU");
+}
+
+int gf_DefCount (string lp_type, int lp_player) {
+    return UnitGroupCount(UnitGroup(lp_type, lp_player, RegionEntireMap(), UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32))), 0), c_unitCountAlive);
+}
+
+void gf_DefRemoveType (string lp_type) {
+    UnitGroupLoopBegin(UnitGroup(lp_type, c_playerAny, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 0));
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        UnitRemove(UnitGroupLoopCurrent());
+    }
+    UnitGroupLoopEnd();
+}
+
+void gf_DefCleanup () {
+    UnitGroupLoopBegin(gv_defMade);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        UnitRemove(UnitGroupLoopCurrent());
+    }
+    UnitGroupLoopEnd();
+    gv_defMade = UnitGroupEmpty();
+    Wait(0.5, c_timeGame);
+}
+
+// Owned units within c_DEF_CLEAR of lp_p. Neutral props (owner 0) are
+// everywhere and cannot shoot, so they do not count.
+int gf_DefOwnedNear (point lp_p) {
+    int lv_n = 0;
+
+    UnitGroupLoopBegin(UnitGroup(null, c_playerAny, RegionCircle(lp_p, c_DEF_CLEAR), UnitFilter(0, 0, (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32))), 0));
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        if (UnitGetOwner(UnitGroupLoopCurrent()) != 0) {
+            lv_n += 1;
+        }
+    }
+    UnitGroupLoopEnd();
+    return lv_n;
+}
+
+// The first pathable grid point with no owned unit within c_DEF_CLEAR.
+bool gf_DefPick (string lp_section) {
+    int lv_x;
+    int lv_y;
+    point lv_p;
+
+    for (lv_y = 32; lv_y <= 224; lv_y += 8) {
+        for (lv_x = 32; lv_x <= 224; lv_x += 8) {
+            lv_p = Point(IntToFixed(lv_x), IntToFixed(lv_y));
+            if (PointPathingPassable(lv_p) && gf_DefOwnedNear(lv_p) == 0) {
+                gv_defAt = lv_p;
+                VisRevealerCreate(c_DEF_OWNER, RegionCircle(lv_p, 30.0));
+                BankValueSetFromInt(gv_dbgBank, lp_section, "atX", lv_x);
+                BankValueSetFromInt(gv_dbgBank, lp_section, "atY", lv_y);
+                BankValueSetFromFlag(gv_dbgBank, lp_section, "spot", true);
+                return true;
+            }
+        }
+    }
+    BankValueSetFromFlag(gv_dbgBank, lp_section, "spot", false);
+    return false;
+}
+
+unit gf_DefMake (string lp_type, int lp_player, fixed lp_dx) {
+    UnitCreate(1, lp_type, c_unitCreateIgnorePlacement, lp_player, PointWithOffset(gv_defAt, lp_dx, 0.0), 270.0);
+    UnitGroupAdd(gv_defMade, UnitLastCreated());
+    return UnitLastCreated();
+}
+
+// A target that cannot move or shoot, with room for many hits.
+unit gf_DefTarget (string lp_type, fixed lp_dx) {
+    unit lv_u = gf_DefMake(lp_type, c_DEF_ENEMY, lp_dx);
+
+    UnitSetState(lv_u, c_unitStateStunned, true);
+    UnitSetPropertyFixed(lv_u, c_unitPropLifeMax, c_DEF_TARGET_LIFE);
+    UnitSetPropertyFixed(lv_u, c_unitPropLife, c_DEF_TARGET_LIFE);
+    UnitSetPropertyFixed(lv_u, c_unitPropLifeRegen, 0.0);
+    return lv_u;
+}
+
+// Live missiles within c_DEF_CLEAR of the spot.
+int gf_DefMissiles () {
+    return UnitGroupCount(UnitGroup(null, c_playerAny, RegionCircle(gv_defAt, c_DEF_CLEAR), UnitFilter((1 << c_targetFilterMissile), 0, 0, (1 << (c_targetFilterDead - 32))), 0), c_unitCountAlive);
+}
+
+// The shooter as the engine has it after a watch (raw, for diagnosis).
+void gf_DefShooter (string lp_section, string lp_tag, unit lp_shooter, unit lp_target) {
+    string lv_w = UnitWeaponGet(lp_shooter, 1);
+    unit lv_at = null;
+
+    if (UnitOrderCount(lp_shooter) > 0) {
+        lv_at = OrderGetTargetUnit(UnitOrder(lp_shooter, 0));
+    }
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "AtTarget", lv_at == lp_target);
+    if (lv_at != null) {
+        BankValueSetFromString(gv_dbgBank, lp_section, lp_tag + "AtType", UnitGetType(lv_at));
+        BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "AtOwner", UnitGetOwner(lv_at));
+        BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "AtDist", FixedToInt(DistanceBetweenPoints(UnitGetPosition(lp_shooter), UnitGetPosition(lv_at))));
+    }
+
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Orders", UnitOrderCount(lp_shooter));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Attacking", UnitOrderHasAbil(lp_shooter, "attack"));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "WeaponOn", UnitWeaponIsEnabled(lp_shooter, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CooldownMs", FixedToInt(UnitGetCooldown(lp_shooter, "Weapon/" + lv_w) * 1000.0 + 0.5));
+    BankValueSetFromString(gv_dbgBank, lp_section, lp_tag + "Weapon", lv_w);
+    BankSave(gv_dbgBank);
+}
+
+// Samples lp_target's life every loop for lp_seconds. Records each drop
+// (ms since the start, amount), the hit count and the total, and the most
+// missiles alive near the spot at once.
+void gf_DefWatch (string lp_section, string lp_tag, unit lp_target, fixed lp_seconds) {
+    fixed lv_t = 0.0;
+    fixed lv_last = UnitGetPropertyFixed(lp_target, c_unitPropLife, c_unitPropCurrent);
+    fixed lv_now;
+    int lv_hits = 0;
+    int lv_missiles = 0;
+    string lv_log = "";
+
+    gv_defLaunches = 0;
+    gv_defImpacts = 0;
+    while (lv_t < lp_seconds) {
+        Wait(c_DEF_TICK, c_timeGame);
+        lv_t += c_DEF_TICK;
+        if (gf_DefMissiles() > lv_missiles) {
+            lv_missiles = gf_DefMissiles();
+        }
+        lv_now = UnitGetPropertyFixed(lp_target, c_unitPropLife, c_unitPropCurrent);
+        if (lv_now < lv_last - 0.5) {
+            lv_hits += 1;
+            lv_log = lv_log + IntToString(FixedToInt(lv_t * 1000.0)) + ":" + IntToString(FixedToInt(lv_last - lv_now + 0.5)) + " ";
+        }
+        lv_last = lv_now;
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Hits", lv_hits);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "MissilesMax", lv_missiles);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Launches", gv_defLaunches);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Impacts", gv_defImpacts);
+    BankValueSetFromString(gv_dbgBank, lp_section, lp_tag + "Log", lv_log);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Lost", FixedToInt(c_DEF_TARGET_LIFE - lv_last + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "WatchMs", FixedToInt(lp_seconds * 1000.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "TargetAlive", UnitIsAlive(lp_target));
+    BankSave(gv_dbgBank);
+}
+
+void gf_DefPlaced () {
+    string lv_s = "placed";
+
+    BankValueSetFromInt(gv_dbgBank, lv_s, "SunkenColony", gf_DefCount("SunkenColony", c_DEF_OWNER));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "SporeCannon", gf_DefCount("SporeCannon", c_DEF_OWNER));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "SpineCrawler", gf_DefCount("SpineCrawler", c_playerAny));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "SporeCrawler", gf_DefCount("SporeCrawler", c_playerAny));
+    BankSave(gv_dbgBank);
+}
+
+// Unit, weapon and actor values as the engine has them.
+void gf_DefStat (string lp_type) {
+    string lv_s = "stats";
+    unit lv_u = gf_DefMake(lp_type, c_DEF_OWNER, 0.0);
+    int lv_i;
+
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_type + "LifeMax", FixedToInt(UnitGetPropertyFixed(lv_u, c_unitPropLifeMax, c_unitPropCurrent) + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_type + "EnergyMax", FixedToInt(UnitGetPropertyFixed(lv_u, c_unitPropEnergyMax, c_unitPropCurrent) + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_type + "WeaponCount", UnitWeaponCount(lv_u));
+    for (lv_i = 1; lv_i <= UnitWeaponCount(lv_u); lv_i += 1) {
+        BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "Weapon" + IntToString(lv_i), UnitWeaponGet(lv_u, lv_i));
+        BankValueSetFromInt(gv_dbgBank, lv_s, lp_type + "Weapon" + IntToString(lv_i) + "Range100", FixedToInt(UnitWeaponRange(lv_u, lv_i) * 100.0 + 0.5));
+        // UnitWeaponPeriod is in game loops (run 20261201-140348: 16x the
+        // data value for all four weapons). The data value is the claim;
+        // the hit gaps in the sunken group are the engine's answer.
+        BankValueSetFromInt(gv_dbgBank, lv_s, lp_type + "Weapon" + IntToString(lv_i) + "PeriodMs", FixedToInt(StringToFixed(CatalogFieldValueGet(c_gameCatalogWeapon, UnitWeaponGet(lv_u, lv_i), "Period", c_DEF_OWNER)) * 1000.0 + 0.5));
+        BankValueSetFromInt(gv_dbgBank, lv_s, lp_type + "Weapon" + IntToString(lv_i) + "PeriodRaw", FixedToInt(UnitWeaponPeriod(lv_u, lv_i) * 1000.0 + 0.5));
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "ActorScale", CatalogFieldValueGet(c_gameCatalogActor, lp_type, "Scale", c_DEF_OWNER));
+    BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "Footprint", CatalogFieldValueGet(c_gameCatalogUnit, lp_type, "Footprint", c_DEF_OWNER));
+    BankSave(gv_dbgBank);
+}
+
+void gf_DefStats () {
+    if (!gf_DefPick("stats")) {
+        return;
+    }
+    gf_DefStat("Queen");
+    gf_DefStat("Infestor");
+    gf_DefStat("InfestorBurrowed");
+    gf_DefStat("SpineCrawler");
+    gf_DefStat("SporeCrawler");
+    gf_DefStat("SunkenColony");
+    gf_DefStat("SporeCannon");
+    gf_DefCleanup();
+}
+
+// Sunken Colony: a ground Marine at 5 takes hits; an air Mutalisk at 5 none.
+void gf_DefSunken () {
+    string lv_s = "sunken";
+    unit lv_ground;
+    unit lv_air;
+
+    if (!gf_DefPick(lv_s)) {
+        return;
+    }
+    gf_DefMake("SunkenColony", c_DEF_OWNER, 0.0);
+    lv_ground = gf_DefTarget("Marine", 5.0);
+    gf_DefWatch(lv_s, "ground", lv_ground, 9.0);
+    gf_DefCleanup();
+    if (!gf_DefPick(lv_s)) {
+        return;
+    }
+    gf_DefMake("SunkenColony", c_DEF_OWNER, 0.0);
+    lv_air = gf_DefTarget("Mutalisk", 5.0);
+    gf_DefWatch(lv_s, "air", lv_air, 6.0);
+    gf_DefCleanup();
+}
+
+// Spore Cannon: an air Mutalisk at 20 (past the stock 7) takes hits; a
+// ground Marine at 5 none. Control: the stock Spore Crawler hits the same
+// Mutalisk type at 5, and never at 20.
+void gf_DefSpore () {
+    string lv_s = "spore";
+    unit lv_u;
+    unit lv_gun;
+
+    if (!gf_DefPick(lv_s)) {
+        return;
+    }
+    lv_gun = gf_DefMake("SporeCannon", c_DEF_OWNER, 0.0);
+    lv_u = gf_DefTarget("Mutalisk", 20.0);
+    gf_DefWatch(lv_s, "air", lv_u, 14.0);
+    gf_DefShooter(lv_s, "air", lv_gun, lv_u);
+    gf_DefCleanup();
+    // Probe: the same at 5, inside the stock crawler range. Splits "does not
+    // reach 20" from "does not fire".
+    if (!gf_DefPick(lv_s)) {
+        return;
+    }
+    lv_gun = gf_DefMake("SporeCannon", c_DEF_OWNER, 0.0);
+    lv_u = gf_DefTarget("Mutalisk", 5.0);
+    gf_DefWatch(lv_s, "airNear", lv_u, 9.0);
+    gf_DefShooter(lv_s, "airNear", lv_gun, lv_u);
+    gf_DefCleanup();
+    if (!gf_DefPick(lv_s)) {
+        return;
+    }
+    lv_gun = gf_DefMake("SporeCannon", c_DEF_OWNER, 0.0);
+    lv_u = gf_DefTarget("Marine", 5.0);
+    gf_DefWatch(lv_s, "ground", lv_u, 9.0);
+    gf_DefShooter(lv_s, "ground", lv_gun, lv_u);
+    gf_DefCleanup();
+    if (!gf_DefPick(lv_s)) {
+        return;
+    }
+    gf_DefMake("SporeCrawler", c_DEF_OWNER, 0.0);
+    lv_u = gf_DefTarget("Mutalisk", 5.0);
+    gf_DefWatch(lv_s, "crawlerNear", lv_u, 4.0);
+    gf_DefCleanup();
+    if (!gf_DefPick(lv_s)) {
+        return;
+    }
+    gf_DefMake("SporeCrawler", c_DEF_OWNER, 0.0);
+    lv_u = gf_DefTarget("Mutalisk", 20.0);
+    gf_DefWatch(lv_s, "crawlerFar", lv_u, 6.0);
+    gf_DefCleanup();
+}
+
+bool gt_DefTest_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBADEFENSES", 1);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    gv_defMade = UnitGroupEmpty();
+    gf_DbgProbeInit();
+    gf_DefEventsInit();
+    TriggerEnable(gt_XCenterUnitOrders, false);
+    TriggerEnable(gt_XTopUnitOrders, false);
+    TriggerEnable(gt_XBottomUnitOrders, false);
+    BankValueSetFromInt(gv_dbgBank, "meta", "ready", 1);
+    BankValueSetFromString(gv_dbgBank, "meta", "group", gv_dbgGroup);
+    BankSave(gv_dbgBank);
+    // Read first: the other groups remove the placed defenses so that
+    // their range-128 cannons cannot reach the test targets.
+    gf_DefPlaced();
+    gf_DefRemoveType("SporeCannon");
+    gf_DefRemoveType("SunkenColony");
+    if (gf_DbgGroup("stats")) {
+        gf_DefStats();
+    }
+    if (gf_DbgGroup("sunken")) {
+        gf_DefSunken();
+    }
+    if (gf_DbgGroup("spore")) {
+        gf_DefSpore();
+    }
+    BankValueSetFromInt(gv_dbgBank, "meta", "realClicks", gv_dbgRealClicks);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_DefTest_Init () {
+    gt_DefTest = TriggerCreate("gt_DefTest_Func");
+    TriggerAddEventMapInit(gt_DefTest);
+}

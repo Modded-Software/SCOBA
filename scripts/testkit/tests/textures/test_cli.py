@@ -11,7 +11,7 @@ import json
 import os
 from unittest import mock
 
-from hdtex.core import bakes, cli, progress, variants
+from hdtex.core import bakes, cli, progress, variants, view
 from hdtex.core.interfaces import FAILED
 
 from testkit.tests.textures.doubles import GAME, ROCK, Case
@@ -304,3 +304,15 @@ class RequestTest(CliCase):
                 words,
             )
         self.assertEqual(self.runner.asked, [])
+
+
+class CodeTest(CliCase):
+    def test_code_answers_the_pipeline_hash_and_needs_no_dataset(self) -> None:
+        # D41: the server reads the code hash from the pipeline; the rule lives in one language.
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            status = cli.main(["code"], runner=lambda: self.runner, store=self.store)
+        self.assertEqual(status, 0)
+        answer = json.loads(printed.getvalue())
+        self.assertEqual(answer, {"code": view.code()})
+        self.assertRegex(answer["code"], r"^[0-9a-f]{64}$")

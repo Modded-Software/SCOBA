@@ -21,5 +21,13 @@ Camera distance range: 1 (minimum zoom) to 40 (maximum zoom).
   far, not the aim DOF (operator 2026-11-27). Constant
   `c_CAM_DOF_STRENGTH`, default 1.
 
+- R-DOF-7 Near DOF, cinematic mode (operator 2026-11-30; REQ-CINEMATIC
+  R-CINE-13). While cinematic mode is on, near DOF is as strong as while
+  aiming (R-DOF-2), at any camera distance, also when the player does not
+  aim. The aim falloffs are set for the aim camera distance; without aim
+  they keep their share of the camera distance (start 0.1, end 0.9 of it),
+  so the blur covers the same part of the picture. Far DOF stays as
+  R-DOF-3 and R-DOF-4 say. Not in a scene (intro, hero drop).
+
 Verification: the applied state and values are recorded by the test
 harness. How the blur looks is an operator check.

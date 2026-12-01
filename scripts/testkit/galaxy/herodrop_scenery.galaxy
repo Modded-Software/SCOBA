@@ -144,7 +144,8 @@ void gf_HdEscort () {
     BankValueSetFromInt(gv_dbgBank, lv_s, "aliveWaves", gv_escortWaves[1] - lv_waves0);
     BankValueSetFromInt(gv_dbgBank, lv_s, "alivePods", gf_HdLanePods());
     // The seat already has a Goliath: the escort brings one all the same.
-    UnitCreate(1, "Goliath", c_unitCreateIgnorePlacement, 1, gv_dropAt[1], 0.0);
+    // At the hero: gv_dropAt is empty before the seat's first drop.
+    UnitCreate(1, "Goliath", c_unitCreateIgnorePlacement, 1, UnitGetPosition(gv_tPSUNIT[1]), 0.0);
     lv_own = UnitLastCreated();
     BankValueSetFromInt(gv_dbgBank, lv_s, "goliathsBefore", TechTreeUnitCount(1, "Goliath", c_techCountQueuedOrBetter));
     UnitKill(gv_heroTosh);
@@ -174,6 +175,8 @@ void gf_HdEscort () {
     BankValueSetFromInt(gv_dbgBank, lv_s, "podTurn100", FixedToInt(lv_turn * 100.0));
     BankValueSetFromInt(gv_dbgBank, lv_s, "podNear100", FixedToInt(lv_near * 100.0));
     BankValueSetFromInt(gv_dbgBank, lv_s, "podGap100", FixedToInt(DistanceBetweenPoints(gv_escortPodA[1], gv_escortPodB[1]) * 100.0));
+    // The Goliath pod (A) lands next to the hero; pod B does not have to.
+    BankValueSetFromInt(gv_dbgBank, lv_s, "goliathPodHero100", FixedToInt(DistanceBetweenPoints(gv_escortPodA[1], gv_dropAt[1]) * 100.0));
     BankValueSetFromInt(gv_dbgBank, lv_s, "escortFacing100", FixedToInt(gv_escortPodFacing[1] * 100.0));
     BankValueSetFromFlag(gv_dbgBank, lv_s, "landed", !UnitIsValid(gv_dropPod[1]));
     BankValueSetFromFlag(gv_dbgBank, lv_s, "heroAlive", UnitIsAlive(gv_tPSUNIT[1]));

@@ -1,0 +1,23 @@
+// Module: core/skills
+// The skills (REQ-PROGRESSION 3.7): constants and the state of each player.
+// What a skill is stands once, for all players: the table
+// gv_abilitiesButtons (core/globals), filled by systems/progress/skills. What a
+// player did with the skills stands here, per player. The code is
+// systems/progress/skills; the panel is ui/abilities_dialog.
+
+const int c_SKILL_TREES = 4;        // skills in a row: support, defense, offense, specialist
+const int c_SKILL_ULT_ROW = 5;      // the row of the four ultimates (skills 20 to 23)
+const int c_SKILL_ULT_NEED = 3;     // skills of its tree an ultimate needs
+const int c_SKILL_PLAYERS = 8;      // the size of the per-player arrays
+const int c_SKILL_NO_PLAYER = -1;   // gf_SkillsApply: nobody's skills, every skill off
+
+bool[c_SKILL_PLAYERS][gv_cButtonAmountAbilities + 1] gv_skillOpen;      // the player can pick it
+bool[c_SKILL_PLAYERS][gv_cButtonAmountAbilities + 1] gv_skillLearned;   // the player picked it
+int[c_SKILL_PLAYERS] gv_skillPicks;     // picks made (tests)
+int[c_SKILL_PLAYERS] gv_skillRefused;   // picks refused (tests)
+
+// Called before they are defined (the app header is at its length limit).
+int gf_SkillTree (int lp_i);                        // systems/progress/skills
+int gf_SkillRow (int lp_i);
+void gf_SkillStateReset (int lp_player);
+void gf_SkillsApply (int lp_player, unit lp_hero);

@@ -103,6 +103,26 @@ def bound(shapes: list[Shape]) -> float:
     return out
 
 
+def z_extent(s: Shape) -> tuple[float, float]:
+    """(lowest z, highest z) of one shape, exact: gf_HvShapeZ in the map."""
+    if s["k"] == "sphere":
+        return s["c"][2] - s["r"], s["c"][2] + s["r"]
+    if s["k"] == "capsule":
+        return min(s["a"][2], s["b"][2]) - s["r"], max(s["a"][2], s["b"][2]) + s["r"]
+    if s["k"] == "box":
+        half = sum(abs(axis[2]) * h for axis, h in zip(s["u"], s["h"]))
+        return s["c"][2] - half, s["c"][2] + half
+    raise ValueError(f"unknown shape kind {s['k']!r}")
+
+
+def mid_z(shapes: list[Shape]) -> float:
+    """The middle of a volume in z, above the unit origin: halfway between
+    its lowest and its highest point (gf_HvMidZ in the map). A damage number
+    starts there (R-PROG-41)."""
+    extents = [z_extent(s) for s in shapes]
+    return (min(lo for lo, _ in extents) + max(hi for _, hi in extents)) / 2.0
+
+
 def crosshair_range(constants: Path = CONSTANTS) -> float:
     """c_SCOBA_CROSSHAIR_MAX_RANGE from the map constants."""
     match = RANGE_RE.search(constants.read_text(encoding="utf-8"))

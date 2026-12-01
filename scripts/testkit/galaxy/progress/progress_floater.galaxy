@@ -1,0 +1,257 @@
+// Progression harness, groups `weapon` and `floater`: the damage of Tosh's
+// shot (R-PROG-40) and the arc of a damage number (R-PROG-41 to 43). Both
+// cast a damage effect on a stunned Marine and read what it did.
+
+const fixed c_PG_HIT_LIFE = 30.0;   // the victim's life before each hit
+const int c_PG_HITS = 60;
+const fixed c_PG_TICK = 0.0625;     // one game loop
+
+// An enemy Marine: no armor and no life regen, so its life loss is the hit.
+unit gf_PgTarget () {
+    unit lv_v = gf_PgUnit("Marine", 4, gf_PgAt(c_PG_NEAR));
+
+    UnitSetPropertyFixed(lv_v, c_unitPropLife, c_PG_HIT_LIFE);
+    return lv_v;
+}
+
+// One hit of a damage effect, cast by lp_from: the life it took, x 1000.
+int gf_PgHit (unit lp_from, string lp_effect, unit lp_v) {
+    UnitSetPropertyFixed(lp_v, c_unitPropLife, c_PG_HIT_LIFE);
+    UnitCreateEffectUnit(lp_from, lp_effect, lp_v);
+    Wait(c_PG_TICK, c_timeGame);
+    return gf_Pg1000(c_PG_HIT_LIFE - UnitGetPropertyFixed(lp_v, c_unitPropLife, c_unitPropCurrent));
+}
+
+// --- Tosh weapon damage (R-PROG-40) -----------------------------------
+
+// The weapon's damage effect, 60 times: every hit is 1 to 4. Raw: each hit.
+// Negative: the air shot's effect deals nothing.
+void gf_PgToshDamage () {
+    string lv_s = "tosh_damage";
+    unit lv_v;
+    int lv_i;
+    int lv_d;
+    int lv_min = 999999;
+    int lv_max = 0;
+    int lv_out = 0;
+    int lv_air = 0;
+    string lv_raw = "";
+
+    gf_PgReset(lv_s);
+    BankValueSetFromString(gv_dbgBank, lv_s, "heroWeapon", UnitWeaponGet(gv_tPSUNIT[1], 1));
+    BankValueSetFromString(gv_dbgBank, lv_s, "weaponEffect", CatalogFieldValueGet(c_gameCatalogWeapon, c_SCOBA_WEAPON_TOSH, "Effect", 1));
+    BankValueSetFromString(gv_dbgBank, lv_s, "shotEffect", CatalogFieldValueGet(c_gameCatalogEffect, "SCOBAToshShot", "EffectArray[0]", 1));
+    BankValueSetFromString(gv_dbgBank, lv_s, "amount", CatalogFieldValueGet(c_gameCatalogEffect, "ToshU", "Amount", 1));
+    BankValueSetFromString(gv_dbgBank, lv_s, "random", CatalogFieldValueGet(c_gameCatalogEffect, "ToshU", "Random", 1));
+    lv_v = gf_PgTarget();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "armor1000", gf_Pg1000(UnitGetPropertyFixed(lv_v, c_unitPropLifeArmor, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "regen1000", gf_Pg1000(UnitGetPropertyFixed(lv_v, c_unitPropLifeRegen, c_unitPropCurrent)));
+    for (lv_i = 0; lv_i < c_PG_HITS; lv_i += 1) {
+        lv_d = gf_PgHit(gv_tPSUNIT[1], "ToshU", lv_v);
+        lv_min = MinI(lv_min, lv_d);
+        lv_max = MaxI(lv_max, lv_d);
+        if (lv_d < 1000 || lv_d > 4000) {
+            lv_out += 1;
+        }
+        if (lv_i > 0) {
+            lv_raw = lv_raw + ",";
+        }
+        lv_raw = lv_raw + IntToString(lv_d);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "hits", c_PG_HITS);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "min1000", lv_min);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "max1000", lv_max);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "out", lv_out);
+    BankValueSetFromString(gv_dbgBank, lv_s, "raw", lv_raw);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "alive", UnitIsAlive(lv_v));
+    for (lv_i = 0; lv_i < 5; lv_i += 1) {
+        lv_air += gf_PgHit(gv_tPSUNIT[1], "SCOBAToshAirU", lv_v);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "air1000", lv_air);
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_v);
+}
+
+// --- damage number arc (R-PROG-41) ------------------------------------
+
+const int c_PG_ARC_SAMPLES = 28;    // 1.75 s: longer than the longest flight
+const int c_PG_ARC_MANY = 24;
+
+int gf_PgArcFlying () {
+    int lv_slot;
+    int lv_n = 0;
+
+    for (lv_slot = 0; lv_slot < c_FLOATER_ARC_POOL; lv_slot += 1) {
+        if (gv_floaterArcOn[lv_slot]) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+void gf_PgArcRow (string lp_s, string lp_t) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Count", gv_floaterArcCount);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Landed", gv_floaterArcLanded);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Flying", gf_PgArcFlying());
+}
+
+// The arc functions alone, with an up speed of 4, from one start height.
+void gf_PgArcMathRow (string lp_t, fixed lp_start) {
+    string lv_s = "floater_math";
+    fixed lv_up = 4.0;
+    fixed lv_flight = gf_FloaterArcFlight(lp_start, lv_up);
+    fixed lv_top = lv_up / c_FLOATER_ARC_GRAVITY;
+
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_t + "Start1000", gf_Pg1000(gf_FloaterArcHeight(lp_start, lv_up, 0.0)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_t + "Flight1000", gf_Pg1000(lv_flight));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_t + "Top1000", gf_Pg1000(gf_FloaterArcHeight(lp_start, lv_up, lv_top)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_t + "Back1000", gf_Pg1000(gf_FloaterArcHeight(lp_start, lv_up, lv_top * 2.0)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_t + "Land1000", gf_Pg1000(gf_FloaterArcHeight(lp_start, lv_up, lv_flight)));
+    // Negative: never below the ground.
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_t + "Late1000", gf_Pg1000(gf_FloaterArcHeight(lp_start, lv_up, 5.0)));
+}
+
+// A low start (a Marine's middle is near 0.5) and a high one.
+void gf_PgArcMath () {
+    gf_PgArcMathRow("low", 0.5);
+    gf_PgArcMathRow("high", 3.0);
+    BankSave(gv_dbgBank);
+}
+
+// Where a number starts on one unit type: the middle of its hit volume, on
+// top of the unit's own height. Raw: each part. The lookup must not count a
+// type as missing for the TPS pick.
+void gf_PgArcStartRow (string lp_k, string lp_type) {
+    string lv_s = "floater_start";
+    string lv_key = "HV_" + lp_type;
+    int lv_missing = gv_hvMissing;
+    unit lv_u = gf_PgUnit(lp_type, 4, gf_PgAt(c_PG_NEAR));
+
+    // A flyer is at its height.
+    Wait(1.0, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, lp_k + "Type", UnitGetType(lv_u));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_k + "Valid", UnitIsValid(lv_u));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_k + "Known", DataTableValueExists(true, lv_key));
+    if (DataTableValueExists(true, lv_key)) {
+        BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "Mid1000", gf_Pg1000(gf_HvMidZ(DataTableGetInt(true, lv_key))));
+        BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "Shapes", gv_hvCount[DataTableGetInt(true, lv_key)]);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "UnitHeight1000", gf_Pg1000(UnitGetHeight(lv_u)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "Start1000", gf_Pg1000(gf_FloaterArcStart(lv_u)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_k + "Missing", gv_hvMissing - lv_missing);
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_u);
+}
+
+// A small and a tall ground unit, a flyer, and a type without a hit volume
+// (the Hive is scenery, SPEC-TPS 5.8).
+void gf_PgArcStart () {
+    gf_PgReset("floater_start");
+    gf_PgArcStartRow("marine", "Marine");
+    gf_PgArcStartRow("thor", "Thor");
+    gf_PgArcStartRow("flyer", "Mutalisk");
+    gf_PgArcStartRow("none", "Hive");
+}
+
+// The hero's hit starts one number. Its height is read every game loop until
+// it has landed. Then 24 hits: both sides. Then more hits than slots.
+// Negative: a hit by a unit that is no hero, and a hit of 0, start none.
+void gf_PgArc () {
+    string lv_s = "floater_arc";
+    unit lv_v;
+    unit lv_m;
+    int lv_i;
+    int lv_slot;
+    int lv_right = 0;
+    int lv_left = 0;
+    int lv_upMin = 999999;
+    int lv_upMax = 0;
+    string lv_trace = "";
+    string lv_on = "";
+
+    gf_PgReset(lv_s);
+    lv_v = gf_PgTarget();
+    lv_m = gf_PgUnit("Marine", 1, PointWithOffset(gv_dbgAnchor, 3.0, 0.0));
+    Wait(2.0, c_timeGame);
+    gf_PgArcRow(lv_s, "t0");
+
+    BankValueSetFromInt(gv_dbgBank, lv_s, "otherDamage1000", gf_PgHit(lv_m, "ToshU", lv_v));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "airDamage1000", gf_PgHit(gv_tPSUNIT[1], "SCOBAToshAirU", lv_v));
+    gf_PgArcRow(lv_s, "none");
+
+    UnitSetPropertyFixed(lv_v, c_unitPropLife, c_PG_HIT_LIFE);
+    UnitCreateEffectUnit(gv_tPSUNIT[1], "ToshU", lv_v);
+    for (lv_i = 0; lv_i < c_PG_ARC_SAMPLES; lv_i += 1) {
+        Wait(c_PG_TICK, c_timeGame);
+        if (lv_i == 0) {
+            lv_slot = gv_floaterArcLast;
+            gf_PgArcRow(lv_s, "one");
+            BankValueSetFromInt(gv_dbgBank, lv_s, "damage1000", gf_Pg1000(c_PG_HIT_LIFE - UnitGetPropertyFixed(lv_v, c_unitPropLife, c_unitPropCurrent)));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "start1000", gf_Pg1000(gv_floaterArcStart[lv_slot]));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "victimStart1000", gf_Pg1000(gf_FloaterArcStart(lv_v)));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "up1000", gf_Pg1000(gv_floaterArcUp[lv_slot]));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "flight1000", gf_Pg1000(gv_floaterArcFlight[lv_slot]));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "sideX1000", gf_Pg1000(gv_floaterArcSideX[lv_slot]));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "sideY1000", gf_Pg1000(gv_floaterArcSideY[lv_slot]));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "sign", gv_floaterArcSign[lv_slot]);
+            BankValueSetFromInt(gv_dbgBank, lv_s, "yaw1000", gf_Pg1000(CameraGetYaw(1)));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "startDist1000", gf_Pg1000(DistanceBetweenPoints(UnitGetPosition(lv_v), Point(gv_floaterArcX[lv_slot], gv_floaterArcY[lv_slot]))));
+        }
+        else {
+            lv_trace = lv_trace + ",";
+            lv_on = lv_on + ",";
+        }
+        lv_trace = lv_trace + IntToString(gf_Pg1000(gv_floaterArcHeight[lv_slot]));
+        if (gv_floaterArcOn[lv_slot]) {
+            lv_on = lv_on + "1";
+        }
+        else {
+            lv_on = lv_on + "0";
+        }
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "trace", lv_trace);
+    BankValueSetFromString(gv_dbgBank, lv_s, "on", lv_on);
+    gf_PgArcRow(lv_s, "done");
+    BankSave(gv_dbgBank);
+
+    for (lv_i = 0; lv_i < c_PG_ARC_MANY; lv_i += 1) {
+        gf_PgHit(gv_tPSUNIT[1], "ToshU", lv_v);
+        lv_slot = gv_floaterArcLast;
+        if (gv_floaterArcSign[lv_slot] > 0) {
+            lv_right += 1;
+        }
+        else {
+            lv_left += 1;
+        }
+        lv_upMin = MinI(lv_upMin, gf_Pg1000(gv_floaterArcUp[lv_slot]));
+        lv_upMax = MaxI(lv_upMax, gf_Pg1000(gv_floaterArcUp[lv_slot]));
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "right", lv_right);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "left", lv_left);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "upMin1000", lv_upMin);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "upMax1000", lv_upMax);
+    gf_PgArcRow(lv_s, "many");
+    Wait(2.0, c_timeGame);
+    gf_PgArcRow(lv_s, "manyDone");
+
+    // More numbers at once than slots: the oldest end early, none is lost
+    // in the count, and none flies on after the longest flight.
+    for (lv_i = 0; lv_i < c_FLOATER_ARC_POOL + 12; lv_i += 1) {
+        UnitSetPropertyFixed(lv_v, c_unitPropLife, c_PG_HIT_LIFE);
+        UnitCreateEffectUnit(gv_tPSUNIT[1], "ToshU", lv_v);
+    }
+    Wait(c_PG_TICK * 2.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "pool", c_FLOATER_ARC_POOL);
+    gf_PgArcRow(lv_s, "burst");
+    Wait(2.0, c_timeGame);
+    gf_PgArcRow(lv_s, "burstDone");
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_v);
+    UnitRemove(lv_m);
+}
+
+void gf_PgFloater () {
+    gf_PgArcMath();
+    gf_PgArcStart();
+    gf_PgArc();
+}

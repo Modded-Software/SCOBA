@@ -256,6 +256,75 @@ fixed gf_HvRayBox (int lp_s) {
     return MaxF(lv_min, 0.0);
 }
 
+// The stored volumes are the measured shapes made larger by this factor
+// about the unit origin (HV_INFLATE in scripts/hitvolumes/galaxy.py; a host
+// test keeps the two equal).
+const fixed c_HV_INFLATE = 1.15;
+// The middle of each type's volume in z, worked out at the first ask.
+fixed[c_HV_TYPES] gv_hvMidZ;
+bool[c_HV_TYPES] gv_hvMidKnown;
+
+// The highest (lp_top) or lowest z of one stored shape, in model space.
+fixed gf_HvShapeZ (int lp_s, bool lp_top) {
+    fixed lv_z;
+    fixed lv_b;
+    fixed lv_e;
+
+    lv_z = gv_hvPz[lp_s];
+    if (gv_hvKind[lp_s] == c_HV_SPHERE) {
+        lv_e = gv_hvR[lp_s];
+    }
+    else if (gv_hvKind[lp_s] == c_HV_CAPSULE) {
+        // The two ends, each with the radius around it.
+        lv_b = lv_z + (gv_hvU[lp_s][2] * gv_hvH[lp_s][0]);
+        lv_e = gv_hvR[lp_s];
+        if (lp_top) {
+            lv_z = MaxF(lv_z, lv_b);
+        }
+        else {
+            lv_z = MinF(lv_z, lv_b);
+        }
+    }
+    else {
+        // A box reaches its half size along each axis, by that axis's z part.
+        lv_e = (AbsF(gv_hvU[lp_s][2]) * gv_hvH[lp_s][0]) + (AbsF(gv_hvU[lp_s][5]) * gv_hvH[lp_s][1]) + (AbsF(gv_hvU[lp_s][8]) * gv_hvH[lp_s][2]);
+    }
+    if (lp_top) {
+        return lv_z + lv_e;
+    }
+    return lv_z - lv_e;
+}
+
+// The height of the middle of a type's measured hit volume above the
+// unit's origin: halfway between its lowest and its highest point.
+fixed gf_HvMidZ (int lp_type) {
+    int lv_s;
+    int lv_end;
+    fixed lv_lo;
+    fixed lv_hi;
+
+    if (lp_type < 0 || lp_type >= gv_hvTypeTotal) {
+        return 0.0;
+    }
+    if (gv_hvMidKnown[lp_type]) {
+        return gv_hvMidZ[lp_type];
+    }
+    lv_end = gv_hvFirst[lp_type] + gv_hvCount[lp_type];
+    for (lv_s = gv_hvFirst[lp_type]; lv_s < lv_end; lv_s += 1) {
+        if (lv_s == gv_hvFirst[lp_type]) {
+            lv_lo = gf_HvShapeZ(lv_s, false);
+            lv_hi = gf_HvShapeZ(lv_s, true);
+        }
+        else {
+            lv_lo = MinF(lv_lo, gf_HvShapeZ(lv_s, false));
+            lv_hi = MaxF(lv_hi, gf_HvShapeZ(lv_s, true));
+        }
+    }
+    gv_hvMidZ[lp_type] = ((lv_lo + lv_hi) / 2.0) / c_HV_INFLATE;
+    gv_hvMidKnown[lp_type] = true;
+    return gv_hvMidZ[lp_type];
+}
+
 // Map types that use a stock type's measured volume (same model, same
 // scale). Called after gf_HvLoad.
 void gf_HvAlias (string lp_alias, string lp_name) {
