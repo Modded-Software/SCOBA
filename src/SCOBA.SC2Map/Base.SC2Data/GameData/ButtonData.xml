@@ -71,4 +71,31 @@
         <Name value="Weapon Attack"/>
         <Tooltip value="Attack a target. The ring shows the weapon cooldown. The button is disabled while the weapon recharges."/>
     </CButton>
+    <!-- The Guardian Angel Medivac's drop (REQ-UPGRADES R-UPG-63). The
+         icon is the game's own Medivac unload icon. -->
+    <CButton id="SCOBAAngelDrop">
+        <Icon value="Assets\Textures\btn-ability-terran-unloadall.dds"/>
+        <AlertIcon value="Assets\Textures\btn-ability-terran-unloadall.dds"/>
+        <EditorCategories value="Race:Terran"/>
+        <TintRacially value="1"/>
+        <Name value="Drop Hero"/>
+        <Tooltip value="Brings the hero back on the ground under the Medivac, with one Medic. The Medivac then flies back to the base."/>
+    </CButton>
+    <!-- Skill icons of operator 2026-12-02, the same as on the skills panel
+         (core/skills c_SKILL_ICON_*). The stock Frenzy is named Berserk; its
+         name and tooltip are in GameStrings.txt, where the skills panel
+         reads the tooltip too. -->
+    <CButton id="GuardianShield">
+        <Icon value="Assets\Textures\btn-ability-spearofadun-guardianshell.dds"/>
+        <AlertIcon value="Assets\Textures\btn-ability-spearofadun-guardianshell.dds"/>
+    </CButton>
+    <CButton id="StunningBlast">
+        <Icon value="Assets\Textures\btn-ability-protoss-disruptionblast.dds"/>
+        <AlertIcon value="Assets\Textures\btn-ability-protoss-disruptionblast.dds"/>
+    </CButton>
+    <CButton id="Frenzy">
+        <Icon value="Assets\Textures\btn-ability-kerrigan-fury.dds"/>
+        <AlertIcon value="Assets\Textures\btn-ability-kerrigan-fury.dds"/>
+        <TintRacially value="0"/>
+    </CButton>
 </Catalog>

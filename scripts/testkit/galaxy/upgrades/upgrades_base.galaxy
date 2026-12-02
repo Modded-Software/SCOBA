@@ -1,0 +1,193 @@
+// Upgrades harness (REQ-UPGRADES), the part every group shares: the reset,
+// the ranks, the reads of the panel and of a player's upgrade state. The
+// groups are the other files of this folder. upgrades.galaxy runs them.
+// Engine state: DialogIsVisible, DialogControlIsVisible, player minerals
+// and gas, TechTreeUpgradeCount, unit life, position and orders. Script
+// state where the engine gives nothing back: the texts sent to a dialog
+// item, the ranks.
+
+const int c_UG_XP_LEVEL_UP = 5000;      // XP of more than one level at any low level
+const int c_UG_RICH = 1000000;          // a wallet that buys every rank
+const fixed c_UG_TICK = 0.0625;         // one game loop
+const fixed c_UG_NEAR = 10.0;
+const fixed c_UG_HIT_LIFE = 1000.0;     // a hit target's life before each hit
+const string c_UG_DAMAGE = "AutoTurret";    // a damage effect, as herodrop's kill
+
+int gf_UgPanel (int lp_player) {
+    return BoolToInt(DialogIsVisible(gv_upgDialog, lp_player));
+}
+
+// The heading of a tab's page: an item of that tab.
+int gf_UgHead (int lp_tab, int lp_player) {
+    return BoolToInt(DialogControlIsVisible(gv_upgTabHead[lp_tab], lp_player));
+}
+
+// The panel of players 1 and 2 as the engine has it, and what the script
+// holds for them.
+void gf_UgPanelSnap (string lp_s, string lp_t) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Panel1", gf_UgPanel(1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Panel2", gf_UgPanel(2));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Open1", BoolToInt(gf_UpgPanelOpen(1)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Tab1", gv_upgTab[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Tab2", gv_upgTab[2]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Hero1", gf_UgHead(c_UPG_TAB_HERO, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Army1", gf_UgHead(c_UPG_TAB_ARMY, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Hero2", gf_UgHead(c_UPG_TAB_HERO, 2));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Army2", gf_UgHead(c_UPG_TAB_ARMY, 2));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Shows1", gv_upgTabShows[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Toggles1", gv_upgPanelToggles[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Button1", BoolToInt(DialogIsVisible(gv_singleButtonDialogUpgrades, 1)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Level1", gv_lEVEL[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Xp1", gv_xP[1]);
+    BankSave(gv_dbgBank);
+}
+
+int gf_Ug1000 (fixed lp_v) {
+    return FixedToInt(lp_v * 1000.0);
+}
+
+// A point lp_dist from the anchor, toward the map centre: inside the map.
+point gf_UgAt (fixed lp_dist) {
+    return PointWithOffsetPolar(gv_dbgAnchor, lp_dist, AngleBetweenPoints(gv_dbgAnchor, Point(128.0, 128.0)));
+}
+
+// A stunned unit: it gives no order of its own and takes script damage.
+unit gf_UgUnit (string lp_type, int lp_owner, point lp_at) {
+    UnitCreate(1, lp_type, c_unitCreateIgnorePlacement, lp_owner, lp_at, 0.0);
+    UnitSetState(UnitLastCreated(), c_unitStateStunned, true);
+    return UnitLastCreated();
+}
+
+// A unit with lp_life, its max raised to it.
+void gf_UgLife (unit lp_unit, fixed lp_life) {
+    if (lp_life > UnitGetPropertyFixed(lp_unit, c_unitPropLifeMax, c_unitPropCurrent)) {
+        UnitSetPropertyFixed(lp_unit, c_unitPropLifeMax, lp_life);
+    }
+    UnitSetPropertyFixed(lp_unit, c_unitPropLife, lp_life);
+}
+
+fixed gf_UgLifeOf (unit lp_unit) {
+    return UnitGetPropertyFixed(lp_unit, c_unitPropLife, c_unitPropCurrent);
+}
+
+// One hit of a damage effect cast by lp_from: the life it took, x 1000.
+int gf_UgHit (unit lp_from, string lp_effect, unit lp_v) {
+    gf_UgLife(lp_v, c_UG_HIT_LIFE);
+    UnitCreateEffectUnit(lp_from, lp_effect, lp_v);
+    Wait(c_UG_TICK, c_timeGame);
+    return gf_Ug1000(c_UG_HIT_LIFE - gf_UgLifeOf(lp_v));
+}
+
+void gf_UgWallet (int lp_player, int lp_minerals, int lp_vespene) {
+    PlayerModifyPropertyInt(lp_player, c_playerPropMinerals, c_playerPropOperSetTo, lp_minerals);
+    PlayerModifyPropertyInt(lp_player, c_playerPropVespene, c_playerPropOperSetTo, lp_vespene);
+}
+
+// The engine's level of one upgrade of one player.
+int gf_UgTech (int lp_player, string lp_tech) {
+    return TechTreeUpgradeCount(lp_player, lp_tech, c_techCountCompleteOnly);
+}
+
+// A rank as a buy leaves it, with no cost: the rank, and the engine after it.
+void gf_UgRank (int lp_player, int lp_row, int lp_rank) {
+    gv_upgRank[lp_player][lp_row] = lp_rank;
+    gf_UpgTechSync(lp_player, lp_row);
+}
+
+// No rank in any row of a player, hero and army, and the engine after it.
+void gf_UgRanksClear (int lp_player) {
+    int lv_row;
+
+    gf_UpgTableInit();
+    for (lv_row = 0; lv_row < gv_upgRows; lv_row += 1) {
+        if (gv_upgRank[lp_player][lv_row] != 0) {
+            gf_UgRank(lp_player, lv_row, 0);
+        }
+    }
+    gf_UpgHeroSync(lp_player);
+}
+
+// The upgrade state of a player: the wallet (engine), the level, the rank
+// of each hero row, the engine's level of each hero upgrade, the last buy.
+void gf_UgState (string lp_s, string lp_t, int lp_player) {
+    string lv_ranks = "";
+    string lv_on = "";
+    int lv_row;
+
+    for (lv_row = 0; lv_row < c_UPG_HERO_ROWS; lv_row += 1) {
+        lv_ranks = lv_ranks + IntToString(gf_UpgRankOf(lp_player, lv_row));
+        lv_on = lv_on + IntToString(gf_UpgRankOn(lp_player, lv_row));
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Minerals", PlayerGetPropertyInt(lp_player, c_playerPropMinerals));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Vespene", PlayerGetPropertyInt(lp_player, c_playerPropVespene));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Level", gv_lEVEL[lp_player]);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Ranks", lv_ranks);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "RanksOn", lv_on);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "TechArmor", gf_UgTech(lp_player, c_UPG_TECH_ARMOR));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "TechEnergy", gf_UgTech(lp_player, c_UPG_TECH_ENERGY));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "TechAmmo", gf_UgTech(lp_player, c_UPG_TECH_AMMO));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "TechStun", gf_UgTech(lp_player, c_UPG_TECH_STUN));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "TechBlast", gf_UgTech(lp_player, c_UPG_TECH_BLAST));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "TechBurn", gf_UgTech(lp_player, c_UPG_TECH_BURN));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Last", gv_upgLast[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Buys", gv_upgBuys[lp_player]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "TechMissing", gv_upgTechMissing);
+    BankSave(gv_dbgBank);
+}
+
+// Seat 2 played by the harness (one client), with its hero and wallet.
+unit gf_UgSeat2 (bool lp_on) {
+    unit lv_two = gv_tPSUNIT[2];
+
+    if (lp_on) {
+        gf_RosterPlay(2, true);
+        lv_two = gf_RosterHeroCreate(2);
+        gf_HeroBindPlayer(2, lv_two);
+        gf_UgWallet(2, 100, 100);
+        Wait(0.5, c_timeGame);
+        return lv_two;
+    }
+    gf_RosterPlay(2, false);
+    if (UnitIsValid(lv_two)) {
+        UnitRemove(lv_two);
+    }
+    gv_tPSUNIT[2] = null;
+    gv_rosterHero[2] = null;
+    return null;
+}
+
+// Every scenario: Tosh at the anchor, Attack single, no enemy near, waves
+// stopped, the Medic away, the panel closed for players 1 and 2 and on the
+// Hero tab, the other panels closed, no cinematic mode, no XP and no
+// points, level 1, wallet 100/100, no rank in any row, no dash, grenade or
+// jump under way, the hero save off.
+void gf_UgReset (string lp_s) {
+    int lv_p;
+
+    TimerPause(gv_sPAWNTIMER, true);
+    gv_heroSaveOn = false;
+    gf_DbgReset(lp_s, false, true);
+    if (UnitIsValid(gv_sCOBAMedic[1])) {
+        UnitIssueOrder(gv_sCOBAMedic[1], Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+        UnitSetState(gv_sCOBAMedic[1], c_unitStateStunned, true);
+        UnitSetPosition(gv_sCOBAMedic[1], Point(20.0, 20.0), false);
+    }
+    gf_CineSet(1, false);
+    DialogSetVisible(gv_userSelectionDialog, PlayerGroupSingle(1), false);
+    gf_AbilitiesSelectionDialogHide(1);
+    for (lv_p = 1; lv_p <= 2; lv_p += 1) {
+        DialogSetVisible(gv_upgDialog, PlayerGroupSingle(lv_p), false);
+        gf_UpgTabShow(lv_p, c_UPG_TAB_HERO);
+        gv_xP[lv_p] = 0;
+        gv_lEVEL[lv_p] = 1;
+        gf_UgRanksClear(lv_p);
+        gf_UgWallet(lv_p, 100, 100);
+    }
+    gv_availableStatPoints[1] = 0;
+    gv_availableAbilityPoints[1] = 0;
+    gf_DashReset(1);
+    gf_GrenadeReset(1);
+    gf_JumpReset(1);
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropEnergyPercent, 100.0);
+    Wait(0.25, c_timeGame);
+}

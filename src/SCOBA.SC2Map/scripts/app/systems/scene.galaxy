@@ -26,7 +26,7 @@ int gf_SceneDialog (int lp_player, int lp_i) {
     if (lp_i == 3) { return gv_pbNrgDlg[lp_player]; }
     if (lp_i == 4) { return gv_singleButtonDialog; }
     if (lp_i == 5) { return gv_singleButtonDialogAbilities; }
-    if (lp_i == 6) { return gv_singleButtonDialogInventory; }
+    if (lp_i == 6) { return gv_singleButtonDialogUpgrades; }
     if (lp_i == 7) { return gv_hudMapDialog[0]; }
     if (lp_i == 8) { return gv_hudMapDialog[1]; }
     if (lp_i == 9) { return gv_hudMapDialog[2]; }
@@ -35,6 +35,7 @@ int gf_SceneDialog (int lp_player, int lp_i) {
     if (lp_i == 12) { return gv_abilitiesSelectionAdditionalColumnDialog; }
     if (lp_i == 13) { return gv_sCOBAOrderDialog; }
     if (lp_i == 14) { return gv_walletDialog; }
+    if (lp_i == 15) { return gv_upgDialog; }
     return c_invalidDialogId;
 }
 
@@ -85,6 +86,8 @@ trigger gf_SceneTrigger (int lp_i) {
     if (lp_i == 40) { return gt_HeroSwitchScv; }
     if (lp_i == 41) { return gt_HeroSwitchViking; }
     if (lp_i == 42) { return gt_SlowKeyDown; }
+    if (lp_i == 43) { return gt_UpgDialog; }
+    if (lp_i == 44) { return gt_GrenadeDown; }
     return null;
 }
 
@@ -220,12 +223,20 @@ bool gf_CineOn (int lp_player) {
 }
 
 // The two black bars, top and bottom: layout frames, shown per player.
+// Hidden by the script at hookup: the engine raises a trigger error on
+// DialogControlIsVisible of a hooked up frame the script never set
+// (upgrades/20261202-081602: F9 on, F9 off, no letterbox before).
 void gf_CineBarsHookup () {
+    int lv_i;
+
     if (gv_cineBarCtl[0] != c_invalidDialogControlId) {
         return;
     }
     gv_cineBarCtl[0] = DialogControlHookupStandard(c_triggerControlTypeImage, "ScobaCineTop");
     gv_cineBarCtl[1] = DialogControlHookupStandard(c_triggerControlTypeImage, "ScobaCineBottom");
+    for (lv_i = 0; lv_i < c_CINE_BARS; lv_i += 1) {
+        DialogControlSetVisible(gv_cineBarCtl[lv_i], PlayerGroupAll(), false);
+    }
 }
 
 // Bars shown to the player, sliding ones included (tests).

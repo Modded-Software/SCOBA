@@ -1,0 +1,233 @@
+// Upgrades harness, group `army`: the Army tab (R-UPG-70 to 76). The rows
+// are read from the game data when the map runs, so the table is banked
+// raw. Engine state: the engine's count of an upgrade for a player, the
+// life a Marine's shot takes, the wallet, dialog item visibility.
+const string c_UGR_ROW = "TerranInfantryWeapons";   // a row with three ranks in the game data
+const string c_UGR_SHOT = "GuassRifle";             // the Marine's shot, as the game data spells it
+
+// The rows of a group: "name:ranks", one word per row.
+string gf_UgrGroupRows (int lp_group) {
+    string lv_out = "";
+    int lv_row;
+
+    for (lv_row = c_UPG_HERO_ROWS; lv_row < gv_upgRows; lv_row += 1) {
+        if (gv_upgRowGroup[lv_row] == lp_group) {
+            lv_out = lv_out + gv_upgRowName[lv_row] + ":" + IntToString(gv_upgRowRanks[lv_row]) + " ";
+        }
+    }
+    return lv_out;
+}
+
+int gf_UgrRowsOf (int lp_race) {
+    int lv_n = 0;
+    int lv_row;
+
+    for (lv_row = c_UPG_HERO_ROWS; lv_row < gv_upgRows; lv_row += 1) {
+        if (gv_upgRowTab[lv_row] == c_UPG_TAB_ARMY && gv_upgRowRace[lv_row] == lp_race) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+// Army rows the game data gave no icon: a cell of the card with no icon.
+int gf_UgrRowsNoIcon () {
+    int lv_n = 0;
+    int lv_row;
+
+    for (lv_row = c_UPG_HERO_ROWS; lv_row < gv_upgRows; lv_row += 1) {
+        if (gv_upgRowIcon[lv_row] == "") {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+// The engine's count of each rank's upgrade of a row, as a word: "110".
+string gf_UgrTechs (int lp_player, int lp_row) {
+    string lv_out = "";
+    int lv_r;
+
+    for (lv_r = 1; lv_r <= gv_upgRowRanks[lp_row]; lv_r += 1) {
+        lv_out = lv_out + IntToString(gf_UgTech(lp_player, gv_upgRowTech[lp_row][lv_r]));
+    }
+    return lv_out;
+}
+
+// The table as the game data gave it (R-UPG-70 to 72).
+void gf_UgrTable () {
+    string lv_s = "army_table";
+    string lv_m = "";
+    string lv_v = "";
+    string lv_t = "";
+    int lv_g;
+    int lv_row;
+    int lv_r;
+
+    gf_UgReset(lv_s);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "groups", gv_upgGroups);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "groupsLost", gv_upgGroupsLost);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "groupsMissing", gv_upgArmyMissing);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "rows", gv_upgRows);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "rowsLost", gv_upgRowsLost);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "badTech", gv_upgArmyBadTech);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "holes", gv_upgArmyHoles);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "terranRows", gf_UgrRowsOf(c_UPG_RACE_TERRAN));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "zergRows", gf_UgrRowsOf(c_UPG_RACE_ZERG));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "shownRace", c_UPG_ARMY_RACE);
+    // The icons of the card and of the strip, as the game data gave them.
+    BankValueSetFromInt(gv_dbgBank, lv_s, "groupsNoIcon", gv_upgGroupNoIcon);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "rowsNoIcon", gf_UgrRowsNoIcon());
+    for (lv_g = 0; lv_g < gv_upgGroups; lv_g += 1) {
+        BankValueSetFromString(gv_dbgBank, lv_s, "g" + IntToString(lv_g) + "Icon", gv_upgGroupIconPath[lv_g]);
+        BankValueSetFromString(gv_dbgBank, lv_s, "g" + IntToString(lv_g) + "Name", gv_upgGroupName[lv_g]);
+        BankValueSetFromInt(gv_dbgBank, lv_s, "g" + IntToString(lv_g) + "Race", gv_upgGroupRace[lv_g]);
+        BankValueSetFromInt(gv_dbgBank, lv_s, "g" + IntToString(lv_g) + "Count", gv_upgGroupRows[lv_g]);
+        BankValueSetFromString(gv_dbgBank, lv_s, "g" + IntToString(lv_g) + "Rows", gf_UgrGroupRows(lv_g));
+    }
+    // One row with three ranks: its upgrades and its costs.
+    lv_row = gf_UpgArmyRowOf(c_UGR_ROW);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "knownRow", lv_row);
+    if (lv_row != c_UPG_NO_ROW_ID) {
+        for (lv_r = 1; lv_r <= gv_upgRowRanks[lv_row]; lv_r += 1) {
+            lv_m = lv_m + IntToString(gf_UpgCost(lv_row, lv_r, c_UPG_RES_MINERALS)) + " ";
+            lv_v = lv_v + IntToString(gf_UpgCost(lv_row, lv_r, c_UPG_RES_VESPENE)) + " ";
+            lv_t = lv_t + gv_upgRowTech[lv_row][lv_r] + " ";
+        }
+        BankValueSetFromInt(gv_dbgBank, lv_s, "knownRanks", gv_upgRowRanks[lv_row]);
+        BankValueSetFromInt(gv_dbgBank, lv_s, "knownLevel", gv_upgRowLevel[lv_row]);
+        BankValueSetFromInt(gv_dbgBank, lv_s, "knownTab", gv_upgRowTab[lv_row]);
+        BankValueSetFromString(gv_dbgBank, lv_s, "knownGroup", gv_upgGroupName[gv_upgRowGroup[lv_row]]);
+        BankValueSetFromString(gv_dbgBank, lv_s, "knownIcon", gv_upgRowIcon[lv_row]);
+        BankValueSetFromString(gv_dbgBank, lv_s, "knownMinerals", lv_m);
+        BankValueSetFromString(gv_dbgBank, lv_s, "knownVespene", lv_v);
+        BankValueSetFromString(gv_dbgBank, lv_s, "knownTechs", lv_t);
+    }
+    BankSave(gv_dbgBank);
+}
+
+void gf_UgrStep (string lp_s, string lp_t, int lp_row, unit lp_own, unit lp_other, unit lp_foe) {
+    int lv_m = PlayerGetPropertyInt(1, c_playerPropMinerals);
+    int lv_v = PlayerGetPropertyInt(1, c_playerPropVespene);
+
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Bought", gf_UpgBuy(1, lp_row));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Check", gv_upgLast[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Rank", gf_UpgRankOf(1, lp_row));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "PaidMinerals", lv_m - PlayerGetPropertyInt(1, c_playerPropMinerals));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "PaidVespene", lv_v - PlayerGetPropertyInt(1, c_playerPropVespene));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Techs", gf_UgrTechs(1, lp_row));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Techs2", gf_UgrTechs(2, lp_row));
+    Wait(c_UG_TICK, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Hit", gf_UgHit(lp_own, c_UGR_SHOT, lp_foe));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HitOther", gf_UgHit(lp_other, c_UGR_SHOT, lp_foe));
+    BankSave(gv_dbgBank);
+}
+
+// The buy of an army rank (R-UPG-72 to 75): at level 1, with no building,
+// at once, rank by rank; the engine has each rank's upgrade and the
+// player's Marine hits harder. Negative: too poor, past the last rank,
+// and player 2's Marine and upgrades stay as they are.
+void gf_UgrBuy () {
+    string lv_s = "army_buy";
+    unit lv_own;
+    unit lv_other;
+    unit lv_foe;
+    int lv_row;
+    int lv_r;
+
+    gf_UgReset(lv_s);
+    lv_row = gf_UpgArmyRowOf(c_UGR_ROW);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "row", lv_row);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "level", gv_lEVEL[1]);
+    if (lv_row == c_UPG_NO_ROW_ID) {
+        BankSave(gv_dbgBank);
+        return;
+    }
+    lv_own = gf_UgUnit("Marine", 1, gf_UgAt(3.0));
+    lv_other = gf_UgUnit("Marine", 2, gf_UgAt(4.5));
+    lv_foe = gf_UgUnit("Marine", 4, gf_UgAt(6.0));
+    gf_UgWallet(1, 0, 0);
+    gf_UgrStep(lv_s, "poor", lv_row, lv_own, lv_other, lv_foe);
+    gf_UgWallet(1, c_UG_RICH, c_UG_RICH);
+    for (lv_r = 1; lv_r <= gv_upgRowRanks[lv_row] + 1; lv_r += 1) {
+        gf_UgrStep(lv_s, "b" + IntToString(lv_r), lv_row, lv_own, lv_other, lv_foe);
+    }
+    // A hired unit (R-UPG-75): the owner change the hire makes
+    // (systems/hire). The unit has its new player's upgrades at once, and
+    // none of the player it came from.
+    UnitSetOwner(lv_other, 1, true);
+    UnitSetOwner(lv_own, 2, true);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "hiredHit", gf_UgHit(lv_other, c_UGR_SHOT, lv_foe));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "leftHit", gf_UgHit(lv_own, c_UGR_SHOT, lv_foe));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "hiredOwner", UnitGetOwner(lv_other));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "leftOwner", UnitGetOwner(lv_own));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "ranks", gv_upgRowRanks[lv_row]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "techMissing", gv_upgTechMissing);
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_own);
+    UnitRemove(lv_other);
+    UnitRemove(lv_foe);
+}
+
+// The rows the cells of the card show, as a word of row numbers.
+string gf_UgrSlots () {
+    string lv_out = "";
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_UPG_SLOTS; lv_i += 1) {
+        if (gf_UpgSlotRowOf(1, lv_i) != c_UPG_NO_ROW_ID) {
+            lv_out = lv_out + IntToString(gf_UpgSlotRowOf(1, lv_i)) + " ";
+        }
+    }
+    return lv_out;
+}
+
+// The Army tab (R-UPG-70, 71): a group shows its own upgrades and no other;
+// the groups of the hidden race have no button and cannot be shown.
+void gf_UgrPanel () {
+    string lv_s = "army_panel";
+    string lv_k;
+    int lv_g;
+    int lv_i;
+    int lv_wrong;
+
+    gf_UgReset(lv_s);
+    gf_UpgPanelToggle(1);
+    gf_UpgTabShow(1, c_UPG_TAB_ARMY);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "firstSel", gv_upgGroupSel[1]);
+    for (lv_g = 0; lv_g < gv_upgGroups; lv_g += 1) {
+        lv_k = "g" + IntToString(lv_g);
+        gf_UpgGroupShow(1, lv_g);
+        lv_wrong = 0;
+        for (lv_i = 0; lv_i < c_UPG_SLOTS; lv_i += 1) {
+            if (gf_UpgSlotRowOf(1, lv_i) != c_UPG_NO_ROW_ID && gv_upgRowGroup[gf_UpgSlotRowOf(1, lv_i)] != gv_upgGroupSel[1]) {
+                lv_wrong += 1;
+            }
+        }
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Sel", gv_upgGroupSel[1]);
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_k + "Slots", gf_UgrSlots());
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Wrong", lv_wrong);
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Lost", gv_upgSlotsLost[1]);
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Button", BoolToInt(DialogControlIsVisible(gv_upgGroupButton[lv_g], 1)));
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Icon", BoolToInt(DialogControlIsVisible(gv_upgGroupIcon[lv_g], 1)));
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Slot0", BoolToInt(DialogControlIsVisible(gv_upgSlotButton[0], 1)));
+    }
+    // Negative: a group that is none.
+    lv_g = gv_upgGroupSel[1];
+    gf_UpgGroupShow(1, -1);
+    gf_UpgGroupShow(1, gv_upgGroups);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noneSelKept", BoolToInt(gv_upgGroupSel[1] == lv_g));
+    // The Hero tab shows no army row, and no group button.
+    gf_UpgTabShow(1, c_UPG_TAB_HERO);
+    BankValueSetFromString(gv_dbgBank, lv_s, "heroSlots", gf_UgrSlots());
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroGroupButton", BoolToInt(DialogControlIsVisible(gv_upgGroupButton[lv_g], 1)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroGroupIcon", BoolToInt(DialogControlIsVisible(gv_upgGroupIcon[lv_g], 1)));
+    BankSave(gv_dbgBank);
+    gf_UpgPanelToggle(1);
+}
+
+void gf_UgArmyGroup () {
+    gf_UgrTable();
+    gf_UgrBuy();
+    gf_UgrPanel();
+}

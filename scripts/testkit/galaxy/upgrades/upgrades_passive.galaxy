@@ -1,0 +1,228 @@
+// Upgrades harness, group `passive`: Damage Reduction, Ability Energy Cost
+// Reduction and Ammunition (R-UPG-20 to 22), and the commander rule
+// (R-UPG-13, R-UPG-16). Engine state: the life a hit takes, the energy a
+// cast takes, the engine's level of each upgrade, the data fields as the
+// engine holds them for one player. Raw values are banked with each
+// result: these scenarios also prove the engine facts of SPEC-UPGRADES 11.
+const string c_UGP_SHOT = "ToshU";              // Tosh's shot (EffectData.xml)
+const string c_UGP_SKILL = "VoodooShield";      // a skill with no target: 30 energy
+const string c_UGP_COST = "Cost[0].Vital[Energy]";
+const int c_UGP_SHOTS = 40;
+
+// The life one hit of the damage effect takes from a body, x 1000. Full
+// life first. The body's max life is not written (a hero's is a stat).
+int gf_UgpLoss (unit lp_from, unit lp_v) {
+    fixed lv_before;
+
+    UnitSetPropertyFixed(lp_v, c_unitPropLifePercent, 100.0);
+    lv_before = gf_UgLifeOf(lp_v);
+    UnitCreateEffectUnit(lp_from, c_UG_DAMAGE, lp_v);
+    Wait(c_UG_TICK, c_timeGame);
+    return gf_Ug1000(lv_before - gf_UgLifeOf(lp_v));
+}
+
+// The buff's damage fraction as the engine holds it for a player, x 1000.
+int gf_UgpFraction (int lp_player) {
+    return gf_Ug1000(StringToFixed(CatalogFieldValueGet(c_gameCatalogBehavior, c_UPG_TECH_ARMOR, "DamageResponse.ModifyFraction", lp_player)));
+}
+
+void gf_UgpArmorStep (string lp_s, string lp_t, int lp_rank, unit lp_foe) {
+    gf_UgRank(1, c_UPG_DAMAGE_REDUCTION, lp_rank);
+    Wait(c_UG_TICK, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Tech", gf_UgTech(1, c_UPG_TECH_ARMOR));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Fraction", gf_UgpFraction(1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Fraction2", gf_UgpFraction(2));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Buff", UnitBehaviorCount(gv_tPSUNIT[1], c_UPG_TECH_ARMOR));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Loss", gf_UgpLoss(lp_foe, gv_tPSUNIT[1]));
+    BankSave(gv_dbgBank);
+}
+
+// Damage Reduction (R-UPG-20): one enemy hit on Tosh at each rank, up one
+// level at a time, then down. Negative: player 2's fraction never moves.
+void gf_UgpArmor () {
+    string lv_s = "passive_armor";
+    unit lv_foe;
+    int lv_r;
+
+    gf_UgReset(lv_s);
+    lv_foe = gf_UgUnit("Marine", 4, gf_UgAt(3.0));
+    for (lv_r = 0; lv_r <= gv_upgRowRanks[c_UPG_DAMAGE_REDUCTION]; lv_r += 1) {
+        gf_UgpArmorStep(lv_s, "r" + IntToString(lv_r), lv_r, lv_foe);
+    }
+    gf_UgpArmorStep(lv_s, "down3", 3, lv_foe);
+    gf_UgpArmorStep(lv_s, "down0", 0, lv_foe);
+    UnitRemove(lv_foe);
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifePercent, 100.0);
+}
+
+// c_UGP_SHOTS hits of Tosh's shot cast by a unit: the least, the most and
+// the sum of the life taken, x 1000.
+void gf_UgpShots (string lp_s, string lp_t, unit lp_from, unit lp_v) {
+    int lv_min = 1000000;
+    int lv_max = 0;
+    int lv_sum = 0;
+    int lv_hit;
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_UGP_SHOTS; lv_i += 1) {
+        lv_hit = gf_UgHit(lp_from, c_UGP_SHOT, lp_v);
+        lv_min = MinI(lv_min, lv_hit);
+        lv_max = MaxI(lv_max, lv_hit);
+        lv_sum += lv_hit;
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Shots", c_UGP_SHOTS);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Min", lv_min);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Max", lv_max);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Sum", lv_sum);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Tech", gf_UgTech(1, c_UPG_TECH_AMMO));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Amount", CatalogFieldValueGet(c_gameCatalogEffect, c_UGP_SHOT, "Amount", 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Amount2", CatalogFieldValueGet(c_gameCatalogEffect, c_UGP_SHOT, "Amount", 2));
+    BankSave(gv_dbgBank);
+}
+
+// Ammunition (R-UPG-22): Tosh's shot at ranks 0, 1 and 7, the last in one
+// step of seven levels. Negative: player 2's amount stays the data's.
+void gf_UgpAmmo () {
+    string lv_s = "passive_ammo";
+    unit lv_foe;
+
+    gf_UgReset(lv_s);
+    lv_foe = gf_UgUnit("Marine", 4, gf_UgAt(3.0));
+    BankValueSetFromString(gv_dbgBank, lv_s, "random", CatalogFieldValueGet(c_gameCatalogEffect, c_UGP_SHOT, "Random", 1));
+    gf_UgpShots(lv_s, "r0", gv_tPSUNIT[1], lv_foe);
+    gf_UgRank(1, c_UPG_AMMUNITION, 1);
+    gf_UgpShots(lv_s, "r1", gv_tPSUNIT[1], lv_foe);
+    gf_UgRank(1, c_UPG_AMMUNITION, 7);
+    gf_UgpShots(lv_s, "r7", gv_tPSUNIT[1], lv_foe);
+    UnitRemove(lv_foe);
+}
+
+// The energy cost of one skill as the engine holds it for a player, x 1000.
+// "none": the ability has no cost entry. A read of Cost[0] on such an
+// ability is a trigger error (run upgrades/20261202-112628), so the count
+// of its cost entries is read first.
+string gf_UgpCostOf (string lp_abil, int lp_player) {
+    if (!CatalogEntryIsValid(c_gameCatalogAbil, lp_abil)) {
+        return "none";
+    }
+    if (CatalogFieldValueCount(c_gameCatalogAbil, lp_abil, "Cost", lp_player) < 1) {
+        return "none";
+    }
+    return IntToString(gf_Ug1000(StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, lp_abil, c_UGP_COST, lp_player))));
+}
+
+// The energy cost of every skill as the engine holds it for a player:
+// "name:cost x 1000", one word per skill; "name:none" for a skill with no
+// cost entry.
+string gf_UgpCosts (int lp_player) {
+    string lv_out = "";
+    string lv_abil;
+    int lv_i;
+
+    for (lv_i = 0; lv_i < gv_nAbilitiesButtons; lv_i += 1) {
+        lv_abil = gv_abilitiesButtons[lv_i].lv_ability;
+        lv_out = lv_out + lv_abil + ":" + gf_UgpCostOf(lv_abil, lp_player) + " ";
+    }
+    return lv_out;
+}
+
+// One cast of the skill by Tosh from full energy: the energy it took, x 1000.
+void gf_UgpCast (string lp_s, string lp_t) {
+    unit lv_hero = gv_tPSUNIT[1];
+    fixed lv_before;
+
+    UnitAbilityReset(lv_hero, AbilityCommand(c_UGP_SKILL, 0), c_spendLocationAll);
+    UnitSetPropertyFixed(lv_hero, c_unitPropEnergyPercent, 100.0);
+    lv_before = UnitGetPropertyFixed(lv_hero, c_unitPropEnergy, c_unitPropCurrent);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Ordered", UnitIssueOrder(lv_hero, Order(AbilityCommand(c_UGP_SKILL, 0)), c_orderQueueReplace));
+    Wait(2.0 * c_UG_TICK, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Spent", gf_Ug1000(lv_before - UnitGetPropertyFixed(lv_hero, c_unitPropEnergy, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Regen", gf_Ug1000(UnitGetPropertyFixed(lv_hero, c_unitPropEnergyRegen, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Tech", gf_UgTech(1, c_UPG_TECH_ENERGY));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Costs", gf_UgpCosts(1));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Costs2", gf_UgpCosts(2));
+    BankSave(gv_dbgBank);
+}
+
+// The skill's row in the skill table; -1 none.
+int gf_UgpSkillRow () {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < gv_nAbilitiesButtons; lv_i += 1) {
+        if (gv_abilitiesButtons[lv_i].lv_ability == c_UGP_SKILL) {
+            return lv_i;
+        }
+    }
+    return -1;
+}
+
+// Ability Energy Cost Reduction (R-UPG-21): the cost of every skill at
+// ranks 0, 1 and 7, and what one cast takes. Negative: a skill with no
+// energy cost stays at 0, and player 2's costs stay the data's.
+void gf_UgpEnergy () {
+    string lv_s = "passive_energy";
+    int lv_row;
+
+    gf_UgReset(lv_s);
+    gf_InitializeAbilitiesButtons();
+    lv_row = gf_UgpSkillRow();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "skillRow", lv_row);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "skills", gv_nAbilitiesButtons);
+    if (lv_row >= 0) {
+        gf_SkillGrant(gv_tPSUNIT[1], lv_row, true);
+    }
+    Wait(c_UG_TICK, c_timeGame);
+    gf_UgpCast(lv_s, "r0");
+    gf_UgRank(1, c_UPG_ENERGY, 1);
+    gf_UgpCast(lv_s, "r1");
+    gf_UgRank(1, c_UPG_ENERGY, 7);
+    gf_UgpCast(lv_s, "r7");
+    gf_UgRank(1, c_UPG_ENERGY, 0);
+    gf_UgpCast(lv_s, "back0");
+    // The unit as its player's skills have it.
+    UnitAbilityReset(gv_tPSUNIT[1], AbilityCommand(c_UGP_SKILL, 0), c_spendLocationAll);
+    gf_SkillsApply(1, gv_tPSUNIT[1]);
+}
+
+// The commander rule (R-UPG-13, R-UPG-16): with every passive at rank 7,
+// player 1 plays Kerrigan. The ranks stay bought, the engine levels are 0,
+// a hit on her and Tosh's shot from her are as at rank 0. Back on Tosh the
+// levels are 7 again.
+void gf_UgpBody () {
+    string lv_s = "passive_body";
+    unit lv_foe;
+
+    gf_UgReset(lv_s);
+    lv_foe = gf_UgUnit("Marine", 4, gf_UgAt(3.0));
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "bodyType", UnitGetType(gv_tPSUNIT[1]));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "k0Loss", gf_UgpLoss(lv_foe, gv_tPSUNIT[1]));
+    gf_UgpShots(lv_s, "k0", gv_tPSUNIT[1], lv_foe);
+    gf_UgRank(1, c_UPG_DAMAGE_REDUCTION, 7);
+    gf_UgRank(1, c_UPG_ENERGY, 7);
+    gf_UgRank(1, c_UPG_AMMUNITION, 7);
+    Wait(c_UG_TICK, c_timeGame);
+    gf_UgState(lv_s, "k7", 1);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "k7Loss", gf_UgpLoss(lv_foe, gv_tPSUNIT[1]));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "k7Buff", UnitBehaviorCount(gv_tPSUNIT[1], c_UPG_TECH_ARMOR));
+    gf_UgpShots(lv_s, "k7", gv_tPSUNIT[1], lv_foe);
+    BankValueSetFromString(gv_dbgBank, lv_s, "k7Costs", gf_UgpCosts(1));
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifePercent, 100.0);
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "backType", UnitGetType(gv_tPSUNIT[1]));
+    gf_UgState(lv_s, "t7", 1);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t7Loss", gf_UgpLoss(lv_foe, gv_tPSUNIT[1]));
+    BankValueSetFromString(gv_dbgBank, lv_s, "t7Costs", gf_UgpCosts(1));
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_foe);
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifePercent, 100.0);
+}
+
+void gf_UgPassiveGroup () {
+    gf_UgpArmor();
+    gf_UgpAmmo();
+    gf_UgpEnergy();
+    gf_UgpBody();
+}

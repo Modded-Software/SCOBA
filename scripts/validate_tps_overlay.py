@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from mapgen import cine_dot
-from validate_assets import fail
+from mapgen.checks.report import fail
 
 UI = Path("Base.SC2Data") / "UI"
 LAYOUT = UI / "Layout" / "Custom" / "ScobaTps.SC2Layout"

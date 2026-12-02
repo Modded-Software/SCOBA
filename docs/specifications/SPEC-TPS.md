@@ -33,7 +33,7 @@ Source of an engine fact:
 - **[stock]**: read in stock game data or the natives file.
 - **[pnc]**: fact of that number in
   [SPEC-POINT-AND-CLICK](SPEC-POINT-AND-CLICK.md) section 3.
-- **[probe]**: measured in the named run. Raw values, not a test verdict.
+- **[probe]**: measured in the named run. Raw values instead of a test verdict.
 
 Runs are under `out/test-runs/`. The full suites that back section 4 are
 named in section 12. The `controls` and `rungun` profiles have no real-click
@@ -43,7 +43,7 @@ guard; `tps` and `combat` assert `RealClicks` 0.
 
 | ID | Fact | Source |
 | --- | --- | --- |
-| T1 | A unit holds at most 32 abilities. Both heroes hold 32. | [pnc] F16 |
+| T1 | A unit holds at most 32 abilities. Tosh and Kerrigan hold 32 each (Kerrigan: `MindBlast`, no `PoisonNova`). | [pnc] F16 |
 | T2 | An `attack` order on a unit fires the stock weapon. The effect-used event fires once per shot. | [pnc] F5, F9 |
 | T3 | `SCOBAAttackEnd` ends an attack order after one shot. | [pnc] F2 |
 | T4 | The weapon effects start the `Weapon Attack` button cooldown on every shot. | [pnc] F14 |
@@ -87,17 +87,17 @@ not repeated here.
 | R-TPS-3 | [built] | The five aim-shot abilities are removed. The build validator fails if their ids return. No in-game ability count check. |
 | R-TPS-10, 11 | [tested] | `tps` group `move` |
 | R-TPS-12 | [tested] | `tps_head`: torso pitch step 0 outside aiming |
-| R-TPS-13 | [built] Changed 2026-11-21 to the R-TPS-16 look point; not run in game. Look and direction [operator]. | `tps_head` |
-| R-TPS-14 | [built] Head off while aiming; not run on the current build. Torso nod axis from the rest pose (2026-11-22): [build] `heroanim.validate.check_nod`; direction on screen [operator]. | `tps_head`, `tps_head_lead` `taimdown`; 5.2a |
+| R-TPS-13 | [built] Changed 2026-11-21 to the R-TPS-16 look point; never run in game. Look and direction [operator]. | `tps_head` |
+| R-TPS-14 | [built] Head off while aiming; never run on the current build. Torso nod axis from the rest pose (2026-11-22): [build] `heroanim.validate.check_nod`; direction on screen [operator]. | `tps_head`, `tps_head_lead` `taimdown`; 5.2a |
 | R-TPS-15 | [built] | TPS uses the right-hold step and clips. No check compares the two walks. |
 | R-TPS-17 | [tested] script state; look [operator] | `tps` group `pose`: `tps_pose_auto`, `tps_pose_walk`, `tps_pose_single`, full suite run `tps/20261116-235526`. 5.9 |
-| R-TPS-18 | [build] every walk direction clip keeps the legs rigid and moves the feet off the forward path (`walkanim.strafe.check`); not run in game. The look [operator]. | 5.2a |
+| R-TPS-18 | [build] every walk direction clip keeps the legs rigid and moves the feet off the forward path (`walkanim.strafe.check`); never run in game. The look [operator]. | 5.2a |
 | R-TPS-19 | [build] every pitch clip is one closed 4 s loop with moving tracks; Tosh's are still. [built] phase sync; `combat` group `kerrigan` (`breath_kerrigan`, `breath_tosh`) not run. The look [operator]. | 5.2a |
 | R-TPS-63 | [build] unit weapon slots, `MinimumRange` 0 (`validate_aim_shot.py`). [failed] `combat/20261122-144438` group `kerrigan`: the engine reports 3 weapons, the third `RazorTalons`. Changed 2026-11-23: `gf_HeroWeaponsSet` removes it; the talons auto twin is added. Not run. | 5.5a |
 | R-TPS-66 | [build] swing data, F binding, weapon removal (`validate_aim_shot.check_kerrigan_talons`). Group `talons`: not run. | 5.5b |
 | R-TPS-64 | [build] `PsiBlastLaunchMissile` overrides no `ImpactLocation`, `LaunchLocation` or `LaunchOffset` (`validate_aim_shot.check_kerrigan_psi_blast`). [tested] `combat/20261122-144438` group `psiprobe`: 25 damage on the target by effect at 2 to 8, by attack order (PNC) at 4 and 8, the aim click at the proxy keeps 1000/1000. Where the missile is drawn: [operator]. | 5.5a |
 | R-TPS-65 | [build] no `PoisonNova` ability or button on `Kerrigan` and `KerriganSCOBA`. [tested] `combat/20261122-144438` `psiprobe`: `novaExists` false, no nova hit. | 5.5a |
-| R-TPS-16 | [built] Changed 2026-11-21 to hold on the camera target (was a lead); not run in game. Look, yaw direction, Kerrigan [operator]. | `tps_head_lead` |
+| R-TPS-16 | [built] Changed 2026-11-21 to hold on the camera target (was a lead); never run in game. Look, yaw direction, Kerrigan [operator]. | `tps_head_lead` |
 | R-TPS-20 | [tested] script flag. The cursor itself [operator] (T5). | `tps` group `cursor` |
 | R-TPS-21, 22 | [tested] | `tps` group `cursor` |
 | R-TPS-23 to 26 | [tested] crosshair kind, Tosh. Colors [operator]. Kerrigan not tested. | `tps` group `shot` |
@@ -111,7 +111,7 @@ not repeated here.
 | R-TPS-43 | [built] | Galaxy has no field-of-view getter. [operator] |
 | R-TPS-50 | [tested] standing and walking | `tps_shot_*`, `tps_shot_walk`, `rungun` |
 | R-TPS-51 | [tested] | `tps_shot_noaim` |
-| R-TPS-52 | Tosh [tested] damage. Kerrigan not tested (section 8). The damage text is the Point & Click floater; not asserted here. | `tps_shot_enemy` |
+| R-TPS-52 | Tosh [tested] damage. Kerrigan not tested (section 8). The damage text is the Point & Click floater; unasserted here. | `tps_shot_enemy` |
 | R-TPS-53, 54 | [tested] Tosh | `tps_shot_far`, `tps_shot_ground`, `tps_shot_sky` |
 | R-TPS-55 | [tested] with a Marine in range | `tps_shot_friendly` |
 | R-TPS-56 | [operator] | |
@@ -166,7 +166,7 @@ not repeated here.
   takes a look point `c_ANIM_HEAD_LOOK_DIST` (8, operator "test with 8
   first") along the screen-centre ray past the camera target (the
   `gf_AimPickRay` ray, computed locally). From the eye, at
-  `c_ANIM_HEAD_EYE_FRAC` (0.85, not measured on the model) of the unit
+  `c_ANIM_HEAD_EYE_FRAC` (0.85, unmeasured on the model) of the unit
   height, it wants the yaw (minus hero facing, clamped +-25) and the pitch
   (up +, clamped +-30) to that point. Both ease with `c_ANIM_HEAD_LOOK_TAU`
   (0.15 s). The head holds while the camera is still. Tosh at camera pitch
@@ -216,10 +216,14 @@ not repeated here.
   step the head moves back, and its sideways part is under half of the move
   (measured: Tosh 0.43, his aim pose stands side-on; Kerrigan 0.08).
   Kerrigan's kick axis (`Box04`, `Y`, copied from Tosh) is not changed and
-  not checked.
+  not checked. Since 2026-12-02 `check_nod` poses the legs as the game does
+  (`Attack Stand`) and also fails on a sideways swing of the head over all
+  pitch steps as well as between the end steps (SPEC-UPGRADES 8.6, the
+  grenade pose). Measured: Tosh 0.303 of 0.639 (his side-on stance),
+  Kerrigan 0.048 of 0.460.
 - Strafe legs (R-TPS-18): a walk direction clip is the walk with the pelvis
   turned. Kerrigan's feet are keyed on `Dummy01` and `Dummy02`, which hang
-  on `Bone_Link_Object`, not on the pelvis `Box01`: the thighs turned and
+  on `Bone_Link_Object` instead of the pelvis `Box01`: the thighs turned and
   the feet kept walking forward (shins moved 0.1 to 0.19 model units).
   `walkanim.strafe.turn_leg_roots` gives each rig `leg_roots` bone the
   pelvis turn, about the pelvis, at every key. Build check
@@ -260,7 +264,7 @@ not repeated here.
 - `gf_TpsMouseDown` and `gf_TpsMouseUp` handle the middle and right buttons.
   The Alt path is removed.
 - A middle click toggles the free-cursor state. In TPS `gv_mOUSEMIDDLE` holds
-  that state, not the button. The press only sets `gv_tpsMiddleDown`; the
+  that state instead of the button. The press only sets `gv_tpsMiddleDown`; the
   release of a press seen in TPS flips the state. No mouse button is down when
   the mouse mode changes (R-TPS-33, 36). The mode switch clears both flags.
 - Operator report on a toggle at the press: the first click freed the cursor;
@@ -271,7 +275,7 @@ not repeated here.
   game UI; it goes to the OS. A second click restores mouse look. Aim start
   and end called `gf_ControlApply`, which re-sent `CameraSetMouseRotates`,
   `CameraForceMouseRelative`, and `UISetCursorVisible` with unchanged values
-  every time. Hypothesis, not confirmed: the engine (or Wine) mis-tracks
+  every time. Unconfirmed hypothesis: the engine (or Wine) mis-tracks
   repeated sends.
 - Send once [tested] `tps_sends`: `gf_ControlSendRelative` and
   `gf_ControlSendCursor` call the engine only when the value changes. Map
@@ -280,7 +284,7 @@ not repeated here.
   click sends one of each. Whether this cures the report is [operator].
 - Operator report 2026-11-21, after the intro hid the cursor (R-INTRO-19):
   in TPS a middle click stops mouse look, the cursor stays hidden. Read from
-  the code, not measured: `gv_introActive` is cleared at touchdown, so the
+  the code and unmeasured: `gv_introActive` is cleared at touchdown, so the
   rule asks for the cursor; the one script path that can drop the send is the
   send-once gate, if the engine cursor state differs from the cached value
   (the intro sends it inside `CinematicMode`). Change: each free-cursor
@@ -382,7 +386,7 @@ not repeated here.
   `Period` is 1 too, for the auto twin; operator 2026-11-23), as
   the aim shot does. It does not stop a walk. Other heroes do nothing.
 - The arc is picked in script (`gf_TalonsInSwing`): an enemy, ground,
-  not hidden, dead, in stasis or invulnerable, within 1 edge to edge
+  neither hidden, dead, in stasis nor invulnerable, within 1 edge to edge
   (`c_SCOBA_TALONS_REACH`), its centre within 45 degrees of her facing
   (`c_SCOBA_TALONS_ARC` 90). Each gets `SCOBATalonsSwingHit`: the stock
   `RazorTalonsDamage` (25) at 0 and 0.3 s. A `CEffectEnumArea` with `Arc`
@@ -501,6 +505,9 @@ not repeated here.
 - Free-cursor state: the handlers take the Point & Click path with the cursor.
 - Aiming: the left click calls `gf_AimShotPress` only. It never calls
   `gf_UnitTargetSet`.
+- A grenade aim (G held, SPEC-UPGRADES 8.6) takes the left click before
+  all of the above, in both control modes: `gf_GrenadeLeftPress` is asked
+  first, and a click it takes is no shot, no swing and no UI target.
 - `gf_PncRestore` ends aiming, clears the pending shot, removes the proxy,
   and hides the UI floaters.
 
@@ -533,7 +540,7 @@ not repeated here.
   path probe failed on the Marine control too (operator 2026-11-16: dropped).
 - TerranDropPod is not pickable either (`HV_UNPICKABLE`): the escort pods
   fall through the lanes, and the m3 box is the whole fall path (reach
-  147), not the pod. Before every stock type was measured it had no volume.
+  147) instead of the pod. Before every stock type was measured it had no volume.
 - ZergDropPod, ZergDropPodLarge and SCOBAHeroPod are not pickable either
   (`HV_UNPICKABLE`), for the same reason: m3 bounds boxes of reach 71, 47
   and 106. The lane and scenery pods are ZergDropPod
@@ -544,7 +551,7 @@ not repeated here.
   the fix (pncprobe 20261127-102041). Guard:
   `test_no_map_type_has_a_bloated_bounds_volume` fails on any type the map
   names with a bounds-only volume of reach above `HV_BOUNDS_REACH_MAX` (20)
-  that is not in `HV_UNPICKABLE`. Overmind (reach 14) stays pickable.
+  that is absent from `HV_UNPICKABLE`. Overmind (reach 14) stays pickable.
 - Data: `scripts/hitvolumes/measure.py` writes `scripts/data/hit_volumes.json`
   and `hitvolumes.galaxy` writes `scripts/app/data/hit_volumes_*.galaxy`.
   Measuring is a separate step: it reads the game install, the build does
@@ -606,7 +613,7 @@ not repeated here.
   30 behind Tosh, a Roach 3 ahead; the pod must not be picked, the Roach
   must be picked and hit.
 
-### 5.9 Shooting pose, Attack auto, not aiming (R-TPS-17)
+### 5.9 Shooting pose, Attack auto, no aim (R-TPS-17)
 
 - The Point & Click pose hold (SPEC-POINT-AND-CLICK 5.11) also runs in TPS.
   `gf_AnimReadyHold` adds one TPS gate: Attack `auto`.
@@ -624,7 +631,7 @@ not repeated here.
 ### 5.10 Camera by unit height (R-TPS-90)
 
 - Height of a unit type: the top of its measured hit shapes in
-  `scripts/data/hit_volumes.json` (scale baked in, not the x1.15 pick
+  `scripts/data/hit_volumes.json` (scale baked in, without the x1.15 pick
   inflation). Sphere: centre z + r. Capsule: the higher end + r. Box: centre
   z + the vertical extent of its three half axes.
 - `scripts/hitvolumes/camera_heights.py` writes
@@ -682,7 +689,8 @@ not repeated here.
 | `systems/ui_floaters.galaxy` | UI-layer floaters. |
 | `systems/combat_fsm.galaxy` | `gf_AttackOrder` (Point & Click), root rules. |
 | `systems/combat_cooldown.galaxy` | Weapon effect event: animation, pending shot, single shot. |
-| `systems/targeting.galaxy` | `gf_LeftClickTarget`, `gf_TpsLeftClick`. |
+| `systems/targeting.galaxy` | The clicks: `gf_LeftClickTarget`, `gf_TpsLeftClick`, `gf_TpsLeftPress`. |
+| `systems/targeting/ui_target.galaxy` | The UI target: `gf_UnitTargetSet`, `gf_UnitTargetValid`, `gf_UnitTargetAtPoint`. |
 | `systems/animation_aim.galaxy` | Torso pitch tick, head tilt tick. |
 | `scripts/character_anim_assets.py` | Head clips, the split-body bake. |
 | `scripts/heroanim/` | Hero rig records and axes (`rig.py`), aim breathing (`breath.py`), build checks (`validate.py`). |
@@ -719,8 +727,8 @@ not repeated here.
 | `target` | Not aiming: the click sets the UI target. | The click never attacks. Aiming: the UI target is unchanged. |
 | `shot` | Per outcome: shots +1, life, proxy, effect name, cooldown and button clock one loop after the shot, hero position, one text of the right kind. Walking: one shot, the walk keeps its speed. Weapon ranges. | Click while the cooldown runs, click when not aiming: no shot, no text. Walking: never an attack order. Air proxy: not the hit effect. No late damage 2 s after a miss. |
 | `pick` | Medic head, Marine thigh and middle, Ultralisk front, Zergling at 18.5, Overseer body, Hive top, Marine before Hive, Thor chest with aim held (reticle, status bar, shot). | Above the Medic, beside the Marine and Zergling, behind the Ultralisk, under the Overseer, north of the Hive. |
-| `pose` | Attack `auto`, not aiming: upper pose state and target pitch in every sample, standing and strafing; shots repeat; no bracket clear. | Aiming: hold off, aim state. Attack `single`: hold off at once, no shot. `single` with an enemy in range and in the arc: no pose. Torso pitch step 0. |
-| `combat camheight` | Tosh, Kerrigan, SCV, flying Viking, Viking after `SCOBAHeroAssaultMode` after a hero switch: height = generator's, applied height = 0.9 x scale, desired arm = 1.5 x scale (within 0.01), engine distance = arm or clamp (within 0.05), pick eye = ground + offset. Invalid unit: 0.9 and 1.5. Host: `test_camera_heights.py`. | Kerrigan is not on 0.9, not on 1.5 or the old 2.5. Landed Viking: no flight part, height above 2. |
+| `pose` | Attack `auto`, no aim: upper pose state and target pitch in every sample, standing and strafing; shots repeat; no bracket clear. | Aiming: hold off, aim state. Attack `single`: hold off at once, no shot. `single` with an enemy in range and in the arc: no pose. Torso pitch step 0. |
+| `combat camheight` | Tosh, Kerrigan, SCV, flying Viking, Viking after `SCOBAHeroAssaultMode` after a hero switch: height = generator's, applied height = 0.9 x scale, desired arm = 1.5 x scale (within 0.01), engine distance = arm or clamp (within 0.05), pick eye = ground + offset. Invalid unit: 0.9 and 1.5. Host: `test_camera_heights.py`. | Kerrigan is on none of 0.9, 1.5 or the old 2.5. Landed Viking: no flight part, height above 2. |
 | `combat kerrigan` | 3 weapons: Psi Blast, its twin, `RazorTalonsAuto`; one Psi Blast effect per command at 1.2 and 3.0, with damage; a talons effect on its own in `auto` at 1.2. Breath: one sync per pitch clip play; the engine clip is 4 s and in step with the game clock. | No talons effect in `single`. No stock `RazorTalons`. No Poison Nova ability. No sync with a still camera. Tosh: no sync. |
 | `combat talons` | TPS left press without aim: enemies at 1.45 in front, at +-30 degrees and at 1.6 lose 50 in 2 damage events; ring of 8 at two facings: the two at +-22.5 are hit; with no enemy she swings and the 1 s cooldown starts; the attack bracket holds the 2 s clip at 2x the old rate (engine clip time over game time). | At 2.6, at +-90 degrees, behind, the other 6 of the ring: no damage. Presses inside the cooldown: no swing. Tosh, aiming, PNC: no swing. No pitch pose. |
 | `combat psiprobe` | One Psi Blast per case: the missile exists and reaches its target; the damage event names the target unit and lands there; an enemy loses 25; the engine's `ImpactLocation` is `TargetUnit`. `PsiBlastDamage` alone at the unit deals 25. | No Poison Nova ability, no nova hit. No talons effect. The proxy keeps its life. The damage effect alone launches no missile. |
@@ -738,7 +746,7 @@ Floater checks read script counters. They do not prove the text is visible.
   to the proxy with the `Friendly Fire Disabled` text
   (`tps/20261114-211914`, raw `CrossType`). R-TPS-55 asks for a shot at the
   unit. Cause not found.
-- `controls_collision_clamp distance: got=1 base=1` was a stale test, not
+- `controls_collision_clamp distance: got=1 base=1` was a stale test instead of
   a camera fault. The snap stored whole units; the Tosh arm is 1.5 and the
   clamp at pitch -60 takes it to about 1.13, so both read 1. The distance
   checks now read `Distance1000` and report to `summary.txt`:
@@ -749,7 +757,7 @@ Floater checks read script counters. They do not prove the text is visible.
   (T32, T37); fixed 2026-11-22 (R-TPS-64). The missile draws from
   shooter to target since the clock left its `LaunchEffect` (T41).
   With Kerrigan, the Offense talent tree and the abilities dialog still
-  name Poison Nova, which she no longer has (R-TPS-65); not decided. The `tps` group `kerrigan` is deleted (operator
+  name Poison Nova, which she no longer has (R-TPS-65); undecided. The `tps` group `kerrigan` is deleted (operator
   2026-11-16). Kerrigan has no air effect (R-TPS-62).
 
 ## 9. Operator Checks
@@ -765,8 +773,8 @@ Floater checks read script counters. They do not prove the text is visible.
   head bone (`Bone29`).
 - Head lead (R-TPS-16): that it looks good, that the head turns the right
   way sideways (yaw axis from the rest pose), the 0.2 s settle, both heroes.
-- Torso pitch while aiming. Kerrigan (2026-11-22): she nods up and down,
-  not sideways, and up is up.
+- Torso pitch while aiming. Kerrigan (2026-11-22): she nods up and down
+  instead of sideways, and up is up.
 - Kerrigan strafe, backpedal and diagonals: the legs turn as one, the feet
   do not twist or slide (R-TPS-18).
 - Kerrigan aim pose: the breathing look, amount and speed; no jump when
@@ -776,7 +784,7 @@ Floater checks read script counters. They do not prove the text is visible.
 - Kerrigan's TPS left-click swing: `Attack 01` plays on the upper body
   and back talons, standing and walking; it plays in 0.75 s of the 1 s cooldown; the
   swing starts on the press (R-TPS-66).
-- Attack `auto`, not aiming: Tosh holds the shooting pose between shots,
+- Attack `auto`, no aim: Tosh holds the shooting pose between shots,
   standing and strafing, with no idle flicker (5.9).
 - Backpedal and strafe animation in TPS.
 - A shot while walking: no stutter, attack animation plays.
@@ -805,7 +813,7 @@ Floater checks read script counters. They do not prove the text is visible.
 - The `pick` group, full `tps`, `combat`, `controls`, `rungun` on the new
   crosshair ray (R-TPS-84).
 - The baked scale rule (actor x model) in game. Marine volumes reach 0.93
-  high against model bounds of 3.42; not checked.
+  high against model bounds of 3.42; unchecked.
 
 ## 11. Open Points
 
@@ -876,7 +884,7 @@ Crosshair pick (R-TPS-84):
 - `controls/20261116-150635`: 1 failure, `controls_collision_clamp distance:
   got=1 base=1` (camera collision; cause not found).
 - `rungun/20261116-150740`: 1 failure, `rungun shot CooldownRingMs: got=0`
-  (likely the 0.25 s period of `067ffff`; not measured).
+  (likely the 0.25 s period of `067ffff`; unmeasured).
 - `combat`: not run. The build failed in the map validator: `tree 2145865770
   footprint does not match its mesh`, from uncommitted flora work
   (`scripts/flora/build.py`, `scripts/flora/border.py`).

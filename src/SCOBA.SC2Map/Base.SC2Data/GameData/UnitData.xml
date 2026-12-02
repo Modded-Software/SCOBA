@@ -347,15 +347,16 @@
             <LayoutButtons Face="BuildingStasis" Type="AbilCmd" AbilCmd="BuildingStasis,Execute" Row="2" Column="3"/>
             <LayoutButtons Face="PsiStorm" Type="AbilCmd" AbilCmd="KarassPsiStorm,Execute" Row="2" Column="3"/>
             <LayoutButtons Face="BlindingCloud" Type="AbilCmd" AbilCmd="BlindingCloud,Execute" Row="2" Column="1"/>
-            <LayoutButtons Face="Siphon" Type="AbilCmd" AbilCmd="Siphon,Execute" Row="2" Column="1"/>
+            <LayoutButtons Face="MindBlast" Type="AbilCmd" AbilCmd="MindBlast,Execute" Row="2" Column="2"/>
+            <LayoutButtons Face="Implosion" Type="AbilCmd" AbilCmd="Implosion,Execute" Row="2" Column="4"/>
             <LayoutButtons Face="InvulnerabilityShield" Type="AbilCmd" AbilCmd="InvulnerabilityShield,Execute" Row="2" Column="2"/>
             <LayoutButtons Face="DisablingCloud" Type="AbilCmd" AbilCmd="DisablingCloud,Execute" Row="2" Column="2"/>
-            <LayoutButtons Face="Irradiate" Type="AbilCmd" AbilCmd="Irradiate,Execute" Row="2" Column="2"/>
+            <LayoutButtons Face="Irradiate" Type="AbilCmd" AbilCmd="Irradiate,Execute" Row="2" Column="1"/>
             <LayoutButtons Face="Vortex" Type="AbilCmd" AbilCmd="ArtanisVortex,Execute" Row="2" Column="4"/>
             <LayoutButtons Face="Frenzy" Type="AbilCmd" AbilCmd="Frenzy,Execute" Row="2" Column="4"/>
             <LayoutButtons Face="CloakOnSpectre" Type="AbilCmd" AbilCmd="RogueGhostCloak,On" Row="2" Column="4"/>
             <LayoutButtons Face="WraithCloakOff" Type="AbilCmd" AbilCmd="RogueGhostCloak,Off" Row="2" Column="4"/>
-            <LayoutButtons Face="HydraliskFrenzy" Type="AbilCmd" AbilCmd="HydraliskFrenzy,Execute" Row="2" Column="4"/>
+            <LayoutButtons Face="HydraliskFrenzy" Type="AbilCmd" AbilCmd="HydraliskFrenzy,Execute" Row="2" Column="0"/>
             <LayoutButtons Face="Salvage2" Type="AbilCmd" AbilCmd="SummonCompanion,Execute" Row="1" Column="4"/>
             <LayoutButtons Face="CloakingField" Type="AbilCmd" AbilCmd="BansheeCloak,Off" Row="1" Column="4"/>
             <LayoutButtons Face="CloakingField" Type="AbilCmd" AbilCmd="BansheeCloak,On" Row="1" Column="4"/>
@@ -378,8 +379,11 @@
         <AbilArray Link="RogueGhostCloak"/>
         <AbilArray Link="BansheeCloak"/>
         <!-- No PoisonNova on Kerrigan (operator 2026-11-22): its autocast
-             burst around her whenever an enemy came within 2. -->
-        <AbilArray Link="Siphon"/>
+             burst around her whenever an enemy came within 2. Its skill
+             slot is WoL MindBlast now, and Siphon's is WoL Implosion
+             (operator 2026-12-02). With MindBlast she holds 32, the limit. -->
+        <AbilArray Link="MindBlast"/>
+        <AbilArray Link="Implosion"/>
         <AbilArray Link="Irradiate"/>
         <AbilArray Link="KarassPsiStorm"/>
         <AbilArray Link="HydraliskFrenzy"/>
@@ -648,8 +652,10 @@
         <AbilArray Link="ZeratulBlink"/>
         <AbilArray Link="RogueGhostCloak"/>
         <AbilArray Link="BansheeCloak"/>
-        <AbilArray Link="PoisonNova"/>
-        <AbilArray Link="Siphon"/>
+        <!-- WoL MindBlast and Implosion in the slots of PoisonNova and
+             Siphon (operator 2026-12-02). -->
+        <AbilArray Link="MindBlast"/>
+        <AbilArray Link="Implosion"/>
         <AbilArray Link="Irradiate"/>
         <AbilArray Link="KarassPsiStorm"/>
         <AbilArray Link="HydraliskFrenzy"/>
@@ -681,17 +687,17 @@
             <LayoutButtons index="7" Face="VoodooShield" Type="AbilCmd" AbilCmd="VoodooShield,Execute" Row="2" Column="0"/>
             <LayoutButtons index="8" Face="InvulnerabilityShield" Type="AbilCmd" AbilCmd="InvulnerabilityShield,Execute" Row="2" Column="2"/>
             <LayoutButtons index="9" Face="Vortex" Type="AbilCmd" AbilCmd="ArtanisVortex,Execute" Row="2" Column="4"/>
-            <LayoutButtons Face="PoisonNova" Type="AbilCmd" AbilCmd="PoisonNova,Execute" Row="2" Column="0"/>
+            <LayoutButtons Face="MindBlast" Type="AbilCmd" AbilCmd="MindBlast,Execute" Row="2" Column="2"/>
             <LayoutButtons Face="BuildingStasis" Type="AbilCmd" AbilCmd="BuildingStasis,Execute" Row="2" Column="3"/>
             <LayoutButtons Face="PsiStorm" Type="AbilCmd" AbilCmd="KarassPsiStorm,Execute" Row="2" Column="3"/>
             <LayoutButtons Face="BlindingCloud" Type="AbilCmd" AbilCmd="BlindingCloud,Execute" Row="2" Column="1"/>
-            <LayoutButtons Face="Siphon" Type="AbilCmd" AbilCmd="Siphon,Execute" Row="2" Column="1"/>
+            <LayoutButtons Face="Implosion" Type="AbilCmd" AbilCmd="Implosion,Execute" Row="2" Column="4"/>
             <LayoutButtons Face="DisablingCloud" Type="AbilCmd" AbilCmd="DisablingCloud,Execute" Row="2" Column="2"/>
-            <LayoutButtons Face="Irradiate" Type="AbilCmd" AbilCmd="Irradiate,Execute" Row="2" Column="2"/>
+            <LayoutButtons Face="Irradiate" Type="AbilCmd" AbilCmd="Irradiate,Execute" Row="2" Column="1"/>
             <LayoutButtons Face="Frenzy" Type="AbilCmd" AbilCmd="Frenzy,Execute" Row="2" Column="4"/>
             <LayoutButtons Face="CloakOnSpectre" Type="AbilCmd" AbilCmd="RogueGhostCloak,On" Row="2" Column="4"/>
             <LayoutButtons Face="WraithCloakOff" Type="AbilCmd" AbilCmd="RogueGhostCloak,Off" Row="2" Column="4"/>
-            <LayoutButtons Face="HydraliskFrenzy" Type="AbilCmd" AbilCmd="HydraliskFrenzy,Execute" Row="2" Column="4"/>
+            <LayoutButtons Face="HydraliskFrenzy" Type="AbilCmd" AbilCmd="HydraliskFrenzy,Execute" Row="2" Column="0"/>
             <LayoutButtons Face="Salvage2" Type="AbilCmd" AbilCmd="SummonCompanion,Execute" Row="1" Column="4"/>
             <LayoutButtons Face="CloakingField" Type="AbilCmd" AbilCmd="BansheeCloak,On" Row="1" Column="4"/>
             <LayoutButtons Face="CloakingField" Type="AbilCmd" AbilCmd="BansheeCloak,Off" Row="1" Column="4"/>
@@ -752,6 +758,8 @@
         <DefaultAcquireLevel value="Offensive"/>
         <WeaponArray Link="ToshAuto"/>
         <BehaviorArray Link="SCOBAFriendlyFireBlock"/>
+        <!-- Damage Reduction (REQ-UPGRADES R-UPG-20). No change at level 0. -->
+        <BehaviorArray Link="SCOBAUpgArmor"/>
     </CUnit>
     <!-- Psi Blast is her ranged attack; the talons swing on F
          (operator 2026-11-23). Stock slot 0 is QueenOfBladesPsiBlast and
@@ -894,5 +902,68 @@
         <MinimapRadius value="3"/>
         <Footprint value="FootprintScobaGeyser6x6Built"/>
         <PlacementFootprint value="FootprintScoba6x6CappedGeyser"/>
+    </CUnit>
+    <!-- The thrown grenade of all three types (REQ-UPGRADES R-UPG-34): a
+         missile on the arc of MoverData SCOBAGrenade. Shaped as the game's
+         own TossGrenadeWeapon (liberty campaign). -->
+    <CUnit id="SCOBAGrenadeWeapon" parent="MISSILE">
+        <Race value="Terr"/>
+        <Mover value="SCOBAGrenade"/>
+        <EditorCategories value="ObjectType:Projectile,ObjectFamily:Campaign"/>
+    </CUnit>
+    <!-- The Guardian Angel Medivac (REQ-UPGRADES R-UPG-60 to 64,
+         systems/upgrades/angel). A unit of its own with the stock Medivac's
+         values (liberty.sc2mod), not a child of Medivac: a child takes the
+         whole ability list of every dependency (transport, speed boost, the
+         campaign heal), and an entry can only be taken out by its index.
+         Its list: stop, move, the stock heal, and the "drop hero" ability,
+         which is on no hero body (R-UPG-17). No load or unload. Speed 8
+         and full energy at the start (agent proposals, O-UPG-31; stock 2.5
+         and 50): it is flown as a hero body and heals from the first
+         moment. -->
+    <CUnit id="SCOBAAngelMedivac">
+        <Name value="Unit/Name/Medivac"/>
+        <DeathRevealRadius value="3"/>
+        <Race value="Terr"/>
+        <LifeStart value="150"/>
+        <LifeMax value="150"/>
+        <LifeArmor value="1"/>
+        <LifeArmorName value="Unit/LifeArmorName/TerranShipPlating"/>
+        <EnergyStart value="200"/>
+        <EnergyMax value="200"/>
+        <EnergyRegenRate value="0.5625"/>
+        <Mover value="Fly"/>
+        <Speed value="8"/>
+        <Acceleration value="10.5"/>
+        <LateralAcceleration value="1000"/>
+        <StationaryTurningRate value="999.8437"/>
+        <TurningRate value="999.8437"/>
+        <Height value="3.75"/>
+        <FlagArray index="PreventDestroy" value="1"/>
+        <FlagArray index="UseLineOfSight" value="1"/>
+        <FlagArray index="AISupport" value="1"/>
+        <AttackTargetPriority value="20"/>
+        <Radius value="0.75"/>
+        <SeparationRadius value="0.75"/>
+        <SubgroupPriority value="9"/>
+        <MinimapRadius value="0.75"/>
+        <PlaneArray index="Air" value="1"/>
+        <Collide index="Flying" value="1"/>
+        <VisionHeight value="4"/>
+        <Sight value="11"/>
+        <AbilArray Link="stop"/>
+        <AbilArray Link="move"/>
+        <AbilArray Link="MedivacHeal"/>
+        <AbilArray Link="SCOBAAngelDrop"/>
+        <CardLayouts>
+            <LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="move,Move" Row="0" Column="0"/>
+            <LayoutButtons Face="Stop" Type="AbilCmd" AbilCmd="stop,Stop" Row="0" Column="1"/>
+            <LayoutButtons Face="MoveHoldPosition" Type="AbilCmd" AbilCmd="move,HoldPos" Row="0" Column="2"/>
+            <LayoutButtons Face="Heal" Type="AbilCmd" AbilCmd="MedivacHeal,Execute" Row="2" Column="0"/>
+            <LayoutButtons Face="SCOBAAngelDrop" Type="AbilCmd" AbilCmd="SCOBAAngelDrop,Execute" Row="2" Column="1"/>
+        </CardLayouts>
+        <Attributes index="Armored" value="1"/>
+        <Attributes index="Mechanical" value="1"/>
+        <EditorCategories value="ObjectType:Unit,ObjectFamily:Campaign"/>
     </CUnit>
 </Catalog>

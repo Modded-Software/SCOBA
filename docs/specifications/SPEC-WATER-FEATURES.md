@@ -83,7 +83,7 @@ rectangle. The 4 `Waterfall` and the `ZerusWaterfall` at the far corner
     pipe mouth -> fall -> pool <- rocks standing in it
 
 - Falls (operator 2026-11-20, in rounds). Height: top on the lip was "way
-  too low", 0.6 up the opening was "from the top, not the bottom". The top
+  too low", 0.6 up the opening was "from the top" instead of the bottom. The top
   now aims `FALL_TOP` 0.15 (+-`FALL_TOP_JITTER` 0.08 per fall) of the way
   up the opening, plus `FALL_RAISE` 0.2 ("raise regular waterfalls by
   0.2"): the whole fall stands 0.2 higher, so `base_z` is 0.2 over the
@@ -212,7 +212,7 @@ plants: non-blocking footprint, crush data, flora checks.
 - Pool: `Terrain.pool`, the cells of a `POOL_WATER` (`Albion`, equal to
   `SITE_WATER`) rectangle whose ground is under the drawn water (WaterData
   height - `GROUND_LIFT`). The rim is not pool.
-- Ring: cells within `POOL_GARDEN_BAND` 3.5 of the pool, not in it, slope
+- Ring: cells within `POOL_GARDEN_BAND` 3.5 of the pool, outside it, slope
   under `POOL_GARDEN_SLOPE` 0.8, outside every placed unit's keep radius,
   outside tree blockers and hazards. The spawn and base region keep-out
   of flora is not applied: the decimator pools lie inside the Terran base
@@ -269,7 +269,7 @@ plants on the rim look right is an operator check.
 
 `apply_water_features` also fails when no site is found.
 
-## 8. Assumptions, not verified in the game
+## 8. Assumptions unverified in the game
 
 - **Height spaces.** The plan works in ground space: the computed ground
   of `flora/terrain.py` (`sync_height.vertex_z`). Doodad z and the water
@@ -351,7 +351,7 @@ calls. Cause unknown.
 | R-WF-12 | [built] | host `ProblemsTest` (one fault per check), `ApplyTest.test_no_pipe_unit_fails_and_writes_nothing` |
 | R-WF-13 | operator check | |
 | R-WF-14 | [built] | host `MeasureTest.test_committed_data_has_what_the_build_needs`, `PlanTest.test_rocks_stand_in_the_pools`, `test_rocks_do_not_change_the_falls`, `ObjectsTest.test_rocks_are_added_after_the_falls`, `ApplyTest`; negative `ProblemsTest.test_rock_faults` (none, outside, buried, floating, drowned, scale, under a fall, too close, same variation). Built map: 5 `ZerusRockLarge`, `ModelData.xml` names the HD copy. How they are drawn: operator |
-| R-WF-15 | [built] | host `test_flora_pools.py` `PoolGardenTest`: ring round the pool, every garden family, spacing, same input same garden, planted first; negative: none in the water, on a wall, at a hazard, in a tree, in a unit's keep radius, no pool no garden. `ApplyTest`: flora sees the carved pools, not the rim. Built map: `flora_report.txt` `pool garden 90`; the flora check of the build passes. How they are drawn: operator |
+| R-WF-15 | [built] | host `test_flora_pools.py` `PoolGardenTest`: ring round the pool, every garden family, spacing, same input same garden, planted first; negative: none in the water, on a wall, at a hazard, in a tree, in a unit's keep radius, no pool no garden. `ApplyTest`: flora sees the carved pools instead of the rim. Built map: `flora_report.txt` `pool garden 90`; the flora check of the build passes. How they are drawn: operator |
 
 ## 10. Operator checks
 

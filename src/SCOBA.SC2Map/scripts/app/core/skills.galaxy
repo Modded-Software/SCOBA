@@ -10,6 +10,13 @@ const int c_SKILL_ULT_ROW = 5;      // the row of the four ultimates (skills 20 
 const int c_SKILL_ULT_NEED = 3;     // skills of its tree an ultimate needs
 const int c_SKILL_PLAYERS = 8;      // the size of the per-player arrays
 const int c_SKILL_NO_PLAYER = -1;   // gf_SkillsApply: nobody's skills, every skill off
+// Icons of operator 2026-12-02, on the panel and on the command card
+// (ButtonData.xml); a test reads both.
+const string c_SKILL_ICON_GUARDIAN = "Assets\\Textures\\btn-ability-spearofadun-guardianshell.dds";
+const string c_SKILL_ICON_STUN = "Assets\\Textures\\btn-ability-protoss-disruptionblast.dds";
+const string c_SKILL_ICON_BERSERK = "Assets\\Textures\\btn-ability-kerrigan-fury.dds";
+// Irradiate: the stock command card icon (liberty ButtonData), on the panel too.
+const string c_SKILL_ICON_IRRADIATE = "Assets\\Textures\\btn-ability-terran-irradiate.dds";
 
 bool[c_SKILL_PLAYERS][gv_cButtonAmountAbilities + 1] gv_skillOpen;      // the player can pick it
 bool[c_SKILL_PLAYERS][gv_cButtonAmountAbilities + 1] gv_skillLearned;   // the player picked it

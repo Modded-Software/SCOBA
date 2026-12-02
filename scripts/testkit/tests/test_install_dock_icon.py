@@ -98,9 +98,9 @@ class InstallDockIconTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         plain = (self.apps / "scoba.desktop").read_text(encoding="utf-8")
         fg = (self.apps / "scoba-fg.desktop").read_text(encoding="utf-8")
-        self.assertEqual(plain.count('SCOBA_GAME_GPU="0000:03:00.0"'), 2)  # the entry and its one action
-        self.assertEqual(fg.count('SCOBA_GAME_GPU="0000:03:00.0"'), 2)
-        self.assertEqual(fg.count('SCOBA_FG_GPU="0000:09:00.0"'), 2)
+        self.assertEqual(plain.count('SCOBA_GAME_GPU="0000:03:00.0"'), 4)  # the entry and its three actions
+        self.assertEqual(fg.count('SCOBA_GAME_GPU="0000:03:00.0"'), 4)
+        self.assertEqual(fg.count('SCOBA_FG_GPU="0000:09:00.0"'), 4)
         self.assertNotIn("pci-0000_03_00_0", plain)  # negative: provisioner does not pin DRI
         self.assertIn("game on GPU 0000:03:00.0", fg)
         self.assertIn("frame generation on GPU 0000:09:00.0", fg)
@@ -112,18 +112,37 @@ class InstallDockIconTest(unittest.TestCase):
         self.assertNotIn("DRI_PRIME", plain)
         self.assertNotIn("LSFGVK", plain)
 
-    def test_the_one_action_is_the_instant_launch_and_no_entry_picks_textures(self) -> None:
+    def test_the_actions_are_instant_launches_and_no_entry_picks_textures(self) -> None:
         result = self.run_installer()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         for name in ("scoba.desktop", "scoba-fg.desktop"):
             entry = (self.apps / name).read_text(encoding="utf-8")
-            self.assertIn("Actions=built;\n", entry)
-            self.assertEqual(entry.count("[Desktop Action "), 1, name)
-            self.assertIn('launch-dialog.sh" launch-built\n', entry)
+            self.assertIn("Actions=built;w1280;w1920;\n", entry)
+            self.assertEqual(entry.count("[Desktop Action "), 3, name)
+            self.assertEqual(entry.count('launch-dialog.sh" launch-built\n'), 3, name)
             self.assertIn('launch-dialog.sh" launch\n', entry)
-            self.assertIn("Right-click: Instant Launch (no build)", entry)
+            self.assertIn("Right-click: Instant Launch (no build), Instant Launch 1280x800 Borderless, "
+                          "Instant Launch 1920x1200 Borderless", entry)
             self.assertNotIn("HD_TEXTURES", entry)  # negative: the build takes its textures from the store
             self.assertNotIn("Textures", entry)
+
+    def action_exec(self, entry: str, action: str) -> str:
+        block = entry.split(f"[Desktop Action {action}]\n", 1)[1]
+        return next(line for line in block.splitlines() if line.startswith("Exec="))
+
+    def test_the_two_sizes_are_borderless_and_the_rest_is_not(self) -> None:
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for name in ("scoba.desktop", "scoba-fg.desktop"):
+            entry = (self.apps / name).read_text(encoding="utf-8")
+            for action, width, height in (("w1280", "1280", "800"), ("w1920", "1920", "1200")):
+                line = self.action_exec(entry, action)
+                self.assertIn(f'SC2_WINDOW_WIDTH="{width}" SC2_WINDOW_HEIGHT="{height}" SC2_BORDERLESS="1"', line)
+                self.assertTrue(line.endswith(" launch-built"), line)
+            # Negative: the click and the plain instant launch keep the framed 1920x1080 window.
+            self.assertIn('SC2_WINDOW_WIDTH="1920" SC2_WINDOW_HEIGHT="1080" SC2_BORDERLESS="0"', self.action_exec(entry, "built"))
+            main = next(line for line in entry.splitlines() if line.startswith("Exec="))
+            self.assertIn('SC2_WINDOW_WIDTH="1920" SC2_WINDOW_HEIGHT="1080" SC2_BORDERLESS="0"', main)
 
     def test_every_exec_line_goes_through_the_launch_dialog(self) -> None:
         result = self.run_installer(SCOBA_GAME_GPU="0000:03:00.0", SCOBA_FG_GPU="0000:09:00.0")
@@ -131,12 +150,12 @@ class InstallDockIconTest(unittest.TestCase):
         root = project_root()
         for name, extra in (("scoba.desktop", ""), ("scoba-fg.desktop", 'LSFGVK_ENV="1" LSFGVK_MULTIPLIER="2" LSFGVK_PERFORMANCE_MODE="1" SCOBA_FG_GPU="0000:09:00.0" ')):
             lines = [line for line in (self.apps / name).read_text(encoding="utf-8").splitlines() if line.startswith("Exec=")]
-            self.assertEqual(len(lines), 2, name)  # the entry and its one action
-            for line, action in zip(lines, ("launch", "launch-built")):
+            self.assertEqual(len(lines), 4, name)  # the entry and its three actions
+            for line, action in zip(lines, ("launch", "launch-built", "launch-built", "launch-built")):
                 self.assertTrue(line.endswith(f' bash "{root}/scripts/launch-dialog.sh" {action}'), line)
                 # The dialog hands its environment to the build and the launch.
-                for kept in (f'UV_BIN="{self.bin}/uv"', f'SC2_PROJECT_ROOT="{root}"', 'SC2_WINDOW_WIDTH="1920"',
-                             'SC2_WINDOW_HEIGHT="1080"', 'SCOBA_GAME_GPU="0000:03:00.0"', extra):
+                for kept in (f'UV_BIN="{self.bin}/uv"', f'SC2_PROJECT_ROOT="{root}"', 'SC2_WINDOW_WIDTH="',
+                             'SC2_WINDOW_HEIGHT="', 'SC2_BORDERLESS="', 'SCOBA_GAME_GPU="0000:03:00.0"', extra):
                     self.assertIn(kept, line)
                 self.assertNotIn("playtest.sh", line)  # negative: no entry starts a build with no dialog
 

@@ -18,5 +18,5 @@
 
 ## Status
 
-Implemented, not verified. No in-game test exists (operator request).
+Implemented and unverified. No in-game test exists (operator request).
 Look of the models: operator check.

@@ -18,12 +18,8 @@ STRAY_ROWS = 6              # c_PG_STRAY_ROWS
 
 
 def report(checks, s: str, name: str, ok: bool, detail: str) -> None:
-    """One named result that is not a single banked value."""
-    status = "PASS" if ok else "FAIL"
-    print(f"{s} {name}: {detail} {status}")
-    checks.results.append({"section": s, "tag": "", "key": name, "got": detail, "want": "", "status": status})
-    if not ok:
-        checks.failures += 1
+    """One named result that is not a single banked value (Checks.report)."""
+    checks.report(s, name, ok, detail)
 
 
 def near(got, want: float, tol: float) -> bool:
@@ -46,6 +42,13 @@ def resource_text(race: str, prefix: str, minerals: int, vespene: int, size: int
         f"{ICON.format(name='icon-mineral-nobg', size=size)} {prefix}{minerals}"
         f"     {ICON.format(name=gas, size=size)} {prefix}{vespene}"
     )
+
+
+def bounty_text(race: str, minerals: int, vespene: int) -> str:
+    """gf_BountyText: no gas, the minerals alone; else the full resource text."""
+    if vespene <= 0:
+        return f"{ICON.format(name='icon-mineral-nobg', size=FLOATER_ICON_SIZE)} +{minerals}"
+    return resource_text(race, "+", minerals, vespene, FLOATER_ICON_SIZE)
 
 
 def strays(checks, s: str) -> None:

@@ -6,11 +6,16 @@ void gf_InitializeLevelingInterface () {
     gf_InitializeUnitButtons();
     gf_UnitSelectionDialogCreate();
     gf_SBDialogCreateAbilitiesButton();
-    gf_SBDialogCreateInventoryButton();
+    gf_SBDialogCreateUpgradesButton();
+    gf_UpgPanelCreate();
     gf_HudMapButtonsCreate();
     gf_PlayerBarsCreate();
     gf_InitializeAbilitiesButtons();
     gf_AbilitiesSelectionDialogCreate();
+    // Last: the X button of each panel (ui/panels_close, R-UI-8), and the
+    // Reset button of the stats and abilities panels (ui/panels_reset).
+    gf_PanelCloseButtonsCreate();
+    gf_PanelResetButtonsCreate();
 }
 
 // Called on every XP award. An open stats panel stays open and is
@@ -161,8 +166,8 @@ bool gt_SBDialogStatsCallback_Func (bool testConds, bool runActions) {
     if ((EventDialogControl() == gv_singleButtonButton)) {
         gf_StatsPanelToggle(EventPlayer());
     }
-    if ((EventDialogControl() == gv_singleButtonButtonInventory)) {
-        UIDisplayMessage(PlayerGroupSingle(EventPlayer()), c_messageAreaSubtitle, StringToText("Inventory coming soon"));
+    if ((EventDialogControl() == gv_singleButtonButtonUpgrades)) {
+        gf_UpgPanelToggle(EventPlayer());
     }
 
     return true;

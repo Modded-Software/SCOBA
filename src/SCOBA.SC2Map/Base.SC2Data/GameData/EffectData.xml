@@ -104,4 +104,70 @@
     <CEffectEnumArea id="GlaiveWurmE2">
         <SearchFilters value="Air,User1,Visible;Player,Ally,Neutral,Missile,Stasis,Dead,Hidden,Invulnerable"/>
     </CEffectEnumArea>
+    <!-- Grenades (REQ-UPGRADES 3.4, SPEC-UPGRADES 8.6). The script throws
+         one with UnitCreateEffectPoint(Tosh, a Launch effect, the point):
+         no ability, Tosh's ability list is full (R-UPG-17). Each type: the
+         launch, the search where the grenade lands, the effect on each unit
+         found. The values here are those of level 0 of the type's engine
+         upgrade (UpgradeData.xml), one step below rank 1: radius 1.75,
+         blast 10, burn 1 per half second. No search finds Tosh, his
+         player's units, allies or neutral units (R-UPG-40). The damage
+         takes no armor off, so the numbers of R-UPG-38 and 39 hold on
+         every unit. Shaped as the game's own EMPLaunchMissile, EMPSearch
+         and PsiStormPersistent. -->
+    <CEffectLaunchMissile id="SCOBAGrenadeStunLaunch">
+        <ImpactLocation Value="TargetPoint"/>
+        <ImpactEffect value="SCOBAGrenadeStunSearch"/>
+        <AmmoUnit value="SCOBAGrenadeWeapon"/>
+    </CEffectLaunchMissile>
+    <!-- Stun does not stun a structure (O-UPG-27). -->
+    <CEffectEnumArea id="SCOBAGrenadeStunSearch">
+        <ImpactLocation Value="TargetPoint"/>
+        <SearchFilters value="-;Self,Player,Ally,Neutral,Structure,Missile,Destructible,Stasis,Dead,Hidden,Invulnerable"/>
+        <AreaArray Radius="1.75" Effect="SCOBAGrenadeStunApply"/>
+    </CEffectEnumArea>
+    <CEffectApplyBehavior id="SCOBAGrenadeStunApply">
+        <Behavior value="SCOBAGrenadeStun"/>
+    </CEffectApplyBehavior>
+    <CEffectLaunchMissile id="SCOBAGrenadeBlastLaunch">
+        <ImpactLocation Value="TargetPoint"/>
+        <ImpactEffect value="SCOBAGrenadeBlastSearch"/>
+        <AmmoUnit value="SCOBAGrenadeWeapon"/>
+    </CEffectLaunchMissile>
+    <CEffectEnumArea id="SCOBAGrenadeBlastSearch">
+        <ImpactLocation Value="TargetPoint"/>
+        <SearchFilters value="-;Self,Player,Ally,Neutral,Missile,Destructible,Stasis,Dead,Hidden,Invulnerable"/>
+        <AreaArray Radius="1.75" Effect="SCOBAGrenadeBlastDamage"/>
+    </CEffectEnumArea>
+    <CEffectDamage id="SCOBAGrenadeBlastDamage">
+        <Kind value="Splash"/>
+        <Amount value="10"/>
+        <ArmorReduction value="0"/>
+        <ResponseFlags index="Acquire" value="1"/>
+        <ResponseFlags index="Flee" value="1"/>
+    </CEffectDamage>
+    <CEffectLaunchMissile id="SCOBAGrenadeBurnLaunch">
+        <ImpactLocation Value="TargetPoint"/>
+        <ImpactEffect value="SCOBAGrenadeBurnField"/>
+        <AmmoUnit value="SCOBAGrenadeWeapon"/>
+    </CEffectLaunchMissile>
+    <!-- The fire: 10 searches, one each half second, 5 s (R-UPG-39). -->
+    <CEffectCreatePersistent id="SCOBAGrenadeBurnField">
+        <WhichLocation Value="TargetPoint"/>
+        <PeriodCount value="10"/>
+        <PeriodicPeriodArray value="0.5"/>
+        <PeriodicEffectArray value="SCOBAGrenadeBurnSearch"/>
+    </CEffectCreatePersistent>
+    <CEffectEnumArea id="SCOBAGrenadeBurnSearch">
+        <ImpactLocation Value="TargetPoint"/>
+        <SearchFilters value="-;Self,Player,Ally,Neutral,Missile,Destructible,Stasis,Dead,Hidden,Invulnerable"/>
+        <AreaArray Radius="1.75" Effect="SCOBAGrenadeBurnDamage"/>
+    </CEffectEnumArea>
+    <CEffectDamage id="SCOBAGrenadeBurnDamage">
+        <Kind value="Splash"/>
+        <Amount value="1"/>
+        <ArmorReduction value="0"/>
+        <ResponseFlags index="Acquire" value="1"/>
+        <ResponseFlags index="Flee" value="1"/>
+    </CEffectDamage>
 </Catalog>

@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from control_mode_icons import ICONS
-
-
-def fail(message: str) -> None:
-    print(f"ERROR: {message}", file=sys.stderr)
-    raise SystemExit(1)
+from mapgen.checks.report import fail
 
 
 def check_control_icons(map_dir: Path) -> None:

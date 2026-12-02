@@ -46,7 +46,7 @@ MODULE = {
     "gt_PlayerBars_Init": "ui/player_bars",
     "gf_SBDialogCreateStatsButton": "ui/hud_buttons",
     "gf_SBDialogCreateAbilitiesButton": "ui/hud_buttons",
-    "gf_SBDialogCreateInventoryButton": "ui/hud_buttons",
+    "gf_SBDialogCreateUpgradesButton": "ui/hud_buttons",
     "gf_UnitSelectionDialogUpdateToolTip": "ui/unit_selection_dialog",
     "gf_UnitSelectionDialogShow": "ui/unit_selection_dialog",
     "gf_UnitSelectionDialogCreate": "ui/unit_selection_dialog",

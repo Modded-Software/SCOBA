@@ -54,6 +54,9 @@ class HeroRig(BaseModel):
     melee_source: str = ""
     # Lower roots whose bones the swing moves too (her back talons).
     melee_roots: tuple[str, ...] = ()
+    # The stock clip the grenade pose and throw are baked from; "" for none
+    # (heroanim.throw, REQ-UPGRADES R-UPG-32).
+    throw_source: str = ""
 
     @property
     def aim_pose_clip(self) -> str:
@@ -80,6 +83,8 @@ HEROES: dict[str, HeroRig] = {
         kick_degrees=12.0,
         # The parent of the Ref_Head attachment on this model.
         head_bone="BoneHead",
+        # Operator 2026-12-02: the grenade aim pose comes from Spell A.
+        throw_source="Spell A",
     ),
     "kerrigan": HeroRig(
         entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\zerg\kerrigan\kerrigan.m3",

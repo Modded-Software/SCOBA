@@ -68,6 +68,18 @@ class ConfigureTest(unittest.TestCase):
         launch = (project_root() / "scripts" / "launch-scoba.sh").read_text(encoding="utf-8")
         self.assertIn('fail "could not configure Variables.txt', launch)
 
+    def test_launch_sets_the_frame_on_every_launch(self) -> None:
+        """SC2_BORDERLESS 1: Wine draws no frame (Decorated=N); 0: the frame (Y). Any other value stops."""
+        launch = (project_root() / "scripts" / "launch-scoba.sh").read_text(encoding="utf-8")
+        self.assertIn('1) SC2_DECORATED="N" ;;', launch)
+        self.assertIn('0) SC2_DECORATED="Y" ;;', launch)
+        self.assertIn('*) fail "SC2_BORDERLESS must be 0 or 1', launch)
+        self.assertIn(r"HKCU\Software\Wine\AppDefaults\SC2_x64.exe\X11 Driver", launch)
+        self.assertIn('proton" run reg add "$SC2_DECORATED_KEY" /v Decorated /t REG_SZ /d "$SC2_DECORATED" /f', launch)
+        # The key is written after the window size and before the game starts.
+        self.assertLess(launch.index("sc2-configure-window.py"), launch.index("run reg add"))
+        self.assertLess(launch.index("run reg add"), launch.index('exec "$GE_PROTON_DIR/proton" run "$SC2_SWITCHER"'))
+
 
 if __name__ == "__main__":
     unittest.main()

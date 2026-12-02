@@ -1,0 +1,196 @@
+// Module: ui/panels_close
+// Closing the stats, abilities and upgrades panels (REQ-UI-PANELS R-UI-8,
+// operator 2026-12-02). Each panel has an X button at its top right; a
+// click closes that panel only. Space closes every open panel of the
+// player who pressed it, and that press does nothing else: no jump, no
+// climb (operator 2026-12-02). The key stays taken until it is let go,
+// so its key repeat does not jump either. systems/jump and systems/flight
+// ask gf_PanelsSpaceTake first; the order of the three triggers on the
+// key does not matter.
+
+const int c_PANEL_STATS = 0;            // the stats panel
+const int c_PANEL_ABILITIES = 1;    // the abilities panel and its key column
+const int c_PANEL_UPGRADES = 2;
+const int c_PANELS = 3;
+const int c_PANEL_CLOSE_SIZE = 32;  // the X button, square
+const int c_PANEL_CLOSE_INSET = 10; // from the panel's top right corner
+const string c_PANEL_CLOSE_TEXT = "X";
+
+int[c_PANELS] gv_panelCloseButton;
+// For the tests: the Space presses seen, per player, and the panels each closed.
+int[16] gv_panelSpaces;
+int[16] gv_panelSpaceClosed;
+// Per player: Space closed panels and is not let go yet; the presses it
+// took from the jump and the climb.
+bool[16] gv_panelSpaceHeld;
+int[16] gv_panelSpaceTaken;
+trigger gt_PanelsSpace;
+trigger gt_PanelsSpaceUp;
+trigger gt_PanelsCloseClick;
+
+bool gf_PanelSeat (int lp_player) {
+    return lp_player >= 0 && lp_player < 16;
+}
+
+// The dialog of a panel.
+int gf_PanelDialog (int lp_panel) {
+    if (lp_panel == c_PANEL_STATS) {
+        return gv_userSelectionDialog;
+    }
+    if (lp_panel == c_PANEL_ABILITIES) {
+        return gv_abilitiesSelectionDialog;
+    }
+    if (lp_panel == c_PANEL_UPGRADES) {
+        return gv_upgDialog;
+    }
+    return c_invalidDialogId;
+}
+
+bool gf_PanelIsOpen (int lp_player, int lp_panel) {
+    int lv_dialog = gf_PanelDialog(lp_panel);
+
+    if (!gf_PanelSeat(lp_player) || lv_dialog == c_invalidDialogId) {
+        return false;
+    }
+    return DialogIsVisible(lv_dialog, lp_player);
+}
+
+// Closes one panel of one player. The abilities panel takes its key column.
+void gf_PanelClose (int lp_player, int lp_panel) {
+    int lv_dialog = gf_PanelDialog(lp_panel);
+
+    if (!gf_PanelSeat(lp_player) || lv_dialog == c_invalidDialogId) {
+        return;
+    }
+    if (lp_panel == c_PANEL_ABILITIES) {
+        gf_AbilitiesSelectionDialogHide(lp_player);
+        return;
+    }
+    DialogSetVisible(lv_dialog, PlayerGroupSingle(lp_player), false);
+}
+
+// Closes every open panel of one player. Returns how many were open.
+int gf_PanelsCloseAll (int lp_player) {
+    int lv_panel;
+    int lv_open = 0;
+
+    if (!gf_PanelSeat(lp_player)) {
+        return 0;
+    }
+    for (lv_panel = 0; lv_panel < c_PANELS; lv_panel += 1) {
+        if (gf_PanelIsOpen(lp_player, lv_panel)) {
+            lv_open += 1;
+            gf_PanelClose(lp_player, lv_panel);
+        }
+    }
+    return lv_open;
+}
+
+// A Space press of one player: when a panel is open, it closes them all
+// and the press is taken; until the key is let go, every press is taken.
+// True: the press is taken, the caller does nothing with it.
+bool gf_PanelsSpaceTake (int lp_player) {
+    int lv_closed;
+
+    if (!gf_PanelSeat(lp_player)) {
+        return false;
+    }
+    if (!gv_panelSpaceHeld[lp_player]) {
+        lv_closed = gf_PanelsCloseAll(lp_player);
+        if (lv_closed == 0) {
+            return false;
+        }
+        gv_panelSpaceClosed[lp_player] += lv_closed;
+        gv_panelSpaceHeld[lp_player] = true;
+    }
+    gv_panelSpaceTaken[lp_player] += 1;
+    return true;
+}
+
+// Space let go: the next press jumps again.
+void gf_PanelsSpaceRelease (int lp_player) {
+    if (gf_PanelSeat(lp_player)) {
+        gv_panelSpaceHeld[lp_player] = false;
+    }
+}
+
+// A click on a dialog item: the X button of a panel closes that panel of
+// the player who clicked. Returns the panel, or -1 for any other item.
+int gf_PanelCloseClick (int lp_player, int lp_control) {
+    int lv_panel;
+
+    if (lp_control == c_invalidDialogControlId) {
+        return -1;
+    }
+    for (lv_panel = 0; lv_panel < c_PANELS; lv_panel += 1) {
+        if (lp_control == gv_panelCloseButton[lv_panel]) {
+            gf_PanelClose(lp_player, lv_panel);
+            return lv_panel;
+        }
+    }
+    return -1;
+}
+
+// The X button at the top right of one panel, above its other items.
+void gf_PanelCloseButtonAdd (int lp_panel) {
+    int lv_dialog = gf_PanelDialog(lp_panel);
+
+    gv_panelCloseButton[lp_panel] = c_invalidDialogControlId;
+    if (lv_dialog == c_invalidDialogId) {
+        return;
+    }
+    libNtve_gf_CreateDialogItemButton(lv_dialog, c_PANEL_CLOSE_SIZE, c_PANEL_CLOSE_SIZE, c_anchorTopRight, c_PANEL_CLOSE_INSET, c_PANEL_CLOSE_INSET, gf_Tip("Close", "Space closes every open panel."), StringToText(c_PANEL_CLOSE_TEXT), "");
+    gv_panelCloseButton[lp_panel] = DialogControlLastCreated();
+    // Set for every player: the engine cannot read back a state that was
+    // never set (ui run 20261202-140934, DialogControlIsVisible/IsEnabled).
+    DialogControlSetVisible(gv_panelCloseButton[lp_panel], PlayerGroupAll(), true);
+    DialogControlSetEnabled(gv_panelCloseButton[lp_panel], PlayerGroupAll(), true);
+    libNtve_gf_SetDialogItemStyle(gv_panelCloseButton[lp_panel], "SCOBAPanelClose", PlayerGroupAll());
+    libNtve_gf_SetDialogItemRenderPriority(gv_panelCloseButton[lp_panel], 520, PlayerGroupAll());
+}
+
+// Called last in gf_InitializeLevelingInterface: the three panels exist.
+void gf_PanelCloseButtonsCreate () {
+    int lv_panel;
+
+    for (lv_panel = 0; lv_panel < c_PANELS; lv_panel += 1) {
+        gf_PanelCloseButtonAdd(lv_panel);
+    }
+}
+
+bool gt_PanelsSpace_Func (bool testConds, bool runActions) {
+    int lv_player = EventPlayer();
+
+    if (!runActions || !gf_PanelSeat(lv_player)) {
+        return true;
+    }
+    // No input hold check: closing a panel is no game action, and a panel
+    // left open in a hold stays closable.
+    gv_panelSpaces[lv_player] += 1;
+    gf_PanelsSpaceTake(lv_player);
+    return true;
+}
+
+bool gt_PanelsSpaceUp_Func (bool testConds, bool runActions) {
+    if (runActions) {
+        gf_PanelsSpaceRelease(EventPlayer());
+    }
+    return true;
+}
+
+bool gt_PanelsCloseClick_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    gf_PanelCloseClick(EventPlayer(), EventDialogControl());
+    return true;
+}
+
+void gt_PanelsClose_Init () {
+    gt_PanelsSpace = TriggerCreate("gt_PanelsSpace_Func");
+    TriggerAddEventKeyPressed(gt_PanelsSpace, c_playerAny, c_keySpace, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_PanelsSpaceUp = TriggerCreate("gt_PanelsSpaceUp_Func");
+    TriggerAddEventKeyPressed(gt_PanelsSpaceUp, c_playerAny, c_keySpace, false, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_PanelsCloseClick = TriggerCreate("gt_PanelsCloseClick_Func");
+    TriggerAddEventDialogControl(gt_PanelsCloseClick, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeClick);
+}

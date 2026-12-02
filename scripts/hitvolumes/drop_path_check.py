@@ -10,6 +10,8 @@ SPEC-HERO-DROP 3a).
 - The intro (core/intro, systems/intro*) calls only gf_HeroDropBegin and
   gf_HeroDropGo, and reads no drop state or constant.
 - gf_HeroDropGo is called only by the intro deploy and the reinforcement.
+- A hero comes back one way: gf_HeroDropRevive (systems/hero_return), called
+  by the pod touchdown and by the Guardian Angel drop, and by nothing else.
 
 Comments are ignored. Input: {path relative to scripts/app: text}.
 """
@@ -23,6 +25,8 @@ DROP_FILES = {"core/hero_drop.galaxy", "systems/hero_drop.galaxy"}
 SCENE_FILE = "systems/scene.galaxy"
 INTRO_RE = re.compile(r"^(core/intro|systems/intro\w*)\.galaxy$")
 GO_CALLERS = {"systems/hero_drop.galaxy", "systems/intro_flow.galaxy", "systems/spawns.galaxy"}
+REVIVE_FILE = "systems/hero_return.galaxy"
+REVIVE_CALLERS = {"systems/hero_drop.galaxy", "systems/upgrades/angel.galaxy"}
 
 # Pattern, files allowed to hold it, what it is.
 OWNED: tuple[tuple[str, set[str], str], ...] = (
@@ -31,6 +35,8 @@ OWNED: tuple[tuple[str, set[str], str], ...] = (
     (r"\bgf_HeroDropLand\b", DROP_FILES, "drop touchdown"),
     (r"\bc_DROP_ZOOM_\w+\b", DROP_FILES, "drop zoom constant"),
     (r"\bc_DROP_POD_UNIT\b", DROP_FILES, "drop pod unit"),
+    (r"\bgf_HeroDropRevive\b", REVIVE_CALLERS | {REVIVE_FILE}, "hero revive"),
+    (r"\bgf_HeroReturn\b", {REVIVE_FILE, "header.galaxy"}, "fresh hero unit"),
     (r"\bCinematicMode\s*\(", {SCENE_FILE}, "cinematic mode"),
     (r"\bgv_inputHeld\s*\[[^\]]*\]\s*=(?!=)", {SCENE_FILE}, "input hold write"),
 )
@@ -65,7 +71,9 @@ def problems(files: dict[str, str]) -> list[str]:
                 out.append(f"drop path: the intro reads {name} ({rel})")
         if rel not in GO_CALLERS and re.search(r"\bgf_HeroDropGo\s*\(", text) and rel != "header.galaxy":
             out.append(f"drop path: gf_HeroDropGo called in {rel}; callers: {sorted(GO_CALLERS - DROP_FILES)}")
-    for need, rel in (("gf_HeroDropGo(", "systems/intro_flow.galaxy"), ("gf_HeroDropGo(", "systems/spawns.galaxy"), ("gf_SceneEnter(", "systems/hero_drop.galaxy"), ("gf_SceneLeave(", "systems/hero_drop.galaxy")):
+    needs = [("gf_HeroDropGo(", "systems/intro_flow.galaxy"), ("gf_HeroDropGo(", "systems/spawns.galaxy"), ("gf_SceneEnter(", "systems/hero_drop.galaxy"), ("gf_SceneLeave(", "systems/hero_drop.galaxy")]
+    needs += [("gf_HeroDropRevive(", rel) for rel in sorted(REVIVE_CALLERS)]
+    for need, rel in needs:
         if need not in code.get(rel, ""):
             out.append(f"drop path: {rel} must call {need.rstrip('(')}")
     return out

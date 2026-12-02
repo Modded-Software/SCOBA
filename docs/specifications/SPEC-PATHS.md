@@ -86,8 +86,8 @@ The server stops at start when `TEXTURE_STORE`, `SC2_PATH` or
 
 `TEXTURE_LOGS` is no derived path: the service leaves it unset, and the
 texture launch logs go below the game's cache. A test server sets it to a
-folder beside its own log (SPEC-VIEWER 17.1). A value that is not
-absolute stops the server.
+folder beside its own log (SPEC-VIEWER 17.1). A relative value
+stops the server.
 
 ## 6. Guards
 

@@ -44,7 +44,7 @@
 <Asset path="assets\textures\btn-ability-terran-tosh-mindblast.dds" Type="Image"/>
 <Asset path="assets\textures\btn-ability-protoss-blink.dds" Type="Image"/>
 <Asset path="assets\textures\btn-ability-terran-heal-color.dds" Type="Image"/>
-<Asset path="assets\textures\btn-ability-zerg-poisonnova.dds" Type="Image"/>
+<Asset path="assets\textures\btn-ability-zerg-explode-color.dds" Type="Image"/>
 <Asset path="assets\textures\btn-command-attack.dds" Type="Image"/>
 <Asset path="assets\textures\btn-ability-protoss-phaseshift2.dds" Type="Image"/>
 <Asset path="assets\textures\talent-vorazun-level07-improvedshieldregeneration.dds" Type="Image"/>
@@ -52,7 +52,7 @@
 <Asset path="assets\textures\btn-ability-protoss-shieldbattery.dds" Type="Image"/>
 <Asset path="assets\textures\btn-upgrade-zerg-stukov-regenrate.dds" Type="Image"/>
 <Abil id="GuardianShield"/>
-<Abil id="Siphon"/>
+<Abil id="Implosion"/>
 <Abil id="BansheeCloak"/>
 <Abil id="ForceField"/>
 <Abil id="Frenzy"/>
@@ -72,7 +72,7 @@
 <Abil id="ZHybridGravitonPrison"/>
 <Abil id="ZHybridPsionicShockwave"/>
 <Abil id="StunningBlast"/>
-<Abil id="PoisonNova"/>
+<Abil id="MindBlast"/>
 <Abil id="HydraliskFrenzy"/>
 <Abil id="SummonCompanion"/>
 <Actor id="SYSTEM_ActorConfig"/>

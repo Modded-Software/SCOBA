@@ -196,10 +196,13 @@ class TargetBarTest(unittest.TestCase):
         self.assertIn("gv_targetBarShown[lp_player] = lv_target && !gf_CineOn(lp_player);", body)
         self.assertIn("libNtve_gf_ShowHideBossBar(gv_targetBarShown[lp_player], lv_bar);", body)
         # Negative: the target code shows and hides no bar of its own.
-        targeting = (APP / "systems" / "targeting.galaxy").read_text(encoding="utf-8")
-        self.assertNotIn("libNtve_gf_ShowHideBossBar(", targeting)
-        self.assertNotIn("libNtve_gf_MoveBossBar(", targeting)
-        self.assertEqual(targeting.count("gf_TargetBarApply(lp_player);"), 2)
+        target = (APP / "systems" / "targeting" / "ui_target.galaxy").read_text(encoding="utf-8")
+        clicks = (APP / "systems" / "targeting.galaxy").read_text(encoding="utf-8")
+        for text in (target, clicks):
+            self.assertNotIn("libNtve_gf_ShowHideBossBar(", text)
+            self.assertNotIn("libNtve_gf_MoveBossBar(", text)
+        self.assertEqual(target.count("gf_TargetBarApply(lp_player);"), 2)
+        self.assertNotIn("gf_TargetBarApply(", clicks)
 
     def test_the_mode_applies_the_bar_on_and_off(self) -> None:
         scene = (APP / "systems" / "scene.galaxy").read_text(encoding="utf-8")

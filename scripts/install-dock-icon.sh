@@ -69,30 +69,38 @@ mkdir -p "$ICON_DIR" "$APPS_DIR"
 cp -f "$ICON_SOURCE" "$ICON_DIR/$ICON_NAME.png"
 
 # The launch command. $1 is the playtest.sh action. $2 is extra environment
-# for this desktop entry. The textures of a build are the picks of the
-# dataset `scoba` in the texture store, not a choice of the entry.
-# The launch dialog (REQ-LAUNCH-DIALOG) runs the action with this
-# environment and shows its progress and its log.
+# for this desktop entry. $3 is the window: WIDTHxHEIGHT, then "b" for a
+# borderless window (scripts/launch-scoba.sh, SC2_BORDERLESS). The textures
+# of a build are the picks of the dataset `scoba` in the texture store, not
+# a choice of the entry. The launch dialog (REQ-LAUNCH-DIALOG) runs the
+# action with this environment and shows its progress and its log.
 launch_exec() {
     local entry="$1"
     local extra="${2:-}"
+    local window="${3:-1920x1080}"
+    local size="${window%b}"
+    local borderless=0
+    [ "$size" = "$window" ] || borderless=1
     [ -z "$extra" ] || extra="$extra "
-    printf 'env %sUV_BIN="%s" SC2_PROJECT_ROOT="%s" SC2_WINDOW_WIDTH="1920" SC2_WINDOW_HEIGHT="1080" bash "%s" %s' \
-        "$extra" "$UV_BIN" "$ROOT_DIR" "$DIALOG" "$entry"
+    printf 'env %sUV_BIN="%s" SC2_PROJECT_ROOT="%s" SC2_WINDOW_WIDTH="%s" SC2_WINDOW_HEIGHT="%s" SC2_BORDERLESS="%s" bash "%s" %s' \
+        "$extra" "$UV_BIN" "$ROOT_DIR" "${size%x*}" "${size#*x}" "$borderless" "$DIALOG" "$entry"
 }
 
-# Right-click entries of the dock icon: action id, name, playtest.sh action.
-# `built` launches the map as it was last built, with no build step
-# (operator 2026-11-20).
+# Right-click entries of the dock icon: action id, name, playtest.sh
+# action, window. `built` launches the map as it was last built, with no
+# build step (operator 2026-11-20). The two sizes are instant launches too,
+# in a borderless window (operator 2026-12-02).
 ACTIONS=(
-    "built|Instant Launch (no build)|launch-built"
+    "built|Instant Launch (no build)|launch-built|1920x1080"
+    "w1280|Instant Launch 1280x800 Borderless|launch-built|1280x800b"
+    "w1920|Instant Launch 1920x1200 Borderless|launch-built|1920x1200b"
 )
 
 action_ids=""
 action_names=""
 for action in "${ACTIONS[@]}"; do
     action_ids="$action_ids${action%%|*};"
-    IFS='|' read -r _id action_name _entry <<<"$action"
+    IFS='|' read -r _id action_name _entry _window <<<"$action"
     action_names="${action_names:+$action_names, }$action_name"
 done
 
@@ -124,11 +132,11 @@ write_desktop() {
             "$ICON_NAME" \
             "$action_ids"
         for action in "${ACTIONS[@]}"; do
-            IFS='|' read -r action_id action_name entry <<<"$action"
+            IFS='|' read -r action_id action_name entry window <<<"$action"
             printf '\n[Desktop Action %s]\nName=%s\nExec=%s\n' \
                 "$action_id" \
                 "$action_name" \
-                "$(launch_exec "$entry" "$extra_env")"
+                "$(launch_exec "$entry" "$extra_env" "$window")"
         done
     } > "$file"
 

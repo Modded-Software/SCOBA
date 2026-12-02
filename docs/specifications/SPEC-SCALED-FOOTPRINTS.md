@@ -67,7 +67,7 @@ Code: package `scripts/mapgen/footprints/` (`config`, `slices`, `raster`, `catal
 
 Fit checks (R-FP-07), against the eroded mesh: covered ≥ `MIN_MESH_COVERED`
 0.5 when the mesh is over `MIN_CHECKED_MESH` 1.0; blocked area ≤
-`MAX_BLOCKED_RATIO` 1.5 × mesh + 1 cell. Spore fit is reported, not enforced
+`MAX_BLOCKED_RATIO` 1.5 × mesh + 1 cell. Spore fit is reported and unenforced
 (noisy meshes). Report: `out/SCOBA256.SC2Map/footprint_report.txt`.
 `scripts/validate-map.py` calls `check_scaled_footprints`.
 
@@ -80,7 +80,7 @@ Fit checks (R-FP-07), against the eroded mesh: covered ≥ `MIN_MESH_COVERED`
 - `Objects`: each tree's `Type` becomes its actor. Positions are not moved
   here. Later, `flora.lift.sink_trees` lowers every absolute `ZerusTree*`
   (editor and border trees) by its final scale: scale > 4 by 1, scale > 6
-  by 2 (`TREE_SINK`, operator 2026-11-16; not cumulative). Footprints are cut
+  by 2 (`TREE_SINK`, operator 2026-11-16; the steps do not add). Footprints are cut
   before the sink, so a sunk tree's feet band is measured 1-2 higher up its
   model than where it now meets the ground. The ground calibration
   (`flora.terrain._offset`) adds the sink back. Host test:
@@ -146,7 +146,7 @@ Fit checks (R-FP-07), against the eroded mesh: covered ≥ `MIN_MESH_COVERED`
   body triangles and an even-odd fill across the four feet blocked bars
   at y ±3, x -2..2 (operator 2026-11-19: "weird flying strip patterns
   that have nothing to do with the round geometry of the 4 feet"). Feet slices as for trees, eroded by `ERODE`, on
-  the 0.5 grid; every 0.5 sub-cell kept (all four legs, not the largest
+  the 0.5 grid; every 0.5 sub-cell kept (all four legs instead of the largest
   component). The Shape is the outline of these sub-cells on the 0.5
   grid, exactly as for trees (`hall_sub_rows`, `hall_polygons`): one
   closed loop per foot, holes filled. Before, the Shape followed whole
@@ -157,7 +157,7 @@ Fit checks (R-FP-07), against the eroded mesh: covered ≥ `MIN_MESH_COVERED`
   4 sub-cells block; then every corner pinch gets one cell
   (`close_pinches`). Rows on an odd square centred on the hall origin,
   `Area` `-h,-h,h+1,h+1` (stock 3x3 style, origin on a cell centre).
-  The engine blocks unit pathing by the Shape, not by Place cells (`hall`
+  The engine blocks unit pathing by the Shape instead of Place cells (`hall`
   run `20261119-134456`: rows only, the Barracks was refused but no cell
   blocked pathing). `FootprintScobaHall<sha1[:10]>` with the same Check
   and Place rows becomes the unit `Footprint`; `PlacementFootprint` stays
@@ -174,7 +174,7 @@ Fit checks (R-FP-07), against the eroded mesh: covered ≥ `MIN_MESH_COVERED`
   turned by the unit `Facing` minus 270 (the facing at which a model is
   drawn as authored): every grounded CC reports `UnitGetFacing` -135 =
   225 (`hall` run `20261119-211246` raw; liberty UnitData says 315), a
-  turn of 45 degrees off the model axes, so the feet stand on the axes at about 6.5, not
+  turn of 45 degrees off the model axes, so the feet stand on the axes at about 6.5 instead of
   on the diagonals (operator 2026-11-19, Alt+0 paint: the unturned
   marks sat 45 degrees off the drawn feet). A structure footprint is
   not turned by the engine, so the turn is baked in
@@ -196,7 +196,7 @@ Fit checks (R-FP-07), against the eroded mesh: covered ≥ `MIN_MESH_COVERED`
 Debug paint (R-FP-11, `scripts/app/systems/debug/hall_paint.galaxy`):
 Alt+0 (player 1) toggles it. Every 1 game s, for each ground town hall
 (up to 16): every 0.5 sub-cell centre within 9 cells (36x36 sub-cells,
-the grid the Shape is traced on) that is not
+the grid the Shape is traced on) that fails
 `PointPathingPassable` gets a red "x" text tag for player 1 at that
 point; every 0.25 game s a mark shows only when at least 1.0 in front of
 player 1's eye and within 30 of the camera target (a text tag behind the
@@ -235,7 +235,7 @@ Run `out/test-runs/treepath/20261115-133439` (built-in textures),
 | R-FP-06 | [built] | host tests `test_scaled_footprints.py` |
 | R-FP-07 | [built] | host tests `test_scaled_footprints.py` |
 | R-FP-11 | [tested] | `baseai hall` run `20261119-203139`: on, all 214 engine-blocked 0.5 sub-cells around p9 marked (Miss 0), no open one marked (Extra 0), 640 marks over 3 halls plus 9 per hall (667 tags), F scale 2.88; off, no mark left. The look: operator |
-| R-FP-08 | [built] | host test `test_caged_ultralisk_gets_12x12_square`; in game: `treepath` section `cage_ultralisk`, not run yet |
+| R-FP-08 | [built] | host test `test_caged_ultralisk_gets_12x12_square`; in game: `treepath` section `cage_ultralisk`, no run yet |
 | R-FP-09 | [built] | host test checks the actor events; the flattened look is an operator check |
 | R-FP-10 | [tested] | host tests `test_hall_footprints.py`; `baseai hall` run `20261119-203139` (failures 0, `FootprintScobaHall10cda09540`): the engine pathing sampled on the 0.5 grid (36x36 sub-cells) of a built, a created and a landed CC equals the traced feet outline sub-cell for sub-cell; each starting CC covers it. Whether the feet drawn on screen sit on it: operator. Earlier, Shape on whole cells: run `20261119-180620` at 2.88, run `20261119-135358` at 3.6: the engine grid of a built, a created and a landed CC equals the measured cells, the starting CC of p9 blocks every measured cell, origin open, one SCV mines 20 in 25 s, nothing blocked while flying or after death |
 
@@ -243,14 +243,14 @@ That run predates `ERODE`. With `ERODE`, run `20261115-141959` has one
 failure: `tree_thin outerBlocked: got=6 want=0` (tree 8 blocks one 0.25
 sub-cell; 6 of 16 points 1.0 outside are blocked). The operator was running
 the game in parallel, so that run is not valid either way. Erosion is
-implemented, not verified.
+implemented and unverified.
 
 ## 7. Operator checks
 
 - Blocker edge against roots and trunks (in-game look).
 - Variation 12-14 trees: which model the engine shows.
 - Groves still leave intended paths open.
-- Sunk large trees (scale > 4) sit right on the ground, not buried.
+- Sunk large trees (scale > 4) sit right on the ground instead of buried.
 - Caged ultralisk: the terrain under its 12x12 footprint looks flat, and the
   cage model sits on it.
 - Command Center: the blocked cells sit under the visible legs and the ramp

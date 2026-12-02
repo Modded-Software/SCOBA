@@ -1,0 +1,125 @@
+// Upgrades harness, group `save`: the hero ranks in the hero save
+// (R-UPG-14, R-UPG-15) and the army ranks in none (R-UPG-76). A test map
+// has the save off. This group turns it on for its own bank, never the
+// played game's, and off again at its end.
+// What it proves: the script's write and load against the bank the engine
+// holds. That the file is there in the next game is the operator's check.
+const string c_UGS_BANK = "SCOBAUPGSAVE";
+
+void gf_UgsOn (bool lp_on) {
+    gv_heroSaveBank = c_UGS_BANK;
+    gv_heroSaveReady[1] = true;
+    gv_heroSaveOn = lp_on;
+}
+
+// What the save bank holds: the commander, the rank keys, and every key
+// name of the section.
+void gf_UgsFile (string lp_s, string lp_t) {
+    bank lv_b = BankLoad(c_UGS_BANK, 1);
+    string lv_ranks = "";
+    string lv_keys = "";
+    int lv_i;
+
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "FileThere", BankSectionExists(lv_b, c_HERO_SAVE_SECTION));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "FileCommander", BankValueGetAsString(lv_b, c_HERO_SAVE_SECTION, "commander"));
+    for (lv_i = 0; lv_i < c_UPG_HERO_ROWS; lv_i += 1) {
+        if (BankKeyExists(lv_b, c_HERO_SAVE_SECTION, gf_UpgSaveKey(lv_i))) {
+            lv_ranks = lv_ranks + IntToString(BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, gf_UpgSaveKey(lv_i)));
+        }
+        else {
+            lv_ranks = lv_ranks + "-";
+        }
+    }
+    for (lv_i = 0; lv_i < BankKeyCount(lv_b, c_HERO_SAVE_SECTION); lv_i += 1) {
+        lv_keys = lv_keys + BankKeyName(lv_b, c_HERO_SAVE_SECTION, lv_i) + " ";
+    }
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "FileRanks", lv_ranks);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "FileKeys", lv_keys);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Writes", gv_heroSaveWrites[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "SaveOther", gv_upgSaveOther[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ArmyRank", gv_upgRank[1][c_UPG_HERO_ROWS]);
+    BankSave(gv_dbgBank);
+}
+
+// As at map start: the save was not looked for. The load does that.
+void gf_UgsLoad (string lp_s, string lp_t) {
+    gv_heroSaveReady[1] = false;
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Loaded", gf_HeroSaveLoad(1));
+    gf_UgState(lp_s, lp_t, 1);
+    gf_UgsFile(lp_s, lp_t);
+}
+
+// Ranks written, the player cleared, the save loaded: the ranks and the
+// engine levels are back. Then the file as a person can edit it: a rank
+// below 0, a rank above the row's ranks, no rank keys, another commander.
+void gf_UgsRanks () {
+    string lv_s = "save_ranks";
+    bank lv_b;
+    int lv_i;
+
+    gf_UgReset(lv_s);
+    gf_UgsOn(true);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "armyRow", c_UPG_HERO_ROWS);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "armyRowTab", gv_upgRowTab[c_UPG_HERO_ROWS]);
+    gv_lEVEL[1] = 7;
+    gf_UgRank(1, c_UPG_DOUBLE_JUMP, 1);
+    gf_UgRank(1, c_UPG_DAMAGE_REDUCTION, 3);
+    gf_UgRank(1, c_UPG_AMMUNITION, 2);
+    // An army rank: it must reach no bank key.
+    gf_UgRank(1, c_UPG_HERO_ROWS, 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "wrote", gf_HeroSaveWrite(1));
+    gf_UgState(lv_s, "saved", 1);
+    gf_UgsFile(lv_s, "saved");
+    gf_UgRanksClear(1);
+    gv_lEVEL[1] = 1;
+    gf_UgState(lv_s, "cleared", 1);
+    gf_UgsLoad(lv_s, "back");
+    // A file a person edited.
+    lv_b = BankLoad(c_UGS_BANK, 1);
+    BankValueSetFromInt(lv_b, c_HERO_SAVE_SECTION, gf_UpgSaveKey(c_UPG_DAMAGE_REDUCTION), -3);
+    BankValueSetFromInt(lv_b, c_HERO_SAVE_SECTION, gf_UpgSaveKey(c_UPG_AMMUNITION), 99);
+    BankSave(lv_b);
+    gf_UgsLoad(lv_s, "edited");
+    // A save of before the upgrades: no key of them. The rest loads.
+    for (lv_i = 0; lv_i < c_UPG_HERO_ROWS; lv_i += 1) {
+        BankKeyRemove(lv_b, c_HERO_SAVE_SECTION, gf_UpgSaveKey(lv_i));
+    }
+    BankKeyRemove(lv_b, c_HERO_SAVE_SECTION, "commander");
+    BankSave(lv_b);
+    gv_lEVEL[1] = 1;
+    gf_UgsLoad(lv_s, "noKeys");
+    // A save of another commander: every rank 0.
+    BankValueSetFromInt(lv_b, c_HERO_SAVE_SECTION, gf_UpgSaveKey(c_UPG_AMMUNITION), 4);
+    BankValueSetFromString(lv_b, c_HERO_SAVE_SECTION, "commander", "KerriganSCOBA");
+    BankSave(lv_b);
+    gf_UgsLoad(lv_s, "other");
+}
+
+// A buy is written at once (R-UPG-14). Negative: an army buy writes
+// nothing (R-UPG-76).
+void gf_UgsBuy () {
+    string lv_s = "save_buy";
+    int lv_army = c_UPG_HERO_ROWS;
+
+    gf_UgReset(lv_s);
+    gf_UgsOn(true);
+    gf_HeroSaveWrite(1);
+    gv_lEVEL[1] = 5;
+    gf_UgWallet(1, c_UG_RICH, c_UG_RICH);
+    gf_UgsFile(lv_s, "t0");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "heroBought", gf_UpgBuy(1, c_UPG_AMMUNITION));
+    gf_UgsFile(lv_s, "hero");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "armyBought", gf_UpgBuy(1, lv_army));
+    gf_UgsFile(lv_s, "army");
+}
+
+void gf_UgSaveGroup () {
+    bank lv_b;
+
+    gf_UgsRanks();
+    gf_UgsBuy();
+    gf_UgsOn(false);
+    lv_b = BankLoad(c_UGS_BANK, 1);
+    BankSectionRemove(lv_b, c_HERO_SAVE_SECTION);
+    BankSave(lv_b);
+}

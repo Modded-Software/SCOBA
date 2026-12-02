@@ -24,13 +24,14 @@ No test here clicked a dock icon.
 | R-DLG-7 | [host] | `runner_test.js`: a new target is seen once; one that ran before the start is not. `tracker_test.js`: code 0 and no target fails after 60 s |
 | R-DLG-8 | [host] | Still open 4.5 s after the end: failed build, start with an error line, editor error, missing tool. `window_test.js`: still open 3 s after Cancel. `test_clean_start_closes_and_the_game_runs_on`: the dialog ends with code 0 by itself. `tracker_test.js`: warnings alone do not keep it open |
 | R-DLG-9 | [host] | `test_failed_build_stays_open_with_the_error` (headline, error line with exit code, advice), `test_editor_error_in_its_log_file_is_shown`, `test_a_tool_that_is_not_there_fails_with_the_shell_message` |
-| R-DLG-10 | [host] | `window_test.js`: `Copy Log`, `Retry` (second run, old log gone), `Launch Last Build` (runs `launch-built`; not offered after a launch failure) |
+| R-DLG-10 | [host] | `window_test.js`: `Copy Log`, `Retry` (second run, old log gone), `Launch Last Build` (runs `launch-built`; hidden after a launch failure) |
 | R-DLG-11 | [host] | `window_test.js` `Cancel stops the build and what it started`. `runner_test.js`: the child of the command is stopped too; a command that ignores TERM is killed; also after a detach |
 | R-DLG-12 | [host] | `window_test.js`: the question shows, `Keep Running` keeps the build, a later close asks again; `Stop` stops the build and the window closes |
 | R-DLG-13 | [host] | `window_test.js`: `Hide` closes and the launcher runs on; a question left open is taken away at the hand-over, its `Stop` stops nothing, the dialog still closes. `test_clean_start_closes_and_the_game_runs_on`: the target runs after the dialog ended |
 | R-DLG-14 | [host] [operator] | `test_a_long_log_is_shown_in_time_trimmed_and_saved_whole`: the end of 30 000 lines shows within 20 s. Whether the window answers a click during the flood: operator |
 | R-DLG-15 | [host] | `test_install_dock_icon`: both installers fail before writing an entry. `test_deps`: `launch-dialog` is OK, or OPTIONAL with the reason. `make deps-check` on this machine: `OK launch-dialog gjs 18002, GTK 4.14.5, libadwaita 1.5.0` |
 | R-DLG-16 | [host] | `test_launch_dialog` `test_check_loads_the_toolkit` |
+| R-DLG-17 | [host] | `test_install_dock_icon` `test_the_two_sizes_are_borderless_and_the_rest_is_not`; `test_sc2_configure` `test_launch_sets_the_frame_on_every_launch`. Entries reprovisioned 2026-12-02. That the frame goes is AC-DLG-6, an operator check. |
 | AC-DLG-1, 3, 4, 5 | [operator] | Not checked |
 
 ## 2. Facts
@@ -42,7 +43,7 @@ No test here clicked a dock icon.
 | F3 | The launchers send their output to a log file (`exec >>`), away from the command's pipe. The dialog reads both. | `scripts/launch-scoba.sh`, `scripts/launch-editor.sh`, `markers_test.js` |
 | F4 | While an `Adw.AlertDialog` is open on a window, libadwaita takes a close of that window for the dialog. The window's `close-request` handlers do not run. This holds while the dialog goes away too. | probe 2026-11-26; `window_test.js` failed on it before the fix |
 | F5 | In the agent's shell a script runs as `/proc/self/fd/N`. `$0` is not its path there. Tests name `SC2_PROJECT_ROOT`, as the entries do. | `test_launch_dialog`, `test_install_dock_icon` red runs 2026-11-26 |
-| F6 | The same shell answers a script that does not exist with `BLOCKED` and code 1, not bash's 127. The missing tool case is tested with a script that exists. | red run 2026-11-26 |
+| F6 | The same shell answers a script that does not exist with `BLOCKED` and code 1 instead of bash's 127. The missing tool case is tested with a script that exists. | red run 2026-11-26 |
 
 ## 3. Design
 
@@ -128,6 +129,24 @@ In `~/.local/state/scoba/`, or under `XDG_STATE_HOME`:
 write `Exec=env <environment> bash "<root>/scripts/launch-dialog.sh"
 <action>`. The environment is the one the entries had. Both run
 `launch-dialog.sh --check` first and fail when it fails.
+
+Right-click actions of `SCOBA` and `SCOBA FG` (operator 2026-11-20 and
+2026-12-02), each `launch-built` (no build):
+
+| Action | Name | Window |
+| --- | --- | --- |
+| `built` | Instant Launch (no build) | 1920x1080, framed |
+| `w1280` | Instant Launch 1280x800 Borderless | 1280x800, no frame |
+| `w1920` | Instant Launch 1920x1200 Borderless | 1920x1200, no frame |
+
+The click on the icon builds and launches 1920x1080, framed. The window is
+`SC2_WINDOW_WIDTH`, `SC2_WINDOW_HEIGHT` and `SC2_BORDERLESS` in the entry's
+environment. `scripts/launch-scoba.sh` writes Wine's per-program
+`Decorated` value (`HKCU\Software\Wine\AppDefaults\SC2_x64.exe\X11 Driver`)
+on every launch: `N` for borderless, `Y` otherwise, so a framed launch
+after a borderless one gets its frame back. Any other `SC2_BORDERLESS`
+stops the launch. Whether Wine drops the frame under this Wayland session
+is an operator check (AC-DLG-6).
 
 ## 4. Defects the tests found
 

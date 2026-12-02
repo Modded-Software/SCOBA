@@ -1,6 +1,8 @@
 // Module: header
 
 void gf_InitializeLevelingInterface ();
+void gf_PanelCloseButtonsCreate ();
+void gf_PanelResetButtonsCreate ();
 void gf_ShowStasLevelingInterface (int lp_iPlayer);
 bool gf_StatIsValue (int lp_stat);
 fixed gf_StatValue (int lp_player, int lp_stat);
@@ -25,7 +27,7 @@ bool gf_CanLevelAbility (int lp_numberToCheck);
 void gf_ShowAbilityLevelingInterface (int lp_iPlayer);
 void gf_SBDialogShowAbilitiesButton (int lp_iPlayer);
 void gf_SBDialogCreateAbilitiesButton ();
-void gf_SBDialogCreateInventoryButton ();
+void gf_SBDialogCreateUpgradesButton ();
 void gf_HudMapButtonsCreate ();
 void gf_HudModeIconUpdate (int lp_player);
 void gf_PlayerBarsCreate ();
@@ -35,6 +37,8 @@ void gf_AbilitiesSelectionDialogAddLinestoDialog (int lp_dialog);
 void gf_AbilitiesSelectionDialogAddButtonstoDialog (int lp_dialog);
 void gf_AbilitiesSelectionDialogAddKeyColumn ();
 void gf_AbilitiesSelectionDialogUpdateKeyColumn (int lp_localPlayer, string lp_imageToChange, text lp_toolTipToChange);
+text gf_AbilityTooltip (int lp_i);
+bool gf_PanelsSpaceTake (int lp_player);
 void gf_AbilitiesSelectionDialogHide (int lp_iPlayer);
 void gf_AbilitiesSelectionDialogRefresh (int lp_iPlayer);
 void gf_AbilitiesSelectionDialogShow (int lp_iPlayer);

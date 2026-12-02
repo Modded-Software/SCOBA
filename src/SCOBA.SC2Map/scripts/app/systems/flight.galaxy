@@ -104,6 +104,10 @@ bool gt_FlightUpPress_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
+    // Space with a panel open closes the panels only (ui/panels_close).
+    if (gf_PanelsSpaceTake(EventPlayer())) {
+        return true;
+    }
     if (gv_flightUp[EventPlayer()]) {
         return true;  // key repeat: already climbing
     }

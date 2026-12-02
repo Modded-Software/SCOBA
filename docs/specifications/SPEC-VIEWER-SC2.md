@@ -84,7 +84,7 @@ shaped like a map.
   catalog was built from (R-VIEW-34).
 - A reload rebuilds the catalog when the sources changed, then loads the
   dataset again. One reload runs at a time.
-- A folder that is not a dataset is listed as a problem, with the reason.
+- A folder other than a dataset is listed as a problem, with the reason.
 
 ## 5. Categories
 
@@ -162,7 +162,7 @@ Item options, kept in the scene document:
 
 | Option | Values | Meaning |
 | --- | --- | --- |
-| `team` | 0 to 13 | team colour; not for doodads |
+| `team` | 0 to 13 | team colour; doodads have none |
 | `skin` | core's skin choice (SPEC-VIEWER 17.4) [plan] | |
 
 SC2 has no option of its own. A stored `hd` or `textures` is dropped when
@@ -254,6 +254,6 @@ Negative cases:
 | --- | --- |
 | O-SC2-1 | The `models` category lists the files of every dataset together. As a category of one dataset it should list that dataset's only. |
 | O-SC2-2 | Whether each dataset should offer its own backdrops is not decided. |
-| O-SC2-3 | As a paged list like the others, the `models` tab would list every file. That follows from R-VIEW-40, not from a stated wish. |
+| O-SC2-3 | As a paged list like the others, the `models` tab would list every file. That follows from R-VIEW-40 instead of a stated wish. |
 | O-SC2-4 | The repeat length of a terrain texture is a guess: 8 world units. The only field found is `TilingFreq` 4.0 on the default terrain set of `core`. Its meaning is not known. |
-| O-SC2-5 | 108 terrain texture entries name a `Heightmap` file. It is not listed and not upscaled. |
+| O-SC2-5 | 108 terrain texture entries name a `Heightmap` file. It is neither listed nor upscaled. |

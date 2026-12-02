@@ -105,7 +105,7 @@ The requirements call it `WASD / TPS` ([REQ-TPS](REQ-TPS.md)).
 | O-LOAD-1 | The tip names no goal. Victory and defeat are out of scope of [REQ-ROSTER](REQ-ROSTER.md). |
 | O-LOAD-2 | The tooltip of `Controls: Actions` still says "Alt shows the cursor". R-TPS-34 took that from Alt. Not part of this change. |
 | O-LOAD-3 | The player names keep their campaign texts (the Raynor names) in every locale. |
-| O-LOAD-4 | The translations are the agent's. A native reader has not checked them. Key names stay English (`Ctrl`, not `Strg`). |
+| O-LOAD-4 | The translations are the agent's. A native reader has not checked them. Key names stay English (`Ctrl` and never `Strg`). |
 
 Implementation lives in
 [SPEC-LOADING-SCREEN](../specifications/SPEC-LOADING-SCREEN.md).

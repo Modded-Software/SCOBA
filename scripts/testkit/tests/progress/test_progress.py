@@ -77,6 +77,25 @@ class ProgressArithmeticTests(unittest.TestCase):
         self.assertIn('width="32"', zerg)
         self.assertNotIn("icon-gas-terran-nobg", zerg)
 
+    def test_bounty_text_leaves_out_no_gas(self):
+        from testkit.profiles.progress.progress_base import bounty_text, resource_text
+        no_gas = bounty_text("Terr", 5, 0)
+        self.assertIn("icon-mineral-nobg", no_gas)
+        self.assertTrue(no_gas.endswith("/> +5"))
+        # Negative: no "+0" and no gas icon.
+        self.assertNotIn("+0", no_gas)
+        self.assertNotIn("icon-gas", no_gas)
+        self.assertEqual(bounty_text("Terr", 30, 20), resource_text("Terr", "+", 30, 20, 32))
+
+    def test_map_floater_uses_the_bounty_text(self):
+        from pathlib import Path
+
+        from testkit import galaxy_source
+        wallet = galaxy_source.read(Path(__file__).resolve().parents[4] / "src" / "SCOBA.SC2Map" / "scripts" / "app"
+                                    / "systems" / "progress" / "wallet.galaxy")
+        self.assertIn("string lv_text = gf_BountyText(lp_player, lp_minerals, lp_vespene);", wallet)
+        self.assertIn("if (lp_vespene <= 0) {", wallet)
+
 
 def calls_before_definition(files: list[tuple[str, str]]) -> list[str]:
     """The harness's own gf_Pg/gt_Pg calls made above their definition (testkit.galaxy_order)."""

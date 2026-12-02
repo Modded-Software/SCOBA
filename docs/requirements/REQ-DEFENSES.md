@@ -34,7 +34,7 @@ footfall; the Infestor's death time scale.
   WeaponArray, Infestor and crawler blocks are gone.
 - `WeaponData.xml`: `SunkenColony` period 1.2. `SporeCannon`: filters
   `Air,Visible`, range 128, period 4, effect `SporeCrawler` (the stock
-  crawler shot), not hidden. Both weapons are used only by their own unit,
+  crawler shot) and stay visible. Both weapons are used only by their own unit,
   so they are tuned in place.
 - `EffectData.xml`: `SunkenColonyDamage` 50.
 - The stock cannon missile is cinematic: mover `SporeCannon` is one `Throw`
@@ -49,7 +49,7 @@ footfall; the Infestor's death time scale.
 - The shot's death (the impact model) plays 2x slower (operator
   2026-12-01): `SporeCrawlerAttack` spawns it in its own actor
   `SCOBASporeShotImpact` (a copy of `GenericAttackModel` with
-  `AnimSetTimeScaleGlobal 0.5`). Implemented, not verified: the speed is an
+  `AnimSetTimeScaleGlobal 0.5`). Implemented and unverified: the speed is an
   operator check.
 - `Objects`, `Preload.xml`: the unit types swapped, nothing else.
 - Spores no longer scale (REQ-SCALED-FOOTPRINTS section 1).
@@ -65,12 +65,12 @@ Profile `defenses` (`scripts/testkit/profiles/defenses/spec.py`,
 
 | ID | State | Evidence (run `20261201-142720`) |
 |---|---|---|
-| R-DEF-01 | verified | 12 Sunken Colonies and 14 Spore Cannons of player 8; 0 Spine and 0 Spore Crawlers. Positions are unchanged in `Objects` (diff); not read in game |
+| R-DEF-01 | verified | 12 Sunken Colonies and 14 Spore Cannons of player 8; 0 Spine and 0 Spore Crawlers. Positions are unchanged in `Objects` (diff) and never read in game |
 | R-DEF-02 | verified | life max 2000; Marine at 5: 7 hits of 50 in 9 s, median gap 1219 ms; Mutalisk at 5: 0 hits |
 | R-DEF-03 | verified | life max 2000; range 128. Crawler shot, `spore` run `20261201-150004` (failures 0, stamp `9bc0d0b8cd37-c09ddcea77d67f92`): Mutalisk at 20: 4 hits of 45 (15 + 30 Biological) in 14 s, median gap 4063 ms; at 5: 3 hits; Marine at 5: 0 hits |
 | R-DEF-04 | partly | actor scale 1, footprint `Footprint3x3Contour` verified; the 8x shot look and sound: operator |
 | R-DEF-05 | verified | every value read from the engine equals stock; periods read from the catalog |
-| R-DEF-06 | implemented, not verified | no such line in the data or in `visual_tuning.galaxy`; not read in game |
+| R-DEF-06 | implemented and unverified | no such line in the data or in `visual_tuning.galaxy` and never read in game |
 
 Engine notes from the probes:
 

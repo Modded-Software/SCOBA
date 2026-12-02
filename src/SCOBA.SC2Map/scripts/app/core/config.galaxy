@@ -56,11 +56,10 @@ void InitGlobals () {
     gv_singleButtonButtonAbilities = c_invalidDialogControlId;
     gv_singleButtonIconAbilities = c_invalidDialogControlId;
     gv_singleButtonLabelAbilities = c_invalidDialogControlId;
-    gv_singleButtonDialogInventory = c_invalidDialogId;
-    gv_singleButtonButtonInventory = c_invalidDialogControlId;
-    gv_singleButtonIconInventory = c_invalidDialogControlId;
-    gv_singleButtonLabelInventory = c_invalidDialogControlId;
-    gv_abilitiesSelectionDialogCloseButton = c_invalidDialogControlId;
+    gv_singleButtonDialogUpgrades = c_invalidDialogId;
+    gv_singleButtonButtonUpgrades = c_invalidDialogControlId;
+    gv_singleButtonIconUpgrades = c_invalidDialogControlId;
+    gv_singleButtonLabelUpgrades = c_invalidDialogControlId;
     gv_abilitiesSelectionAdditionalColumnDialog = c_invalidDialogId;
     for (init_i = 0; init_i <= 7; init_i += 1) {
         gv_abilitiesSelectionAdditionalColumnAllocatedPoints[init_i] = 1;

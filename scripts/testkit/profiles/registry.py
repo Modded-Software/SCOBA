@@ -39,6 +39,7 @@ PROFILE_MAPS = {
         "loadwait": "SCOBA256_loadwait.SC2Map",
         "cinematic": "SCOBA256_cinematic.SC2Map",
         "progress": "SCOBA256_progress.SC2Map",
+        "upgrades": "SCOBA256_upgrades.SC2Map",
 }
 
 
@@ -84,6 +85,8 @@ PROFILE_BANKS = {
     "cinematic": ("SCOBACINETEST",),
     # The second is the save and wallet groups' own hero save (galaxy/progress/progress_save.galaxy).
     "progress": ("SCOBAPROGRESS", "SCOBAPROGSAVE"),
+    # The second is the save group's own hero save (galaxy/upgrades/upgrades_save.galaxy).
+    "upgrades": ("SCOBAUPGRADES", "SCOBAUPGSAVE"),
 }
 
 
@@ -184,4 +187,7 @@ def profile_module(name):
     if name == "progress":
         from .progress import spec as progress
         return progress
+    if name == "upgrades":
+        from .upgrades import spec as upgrades
+        return upgrades
     raise SystemExit(f"unknown test profile: {name}")

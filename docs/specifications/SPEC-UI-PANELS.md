@@ -20,8 +20,8 @@ every 0.5 to 2 s, so the panels closed.
   `gf_AbilitiesSelectionDialogRefresh(p)` (buttons, icons, points label).
 - `gf_StatsPanelToggle(p)`, `gf_AbilitiesPanelToggle(p)`: the HUD buttons.
   Open or close for `p` only (R-UI-4).
-- `gf_AbilitiesSelectionDialogHide(p)`: close button. Hides the panel and
-  the key column for `p` only (R-UI-4).
+- `gf_AbilitiesSelectionDialogHide(p)`: hides the panel and the key column
+  for `p` only (R-UI-4). The X button and Space use it (section 6).
 - `gf_UnitSelectionSpend(p, button)`: one stat click on the "+" button of a
   row. Returns false and spends nothing at 0 points. Never hides the panel
   (R-UI-3). What a point buys and what the rows show: SPEC-PROGRESSION
@@ -36,12 +36,12 @@ every 0.5 to 2 s, so the panels closed.
 
 - `gf_AbilityButtonFace(ability)`: the ability's command button,
   `CmdButtonArray[Execute].DefaultButtonFace`; `[On]` for a behavior
-  ability (class `CAbilBehavior`, a cloak). "" for an ability that is not
-  in the data.
+  ability (class `CAbilBehavior`, a cloak). "" for an ability absent
+  from the data.
 - `gf_AbilityCostLine(energy, cooldown10)`: `Energy: 50   Cooldown: 10.0 s`.
   A part that is 0 is left out. Read from `Cost[0].Vital[Energy]` and
   `Cost[0].Cooldown.TimeUse`, only when `gf_AbilityHasCost` says the
-  ability has a cost entry: reading a field of an entry that is not there
+  ability has a cost entry: reading a field of a missing entry
   is a trigger error (3 of the 24 skills, ui run of 2026-11-30 20:22).
 - `gf_AbilityTooltip(i)`: the skill's name, the cost line, a blank line,
   and the stock text of the button (its `Tooltip` field, a
@@ -63,7 +63,7 @@ from the engine damage and death events).
 is a button of the engine catalog, its text key is a `Button/Tooltip/` key,
 and the cost line fits the energy and cooldown read. Raw: the ability
 class, and the skills that cost more energy than the hero's full bar.
-Negative: an ability that is not in the data has no button; a cost of 0
+Negative: an ability absent from the data has no button; a cost of 0
 gives no line.
 
 Run `ui` 20261130-202523 (failures 0): all 24 skills have a button and a
@@ -72,3 +72,140 @@ no cost entry); no skill costs more than the hero's 100 energy (the highest
 is `BlindingCloud`, 100). Known oddity: the stock button of
 `SummonCompanion` is `Salvage2`, so its description is the Salvage text.
 What the hover draws is O-UI-1.
+
+Since 2026-12-02 slot 2 is `MindBlast` (50 energy) and slot 6 is
+`Implosion` (75 energy), in place of `PoisonNova` and `Siphon`. So 22
+skills have a cost line now. The `ui` run above predates this; the next
+`ui` run checks it. Later the same day the offensive tree was reordered:
+`MindBlast` is slot 10 and `Implosion` slot 18 (SPEC-PROGRESSION 9).
+
+The stats and abilities panels have a Reset button at the bottom centre
+(R-PROG-68), the X button at the top right (`ui/panels_reset.galaxy`, R-PROG-65,
+SPEC-PROGRESSION 9). The upgrades panel has none.
+
+## 5. Layout (R-UI-7)
+
+Operator 2026-12-02: the three panels open at the same time and do not
+cover each other. Dialog units; the engine scales them to the view.
+
+| Panel | Anchor, offset | Size | Where it is set |
+| --- | --- | --- | --- |
+| Abilities | top, x `gf_AbilitiesPanelX()` +66, y `c_ABIL_PANEL_Y` 66 | 382 wide; 612 high with 24 skills in 4 columns | `ui/abilities_dialog.galaxy` `gf_AbilitiesSelectionDialogCreate` |
+| Key column | top, x `gf_AbilitiesColumnX()` -195, y 66: left of the abilities panel by `c_ABIL_COLUMN_GAP` 8 | 124 wide | `gf_AbilitiesSelectionDialogAddKeyColumn` |
+| Upgrades | top right, x `c_UPG_PANEL_X` -10, y `c_UPG_PANEL_Y` 122 | 464 wide, 498 high | `ui/upgrades_dialog.galaxy` `gf_UpgPanelCreate` |
+| Stats | bottom, x 0, y 20 (unchanged) | 592 wide, 396 high | `ui/unit_selection_dialog.galaxy` |
+
+- A skill button is 76, its icon 70, the gap 6, the border 30
+  (`core/constants.galaxy`): the size of a command card button and of an
+  upgrade cell. They were 104, 96, 24 and 45. The four category buttons
+  are one column wide (76) over the columns.
+- Centring (operator screenshot 2026-12-02: the panel alone was centred,
+  so the pair sat left of centre). Key column, gap and panel are one block,
+  508 wide, centred: the panel is moved right by half of column plus gap,
+  (124 + 8) / 2 = 66. The pair spans -257 to +257 from the centre.
+- The points line spans the inside of the panel (width less both borders);
+  it was wider than the panel.
+- Tree names and level keys: disabled buttons (`DialogControlSetEnabled`
+  false) with the font styles `SCOBAAbilTree` (15) and `SCOBAAbilKey` (13)
+  in `FontStyles.SC2Style`; `TalentTreeButtonText` is 18. Both keep white
+  text when disabled; the stock style draws disabled text black. Their
+  hover texts stay.
+- Skill buttons: every button is shown. Enabled only for a skill the
+  player can pick (`gf_AbilitiesSelectionDialogUpdateButtonsandIcons`).
+  A closed or learned skill keeps a disabled button, so it shows its hover
+  text. They were hidden.
+- Test, `ui` scenario `layout`: offsets and widths of both dialogs from
+  the engine (`DialogGetOffsetX`, `DialogGetWidth`); the pair centred
+  within 1; the gap 8; each tree name and level key shown and not enabled;
+  a closed skill's button shown and not enabled. Negative: the panel at
+  offset 0. Group `skills` of `progress` banks `Button` (enabled) and
+  `Shown` per skill. Whether the engine draws a hover text over a disabled
+  button is O-UI-2.
+- y 66 is the top of the reinforcements line (`ui/player_bars`), below the
+  bars at the top. The upgrades panel starts 4 below that line (66 + 52).
+- By the numbers, in a 1200 high view: the abilities panel ends at 678,
+  the stats panel starts at 784; on a 1920 wide view the abilities panel
+  ends at x 1151 and the upgrades panel starts at 1446. Not read from the
+  engine. That nothing is covered on screen is O-UI-2.
+- The boss bar is also at the top centre (`ui/boss_bar`, y 50). While it
+  shows, it lies over the top of the abilities panel. Not asked and
+  unchanged.
+
+## 6. Closing: Space and the X buttons (R-UI-8)
+
+Operator 2026-12-02. Module `ui/panels_close.galaxy`.
+
+- Panels: `c_PANEL_STATS` 0, `c_PANEL_ABILITIES` 1 (with its key column),
+  `c_PANEL_UPGRADES` 2. `gf_PanelDialog(panel)` gives the dialog.
+- `gf_PanelClose(p, panel)`: hides one panel for `p` only.
+- `gf_PanelsCloseAll(p)`: hides every open panel of `p`; returns how many
+  were open.
+- Space: `gt_PanelsSpace`, a key-down trigger on `c_keySpace`, calls
+  `gf_PanelsSpaceTake(EventPlayer())`. It has no input hold check: a panel
+  close is no game action.
+- `gf_PanelsSpaceTake(p)`: if the key is not marked held, it closes every
+  panel; with one closed, it marks the key held (`gv_panelSpaceHeld`).
+  While held, every press is taken (`gv_panelSpaceTaken` counts them) and
+  the function returns true. The jump (`gt_JumpKey_Func`) and the flight
+  climb (`gt_FlightUpPress_Func`) call it first and return when it is true.
+  All three triggers fire on the same press; whichever runs first closes
+  the panels, the others see the mark.
+- `gt_PanelsSpaceUp`, a key-up trigger, calls `gf_PanelsSpaceRelease(p)`:
+  the mark goes, the next press jumps again.
+- X button: `gf_PanelCloseButtonAdd(panel)`, a 32 square button with the
+  text "X" and the hover "Close", anchored top right, 10 in from the
+  corner, render priority 520, font style `SCOBAPanelClose`. Made by
+  `gf_PanelCloseButtonsCreate`, last in `gf_InitializeLevelingInterface`.
+- `gt_PanelsCloseClick` passes each dialog click to
+  `gf_PanelCloseClick(p, control)`: an X closes its own panel and returns
+  it; any other item returns -1. The old abilities close control
+  (`gv_abilitiesSelectionDialogCloseButton`, never made) is removed.
+- Test, profile `ui`:
+  - `space_real` (integration): the three panels open, the host presses
+    the real Space key once (`on_ready`). Every panel is closed after.
+    Negative: no jump start and no jump press; the key is let go (no mark
+    left). Raw: the Space presses seen, the panels closed, the presses
+    taken, the key-ups the engine reported (`upsSeen`) and the wait for it.
+  - Engine fact (ui runs 20261202-171515 and -172018): a window focus call
+    between the host's key down and key up loses the key up; the engine
+    reports none. The host sends both edges with no focus between
+    (run 20261202-172318: one key up).
+  - `space_take` (unit): `gf_PanelsSpaceTake` with panels open closes them
+    and takes the press; a second press while held is taken; after
+    `gf_PanelsSpaceRelease` with no panel open it passes. Negative:
+    player 2's press leaves player 1's panels open and is not taken.
+  - `close` (unit): `gf_PanelsCloseAll`, each X through
+    `gf_PanelCloseClick`, each X shown and enabled. Negative: player 2's
+    close leaves player 1's panels open; an X leaves the other panels
+    open; a click on an item that is no X closes nothing.
+  - How the X looks is O-UI-3.
+- Engine fact (ui run 20261202-140934): `DialogControlIsVisible` and
+  `DialogControlIsEnabled` are a trigger error ("Could not get 'property'",
+  values 12 and 13) on a control whose state was never set. So the X
+  buttons, tree names and level keys set both for all players when made.
+- State: R-UI-8 verified (closing and no jump), `ui` 20261202-172318. The
+  press as felt is O-UI-5.
+
+## 7. Tooltips (R-UI-10)
+
+Operator 2026-12-02. Module `ui/tooltips.galaxy`, included right after
+`header`. Font styles are the stock ones of `core.sc2mod`
+(`UI/FontStyles.SC2Style`).
+
+- `gf_Tip(title, body)`: title in `StandardTooltipHeader_White`, a half
+  line gap (`StandardTooltipHalfSize`), body in `StandardTooltip`.
+- `gf_TipKey`: the key in gold, `ffd200`, in brackets after the title.
+- `gf_TipLine`: a sub line in `StandardTooltipHeaderSub`; `gf_TipIcon`
+  draws `icon-energy-terran`, `icon-time-terran` or
+  `icon-mineral-terran`, 18 square. `gf_TipWarn`: red, `fb0808`.
+- Users: skill buttons and the key column (`gf_AbilityTooltip`), tree
+  names, HUD buttons (`gf_HudModeTip`), stats rows, upgrade cells and tabs,
+  hire and order buttons, the X and Reset buttons.
+- The Upgrades HUD button icon: `c_HUD_ICON_UPGRADES`,
+  `btn-ability-zerg-dehaka-levelup.dds`.
+- Test, `ui` scenario `tip_look`: 12 hovers read from the engine
+  (`c_triggerControlPropertyTooltip`); each starts with the title style;
+  the ones with a body have the body style; the skill hover has the gold
+  key from `StringExternalHotkey` and its cooldown icon; the Upgrades icon.
+  Negative: no hover is plain text; the old Predator icon is gone.
+- State: verified as text, `ui` 20261202-172318. How it looks is O-UI-4.

@@ -63,6 +63,7 @@ from .progress_floater import (
     volume_mid,
 )
 from .progress_kill_line import check_kill_line
+from .progress_reset import check_reset
 from .progress_save import check_save
 from .progress_skills import check_skills
 from .progress_stats import (
@@ -85,7 +86,9 @@ from .progress_stats import (
     check_stat_regen,
     check_stat_switch,
 )
+from .progress_tree import check_tree
 from .progress_wallet import check_wallet
+from .progress_wol import check_wol
 from .progress_xp import (
     XP_DIVISOR,
     XP_FAR_FLOOR,
@@ -110,15 +113,19 @@ __all__ = [
     "TOSH_MAX_1000", "TOSH_MIN_1000", "XP_DIVISOR", "XP_FAR_FLOOR", "XP_FAR_R", "XP_FLOOR_LIFE", "XP_FULL_R",
     "XP_LIFE", "XP_MULT", "arc_flight", "arc_height", "arc_top", "bounty_share", "check", "check_bounty",
     "check_floater", "check_floater_math", "check_floater_start", "check_hero", "check_hire", "check_kill_line",
-    "check_save", "check_skills",
+    "check_reset", "check_save", "check_skills",
     "check_stat_nocap", "check_stat_pct", "check_stat_pool", "check_stat_random", "check_stat_regen",
-    "check_stat_switch", "check_stats", "check_wallet", "check_weapon", "check_xp", "check_xp_heal", "heal_xp",
+    "check_stat_switch", "check_stats", "check_tree", "check_wallet", "check_weapon", "check_wol", "check_xp",
+    "check_xp_heal", "heal_xp",
     "kill_xp",
     "map_spec", "on_ready", "resource_text", "run_spec", "selected_group", "volume_mid", "xp_factor",
 ]
 
 ROOT = project_root()
-GROUPS = ("hero", "stats", "xp", "bounty", "hire", "weapon", "floater", "save", "wallet", "killline", "skills")
+GROUPS = (
+    "hero", "stats", "xp", "bounty", "hire", "weapon", "floater", "save", "wallet", "killline", "skills", "wol",
+    "tree", "reset",
+)
 HARNESS = ROOT / "scripts" / "testkit" / "galaxy"
 # The harness files in their include order: what the groups share, the
 # groups, then the runner that calls them.
@@ -133,6 +140,9 @@ HARNESS_FILES = (
     HARNESS / "progress" / "progress_wallet.galaxy",
     HARNESS / "progress" / "progress_kill_line.galaxy",
     HARNESS / "progress" / "progress_skills.galaxy",
+    HARNESS / "progress" / "progress_wol.galaxy",
+    HARNESS / "progress" / "progress_tree.galaxy",
+    HARNESS / "progress" / "progress_reset.galaxy",
     HARNESS / "progress" / "progress.galaxy",
 )
 
@@ -181,6 +191,9 @@ CHECKS = {
     "wallet": check_wallet,
     "killline": check_kill_line,
     "skills": check_skills,
+    "wol": check_wol,
+    "tree": check_tree,
+    "reset": check_reset,
 }
 
 

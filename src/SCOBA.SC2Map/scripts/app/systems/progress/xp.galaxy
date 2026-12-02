@@ -97,7 +97,7 @@ void gf_XpBarRefresh (int lp_player) {
     if (lv_xpBar == 0) {
         return;
     }
-    lv_threshold = ((gv_lEVEL[lp_player] * 298) + PowI(2.0, gv_lEVEL[lp_player]));
+    lv_threshold = gf_XpLevelCost(gv_lEVEL[lp_player]);
     libNtve_gf_DisplayBossBar(lv_xpBar, "Assets\\Textures\\btn-ability-kerrigan_revive.dds", (StringExternal("Param/Value/5E8CE3E3") + IntToText(gv_lEVEL[lp_player])), lv_threshold, PlayerGroupSingle(lp_player));
     libNtve_gf_SetBossBarCurrentValue(lv_xpBar, gv_xP[lp_player], true);
     libNtve_gf_SetBossBarMaximumValue(lv_xpBar, lv_threshold, true);
@@ -124,7 +124,7 @@ void gf_AwardExperience (int lp_player, int lp_amount) {
     lv_xpBar = gf_BossBarId(lp_player, 3);
     libNtve_gf_SetBossBarCurrentValue(lv_xpBar, gv_xP[lp_player], true);
 
-    lv_threshold = ((gv_lEVEL[lp_player] * 298) + PowI(2.0, gv_lEVEL[lp_player]));
+    lv_threshold = gf_XpLevelCost(gv_lEVEL[lp_player]);
     while (gv_xP[lp_player] >= lv_threshold) {
         gv_xP[lp_player] -= lv_threshold;
         gv_lEVEL[lp_player] += 1;
@@ -151,7 +151,7 @@ void gf_AwardExperience (int lp_player, int lp_amount) {
                 }
             }
         }
-        lv_threshold = ((gv_lEVEL[lp_player] * 298) + PowI(2.0, gv_lEVEL[lp_player]));
+        lv_threshold = gf_XpLevelCost(gv_lEVEL[lp_player]);
     }
 
     // The save (R-PROG-51): a new level and its points at once, XP alone
@@ -163,6 +163,11 @@ void gf_AwardExperience (int lp_player, int lp_amount) {
         gf_HeroSaveMark(lp_player);
     }
     gf_XpBarRefresh(lp_player);
+    // A new level can open a row of the Upgrades panel (R-UPG-11). Its
+    // texts only: XP never shows or hides the panel (R-UPG-3).
+    if (gv_lEVEL[lp_player] != lv_levelBefore && gf_UpgPanelOpen(lp_player)) {
+        gf_UpgPanelRefresh(lp_player);
+    }
     // The scene hides the map dialogs; they come back at touchdown (R-INTRO-2).
     if (gf_SceneActive(lp_player)) {
         return;

@@ -87,7 +87,7 @@ replaces a row (16 rows).
 
 - `crushtest` profile: Marine walks 3 plants (none removed), Goliath and Queen
   3 each (all removed).
-- `fxgallery`: operator gallery of candidate clips, not pass/fail.
+- `fxgallery`: operator gallery of candidate clips without pass/fail.
 - `baseai flight` (stomp, `scripts/testkit/galaxy/baseai/baseai_land.galaxy`): the
   hero Viking walks through a plant. Flying: no slot, no fx send, no shake,
   plant stays. Landed, defaults: slot, fx sends, shake, plant removed.

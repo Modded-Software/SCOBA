@@ -115,6 +115,17 @@ export PROTON_USE_NTSYNC=1
 export XMODIFIERS=@im=none
 export SC2_WINDOW_WIDTH="${SC2_WINDOW_WIDTH:-1920}"
 export SC2_WINDOW_HEIGHT="${SC2_WINDOW_HEIGHT:-1080}"
+# Borderless window (operator 2026-12-02): Wine draws no frame or title bar
+# on the game's window. Wine's per-program X11 setting "Decorated", set on
+# every launch, so a launch without it gets the frame back.
+SC2_BORDERLESS="${SC2_BORDERLESS:-0}"
+case "$SC2_BORDERLESS" in
+    1) SC2_DECORATED="N" ;;
+    0) SC2_DECORATED="Y" ;;
+    *) fail "SC2_BORDERLESS must be 0 or 1, not $SC2_BORDERLESS" ;;
+esac
+SC2_DECORATED_KEY='HKCU\Software\Wine\AppDefaults\SC2_x64.exe\X11 Driver'
+log "window: ${SC2_WINDOW_WIDTH}x${SC2_WINDOW_HEIGHT}, borderless $SC2_BORDERLESS (Decorated=$SC2_DECORATED)"
 
 if [ "${DRY_RUN:-0}" = "1" ]; then
     log "map: $MAP_TARGET"
@@ -133,6 +144,9 @@ cd "$SC2_DIR"
 # Window size, shadowmapsize=8192 and TerrainTextureSize=2048 (operator 2026-11-16), written to Variables.txt on every launch.
 if ! "$UV_BIN" run python "$ROOT_DIR/scripts/sc2-configure-window.py"; then
     fail "could not configure Variables.txt (window size, shadowmapsize, TerrainTextureSize)"
+fi
+if ! "$GE_PROTON_DIR/proton" run reg add "$SC2_DECORATED_KEY" /v Decorated /t REG_SZ /d "$SC2_DECORATED" /f; then
+    fail "could not set Decorated=$SC2_DECORATED in $SC2_DECORATED_KEY"
 fi
 
 if [ -f "$SC2_SWITCHER" ]; then

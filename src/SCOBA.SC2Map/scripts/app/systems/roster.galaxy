@@ -13,6 +13,7 @@ void gf_RosterLeave (int lp_player) {
         UnitRemove(gv_dropPod[lp_player]);
     }
     gv_dropPod[lp_player] = null;
+    gf_AngelEnd(lp_player);
     gf_HeroDropPhase(lp_player, c_DROP_PHASE_IDLE);
     gv_dropRestoreLoops[lp_player] = 0;
     gf_IntroEnd(lp_player);

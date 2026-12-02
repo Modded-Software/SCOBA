@@ -37,7 +37,7 @@ Implementation: [SPEC-SCALED-FOOTPRINTS](../specifications/SPEC-SCALED-FOOTPRINT
 | R-FP-03 | A blocker MUST follow the outline, including off-centre (leaning) trunks. |
 | R-FP-04 | A blocker MUST NOT block ground pathing about one unit past its outline, where nothing else blocks it. |
 | R-FP-05 | A hero walking across a blocked prop MUST NOT enter the outline (beyond its own radius) and MUST still reach the far side. |
-| R-FP-06 | Blocker shapes MUST come from the measured model, placed scale, and rotation, not from a hand table. |
+| R-FP-06 | Blocker shapes MUST come from the measured model, placed scale, and rotation instead of a hand table. |
 | R-FP-08 | The caged ultralisk MUST block a 12x12 cell square centred on it (operator 2026-11-20; 8x8 before). |
 | R-FP-09 | The caged ultralisk MUST flatten the terrain under its footprint, like a building. So MUST every vespene geyser, under its 6x6 footprint (operator 2026-11-20). |
 | R-FP-10 | The Command Center, the Orbital Command and the Planetary Fortress MUST be drawn at the same scale and MUST each block ground pathing (operator 2026-11-20: "all should be drawn at te same scale and all should have proper path blocking calculations", after two Orbital Commands blocked nothing) where their model, at the actor scale of the map, meets the ground at feet height (the legs), as the outline of that slice on the 0.5 grid, like trees (R-FP-01), centred on the hall; nothing else under them (operator 2026-11-19: "large areas that are empty but blocked and feet still don't match quite") (operator 2026-11-19: "slice the scaled model low to the ground to get the actual footprint, then color that blocked"). |

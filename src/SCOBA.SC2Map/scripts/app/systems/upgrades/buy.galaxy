@@ -1,0 +1,86 @@
+// Module: systems/upgrades/buy
+// The cost, the check and the buy of a rank (REQ-UPGRADES R-UPG-5, 6, 11,
+// 12; SPEC-UPGRADES 5). One code path for both tabs. gf_UpgBuy is what a
+// click on an upgrade's icon button runs (ui/upgrades_dialog).
+
+// The cost of buying lp_rank of a row, in one resource. 0: no such rank.
+int gf_UpgCost (int lp_row, int lp_rank, int lp_resource) {
+    int lv_cost;
+    int lv_r;
+
+    if (!gf_UpgRowIs(lp_row) || lp_rank < 1 || lp_rank > gv_upgRowRanks[lp_row]) {
+        return 0;
+    }
+    if (gv_upgRowCostKind[lp_row] == c_UPG_COST_DATA) {
+        if (lp_resource == c_UPG_RES_VESPENE) {
+            return gv_upgRowVespene[lp_row][lp_rank];
+        }
+        return gv_upgRowMinerals[lp_row][lp_rank];
+    }
+    if (lp_row == c_UPG_AMMUNITION && lp_rank == 1) {
+        return c_UPG_AMMO_FIRST_COST;
+    }
+    // Open level x step, doubled per rank; minerals and gas the same.
+    lv_cost = gv_upgRowLevel[lp_row] * c_UPG_COST_STEP;
+    for (lv_r = 1; lv_r < lp_rank; lv_r += 1) {
+        lv_cost *= 2;
+    }
+    return lv_cost;
+}
+
+int gf_UpgCheck (int lp_player, int lp_row) {
+    int lv_next;
+
+    gf_UpgTableInit();
+    if (!gf_UpgRowIs(lp_row)) {
+        return c_UPG_NO_ROW;
+    }
+    if (!gf_UpgSeat(lp_player) || !gf_WalletPlayer(lp_player)) {
+        return c_UPG_NO_PLAYER;
+    }
+    lv_next = gv_upgRank[lp_player][lp_row] + 1;
+    if (lv_next > gv_upgRowRanks[lp_row]) {
+        return c_UPG_MAX;
+    }
+    // Only rank 1 needs the open level (R-UPG-11).
+    if (lv_next == 1 && gv_lEVEL[lp_player] < gv_upgRowLevel[lp_row]) {
+        return c_UPG_LEVEL;
+    }
+    if (PlayerGetPropertyInt(lp_player, c_playerPropMinerals) < gf_UpgCost(lp_row, lv_next, c_UPG_RES_MINERALS)) {
+        return c_UPG_POOR;
+    }
+    if (PlayerGetPropertyInt(lp_player, c_playerPropVespene) < gf_UpgCost(lp_row, lv_next, c_UPG_RES_VESPENE)) {
+        return c_UPG_POOR;
+    }
+    return c_UPG_OK;
+}
+
+// Buys the next rank of a row for lp_player. False, and nothing changed:
+// any result of gf_UpgCheck but c_UPG_OK.
+bool gf_UpgBuy (int lp_player, int lp_row) {
+    int lv_check = gf_UpgCheck(lp_player, lp_row);
+    int lv_rank;
+
+    if (gf_UpgSeat(lp_player)) {
+        gv_upgLast[lp_player] = lv_check;
+    }
+    if (lv_check != c_UPG_OK) {
+        if (lv_check == c_UPG_POOR) {
+            UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText(c_UPG_WHY_POOR));
+        }
+        return false;
+    }
+    lv_rank = gv_upgRank[lp_player][lp_row] + 1;
+    PlayerModifyPropertyInt(lp_player, c_playerPropMinerals, c_playerPropOperSubtract, gf_UpgCost(lp_row, lv_rank, c_UPG_RES_MINERALS));
+    PlayerModifyPropertyInt(lp_player, c_playerPropVespene, c_playerPropOperSubtract, gf_UpgCost(lp_row, lv_rank, c_UPG_RES_VESPENE));
+    gv_upgRank[lp_player][lp_row] = lv_rank;
+    gv_upgBuys[lp_player] += 1;
+    gf_UpgTechSync(lp_player, lp_row);
+    // A hero rank is progress: written at once (R-UPG-14). An army rank is
+    // in no bank (R-UPG-76).
+    if (gv_upgRowTab[lp_row] == c_UPG_TAB_HERO) {
+        gf_HeroSaveWrite(lp_player);
+    }
+    gf_UpgPanelRefresh(lp_player);
+    return true;
+}

@@ -119,9 +119,15 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("gv_jumpGaitCycle[c_ANIM_HERO_KERRIGAN] = c_JUMP_GAIT_CYCLE_KERRIGAN;", text)
         core = (APP / "core" / "jump.galaxy").read_text(encoding="utf-8")
         self.assertIn("const fixed c_JUMP_GAIT_CYCLE_KERRIGAN = 1.0;", core)
-        # Negative: the gait no longer reads Tosh's cycle for every hero.
-        self.assertNotIn("/ c_JUMP_GAIT_CYCLE;", text)
-        self.assertNotIn("* c_JUMP_GAIT_CYCLE;", text)
+        # The gait reads the cycle of the hero's own profile.
+        gait = (APP / "systems" / "jump" / "gait.galaxy").read_text(encoding="utf-8")
+        self.assertIn("/ gv_jumpGaitCycle[gf_AnimHeroProfile(lv_hero)];", gait)
+        self.assertIn("* gv_jumpGaitCycle[gf_AnimHeroProfile(lp_hero)];", gait)
+        # Negative: no jump file reads Tosh's cycle for every hero.
+        for path in [APP / "systems" / "jump.galaxy", *sorted((APP / "systems" / "jump").glob("*.galaxy"))]:
+            part = path.read_text(encoding="utf-8")
+            self.assertNotIn("/ c_JUMP_GAIT_CYCLE;", part, path.name)
+            self.assertNotIn("* c_JUMP_GAIT_CYCLE;", part, path.name)
 
 
 if __name__ == "__main__":

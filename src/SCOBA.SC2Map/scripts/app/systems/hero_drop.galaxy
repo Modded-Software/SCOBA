@@ -28,13 +28,6 @@ void gf_HeroDropTrack (int lp_player) {
     gf_HeroStatsKeep(lp_player, lv_hero);
 }
 
-// The phase of the one drop sequence (SPEC-HERO-DROP 3a).
-void gf_HeroDropPhase (int lp_player, int lp_phase) {
-    gv_dropPhase[lp_player] = lp_phase;
-    gv_dropPending[lp_player] = lp_phase != c_DROP_PHASE_IDLE;
-    gv_dropPhaseTrace[lp_player] = gv_dropPhaseTrace[lp_player] + IntToString(lp_phase);
-}
-
 // A hero waits for its pod: the dead hero, or the hidden intro hero. The
 // one drop sequence for both (R-DROP-10).
 void gf_HeroDropBegin (int lp_player, unit lp_hero) {
@@ -308,12 +301,11 @@ void gf_HeroDropFall (int lp_player) {
     gf_HeroDropCamera(lp_player, 0.0, 0.0);
 }
 
-// Touchdown (R-DROP-5, R-DROP-6): the hero alive at the pod. A dead hero
-// comes back as a fresh unit (systems/hero_return); the intro hero never
-// died and is shown.
+// Touchdown (R-DROP-5, R-DROP-6): the hero alive at the pod. The hero's
+// own part is gf_HeroDropRevive (systems/hero_return), as for the Guardian
+// Angel drop.
 void gf_HeroDropLand (int lp_player) {
     unit lv_pod = gv_dropPod[lp_player];
-    unit lv_hero = gv_dropHero[lp_player];
     point lv_at = gv_dropAt[lp_player];
 
     gv_dropRootZ[lp_player] = 0.0;
@@ -325,41 +317,12 @@ void gf_HeroDropLand (int lp_player) {
     gv_dropLandSoundValid = CatalogEntryIsValid(c_gameCatalogSound, c_DROP_LAND_SOUND);
     SoundPlay(SoundLink(c_DROP_LAND_SOUND, c_soundIndexAny), PlayerGroupSingle(lp_player), 100.0, 0.0);
     gv_dropLandSounds[lp_player] += 1;
-    // Facing: the drop yaw (the camera yaw of every drop); no camera read.
-    if (!UnitIsAlive(lv_hero)) {
-        lv_hero = gf_HeroReturn(lp_player, lv_hero, lv_at, c_DROP_YAW);
-        gv_dropHero[lp_player] = lv_hero;
-    }
-    gf_HeroReveal(lv_hero);
-    UnitSetPropertyFixed(lv_hero, c_unitPropLifePercent, 100.0);
-    UnitSetPosition(lv_hero, lv_at, false);
-    UnitSetFacing(lv_hero, c_DROP_YAW, 0.0);
-    CameraPan(lp_player, lv_at, 0.0, -1, 10.0, false);
-    gf_HeroDropPhase(lp_player, c_DROP_PHASE_IDLE);
     gv_dropPod[lp_player] = null;
     gv_dropLandings[lp_player] += 1;
-    // The intro's own parts end (it checks), then the scene: at an intro
-    // touchdown both owners leave here, so the restore runs once.
-    gf_IntroEnd(lp_player);
-    // Input back before the bind: the bind sends the control mode.
-    gf_SceneLeave(lp_player, c_SCENE_DROP);
-    // The bind follows the hero; nothing else may stay in the follow.
-    gf_CameraFollowStop(lp_player);
-    gf_HeroBindPlayer(lp_player, lv_hero);
-    // The bind starts in Point & Click (gf_PncEnsure) with the arm by unit
-    // height. Every touchdown then starts in TPS at the minimum arm
-    // (operator 2026-11-20). TPS goes on through its toggle command, as
-    // the HUD button does (gf_HeroDropTpsOn). Adding the behavior directly
-    // left the toggle off: its off command was hidden and a TPS-off order
-    // did nothing (herodrop/20261120-210634; operator 2026-11-20: buggy).
-    gv_dropTpsArm[lp_player] = true;
-    gf_HeroDropTpsOn(lp_player, lv_hero);
+    // Facing: the drop yaw (the camera yaw of every drop); no camera read.
+    gf_HeroDropRevive(lp_player, lv_at, c_DROP_YAW);
     // The pod opens: its death clip opens the doors.
     UnitKill(lv_pod);
-    // A toggle order in the loop of the revive did not take
-    // (herodrop/20261116-225854): the toggles are set again over the next
-    // loops (gf_HeroDropRestore), through their commands.
-    gv_dropRestoreLoops[lp_player] = c_DROP_RESTORE_LOOPS;
 }
 
 // The zoom, one camera write per tick over one tick; the fall in the
@@ -372,38 +335,6 @@ void gf_HeroDropZoomStep (int lp_player) {
         return;
     }
     gf_HeroDropZoomApply(lp_player, lv_t + c_DROP_TICK, MinF(c_DROP_TICK, c_DROP_ZOOM_LENGTH - lv_t));
-}
-
-// TPS on through the toggle command; once it is on, the touchdown arm
-// (the collision tick moves the camera to it), one time.
-void gf_HeroDropTpsOn (int lp_player, unit lp_hero) {
-    if (!gf_TpsActive(lp_player)) {
-        UnitIssueOrder(lp_hero, Order(AbilityCommand("SCOBATPSToggle", 0)), c_orderQueueReplace);
-        gv_dropTpsOrders[lp_player] += 1;
-        return;
-    }
-    if (gv_dropTpsArm[lp_player]) {
-        gv_dropTpsArm[lp_player] = false;
-        gf_ControlModeApply(lp_player);
-        gv_cameraDistanceDesired[lp_player] = c_DROP_LAND_ARM;
-    }
-}
-
-// The toggles the hero had (R-DROP-6), after the revive. gf_ToggleSet
-// does nothing once a toggle matches.
-void gf_HeroDropRestore (int lp_player) {
-    unit lv_hero = gv_tPSUNIT[lp_player];
-
-    if (gv_dropRestoreLoops[lp_player] <= 0) {
-        return;
-    }
-    gv_dropRestoreLoops[lp_player] -= 1;
-    if (!UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero)) {
-        return;
-    }
-    gf_HeroDropTpsOn(lp_player, lv_hero);
-    gf_AttackSingleSet(lv_hero, gv_dropSingle[lp_player]);
-    gf_ChaseStandSet(lv_hero, gv_dropStand[lp_player]);
 }
 
 void gf_HeroDropStep (int lp_player) {

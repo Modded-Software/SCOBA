@@ -83,5 +83,59 @@ class TipCheckTests(unittest.TestCase):
         self.assertGreater(failures(data), 0)
 
 
+def look(**changes) -> dict:
+    """The tip_look section: every hover in the ui/tooltips form."""
+    section = {key: ui.TIP_TITLE + key.title() + "</s>" for key in ui.TIP_KEYS}
+    for key in ui.TIP_WITH_BODY:
+        section[key] += "<n/>" + ui.TIP_BODY + "text</s>"
+    section["skill"] += '<img path="Assets\\Textures\\icon-time-terran.dds"/> 30.0 (' + ui.TIP_KEY + "Q</c>)"
+    section["reset"] += '<img path="Assets\\Textures\\icon-mineral-terran.dds"/> 300'
+    section.update(skillKey="Q", upgIcon=ui.UPGRADES_ICON)
+    section.update(changes)
+    return {"tip_look": section}
+
+
+def look_failures(data: dict) -> int:
+    checks = Checks(data)
+    ui.check_tip_look(checks)
+    return checks.failures
+
+
+class TipLookTests(unittest.TestCase):
+    def test_good_run_passes(self):
+        self.assertEqual(look_failures(look()), 0)
+
+    def test_plain_text_fails(self):
+        # The first hovers: plain text, no title style, no body style.
+        self.assertEqual(look_failures(look(stats="Stats", close="Close")), 4)
+
+    def test_key_not_gold_fails(self):
+        # The key, the gold key in the title, the cost icon.
+        self.assertEqual(look_failures(look(skillKey="", skill=ui.TIP_TITLE + "Frenzy</s>" + ui.TIP_BODY)), 3)
+
+    def test_old_upgrades_icon_fails(self):
+        self.assertEqual(look_failures(look(upgIcon="Assets\\Textures\\btn-unit-terran-predator.dds")), 1)
+
+    def test_missing_section_fails(self):
+        self.assertGreater(look_failures({}), 0)
+
+
+class TooltipModuleTests(unittest.TestCase):
+    def test_constants_match_the_profile(self):
+        from project_root import project_root
+
+        app = project_root() / "src" / "SCOBA.SC2Map" / "scripts" / "app"
+        code = (app / "ui" / "tooltips.galaxy").read_text(encoding="utf-8")
+        self.assertIn('c_TIP_STYLE_TITLE = "StandardTooltipHeader_White";', code)
+        self.assertIn('c_TIP_STYLE_BODY = "StandardTooltip";', code)
+        self.assertIn('c_TIP_KEY_COLOR = "ffd200";', code)
+        hud = (app / "ui" / "hud_buttons.galaxy").read_text(encoding="utf-8")
+        self.assertIn(f'c_HUD_ICON_UPGRADES = "{ui.UPGRADES_ICON.replace(chr(92), chr(92) * 2)}";', hud)
+        self.assertNotIn("btn-unit-terran-predator", hud)
+        main = (app / "main.galaxy").read_text(encoding="utf-8")
+        self.assertLess(main.index('include "scripts/app/header"'), main.index('include "scripts/app/ui/tooltips"'))
+        self.assertLess(main.index('include "scripts/app/ui/tooltips"'), main.index('include "scripts/app/systems/orders"'))
+
+
 if __name__ == "__main__":
     unittest.main()

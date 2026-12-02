@@ -48,10 +48,10 @@ passed in that run unless another run is named.
 | F10 | Unit cooldowns and ability cooldowns are separate stores, even under one link name. | [probe] `pncprobe/20261114-145027` |
 | F11 | A weapon `Cost` cooldown with `TimeUse` starts a unit cooldown on each shot. Without `TimeUse` it reads 0. | [probe] `pncprobe/20261114-140102` |
 | F12 | A unit cooldown shared by weapon and button does not draw the cooldown clock. The button's own ability cooldown is the store the clock was last seen on. | [operator] 2026-11-14 |
-| F13 | `UnitCheckAbilCmdState` never reports a cooldown for the button. It is not a usable check. | [probe] `pncprobe/20261114-145027` |
+| F13 | `UnitCheckAbilCmdState` never reports a cooldown for the button. So it is useless as a check. | [probe] `pncprobe/20261114-145027` |
 | F14 | `CEffectModifyUnit` with `<Cost Abil="…" CooldownOperation="Set" CooldownTimeUse="…"/>` sets an ability's cooldown. | [stock] `mod_void_effectdata.xml:748`; [probe] `pncprobe/20261114-140102` |
 | F15 | The command shown by a `CAbilBehavior` toggle button follows toggle commands only. Adding or removing the behavior directly leaves the button unchanged. `c_cmdStateHidden` on command 0 reads which face shows. | [probe] `pncprobe/20261114-151352` |
-| F16 | A unit holds at most 32 abilities. Both heroes hold 32. | [stock] |
+| F16 | A unit holds at most 32 abilities. Tosh and Kerrigan hold 32 each (Kerrigan: `MindBlast`, no `PoisonNova`). | [stock] |
 | F17 | `move` targeting a unit follows it. | [stock], used in `medic.galaxy` |
 | F18 | In the unit-attacked event, `EventUnit` is the victim and `EventUnitTarget` is the attacker. | [tested] `single_attacked` |
 
@@ -76,7 +76,7 @@ passed in that run unless another run is named.
 | R-PNC-42, 45 | [tested] | `single_shot`, `weapon_button`. |
 | R-PNC-43 | [tested] | `auto_to_single`. |
 | R-PNC-44 | [tested] | `switch_single_stand`, `switch_auto_move`, hero state and button state. |
-| R-PNC-46 | [tested] | Read one game loop after the shot effect (`gf_DbgClockRead`; the 0.25 s Tosh period is over by the old 0.5 s read): `EarlyCdMs`, `EarlyBtnMs` above 0, at most the weapon cooldown for Tosh; Kerrigan above 0 only (her button clock is not her first weapon's). Every shot path: `single_shot`, `weapon_button`, `auto_click`, `auto_stand_in`, `talons_single`, `psiblast_single`, `talons_auto`. Since 2026-11-22 the Kerrigan sections are `psi_close_single`, `psiblast_single`, `psi_close_auto` (SPEC-TPS 5.5a); not run. The clock overlay is [operator]. |
+| R-PNC-46 | [tested] | Read one game loop after the shot effect (`gf_DbgClockRead`; the 0.25 s Tosh period is over by the old 0.5 s read): `EarlyCdMs`, `EarlyBtnMs` above 0, at most the weapon cooldown for Tosh; Kerrigan above 0 only (her button clock is not her first weapon's). Every shot path: `single_shot`, `weapon_button`, `auto_click`, `auto_stand_in`, `talons_single`, `psiblast_single`, `talons_auto`. Since 2026-11-22 the Kerrigan sections are `psi_close_single`, `psiblast_single`, `psi_close_auto` (SPEC-TPS 5.5a); never run. The clock overlay is [operator]. |
 | R-PNC-47 | [tested] | `startup`, hero state and button state. |
 | R-PNC-48 | [tested] | `toggle buttons match hero state` over every snapshot; `auto_to_single`; both switch scenarios. |
 | R-PNC-50, 53 | [tested] | `wasd_stand`, `auto_stand_out`. |
@@ -200,7 +200,7 @@ shots for 3 commands). [plan]
   2, with the order and `SCOBAAttackEnd` both on; the order is gone in loop
   3. Both second shots came between loop 2 and loop 3. The order outlives
   the first shot by one game loop.
-- Cause, not confirmed until the test passes: `Tosh` inherits the stock
+- Cause, unconfirmed until the test passes: `Tosh` inherits the stock
   random delay, -0.063 to +0.125 s, made for the stock 1 s period. At 0.1 s
   the weapon is ready again after 0.037 to 0.225 s. Under one game loop
   (0.0625 s) it fires again before the order ends.
@@ -373,7 +373,7 @@ anchor. The ground 0.5 ahead of it and 45 degrees to each side is not
 passable (`key_spot` `anchorRow` `1 1 18 13 18 18 18 1`). W walked 0.4 and
 stood for 2 s with the key down, a move order and no root: the 0.5 step
 ends in the obstacle. Open: what the free walk does at an obstacle that
-has a way around (operator decision; not part of this fix).
+has a way around (operator decision; outside this fix).
 
 After the fix, run `combat/20261127-142805` (1 failure, `RealClicks` 0),
 same spot. Every check of `key_hold`, `key_retap`, `key_ws`, `key_ad`,
@@ -383,7 +383,7 @@ right in the same 1.5 s. The check allows 1.0 across. This is the open
 point above: at an obstacle the short step moves the hero along it. Not
 green; the items stay `[planned]`.
 
-Real input, run `combat/20261127-152340` (5 failures; not green). The
+Real input, run `combat/20261127-152340` (5 failures; red). The
 operator still saw the defect in play after the fix: TPS, A and W held,
 the hero walked straight ahead. `key_combo` did not show it:
 
@@ -407,7 +407,7 @@ hits, a real keyboard and mouse, holds longer than 2 s, the jump key.
 
 - Operator 2026-11-27: a direction key is held and the hero stands. A
   camera turn does not free it. Another key does not free it. Both force a
-  new move order in 5.8a, so a move order that is not reissued is not the
+  new move order in 5.8a, so a move order without a reissue is not the
   cause. Cause not found. [plan]
 - Every launch of the shipped map records, player 1, as the crosshair
   recorder does (SPEC-TPS 5.8a). Bank `SCOBAMOVELOG`, section `movelog`,
@@ -449,7 +449,7 @@ hits, a real keyboard and mouse, holds longer than 2 s, the jump key.
   `stuck` entry; a stand with no key writes none; a turn-around (W, then
   also S) writes none. A key through the script entry alone, with no key
   event: one `keys` entry. [plan]
-- Run `combat/20261127-162040` (10 failures; not green). The recorder
+- Run `combat/20261127-162040` (10 failures; red). The recorder
   loaded and wrote. Every `key_stuck` check passed. Its bank showed two
   things:
   - An entry for each turn-around of `key_ws` and `key_ad` (`stuck` 2 to
@@ -465,7 +465,7 @@ hits, a real keyboard and mouse, holds longer than 2 s, the jump key.
   focus window before each key and button and stops with an error when it
   changed (`input_driver.focus_id`).
 - Run `combat/20261127-162819` (1 failure: `key_strafe` at the block, the
-  open point of 5.8a; not green, so the items stay `[plan]`). Every
+  open point of 5.8a; red, so the items stay `[plan]`). Every
   `key_stuck` check passed, the turn-around case too. `key_real` and every
   `key_combo` check passed: keys and the 7 button downs as sent (left 3,
   middle 2, right 2), W+A heading 46, S+D heading -138, no stall. The
@@ -523,7 +523,7 @@ hits, a real keyboard and mouse, holds longer than 2 s, the jump key.
   passed. The edge log held 580 edges for 80 sent and its 240 places had
   lost the sequence: the game got a NumLock tap (`k81`) with every key
   event. Taps are one entry since then.
-- Run `combat/20261127-170350` (2 failures; not green, the items stay
+- Run `combat/20261127-170350` (2 failures; red, the items stay
   `[plan]`).
   - Passed: the host log (keys and buttons as sent, focus in the game
     throughout); the edge log for the four keys, their `k` edges, M and
@@ -555,7 +555,7 @@ hits, a real keyboard and mouse, holds longer than 2 s, the jump key.
     clicked every 130 ms or so.
   - At each of the three the game got a NumLock tap (`k81`) and no key
     edge after it. In the test runs a tap comes with each X key event. So
-    the key press likely reached Wine. Inferred, not proven.
+    the key press likely reached Wine. Inferred and unproven.
   - Other downs with the left button clicking arrived: one 13 ms before a
     button down with no button up before it; ones 13, 44, 67 and 71 ms
     after a button down.
@@ -582,7 +582,7 @@ hits, a real keyboard and mouse, holds longer than 2 s, the jump key.
   was free. It was in use (operator 2026-11-27): real keys, pointer moves
   and focus changes from the desktop can be in each of them. None of them
   proves or disproves anything about the lost keys.
-- Run `combat/20261127-193353` (6 failures; not confirmed), `key_race`
+- Run `combat/20261127-193353` (6 failures; unconfirmed), `key_race`
   without mouse motion. All 60 key downs and ups arrived, the 30 gap downs
   8 to 13 ms after the button up and 12 to 17 ms before the next down by
   the host log. A NumLock tap came with each key event here too (240
@@ -606,7 +606,7 @@ hits, a real keyboard and mouse, holds longer than 2 s, the jump key.
   gone. No crash folder, no `ScriptError.txt`.
 - Open: `key_race`, with or without mouse motion, has no valid run. A run
   needs the operator's word that the desktop is free.
-- Read in the code, not tested as a cause: on every left-button up in TPS
+- Read in the code and untested as a cause: on every left-button up in TPS
   the script clears the selection and selects the hero again
   (`gf_SelectHeroForce`, `targeting.galaxy`). The three lost downs of the
   operator's play fell 12 to 39 ms after such an up. `key_race` ran that
@@ -671,7 +671,7 @@ attack window, 0.5 s / (1 / weapon period). For Tosh (period 0.25 s) that is
 
 - A shot plays the attack clip on `SCOBAAimAtk` and the pitch pose
   `Ready,Alternate,NN` on `SCOBAUp` (unchanged).
-- `gf_AnimReadyHold(player)` is true for Tosh, not aiming, while he has an
+- `gf_AnimReadyHold(player)` is true for Tosh out of aim while he has an
   `attack` order or `gv_animReadyUntil` has not passed. In TPS it also needs
   Attack `auto` (R-TPS-17, SPEC-TPS 5.9).
 - `gf_AnimAttackStart` sets `gv_animReadyUntil` to now +
@@ -690,7 +690,7 @@ Not confirmed: what the engine's own attack animation shows under the
 bracket between shots. [open] If idle still shows through, actor data needs
 a change. That is the operator check in section 9.
 
-Tosh attack clip rate (operator 2026-11-17: 2x). [built], not verified.
+Tosh attack clip rate (operator 2026-11-17: 2x). [built], unverified.
 `gf_AnimAttackSpeed` multiplies the weapon-period factor by
 `c_ANIM_ATTACK_RATE_TOSH` (2.0) for Tosh only. Both shot paths (not aiming
 and aiming) read it. Tosh at the 0.15 s period: factor 13.3, time scale
@@ -703,7 +703,7 @@ ready linger (2 s) does not depend on it. Kerrigan is unchanged. Test:
 
 | Layer | Module | Owns |
 | --- | --- | --- |
-| Shared | `systems/ui_target.galaxy` | UI target, boss bar. From `targeting.galaxy`. |
+| Shared | `systems/targeting/ui_target.galaxy` | UI target, boss bar, target ring. `systems/targeting.galaxy` keeps the clicks. |
 | Shared | `systems/toggles.galaxy` | Attack and Chase toggle state, root sync. |
 | Shared | `systems/movement.galaxy` | WASD key state and move orders. |
 | Shared | `systems/strafe.galaxy` | Strafe hold state, strafe move step, loop step. |
@@ -723,7 +723,7 @@ sync) and the handlers in `systems/targeting.galaxy`, `camera.galaxy`,
 
 ## 7. Aim-Shot Work (TPS)
 
-Decision: parked, not reverted. The TPS phase replaces it; see
+Decision: parked instead of reverted. The TPS phase replaces it; see
 [SPEC-TPS](SPEC-TPS.md) section 5.5.
 
 - Its script (`aim_shooting.galaxy`, the trace) stays untouched. PNC code does

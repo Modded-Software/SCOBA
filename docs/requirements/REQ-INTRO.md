@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-17
 **Status:** Revised 2026-11-19 (operator): the deploy is the hero drop
-sequence of REQ-HERO-DROP, not intro code (R-INTRO-10, R-INTRO-12).
+sequence of REQ-HERO-DROP instead of intro code (R-INTRO-10, R-INTRO-12).
 Stated by the operator on 2026-11-17. The game opens on a loop
 of in-map camera shots of the map's best views, with no UI and one line
 low on screen: "Press SPACE to deploy". SPACE starts the hero drop-pod
@@ -39,7 +39,7 @@ In scope:
 - the deploy: SPACE and the countdown; then the intro starts the hero
   drop sequence of [REQ-HERO-DROP](REQ-HERO-DROP.md) (R-DROP-10). The
   crash zoom, the pod fall, touchdown and the return to play (UI, input,
-  camera, hero) belong to that sequence, not to the intro (R-DROP-11,
+  camera, hero) belong to that sequence rather than to the intro (R-DROP-11,
   operator 2026-11-19).
 
 Out of scope:
@@ -76,7 +76,7 @@ Out of scope:
 | R-INTRO-6 | The far depth of field MUST be on in shot S2 only, and off in every other shot and after the intro (revised 2026-11-29 to match the operator's 2026-11-17 choice: every intro shot carries the scene's near DOF, per-shot strength; SPEC-INTRO DOF). |
 | R-INTRO-7 | The dolly-zoom shot S8 MUST keep distance × tan(FOV / 2) constant, so its subject keeps its size on screen. |
 | R-INTRO-8 | The line "Press SPACE to deploy" MUST show low on screen during the whole loop, and MUST NOT show outside it. |
-| R-INTRO-9 | During the intro the hero MUST NOT be in the world: hidden, paused, not selectable. Player input MUST NOT move, jump, aim, shoot, order, switch the hero or move the camera. |
+| R-INTRO-9 | During the intro the hero MUST NOT be in the world: hidden, paused, unselectable. Player input MUST NOT move, jump, aim, shoot, order, switch the hero or move the camera. |
 | R-INTRO-10 | SPACE during the loop MUST start a 3 s countdown on the prompt line, one line: "Deploying in 3...", "Deploying in 2...", "Deploying in 1..." (operator 2026-11-17). Each number MUST play one beep for the seat (added 2026-11-20 by the operator). The loop keeps playing; further SPACE presses are ignored. Then the deploy MUST hide the prompt and start the hero drop sequence (REQ-HERO-DROP R-DROP-10): the pod births while the intro shot keeps moving, then the crash zoom (0.35 s), pod fall, touchdown. The pod MUST be birthing before the intro camera is replaced (changed 2026-11-20 by the operator; was: the zoom within 0.4 s of the deploy). The intro MUST NOT contain drop code (R-DROP-11, operator 2026-11-19). |
 | R-INTRO-11 | The SPACE press that deploys MUST NOT make the hero jump. A second SPACE during the deploy MUST NOT drop a second pod. A reinforcement during the loop MUST NOT drop the hero pod. |
 | R-INTRO-12 | At touchdown the hero MUST stand alive at the pod, bound as R-DROP-6: in TPS, camera arm 1.0, pitch 0 (changed 2026-11-20 by the operator), with the toggles a game without intro starts with. Letterbox MUST go, the game UI MUST come back as before the intro, input and camera control MUST return to the player. The drop sequence's scene restore does this, the same as after a revive (R-DROP-10); the intro only ends its own parts (prompt, sounds, state). |
@@ -91,7 +91,7 @@ Out of scope:
 | R-INTRO-21 | Every shot MUST be cut before its camera reaches the row's final state: the clip shows only part of the camera move and the cut lands mid-motion (added 2026-11-28 by the operator). |
 | R-INTRO-22 | Shot S8 MUST roam the Terran Jungle Right (region 13), past its Predator pair on the east, with the start 2 cells north of the first one: (120.0, 152.0) → (120.0, 169.5) (operator 2026-11-29: back to the Right jungle, start adjusted; was Left on 2026-11-28, (120.0, 150.0) before). |
 | R-INTRO-23 | The 16:8 letterbox bars of REQ-CINEMATIC (R-CINE-5) MUST show for the entire intro, loop to touchdown, and for every drop scene, intro deploy and revive alike. F9 and Shift+F9 MUST NOT toggle inside a scene (added 2026-11-28 by the operator; 16:8 since 2026-11-29). |
-| R-INTRO-24 | The "Press SPACE to deploy" and "Deploying in n..." texts MUST draw on top of the letterbox bars, not below them (added 2026-11-29 by the operator). |
+| R-INTRO-24 | The "Press SPACE to deploy" and "Deploying in n..." texts MUST draw on top of the letterbox bars and never below them (added 2026-11-29 by the operator). |
 | R-INTRO-25 | The bare expansion areas of both Terran jungles MUST carry a sparse scatter of ZerusTallGrassCluster doodads, off the lanes, off the S8 camera path and off the resource piles. No expansion area MUST hold more than 20 tall grass clusters, whoever placed them (operator 2026-11-30: severely reduce the tall grass there; a large number, 215, on 2026-11-29). |
 | R-INTRO-26 | The cinematic map expansion steps (the intro tree clearing and the jungle grass) MUST form one optional set, on by default, runnable on its own against a built map (added 2026-11-29 by the operator). |
 

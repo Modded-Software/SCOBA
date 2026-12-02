@@ -32,7 +32,7 @@ operator; LOW hygiene.
   place; named or baked variants keep the beside-revision rule.
 
 ### A2. R-HD-97 vs SPEC-HD-TEXTURES 4.3 (HIGH)
-- R-HD-97 (`REQ-HD-TEXTURES.md`): nothing is upscaled that was not asked for.
+- R-HD-97 (`REQ-HD-TEXTURES.md`): nothing is upscaled unless asked for.
 - SPEC 4.3 (`SPEC-HD-TEXTURES.md:148`): "A variant whose input is not made yet makes the input
   first." One ask produces extra variants the operator did not select.
 - The chain input also gets a revision id different from the asked id, compounding A1.
@@ -117,7 +117,7 @@ operator; LOW hygiene.
 - Fix: remove the self-decision path; an unknown asset is an error state.
 
 ### B17. R-VIEW-64: no message dropped (MED)
-- The window's reread failure goes to `console.error` only, not the page message log
+- The window's reread failure goes to `console.error` only and never to the page message log
   (`texturewindow.ts:234`).
 - Fix: route it through the message log like every other failure.
 
@@ -228,7 +228,7 @@ operator; LOW hygiene.
 - Owner boolean vs texture object `{variant,held}` (`shared/textures.ts:150,236`).
 - Fix: one shape, or two names.
 
-### D39. "In game" means after-build, not what shows (HIGH)
+### D39. "In game" means after-build instead of what shows (HIGH)
 - `tiles.ts:121-135`, `REQ-VIEWER.md:301`. Today's amber warning patches the lie instead of
   fixing the meaning. Fix: show the current package state; label the build state separately.
 
@@ -245,7 +245,7 @@ operator; LOW hygiene.
 - Every change spawns the CLI; requests outlive the server; state read by polling
   `request.json` + pid + start time; WAL busy waits; a schema mismatch empties the whole
   index (`SPEC-HD-TEXTURES.md:363-405,599-607`).
-- Fix: acceptable for a single-operator tool, but document it as the design, not as accidents.
+- Fix: acceptable for a single-operator tool, but document it as the design instead of as accidents.
 
 ### D43. Skin-name rule implemented twice (MED)
 - Python `check_name` and TS `skinNameRefusal`, kept in sync by a shared json and tests
@@ -258,7 +258,7 @@ operator; LOW hygiene.
 
 ## E. Poor practices
 
-### E45. Dataset fingerprint uses mtime, not content (HIGH)
+### E45. Dataset fingerprint uses mtime instead of content (HIGH)
 - `datasets.ts:171` (`signature()` hashes map file mtimes). Any rebuild or touch marks every
   dataset changed; on 2026-11-29 two unit specs failed until `make viewer-catalog` ran.
 - Fix: content hash, or an explicit rebuild step with a clear error.
@@ -300,8 +300,8 @@ operator; LOW hygiene.
 
 ### F53. Size hooks shape the design (MED)
 - The 512-line / 56-file limits drove the 2026-11-29 split into `combat/`, `combat_parts/`,
-  `tests/keys/`, `recorders/`. The split satisfies counters, not cohesion.
-- Fix: accept the constraint, but split by responsibility, not by line count alone.
+  `tests/keys/`, `recorders/`. The split satisfies counters and misses cohesion.
+- Fix: accept the constraint, but split by responsibility rather than by line count alone.
 
 ### F54. God objects and functions (MED)
 - `TileState` about 20 fields (`tiles.ts:25-47`); `saveTo` about 100 lines of dialog closures
@@ -381,7 +381,7 @@ lint + type-check clean):
   `test_requests_kept` (`OneSizeTest`, `ChainTest`), `test_index`, `test_removal`,
   `test_sc2_owners`. The viewer reads the index's variant ids, so it follows unchanged.
 - Save-to-Skin re-bake reverted (picks-only); `texture-save-apply` rewritten.
-- B15 show path reads index only (judge is a change); B16 viewer reports unknown, not
+- B15 show path reads index only (judge is a change); B16 viewer reports unknown instead of
   guesses (404); B17 reread failure to the message log; B19 held compares the file hash.
 - O-VSPEC-7 held follows the bake below; `baker` names the baker; `test_view_owner` 10 tests.
 - D40 baked is per asset; E45 dataset fingerprint is a content hash (catalog rebuilt).
@@ -393,7 +393,7 @@ lint + type-check clean):
   re-derive the serve rule. No code change needed.
 - F54: `saveTo` split into `prepareDraft` (dialog setup and controls) and the save action
   (`skins/actions.ts`); type-check and `texture-save-apply`/`texture-skins` e2e pass.
-  `TileState` is left flat: it is the deliberate test-read snapshot (R-VIEW-14), not a
+  `TileState` is left flat: it is the deliberate test-read snapshot (R-VIEW-14) and no
   god object; nesting it would break the test contract. `texview/main.ts` is under the limit.
 - F55: run logs extracted to dated files `RUNS-HD-TEXTURES.md` and `RUNS-VIEWER.md`; the
   specs keep a pointer and cite runs by name. New A3/A8/F54 rows added there.
@@ -416,7 +416,7 @@ D-items done and verified (2026-11-29):
 - D42: process-per-click documented as the chosen design of a single-operator tool (SPEC 4.7).
 - D44: the bake chain has one resolver, `view.shown_now`, written as `owner.shows` and read by
   the viewer everywhere (In game, `applyBase`, tile actions). The skin chain and preview
-  availability rules are presentation, not a second resolution. Documented at the resolver.
+  availability rules are presentation and add no second resolution. Documented at the resolver.
 - D39: the In game tile labels two axes apart: the variant the bake chain resolves now, and the
   build state of the package (`gameNote`: none yet, or modified externally). Documented.
 - D37: the pick model is one selection (`picks`) with derived views (`compared`, `pickedOf`,

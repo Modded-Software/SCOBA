@@ -121,7 +121,7 @@ void gf_PlayerBarsUpdate () {
         DialogControlSetSize(gv_pbNrgFill[lv_player], PlayerGroupSingle(lv_player), lv_width, 20);
         libNtve_gf_SetDialogItemText(gv_pbNrgText[lv_player], StringToText(IntToString(lv_cur) + "/" + IntToString(lv_max)), PlayerGroupSingle(lv_player));
 
-        lv_xpMax = ((gv_lEVEL[lv_player] * 298) + PowI(2.0, gv_lEVEL[lv_player]));
+        lv_xpMax = gf_XpLevelCost(gv_lEVEL[lv_player]);
         if (lv_xpMax < 1) {
             lv_xpMax = 1;
         }

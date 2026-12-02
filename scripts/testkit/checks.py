@@ -33,6 +33,14 @@ class Checks:
         if not ok:
             self.failures += 1
 
+    def report(self, section: str, name: str, ok: bool, detail: str) -> None:
+        """One named result that is not a single banked value: a profile works it out."""
+        status = "PASS" if ok else "FAIL"
+        print(f"{section} {name}: {detail} {status}")
+        self.results.append({"section": section, "tag": "", "key": name, "got": detail, "want": "", "status": status})
+        if not ok:
+            self.failures += 1
+
     def eq(self, section: str, tag: str, key: str, want) -> None:
         self._record(section, tag, key, self.value(section, tag, key), want)
 

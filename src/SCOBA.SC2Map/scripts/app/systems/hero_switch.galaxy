@@ -109,6 +109,9 @@ void gf_HeroBindPlayer (int lp_player, unit lp_hero) {
     // The skills go with the player too: the body has the ones its player
     // learned, and no other (R-PROG-63).
     gf_SkillsApply(lp_player, lp_hero);
+    // The hero upgrades are the commander's: their engine levels are the
+    // ranks on Tosh and 0 on any other body (REQ-UPGRADES R-UPG-13, 14).
+    gf_UpgHeroSync(lp_player);
     UnitSetState(lp_hero, c_unitStateStatusBar, false);
     UnitXPGainEnable(lp_hero, null, true);
     gf_ControlApply(lp_player);

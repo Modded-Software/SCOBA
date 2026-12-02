@@ -2,6 +2,8 @@
 // Module: data/camera_heights_5
 
 void gf_CamHeightLoad5 () {
+    gf_CamHeightType("SiegeBreakerSieged", 1.6214);
+    gf_CamHeightType("SiegeTank", 2.5367);
     gf_CamHeightType("SiegeTankSieged", 1.4412);
     gf_CamHeightType("SiegeTankSkinPreview", 1.2312);
     gf_CamHeightType("SlaynElemental", 1.9637);

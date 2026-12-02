@@ -1,0 +1,63 @@
+// Module: systems/jump/arc
+// Hero jump (REQ-JUMP R-JUMP-3): the flight curve. A launch at v0 under
+// g_up to the peak, then a fall under g_down. A ground jump launches from
+// height 0 after its takeoff crouch. An air jump (REQ-UPGRADES R-UPG-45)
+// launches from the height at the press, with no crouch, and falls to 0.
+// The derived values (v0, g_up, g_down) are set in gf_JumpConfigInit.
+
+// Height lp_s seconds after a launch from height lp_base. Never below 0.
+fixed gf_JumpArcFrom (fixed lp_base, fixed lp_s) {
+    fixed lv_d;
+
+    if (lp_s <= 0.0) {
+        return lp_base;
+    }
+    if (lp_s < c_JUMP_TIME_UP) {
+        return lp_base + gv_jumpV0 * lp_s - 0.5 * gv_jumpGravUp * lp_s * lp_s;
+    }
+    lv_d = lp_s - c_JUMP_TIME_UP;
+    return MaxF(0.0, lp_base + c_JUMP_PEAK - 0.5 * gv_jumpGravDown * lv_d * lv_d);
+}
+// The fall of a launch from height lp_base: peak to touchdown, seconds.
+fixed gf_JumpFallFrom (fixed lp_base) {
+    return SquareRoot(2.0 * (lp_base + c_JUMP_PEAK) / gv_jumpGravDown);
+}
+// Launch to touchdown of a launch from height lp_base.
+fixed gf_JumpFlightFrom (fixed lp_base) {
+    return c_JUMP_TIME_UP + gf_JumpFallFrom(lp_base);
+}
+// Height above ground at lp_t seconds after the press (R-JUMP-3), with a
+// takeoff crouch of lp_crouch seconds on the ground.
+fixed gf_JumpArcAt (fixed lp_t, fixed lp_crouch) {
+    fixed lv_s = lp_t - lp_crouch;
+
+    if (lv_s <= 0.0 || lv_s >= c_JUMP_TIME_UP + gv_jumpTimeDown) {
+        return 0.0;
+    }
+    return gf_JumpArcFrom(0.0, lv_s);
+}
+// The stand jump curve: the full takeoff crouch.
+fixed gf_JumpArc (fixed lp_t) {
+    return gf_JumpArcAt(lp_t, c_JUMP_CROUCH);
+}
+// Takeoff crouch of this jump. A walk jump plays the Start clip at the walk
+// clip rate, so the crouch is that much shorter (R-JUMP-22).
+fixed gf_JumpCrouchOf (int lp_player) {
+    return c_JUMP_CROUCH / gv_jumpStartScale[lp_player];
+}
+// Press to touchdown of this jump, with no air jump.
+fixed gf_JumpAirtimeOf (int lp_player) {
+    return gf_JumpCrouchOf(lp_player) + c_JUMP_TIME_UP + gv_jumpTimeDown;
+}
+// The clock at the launch of the arc the hero is on: the end of the
+// takeoff crouch, or the last air jump's press.
+fixed gf_JumpLaunchAt (int lp_player) {
+    if (gv_jumpAirAt[lp_player] >= 0.0) {
+        return gv_jumpAirAt[lp_player];
+    }
+    return gv_jumpStartAt[lp_player] + gf_JumpCrouchOf(lp_player);
+}
+// The height the curve gives at clock lp_now, on the arc the hero is on.
+fixed gf_JumpHeightAt (int lp_player, fixed lp_now) {
+    return gf_JumpArcFrom(gv_jumpBaseH[lp_player], lp_now - gf_JumpLaunchAt(lp_player));
+}

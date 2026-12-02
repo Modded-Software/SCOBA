@@ -1,0 +1,196 @@
+// Module: systems/upgrades/angel
+// Guardian Angel (REQ-UPGRADES R-UPG-60 to 67, SPEC-UPGRADES 8.7). The
+// commander is dead and the reinforcement comes: no pod. The player flies
+// a Medivac (systems/flight, as any flying body). Its "drop hero" ability
+// brings the hero back under it (gf_HeroDropRevive, the pod's own way
+// back) with one Medic. The Medivac then flies home and waits there for
+// the next death. The ability is the Medivac's: the hero's list gets
+// nothing (R-UPG-17). Per seat (R-UPG-67).
+
+const string c_ANGEL_UNIT = "SCOBAAngelMedivac";
+const string c_ANGEL_ABIL = "SCOBAAngelDrop";
+const fixed c_ANGEL_MEDIC_OFF = 2.0;        // the Medic, behind the hero
+const fixed c_ANGEL_SETTLE = 1.0;           // back to the data height (s)
+const string c_ANGEL_NO_GROUND = "The hero cannot land here";
+
+trigger gt_AngelDrop;
+trigger gt_AngelDeath;
+
+unit[c_UPG_PLAYERS] gv_angelUnit;           // the seat's Medivac; null: none
+point[c_UPG_PLAYERS] gv_angelHome;          // where it was made and waits
+bool[c_UPG_PLAYERS] gv_angelPod;            // shot down in flight: this death ends with the pod
+// For tests.
+int[c_UPG_PLAYERS] gv_angelMade;            // Medivacs created
+int[c_UPG_PLAYERS] gv_angelStarts;          // flights started
+int[c_UPG_PLAYERS] gv_angelDrops;           // heroes dropped
+int[c_UPG_PLAYERS] gv_angelRefused;         // drops refused: no ground for the hero
+int[c_UPG_PLAYERS] gv_angelLost;            // Medivacs shot down in flight
+int[c_UPG_PLAYERS] gv_angelFailed;          // Medivacs the engine did not create
+
+// The seat flies its Medivac now.
+bool gf_AngelFlown (int lp_player) {
+    unit lv_m;
+
+    if (!gf_UpgSeat(lp_player) || gv_dropPhase[lp_player] != c_DROP_PHASE_ANGEL) {
+        return false;
+    }
+    lv_m = gv_angelUnit[lp_player];
+    return UnitIsAlive(lv_m) && gv_tPSUNIT[lp_player] == lv_m;
+}
+
+// The reinforcement gives this seat the Medivac and not the pod: the rank
+// is bought, the hero that waits is the dead commander. The intro hero
+// waits alive and hidden: it takes the pod. The rank is the one bought
+// (gf_UpgRankOf): the bound body is the dead hero here, and the commander
+// rule is tested on it.
+bool gf_AngelFor (int lp_player) {
+    unit lv_hero;
+
+    if (!gf_UpgSeat(lp_player) || gv_dropPhase[lp_player] != c_DROP_PHASE_WAIT) {
+        return false;
+    }
+    lv_hero = gv_dropHero[lp_player];
+    if (UnitIsAlive(lv_hero) || UnitGetType(lv_hero) != c_UPG_COMMANDER) {
+        return false;
+    }
+    return gf_UpgRankOf(lp_player, c_UPG_GUARDIAN_ANGEL) > 0;
+}
+
+// The seat's Medivac: the one that waits at the base, or a new one at a
+// free point of the lane's spawn region. null: the engine made none.
+unit gf_AngelUnit (int lp_player) {
+    unit lv_m = gv_angelUnit[lp_player];
+
+    if (UnitIsValid(lv_m) && UnitIsAlive(lv_m)) {
+        return lv_m;
+    }
+    gv_angelHome[lp_player] = gf_DropPodPoint(gv_sPAWNLOCATIONS[gf_RosterLaneOf(lp_player)], null, null);
+    UnitCreate(1, c_ANGEL_UNIT, c_unitCreateIgnorePlacement, lp_player, gv_angelHome[lp_player], c_DROP_YAW);
+    lv_m = UnitLastCreated();
+    if (!UnitIsValid(lv_m)) {
+        gv_angelFailed[lp_player] += 1;
+        gv_angelUnit[lp_player] = null;
+        return null;
+    }
+    gv_angelMade[lp_player] += 1;
+    gv_angelUnit[lp_player] = lv_m;
+    if (gf_BaseAiIsAiPlayer(lp_player)) {
+        gf_BaseAiExclude(lv_m);
+    }
+    return lv_m;
+}
+
+// At the reinforcement (systems/spawns). True: the seat flies the Medivac
+// and gets no pod. False: the pod drop goes on as it is (R-UPG-66).
+bool gf_AngelStart (int lp_player) {
+    unit lv_m;
+
+    if (!gf_AngelFor(lp_player)) {
+        return false;
+    }
+    if (gv_angelPod[lp_player]) {
+        // The Medivac of this death was shot down: the pod (O-UPG-31).
+        gv_angelPod[lp_player] = false;
+        return false;
+    }
+    lv_m = gf_AngelUnit(lp_player);
+    if (lv_m == null) {
+        return false;
+    }
+    UnitIssueOrder(lv_m, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    gf_HeroDropPhase(lp_player, c_DROP_PHASE_ANGEL);
+    gv_angelStarts[lp_player] += 1;
+    gf_HeroBindPlayer(lp_player, lv_m);
+    return true;
+}
+
+// The Medivac is no one's body again: back to its data height, home.
+void gf_AngelRelease (int lp_player, unit lp_medivac) {
+    fixed lv_rest = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, c_ANGEL_UNIT, "Height", lp_player));
+
+    UnitBehaviorRemove(lp_medivac, "UnitDirectControl", 1);
+    UnitSetHeight(lp_medivac, lv_rest, c_ANGEL_SETTLE);
+    UnitIssueOrder(lp_medivac, OrderTargetingPoint(AbilityCommand("move", 0), gv_angelHome[lp_player]), c_orderQueueReplace);
+}
+
+// The "drop hero" ability was used (R-UPG-63, 64). The point is the
+// ground under the Medivac. No ground the hero can stand on: nothing but a
+// message and a count (R-UPG-65).
+bool gf_AngelDrop (int lp_player) {
+    unit lv_m;
+    point lv_at;
+    fixed lv_facing;
+
+    if (!gf_AngelFlown(lp_player)) {
+        return false;
+    }
+    lv_m = gv_angelUnit[lp_player];
+    lv_at = UnitGetPosition(lv_m);
+    if (!PointPathingPassable(lv_at)) {
+        gv_angelRefused[lp_player] += 1;
+        UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText(c_ANGEL_NO_GROUND));
+        return false;
+    }
+    lv_facing = UnitGetFacing(lv_m);
+    gf_AngelRelease(lp_player, lv_m);
+    gf_HeroDropRevive(lp_player, lv_at, lv_facing);
+    gf_MedicSpawnAt(lp_player, PointWithOffsetPolar(lv_at, c_ANGEL_MEDIC_OFF, lv_facing + 180.0));
+    gv_angelDrops[lp_player] += 1;
+    return true;
+}
+
+// The seat is given up (systems/roster): its Medivac goes.
+void gf_AngelEnd (int lp_player) {
+    if (!gf_UpgSeat(lp_player)) {
+        return;
+    }
+    if (UnitIsValid(gv_angelUnit[lp_player])) {
+        UnitRemove(gv_angelUnit[lp_player]);
+    }
+    gv_angelUnit[lp_player] = null;
+    gv_angelPod[lp_player] = false;
+}
+
+bool gt_AngelDrop_Func (bool testConds, bool runActions) {
+    unit lv_u = EventUnit();
+    int lv_p = UnitGetOwner(lv_u);
+
+    if (!runActions) {
+        return true;
+    }
+    if (gf_UpgSeat(lv_p) && lv_u == gv_angelUnit[lv_p]) {
+        gf_AngelDrop(lv_p);
+    }
+    return true;
+}
+
+// The Medivac died. In flight: the hero still waits, and the next
+// reinforcement brings the pod. The camera stays where it fell.
+bool gt_AngelDeath_Func (bool testConds, bool runActions) {
+    unit lv_u = EventUnit();
+    int lv_p = UnitGetOwner(lv_u);
+
+    if (!runActions) {
+        return true;
+    }
+    if (!gf_UpgSeat(lv_p) || lv_u != gv_angelUnit[lv_p]) {
+        return true;
+    }
+    gv_angelUnit[lv_p] = null;
+    if (gv_dropPhase[lv_p] != c_DROP_PHASE_ANGEL) {
+        return true;
+    }
+    gv_angelLost[lv_p] += 1;
+    gv_angelPod[lv_p] = true;
+    gf_HeroDropPhase(lv_p, c_DROP_PHASE_WAIT);
+    gf_CameraFollowStop(lv_p);
+    CameraPan(lv_p, UnitGetPosition(lv_u), 0.0, -1, 10.0, false);
+    return true;
+}
+
+void gt_Angel_Init () {
+    gt_AngelDrop = TriggerCreate("gt_AngelDrop_Func");
+    TriggerAddEventUnitAbility(gt_AngelDrop, null, AbilityCommand(c_ANGEL_ABIL, 0), c_unitAbilStageExecute, false);
+    gt_AngelDeath = TriggerCreate("gt_AngelDeath_Func");
+    TriggerAddEventUnitDied(gt_AngelDeath, null);
+}

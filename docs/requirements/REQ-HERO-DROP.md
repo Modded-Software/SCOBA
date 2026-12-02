@@ -12,7 +12,7 @@ play: the camera arm was too close to the pod (R-DROP-4). Revised
 its stats carried; a hero that died naturally after a return did not come
 back (R-DROP-8). Revised 2026-11-19 (operator): the revive drop looked
 different from the intro deploy drop (no Birth fall to follow); one drop
-sequence, one code path, no redundancy, not part of the intro (R-DROP-10,
+sequence, one code path, no redundancy, outside the intro (R-DROP-10,
 R-DROP-11). The specification lists the state of each requirement and
 the run that backs it.
 
@@ -90,3 +90,4 @@ Implementation lives in
 | --- | --- |
 | O-DROP-1 | Closed 2026-11-20: R-DROP-12. |
 | O-DROP-2 | A respawn countdown on screen: the reinforcement countdown already shows in the player bars. |
+| O-DROP-3 | Operator 2026-12-02: with the Guardian Angel upgrade a dead Tosh gets no pod at the reinforcement. His player flies a Medivac and drops him from it (REQ-UPGRADES R-UPG-60 to 67). It changes R-DROP-3 and R-DROP-10 for that player. Without the upgrade, for any other body, and after a Medivac shot down in flight, the drop is the pod drop. |

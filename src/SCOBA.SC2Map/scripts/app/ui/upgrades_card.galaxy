@@ -1,0 +1,261 @@
+// Module: ui/upgrades_card
+// The card of the Upgrades panel (REQ-UPGRADES R-UPG-4, 5; SPEC-UPGRADES
+// 6): a grid of icon buttons, as a command card. An upgrade is one cell:
+// its icon in a button, its rank number in the icon's corner. The hover
+// says the rest: name, ranks, cost, why it cannot be bought, what the next
+// rank does. No text rows (operator 2026-12-02). The cells are made once
+// (ui/upgrades_dialog). Which upgrade a cell shows, and how, is per
+// player. The texts sent are kept for the tests: the engine gives no
+// dialog text back.
+
+const int c_UPG_PERCENT_STEP = 5;   // Damage Reduction and energy cost, per rank (the data: UpgradeData.xml)
+// The image of a cell whose upgrade has no icon in the data.
+const string c_UPG_ICON_NONE = "Assets\\Textures\\btn-border-queue-trainingslot01-disabled.dds";
+
+// What rank lp_rank of a hero row does, as the hover says it.
+string gf_UpgHeroTipOf (int lp_row, int lp_rank) {
+    if (lp_row == c_UPG_DOUBLE_JUMP) {
+        return "Jumps in the air per flight: " + IntToString(lp_rank);
+    }
+    if (lp_row == c_UPG_DASH) {
+        return "Press W, A, S or D twice to dash. Distance: " + FixedToString(gf_DashDist(lp_rank), 1);
+    }
+    if (lp_row == c_UPG_DAMAGE_REDUCTION) {
+        return "Damage taken: -" + IntToString(c_UPG_PERCENT_STEP * lp_rank) + " %";
+    }
+    if (lp_row == c_UPG_ENERGY) {
+        return "Energy cost of abilities: -" + IntToString(c_UPG_PERCENT_STEP * lp_rank) + " %";
+    }
+    if (lp_row == c_UPG_AMMUNITION) {
+        return "Weapon damage: " + IntToString(1 + lp_rank) + " to " + IntToString(4 + lp_rank);
+    }
+    if (lp_row == c_UPG_GRENADE_STUN) {
+        return "Hold G to aim, left click to throw. Stun: " + FixedToString(gf_GrenadeStunTime(lp_rank), 1) + " s. Radius: " + FixedToString(gf_GrenadeRadius(lp_rank), 2);
+    }
+    if (lp_row == c_UPG_GRENADE_EXPLOSIVE) {
+        return "Hold G to aim, left click to throw. Damage: " + IntToString(gf_GrenadeBlast(lp_rank)) + ". Radius: " + FixedToString(gf_GrenadeRadius(lp_rank), 2);
+    }
+    if (lp_row == c_UPG_GRENADE_BURNING) {
+        return "Hold G to aim, left click to throw. Fire: " + IntToString(gf_GrenadeBurn(lp_rank)) + " damage a second for 5 s. Radius: " + FixedToString(gf_GrenadeRadius(lp_rank), 2);
+    }
+    if (lp_row == c_UPG_GUARDIAN_ANGEL) {
+        return "After a death you fly a Medivac. Its drop brings Tosh back, with a Medic.";
+    }
+    return "";
+}
+
+// "2/7": the ranks bought of the ranks the row has. The number on the
+// icon.
+string gf_UpgRowRankText (int lp_player, int lp_row) {
+    if (!gf_UpgRowIs(lp_row)) {
+        return "";
+    }
+    return IntToString(gf_UpgRankOf(lp_player, lp_row)) + "/" + IntToString(gv_upgRowRanks[lp_row]);
+}
+
+// Why the next rank cannot be bought now (R-UPG-5); "" when it can.
+string gf_UpgRowWhy (int lp_player, int lp_row) {
+    int lv_check = gf_UpgCheck(lp_player, lp_row);
+
+    if (lv_check == c_UPG_MAX) {
+        return c_UPG_WHY_MAX;
+    }
+    if (lv_check == c_UPG_LEVEL) {
+        return c_UPG_WHY_LEVEL + IntToString(gv_upgRowLevel[lp_row]);
+    }
+    if (lv_check == c_UPG_POOR) {
+        return c_UPG_WHY_POOR;
+    }
+    return "";
+}
+
+// The cost of the next rank in the one resource text form (R-PROG-31);
+// "" when every rank is bought.
+string gf_UpgRowCostText (int lp_player, int lp_row) {
+    int lv_next;
+
+    if (!gf_UpgRowIs(lp_row)) {
+        return "";
+    }
+    lv_next = gf_UpgRankOf(lp_player, lp_row) + 1;
+    if (lv_next > gv_upgRowRanks[lp_row]) {
+        return "";
+    }
+    return gf_WalletResourceText(lp_player, "", gf_UpgCost(lp_row, lv_next, c_UPG_RES_MINERALS), gf_UpgCost(lp_row, lv_next, c_UPG_RES_VESPENE), c_WALLET_ICON_SIZE);
+}
+
+// What the next rank does; at the last rank, what it does. A hero row:
+// its values. An army row: the stock text of its button (R-UPG-70).
+text gf_UpgRowEffect (int lp_player, int lp_row) {
+    int lv_next = MinI(gf_UpgRankOf(lp_player, lp_row) + 1, gv_upgRowRanks[lp_row]);
+
+    if (gv_upgRowTab[lp_row] == c_UPG_TAB_HERO) {
+        return StringToText(gf_UpgHeroTipOf(lp_row, lv_next));
+    }
+    if (gv_upgRowTipLink[lp_row] != "") {
+        return StringExternal(gv_upgRowTipLink[lp_row]);
+    }
+    return StringToText("");
+}
+
+// The lines of a hover below the name: the ranks, the cost of the next
+// rank, and in red why it cannot be bought.
+string gf_UpgRowTipLines (int lp_player, int lp_row) {
+    string lv_lines;
+    string lv_cost;
+    string lv_why;
+
+    if (!gf_UpgRowIs(lp_row)) {
+        return "";
+    }
+    lv_cost = gf_UpgRowCostText(lp_player, lp_row);
+    lv_why = gf_UpgRowWhy(lp_player, lp_row);
+    lv_lines = "Rank " + IntToString(gf_UpgRankOf(lp_player, lp_row)) + " of " + IntToString(gv_upgRowRanks[lp_row]);
+    if (lv_cost != "") {
+        lv_lines = lv_lines + "<n/>" + lv_cost;
+    }
+    if (lv_why != "") {
+        lv_lines = lv_lines + "<n/><c val=\"" + c_UPG_WHY_COLOR + "\">" + lv_why + "</c>";
+    }
+    return lv_lines;
+}
+
+// The hover of a cell (R-UPG-4, 5), in the order and look of a command
+// button's (ui/tooltips): the name, the rank and the cost as sub lines,
+// in red why it cannot be bought, what the next rank does.
+text gf_UpgRowTip (int lp_player, int lp_row) {
+    string lv_lines;
+
+    if (!gf_UpgRowIs(lp_row)) {
+        return StringToText("");
+    }
+    lv_lines = gf_TipLine("Rank " + IntToString(gf_UpgRankOf(lp_player, lp_row)) + " of " + IntToString(gv_upgRowRanks[lp_row]));
+    lv_lines = lv_lines + gf_TipLine(gf_UpgRowCostText(lp_player, lp_row)) + gf_TipWarn(gf_UpgRowWhy(lp_player, lp_row));
+    return gf_TipTitleText(gv_upgRowTitle[lp_row], "") + StringToText(lv_lines) + gf_TipBodyText(gf_UpgRowEffect(lp_player, lp_row));
+}
+
+// A row is on the page lp_player looks at: a hero row on the Hero tab; on
+// the Army tab a row of the shown race and of the player's group.
+bool gf_UpgRowOnPage (int lp_player, int lp_row) {
+    if (gv_upgRowTab[lp_row] != gv_upgTab[lp_player]) {
+        return false;
+    }
+    if (gv_upgRowTab[lp_row] == c_UPG_TAB_HERO) {
+        return true;
+    }
+    return gv_upgRowRace[lp_row] == c_UPG_ARMY_RACE && gv_upgRowGroup[lp_row] == gv_upgGroupSel[lp_player];
+}
+
+// The cells of lp_player's page, in table order: left to right, top to
+// bottom. Rows past the last cell are counted.
+void gf_UpgPageFill (int lp_player) {
+    int lv_row;
+    int lv_n = 0;
+
+    gv_upgSlotsLost[lp_player] = 0;
+    for (lv_row = 0; lv_row < gv_upgRows; lv_row += 1) {
+        if (!gf_UpgRowOnPage(lp_player, lv_row)) {
+            continue;
+        }
+        if (lv_n >= c_UPG_SLOTS) {
+            gv_upgSlotsLost[lp_player] += 1;
+            continue;
+        }
+        gv_upgSlotRow[lp_player][lv_n] = lv_row;
+        lv_n += 1;
+    }
+    while (lv_n < c_UPG_SLOTS) {
+        gv_upgSlotRow[lp_player][lv_n] = c_UPG_NO_ROW_ID;
+        lv_n += 1;
+    }
+}
+
+void gf_UpgSlotShow (int lp_slot, playergroup lp_one, bool lp_on) {
+    DialogControlSetVisible(gv_upgSlotButton[lp_slot], lp_one, lp_on);
+    DialogControlSetVisible(gv_upgSlotIcon[lp_slot], lp_one, lp_on);
+    DialogControlSetVisible(gv_upgSlotRank[lp_slot], lp_one, lp_on);
+}
+
+// The icon of a cell: the upgrade's own, in colour when its next rank can
+// be bought now, gray and dim when it cannot (R-UPG-5).
+void gf_UpgSlotIconSet (int lp_slot, playergroup lp_one, string lp_icon, bool lp_closed) {
+    string lv_icon = lp_icon;
+    fixed lv_light = 100.0;
+
+    if (lv_icon == "") {
+        lv_icon = c_UPG_ICON_NONE;
+    }
+    if (lp_closed) {
+        lv_light = c_UPG_DIM;
+    }
+    libNtve_gf_SetDialogItemImage(gv_upgSlotIcon[lp_slot], lv_icon, lp_one);
+    libNtve_gf_SetDialogItemDesaturated(gv_upgSlotIcon[lp_slot], lp_closed, lp_one);
+    libNtve_gf_SetDialogItemColor(gv_upgSlotIcon[lp_slot], Color(lv_light, lv_light, lv_light), lp_one);
+}
+
+// One cell of one player: its upgrade's icon, rank number and hover. A
+// cell with no upgrade is hidden. The button stays pressable when the
+// rank cannot be bought, so its hover still says why; the buy refuses
+// (systems/upgrades/buy).
+void gf_UpgSlotRefresh (int lp_player, int lp_slot) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_row = gv_upgSlotRow[lp_player][lp_slot];
+    string lv_rank;
+    string lv_why;
+
+    if (!gf_UpgRowIs(lv_row)) {
+        gv_upgSlotText[lp_player][lp_slot] = "";
+        gv_upgSlotTip[lp_player][lp_slot] = "";
+        gf_UpgSlotShow(lp_slot, lv_one, false);
+        return;
+    }
+    lv_rank = gf_UpgRowRankText(lp_player, lv_row);
+    lv_why = gf_UpgRowWhy(lp_player, lv_row);
+    gv_upgSlotText[lp_player][lp_slot] = lv_rank + "|" + gf_UpgRowCostText(lp_player, lv_row) + "|" + lv_why;
+    gv_upgSlotTip[lp_player][lp_slot] = gf_UpgRowTipLines(lp_player, lv_row);
+    gf_UpgSlotIconSet(lp_slot, lv_one, gv_upgRowIcon[lv_row], lv_why != "");
+    libNtve_gf_SetDialogItemText(gv_upgSlotRank[lp_slot], StringToText(lv_rank), lv_one);
+    libNtve_gf_SetDialogItemTooltip(gv_upgSlotButton[lp_slot], gf_UpgRowTip(lp_player, lv_row), lv_one);
+    gf_UpgSlotShow(lp_slot, lv_one, true);
+}
+
+// The Army page of one player: the pressed look of its group's button and
+// the group's name as the caption.
+void gf_UpgGroupRefresh (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_sel = gv_upgGroupSel[lp_player];
+    int lv_g;
+
+    for (lv_g = 0; lv_g < gv_upgGroups; lv_g += 1) {
+        if (gv_upgGroupButton[lv_g] != c_invalidDialogControlId) {
+            libNtve_gf_SetDialogItemToggled(gv_upgGroupButton[lv_g], lv_g == lv_sel, lv_one);
+        }
+    }
+    if (lv_sel >= 0 && lv_sel < gv_upgGroups) {
+        libNtve_gf_SetDialogItemText(gv_upgTabHead[c_UPG_TAB_ARMY], StringToText(gv_upgGroupName[lv_sel]), lv_one);
+    }
+}
+
+// Every cell of lp_player's page, and its group. It never shows or hides
+// the panel (R-UPG-3).
+void gf_UpgPanelRefresh (int lp_player) {
+    int lv_i;
+
+    if (!gf_UpgPanelSeat(lp_player) || gv_upgDialog == c_invalidDialogId) {
+        return;
+    }
+    gv_upgRefreshes[lp_player] += 1;
+    gf_UpgPageFill(lp_player);
+    for (lv_i = 0; lv_i < c_UPG_SLOTS; lv_i += 1) {
+        gf_UpgSlotRefresh(lp_player, lv_i);
+    }
+    gf_UpgGroupRefresh(lp_player);
+}
+
+// The row of cell lp_slot on lp_player's page; c_UPG_NO_ROW_ID for none.
+int gf_UpgSlotRowOf (int lp_player, int lp_slot) {
+    if (!gf_UpgPanelSeat(lp_player) || lp_slot < 0 || lp_slot >= c_UPG_SLOTS) {
+        return c_UPG_NO_ROW_ID;
+    }
+    return gv_upgSlotRow[lp_player][lp_slot];
+}

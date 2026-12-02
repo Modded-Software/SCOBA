@@ -167,3 +167,9 @@ exceptions:
     owner: sc2
     review_date: '2026-11-25'
     removal: Remove when the skin name box has no hint text.
+  - rule: bunpack-b
+    path: ^scripts/testkit/tests/mapcheck/test_map_checks\.py$
+    rationale: The test asserts the map check entry holds no call of the Python standard library function struct.unpack; the word is that external API name. Not SC2 code.
+    owner: sc2
+    review_date: '2026-12-02'
+    removal: Remove when the test no longer names struct.unpack.

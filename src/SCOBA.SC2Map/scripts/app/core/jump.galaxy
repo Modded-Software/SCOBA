@@ -103,6 +103,19 @@ string[c_ANIM_DIR_COUNT] gv_jumpDirName;  // walk base tokens per direction
 bool[8] gv_jumpReleased;    // the next lower clip follows a jump: short blend
 int[8] gv_jumpReleaseBlendMs;  // blend of the last release, ms (tests)
 string[8] gv_jumpClipLog;  // clips played since the last reset, ";"-separated (tests)
+// Air jumps (REQ-UPGRADES R-UPG-45 to 48; systems/jump/arc, systems/jump).
+fixed[8] gv_jumpBaseH;     // the height the arc the hero is on launched from; 0 for a ground jump
+fixed[8] gv_jumpAirAt;     // clock at the last air jump of this flight; below 0: none
+int[8] gv_jumpAirLeft;     // air jumps left in this flight
+int[8] gv_jumpAirStarts;   // air jumps started (tests)
 trigger gt_JumpKey;
 trigger gt_JumpTick;
 trigger gt_JumpInit;
+
+// Called before they are defined (the app header is at its length limit).
+fixed gf_JumpArcFrom (fixed lp_base, fixed lp_s);   // systems/jump/arc
+fixed gf_JumpFallFrom (fixed lp_base);
+fixed gf_JumpFlightFrom (fixed lp_base);
+fixed gf_JumpLaunchAt (int lp_player);
+fixed gf_JumpHeightAt (int lp_player, fixed lp_now);
+void gf_JumpFlightClear (int lp_player);            // systems/jump

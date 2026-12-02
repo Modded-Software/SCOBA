@@ -1,10 +1,12 @@
 // Module: systems/hero_return
-// The hero comes back at its pod (REQ-HERO-DROP R-DROP-6, R-DROP-8;
-// SPEC-HERO-DROP 3): a fresh unit of the dead hero's type, no UnitRevive
-// (F14: a revived hero was removed on its next death; F15: the death clip
-// rate stayed). Carried: level and XP (script), the stat points spent
-// (current unit properties, kept every loop while alive), the learned abilities,
-// the toggles and the control mode (systems/hero_drop).
+// The hero comes back (REQ-HERO-DROP R-DROP-6, R-DROP-8; SPEC-HERO-DROP 3):
+// a fresh unit of the dead hero's type, no UnitRevive (F14: a revived hero
+// was removed on its next death; F15: the death clip rate stayed).
+// Carried: level and XP (script), the stat points spent (current unit
+// properties, kept every loop while alive), the learned abilities, the
+// toggles. gf_HeroDropRevive is the one way back (R-DROP-11): the pod
+// touchdown (systems/hero_drop) and the Guardian Angel drop
+// (systems/upgrades/angel) both call it.
 
 // The four stats kept as unit properties: max life, life regen, max
 // energy, energy regen (gf_HeroStatProp 0..3). Movement speed is not one:
@@ -103,4 +105,76 @@ unit gf_HeroReturn (int lp_player, unit lp_old, point lp_at, fixed lp_facing) {
         UnitRemove(lp_old);
     }
     return lv_new;
+}
+
+// TPS on through the toggle command; once it is on, the touchdown arm
+// (the collision tick moves the camera to it), one time.
+void gf_HeroDropTpsOn (int lp_player, unit lp_hero) {
+    if (!gf_TpsActive(lp_player)) {
+        UnitIssueOrder(lp_hero, Order(AbilityCommand("SCOBATPSToggle", 0)), c_orderQueueReplace);
+        gv_dropTpsOrders[lp_player] += 1;
+        return;
+    }
+    if (gv_dropTpsArm[lp_player]) {
+        gv_dropTpsArm[lp_player] = false;
+        gf_ControlModeApply(lp_player);
+        gv_cameraDistanceDesired[lp_player] = c_DROP_LAND_ARM;
+    }
+}
+
+// The toggles the hero had (R-DROP-6), after the revive. gf_ToggleSet
+// does nothing once a toggle matches.
+void gf_HeroDropRestore (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+
+    if (gv_dropRestoreLoops[lp_player] <= 0) {
+        return;
+    }
+    gv_dropRestoreLoops[lp_player] -= 1;
+    if (!UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero)) {
+        return;
+    }
+    gf_HeroDropTpsOn(lp_player, lv_hero);
+    gf_AttackSingleSet(lv_hero, gv_dropSingle[lp_player]);
+    gf_ChaseStandSet(lv_hero, gv_dropStand[lp_player]);
+}
+
+// The waiting hero (gv_dropHero) alive at lp_at, and its player in control
+// of it. A dead hero comes back as a fresh unit; the intro hero never died
+// and is shown. Then: full life, the place, the drop over, the bind,
+// Actions on, the toggles.
+void gf_HeroDropRevive (int lp_player, point lp_at, fixed lp_facing) {
+    unit lv_hero = gv_dropHero[lp_player];
+
+    if (!UnitIsAlive(lv_hero)) {
+        lv_hero = gf_HeroReturn(lp_player, lv_hero, lp_at, lp_facing);
+        gv_dropHero[lp_player] = lv_hero;
+    }
+    gf_HeroReveal(lv_hero);
+    UnitSetPropertyFixed(lv_hero, c_unitPropLifePercent, 100.0);
+    UnitSetPosition(lv_hero, lp_at, false);
+    UnitSetFacing(lv_hero, lp_facing, 0.0);
+    CameraPan(lp_player, lp_at, 0.0, -1, 10.0, false);
+    gf_HeroDropPhase(lp_player, c_DROP_PHASE_IDLE);
+    // The intro's own parts end (it checks), then the scene: at an intro
+    // touchdown both owners leave here, so the restore runs once. Neither
+    // is on at a Guardian Angel drop.
+    gf_IntroEnd(lp_player);
+    // Input back before the bind: the bind sends the control mode.
+    gf_SceneLeave(lp_player, c_SCENE_DROP);
+    // The bind follows the hero; nothing else may stay in the follow.
+    gf_CameraFollowStop(lp_player);
+    gf_HeroBindPlayer(lp_player, lv_hero);
+    // The bind starts in Point & Click (gf_PncEnsure) with the arm by unit
+    // height. Every return then starts in TPS at the minimum arm
+    // (operator 2026-11-20). TPS goes on through its toggle command, as
+    // the HUD button does (gf_HeroDropTpsOn). Adding the behavior directly
+    // left the toggle off: its off command was hidden and a TPS-off order
+    // did nothing (herodrop/20261120-210634; operator 2026-11-20: buggy).
+    gv_dropTpsArm[lp_player] = true;
+    gf_HeroDropTpsOn(lp_player, lv_hero);
+    // A toggle order in the loop of the revive did not take
+    // (herodrop/20261116-225854): the toggles are set again over the next
+    // loops (gf_HeroDropRestore), through their commands.
+    gv_dropRestoreLoops[lp_player] = c_DROP_RESTORE_LOOPS;
 }

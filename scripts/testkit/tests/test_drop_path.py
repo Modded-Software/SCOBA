@@ -43,6 +43,22 @@ class DropPathTest(unittest.TestCase):
         files["systems/spawns.galaxy"] = files["systems/spawns.galaxy"].replace("gf_HeroDropGo(", "gf_Nothing(")
         self.assertTrue(D.problems(files))
 
+    def test_another_way_back_fails(self) -> None:
+        # Negative: a hero brought back outside the one path (REQ-UPGRADES R-UPG-63).
+        self.assertTrue(D.problems(self.with_added("systems/spawns.galaxy", "void x () { gf_HeroDropRevive(1, null, 0.0); }")))
+        self.assertTrue(D.problems(self.with_added("systems/upgrades/angel.galaxy", "void x () { gf_HeroReturn(1, null, null, 0.0); }")))
+
+    def test_a_drop_that_skips_the_way_back_fails(self) -> None:
+        for rel in sorted(D.REVIVE_CALLERS):
+            files = dict(self.files)
+            files[rel] = files[rel].replace("gf_HeroDropRevive(", "gf_Nothing(")
+            self.assertTrue(any("gf_HeroDropRevive" in p for p in D.problems(files)), rel)
+
+    def test_the_medivac_starts_no_pod(self) -> None:
+        # Negative: the Guardian Angel module may not run the pod sequence.
+        self.assertTrue(D.problems(self.with_added("systems/upgrades/angel.galaxy", "void x () { gf_HeroDropGo(1, null, null); }")))
+        self.assertTrue(D.problems(self.with_added("systems/upgrades/angel.galaxy", "void x () { gf_HeroDropLand(1); }")))
+
     def test_comments_ignored(self) -> None:
         self.assertEqual(D.problems(self.with_added("systems/intro_flow.galaxy", "// gf_HeroDropStart, c_INTRO_ROW_ZOOM")), [])
 

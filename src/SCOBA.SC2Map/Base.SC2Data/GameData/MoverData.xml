@@ -20,4 +20,10 @@
             <MaxSpeed value="48"/>
         </MotionPhases>
     </CMoverMissile>
+    <!-- The grenade's arc (REQ-UPGRADES R-UPG-34): half a second to any
+         point in range. The values of the game's own TossGrenade mover
+         (liberty campaign). -->
+    <CMoverMissile id="SCOBAGrenade">
+        <MotionPhases Driver="Ballistic" Gravity="12" FlightTime="0.5"/>
+    </CMoverMissile>
 </Catalog>

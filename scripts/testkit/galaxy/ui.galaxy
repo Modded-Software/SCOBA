@@ -2,6 +2,9 @@
 // XP and level-ups must not close them; a closed panel stays closed.
 // Visibility is read from the engine with DialogIsVisible.
 trigger gt_UiTest;
+trigger gt_UiSpaceUpSeen;
+int gv_uiSpaceUps;
+int gv_uiSpaceUpPlayer;
 
 int gf_UiVis (int lp_dialog) {
     return BoolToInt(DialogIsVisible(lp_dialog, 1));
@@ -11,6 +14,7 @@ int gf_UiVis (int lp_dialog) {
 void gf_UiReset () {
     DialogSetVisible(gv_userSelectionDialog, PlayerGroupSingle(1), false);
     gf_AbilitiesSelectionDialogHide(1);
+    DialogSetVisible(gv_upgDialog, PlayerGroupSingle(1), false);
     gv_availableStatPoints[1] = 0;
     gv_availableAbilityPoints[1] = 0;
     gv_xP[1] = 0;
@@ -28,11 +32,13 @@ void gf_UiSnap (string lp_s, string lp_t) {
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AbilPts", gv_availableAbilityPoints[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Level", gv_lEVEL[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Xp", gv_xP[1]);
+    // Raw: the Space presses seen so far (R-UI-8). A late one closes panels.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Spaces", gv_panelSpaces[1]);
     BankSave(gv_dbgBank);
 }
 
 int gf_UiThreshold () {
-    return (gv_lEVEL[1] * 298) + PowI(2.0, gv_lEVEL[1]);
+    return gv_lEVEL[1] * 300;
 }
 
 // Ten small XP awards, 0.25 s apart: the rate of a fight, no level-up.
@@ -190,6 +196,181 @@ void gf_UiTips () {
     BankSave(gv_dbgBank);
 }
 
+// The abilities panel layout and its labels (R-UI-7), from the engine:
+// offsets and widths of both dialogs; each tree name and level key is
+// shown and disabled; a closed skill's button is shown and disabled.
+void gf_UiLayout () {
+    string lv_s = "layout";
+    int lv_i;
+
+    gf_UiReset();
+    gf_AbilitiesPanelToggle(1);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "panelX", DialogGetOffsetX(gv_abilitiesSelectionDialog));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "panelW", DialogGetWidth(gv_abilitiesSelectionDialog));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "colX", DialogGetOffsetX(gv_abilitiesSelectionAdditionalColumnDialog));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "colW", DialogGetWidth(gv_abilitiesSelectionAdditionalColumnDialog));
+    for (lv_i = 1; lv_i <= 4; lv_i += 1) {
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "tree" + IntToString(lv_i) + "On", DialogControlIsEnabled(gv_abilitiesTreeButtons[lv_i], 1));
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "tree" + IntToString(lv_i) + "Shown", DialogControlIsVisible(gv_abilitiesTreeButtons[lv_i], 1));
+    }
+    for (lv_i = 1; lv_i <= 6; lv_i += 1) {
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "key" + IntToString(lv_i) + "On", DialogControlIsEnabled(gv_abilitiesSelectionAdditionaColumnKeys[lv_i], 1));
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "key" + IntToString(lv_i) + "Shown", DialogControlIsVisible(gv_abilitiesSelectionAdditionaColumnKeys[lv_i], 1));
+    }
+    // Skill 4 is in the second row: closed in a first game.
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "closedOpen", gv_skillOpen[1][4]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "closedOn", DialogControlIsEnabled(gv_abilitiesSelectionButtons[4], 1));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "closedShown", DialogControlIsVisible(gv_abilitiesSelectionButtons[4], 1));
+    BankSave(gv_dbgBank);
+    gf_AbilitiesSelectionDialogHide(1);
+}
+
+// The open state of the three panels of one player, and the X buttons.
+void gf_UiPanels (string lp_s, string lp_t, int lp_player) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Stats", DialogIsVisible(gv_userSelectionDialog, lp_player));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Abil", DialogIsVisible(gv_abilitiesSelectionDialog, lp_player));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Col", DialogIsVisible(gv_abilitiesSelectionAdditionalColumnDialog, lp_player));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Upg", DialogIsVisible(gv_upgDialog, lp_player));
+}
+
+void gf_UiOpenAll (int lp_player) {
+    gf_UnitSelectionDialogShow(lp_player);
+    gf_AbilitiesSelectionDialogShow(lp_player);
+    if (!gf_UpgPanelOpen(lp_player)) {
+        gf_UpgPanelToggle(lp_player);
+    }
+}
+
+// Integration, R-UI-8: the three panels open, the host presses the real
+// Space key once. Every panel closes. Raw: the Space presses the trigger saw.
+// Banked before ui_start is ready, so the host sees the wait at once.
+void gf_UiSpaceArrange () {
+    gf_UiReset();
+    gf_UiOpenAll(1);
+    Wait(0.25, c_timeGame);
+    gf_UiPanels("space_real", "open", 1);
+    BankValueSetFromInt(gv_dbgBank, "space_real", "spaces0", gv_panelSpaces[1]);
+    BankValueSetFromInt(gv_dbgBank, "space_real", "jumps0", gv_jumpStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, "space_real", "presses0", gv_jumpPresses[1]);
+    BankValueSetFromInt(gv_dbgBank, "space_real", "waiting", 1);
+}
+
+void gf_UiSpaceWait () {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < 160 && gv_panelSpaces[1] == 0; lv_i += 1) {
+        Wait(0.125, c_timeGame);
+    }
+    // Up to the host's key up (SPACE_HOLD_S, 0.3 s, then its window focus;
+    // runs 20261202-170610 and -171209 read the key still down at 0.25 s
+    // and 1.0 s). Raw: the eighths of a second waited.
+    for (lv_i = 0; lv_i < 40 && gv_panelSpaceHeld[1]; lv_i += 1) {
+        Wait(0.125, c_timeGame);
+    }
+    BankValueSetFromInt(gv_dbgBank, "space_real", "upWait8", lv_i);
+    BankValueSetFromInt(gv_dbgBank, "space_real", "upsSeen", gv_uiSpaceUps);
+    BankValueSetFromInt(gv_dbgBank, "space_real", "upPlayer", gv_uiSpaceUpPlayer);
+    Wait(0.25, c_timeGame);
+    gf_UiPanels("space_real", "after", 1);
+    BankValueSetFromInt(gv_dbgBank, "space_real", "spaces", gv_panelSpaces[1]);
+    BankValueSetFromInt(gv_dbgBank, "space_real", "closed", gv_panelSpaceClosed[1]);
+    // Negative (operator 2026-12-02): that press did not jump. Raw: the
+    // presses the jump saw and the ones the panels took; the key let go.
+    BankValueSetFromInt(gv_dbgBank, "space_real", "jumps", gv_jumpStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, "space_real", "presses", gv_jumpPresses[1]);
+    BankValueSetFromInt(gv_dbgBank, "space_real", "taken", gv_panelSpaceTaken[1]);
+    BankValueSetFromFlag(gv_dbgBank, "space_real", "held", gv_panelSpaceHeld[1]);
+    BankSave(gv_dbgBank);
+}
+
+// One hover as the engine has it for player 1 (R-UI-10).
+void gf_UiTipOf (string lp_s, string lp_k, int lp_control) {
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k, TextToString(DialogControlGetPropertyAsText(lp_control, c_triggerControlPropertyTooltip, 1)));
+}
+
+// The look of the hovers (R-UI-10): every kind of button's hover read back
+// from the engine; the Upgrades button's image (operator 2026-12-02).
+// Raw: the full texts, so a failure shows what the engine holds.
+void gf_UiTipLook () {
+    string lv_s = "tip_look";
+
+    gf_UiReset();
+    gf_UiTipOf(lv_s, "stats", gv_singleButtonButton);
+    gf_UiTipOf(lv_s, "abil", gv_singleButtonButtonAbilities);
+    gf_UiTipOf(lv_s, "upg", gv_singleButtonButtonUpgrades);
+    gf_UiTipOf(lv_s, "mode", gv_hudMapButton[c_HUD_SLOT_MODE]);
+    gf_UiTipOf(lv_s, "soon", gv_hudMapButton[1]);
+    gf_UiTipOf(lv_s, "tree", gv_abilitiesTreeButtons[3]);
+    gf_UiTipOf(lv_s, "skill", gv_abilitiesSelectionButtons[2]);
+    gf_UiTipOf(lv_s, "close", gv_panelCloseButton[c_PANEL_STATS]);
+    gf_UiTipOf(lv_s, "reset", gv_panelResetButton[c_PANEL_STATS]);
+    gf_UiTipOf(lv_s, "stat", gv_userSelectionButtons[0]);
+    gf_UiTipOf(lv_s, "tab", gv_upgTabButton[0]);
+    gf_UiTipOf(lv_s, "order", gv_sCOBAOrderButton);
+    BankValueSetFromString(gv_dbgBank, lv_s, "skillKey", gv_abilityTipKey[2]);
+    BankValueSetFromString(gv_dbgBank, lv_s, "upgIcon", DialogControlGetPropertyAsString(gv_singleButtonIconUpgrades, c_triggerControlPropertyImage, 1));
+    BankSave(gv_dbgBank);
+}
+
+// Unit, R-UI-8: gf_PanelsSpaceTake. With panels open a press closes them
+// and is taken; until the key is let go every press is taken; let go, a
+// press with no panel open is not taken (the jump gets it). Negative:
+// another player's press leaves player 1's panels open and is not taken.
+void gf_UiSpaceTake () {
+    string lv_s = "space_take";
+
+    gf_UiReset();
+    gf_PanelsSpaceRelease(1);
+    gf_PanelsSpaceRelease(2);
+    gf_UiOpenAll(1);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "other", gf_PanelsSpaceTake(2));
+    gf_UiPanels(lv_s, "other", 1);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "closed0", gv_panelSpaceClosed[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "first", gf_PanelsSpaceTake(1));
+    gf_UiPanels(lv_s, "first", 1);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "closed1", gv_panelSpaceClosed[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "repeat", gf_PanelsSpaceTake(1));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "heldRepeat", gv_panelSpaceHeld[1]);
+    gf_PanelsSpaceRelease(1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "heldUp", gv_panelSpaceHeld[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "free", gf_PanelsSpaceTake(1));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "closed2", gv_panelSpaceClosed[1]);
+    BankSave(gv_dbgBank);
+}
+
+// Unit, R-UI-8: gf_PanelsCloseAll and the X buttons through gf_PanelCloseClick.
+// Negative: another player's close, an item that is no X button, and each
+// X closes its own panel only.
+void gf_UiClose () {
+    string lv_s = "close";
+    int lv_panel;
+
+    gf_UiReset();
+    gf_UiOpenAll(1);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "allOther", gf_PanelsCloseAll(2));
+    gf_UiPanels(lv_s, "other", 1);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "all", gf_PanelsCloseAll(1));
+    gf_UiPanels(lv_s, "all", 1);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "allAgain", gf_PanelsCloseAll(1));
+    for (lv_panel = 0; lv_panel < c_PANELS; lv_panel += 1) {
+        gf_UiOpenAll(1);
+        Wait(0.125, c_timeGame);
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "x" + IntToString(lv_panel) + "Valid", gv_panelCloseButton[lv_panel] != c_invalidDialogControlId);
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "x" + IntToString(lv_panel) + "Shown", DialogControlIsVisible(gv_panelCloseButton[lv_panel], 1));
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "x" + IntToString(lv_panel) + "On", DialogControlIsEnabled(gv_panelCloseButton[lv_panel], 1));
+        BankValueSetFromInt(gv_dbgBank, lv_s, "x" + IntToString(lv_panel) + "Panel", gf_PanelCloseClick(1, gv_panelCloseButton[lv_panel]));
+        gf_UiPanels(lv_s, "x" + IntToString(lv_panel), 1);
+    }
+    gf_UiOpenAll(1);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noX", gf_PanelCloseClick(1, gv_abilitiesSelectionButtons[0]));
+    gf_UiPanels(lv_s, "noX", 1);
+    gf_PanelsCloseAll(1);
+    BankSave(gv_dbgBank);
+}
+
 bool gt_UiTest_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
@@ -201,8 +382,10 @@ bool gt_UiTest_Func (bool testConds, bool runActions) {
     BankValueSetFromInt(gv_dbgBank, "meta", "hero", BoolToInt(UnitIsValid(gv_tPSUNIT[1])));
     gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
     gf_DbgProbeInit();
+    gf_UiSpaceArrange();
     BankValueSetFromInt(gv_dbgBank, "ui_start", "ready", 1);
     BankSave(gv_dbgBank);
+    gf_UiSpaceWait();
     gf_UiXpStats();
     gf_UiLvlStats();
     gf_UiAbil();
@@ -212,6 +395,10 @@ bool gt_UiTest_Func (bool testConds, bool runActions) {
     gf_UiToggle();
     gf_UiKill();
     gf_UiTips();
+    gf_UiLayout();
+    gf_UiClose();
+    gf_UiSpaceTake();
+    gf_UiTipLook();
     gf_UiReset();
     BankValueSetFromInt(gv_dbgBank, "ui_end", "RealClicks", gv_dbgRealClicks);
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
@@ -219,7 +406,18 @@ bool gt_UiTest_Func (bool testConds, bool runActions) {
     return true;
 }
 
+// Raw probe: every Space key up the engine reports, any player.
+bool gt_UiSpaceUpSeen_Func (bool testConds, bool runActions) {
+    if (runActions) {
+        gv_uiSpaceUps += 1;
+        gv_uiSpaceUpPlayer = EventPlayer();
+    }
+    return true;
+}
+
 void gt_UiTest_Init () {
     gt_UiTest = TriggerCreate("gt_UiTest_Func");
     TriggerAddEventMapInit(gt_UiTest);
+    gt_UiSpaceUpSeen = TriggerCreate("gt_UiSpaceUpSeen_Func");
+    TriggerAddEventKeyPressed(gt_UiSpaceUpSeen, c_playerAny, c_keySpace, false, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
 }

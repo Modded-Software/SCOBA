@@ -1,0 +1,74 @@
+// Upgrades harness (REQ-UPGRADES): the runner. One group per requirement
+// block, each in its own file, included before this one:
+//   panel            upgrades_panel
+//   buy              upgrades_buy
+//   save             upgrades_save
+//   passive          upgrades_passive
+//   jump             upgrades_jump
+//   dash             upgrades_dash
+//   grenade          upgrades_grenade
+//   army             upgrades_army
+//   angel            upgrades_angel
+// upgrades_base holds what they share. A new group: its file, its include
+// in the profile (testkit/profiles/upgrades/), its line here. The angel
+// group is last: it kills the hero.
+trigger gt_UpgradesTest;
+
+bool gt_UpgradesTest_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBAUPGRADES", 1);
+    BankValueSetFromString(gv_dbgBank, "meta", "profile", "upgrades");
+    BankValueSetFromString(gv_dbgBank, "meta", "group", gv_dbgGroup);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    BankValueSetFromFlag(gv_dbgBank, "meta", "hero", UnitIsValid(gv_tPSUNIT[1]));
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    gf_DbgProbeInit();
+    BankValueSetFromInt(gv_dbgBank, "upgrades_start", "ready", 1);
+    BankSave(gv_dbgBank);
+    if (gf_DbgGroup("panel")) {
+        gf_UgPanelGroup();
+    }
+    if (gf_DbgGroup("buy")) {
+        gf_UgBuyGroup();
+    }
+    if (gf_DbgGroup("save")) {
+        gf_UgSaveGroup();
+    }
+    if (gf_DbgGroup("passive")) {
+        gf_UgPassiveGroup();
+    }
+    if (gf_DbgGroup("jump")) {
+        gf_UgJumpGroup();
+    }
+    if (gf_DbgGroup("dash")) {
+        gf_UgDashGroup();
+    }
+    if (gf_DbgGroup("grenade")) {
+        gf_UgGrenadeGroup();
+    }
+    if (gf_DbgGroup("army")) {
+        gf_UgArmyGroup();
+    }
+    if (gf_DbgGroup("angel")) {
+        gf_UgAngelGroup();
+    }
+    gf_UgReset("upgrades_end");
+    // Counts that stay 0 in every group: an engine upgrade the data lacks,
+    // an army entry the catalog lacks, a rank with no upgrade.
+    BankValueSetFromInt(gv_dbgBank, "upgrades_end", "TechMissing", gv_upgTechMissing);
+    BankValueSetFromInt(gv_dbgBank, "upgrades_end", "ArmyBadTech", gv_upgArmyBadTech);
+    BankValueSetFromInt(gv_dbgBank, "upgrades_end", "ArmyHoles", gv_upgArmyHoles);
+    BankValueSetFromInt(gv_dbgBank, "upgrades_end", "ArmyMissing", gv_upgArmyMissing);
+    BankValueSetFromInt(gv_dbgBank, "upgrades_end", "RealClicks", gv_dbgRealClicks);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_UpgradesTest_Init () {
+    gt_UpgradesTest = TriggerCreate("gt_UpgradesTest_Func");
+    TriggerAddEventMapInit(gt_UpgradesTest);
+}

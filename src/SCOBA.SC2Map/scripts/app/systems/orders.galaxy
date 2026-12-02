@@ -12,7 +12,7 @@ void gf_OrderCreate () {
     DialogCreate(c_ORDER_DIALOG_W, c_ORDER_BUTTON_H, c_anchorTop, gf_OrderDialogX(-160), 160, false);
     gv_sCOBAOrderDialog = DialogLastCreated();
     DialogSetImageVisible(gv_sCOBAOrderDialog, false);
-    libNtve_gf_CreateDialogItemButton(gv_sCOBAOrderDialog, c_ORDER_BUTTON_W, c_ORDER_BUTTON_H, c_anchorTopLeft, 0, 0, StringToText("Order this unit"), StringToText("Order"), "");
+    libNtve_gf_CreateDialogItemButton(gv_sCOBAOrderDialog, c_ORDER_BUTTON_W, c_ORDER_BUTTON_H, c_anchorTopLeft, 0, 0, gf_Tip("Order", "Give orders to this unit. Ctrl+E."), StringToText("Order"), "");
     gv_sCOBAOrderButton = DialogControlLastCreated();
     libNtve_gf_SetDialogItemRenderPriority(gv_sCOBAOrderButton, 900, PlayerGroupAll());
     libNtve_gf_CreateDialogItemLabel(gv_sCOBAOrderDialog, c_ORDER_COST_W, c_ORDER_BUTTON_H, c_anchorTopLeft, c_ORDER_BUTTON_W + c_ORDER_COST_GAP, 0, StringToText(""), Color(100,100,100), false, 0.0);

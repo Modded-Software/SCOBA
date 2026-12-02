@@ -1,4 +1,5 @@
-// Progression harness, group `xp`: kill XP by damage and distance
+// Progression harness, group `xp`: the cost of a level (R-PROG-9), kill XP
+// by damage and distance
 // (R-PROG-5 to 7) and heal XP (R-PROG-8).
 
 // The hero's damage kills a Zergling with lp_life, lp_dist away. The damage
@@ -83,7 +84,60 @@ void gf_PgXpHeal () {
     BankSave(gv_dbgBank);
 }
 
+// One award to player 1 from a level with no XP: the level and the XP left.
+void gf_PgCurveStep (string lp_s, string lp_t, int lp_level, int lp_award) {
+    if (lp_level > 0) {
+        gv_lEVEL[1] = lp_level;
+        gv_xP[1] = 0;
+    }
+    gf_AwardExperience(1, lp_award);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Level", gv_lEVEL[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Xp", gv_xP[1]);
+}
+
+// The cost of a level (R-PROG-9): level x 300. Unit test of
+// gf_XpLevelCost at levels 1 to 30, then the award itself with the numbers
+// of the requirement: 300 from level 1, 8700 from level 29, 130500 from
+// level 1 to level 30.
+void gf_PgXpCurve () {
+    string lv_s = "xp_curve";
+    string lv_list = "";
+    int lv_sum = 0;
+    int lv_l;
+    int lv_level;
+    int lv_skill;
+
+    gf_PgReset(lv_s);
+    lv_level = gv_lEVEL[1];
+    lv_skill = gv_availableAbilityPoints[1];
+    for (lv_l = 1; lv_l <= 30; lv_l += 1) {
+        lv_list = lv_list + IntToString(gf_XpLevelCost(lv_l)) + ",";
+        if (lv_l < 30) {
+            lv_sum += gf_XpLevelCost(lv_l);
+        }
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "costs", lv_list);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "sumTo30", lv_sum);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "step", c_XP_LEVEL_STEP);
+    // Negative: one XP short of the cost gives no level. One more gives it.
+    gf_PgCurveStep(lv_s, "short1", 1, 299);
+    gf_PgCurveStep(lv_s, "full1", 0, 1);
+    gf_PgCurveStep(lv_s, "short29", 29, 8699);
+    gf_PgCurveStep(lv_s, "full29", 0, 1);
+    // The whole way in one award.
+    gf_PgCurveStep(lv_s, "all", 1, 130500);
+    // Negative: one XP less ends at level 29, one short of its cost.
+    gf_PgCurveStep(lv_s, "allShort", 1, 130499);
+    BankSave(gv_dbgBank);
+    gv_lEVEL[1] = lv_level;
+    gv_xP[1] = 0;
+    gv_availableStatPoints[1] = 0;
+    gv_availableAbilityPoints[1] = lv_skill;
+    gf_XpBarRefresh(1);
+}
+
 void gf_PgXp () {
+    gf_PgXpCurve();
     gf_PgXpKill("xp_near", c_PG_NEAR, c_PG_XP_LIFE);
     gf_PgXpKill("xp_mid", c_PG_MID, c_PG_XP_LIFE);
     gf_PgXpKill("xp_far", c_PG_FAR, c_PG_XP_LIFE);

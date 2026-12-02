@@ -70,6 +70,9 @@ actions:
   ui                     rebuild, check stats and abilities panels stay open on XP
   progress [group]       rebuild, build progression test map, run one scenario group
                          (hero, stats, xp, bounty, hire, weapon, floater, save) or the full suite
+  upgrades [group]       rebuild, build upgrades test map, run one scenario group
+                         (panel, buy, save, passive, jump, dash, grenade, army,
+                         angel) or the full suite
   baseai [group]         rebuild, build base AI test map, run one scenario group
                          (probe) or the full suite
   aim                    rebuild, build aim test map, run aim profile
@@ -144,6 +147,15 @@ profile_timeout() {
         aimdof) printf '%s\n' "${SC2_CASE_TIMEOUT:-60}" ;;
         ui) printf '%s\n' "${SC2_CASE_TIMEOUT:-90}" ;;
         progress) printf '%s\n' "${SC2_CASE_TIMEOUT:-150}" ;;
+        upgrades)
+            # Nine groups, about 5 min of game time in all; the angel
+            # group alone waits for three pod drops.
+            if [ "${SC2_TEST_GROUP:-all}" = all ]; then
+                printf '%s\n' "${SC2_CASE_TIMEOUT:-480}"
+            else
+                printf '%s\n' "${SC2_CASE_TIMEOUT:-150}"
+            fi
+            ;;
         intro) printf '%s\n' "${SC2_CASE_TIMEOUT:-240}" ;;
         aircreep) printf '%s\n' "${SC2_CASE_TIMEOUT:-420}" ;;
         baseai) printf '%s\n' "${SC2_CASE_TIMEOUT:-300}" ;;
@@ -167,7 +179,7 @@ fresh_build() {
 build_profile() {
     local profile="$1"
     case "$profile" in
-        combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|podbirth|aimdof|skyduel|ui|aim|motion|controls|pitch|aimfreeze|rungun|pncprobe|treepath|fprot|flora|crushtest|defenses|waterprobe|roster|ground|waterfeat|hdbake|loadwait|cinematic) ;;
+        combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|podbirth|aimdof|skyduel|ui|aim|motion|controls|pitch|aimfreeze|rungun|pncprobe|treepath|fprot|flora|crushtest|defenses|waterprobe|roster|ground|waterfeat|hdbake|loadwait|cinematic) ;;
         *) fail "unknown profile: $profile" ;;
     esac
     log "building profile map: $profile"
@@ -219,7 +231,7 @@ case "$ACTION" in
         export SC2_MAP_SOURCE="$FRESH_MAP"
         exec bash "$ROOT_DIR/scripts/launch-and-check.sh"
         ;;
-    combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|defenses)
+    combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|defenses)
         export SC2_TEST_GROUP="${1:-all}"
         run_profile "$ACTION"
         ;;

@@ -13,10 +13,12 @@ include "scripts/app/core/scene"
 include "scripts/app/core/intro"
 include "scripts/app/core/hero_save"
 include "scripts/app/core/skills"
+include "scripts/app/core/upgrades"
 include "scripts/app/data/intro_shots"
 include "scripts/app/core/build_stamp"
 include "scripts/app/data/hit_volumes_size"
 include "scripts/app/header"
+include "scripts/app/ui/tooltips"
 include "scripts/app/data/camera_heights"
 include "scripts/app/systems/camera/camera_height"
 include "scripts/app/core/config"
@@ -56,6 +58,9 @@ include "scripts/app/systems/animation_config"
 include "scripts/app/systems/animation_aim"
 include "scripts/app/systems/anim_probe"
 include "scripts/app/systems/anim_probe_lower"
+include "scripts/app/systems/jump/arc"
+include "scripts/app/systems/jump/gait"
+include "scripts/app/systems/jump/anim"
 include "scripts/app/systems/jump"
 include "scripts/app/systems/controls"
 include "scripts/app/systems/combat_cooldown"
@@ -81,6 +86,7 @@ include "scripts/app/systems/hero_drop"
 include "scripts/app/systems/roster"
 include "scripts/app/systems/camera/refollow"
 include "scripts/app/systems/status_bar"
+include "scripts/app/systems/targeting/ui_target"
 include "scripts/app/systems/targeting"
 include "scripts/app/systems/ui_floaters"
 include "scripts/app/systems/visual_tuning"
@@ -90,6 +96,14 @@ include "scripts/app/systems/progress/hero_save"
 include "scripts/app/systems/hire"
 include "scripts/app/systems/progress/kill_line"
 include "scripts/app/systems/progress/wallet"
+include "scripts/app/systems/upgrades/table"
+include "scripts/app/systems/upgrades/hero_apply"
+include "scripts/app/systems/upgrades/save"
+include "scripts/app/systems/upgrades/buy"
+include "scripts/app/systems/upgrades/army"
+include "scripts/app/systems/upgrades/dash"
+include "scripts/app/systems/upgrades/grenade"
+include "scripts/app/systems/upgrades/angel"
 include "scripts/app/systems/recorders/aim_log"
 include "scripts/app/systems/recorders/move_log_keys"
 include "scripts/app/systems/recorders/move_log"
@@ -101,6 +115,10 @@ include "scripts/app/ui/hud_buttons"
 include "scripts/app/ui/player_bars"
 include "scripts/app/ui/stats_dialog"
 include "scripts/app/ui/unit_selection_dialog"
+include "scripts/app/ui/upgrades_card"
+include "scripts/app/ui/upgrades_dialog"
+include "scripts/app/ui/panels_close"
+include "scripts/app/ui/panels_reset"
 include "scripts/app/systems/scene"
 include "scripts/app/systems/intro_ui"
 include "scripts/app/systems/intro"
@@ -120,6 +138,8 @@ void main () {
     gt_UserSelectionDialogCallback_Init();
     gt_SBDialogAbilitiesCallback_Init();
     gt_AbilitiesSelectionDialogCallback_Init();
+    gt_PanelsClose_Init();
+    gt_PanelsReset_Init();
     gt_GUIEnvironmentSetup_Init();
     gt_UnitSelection_Init();
     gt_NewUnitSelection_Init();
@@ -214,6 +234,10 @@ void main () {
     gt_PodImpact_Init();
     gt_StompLand_Init();
     gt_HudMapClick_Init();
+    gt_UpgDialog_Init();
+    gt_Dash_Init();
+    gt_Grenade_Init();
+    gt_Angel_Init();
     gt_Scene_Init();
     gt_AimLog_Init();
     gt_MoveLog_Init();

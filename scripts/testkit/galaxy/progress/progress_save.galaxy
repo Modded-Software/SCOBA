@@ -6,7 +6,7 @@
 const string c_PGS_BANK = "SCOBAPROGSAVE";
 const int c_PGS_SKILL_A = 1;        // VoodooShield: first row
 const int c_PGS_SKILL_B = 5;        // BlindingCloud: second row, open after a first-row pick
-const int c_PGS_SKILL_OTHER = 2;    // PoisonNova: first row, closed by the pick of A
+const int c_PGS_SKILL_OTHER = 2;    // HydraliskFrenzy: first row, closed by the pick of A
 const int c_PGS_SKILL_ULT = 20;     // an ultimate: its tree needs 3 skills
 
 // The seat's save counts as looked for: the harness loads when it wants,

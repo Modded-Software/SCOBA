@@ -104081,6 +104081,135 @@
    "zmax": 12.4761,
    "zmin": -9.1389
   },
+  "SCOBAAngelMedivac": {
+   "actor": "SCOBAAngelMedivac",
+   "actorScale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "actors": [
+    "SCOBAAngelMedivac",
+    "GenericUnitStandard",
+    "GenericUnitBase",
+    "GenericUnitSelectable",
+    "GenericUnitMinimal"
+   ],
+   "files": [
+    "Assets\\Units\\Terran\\MedivacEX1\\MedivacEX1.m3"
+   ],
+   "inputs": "56b0252b75433b9904fd33d8ecd3ac1ffdc735eb48a6126c0db3261d7cdbf499",
+   "m3": "Assets\\Units\\Terran\\MedivacEX1\\MedivacEX1.m3",
+   "model": "Medivac",
+   "modelScale": [
+    0.7,
+    0.7,
+    0.7
+   ],
+   "models": [
+    "Medivac",
+    "MedivacBase",
+    "Unit"
+   ],
+   "reach": 1.3283,
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ],
+   "shapes": [
+    {
+     "c": [
+      0.0246,
+      -0.2125,
+      0.066
+     ],
+     "h": [
+      0.7424,
+      0.7764,
+      0.2966
+     ],
+     "k": "box",
+     "u": [
+      [
+       1.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.9962,
+       0.0872
+      ],
+      [
+       0.0,
+       -0.0872,
+       0.9962
+      ]
+     ]
+    },
+    {
+     "c": [
+      0.0246,
+      0.7841,
+      0.1883
+     ],
+     "k": "sphere",
+     "r": 0.4217
+    }
+   ],
+   "source": "fuzzy",
+   "zmax": 1.1804,
+   "zmin": -1.0484
+  },
+  "SCOBAGrenadeWeapon": {
+   "actor": "SCOBAGrenadeMissile",
+   "actorScale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "actors": [
+    "SCOBAGrenadeMissile",
+    "GenericAttackMissile"
+   ],
+   "files": [
+    "Assets\\Effects\\Terran\\PodMissile\\PodMissile.m3"
+   ],
+   "inputs": "fc7a2f2ec69ed171757fb7c5408bee879288378b6fc521611a4c03627141b1d1",
+   "m3": "Assets\\Effects\\Terran\\PodMissile\\PodMissile.m3",
+   "model": "TossGrenadeWeapon",
+   "modelScale": [
+    0.6,
+    0.6,
+    0.6
+   ],
+   "models": [
+    "TossGrenadeWeapon",
+    "MissileFX",
+    "FX"
+   ],
+   "reach": 0.2168,
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ],
+   "shapes": [
+    {
+     "c": [
+      0.0088,
+      -0.0058,
+      -0.0059
+     ],
+     "k": "sphere",
+     "r": 0.2063
+    }
+   ],
+   "source": "fuzzy",
+   "zmax": 0.2004,
+   "zmin": -0.2122
+  },
   "SCOBAHeroPod": {
    "actor": "SCOBAHeroPod",
    "actorScale": [
@@ -181073,7 +181202,7 @@
    "files": [
     "Assets\\Units\\Terran\\Tosh\\ToshSCOBA.m3"
    ],
-   "inputs": "9149a0c5a57f9e54c1eee2b67269eb3eb3b604e0e5de4f82848d39544900b0a2",
+   "inputs": "30b46514cbcf68b6ae3bc955f340530af1e3312bfcc8d4e3adf67165046087fc",
    "m3": "Assets\\Units\\Terran\\Tosh\\ToshSCOBA.m3",
    "model": "ToshSCOBA",
    "modelScale": [

@@ -17,7 +17,7 @@ from .progress_base import report
 SAVE_VERSION = 1            # c_HERO_SAVE_VERSION
 STAT_STEP = 0.01            # R-PROG-10: one point, of the data value
 SPEED_TOL_1000 = 5          # a fixed keeps 1/4096; the reads cut to 1/1000
-LEVEL_ONE_XP = 300          # level 1 ends here: 1 x 298 + 2^1
+LEVEL_ONE_XP = 300          # level 1 ends here: 1 x 300 (gf_XpLevelCost)
 STATE_KEYS = ("Level", "Xp", "StatPoints", "SkillPoints", "L0", "L1", "L2", "L3", "L4", "L5", "Skills")
 RAW_KEYS = ("Level", "Xp", "StatPoints", "SkillPoints", "L0", "L4", "Skills", "Writes", "Loads", "SkillsBack",
             "Dirty", "Ready", "LifeMax1000", "Life1000", "Speed1000", "ALearned", "AAbil", "BLearned", "BAbil")

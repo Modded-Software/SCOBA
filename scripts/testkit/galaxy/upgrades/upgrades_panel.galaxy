@@ -1,0 +1,125 @@
+// Upgrades harness, group `panel`: the HUD button, the panel and its two
+// tabs (R-UPG-1 to 3, R-UPG-8). The harness calls the functions a click
+// runs: a click itself is real mouse input, which makes a run invalid.
+
+// The button opens and closes the panel of one player. XP and a level do
+// not close an open panel and do not open a closed one (R-UPG-1, R-UPG-3).
+void gf_UgPanelToggle () {
+    string lv_s = "panel_toggle";
+    int lv_i;
+
+    gf_UgReset(lv_s);
+    gf_UgPanelSnap(lv_s, "t0");
+    gf_UpgPanelToggle(1);
+    gf_UgPanelSnap(lv_s, "open");
+    // Negative: player 2's button is player 2's panel.
+    gf_UpgPanelToggle(2);
+    gf_UgPanelSnap(lv_s, "p2open");
+    gf_UpgPanelToggle(2);
+    gf_UgPanelSnap(lv_s, "p2close");
+    // XP at the rate of a fight, no level.
+    for (lv_i = 0; lv_i < 10; lv_i += 1) {
+        gf_AwardExperience(1, 1);
+        Wait(0.25, c_timeGame);
+    }
+    gf_UgPanelSnap(lv_s, "xp");
+    gf_AwardExperience(1, c_UG_XP_LEVEL_UP);
+    Wait(0.5, c_timeGame);
+    gf_UgPanelSnap(lv_s, "lvl");
+    // Negative: player 2's level does not touch player 1's panel.
+    gf_AwardExperience(2, c_UG_XP_LEVEL_UP);
+    Wait(0.5, c_timeGame);
+    gf_UgPanelSnap(lv_s, "p2lvl");
+    gf_UpgPanelToggle(1);
+    gf_UgPanelSnap(lv_s, "close");
+    // Negative: a closed panel stays closed on XP and on a level.
+    gf_AwardExperience(1, 1);
+    gf_AwardExperience(1, c_UG_XP_LEVEL_UP);
+    Wait(0.5, c_timeGame);
+    gf_UgPanelSnap(lv_s, "closedLvl");
+    // Negative: a player that is no seat opens nothing.
+    gf_UpgPanelToggle(-1);
+    gf_UpgPanelToggle(16);
+    gf_UgPanelSnap(lv_s, "noSeat");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noSeatOpenLow", BoolToInt(gf_UpgPanelOpen(-1)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noSeatOpenHigh", BoolToInt(gf_UpgPanelOpen(16)));
+    // The texts the script sends: the button's hover and the panel's title,
+    // and the names on the tabs. A tab that is none has no name.
+    BankValueSetFromString(gv_dbgBank, lv_s, "buttonTip", c_UPG_BUTTON_TIP);
+    BankValueSetFromString(gv_dbgBank, lv_s, "tabHero", gf_UpgTabName(c_UPG_TAB_HERO));
+    BankValueSetFromString(gv_dbgBank, lv_s, "tabArmy", gf_UpgTabName(c_UPG_TAB_ARMY));
+    BankValueSetFromString(gv_dbgBank, lv_s, "tabNone", gf_UpgTabName(c_UPG_TABS));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "dialogMade", BoolToInt(gv_upgDialog != c_invalidDialogId));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "buttonMade", BoolToInt(gv_singleButtonButtonUpgrades != c_invalidDialogControlId));
+    BankSave(gv_dbgBank);
+}
+
+// Cinematic mode hides the open panel with the other map dialogs and
+// brings it back (the panel is a scene dialog, systems/scene).
+void gf_UgPanelCine () {
+    string lv_s = "panel_cine";
+
+    gf_UgReset(lv_s);
+    gf_UpgPanelToggle(1);
+    gf_UgPanelSnap(lv_s, "open");
+    gf_CineSet(1, true);
+    Wait(0.5, c_timeGame);
+    gf_UgPanelSnap(lv_s, "cineOn");
+    gf_CineSet(1, false);
+    Wait(0.5, c_timeGame);
+    gf_UgPanelSnap(lv_s, "cineOff");
+    // Negative: a closed panel is not opened by leaving cinematic mode.
+    gf_UpgPanelToggle(1);
+    gf_CineSet(1, true);
+    Wait(0.5, c_timeGame);
+    gf_CineSet(1, false);
+    Wait(0.5, c_timeGame);
+    gf_UgPanelSnap(lv_s, "closedAfter");
+}
+
+// The two tabs switch the page of one player (R-UPG-2). The tab is kept
+// over a close and an open.
+void gf_UgPanelTabs () {
+    string lv_s = "panel_tabs";
+
+    gf_UgReset(lv_s);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroItems", gv_upgTabCtls[c_UPG_TAB_HERO]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "armyItems", gv_upgTabCtls[c_UPG_TAB_ARMY]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "itemsLost", gv_upgTabCtlLost);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "tabButtonsMade", BoolToInt(gv_upgTabButton[c_UPG_TAB_HERO] != c_invalidDialogControlId && gv_upgTabButton[c_UPG_TAB_ARMY] != c_invalidDialogControlId && gv_upgTabButton[c_UPG_TAB_HERO] != gv_upgTabButton[c_UPG_TAB_ARMY]));
+    // Raw: what the engine says of an item while its dialog is closed.
+    gf_UgPanelSnap(lv_s, "closed");
+    gf_UpgPanelToggle(1);
+    gf_UgPanelSnap(lv_s, "open");
+    gf_UpgTabShow(1, c_UPG_TAB_ARMY);
+    gf_UgPanelSnap(lv_s, "army");
+    // Negative: player 2 opens on the Hero tab while player 1 is on Army.
+    gf_UpgPanelToggle(2);
+    gf_UgPanelSnap(lv_s, "p2open");
+    gf_UpgTabShow(2, c_UPG_TAB_ARMY);
+    gf_UpgTabShow(2, c_UPG_TAB_HERO);
+    gf_UgPanelSnap(lv_s, "p2back");
+    gf_UpgPanelToggle(2);
+    // The tab is kept over a close and an open.
+    gf_UpgPanelToggle(1);
+    gf_UgPanelSnap(lv_s, "shut");
+    gf_UpgPanelToggle(1);
+    gf_UgPanelSnap(lv_s, "reopen");
+    // The same tab again changes nothing.
+    gf_UpgTabShow(1, c_UPG_TAB_ARMY);
+    gf_UgPanelSnap(lv_s, "armyAgain");
+    gf_UpgTabShow(1, c_UPG_TAB_HERO);
+    gf_UgPanelSnap(lv_s, "hero");
+    // Negative: a tab that is none, and a player that is no seat.
+    gf_UpgTabShow(1, c_UPG_TABS);
+    gf_UpgTabShow(1, -1);
+    gf_UpgTabShow(16, c_UPG_TAB_ARMY);
+    gf_UgPanelSnap(lv_s, "noTab");
+    gf_UpgPanelToggle(1);
+}
+
+void gf_UgPanelGroup () {
+    gf_UgPanelToggle();
+    gf_UgPanelCine();
+    gf_UgPanelTabs();
+}

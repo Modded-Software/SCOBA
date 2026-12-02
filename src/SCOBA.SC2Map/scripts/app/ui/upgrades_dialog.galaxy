@@ -1,0 +1,276 @@
+// Module: ui/upgrades_dialog
+// The Upgrades panel (REQ-UPGRADES 3.1, SPEC-UPGRADES 6): one dialog, two
+// tab buttons at its top, one page per tab. A page: its caption, the card
+// (a grid of icon buttons, as a command card), and on the Army tab the
+// strip of group buttons, one building icon each. The HUD button opens
+// and closes it (ui/hud_buttons, ui/stats_dialog). Every show and hide is
+// per player. What a cell shows: ui/upgrades_card.
+
+string gf_UpgTabName (int lp_tab) {
+    if (lp_tab == c_UPG_TAB_HERO) {
+        return c_UPG_TAB_HERO_NAME;
+    }
+    if (lp_tab == c_UPG_TAB_ARMY) {
+        return c_UPG_TAB_ARMY_NAME;
+    }
+    return "";
+}
+
+bool gf_UpgPanelSeat (int lp_player) {
+    return lp_player >= 0 && lp_player < 16;
+}
+
+bool gf_UpgPanelOpen (int lp_player) {
+    if (!gf_UpgPanelSeat(lp_player) || gv_upgDialog == c_invalidDialogId) {
+        return false;
+    }
+    return DialogIsVisible(gv_upgDialog, lp_player);
+}
+
+// A dialog item that belongs to one tab: shown with it, hidden with the
+// other. It starts hidden for everyone; gf_UpgTabShow shows it.
+void gf_UpgTabAdd (int lp_tab, int lp_control) {
+    if (lp_tab < 0 || lp_tab >= c_UPG_TABS) {
+        return;
+    }
+    if (gv_upgTabCtls[lp_tab] >= c_UPG_TAB_CTLS) {
+        gv_upgTabCtlLost += 1;
+        return;
+    }
+    gv_upgTabCtl[lp_tab][gv_upgTabCtls[lp_tab]] = lp_control;
+    gv_upgTabCtls[lp_tab] += 1;
+    DialogControlSetVisible(lp_control, PlayerGroupAll(), false);
+}
+
+// Shows the page of one tab to one player and hides the other tab's
+// (R-UPG-2). The tab is kept for that player. A tab that is none: nothing.
+void gf_UpgTabShow (int lp_player, int lp_tab) {
+    playergroup lv_one;
+    int lv_tab;
+    int lv_i;
+
+    if (!gf_UpgPanelSeat(lp_player) || lp_tab < 0 || lp_tab >= c_UPG_TABS || gv_upgDialog == c_invalidDialogId) {
+        return;
+    }
+    lv_one = PlayerGroupSingle(lp_player);
+    gv_upgTab[lp_player] = lp_tab;
+    gv_upgTabShows[lp_player] += 1;
+    for (lv_tab = 0; lv_tab < c_UPG_TABS; lv_tab += 1) {
+        libNtve_gf_SetDialogItemToggled(gv_upgTabButton[lv_tab], lv_tab == lp_tab, lv_one);
+        for (lv_i = 0; lv_i < gv_upgTabCtls[lv_tab]; lv_i += 1) {
+            DialogControlSetVisible(gv_upgTabCtl[lv_tab][lv_i], lv_one, lv_tab == lp_tab);
+        }
+    }
+    gf_UpgPanelRefresh(lp_player);
+}
+
+// The Army tab: shows the upgrades of one group to one player. A group that
+// is none, or of the hidden race: nothing.
+void gf_UpgGroupShow (int lp_player, int lp_group) {
+    if (!gf_UpgPanelSeat(lp_player) || lp_group < 0 || lp_group >= gv_upgGroups) {
+        return;
+    }
+    if (gv_upgGroupRace[lp_group] != c_UPG_ARMY_RACE) {
+        return;
+    }
+    gv_upgGroupSel[lp_player] = lp_group;
+    gf_UpgPanelRefresh(lp_player);
+}
+
+// The HUD button: opens or closes the panel of one player (R-UPG-1). It
+// opens on the tab that player saw last.
+void gf_UpgPanelToggle (int lp_player) {
+    if (!gf_UpgPanelSeat(lp_player) || gv_upgDialog == c_invalidDialogId) {
+        return;
+    }
+    gv_upgPanelToggles[lp_player] += 1;
+    if (DialogIsVisible(gv_upgDialog, lp_player)) {
+        DialogSetVisible(gv_upgDialog, PlayerGroupSingle(lp_player), false);
+        return;
+    }
+    gf_UpgTabShow(lp_player, gv_upgTab[lp_player]);
+    DialogSetVisible(gv_upgDialog, PlayerGroupSingle(lp_player), true);
+}
+
+// One icon button: a square button, and the icon inside it. The button
+// takes the click and has the hover; the icon has neither. The render
+// order is stated, as in the abilities panel. Returns the button; the
+// icon is DialogControlLastCreated.
+int gf_UpgIconButtonCreate (int lp_x, int lp_y, int lp_size, int lp_inlay, string lp_icon, text lp_tip) {
+    int lv_button;
+
+    libNtve_gf_CreateDialogItemButton(gv_upgDialog, lp_size, lp_size, c_anchorTopLeft, lp_x, lp_y, lp_tip, StringToText(""), "");
+    lv_button = DialogControlLastCreated();
+    libNtve_gf_SetDialogItemRenderPriority(lv_button, c_UPG_Z_BUTTON, PlayerGroupAll());
+    libNtve_gf_CreateDialogItemImage(gv_upgDialog, lp_size - (lp_inlay * 2), lp_size - (lp_inlay * 2), c_anchorTopLeft, lp_x + lp_inlay, lp_y + lp_inlay, StringToText(""), lp_icon, c_triggerImageTypeNormal, false, Color(100,100,100), c_triggerBlendModeNormal);
+    libNtve_gf_SetDialogItemRenderPriority(DialogControlLastCreated(), c_UPG_Z_ICON, PlayerGroupAll());
+    return lv_button;
+}
+
+// The cells of the card, made once for all players and hidden: the
+// refresh of a player shows the ones its page has an upgrade for. Left to
+// right, top to bottom.
+void gf_UpgSlotsCreate (int lp_y) {
+    int lv_step = c_UPG_CELL + c_UPG_CELL_GAP;
+    int lv_i;
+    int lv_x;
+    int lv_y;
+
+    for (lv_i = 0; lv_i < c_UPG_SLOTS; lv_i += 1) {
+        lv_x = c_UPG_BORDER + (lv_step * ModI(lv_i, c_UPG_COLS));
+        lv_y = lp_y + (lv_step * (lv_i / c_UPG_COLS));
+        gv_upgSlotButton[lv_i] = gf_UpgIconButtonCreate(lv_x, lv_y, c_UPG_CELL, c_UPG_ICON_INLAY, c_UPG_ICON_NONE, StringToText(""));
+        gv_upgSlotIcon[lv_i] = DialogControlLastCreated();
+        // The rank number: in the icon's bottom right corner.
+        libNtve_gf_CreateDialogItemLabel(gv_upgDialog, c_UPG_CELL - (c_UPG_ICON_INLAY * 2) - 4, c_UPG_RANK_H, c_anchorTopLeft, lv_x + c_UPG_ICON_INLAY, lv_y + c_UPG_CELL - c_UPG_ICON_INLAY - c_UPG_RANK_H, StringToText(""), Color(100,100,100), false, 2.0);
+        gv_upgSlotRank[lv_i] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemStyle(gv_upgSlotRank[lv_i], "SCOBAUpgRank", PlayerGroupAll());
+        libNtve_gf_SetDialogItemRenderPriority(gv_upgSlotRank[lv_i], c_UPG_Z_RANK, PlayerGroupAll());
+        gf_UpgSlotShow(lv_i, PlayerGroupAll(), false);
+    }
+}
+
+// The group buttons of the Army tab, in the strip: the building's icon,
+// its name and its count of upgrades on hover (R-UPG-70). A group of the
+// shown race belongs to the tab. A group of the other race is made and
+// never shown (R-UPG-71).
+void gf_UpgGroupsCreate (int lp_y) {
+    int lv_step = c_UPG_GROUP_CELL + c_UPG_CELL_GAP;
+    int[3] lv_n;
+    int lv_g;
+    int lv_race;
+    string lv_icon;
+
+    for (lv_g = 0; lv_g < gv_upgGroups; lv_g += 1) {
+        lv_race = gv_upgGroupRace[lv_g];
+        lv_icon = gv_upgGroupIconPath[lv_g];
+        if (lv_icon == "") {
+            lv_icon = c_UPG_ICON_NONE;
+        }
+        gv_upgGroupButton[lv_g] = gf_UpgIconButtonCreate(c_UPG_BORDER + (lv_step * ModI(lv_n[lv_race], c_UPG_GROUP_COLS)), lp_y + (lv_step * (lv_n[lv_race] / c_UPG_GROUP_COLS)), c_UPG_GROUP_CELL, c_UPG_GROUP_INLAY, lv_icon, StringToText(gf_TipTitle(gv_upgGroupName[lv_g], "") + gf_TipLine("Upgrades: " + IntToString(gv_upgGroupRows[lv_g]))));
+        gv_upgGroupIcon[lv_g] = DialogControlLastCreated();
+        lv_n[lv_race] += 1;
+        if (lv_race == c_UPG_ARMY_RACE) {
+            gf_UpgTabAdd(c_UPG_TAB_ARMY, gv_upgGroupButton[lv_g]);
+            gf_UpgTabAdd(c_UPG_TAB_ARMY, gv_upgGroupIcon[lv_g]);
+        }
+        else {
+            DialogControlSetVisible(gv_upgGroupButton[lv_g], PlayerGroupAll(), false);
+            DialogControlSetVisible(gv_upgGroupIcon[lv_g], PlayerGroupAll(), false);
+        }
+    }
+}
+
+// The first group of the shown race; 0 when there is none.
+int gf_UpgGroupFirst () {
+    int lv_g;
+
+    for (lv_g = 0; lv_g < gv_upgGroups; lv_g += 1) {
+        if (gv_upgGroupRace[lv_g] == c_UPG_ARMY_RACE) {
+            return lv_g;
+        }
+    }
+    return 0;
+}
+
+// The height of the strip: the lines the shown race's group buttons take.
+int gf_UpgStripHeight () {
+    int lv_n = 0;
+    int lv_lines;
+    int lv_g;
+
+    for (lv_g = 0; lv_g < gv_upgGroups; lv_g += 1) {
+        if (gv_upgGroupRace[lv_g] == c_UPG_ARMY_RACE) {
+            lv_n += 1;
+        }
+    }
+    lv_lines = (lv_n + c_UPG_GROUP_COLS - 1) / c_UPG_GROUP_COLS;
+    if (lv_lines < 1) {
+        return 0;
+    }
+    return (c_UPG_GROUP_CELL * lv_lines) + (c_UPG_CELL_GAP * (lv_lines - 1));
+}
+
+// Where the card starts, from the panel's top: below the title, the tab
+// buttons and the caption.
+int gf_UpgCardY () {
+    return c_UPG_BORDER + c_UPG_TITLE_H + c_UPG_TAB_GAP + c_UPG_TAB_H + c_UPG_PAGE_GAP + c_UPG_TITLE_H + c_UPG_TAB_GAP;
+}
+
+int gf_UpgPanelHeight () {
+    return gf_UpgCardY() + c_UPG_CARD_H + c_UPG_PAGE_GAP + gf_UpgStripHeight() + c_UPG_BORDER;
+}
+
+void gf_UpgPanelCreate () {
+    int lv_tabY = c_UPG_BORDER + c_UPG_TITLE_H + c_UPG_TAB_GAP;
+    int lv_headY = lv_tabY + c_UPG_TAB_H + c_UPG_PAGE_GAP;
+    int lv_tab;
+    int lv_p;
+
+    gf_UpgTableInit();
+    DialogCreate(c_UPG_CARD_W + (c_UPG_BORDER * 2), gf_UpgPanelHeight(), c_anchorTopRight, c_UPG_PANEL_X, c_UPG_PANEL_Y, true);
+    gv_upgDialog = DialogLastCreated();
+    DialogSetRenderPriority(gv_upgDialog, c_UPG_Z_DIALOG);
+    libNtve_gf_CreateDialogItemLabel(gv_upgDialog, c_UPG_CARD_W, c_UPG_TITLE_H, c_anchorTopLeft, c_UPG_BORDER, c_UPG_BORDER, StringToText(c_UPG_BUTTON_TIP), Color(100,100,100), false, 2.0);
+    for (lv_tab = 0; lv_tab < c_UPG_TABS; lv_tab += 1) {
+        libNtve_gf_CreateDialogItemButton(gv_upgDialog, c_UPG_TAB_W, c_UPG_TAB_H, c_anchorTopLeft, c_UPG_BORDER + ((c_UPG_TAB_W + c_UPG_TAB_GAP) * lv_tab), lv_tabY, gf_Tip(gf_UpgTabName(lv_tab), ""), StringToText(gf_UpgTabName(lv_tab)), "");
+        gv_upgTabButton[lv_tab] = DialogControlLastCreated();
+        // A smaller font than the stock button text (operator 2026-12-02).
+        libNtve_gf_SetDialogItemStyle(gv_upgTabButton[lv_tab], "SCOBAUpgTab", PlayerGroupAll());
+        // The caption: whose upgrades the card shows. Hero tab: the
+        // commander. Army tab: the chosen group (gf_UpgGroupRefresh).
+        libNtve_gf_CreateDialogItemLabel(gv_upgDialog, c_UPG_CARD_W, c_UPG_TITLE_H, c_anchorTopLeft, c_UPG_BORDER, lv_headY, UnitTypeGetName(c_UPG_COMMANDER), Color(100,100,100), false, 2.0);
+        gv_upgTabHead[lv_tab] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemStyle(gv_upgTabHead[lv_tab], "SCOBAStatLine", PlayerGroupAll());
+        gf_UpgTabAdd(lv_tab, gv_upgTabHead[lv_tab]);
+    }
+    gf_UpgSlotsCreate(gf_UpgCardY());
+    gf_UpgGroupsCreate(gf_UpgCardY() + c_UPG_CARD_H + c_UPG_PAGE_GAP);
+    // The panel starts closed (R-UPG-1), each seat on the Hero tab (R-UPG-2)
+    // and on the first group of the Army tab.
+    DialogSetVisible(gv_upgDialog, PlayerGroupAll(), false);
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_upgTab[lv_p] = c_UPG_TAB_HERO;
+        gv_upgGroupSel[lv_p] = gf_UpgGroupFirst();
+    }
+}
+
+// A click in the panel: a tab, a group, or the icon button of an upgrade,
+// which buys its next rank. Each only maps the control to the code a test
+// calls too. The HUD button's click is in ui/stats_dialog.
+bool gt_UpgDialog_Func (bool testConds, bool runActions) {
+    int lv_control = EventDialogControl();
+    int lv_i;
+
+    if (!runActions) {
+        return true;
+    }
+    // Input hold of this player (systems/input_hold).
+    if (gf_InputHeld(EventPlayer())) {
+        return true;
+    }
+    for (lv_i = 0; lv_i < c_UPG_TABS; lv_i += 1) {
+        if (lv_control == gv_upgTabButton[lv_i]) {
+            gf_UpgTabShow(EventPlayer(), lv_i);
+            return true;
+        }
+    }
+    for (lv_i = 0; lv_i < gv_upgGroups; lv_i += 1) {
+        if (lv_control == gv_upgGroupButton[lv_i]) {
+            gf_UpgGroupShow(EventPlayer(), lv_i);
+            return true;
+        }
+    }
+    for (lv_i = 0; lv_i < c_UPG_SLOTS; lv_i += 1) {
+        if (lv_control == gv_upgSlotButton[lv_i]) {
+            gf_UpgBuy(EventPlayer(), gf_UpgSlotRowOf(EventPlayer(), lv_i));
+            return true;
+        }
+    }
+    return true;
+}
+
+void gt_UpgDialog_Init () {
+    gt_UpgDialog = TriggerCreate("gt_UpgDialog_Func");
+    TriggerAddEventDialogControl(gt_UpgDialog, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeClick);
+}

@@ -1,0 +1,216 @@
+// Module: core/upgrades
+// Upgrades (REQ-UPGRADES, SPEC-UPGRADES): constants, the table, the state
+// of each player and the prototypes. The table and the buy:
+// systems/upgrades. The panel: ui/upgrades_dialog, ui/upgrades_card.
+
+// The HUD button's hover text and the panel's title (R-UPG-1).
+const string c_UPG_BUTTON_TIP = "Upgrades";
+
+// The tabs (R-UPG-2). The number is the index of every tab array.
+const int c_UPG_TAB_HERO = 0;
+const int c_UPG_TAB_ARMY = 1;
+const int c_UPG_TABS = 2;
+const string c_UPG_TAB_HERO_NAME = "Hero Upgrades";
+const string c_UPG_TAB_ARMY_NAME = "Army Upgrades";
+// Dialog items one tab can hold.
+const int c_UPG_TAB_CTLS = 96;
+
+// The panel (operator 2026-12-02: the way the game shows upgrades, a
+// command card of icon buttons, no table of text rows). From the top: the
+// title, the tab buttons, the caption of the page, the card, the strip
+// (the group buttons of the Army tab). The panel is as wide as the card.
+// Its height: gf_UpgPanelHeight.
+const int c_UPG_BORDER = 30;
+const int c_UPG_TITLE_H = 28;
+const int c_UPG_TAB_W = 198;        // two tabs and their gap: the card's width
+const int c_UPG_TAB_H = 48;
+const int c_UPG_TAB_GAP = 8;
+const int c_UPG_PAGE_GAP = 12;
+// The card: 5 x 3 icon buttons, as a command card. A cell is a button, the
+// upgrade's icon inside it, and the rank number in the icon's corner.
+const int c_UPG_COLS = 5;
+const int c_UPG_CARD_ROWS = 3;
+const int c_UPG_CELL = 76;
+const int c_UPG_CELL_GAP = 6;
+const int c_UPG_ICON_INLAY = 6;
+const int c_UPG_RANK_H = 22;
+const int c_UPG_CARD_W = 404;       // 5 cells and 4 gaps
+const int c_UPG_CARD_H = 240;       // 3 cells and 2 gaps
+// The strip: one icon button a group, the building's icon.
+const int c_UPG_GROUP_CELL = 52;
+const int c_UPG_GROUP_INLAY = 5;
+const int c_UPG_GROUP_COLS = 7;
+// Render order, as the abilities panel: the dialog, a button, its icon,
+// the number on the icon.
+const int c_UPG_Z_DIALOG = 512;
+// Where the panel sits (operator 2026-12-02): on the right edge of the
+// view, below the reinforcements line. That line's dialog is at the top
+// right, x -10, y 66, 52 high (ui/player_bars gf_PlayerBarsInfoCreate).
+const int c_UPG_PANEL_X = -10;
+const int c_UPG_PANEL_Y = 122;      // 66 + 52 + 4
+const int c_UPG_Z_BUTTON = 514;
+const int c_UPG_Z_ICON = 515;
+const int c_UPG_Z_RANK = 516;
+// The icon of an upgrade that cannot be bought now: gray and dim, the
+// look of a command button whose requirement is not met (R-UPG-5).
+const fixed c_UPG_DIM = 45.0;       // percent of the icon's colour
+
+// --- the table (R-UPG-7) -----------------------------------------------
+
+const string c_UPG_COMMANDER = "ToshSCOBA";     // hero upgrades act on this body only (R-UPG-13)
+const int c_UPG_PLAYERS = 8;        // the size of the per-player arrays
+const int c_UPG_ROWS = 160;         // rows of both tabs
+const int c_UPG_RANKS = 8;          // the rank is the index: 1 to 7
+const int c_UPG_SLOTS = 15;         // cells of the card: c_UPG_COLS x c_UPG_CARD_ROWS
+const int c_UPG_GROUPS = 20;        // groups of the Army tab, both races
+const int c_UPG_NO_ROW_ID = -1;
+
+const int c_UPG_RACE_NONE = 0;
+const int c_UPG_RACE_TERRAN = 1;
+const int c_UPG_RACE_ZERG = 2;
+// The race the Army tab shows. The rows of the other are made and hidden
+// (R-UPG-71).
+const int c_UPG_ARMY_RACE = c_UPG_RACE_TERRAN;
+
+// Cost kinds (R-UPG-12, R-UPG-72).
+const int c_UPG_COST_LEVEL = 0;     // open level x c_UPG_COST_STEP x 2^(rank - 1)
+const int c_UPG_COST_DATA = 1;      // the row's own numbers
+const int c_UPG_COST_STEP = 100;
+// Ammunition rank 1 costs this in minerals and in gas, not the formula's
+// 500 (operator 2026-12-02). Ranks 2 to 7 keep the formula.
+const int c_UPG_AMMO_FIRST_COST = 300;
+const int c_UPG_RES_MINERALS = 0;
+const int c_UPG_RES_VESPENE = 1;
+
+// The hero rows, in the order of the tab (R-UPG-10). The number is the row.
+const int c_UPG_DOUBLE_JUMP = 0;
+const int c_UPG_DASH = 1;
+const int c_UPG_DAMAGE_REDUCTION = 2;
+const int c_UPG_ENERGY = 3;
+const int c_UPG_AMMUNITION = 4;
+const int c_UPG_GRENADE_STUN = 5;
+const int c_UPG_GRENADE_EXPLOSIVE = 6;
+const int c_UPG_GRENADE_BURNING = 7;
+const int c_UPG_GUARDIAN_ANGEL = 8;
+const int c_UPG_HERO_ROWS = 9;
+
+// The engine upgrades of the hero rows (UpgradeData.xml).
+const string c_UPG_TECH_ARMOR = "SCOBAUpgArmor";
+const string c_UPG_TECH_ENERGY = "SCOBAUpgEnergy";
+const string c_UPG_TECH_AMMO = "SCOBAUpgAmmo";
+const string c_UPG_TECH_STUN = "SCOBAUpgGrenadeStun";
+const string c_UPG_TECH_BLAST = "SCOBAUpgGrenadeBlast";
+const string c_UPG_TECH_BURN = "SCOBAUpgGrenadeBurn";
+
+// gf_UpgCheck results, in the order of the tests.
+const int c_UPG_OK = 0;
+const int c_UPG_NO_ROW = 1;
+const int c_UPG_NO_PLAYER = 2;      // no wallet player
+const int c_UPG_MAX = 3;            // every rank bought
+const int c_UPG_LEVEL = 4;          // rank 0 and the hero below the open level
+const int c_UPG_POOR = 5;
+
+// Why the next rank cannot be bought, as the hover says it (R-UPG-5).
+const string c_UPG_WHY_POOR = "Not enough minerals or gas";
+const string c_UPG_WHY_MAX = "All ranks bought";
+const string c_UPG_WHY_LEVEL = "Requires hero level ";
+const string c_UPG_WHY_COLOR = "FF4040";
+
+int gv_upgRows;                                 // rows made
+int gv_upgRowsLost;                             // rows past c_UPG_ROWS (tests)
+int[c_UPG_ROWS] gv_upgRowTab;
+int[c_UPG_ROWS] gv_upgRowGroup;                 // -1: none (a hero row)
+int[c_UPG_ROWS] gv_upgRowRace;
+string[c_UPG_ROWS] gv_upgRowName;               // hero: the name; army: the first rank's upgrade
+text[c_UPG_ROWS] gv_upgRowTitle;                // the name shown
+string[c_UPG_ROWS] gv_upgRowIcon;
+string[c_UPG_ROWS] gv_upgRowTipLink;            // army: the text key of the stock hover; "" none
+int[c_UPG_ROWS] gv_upgRowRanks;
+int[c_UPG_ROWS] gv_upgRowLevel;                 // the open level; 0 none
+int[c_UPG_ROWS] gv_upgRowCostKind;
+int[c_UPG_ROWS][c_UPG_RANKS] gv_upgRowMinerals; // c_UPG_COST_DATA: the cost of each rank
+int[c_UPG_ROWS][c_UPG_RANKS] gv_upgRowVespene;
+string[c_UPG_ROWS][c_UPG_RANKS] gv_upgRowTech;  // the engine upgrade of each rank; "" none
+bool[c_UPG_ROWS] gv_upgRowTechLevels;           // one engine upgrade, a level per rank
+
+// --- the state of a player ---------------------------------------------
+
+int[c_UPG_PLAYERS][c_UPG_ROWS] gv_upgRank;      // ranks bought; hero rows are in the save
+int[c_UPG_PLAYERS] gv_upgLast;                  // last gf_UpgBuy result (tests)
+int[c_UPG_PLAYERS] gv_upgBuys;                  // buys made (tests)
+int[c_UPG_PLAYERS] gv_upgSaveOther;             // loads of a save of another commander (tests)
+int gv_upgTechMissing;                          // levels asked of an engine upgrade the data lacks (tests)
+
+// --- the panel ---------------------------------------------------------
+
+int gv_upgDialog = c_invalidDialogId;
+int[c_UPG_TABS] gv_upgTabButton;
+int[c_UPG_TABS] gv_upgTabHead;                  // the caption of each tab's page
+int[c_UPG_TABS][c_UPG_TAB_CTLS] gv_upgTabCtl;   // the dialog items of each tab
+int[c_UPG_TABS] gv_upgTabCtls;                  // how many each tab has
+int gv_upgTabCtlLost;                           // items past c_UPG_TAB_CTLS, for tests
+int[16] gv_upgTab;                              // the tab each player saw last
+int[16] gv_upgTabShows;                         // tab shows sent, for tests
+int[16] gv_upgPanelToggles;                     // button presses taken, for tests
+// The cells of the card: c_UPG_SLOTS of them, made once. Which upgrade a
+// cell shows, and how, is per player.
+int[c_UPG_SLOTS] gv_upgSlotButton;              // the click and the hover
+int[c_UPG_SLOTS] gv_upgSlotIcon;                // the upgrade's icon, in the button
+int[c_UPG_SLOTS] gv_upgSlotRank;                // "2/7", in the icon's corner
+int[16][c_UPG_SLOTS] gv_upgSlotRow;             // the row a cell shows; -1 none
+string[16][c_UPG_SLOTS] gv_upgSlotText;         // "rank|cost|why" as sent (tests)
+string[16][c_UPG_SLOTS] gv_upgSlotTip;          // the hover's lines below the name, as sent (tests)
+int[16] gv_upgSlotsLost;                        // rows of the page past c_UPG_SLOTS (tests)
+int[16] gv_upgRefreshes;                        // panel refreshes (tests)
+// The groups of the Army tab (section 9): one research list each.
+int gv_upgGroups;
+int gv_upgGroupsLost;
+string[c_UPG_GROUPS] gv_upgGroupAbil;
+string[c_UPG_GROUPS] gv_upgGroupName;
+int[c_UPG_GROUPS] gv_upgGroupRace;
+int[c_UPG_GROUPS] gv_upgGroupRows;              // rows the group got
+string[c_UPG_GROUPS] gv_upgGroupFace;           // the building's button in the game data
+string[c_UPG_GROUPS] gv_upgGroupIconPath;       // that button's icon; "" none
+int gv_upgGroupNoIcon;                          // groups whose building has no icon in the data (tests)
+int[c_UPG_GROUPS] gv_upgGroupButton;
+int[c_UPG_GROUPS] gv_upgGroupIcon;              // the icon in the button
+int[16] gv_upgGroupSel;                         // the group each player saw last
+int gv_upgArmyMissing;                          // groups the catalog lacks (tests)
+trigger gt_UpgDialog;
+
+// systems/upgrades/table
+void gf_UpgTableInit ();
+bool gf_UpgRowIs (int lp_row);
+// systems/upgrades/hero_apply
+bool gf_UpgSeat (int lp_player);
+int gf_UpgRankOf (int lp_player, int lp_row);
+int gf_UpgRankOn (int lp_player, int lp_row);
+void gf_UpgTechSync (int lp_player, int lp_row);
+void gf_UpgHeroSync (int lp_player);
+// systems/upgrades/save
+void gf_UpgSaveWrite (bank lp_bank, string lp_section, int lp_player);
+void gf_UpgSaveRead (bank lp_bank, string lp_section, int lp_player);
+// systems/upgrades/buy
+int gf_UpgCost (int lp_row, int lp_rank, int lp_resource);
+int gf_UpgCheck (int lp_player, int lp_row);
+bool gf_UpgBuy (int lp_player, int lp_row);
+// systems/upgrades/army
+void gf_UpgTableArmy ();
+// systems/upgrades/dash
+void gf_DashKey (int lp_player, int lp_key, bool lp_down);
+bool gf_DashOwnsLower (int lp_player);
+// systems/upgrades/grenade
+bool gf_GrenadeLeftPress (int lp_player);
+// systems/upgrades/angel
+bool gf_AngelStart (int lp_player);
+void gf_AngelEnd (int lp_player);
+// ui/upgrades_dialog, ui/upgrades_card
+string gf_UpgTabName (int lp_tab);
+bool gf_UpgPanelSeat (int lp_player);
+bool gf_UpgPanelOpen (int lp_player);
+void gf_UpgTabAdd (int lp_tab, int lp_control);
+void gf_UpgTabShow (int lp_player, int lp_tab);
+void gf_UpgGroupShow (int lp_player, int lp_group);
+void gf_UpgPanelToggle (int lp_player);
+void gf_UpgPanelRefresh (int lp_player);
+void gf_UpgPanelCreate ();

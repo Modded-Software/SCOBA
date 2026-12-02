@@ -1,7 +1,7 @@
 # REQ-LAUNCH-DIALOG: Launch Dialog of the Dock Icons
 
 **Date:** 2026-11-26
-**Status:** Asked by the operator on 2026-11-26. In the agent's words, not a
+**Status:** Asked by the operator on 2026-11-26. In the agent's words rather than a
 quote: a click on a SCOBA dock icon shows a GNOME dialog with the progress
 and a visible log of the build and the launch. It stays open when errors
 show. It is helpful and it answers at once.
@@ -13,7 +13,7 @@ The specification lists the state of each requirement.
 In scope:
 
 - the dock entries `SCOBA`, `SCOBA FG`, their `Instant Launch (no build)`
-  action, and `SCOBA Editor`;
+  actions, and `SCOBA Editor`;
 - the dialog they open: steps, progress, log, errors, buttons.
 
 Out of scope:
@@ -57,6 +57,7 @@ Out of scope:
 | R-DLG-14 | The dialog MUST stay usable under a flood of output. A run of 30 000 lines MUST show its end within 20 s. |
 | R-DLG-15 | The installers MUST fail before they write an entry when the dialog cannot load. `make deps-check` MUST report the dialog's toolkit. |
 | R-DLG-16 | The dialog MUST use what GNOME ships: `gjs`, GTK 4 and libadwaita. |
+| R-DLG-17 | Operator 2026-12-02: the right-click menu of `SCOBA` and `SCOBA FG` MUST offer two more instant launches (no build), one at 1280x800 and one at 1920x1200, both in a window with no frame. The other entries MUST keep the framed 1920x1080 window. |
 
 ## 4. Acceptance
 
@@ -67,6 +68,7 @@ Out of scope:
 | AC-DLG-3 | `Instant Launch (no build)` and `SCOBA Editor` show the dialog too. Operator check. |
 | AC-DLG-4 | The dialog looks like a GNOME window and reads well: layout, colours, the spinner, the banner. Operator check. |
 | AC-DLG-5 | The dialog window sits under the icon that was clicked in the dock. Operator check. |
+| AC-DLG-6 | The two borderless entries open the game at their size with no frame or title bar; a later plain launch has its frame again (R-DLG-17). Operator check. The entries and their environment are host-tested (`test_install_dock_icon`). |
 
 ## 5. Open points
 

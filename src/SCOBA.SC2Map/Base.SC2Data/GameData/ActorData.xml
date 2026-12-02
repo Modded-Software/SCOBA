@@ -734,6 +734,36 @@
         <On Terms="UnitPortrait.*.Configure" Target="::PortraitGameSelf" Send="AnimPlay Visor Morph,Stand PlayForever 0.000000"/>
         <Aliases value="_UnitMedium"/>
     </CActorUnit>
+    <!-- The Guardian Angel Medivac (UnitData SCOBAAngelMedivac): the stock
+         Medivac look. Parent is the GenericUnitStandard template with the
+         stock Medivac fields copied and the model explicit, as for
+         SCOBAVikingHero above (a stock actor as parent drew the stand-in
+         sphere). The transport lines are left out: the unit has no
+         transport. The heal beam's own actors are made by the MedivacHeal
+         effect, for any caster. How it looks is an operator check. -->
+    <CActorUnit id="SCOBAAngelMedivac" parent="GenericUnitStandard" unitName="SCOBAAngelMedivac">
+        <Model value="Medivac"/>
+        <Baselines index="Walk" BlendIn="1.500000" BlendOut="2.000000"/>
+        <DeathArray index="Normal" ModelLink="MedivacDeath" SoundLink="Medivac_Explode"/>
+        <On Terms="Abil.MedivacHeal.SourceChannelStart" Send="$Spell PlayForever"/>
+        <On Terms="Abil.MedivacHeal.SourceChannelStop" Send="AnimClear Spell"/>
+        <PortraitModel value="MedivacPortrait"/>
+        <BarWidth value="80"/>
+        <BarOffset value="50"/>
+        <NameOffset value="50"/>
+        <UnitIcon value="Assets\Textures\btn-unit-terran-medivac.dds"/>
+        <HeroIcon value="Assets\Textures\btn-unit-terran-medivac.dds"/>
+        <GroupIcon>
+            <Image value="Assets\Textures\Wireframe-Terran-Medivac.dds"/>
+        </GroupIcon>
+        <Wireframe>
+            <Image value="Assets\Textures\Wireframe-Terran-Medivac.dds"/>
+        </Wireframe>
+        <AbilSoundArray AbilCmd="MedivacHeal,Execute" Sound="Medivac_HealVO"/>
+        <LifeArmorIcon value="Assets\Textures\btn-upgrade-terran-shipplatinglevel0.dds"/>
+        <HostSiteOps Ops="SOpBankerMedivac"/>
+        <Aliases value="_UnitLarge"/>
+    </CActorUnit>
     <!-- 6x6 gas (R-BASE-35, operator 2026-11-20): twice the stock size, as
          their footprints (FootprintData.xml) and radii (UnitData.xml). -->
     <CActorUnit id="VespeneGeyser">
@@ -754,4 +784,36 @@
     <CActorSplat id="VespeneGeyserSplat">
         <Scale value="2.000000"/>
     </CActorSplat>
+    <!-- Grenades (REQ-UPGRADES O-UPG-28, SPEC-UPGRADES 8.6): how they look
+         comes from the game's own models. The grenade in flight:
+         TossGrenadeWeapon (liberty campaign). Where it lands: Stun,
+         GhostEMPAttackImpactEffect; Explosive, TossGrenadeImpact and its
+         sound; Burning, SOAMothershipLineAttackGroundFire (void campaign)
+         for as long as the fire lasts. How they look and sound is an
+         operator check. -->
+    <CActorMissile id="SCOBAGrenadeMissile" parent="GenericAttackMissile" unitName="SCOBAGrenadeWeapon">
+        <Model value="TossGrenadeWeapon"/>
+    </CActorMissile>
+    <CActorModel id="SCOBAGrenadeStunImpact" parent="ModelAnimationStyleOneShot">
+        <Model value="GhostEMPAttackImpactEffect"/>
+        <On Terms="Effect.SCOBAGrenadeStunSearch.Start" Send="Create"/>
+        <On Terms="Effect.SCOBAGrenadeStunSearch.Stop" Send="AnimBracketStop BSD"/>
+        <HostSiteOps Ops="SOpShadow"/>
+    </CActorModel>
+    <CActorModel id="SCOBAGrenadeBlastImpact" parent="ModelAnimationStyleOneShot">
+        <Model value="TossGrenadeImpact"/>
+        <On Terms="Effect.SCOBAGrenadeBlastSearch.Start" Send="Create"/>
+        <On Terms="Effect.SCOBAGrenadeBlastSearch.Stop" Send="AnimBracketStop BSD"/>
+        <HostSiteOps Ops="SOpShadow"/>
+    </CActorModel>
+    <CActorSound id="SCOBAGrenadeBlastSound" parent="SoundOneShot">
+        <Sound value="TossGrenadeImpact"/>
+        <On Terms="Effect.SCOBAGrenadeBlastSearch.Start" Send="Create"/>
+    </CActorSound>
+    <CActorModel id="SCOBAGrenadeBurnFire" parent="ModelAnimationStyleContinuous">
+        <Model value="SOAMothershipLineAttackGroundFire"/>
+        <On Terms="Effect.SCOBAGrenadeBurnField.Start" Send="Create"/>
+        <On Terms="Effect.SCOBAGrenadeBurnField.Stop" Send="AnimBracketStop BSD"/>
+        <HostSiteOps Ops="SOpShadow"/>
+    </CActorModel>
 </Catalog>

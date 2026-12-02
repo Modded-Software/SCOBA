@@ -130,8 +130,17 @@ void gf_WalletInit () {
 
 // The gain at the victim, as the damage numbers show (R-PROG-23): the
 // mineral and gas icons with the amounts, for the paid player only.
+// A victim that yields no gas shows the minerals alone, no "+0" gas
+// (operator 2026-12-02).
+string gf_BountyText (int lp_player, int lp_minerals, int lp_vespene) {
+    if (lp_vespene <= 0) {
+        return gf_WalletIcon(c_WALLET_ICON_MINERALS, c_FLOATER_SIZE_BASE) + " +" + IntToString(lp_minerals);
+    }
+    return gf_WalletResourceText(lp_player, "+", lp_minerals, lp_vespene, c_FLOATER_SIZE_BASE);
+}
+
 void gf_BountyFloater (int lp_player, unit lp_victim, int lp_minerals, int lp_vespene) {
-    string lv_text = gf_WalletResourceText(lp_player, "+", lp_minerals, lp_vespene, c_FLOATER_SIZE_BASE);
+    string lv_text = gf_BountyText(lp_player, lp_minerals, lp_vespene);
 
     gv_bountyFloaterText[lp_player] = lv_text;
     gv_bountyFloaters[lp_player] += 1;
@@ -223,6 +232,10 @@ bool gt_WalletHud_Func (bool testConds, bool runActions) {
         return true;
     }
     gf_WalletHudUpdate(lv_p);
+    // A row of the open Upgrades panel says "too poor" or not by the wallet.
+    if (gf_UpgPanelOpen(lv_p)) {
+        gf_UpgPanelRefresh(lv_p);
+    }
     if (UnitIsValid(gv_unitTarget[lv_p])) {
         gf_HireButtonApply(lv_p);
     }

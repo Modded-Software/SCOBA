@@ -1,0 +1,447 @@
+// Upgrades harness, group `grenade`: the grenades (R-UPG-30 to 41). The
+// harness calls gf_GrenadeKey (what the G key triggers run) and
+// gf_GrenadeLeftPress (what a left mouse down runs first), with the press
+// point a click stores. Engine state: unit life, the stun buff on a unit,
+// unit position, the hero's energy and orders.
+const fixed c_UGG_LIFE = 500.0;
+const fixed c_UGG_DIST = 6.0;           // the throw point, from the hero
+const fixed c_UGG_IN = 1.5;             // inside the rank 1 radius
+const fixed c_UGG_OUT = 2.6;            // outside rank 1 (2.0), inside rank 5 (3.0)
+const string c_UGG_STUN = "SCOBAGrenadeStun";
+
+unit gv_uggA;       // enemy at the point
+unit gv_uggB;       // enemy inside the rank 1 radius
+unit gv_uggC;       // enemy outside it
+unit gv_uggF;       // the player's own unit at the point
+unit gv_uggAlly;    // an allied player's unit at the point
+point gv_uggTo;
+
+void gf_UggTap () {
+    gf_GrenadeKey(1, true);
+    gf_GrenadeKey(1, false);
+}
+
+// G held past the tap time: the game loop turns the aim on.
+void gf_UggHold () {
+    gf_GrenadeKey(1, true);
+    Wait(c_GRENADE_TAP + 3.0 * c_UG_TICK, c_timeGame);
+}
+
+// A left click at lp_to in Point & Click: the press point as the mouse
+// trigger stores it, then the grenade's part of the click.
+bool gf_UggClick (point lp_to) {
+    gv_mOUSELEFTPRESSX[1] = PointGetX(lp_to);
+    gv_mOUSELEFTPRESSY[1] = PointGetY(lp_to);
+    return gf_GrenadeLeftPress(1);
+}
+
+// A fresh seat, G held, one click at lp_to. True: the click was taken.
+bool gf_UggThrow (point lp_to) {
+    gf_GrenadeReset(1);
+    gf_UggHold();
+    return gf_UggClick(lp_to);
+}
+
+unit gf_UggUnit (string lp_type, int lp_owner, point lp_at) {
+    unit lv_u = gf_UgUnit(lp_type, lp_owner, lp_at);
+
+    gf_UgLife(lv_u, c_UGG_LIFE);
+    return lv_u;
+}
+
+// The units of a throw: three enemies, one own, one allied.
+void gf_UggField () {
+    gv_uggTo = gf_UgAt(c_UGG_DIST);
+    gv_uggA = gf_UggUnit("Marine", 4, gv_uggTo);
+    gv_uggB = gf_UggUnit("Marine", 4, PointWithOffsetPolar(gv_uggTo, c_UGG_IN, 90.0));
+    gv_uggC = gf_UggUnit("Marine", 4, PointWithOffsetPolar(gv_uggTo, c_UGG_OUT, 270.0));
+    gv_uggF = gf_UggUnit("Marine", 1, PointWithOffsetPolar(gv_uggTo, 0.8, 0.0));
+    gv_uggAlly = gf_UggUnit("Marine", 2, PointWithOffsetPolar(gv_uggTo, 0.8, 180.0));
+    Wait(0.25, c_timeGame);
+}
+
+void gf_UggFieldEnd () {
+    UnitRemove(gv_uggA);
+    UnitRemove(gv_uggB);
+    UnitRemove(gv_uggC);
+    UnitRemove(gv_uggF);
+    UnitRemove(gv_uggAlly);
+    gf_GrenadeKey(1, false);
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifePercent, 100.0);
+}
+
+int gf_UggLoss (unit lp_unit) {
+    return gf_Ug1000(c_UGG_LIFE - gf_UgLifeOf(lp_unit));
+}
+
+// The life each unit of the field lost, and the script's counts.
+void gf_UggBank (string lp_s, string lp_t) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LossA", gf_UggLoss(gv_uggA));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LossB", gf_UggLoss(gv_uggB));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LossC", gf_UggLoss(gv_uggC));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LossOwn", gf_UggLoss(gv_uggF));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LossAlly", gf_UggLoss(gv_uggAlly));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Throws", gv_grenadeThrows[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Cold", gv_grenadeCold[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Refused", gv_grenadeRefused[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Type", gv_grenadeLastType[1]);
+    BankSave(gv_dbgBank);
+}
+
+// G with no type, the tap, the hold and the release (R-UPG-30, 31, 33).
+void gf_UggCycle () {
+    string lv_s = "grenade_cycle";
+    string lv_seq = "";
+    int lv_i;
+
+    gf_UgReset(lv_s);
+    gf_PncEnsure(1);
+    // No type: a tap and a hold do nothing.
+    gf_UggTap();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noneType", gv_grenadeType[1]);
+    gf_UggHold();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "noneAim", gv_grenadeAim[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "noneClick", gf_UggClick(gf_UgAt(c_UGG_DIST)));
+    gf_GrenadeKey(1, false);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noneIdle", gv_grenadeIdle[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noneCycles", gv_grenadeCycles[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noneThrows", gv_grenadeThrows[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noneAimStarts", gv_grenadeAimStarts[1]);
+    // Stun and Burning, no Explosive: the taps go between the two.
+    gf_UgRank(1, c_UPG_GRENADE_STUN, 1);
+    gf_UgRank(1, c_UPG_GRENADE_BURNING, 2);
+    gf_GrenadeReset(1);
+    for (lv_i = 0; lv_i < 4; lv_i += 1) {
+        gf_UggTap();
+        lv_seq = lv_seq + IntToString(gv_grenadeType[1]);
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "twoSeq", lv_seq);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "twoCycles", gv_grenadeCycles[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "twoAimStarts", gv_grenadeAimStarts[1]);
+    // The hold aims; the release with no click throws nothing.
+    gf_UggHold();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "holdAim", gv_grenadeAim[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "holdPose", gv_grenadePoseStep[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "holdType", gv_grenadeType[1]);
+    gf_GrenadeKey(1, false);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "upAim", gv_grenadeAim[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "upStarts", gv_grenadeAimStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "upEnds", gv_grenadeAimEnds[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "upThrows", gv_grenadeThrows[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "upCycles", gv_grenadeCycles[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "upType", gv_grenadeType[1]);
+    // One type: a tap stays on it.
+    gf_UgRank(1, c_UPG_GRENADE_BURNING, 0);
+    gf_GrenadeReset(1);
+    lv_seq = "";
+    for (lv_i = 0; lv_i < 3; lv_i += 1) {
+        gf_UggTap();
+        lv_seq = lv_seq + IntToString(gv_grenadeType[1]);
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "oneSeq", lv_seq);
+    BankSave(gv_dbgBank);
+}
+
+// One Explosive throw at a rank (R-UPG-33 to 36, 38, 40): the flight, the
+// radius, the damage, no energy, no friendly fire; then a second click
+// inside the cooldown.
+void gf_UggBlastAt (string lp_s, string lp_t, int lp_rank) {
+    unit lv_hero = gv_tPSUNIT[1];
+    fixed lv_energy;
+    fixed lv_life;
+    int lv_hit = -1;
+    int lv_i;
+
+    gf_UgRank(1, c_UPG_GRENADE_EXPLOSIVE, lp_rank);
+    gf_UggField();
+    UnitSetPropertyFixed(lv_hero, c_unitPropLifePercent, 100.0);
+    lv_energy = UnitGetPropertyFixed(lv_hero, c_unitPropEnergy, c_unitPropCurrent);
+    lv_life = gf_UgLifeOf(lv_hero);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Radius", CatalogFieldValueGet(c_gameCatalogEffect, "SCOBAGrenadeBlastSearch", "AreaArray[0].Radius", 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Amount", CatalogFieldValueGet(c_gameCatalogEffect, "SCOBAGrenadeBlastDamage", "Amount", 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Clicked", gf_UggThrow(gv_uggTo));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AtOnceLossA", gf_UggLoss(gv_uggA));
+    for (lv_i = 0; lv_i < 24; lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+        if (lv_hit < 0 && gf_UggLoss(gv_uggA) > 0) {
+            lv_hit = lv_i + 1;
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HitLoop", lv_hit);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ToOff100", FixedToInt(DistanceBetweenPoints(gv_grenadeLastTo[1], gv_uggTo) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Energy", gf_Ug1000(lv_energy - UnitGetPropertyFixed(lv_hero, c_unitPropEnergy, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LossHero", gf_Ug1000(lv_life - gf_UgLifeOf(lv_hero)));
+    gf_UggBank(lp_s, lp_t);
+    // Inside the cooldown: the click is taken, nothing is thrown.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Left1000", gf_Ug1000(gf_GrenadeCooldownLeft(1, 1)));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "ColdClicked", gf_UggClick(gv_uggTo));
+    Wait(1.0, c_timeGame);
+    gf_UggBank(lp_s, lp_t + "Cold");
+    gf_UggFieldEnd();
+}
+
+void gf_UggBlast () {
+    string lv_s = "grenade_blast";
+    unit lv_hero;
+    fixed lv_life;
+
+    gf_UgReset(lv_s);
+    gf_PncEnsure(1);
+    lv_hero = gv_tPSUNIT[1];
+    gf_UggBlastAt(lv_s, "r1", 1);
+    gf_UggBlastAt(lv_s, "r5", 5);
+    // A point past the range: the grenade lands at the range (O-UPG-25).
+    gf_UggThrow(gf_UgAt(25.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "farThrows", gv_grenadeThrows[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "farTo100", FixedToInt(DistanceBetweenPoints(UnitGetPosition(lv_hero), gv_grenadeLastTo[1]) * 100.0));
+    gf_GrenadeKey(1, false);
+    // At his own feet: Tosh is not hurt (R-UPG-40).
+    UnitSetPropertyFixed(lv_hero, c_unitPropLifePercent, 100.0);
+    lv_life = gf_UgLifeOf(lv_hero);
+    gf_UggThrow(UnitGetPosition(lv_hero));
+    Wait(1.5, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "selfThrows", gv_grenadeThrows[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "selfLoss", gf_Ug1000(lv_life - gf_UgLifeOf(lv_hero)));
+    gf_GrenadeKey(1, false);
+    // Each type has its own cooldown (R-UPG-35). With both types the first
+    // one is Stun: it is thrown and cold. A tap takes Explosive: it goes.
+    gf_UgRank(1, c_UPG_GRENADE_STUN, 1);
+    gf_UggThrow(gf_UgAt(c_UGG_DIST));
+    gf_GrenadeKey(1, false);
+    gf_UggTap();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "ownType", gv_grenadeType[1]);
+    gf_UggHold();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "ownClicked", gf_UggClick(gf_UgAt(c_UGG_DIST)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "ownThrows", gv_grenadeThrows[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "ownCold", gv_grenadeCold[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "ownLast", gv_grenadeLastType[1]);
+    BankSave(gv_dbgBank);
+    gf_GrenadeKey(1, false);
+    Wait(1.0, c_timeGame);
+}
+
+// One Stun throw at a rank (R-UPG-37, O-UPG-27): how long the buff is on
+// the enemy, whether it moves under a move order, and who is not stunned.
+void gf_UggStunAt (string lp_s, string lp_t, int lp_rank) {
+    unit lv_walker;
+    unit lv_depot;
+    point lv_last;
+    point lv_goal;
+    fixed lv_on = 0.0;
+    fixed lv_after = 0.0;
+    fixed lv_step;
+    int lv_loops = 0;
+    int lv_first = -1;
+    int lv_others = 0;
+    int lv_far = 0;
+    int lv_i;
+
+    gf_UgRank(1, c_UPG_GRENADE_STUN, lp_rank);
+    gf_UggField();
+    // An enemy that can walk, and an enemy structure, both in the radius.
+    UnitCreate(1, "Medic", c_unitCreateIgnorePlacement, 4, PointWithOffsetPolar(gv_uggTo, 0.8, 45.0), 0.0);
+    lv_walker = UnitLastCreated();
+    UnitCreate(1, "SupplyDepot", c_unitCreateIgnorePlacement, 4, PointWithOffsetPolar(gv_uggTo, 1.2, 225.0), 0.0);
+    lv_depot = UnitLastCreated();
+    lv_goal = PointWithOffsetPolar(gv_uggTo, 8.0, 90.0);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Duration", CatalogFieldValueGet(c_gameCatalogBehavior, c_UGG_STUN, "Duration", 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Clicked", gf_UggThrow(gv_uggTo));
+    lv_last = UnitGetPosition(lv_walker);
+    for (lv_i = 0; lv_i < 88; lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+        lv_step = DistanceBetweenPoints(lv_last, UnitGetPosition(lv_walker));
+        lv_last = UnitGetPosition(lv_walker);
+        if (UnitBehaviorCount(lv_walker, c_UGG_STUN) > 0) {
+            if (lv_first < 0) {
+                lv_first = lv_i + 1;
+            }
+            else {
+                lv_on += lv_step;
+            }
+            lv_loops += 1;
+            UnitIssueOrder(lv_walker, OrderTargetingPoint(AbilityCommand("move", 0), lv_goal), c_orderQueueReplace);
+        }
+        else if (lv_first >= 0) {
+            lv_after += lv_step;
+            UnitIssueOrder(lv_walker, OrderTargetingPoint(AbilityCommand("move", 0), lv_goal), c_orderQueueReplace);
+        }
+        lv_others += UnitBehaviorCount(gv_uggF, c_UGG_STUN) + UnitBehaviorCount(gv_uggAlly, c_UGG_STUN) + UnitBehaviorCount(lv_depot, c_UGG_STUN) + UnitBehaviorCount(gv_tPSUNIT[1], c_UGG_STUN);
+        lv_far += UnitBehaviorCount(gv_uggC, c_UGG_STUN);
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "FirstLoop", lv_first);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "StunLoops", lv_loops);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "MovedOn100", FixedToInt(lv_on * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "MovedAfter100", FixedToInt(lv_after * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "OthersLoops", lv_others);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "FarLoops", lv_far);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "WalkerLoss", gf_Ug1000(UnitGetPropertyFixed(lv_walker, c_unitPropLifeMax, c_unitPropCurrent) - gf_UgLifeOf(lv_walker)));
+    gf_UggBank(lp_s, lp_t);
+    UnitRemove(lv_walker);
+    UnitRemove(lv_depot);
+    gf_UggFieldEnd();
+}
+
+void gf_UggStun () {
+    string lv_s = "grenade_stun";
+
+    gf_UgReset(lv_s);
+    gf_PncEnsure(1);
+    gf_UggStunAt(lv_s, "r1", 1);
+    gf_UggStunAt(lv_s, "r5", 5);
+}
+
+// One Burning throw at a rank (R-UPG-39): the life the fire takes from an
+// enemy that stays in it, from the first loss to the last.
+void gf_UggBurnAt (string lp_s, string lp_t, int lp_rank) {
+    string lv_raw = "";
+    int lv_was = 0;
+    int lv_now;
+    int lv_first = -1;
+    int lv_last = -1;
+    int lv_hits = 0;
+    int lv_i;
+
+    gf_UgRank(1, c_UPG_GRENADE_BURNING, lp_rank);
+    gf_UggField();
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Amount", CatalogFieldValueGet(c_gameCatalogEffect, "SCOBAGrenadeBurnDamage", "Amount", 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Clicked", gf_UggThrow(gv_uggTo));
+    for (lv_i = 0; lv_i < 120; lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+        lv_now = gf_UggLoss(gv_uggA);
+        if (lv_now > lv_was) {
+            if (lv_first < 0) {
+                lv_first = lv_i + 1;
+            }
+            lv_last = lv_i + 1;
+            lv_hits += 1;
+            lv_raw = lv_raw + IntToString(lv_i + 1) + ":" + IntToString(lv_now - lv_was) + " ";
+        }
+        lv_was = lv_now;
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "FirstLoop", lv_first);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LastLoop", lv_last);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Hits", lv_hits);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Raw", lv_raw);
+    gf_UggBank(lp_s, lp_t);
+    gf_UggFieldEnd();
+}
+
+void gf_UggBurn () {
+    string lv_s = "grenade_burn";
+
+    gf_UgReset(lv_s);
+    gf_PncEnsure(1);
+    gf_UggBurnAt(lv_s, "r1", 1);
+    gf_UggBurnAt(lv_s, "r5", 5);
+}
+
+// The click in the aim is the throw and nothing else (R-UPG-33), through
+// the Actions left mouse down. Then a hero switch ends the aim (R-UPG-41),
+// and Kerrigan has no grenade (R-UPG-13).
+void gf_UggEnd () {
+    string lv_s = "grenade_end";
+    unit lv_hero;
+    unit lv_foe;
+
+    gf_UgReset(lv_s);
+    lv_hero = gv_tPSUNIT[1];
+    gf_UgRank(1, c_UPG_GRENADE_EXPLOSIVE, 1);
+    lv_foe = gf_UggUnit("Marine", 4, PointWithOffsetPolar(UnitGetPosition(lv_hero), 4.0, UnitGetFacing(lv_hero)));
+    UnitIssueOrder(lv_hero, Order(AbilityCommand("SCOBATPSToggle", 0)), c_orderQueueReplace);
+    Wait(0.75, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "tps", gf_TpsActive(1));
+    gf_GrenadeReset(1);
+    gf_UggHold();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "aim", gv_grenadeAim[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "crossNull", gf_AimCrosshairPoint(1) == null);
+    gv_unitTarget[1] = null;
+    gf_TpsLeftPress(1);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "clickThrows", gv_grenadeThrows[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "clickRefused", gv_grenadeRefused[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "clickTarget", gv_unitTarget[1] != null);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "clickShot", gv_tpsShotKind[1]);
+    Wait(2.0 * c_UG_TICK, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "clickCdMs", FixedToInt(UnitGetCooldown(lv_hero, c_SCOBA_ATTACK_COOLDOWN) * 1000.0));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "clickAttack", UnitOrderHasAbil(lv_hero, "attack"));
+    Wait(1.5, c_timeGame);
+    // 0 or the grenade's own damage: never a weapon hit.
+    BankValueSetFromInt(gv_dbgBank, lv_s, "clickLoss", gf_UggLoss(lv_foe));
+    gf_GrenadeKey(1, false);
+    UnitRemove(lv_foe);
+    gf_PncEnsure(1);
+    Wait(0.25, c_timeGame);
+    // The hero switch.
+    gf_GrenadeReset(1);
+    gf_UggHold();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "switchAimBefore", gv_grenadeAim[1]);
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(3.0 * c_UG_TICK, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "bodyType", UnitGetType(gv_tPSUNIT[1]));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "switchAim", gv_grenadeAim[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "switchDown", gv_grenadeDown[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "switchEnds", gv_grenadeAimEnds[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "switchThrows", gv_grenadeThrows[1]);
+    gf_GrenadeKey(1, false);
+    // Kerrigan: the rank is bought, G does nothing.
+    gf_GrenadeReset(1);
+    gf_UggHold();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "kAim", gv_grenadeAim[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "kClick", gf_UggClick(gf_UgAt(c_UGG_DIST)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "kIdle", gv_grenadeIdle[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "kThrows", gv_grenadeThrows[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "kRankOf", gf_UpgRankOf(1, c_UPG_GRENADE_EXPLOSIVE));
+    gf_GrenadeKey(1, false);
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "backType", UnitGetType(gv_tPSUNIT[1]));
+    BankSave(gv_dbgBank);
+}
+
+// One camera pitch in the aim: the pose's step, the step the camera asks
+// for, the weapon aim pose's step, the camera's pitch (raw).
+void gf_UggPitchRow (string lp_s, string lp_t, fixed lp_pitch) {
+    CameraSetValue(1, c_cameraValuePitch, lp_pitch, 0.0, -1, 10);
+    Wait(4.0 * c_UG_TICK, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Pose", gv_grenadePoseStep[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Camera", gf_AnimAimCameraStep(1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Weapon", gv_animAimPitchStep[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Pitch10", FixedToInt(CameraGetPitch(1) * 10.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Aim", gv_grenadeAim[1]);
+}
+
+// The pose's pitch follows the camera in Actions (operator 2026-12-02: the
+// torso pitches front to back with the camera). Negative: in Point & Click
+// the camera does not move it off the level step.
+void gf_UggPitch () {
+    string lv_s = "grenade_pitch";
+
+    gf_UgReset(lv_s);
+    gf_UgRank(1, c_UPG_GRENADE_EXPLOSIVE, 1);
+    UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("SCOBATPSToggle", 0)), c_orderQueueReplace);
+    Wait(0.75, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "tps", gf_TpsActive(1));
+    gf_GrenadeReset(1);
+    gf_UggHold();
+    gf_UggPitchRow(lv_s, "down", 40.0);
+    gf_UggPitchRow(lv_s, "up", -30.0);
+    gf_GrenadeKey(1, false);
+    gf_PncEnsure(1);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "pncTps", gf_TpsActive(1));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "level", gf_AnimTargetPitchKey(c_ANIM_AIM_PITCH_REST));
+    gf_GrenadeReset(1);
+    gf_UggHold();
+    gf_UggPitchRow(lv_s, "pncDown", 40.0);
+    gf_UggPitchRow(lv_s, "pncUp", -30.0);
+    gf_GrenadeKey(1, false);
+    BankSave(gv_dbgBank);
+}
+
+void gf_UgGrenadeGroup () {
+    gf_UggCycle();
+    gf_UggBlast();
+    gf_UggStun();
+    gf_UggBurn();
+    gf_UggPitch();
+    gf_UggEnd();
+}

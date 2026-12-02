@@ -1,0 +1,182 @@
+// Module: systems/upgrades/army
+// The army rows (REQ-UPGRADES 3.8, SPEC-UPGRADES 9), read from the game
+// data at map init: they are the upgrades of the data the map runs on. A
+// group is one research ability, the research list of one building or
+// add-on. The groups of a race are the only thing stated here (R-UPG-71).
+// The buy is the hero rows' (systems/upgrades/buy): no building, no
+// research time, no requirement (R-UPG-73).
+
+const int c_UPG_ARMY_INFOS = 30;            // InfoArray: Research1 to Research30
+const string c_UPG_ARMY_LEVEL = "Level";    // "...Level2": rank 2 of one row
+
+int gv_upgArmyBadTech;                      // entries whose upgrade the catalog lacks (tests)
+int gv_upgArmyHoles;                        // ranks with no upgrade below a row's last (tests)
+
+// lp_face: the button of the group's building in the game data. Its icon
+// is the group's icon on the panel. A building with no icon there is
+// counted.
+void gf_UpgArmyGroupAdd (int lp_race, string lp_abil, string lp_name, string lp_face) {
+    if (gv_upgGroups >= c_UPG_GROUPS) {
+        gv_upgGroupsLost += 1;
+        return;
+    }
+    gv_upgGroupAbil[gv_upgGroups] = lp_abil;
+    gv_upgGroupName[gv_upgGroups] = lp_name;
+    gv_upgGroupRace[gv_upgGroups] = lp_race;
+    gv_upgGroupRows[gv_upgGroups] = 0;
+    gv_upgGroupFace[gv_upgGroups] = lp_face;
+    gv_upgGroupIconPath[gv_upgGroups] = "";
+    if (CatalogEntryIsValid(c_gameCatalogButton, lp_face)) {
+        gv_upgGroupIconPath[gv_upgGroups] = CatalogFieldValueGet(c_gameCatalogButton, lp_face, "Icon", c_playerAny);
+    }
+    if (gv_upgGroupIconPath[gv_upgGroups] == "") {
+        gv_upgGroupNoIcon += 1;
+    }
+    gv_upgGroupButton[gv_upgGroups] = c_invalidDialogControlId;
+    gv_upgGroupIcon[gv_upgGroups] = c_invalidDialogControlId;
+    gv_upgGroups += 1;
+}
+
+// The ids are the game data's (mods/liberty.sc2mod AbilData.xml and
+// ButtonData.xml).
+void gf_UpgArmyGroups () {
+    gf_UpgArmyGroupAdd(c_UPG_RACE_TERRAN, "EngineeringBayResearch", "Engineering Bay", "EngineeringBay");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_TERRAN, "ArmoryResearch", "Armory", "Armory");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_TERRAN, "BarracksTechLabResearch", "Barracks Tech Lab", "TechLabBarracks");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_TERRAN, "FactoryTechLabResearch", "Factory Tech Lab", "TechLabFactory");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_TERRAN, "StarportTechLabResearch", "Starport Tech Lab", "TechLabStarport");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_TERRAN, "GhostAcademyResearch", "Ghost Academy", "GhostAcademy");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_TERRAN, "FusionCoreResearch", "Fusion Core", "FusionCore");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_ZERG, "evolutionchamberresearch", "Evolution Chamber", "EvolutionChamber");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_ZERG, "SpawningPoolResearch", "Spawning Pool", "SpawningPool");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_ZERG, "BanelingNestResearch", "Baneling Nest", "BanelingNest");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_ZERG, "RoachWarrenResearch", "Roach Warren", "RoachWarren");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_ZERG, "HydraliskDenResearch", "Hydralisk Den", "HydraliskDen");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_ZERG, "LairResearch", "Lair", "Lair");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_ZERG, "SpireResearch", "Spire", "Spire");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_ZERG, "InfestationPitResearch", "Infestation Pit", "InfestationPit");
+    gf_UpgArmyGroupAdd(c_UPG_RACE_ZERG, "UltraliskCavernResearch", "Ultralisk Cavern", "UltraliskCavern");
+}
+
+// The rank an upgrade id names: "TerranInfantryWeaponsLevel2" is 2. An id
+// with no such ending is rank 1 of a row of its own. The digit is
+// compared, not converted: StringToInt of a letter is a trigger error (run
+// upgrades/20261202-104020).
+int gf_UpgArmyRankOf (string lp_tech) {
+    int lv_len = StringLength(lp_tech);
+    string lv_last;
+    int lv_n;
+
+    if (lv_len <= 6 || StringSub(lp_tech, lv_len - 5, lv_len - 1) != c_UPG_ARMY_LEVEL) {
+        return 1;
+    }
+    lv_last = StringSub(lp_tech, lv_len, lv_len);
+    for (lv_n = 1; lv_n < c_UPG_RANKS; lv_n += 1) {
+        if (lv_last == IntToString(lv_n)) {
+            return lv_n;
+        }
+    }
+    return 1;
+}
+
+// The id without the rank ending: the name of the row.
+string gf_UpgArmyBaseOf (string lp_tech) {
+    int lv_len = StringLength(lp_tech);
+
+    if (lv_len > 6 && StringSub(lp_tech, lv_len - 5, lv_len - 1) == c_UPG_ARMY_LEVEL && IntToString(gf_UpgArmyRankOf(lp_tech)) == StringSub(lp_tech, lv_len, lv_len)) {
+        return StringSub(lp_tech, 1, lv_len - 6);
+    }
+    return lp_tech;
+}
+
+// The army row of a name; c_UPG_NO_ROW_ID for none.
+int gf_UpgArmyRowOf (string lp_name) {
+    int lv_row;
+
+    for (lv_row = c_UPG_HERO_ROWS; lv_row < gv_upgRows; lv_row += 1) {
+        if (gv_upgRowTab[lv_row] == c_UPG_TAB_ARMY && gv_upgRowName[lv_row] == lp_name) {
+            return lv_row;
+        }
+    }
+    return c_UPG_NO_ROW_ID;
+}
+
+// One entry of a research list: a rank of a row. An upgrade a row has
+// already (a second list offers it) changes nothing.
+void gf_UpgArmyEntry (int lp_group, string lp_tech, int lp_minerals, int lp_vespene, string lp_face) {
+    string lv_name = gf_UpgArmyBaseOf(lp_tech);
+    int lv_rank = gf_UpgArmyRankOf(lp_tech);
+    int lv_row = gf_UpgArmyRowOf(lv_name);
+    text lv_title = StringToText(lv_name);
+    string lv_icon = "";
+    bool lv_face = lp_face != "" && CatalogEntryIsValid(c_gameCatalogButton, lp_face);
+
+    if (lv_row == c_UPG_NO_ROW_ID) {
+        if (lv_face) {
+            lv_title = StringExternal(CatalogFieldValueGet(c_gameCatalogButton, lp_face, "Name", c_playerAny));
+            lv_icon = CatalogFieldValueGet(c_gameCatalogButton, lp_face, "Icon", c_playerAny);
+        }
+        lv_row = gf_UpgRowAdd(c_UPG_TAB_ARMY, lp_group, gv_upgGroupRace[lp_group], lv_name, lv_title, lv_icon, 1, 0, c_UPG_COST_DATA);
+        if (lv_row == c_UPG_NO_ROW_ID) {
+            return;
+        }
+        if (lv_face) {
+            gv_upgRowTipLink[lv_row] = CatalogFieldValueGet(c_gameCatalogButton, lp_face, "Tooltip", c_playerAny);
+        }
+        gv_upgGroupRows[lp_group] += 1;
+    }
+    if (gv_upgRowTech[lv_row][lv_rank] != "") {
+        return;
+    }
+    gv_upgRowTech[lv_row][lv_rank] = lp_tech;
+    gv_upgRowMinerals[lv_row][lv_rank] = lp_minerals;
+    gv_upgRowVespene[lv_row][lv_rank] = lp_vespene;
+    gv_upgRowRanks[lv_row] = MaxI(gv_upgRowRanks[lv_row], lv_rank);
+}
+
+void gf_UpgArmyGroupRead (int lp_group) {
+    string lv_abil = gv_upgGroupAbil[lp_group];
+    string lv_key;
+    string lv_tech;
+    int lv_i;
+
+    if (!CatalogEntryIsValid(c_gameCatalogAbil, lv_abil)) {
+        gv_upgArmyMissing += 1;
+        return;
+    }
+    for (lv_i = 1; lv_i <= c_UPG_ARMY_INFOS; lv_i += 1) {
+        lv_key = "InfoArray[Research" + IntToString(lv_i) + "]";
+        lv_tech = CatalogFieldValueGet(c_gameCatalogAbil, lv_abil, lv_key + ".Upgrade", c_playerAny);
+        if (lv_tech == "") {
+            continue;
+        }
+        if (!CatalogEntryIsValid(c_gameCatalogUpgrade, lv_tech)) {
+            gv_upgArmyBadTech += 1;
+            continue;
+        }
+        gf_UpgArmyEntry(lp_group, lv_tech,
+            StringToInt(CatalogFieldValueGet(c_gameCatalogAbil, lv_abil, lv_key + ".Resource[Minerals]", c_playerAny)),
+            StringToInt(CatalogFieldValueGet(c_gameCatalogAbil, lv_abil, lv_key + ".Resource[Vespene]", c_playerAny)),
+            CatalogFieldValueGet(c_gameCatalogAbil, lv_abil, lv_key + ".Button.DefaultButtonFace", c_playerAny));
+    }
+}
+
+// Every army row of both races. Called once, by gf_UpgTableInit, after
+// the hero rows.
+void gf_UpgTableArmy () {
+    int lv_g;
+    int lv_row;
+    int lv_r;
+
+    gf_UpgArmyGroups();
+    for (lv_g = 0; lv_g < gv_upgGroups; lv_g += 1) {
+        gf_UpgArmyGroupRead(lv_g);
+    }
+    for (lv_row = c_UPG_HERO_ROWS; lv_row < gv_upgRows; lv_row += 1) {
+        for (lv_r = 1; lv_r <= gv_upgRowRanks[lv_row]; lv_r += 1) {
+            if (gv_upgRowTech[lv_row][lv_r] == "") {
+                gv_upgArmyHoles += 1;
+            }
+        }
+    }
+}

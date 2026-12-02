@@ -6,7 +6,7 @@
 
 const int c_PGK_A = 1;          // VoodooShield: first row, tree 1
 const int c_PGK_B = 5;          // BlindingCloud: second row, tree 1
-const int c_PGK_OTHER = 2;      // PoisonNova: first row, tree 2
+const int c_PGK_OTHER = 2;      // HydraliskFrenzy: first row, tree 2
 const int c_PGK_NEXT = 4;       // GuardianShield: second row, tree 0
 const int c_PGK_ULT = 21;       // the ultimate of tree 1
 const int c_PGK_ULT_OTHER = 20; // the ultimate of tree 0
@@ -57,7 +57,10 @@ void gf_PgkSkillRow (string lp_s, string lp_k, int lp_player, int lp_i) {
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Open", gv_skillOpen[lp_player][lp_i]);
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Learned", gv_skillLearned[lp_player][lp_i]);
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Abil", UnitAbilityCheck(gv_tPSUNIT[lp_player], gv_abilitiesButtons[lp_i].lv_ability, true));
-    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Button", DialogControlIsVisible(gv_abilitiesSelectionButtons[lp_i], lp_player));
+    // Button: the pick can be clicked. Shown: the button is there for its
+    // hover text, open or not (R-UI-7).
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Button", DialogControlIsEnabled(gv_abilitiesSelectionButtons[lp_i], lp_player));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Shown", DialogControlIsVisible(gv_abilitiesSelectionButtons[lp_i], lp_player));
 }
 
 // One seat: its points, counters, pick order, trees and skills.

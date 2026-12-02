@@ -1,0 +1,119 @@
+// Upgrades harness, group `jump`: Double Jump (R-UPG-45 to 48). The
+// harness calls gf_JumpPress, the function the jump key runs. Engine
+// state: the unit's height each game loop. Script state: the phase, the
+// counts, the jump part of the camera height.
+const int c_UGJ_LOOPS = 128;        // 8 s: longer than a flight of four launches
+const int c_UGJ_FIRST = 6;          // the first press in the air: past the takeoff crouch
+const int c_UGJ_EVERY = 3;          // loops between two presses in the air
+const int c_UGJ_RAW = 56;           // loops of raw heights banked
+
+// One flight of player 1 under tag lp_t: the ground press, a press in the
+// takeoff crouch, then lp_presses presses in the air.
+void gf_UgjFlight (string lp_s, string lp_t, int lp_presses) {
+    unit lv_hero = gv_tPSUNIT[1];
+    string lv_raw = "";
+    string lv_at = "";
+    fixed lv_h;
+    fixed lv_peak = 0.0;
+    fixed lv_cam = 0.0;
+    int lv_sent = 0;
+    int lv_ok = 0;
+    int lv_air = 0;
+    int lv_i;
+
+    gf_JumpReset(1);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "PressOk", gf_JumpPress(1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AirGiven", gv_jumpAirLeft[1]);
+    // Negative: a press in the takeoff crouch starts no air jump.
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "CrouchOk", gf_JumpPress(1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CrouchLeft", gv_jumpAirLeft[1]);
+    for (lv_i = 0; lv_i < c_UGJ_LOOPS && gv_jumpPhase[1] != c_JUMP_NONE; lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+        lv_h = UnitGetHeight(lv_hero);
+        lv_peak = MaxF(lv_peak, lv_h);
+        lv_cam = MaxF(lv_cam, gv_jumpCamHeight[1]);
+        if (lv_i < c_UGJ_RAW) {
+            lv_raw = lv_raw + IntToString(FixedToInt(lv_h * 100.0)) + " ";
+        }
+        if (!gf_JumpAirborne(1)) {
+            continue;
+        }
+        lv_air += 1;
+        if (lv_i >= c_UGJ_FIRST && lv_sent < lp_presses && ModI(lv_i, c_UGJ_EVERY) == 0) {
+            lv_sent += 1;
+            if (gf_JumpPress(1)) {
+                lv_ok += 1;
+                lv_at = lv_at + IntToString(lv_i) + ":" + IntToString(FixedToInt(gv_jumpBaseH[1] * 100.0)) + " ";
+            }
+        }
+    }
+    Wait(0.25, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Sent", lv_sent);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Ok", lv_ok);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "OkAt", lv_at);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Starts", gv_jumpStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AirStarts", gv_jumpAirStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Rejects", gv_jumpRejects[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AirLeft", gv_jumpAirLeft[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Peak100", FixedToInt(lv_peak * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CamMax100", FixedToInt(lv_cam * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CamEnd100", FixedToInt(gv_jumpCamHeight[1] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "EndH100", FixedToInt(UnitGetHeight(lv_hero) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "EndPhase", gv_jumpPhase[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Thumps", gv_jumpThumps[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AirLoops", lv_air);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Loops", lv_i);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Raw", lv_raw);
+    BankSave(gv_dbgBank);
+}
+
+// Rank n gives n air jumps a flight (R-UPG-45, 46): five presses in the
+// air at each rank. Negative: rank 0 takes none (R-JUMP-4), and no rank
+// takes more than its count.
+void gf_UgjAir () {
+    string lv_s = "jump_air";
+    int lv_r;
+
+    gf_UgReset(lv_s);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "peak100", FixedToInt(c_JUMP_PEAK * 100.0));
+    for (lv_r = 0; lv_r <= gv_upgRowRanks[c_UPG_DOUBLE_JUMP]; lv_r += 1) {
+        gf_UgRank(1, c_UPG_DOUBLE_JUMP, lv_r);
+        gf_UgjFlight(lv_s, "r" + IntToString(lv_r), 5);
+    }
+}
+
+// The count starts over at each touchdown (R-UPG-47): two flights at
+// rank 1, two presses in the air in each.
+void gf_UgjAgain () {
+    string lv_s = "jump_again";
+
+    gf_UgReset(lv_s);
+    gf_UgRank(1, c_UPG_DOUBLE_JUMP, 1);
+    gf_UgjFlight(lv_s, "a", 2);
+    gf_UgjFlight(lv_s, "b", 2);
+}
+
+// Negative (R-UPG-13, R-UPG-16): rank 3 bought, Kerrigan played: no air
+// jump.
+void gf_UgjBody () {
+    string lv_s = "jump_body";
+
+    gf_UgReset(lv_s);
+    gf_UgRank(1, c_UPG_DOUBLE_JUMP, 3);
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "bodyType", UnitGetType(gv_tPSUNIT[1]));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "rankOf", gf_UpgRankOf(1, c_UPG_DOUBLE_JUMP));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "rankOn", gf_UpgRankOn(1, c_UPG_DOUBLE_JUMP));
+    gf_UgjFlight(lv_s, "k", 3);
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "backType", UnitGetType(gv_tPSUNIT[1]));
+    BankSave(gv_dbgBank);
+}
+
+void gf_UgJumpGroup () {
+    gf_UgjAir();
+    gf_UgjAgain();
+    gf_UgjBody();
+}

@@ -3,7 +3,7 @@
 **Date:** 2026-11-24
 **Status:** Variants, skins and bake (3.2, 3.5, 3.7, 3.8) are stated by the
 operator on 2026-11-24, second statement. They replace steps, kinds, chains,
-selections and picks (section 6). Rows marked [agent] are the agent's, not
+selections and picks (section 6). Rows marked [agent] are the agent's rather than
 the operator's. Built and host-tested (SPEC-HD-TEXTURES 10 lists the runs),
 except the shared-actor copy of R-HD-141 (code fix decided 2026-11-29). The
 size model of R-HD-86 changes by the operator decision of 2026-11-29 (A3);
@@ -62,7 +62,7 @@ Implementation lives in
 - **Original**: the file as the dataset holds it.
 - **Model** (upscaler): one model of the `upscale-on-arc` tool:
   `pbrify`, `fast`, `seedvr2`. Each enlarges four times per side.
-- **Data texture**: a texture that holds amounts, not light: a normal map,
+- **Data texture**: a texture that holds amounts instead of light: a normal map,
   a mask, a specular map. A colour texture may hold a data plane too (a
   mask in alpha).
 - **Variant**: one version of one texture: the original, what a model
@@ -160,7 +160,7 @@ skin of that name.
 | R-HD-133 | A skin MUST be made, renamed, changed per texture, and deleted. A skin MUST be made as a copy of another. |
 | R-HD-134 | One request MUST make a skin of an owner and queue a variant of each of its textures, with one model and one factor. Without a name the skin MUST be the next New Skin N (R-HD-137). A request that would queue no variant MUST be refused with each texture's reason, and MUST store no skin. The input of each MUST be its variant in the skin the request names as its source. A skin MUST NOT name or keep a link to another skin. Each texture of the skin MUST name its variant once it is made, unless R-HD-162 puts its input back. |
 | R-HD-162 | A skin upscale MUST NOT leave its skin naming a variant that misses a limit without the accepted mark. Where such a variant is already made, the skin MUST keep the texture's input, with the reason. Where the request makes one, the skin MUST name the texture's input again, and the reply MUST say so with the reason. The variant MUST stay kept (R-HD-90). A skin that names another variant by then MUST NOT be changed. A request that fails makes no variant and MUST keep the name, so it can be asked again (operator 2026-11-26, "GO" to the four guards; wording and the last two sentences [agent]). |
-| R-HD-137 | A skin made without a name (a copy, an upscale) MUST be stored at once as `New Skin N`, N one above the highest N of the owner's skins named so (from 1); a deleted number below it MUST NOT be taken again. An owner MAY have any number of them. Each MUST be renamed, baked and deleted as any skin. No change MUST ask to save or discard another skin first. No skin MUST be offered that was not made. A skin name MUST be 1 to 40 letters, digits, `-` or `_`, one space between words; `original` (ignoring case) MUST be refused. A stored skin MUST be read under the name it is stored with; reading MUST NOT rename or write it. The owner's state MUST name the next New Skin N, so a reader shows the name the pipeline gives. (Operator 2026-11-26: "some of the old logic for saving new skins before creating new ones remains; this should be removed, subsequent New Skin 1, New Skin 2, etc. created instead"; nothing may stand in for a skin, the operator's rule in capitals.) |
+| R-HD-137 | A skin made without a name (a copy, an upscale) MUST be stored at once as `New Skin N`, N one above the highest N of the owner's skins named so (from 1); a deleted number below it MUST NOT be taken again. An owner MAY have any number of them. Each MUST be renamed, baked and deleted as any skin. No change MUST ask to save or discard another skin first. No skin MUST be offered unless it was made. A skin name MUST be 1 to 40 letters, digits, `-` or `_`, one space between words; `original` (ignoring case) MUST be refused. A stored skin MUST be read under the name it is stored with; reading MUST NOT rename or write it. The owner's state MUST name the next New Skin N, so a reader shows the name the pipeline gives. (Operator 2026-11-26: "some of the old logic for saving new skins before creating new ones remains; this should be removed, subsequent New Skin 1, New Skin 2, etc. created instead"; nothing may stand in for a skin, the operator's rule in capitals.) |
 | R-HD-135 | A skin MUST NOT name a variant of another texture. |
 | R-HD-136 | A bake MUST name the skin it was made from. Changing a skin MUST NOT change a bake's textures until the skin is baked again. Renaming a baked skin MUST rename it in the bake. Deleting a baked skin MUST be refused (operator 2026-11-25). |
 | R-HD-138 | The skin names of an owner MUST be unique, ignoring case. A change or a skin file that would give two skins one name MUST be refused. `original` MUST NOT be used in another case (operator 2026-11-25). |
@@ -169,7 +169,7 @@ skin of that name.
 
 | ID | Requirement |
 | --- | --- |
-| R-HD-97 | A variant MUST be made on request only. Nothing MUST be upscaled that was not asked for. A request whose input variant is not made yet MUST make that input first, as part of the same ask: the chain of inputs the asked variant needs is asked by the one request (operator 2026-11-29, A2: keep make-input-first). |
+| R-HD-97 | A variant MUST be made on request only. Nothing MUST be upscaled unless asked for. A request whose input variant is not made yet MUST make that input first, as part of the same ask: the chain of inputs the asked variant needs is asked by the one request (operator 2026-11-29, A2: keep make-input-first). |
 | R-HD-98 | Requests MUST be queued. The GPU work MUST run on GPU 1, one plane at a time (operator 2026-11-24: "move it to GPU1"). GPU 0 drives the desktop and MUST NOT be used. |
 | R-HD-99 | A request MUST report its state: queued, upscaling, encoding, done, or failed with the reason. The state MUST outlive the program that asked. |
 | R-HD-100 | A failed request MUST NOT leave a variant. |
@@ -248,7 +248,7 @@ solid color". The second replaces the gray.
 
 | ID | Requirement |
 | --- | --- |
-| R-HD-70 | Where the eye meets the back of a solid surface of the psi destroyer model, it MUST see the texture of the front of that surface, mirrored, not through the model. This holds for every solid, one-sided surface: the inside of pipes, the underside of plates, the inside of the hull. |
+| R-HD-70 | Where the eye meets the back of a solid surface of the psi destroyer model, it MUST see the texture of the front of that surface, mirrored, and never see through the model. This holds for every solid, one-sided surface: the inside of pipes, the underside of plates, the inside of the hull. |
 | R-HD-71 | The front of every surface, and the glass and energy parts of the model, MUST look as before. |
 | R-HD-72 | The tooling MUST report how many pieces of the model are open and how many open edges they have. |
 
@@ -268,7 +268,7 @@ operator to look at the game; none is marked verified here.
 | O-HD-10 | Closed (operator 2026-11-29): `pbrify` gets colour planes only; data planes get `fast`, as today. R-HD-122 keeps it. |
 | O-HD-11 | Closed (operator 2026-11-29, A1): R-HD-158 stands. A request of a kept variant makes a new revision beside it; it is never overwritten. The duplicate this produces is by design. |
 | O-HD-12 | Closed (operator 2026-11-29, C33): the texture window lists every file the store holds for a texture, old and new together. No size is hidden. |
-| O-HD-13 | Closed (operator 2026-11-29, A8): R-HD-141 stands. A unit bake copies its actors and models so it changes that unit only. The shared-actor gap (SPEC-HD-TEXTURES 5.2) is a code fix, not a rule change. |
+| O-HD-13 | Closed (operator 2026-11-29, A8): R-HD-141 stands. A unit bake copies its actors and models so it changes that unit only. The shared-actor gap (SPEC-HD-TEXTURES 5.2) is a code fix and no rule change. |
 | O-HD-14 | Closed (operator 2026-11-29, B18): the 1% triangle-share rule is accepted. Raw values for `belshirtreea_diffuse` (`scratch/tiling_probe.py`): 190 layers, 23050 triangles, 0 spans, share 0.000000, no scroll -> does not tile, correct for a tree doodad. The kept entry's `tiles: true` was the migration's blanket (D34), wrong data. The remediation's second step (`scratch/store_tiles.py`) corrects the store's `tiles` from the heuristic; the operator runs it. |
 | O-HD-15 | Open (operator 2026-11-29, A9/D34): the live store holds wrong data the migration wrote (`tiles: true` blanket) and 244 program-written `accepted` marks (R-HD-161). A one-time remediation script is written under scratch; the operator runs it as store owner. The store is read-only otherwise. |
 

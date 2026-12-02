@@ -1,0 +1,445 @@
+// Module: ui/panels_reset
+// The Reset button of the stats and abilities panels (operator 2026-12-02,
+// REQ-PROGRESSION R-PROG-65, 68). Holding it down for c_RESET_HOLD seconds
+// gives back every point the player put into that panel and starts its
+// tree again, as in a first game. A click only says how: "Click and hold
+// reset to refund." It costs c_RESET_MINERALS per point given back, from
+// the player's wallet; its hover shows that price for the player now. A
+// player who cannot pay keeps everything. The free points, the level and
+// the XP are not touched; the reset is written to the save at once.
+// The button sits at the bottom centre of its panel, in its border.
+
+const int c_RESET_MINERALS = 100;   // per point given back
+const int c_RESET_DONE = 1;         // the points are back, the minerals paid
+const int c_RESET_NOTHING = 0;      // no point was put in: nothing to do
+const int c_RESET_POOR = -1;        // too few minerals: nothing changed
+const int c_RESET_NO_SEAT = -2;     // no played seat
+const int c_RESET_W = 70;           // the button
+const int c_RESET_H = 20;
+const int c_RESET_INSET = 8;        // from the panel's bottom edge
+const fixed c_RESET_HOLD = 3.0;     // seconds the button is held down
+const fixed c_RESET_TICK = 0.0625;  // the hold is checked this often
+const int c_RESET_NONE = -1;        // no panel: no hold, no hover
+const string c_RESET_TEXT = "Reset";
+const string c_RESET_HINT = "Click and hold reset to refund.";
+
+int[c_PANELS] gv_panelResetButton;
+// For the tests, per player and panel: the last result and its cost, and
+// the hover as sent.
+int[16][c_PANELS] gv_resetResult;
+int[16][c_PANELS] gv_resetCost;
+string[16][c_PANELS] gv_resetTip;
+// Per player: the panel whose button the mouse is over, the panel whose
+// button is held down and since when (gv_sCOBA_Clock), a hold that ended
+// in a reset (its click says nothing), the hints said.
+int[16] gv_resetHover;
+int[16] gv_resetHoldPanel;
+fixed[16] gv_resetHoldAt;
+bool[16] gv_resetHoldDone;
+int[16] gv_resetHints;
+trigger gt_PanelsResetClick;
+trigger gt_PanelsResetHover;
+trigger gt_PanelsResetDown;
+trigger gt_PanelsResetUp;
+trigger gt_PanelsResetTick;
+
+bool gf_ResetSeat (int lp_player) {
+    return lp_player >= 0 && lp_player < 16;
+}
+
+// The stat points put in: the five stats. Random's own count is a part of
+// them (ui/unit_selection_dialog), not more.
+int gf_StatsInvested (int lp_player) {
+    int lv_stat;
+    int lv_n = 0;
+
+    for (lv_stat = 0; lv_stat < c_STAT_RANDOM; lv_stat += 1) {
+        lv_n += gv_sTATLEVEL[lp_player][lv_stat];
+    }
+    return lv_n;
+}
+
+// The skill points put in: one per learned skill.
+int gf_SkillsInvested (int lp_player) {
+    int lv_i;
+    int lv_n = 0;
+
+    for (lv_i = 0; lv_i < gv_nAbilitiesButtons; lv_i += 1) {
+        if (gv_skillLearned[lp_player][lv_i]) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+// The points one panel's reset gives back.
+int gf_ResetPoints (int lp_player, int lp_panel) {
+    if (lp_panel == c_PANEL_STATS) {
+        return gf_StatsInvested(lp_player);
+    }
+    if (lp_panel == c_PANEL_ABILITIES) {
+        return gf_SkillsInvested(lp_player);
+    }
+    return 0;
+}
+
+// lp_points into the price; c_RESET_DONE when the player paid it.
+int gf_ResetPay (int lp_player, int lp_panel, int lp_points) {
+    int lv_cost = lp_points * c_RESET_MINERALS;
+
+    gv_resetCost[lp_player][lp_panel] = lv_cost;
+    if (lp_points <= 0) {
+        return c_RESET_NOTHING;
+    }
+    if (PlayerGetPropertyInt(lp_player, c_playerPropMinerals) < lv_cost) {
+        return c_RESET_POOR;
+    }
+    PlayerModifyPropertyInt(lp_player, c_playerPropMinerals, c_playerPropOperSubtract, lv_cost);
+    return c_RESET_DONE;
+}
+
+// Every stat at 0 points, the points free again, the hero and the panel so.
+int gf_StatsReset (int lp_player) {
+    int lv_points;
+    int lv_result;
+    int lv_stat;
+
+    if (!gf_WalletPlayer(lp_player) || !gf_SkillPlayer(lp_player)) {
+        return c_RESET_NO_SEAT;
+    }
+    lv_points = gf_StatsInvested(lp_player);
+    lv_result = gf_ResetPay(lp_player, c_PANEL_STATS, lv_points);
+    gv_resetResult[lp_player][c_PANEL_STATS] = lv_result;
+    if (lv_result != c_RESET_DONE) {
+        return lv_result;
+    }
+    for (lv_stat = 0; lv_stat < c_STAT_COUNT; lv_stat += 1) {
+        gv_sTATLEVEL[lp_player][lv_stat] = 0;
+    }
+    gv_availableStatPoints[lp_player] += lv_points;
+    gf_StatApplyAll(lp_player);
+    gf_StatBarsUpdate(lp_player);
+    gf_HeroSaveWrite(lp_player);
+    gf_UnitSelectionDialogRefresh(lp_player);
+    libNtve_gf_SetDialogItemText(gv_singleButtonLabel, IntToText(gv_availableStatPoints[lp_player]), PlayerGroupSingle(lp_player));
+    return c_RESET_DONE;
+}
+
+// The key column of one player as in a first game: every slot empty.
+void gf_ResetKeyColumn (int lp_player) {
+    int lv_i;
+
+    for (lv_i = 1; lv_i <= gv_abilitiesSelectionTotalColumnButtons; lv_i += 1) {
+        libNtve_gf_SetDialogItemImage(gv_abilitiesSelectionAdditionaColumnImages[lv_i], "Assets\\Textures\\btn-border-queue-trainingslot01-disabled.dds", PlayerGroupSingle(lp_player));
+        libNtve_gf_SetDialogItemTooltip(gv_abilitiesSelectionAdditionaColumnKeys[lv_i], StringToText(""), PlayerGroupSingle(lp_player));
+    }
+}
+
+// No skill learned, the first row open, the points free again, the hero's
+// skills off, the panel so (gf_SkillStateReset: as in a first game).
+int gf_SkillsReset (int lp_player) {
+    int lv_points;
+    int lv_result;
+
+    if (!gf_WalletPlayer(lp_player) || !gf_SkillPlayer(lp_player)) {
+        return c_RESET_NO_SEAT;
+    }
+    lv_points = gf_SkillsInvested(lp_player);
+    lv_result = gf_ResetPay(lp_player, c_PANEL_ABILITIES, lv_points);
+    gv_resetResult[lp_player][c_PANEL_ABILITIES] = lv_result;
+    if (lv_result != c_RESET_DONE) {
+        return lv_result;
+    }
+    gf_SkillStateReset(lp_player);
+    gv_availableAbilityPoints[lp_player] += lv_points;
+    gf_SkillsApply(lp_player, gv_tPSUNIT[lp_player]);
+    gf_ResetKeyColumn(lp_player);
+    gf_HeroSaveWrite(lp_player);
+    gf_AbilitiesSelectionDialogRefresh(lp_player);
+    libNtve_gf_SetDialogItemText(gv_singleButtonLabelAbilities, IntToText(gv_availableAbilityPoints[lp_player]), PlayerGroupSingle(lp_player));
+    return c_RESET_DONE;
+}
+
+// The hover of one panel's button for one player (ui/tooltips): the
+// price now with the mineral icon, red when the wallet is short, and how
+// to use it. Kept as sent for the tests.
+string gf_ResetTipText (int lp_player, int lp_panel) {
+    int lv_points = gf_ResetPoints(lp_player, lp_panel);
+    int lv_cost = lv_points * c_RESET_MINERALS;
+    string lv_name = "Reset Skills";
+    string lv_price = gf_TipIcon(c_TIP_ICON_MINERALS) + " " + IntToString(lv_cost);
+    string lv_what = "skill";
+
+    if (lp_panel == c_PANEL_STATS) {
+        lv_name = "Reset Stats";
+        lv_what = "stat";
+    }
+    if (lv_points == 0) {
+        return gf_TipTitle(lv_name, "") + gf_TipLine(lv_price) + gf_TipWarn("No " + lv_what + " points to give back") + gf_TipBody(c_RESET_HINT);
+    }
+    if (PlayerGetPropertyInt(lp_player, c_playerPropMinerals) < lv_cost) {
+        return gf_TipTitle(lv_name, "") + gf_TipLine(lv_price) + gf_TipWarn("Not enough minerals") + gf_TipBody(c_RESET_HINT);
+    }
+    return gf_TipTitle(lv_name, "") + gf_TipLine(lv_price) + gf_TipBody("Hold for " + IntToString(FixedToInt(c_RESET_HOLD)) + " seconds: gives back " + IntToString(lv_points) + " " + lv_what + " points for " + IntToString(c_RESET_MINERALS) + " minerals each.");
+}
+
+// A panel that has a Reset button.
+bool gf_ResetPanelIs (int lp_panel) {
+    return lp_panel == c_PANEL_STATS || lp_panel == c_PANEL_ABILITIES;
+}
+
+void gf_PanelResetTipRefresh (int lp_player, int lp_panel) {
+    // The stat and skill arrays hold the played seats (gf_SkillPlayer).
+    if (!gf_SkillPlayer(lp_player) || !gf_ResetPanelIs(lp_panel)) {
+        return;
+    }
+    if (gv_panelResetButton[lp_panel] == c_invalidDialogControlId) {
+        return;
+    }
+    gv_resetTip[lp_player][lp_panel] = gf_ResetTipText(lp_player, lp_panel);
+    libNtve_gf_SetDialogItemTooltip(gv_panelResetButton[lp_panel], StringToText(gv_resetTip[lp_player][lp_panel]), PlayerGroupSingle(lp_player));
+}
+
+// What the player reads after a reset.
+void gf_ResetSay (int lp_player, int lp_panel, int lp_result) {
+    string lv_s = "Reset: " + IntToString(gv_resetCost[lp_player][lp_panel]) + " minerals paid, every point is free again";
+
+    if (lp_result == c_RESET_NOTHING) {
+        lv_s = "Reset: no point to give back";
+    }
+    if (lp_result == c_RESET_POOR) {
+        lv_s = "Reset: " + IntToString(gv_resetCost[lp_player][lp_panel]) + " minerals needed";
+    }
+    UIClearMessages(PlayerGroupSingle(lp_player), c_messageAreaAll);
+    UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaSubtitle, StringToText(lv_s));
+}
+
+// The panel of a Reset button, or c_RESET_NONE for any other item.
+int gf_PanelResetPanelOf (int lp_control) {
+    if (lp_control == c_invalidDialogControlId) {
+        return c_RESET_NONE;
+    }
+    if (lp_control == gv_panelResetButton[c_PANEL_STATS]) {
+        return c_PANEL_STATS;
+    }
+    if (lp_control == gv_panelResetButton[c_PANEL_ABILITIES]) {
+        return c_PANEL_ABILITIES;
+    }
+    return c_RESET_NONE;
+}
+
+// The reset of one panel of one player, what the player reads, the new
+// hover. Returns the result.
+int gf_PanelResetRun (int lp_player, int lp_panel) {
+    int lv_result = c_RESET_NO_SEAT;
+
+    if (lp_panel == c_PANEL_STATS) {
+        lv_result = gf_StatsReset(lp_player);
+    }
+    else if (lp_panel == c_PANEL_ABILITIES) {
+        lv_result = gf_SkillsReset(lp_player);
+    }
+    else {
+        return lv_result;
+    }
+    gf_ResetSay(lp_player, lp_panel, lv_result);
+    gf_PanelResetTipRefresh(lp_player, lp_panel);
+    return lv_result;
+}
+
+// The button's text: "Reset", or the seconds left while it is held.
+void gf_ResetButtonText (int lp_player, int lp_panel, string lp_s) {
+    if (gf_ResetSeat(lp_player) && gf_ResetPanelIs(lp_panel) && gv_panelResetButton[lp_panel] != c_invalidDialogControlId) {
+        libNtve_gf_SetDialogItemText(gv_panelResetButton[lp_panel], StringToText(lp_s), PlayerGroupSingle(lp_player));
+    }
+}
+
+// The mouse went down on a Reset button: the hold starts. A hold that is
+// on already keeps its start.
+void gf_PanelResetHoldStart (int lp_player, int lp_panel) {
+    if (!gf_ResetSeat(lp_player) || !gf_ResetPanelIs(lp_panel) || gv_panelResetButton[lp_panel] == c_invalidDialogControlId) {
+        return;
+    }
+    gv_resetHoldDone[lp_player] = false;
+    if (gv_resetHoldPanel[lp_player] == lp_panel) {
+        return;
+    }
+    gv_resetHoldPanel[lp_player] = lp_panel;
+    gv_resetHoldAt[lp_player] = TimerGetElapsed(gv_sCOBA_Clock);
+    gf_ResetButtonText(lp_player, lp_panel, IntToString(FixedToInt(c_RESET_HOLD)));
+}
+
+// The hold ends without a reset: the mouse went up, or left the button.
+void gf_PanelResetHoldStop (int lp_player) {
+    if (!gf_ResetSeat(lp_player) || gv_resetHoldPanel[lp_player] == c_RESET_NONE) {
+        return;
+    }
+    gf_ResetButtonText(lp_player, gv_resetHoldPanel[lp_player], c_RESET_TEXT);
+    gv_resetHoldPanel[lp_player] = c_RESET_NONE;
+}
+
+// One check of one player's hold: the seconds left on the button; after
+// c_RESET_HOLD the reset. Returns the reset's result, or c_RESET_NO_SEAT
+// while there is none.
+int gf_PanelResetHoldTick (int lp_player) {
+    int lv_panel;
+    fixed lv_left;
+
+    if (!gf_ResetSeat(lp_player) || gv_resetHoldPanel[lp_player] == c_RESET_NONE) {
+        return c_RESET_NO_SEAT;
+    }
+    lv_panel = gv_resetHoldPanel[lp_player];
+    if (gv_resetHover[lp_player] != lv_panel) {
+        gf_PanelResetHoldStop(lp_player);
+        return c_RESET_NO_SEAT;
+    }
+    lv_left = c_RESET_HOLD - (TimerGetElapsed(gv_sCOBA_Clock) - gv_resetHoldAt[lp_player]);
+    if (lv_left > 0.0) {
+        gf_ResetButtonText(lp_player, lv_panel, IntToString(CeilingI(lv_left)));
+        return c_RESET_NO_SEAT;
+    }
+    gf_PanelResetHoldStop(lp_player);
+    gv_resetHoldDone[lp_player] = true;
+    return gf_PanelResetRun(lp_player, lv_panel);
+}
+
+// A click on a dialog item. On a Reset button it says how the button is
+// used, unless the hold before it made the reset. Returns the panel, or
+// c_RESET_NONE for any other item. A click itself resets nothing.
+int gf_PanelResetClick (int lp_player, int lp_control) {
+    int lv_panel = gf_PanelResetPanelOf(lp_control);
+
+    if (lv_panel == c_RESET_NONE || !gf_ResetSeat(lp_player)) {
+        return c_RESET_NONE;
+    }
+    if (gv_resetHoldDone[lp_player]) {
+        gv_resetHoldDone[lp_player] = false;
+        return lv_panel;
+    }
+    gv_resetHints[lp_player] += 1;
+    UIClearMessages(PlayerGroupSingle(lp_player), c_messageAreaAll);
+    UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaSubtitle, StringToText(c_RESET_HINT));
+    return lv_panel;
+}
+
+// The Reset button at the bottom centre of one panel, above its other
+// items, in a small font.
+void gf_PanelResetButtonAdd (int lp_panel) {
+    int lv_dialog = gf_PanelDialog(lp_panel);
+
+    gv_panelResetButton[lp_panel] = c_invalidDialogControlId;
+    if (lv_dialog == c_invalidDialogId) {
+        return;
+    }
+    libNtve_gf_CreateDialogItemButton(lv_dialog, c_RESET_W, c_RESET_H, c_anchorBottom, 0, c_RESET_INSET, StringToText(""), StringToText(c_RESET_TEXT), "");
+    gv_panelResetButton[lp_panel] = DialogControlLastCreated();
+    // Set for every player: the engine cannot read back a state that was
+    // never set (as ui/panels_close).
+    DialogControlSetVisible(gv_panelResetButton[lp_panel], PlayerGroupAll(), true);
+    DialogControlSetEnabled(gv_panelResetButton[lp_panel], PlayerGroupAll(), true);
+    libNtve_gf_SetDialogItemStyle(gv_panelResetButton[lp_panel], "SCOBAPanelReset", PlayerGroupAll());
+    libNtve_gf_SetDialogItemRenderPriority(gv_panelResetButton[lp_panel], 520, PlayerGroupAll());
+}
+
+// Called last in gf_InitializeLevelingInterface: the panels exist.
+void gf_PanelResetButtonsCreate () {
+    int lv_panel;
+    int lv_p;
+
+    for (lv_panel = 0; lv_panel < c_PANELS; lv_panel += 1) {
+        gv_panelResetButton[lv_panel] = c_invalidDialogControlId;
+    }
+    gf_PanelResetButtonAdd(c_PANEL_STATS);
+    gf_PanelResetButtonAdd(c_PANEL_ABILITIES);
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_resetHover[lv_p] = c_RESET_NONE;
+        gv_resetHoldPanel[lv_p] = c_RESET_NONE;
+        gf_PanelResetTipRefresh(lv_p, c_PANEL_STATS);
+        gf_PanelResetTipRefresh(lv_p, c_PANEL_ABILITIES);
+    }
+}
+
+bool gt_PanelsResetClick_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    gf_PanelResetClick(EventPlayer(), EventDialogControl());
+    return true;
+}
+
+// The mouse over a Reset button: its hover is made new, with the price
+// and the wallet of now. Leaving it ends a hold.
+bool gt_PanelsResetHover_Func (bool testConds, bool runActions) {
+    int lv_player = EventPlayer();
+    int lv_panel = gf_PanelResetPanelOf(EventDialogControl());
+
+    if (!runActions || lv_panel == c_RESET_NONE || !gf_ResetSeat(lv_player)) {
+        return true;
+    }
+    if (EventDialogControlEventType() == c_triggerControlEventTypeMouseEnter) {
+        gv_resetHover[lv_player] = lv_panel;
+        gf_PanelResetTipRefresh(lv_player, lv_panel);
+        return true;
+    }
+    if (gv_resetHover[lv_player] == lv_panel) {
+        gv_resetHover[lv_player] = c_RESET_NONE;
+    }
+    gf_PanelResetHoldStop(lv_player);
+    return true;
+}
+
+// The left mouse button down over a Reset button starts the hold. Input
+// hold of this player (systems/input_hold): a reset is a game action.
+bool gt_PanelsResetDown_Func (bool testConds, bool runActions) {
+    int lv_player = EventPlayer();
+
+    if (!runActions || !gf_ResetSeat(lv_player) || gv_resetHover[lv_player] == c_RESET_NONE) {
+        return true;
+    }
+    if (gf_InputHeld(lv_player)) {
+        return true;
+    }
+    gf_PanelResetHoldStart(lv_player, gv_resetHover[lv_player]);
+    return true;
+}
+
+bool gt_PanelsResetUp_Func (bool testConds, bool runActions) {
+    if (runActions) {
+        gf_PanelResetHoldStop(EventPlayer());
+    }
+    return true;
+}
+
+bool gt_PanelsResetTick_Func (bool testConds, bool runActions) {
+    int lv_p;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        if (gv_resetHoldPanel[lv_p] != c_RESET_NONE) {
+            gf_PanelResetHoldTick(lv_p);
+        }
+    }
+    return true;
+}
+
+void gt_PanelsReset_Init () {
+    int lv_p;
+
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_resetHover[lv_p] = c_RESET_NONE;
+        gv_resetHoldPanel[lv_p] = c_RESET_NONE;
+    }
+    gt_PanelsResetClick = TriggerCreate("gt_PanelsResetClick_Func");
+    TriggerAddEventDialogControl(gt_PanelsResetClick, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeClick);
+    gt_PanelsResetHover = TriggerCreate("gt_PanelsResetHover_Func");
+    TriggerAddEventDialogControl(gt_PanelsResetHover, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeMouseEnter);
+    TriggerAddEventDialogControl(gt_PanelsResetHover, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeMouseExit);
+    gt_PanelsResetDown = TriggerCreate("gt_PanelsResetDown_Func");
+    TriggerAddEventMouseClicked(gt_PanelsResetDown, c_playerAny, c_mouseButtonLeft, true);
+    gt_PanelsResetUp = TriggerCreate("gt_PanelsResetUp_Func");
+    TriggerAddEventMouseClicked(gt_PanelsResetUp, c_playerAny, c_mouseButtonLeft, false);
+    gt_PanelsResetTick = TriggerCreate("gt_PanelsResetTick_Func");
+    TriggerAddEventTimePeriodic(gt_PanelsResetTick, c_RESET_TICK, c_timeGame);
+}

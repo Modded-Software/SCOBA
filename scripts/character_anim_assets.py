@@ -20,6 +20,7 @@ from walkanim.strafe import leg_turner
 from character_anim_m3 import add_kickback, axis_quaternion, clone, make_lower_group, make_pitch_group, quat_multiply
 from heroanim.breath import make_breath_pitch_group
 from heroanim.rig import HEROES, HeroRig, pitch_axis, shared_pitch_axis, yaw_axis
+from heroanim.throw import make_throw_groups
 
 ROOT = project_root()
 M3_VENDOR = ROOT / "scripts" / "vendor" / "m3addon"
@@ -28,7 +29,7 @@ sys.path.insert(0, str(M3_VENDOR))
 import m3
 
 MARKER = ".character_anim_assets"
-MARKER_VERSION = "52\n"  # 52: her End eases out in 125 ms; 51: Kerrigan jump legs from Burrow 01 (jumpanim.donor); 50: the swing clip moves her back talons; 49: Kerrigan talons swing clip from Attack 01; 48: rigs in heroanim.rig, torso pitch axis from the rest pose, feet turn with the pelvis, aim pose breathing; 47: head pitch about the head's own left-right axis; 46: head pitch +-30 (R-TPS-16); 45: slow walk arm clips (R-SLOW-19); 44: slow walk leg clips from Walk Slow (R-SLOW-10, 11); 43: stand jump legs together at the apogee, walk plays on slowly in the air; 42: jump knee and ankle angles from motion capture; 41: jump poses from the hero's own stand and walk, two strides (R-JUMP-16, 18)
+MARKER_VERSION = "53\n"  # 53: Tosh grenade pose and throw clips from Spell A (heroanim.throw); 52: her End eases out in 125 ms; 51: Kerrigan jump legs from Burrow 01 (jumpanim.donor); 50: the swing clip moves her back talons; 49: Kerrigan talons swing clip from Attack 01; 48: rigs in heroanim.rig, torso pitch axis from the rest pose, feet turn with the pelvis, aim pose breathing; 47: head pitch about the head's own left-right axis; 46: head pitch +-30 (R-TPS-16); 45: slow walk arm clips (R-SLOW-19); 44: slow walk leg clips from Walk Slow (R-SLOW-10, 11); 43: stand jump legs together at the apogee, walk plays on slowly in the air; 42: jump knee and ankle angles from motion capture; 41: jump poses from the hero's own stand and walk, two strides (R-JUMP-16, 18)
 MODEL_DATA = Path("Base.SC2Data") / "GameData" / "ModelData.xml"
 CLIP_JOBS = (
     ("Attack", "Attack Arm Alternate", "upper"),
@@ -321,9 +322,8 @@ def generate_model(source: Path, target: Path, rig: HeroRig, jump: bool = False,
     # The torso nods about its own left-right axis, read from the rest pose.
     nod_axis, nod_sign = shared_pitch_axis(model, rig.pitch_bones)
     breath_log = "breath: none"
-    for step in range(AIM_PITCH_STEPS):
-        t = step / (AIM_PITCH_STEPS - 1)
-        angle = AIM_PITCH_MIN_DEG + (AIM_PITCH_MAX_DEG - AIM_PITCH_MIN_DEG) * t
+    pitch_angles = [AIM_PITCH_MIN_DEG + (AIM_PITCH_MAX_DEG - AIM_PITCH_MIN_DEG) * step / (AIM_PITCH_STEPS - 1) for step in range(AIM_PITCH_STEPS)]
+    for step, angle in enumerate(pitch_angles):
         name = f"{AIM_PITCH_GROUP} {step + 1:02d}"
         if rig.breath_frames > 0:
             moving = make_breath_pitch_group(model, groups, name, rig.aim_pose_clip, pitch_source, AIM_PITCH_SOURCE_MS, rig.pitch_bones, rig.pitch_weights, nod_axis, nod_sign, angle, rig.breath_frames, rig.breath_ms)
@@ -331,13 +331,15 @@ def generate_model(source: Path, target: Path, rig: HeroRig, jump: bool = False,
         else:
             make_pitch_group(model, groups, name, rig.aim_pose_clip, pitch_source, AIM_PITCH_SOURCE_MS, rig.pitch_bones, rig.pitch_weights, nod_axis, nod_sign, angle, angle, AIM_PITCH_FRAME_MS, 2)
     print(f"torso {rig.pitch_bones}: pitch {nod_axis} {nod_sign:+.0f}, legs turn {rig.turn_bone} + {rig.leg_roots}, aim pose {rig.aim_source} at {AIM_PITCH_SOURCE_MS} ms, {breath_log}")
+    # The grenade pose and throw, with the pitch steps of the aim pose.
+    throw_log = make_throw_groups(model, groups, clips, make_clip, rig, upper_ids, aim_attack_ids, nod_axis, nod_sign, pitch_angles, AIM_PITCH_FRAME_MS)
     head = make_head_groups(model, groups, rig.head_bone)
     jump_log = "jump: none"
     if jump:
         jump_log = make_jump_groups(model, groups)
     elif donor is not None:
         jump_log = make_donor_groups(model, groups, donor, lower_ids, AIM_DIRECTIONS, turn_anim_id, leg_turn)
-    print(f"{target.name}: upper={len(upper_ids)} lower={len(lower_ids)} head={bone_chain(model, head)} {jump_log} {slow_log}")
+    print(f"{target.name}: upper={len(upper_ids)} lower={len(lower_ids)} head={bone_chain(model, head)} {jump_log} {slow_log} {throw_log}")
     target.parent.mkdir(parents=True, exist_ok=True)
     m3.saveAndInvalidateModel(model, str(target))
 

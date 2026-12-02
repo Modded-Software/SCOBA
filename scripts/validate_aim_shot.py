@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from hitvolumes.camera_heights import check_map as check_camera_heights
 from hitvolumes.galaxy import check_map as check_hit_volumes
+from mapgen.checks.report import fail, read
 
 GAMEDATA = Path("Base.SC2Data") / "GameData"
 SYSTEMS = Path("scripts") / "app" / "systems"
@@ -82,15 +82,6 @@ REMOVED_SHOOTER_NAMES = (
     "libNtve_gf_UnitAbilityRemoveCooldown",
     "TriggerAddEventUnitStartedAttack2",
 )
-
-
-def fail(message: str) -> None:
-    print(f"ERROR: {message}", file=sys.stderr)
-    raise SystemExit(1)
-
-
-def read(path: Path) -> str:
-    return path.read_text(encoding="utf-8", errors="replace")
 
 
 def check_link(cooldown: ET.Element | None, owner: str) -> ET.Element:

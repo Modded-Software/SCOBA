@@ -416,7 +416,11 @@ def make_pitch_group(
     duration_ms,
     samples,
     priority=11,
+    turn=None,
 ):
+    """turn(bone name, key rotation, degrees) -> the turned rotation. None:
+    the bone turns about its own local `pitch_axis`. heroanim.throw gives
+    one that turns about the model's side axis (operator 2026-12-02)."""
     validate_animation_name(name)
     if len(pitch_bones) != len(pitch_weights):
         raise ValueError("pitch bone and weight counts differ")
@@ -451,9 +455,11 @@ def make_pitch_group(
         keys = []
         for sample in range(samples):
             t = sample / (samples - 1)
-            angle = pitch_sign * (min_degrees + ((max_degrees - min_degrees) * t)) * weight
-            pitch = axis_quaternion(pitch_axis, angle)
-            qx, qy, qz, qw = quat_multiply(base_q, pitch)
+            degrees = (min_degrees + ((max_degrees - min_degrees) * t)) * weight
+            if turn is None:
+                qx, qy, qz, qw = quat_multiply(base_q, axis_quaternion(pitch_axis, pitch_sign * degrees))
+            else:
+                qx, qy, qz, qw = turn(bone_name, base_q, degrees)
             key = clone(base)
             key.x = qx
             key.y = qy

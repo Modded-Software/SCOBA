@@ -2,6 +2,10 @@
 // Module: data/hit_volumes_14
 
 void gf_HvLoad14 () {
+    gf_HvType("SMX2_StarmapUIPlanetPurifierA", 0.6713, false);
+    gf_HvBox(-0.3187, 0.3756, 0.0107, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 0.1032, 0.1032, 0.1032);
+    gf_HvType("SMX2_StarmapUIPlanetPurifierB", 0.8611, false);
+    gf_HvBox(-0.3213, 0.5094, 0.0107, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 0.1494, 0.1494, 0.1494);
     gf_HvType("SMX2_StarmapUIPlanetShadow", 0.9779, false);
     gf_HvBox(-0.3380, 0.5096, 0.0174, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 0.2353, 0.1528, 0.2353);
     gf_HvType("SMX2_StarmapUIPlanetShakuras", 0.8697, false);
@@ -437,8 +441,4 @@ void gf_HvLoad14 () {
     gf_HvSphere(0.0001, 0.0028, 0.2455, 0.4404);
     gf_HvType("ShapeRainbow", 0.8525, false);
     gf_HvSphere(0.0000, 0.0000, 0.2892, 0.5633);
-    gf_HvType("ShapeRoundedCube", 0.9475, false);
-    gf_HvSphere(0.0001, -0.0003, 0.3979, 0.5496);
-    gf_HvType("ShapeSadFace", 0.6632, false);
-    gf_HvSphere(0.0000, 0.0000, 0.0950, 0.5682);
 }

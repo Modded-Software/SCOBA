@@ -1,7 +1,7 @@
 # SCRIPT-INTRO-VIDEO: Scenario of the Rendered Intro Video
 
 **Date:** 2026-11-30
-**Operator:** the video is a promo cut, not the in-game intro loop
+**Operator:** the video is a promo cut, separate from the in-game intro loop
 ([SCRIPT-INTRO](SCRIPT-INTRO.md) owns the loop).
 **Project:** `../FilmCraft/scoba-intro/scoba_intro.fcproj` (FilmCraft 0.21.0),
 2560x1440, 60 fps, 136 s. It carries the scenario below. `build.jsonl`

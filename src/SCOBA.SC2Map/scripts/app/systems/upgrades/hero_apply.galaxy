@@ -1,0 +1,87 @@
+// Module: systems/upgrades/hero_apply
+// How a rank acts (SPEC-UPGRADES 8). The rank is what the player bought.
+// The engine's level of the row's upgrade is what acts: gf_UpgTechSync
+// makes it follow. Hero rows act on the commander body only (R-UPG-13):
+// gf_UpgRankOn is the one place of that rule.
+
+bool gf_UpgSeat (int lp_player) {
+    return lp_player >= 0 && lp_player < c_UPG_PLAYERS;
+}
+
+// The rank lp_player bought of a row. 0: no such player, no such row.
+int gf_UpgRankOf (int lp_player, int lp_row) {
+    if (!gf_UpgSeat(lp_player) || !gf_UpgRowIs(lp_row)) {
+        return 0;
+    }
+    return gv_upgRank[lp_player][lp_row];
+}
+
+bool gf_UpgCommanderBody (unit lp_unit) {
+    return UnitIsValid(lp_unit) && UnitGetType(lp_unit) == c_UPG_COMMANDER;
+}
+
+// The rank that acts now. A hero row: the rank while the player's bound
+// body is the commander, else 0. An army row: the rank.
+int gf_UpgRankOn (int lp_player, int lp_row) {
+    int lv_rank = gf_UpgRankOf(lp_player, lp_row);
+
+    if (lv_rank <= 0) {
+        return 0;
+    }
+    if (gv_upgRowTab[lp_row] == c_UPG_TAB_HERO && !gf_UpgCommanderBody(gv_tPSUNIT[lp_player])) {
+        return 0;
+    }
+    return lv_rank;
+}
+
+// The engine's level of one upgrade of one player becomes lp_want. An
+// upgrade the game data lacks: nothing, and a count the tests fail on.
+void gf_UpgTechSet (int lp_player, string lp_tech, int lp_want) {
+    int lv_have;
+
+    if (lp_tech == "") {
+        return;
+    }
+    if (!CatalogEntryIsValid(c_gameCatalogUpgrade, lp_tech)) {
+        gv_upgTechMissing += 1;
+        return;
+    }
+    lv_have = TechTreeUpgradeCount(lp_player, lp_tech, c_techCountCompleteOnly);
+    if (lv_have != lp_want) {
+        TechTreeUpgradeAddLevel(lp_player, lp_tech, lp_want - lv_have);
+    }
+}
+
+// The engine follows the rank of one row: one upgrade with a level per
+// rank, or one upgrade per rank (level 1 up to the rank, 0 above). A row
+// with no engine upgrade: nothing.
+void gf_UpgTechSync (int lp_player, int lp_row) {
+    int lv_want;
+    int lv_r;
+
+    if (!gf_UpgSeat(lp_player) || !gf_UpgRowIs(lp_row)) {
+        return;
+    }
+    lv_want = gf_UpgRankOn(lp_player, lp_row);
+    if (gv_upgRowTechLevels[lp_row]) {
+        gf_UpgTechSet(lp_player, gv_upgRowTech[lp_row][1], lv_want);
+        return;
+    }
+    for (lv_r = 1; lv_r <= gv_upgRowRanks[lp_row]; lv_r += 1) {
+        gf_UpgTechSet(lp_player, gv_upgRowTech[lp_row][lv_r], BoolToInt(lv_r <= lv_want));
+    }
+}
+
+// Every hero row of one player, for the body it plays now (R-UPG-14): the
+// bind (systems/hero_switch) and the save load call it.
+void gf_UpgHeroSync (int lp_player) {
+    int lv_row;
+
+    gf_UpgTableInit();
+    if (!gf_UpgSeat(lp_player)) {
+        return;
+    }
+    for (lv_row = 0; lv_row < c_UPG_HERO_ROWS; lv_row += 1) {
+        gf_UpgTechSync(lp_player, lv_row);
+    }
+}

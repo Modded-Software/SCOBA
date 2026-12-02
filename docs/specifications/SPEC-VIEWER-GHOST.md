@@ -1,7 +1,7 @@
 # SPEC-VIEWER-GHOST: StarCraft: Ghost in the Asset Viewer
 
 **Date:** 2026-11-26
-**Status:** Built. The NOD, NAD, NSA, NMS, NOT and DDS surveys (section
+**Status:** Built. The surveys of NOD, NAD, NSA, NMS, DDS and NOT (section
 9), on the parsers of our nodsdk-scghost fork; NODExport (section 7); the
 `ghost` game on the server (sections 5, 8) and in the page; the `nod`
 format (section 7). Section 9 names the test runs. Section 10 lists what
@@ -50,7 +50,7 @@ Source of a fact:
   (`nod_uvmap.py`, `convert_nova_dt.py`). Outside this repository. Not
   confirmed here.
 - **[code]**: the engine reconstruction in `webviewer/ref/scghost-rev` at
-  commit `4f1fd243`. Not confirmed here. It is rebuilt from a binary, not
+  commit `4f1fd243`. Not confirmed here. It is rebuilt from a binary instead of
   the game's source: section 4.3 lists a place where it does not fit the
   files. It holds no code that evaluates a clip.
 - **[exe]**: the decompiled functions in
@@ -71,7 +71,7 @@ Rules for the sources:
 - `nodsdk-docs` and `scghost-rev` state no license. They are read. No code
   is copied from them.
 - `nodsdk-scghost` is GPL v3. The Ghost readers are its parsers. Our
-  changes are commits in our fork, not patches. The viewer uses them only
+  changes are commits in our fork instead of patches. The viewer uses them only
   through programs built in the fork (`NODSurvey` today), run as separate
   processes. No SDK code is copied into this repository.
 - `nodsdk-radiant` (BSD, LGPL, GPL by file) is read for the level formats
@@ -136,7 +136,7 @@ All numbers are little-endian [docs]. Names are matched without case
 | Header size | 92 bytes. The first material name starts at 92. | [checked] on 4 files |
 | Material names | 32 bytes each, zero-padded. A name of 32 letters has no zero at its end: 26 of the 1340 names are that long. The name is the 32 bytes up to the first zero. | [docs]; fits the 4 files; lengths [survey] |
 | Bones | 64 bytes each: float3 position, 3x3 turn (rows), float3 offset, then 4 bytes; parent at +62, 0xFF for none | [docs], [scripts]; the parent byte [checked] on the 32 bones of `zergling.nod`: each names an earlier bone, the first has 0xFF |
-| Bone links | the bytes at +60 and +61 look like the next bone under the same parent and the first bone under this one, 0xFF for none. Not read. | [checked] on `zergling.nod`; the meaning is a reading, not a source |
+| Bone links | the bytes at +60 and +61 look like the next bone under the same parent and the first bone under this one, 0xFF for none. Not read. | [checked] on `zergling.nod`; the meaning is a reading without a source |
 | Vertices | per set, `count` x stride. Type 0: 32 bytes (position, normal, uv). Type 1: 36 (plus a uint32 palette index). Type 2: 48 (plus 3 float weights and 4 uint8 palette indices; the fourth weight is 1 minus the sum). | [docs]; strides fit the 4 files |
 | Vertices with tangents | Types 3, 4, 5: the bytes of type 0, 1, 2 for all vertices, then 36 bytes per vertex (tangent, binormal, normal). Strides 68, 72, 84. | [docs]; strides fit `lurker.nod` |
 | Indices | uint16, `indexCount` of them | [docs]; fits the 4 files |
@@ -170,7 +170,7 @@ and the four of `zergling.nod`:
 
 A group with one bone uses the rigid vertex type; the others use the
 skinned types. The model has 32 bones. This fits. It is five groups of two
-files, not a survey (O-GHOST-1).
+files instead of a survey (O-GHOST-1).
 
 The survey over all 1401 files [survey], with the parser of [sdk] (it has
 the group fields at 0x21, 0x35 and 0x36, as above) and two additions of our
@@ -206,7 +206,7 @@ how many bytes the layout explains.
 | Key | 52 bytes: float frame, then float3 value, b, c, d | [docs]; fits the 4 clips |
 | Value at time t | `value + t*b + t^2*c + t^3*d`, per axis | [docs] |
 | Track kinds | 0: turn, as three angles in degrees. 1: position, added to the rest position. | [docs] |
-| Last key | its `c` and `d` hold not-a-number in the one file. It ends the curve; it is not evaluated. | [checked] on one file |
+| Last key | its `c` and `d` hold not-a-number in the one file. It ends the curve and nothing evaluates it. | [checked] on one file |
 | After the tracks | uint32 tag count, 8 bytes per tag; then a uint32 shape track count | [docs]; [checked] on 4 clips |
 | Shape tracks | not read. A clip with a shape track count above 0 is played without them and named. | the count is 0 in the 4 clips |
 
@@ -223,7 +223,7 @@ track header, as above) and our fork's count of the bytes read:
 | Read | 1551 of 1551, each to its last byte; version 4; flags 0 |
 | Tracks | 36472: 33382 turn, 3090 position. No other kind. |
 | Keys | 669847, in frame order, inside the clip length |
-| Bone numbers | 0 to 127. Whether each fits its model is a check of the motion set, not of the clip. |
+| Bone numbers | 0 to 127. Whether each fits its model is a check of the motion set instead of the clip. |
 | Last key | holds not-a-number in all 36472 tracks |
 | Other keys | 6 hold not-a-number |
 | Tags | 2168 |
@@ -315,7 +315,7 @@ Which definition of a name counts:
 - 41 `.nsa` files are not in the list: `global`, `menu`, `shell` and 38
   named after level parts. The viewer reads them after the listed ones, in
   name order, with the same first-counts rule. That order is this
-  document's choice, not a source (O-GHOST-8).
+  document's choice without a source (O-GHOST-8).
 
 How a NOD material name becomes a material, in this order [code]:
 
@@ -376,11 +376,11 @@ list of differences. The files use 64 different values
 | --- | --- |
 | absent, `default`, `normal`, `detail`, `glossenvmap`, `glossenvmapdetail`, `envmap`, `metalgloss`, `metalenvmap`, `bump`, `bumpenv` | solid, lit, `texture` only |
 | `masked`, `etchedmasked` | solid with an alpha cut |
-| `glow`, `add`, `fullbright`, `halo` | added to the picture, not lit |
+| `glow`, `add`, `fullbright`, `halo` | added to the picture, unlit |
 | `alpha`, `alphablend`, `glass`, `etchedglass` | blended |
 | `ghostsuit`, `cloak` | solid, lit, `texture` only. The game's own effect is not drawn. |
 | `sky`, `invis`, `video` | not drawn, as in the game [docs] |
-| a value that starts with `constraint_` (9 values, 645 uses) | not drawn, not named: physics joints, not surfaces |
+| a value that starts with `constraint_` (9 values, 645 uses) | undrawn and unnamed: physics joints instead of surfaces |
 | any other value | not drawn, and named (R-VIEW-81) |
 
 The rows above the last two hold 25 values with 3218 uses. The last row
@@ -413,7 +413,7 @@ fork's counts of the lines it did not keep:
 | Read | 163 of 163. 100 have a model of the same name. |
 | Entries | 2027. None without a clip file; none with more than 8 flags. |
 | Flags | the 14 spellings above |
-| Clip match | 1073 exact; 676 only without case; 216 only with `.nad` appended to a name without an extension; 62 entries name 20 clips that are not in `3D/Anims` |
+| Clip match | 1073 exact; 676 only without case; 216 only with `.nad` appended to a name without an extension; 62 entries name 20 clips absent from `3D/Anims` |
 | Case twins | no two clips of `3D/Anims` differ only by case |
 
 The viewer finds a clip without case, and appends `.nad` to a name that
@@ -562,7 +562,7 @@ operation 14 in [exe] and 15 in [xbox]. No Xbox header was at hand
   and skipped.
 - The class is made at the `shader` line. A `texture` line before the
   `shader` line is dropped.
-- A name that is not registered gives the `default` class. So `normal`
+- An unregistered name gives the `default` class. So `normal`
   (705 blocks), `halo` (1) and `terrain` (1) draw as `default`. Checked on
   both executables.
 - A block with no `shader` line gives no material. The lookup of 4.4 goes
@@ -606,7 +606,7 @@ class does not read is reported in debug and has no effect.
 - **reflection**: the texture is looked up with the reflection of the
   view direction, in world space, clamped (`SetUVReflection`).
 - **Depth**: `write` = tested (less or equal) and written. `read` =
-  tested, not written. `off` = not tested, not written.
+  tested and unwritten. `off` = untested and unwritten.
 - **Cull**: `CW` = the engine's usual side (`SetCullMode(2)`). `none` =
   both sides.
 - **sorted**: the class sets flag 0x80; the group is drawn in the sorted
@@ -716,9 +716,9 @@ game state to drive them:
 | `sight` | `0x6ae460.c` | the sight mode overlay, added, drawn where hidden |
 | `lockdown`, `lockdownredux` | `0x6ae8a0.c`, `0x6aebf0.c` | a blue or cyan overlay with sliding UVs, added |
 | `psishieldhit` | `0x6b09d0.c` | a shield hit, added; `startcolor`, `endcolor` |
-| `motionblur` | `0x6b19b0.c` | made in code, not by name |
+| `motionblur` | `0x6b19b0.c` | made in code instead of by name |
 | `invadergame` | `0x455350.c` | an arcade screen; nothing until game code starts it |
-| `highlight` | [xbox] 0x615540 | flat green (0x20C020) with a pulse, blend 1, both sides, depth `write`. Fades out between view depth 4 and 6; not drawn beyond 6. The texture is not used. |
+| `highlight` | [xbox] 0x615540 | flat green (0x20C020) with a pulse, blend 1, both sides, depth `write`. Fades out between view depth 4 and 6; undrawn beyond 6. The texture is not used. |
 | `video` | [xbox] 0x60dbf0, 0x60eb90 | a video frame * grey, solid, cull CW. Keys `video` (a file name), `lightstyle`, `intensity`. |
 | `shield` | [xbox] 0x60b270, 0x60ad90 | a shield over the unit: added, depth `read`, pixel shader `shield.xpu`, driven by a state and an amount from game code. Keys `texture2` (slot 1), `texture3` (slot 2). |
 | `cloak`, `cloaksilhouette` | [xbox] 0x60c400, 0x60bf20; 0x60c860 | the cloak: stage 0 is the picture behind; `cloakDissolve.xpu` while it fades. Keys `texture2` to `texture4` (slots 1 to 3), `mask`, `reflect`. |
@@ -732,7 +732,7 @@ game state to drive them:
 | `skylight` | `0x43b740.c` | sets lights from markers, then draws as `alpha` |
 
 The game effects of this table were read for their render state and
-textures, not for their game logic. The viewer has nothing to drive them.
+textures instead of their game logic. The viewer has nothing to drive them.
 
 #### 4.9.5 `glow` and `ghostsuit`
 
@@ -854,8 +854,8 @@ dynShaderDef { { pass words { stage words } { stage words } } { next pass } }
 #### 4.9.9 Use in the data
 
 A count of 2026-11-26 by a scratch script over the 52 `.nsa` files:
-material blocks per `shader` value, and blocks that carry each key. It
-is not a survey of section 9 and nothing asserts it. Its totals are not
+material blocks per `shader` value, and blocks that carry each key. The count
+is no survey of section 9 and nothing asserts it. Its totals are not
 those of 4.4 (`glossenvmap` 876 here, 875 there; `masked` 305 and 286).
 The difference is not explained (O-GHOST-22).
 
@@ -1101,7 +1101,7 @@ read against [exe]: the same kernel and the same draw order.
 - A tap is (x, 0, w). The across pass offsets U by x * `scaleHack`, the
   down pass offsets V. The pixel shader gets w * `colourAtten` per tap.
 - The unit of x (taken as one texel of the 256 x 256 texture) is applied
-  in a compiled vertex shader that was not read (O-GHOST-25).
+  in a compiled vertex shader nobody read (O-GHOST-25).
 - With `twoGauss` off the weight is `b1 * exp(-a1 * t)`, at most 0.2.
   The start settings have it on.
 - With 16 taps a pass is 4 draws: the first replaces, three add.
@@ -1121,7 +1121,7 @@ What this means:
 
 - Bloom is keyed on the colour of the finished frame. Any pixel brighter
   than 0.47 in a channel blooms by what it has above that.
-- It is not keyed on the `glow` shader, on a material, or on alpha. A
+- The key ignores the `glow` shader, the material and alpha. A
   `glow` material blooms because its glowing texels end up bright.
 - Game code changes the settings: `cEffectDazzle::Init` (`0x5a4ba0.c`)
   sets `minVal` 0 and `offset` -1.1. The console has `bluron`,
@@ -1178,7 +1178,7 @@ No backdrops: `/api/ghost/backdrops` answers an empty page. No icons.
 | Size between games | one game unit is one viewer unit. The header box of `nova.nod` reaches 1.84 up [checked]. Whether that stands right next to the other game is an operator check. |
 | Height, angle, tint | 0, 0, none |
 | Variants | one |
-| Animations | the motions of the record's motion set, by motion name, handed over as the placement's `clips`. The clip file is found without regard to case (section 3). A motion whose clip is missing is left out and reported. Two actors may share one model file and differ in motion set, so the animations belong to the instance, not to the model (core specification, 6.1). |
+| Animations | the motions of the record's motion set, by motion name, handed over as the placement's `clips`. The clip file is found without regard to case (section 3). A motion whose clip is missing is left out and reported. Two actors may share one model file and differ in motion set, so the animations belong to the instance rather than the model (core specification, 6.1). |
 | Rest animation | `stand`; else the first motion; else none |
 | Play rate | 1 |
 | Backdrop | never |
@@ -1188,9 +1188,9 @@ Item options: none.
 ## 7. Format module `nod`
 
 `src/formats/nod/`. Our own code, on the renderer library's model and
-instance base classes. It is not a change to the library.
+instance base classes. The library stays unchanged.
 
-The bytes are read by the parsers of [sdk], not by viewer code. `NODExport`
+The bytes are read by the parsers of [sdk] instead of viewer code. `NODExport`
 of our fork exports what the module draws; the server runs it as a child
 process. The refusals below are made there.
 
@@ -1210,7 +1210,7 @@ and no binary is written.
   parser, buffers, shaders, bone matrices, the pick draw.
 - A NOD file has no magic number, only the version 10 at its start. The
   library picks a reader by looking at the bytes. So core hands a `.nod`
-  file to this module by its extension (core specification, 6.3), not by
+  file to this module by its extension (core specification, 6.3) instead of by
   its bytes.
 - Clips are fetched and parsed by this module. They do not pass through
   the library's loader.
@@ -1232,10 +1232,10 @@ Scope G2, animated:
 
 Refusals (R-VIEW-82), each with the file and the value:
 
-- a version that is not 10 (NOD) or 4 (NAD);
+- a version other than 10 (NOD) or 4 (NAD);
 - a vertex type above 5; a count that runs past the end of the file;
 - bytes left over that the layout does not explain;
-- a bone parent that is not earlier in the list, or a valid palette entry
+- a bone parent that comes no earlier in the list, or a valid palette entry
   outside the bones;
 - a group whose bone count is above 20, or whose vertex set is not one of
   the file's;
@@ -1272,7 +1272,7 @@ Probes for tests (`window.scobaeditor.probe('nod', name, ...)`):
 | Probe | Gives |
 | --- | --- |
 | `layout` | vertex and index counts, stride, bones, material names, group table |
-| `groups` | per group: material, kind drawn (null: not drawn), shader, triangles, texture and whether it loaded, why it is not drawn (`undrawn` "material: why", and `why` alone), whether the last frame drew it |
+| `groups` | per group: material, kind drawn (null: not drawn), shader, triangles, texture and whether it loaded, why it stays undrawn (`undrawn` "material: why", and `why` alone), whether the last frame drew it |
 | `bones` | the clip, the playhead, bone matrices and globals now |
 | `positions` | skinned positions now (Y mirrored), every n-th vertex; the file's positions of the same vertices |
 | `axes` | per triangle: whether its corners face its vertex normals, as drawn and unmirrored |
@@ -1282,7 +1282,7 @@ Probes for tests (`window.scobaeditor.probe('nod', name, ...)`):
 | `boneSpread` | the mean distance of skinned vertices from their main bone, the palette as read and shifted |
 | `triangles` | the drawn corners of one group |
 
-Known gaps, not drawn as the game does: environment maps, detail and glow
+Known gaps, drawn otherwise than the game does: environment maps, detail and glow
 layers, bump maps, vertex colours, blend shapes, detail levels 1 to 3, key
 tags, motion flags, markers. For the shaders, 4.9.10 lists each
 difference; 4.10 has the bloom, which the viewer does not draw.
@@ -1328,7 +1328,7 @@ states, tiles, Upscale Texture, picks and Save to Skin… of SPEC-VIEWER
 gallery row (actors and models), an instance row or an instance in the
 view opens it on that model. `page/textures.ts` hands the page every
 texture file the model's materials name, decoded with core's DDS decode
-(`page/core/ddsdecode.ts`): colour, and alpha when it is not one value.
+(`page/core/ddsdecode.ts`): colour, and alpha when it varies.
 Each entry carries one fact per material that uses it: shader, how it is
 drawn (kind, both sides) or why not (`GroupLook.why`; "hidden by its
 shader" for `sky` and the rest of that list), groups and triangles. The
@@ -1407,7 +1407,7 @@ On the server and in the page (Playwright, `webviewer/tests/`):
 | Material lookup | `ghost-mix` | `zergling` and `crate` draw every group with a texture; `undrawn` is empty | |
 | Refusal | `ghost-look`; `ex-1` | a container with `{error}` fails to load with its message; the changed files of `ex-1` are refused by NODExport | another model of the game still loads |
 | Texture window | `ghost-textures` | the shared window on `/texture-viewer.html`. A double-click on `crate` in the view: one texture, its colour plane first, the fact `material chestCrate2` "drawn solid, groups 0", the picture at the size listed, on the page's card. An actor row (`zerg_critter`) and a models row (`zergling`): `zergling.nod`, the same textures, each with its facts. An instance row of `AR_Plant_Vine_01`: the cutout texture has colour and alpha planes. `dynamic`, `pCannon_collide` and sky give their reasons in words. Layout, measured: the frame fills the window; the list rows have height and do not overlap; the card fits the page. Each entry names its service asset; the page holds the service's state of it; the `crate` instance's owner is `model:3d\models\crate.nod`, its first choice Original. The `crate` window shows the Upscale Texture tile and the rows format, kind, used by. In every entry of `nova`'s window each Details value is at least 60 px wide, and a material fact's value starts below its name (without the two-line rule a value was 33 px) | `SignBracket.dds` of `sign_armory` (16 px) shows "cannot be upscaled: smaller than 32 pixels" and no Upscale Texture tile; no ground button; no texture set choice; nothing is added; opening asks for no variant, skin, bake or removal; a material without a texture file has no entry, only its problem line; a texture answered 404 is named in the problems, and the instance keeps its own |
-| Upscale | `ghost-upscale` | with the stand-in runner: `crate`'s texture asks `fast` at its largest allowed factor; the variant is a DXT1 DDS of the size that factor gives, served. Upscale Skin of `BorgoWelcomeSign` makes New Skin 1 naming its texture's variant; the instance that shows it holds an override per group of that texture, and its largest texture is the variant's size; Original again holds none. Upscale Texture from the window's tile, and Upscale Skin from the instance menu with the window open on the sign: the window shows the request tile, then the variant tile, with no reload; the launch output is in the worker's own `TEXTURE_LOGS`. The window on the sign showing New Skin 1: nothing is picked, the New Skin 1 variant has the outline; a click on Original is one pick, and Save to Skin… says "1 of 1 textures change in New Skin 1." with Save enabled. The trash of a variant New Skin 1 names is enabled once another tile is picked; its dialog says the skin uses the original after. Upscale Skin of `actor:Nova` with `novaface04`'s variant accepted: its slots hold overrides, each other texture is in `unshown` | a size no factor gives (8192) is refused with the reason and no variant; the second sign instance and a `crate` stay on Original with no override; a click on the variant New Skin 1 names is no pick; the trash of the variant picked now is disabled; `crate`'s variant misses the seam limit: New Skin 1 that a person set to it (copy and `set`) is shown with no override, the texture in `unshown`, said once on the status line, not again on a second apply, and no error is thrown; an Upscale Skin of `crate` then asks for nothing and is refused with the problem, and makes no second skin (R-HD-162, since 2026-11-26: before, the test made that skin by Upscale Skin) |
+| Upscale | `ghost-upscale` | with the stand-in runner: `crate`'s texture asks `fast` at its largest allowed factor; the variant is a DXT1 DDS of the size that factor gives, served. Upscale Skin of `BorgoWelcomeSign` makes New Skin 1 naming its texture's variant; the instance that shows it holds an override per group of that texture, and its largest texture is the variant's size; Original again holds none. Upscale Texture from the window's tile, and Upscale Skin from the instance menu with the window open on the sign: the window shows the request tile, then the variant tile, with no reload; the launch output is in the worker's own `TEXTURE_LOGS`. The window on the sign showing New Skin 1: nothing is picked, the New Skin 1 variant has the outline; a click on Original is one pick, and Save to Skin… says "1 of 1 textures change in New Skin 1." with Save enabled. The trash of a variant New Skin 1 names is enabled once another tile is picked; its dialog says the skin uses the original after. Upscale Skin of `actor:Nova` with `novaface04`'s variant accepted: its slots hold overrides, each other texture is in `unshown` | a size no factor gives (8192) is refused with the reason and no variant; the second sign instance and a `crate` stay on Original with no override; a click on the variant New Skin 1 names is no pick; the trash of the variant picked now is disabled; `crate`'s variant misses the seam limit: New Skin 1 that a person set to it (copy and `set`) is shown with no override, the texture in `unshown`, said once on the status line and never again on a second apply, and no error is thrown; an Upscale Skin of `crate` then asks for nothing and is refused with the problem, and makes no second skin (R-HD-162, since 2026-11-26: before, the test made that skin by Upscale Skin) |
 | No bake | `ghost-bake-off` | the head's `bake` is "baking is not enabled for StarCraft: Ghost"; the menu of a `crate` instance on Original shows Unbake Skin disabled, that reason its title | bake and unbake, by owner and by asset, answer 400 with `ghost: <reason>`; `bakes.json` is not written; SC2's head names no reason; an SC2 Marine's menu keeps its own title, "nothing is baked" |
 | Edit tools | `texture-edit-button` | the `crate` texture window has the edit tools and an Edit Texture button on its Original tile | opening it opens no edit session |
 | Gallery | `ghost-gallery` | the preview names an actor and its model; its add button and a row dragged into the view add it; the `motion` and `skin` buttons give the server's counts; add all adds the listed actors with the landmark `Animated Ghost actors "zergling"`; the game's list names; a dataset reload with nothing changed keeps the signature and the summary | one click adds nothing; a cancelled add all adds nothing; no skinned model under `rigid`; no toast; the SC2 tab names its list its own way; GET and an unknown dataset are refused |
@@ -1427,7 +1427,7 @@ On the server and in the page (Playwright, `webviewer/tests/`):
   only which groups are drawn and where the pick finds them.
 - Once 4.9 and 4.10 are built: whether glow, reflections, the suit bands
   and the bloom look as in the game. A test can prove the draw state of a
-  group and a pixel's colour, not the look.
+  group and a pixel's colour, never the look.
 - The game tabs, the gallery of this game and its filter buttons.
 - The look of the texture window on this game's textures (the tests
   measure only that its parts do not overlap).
@@ -1442,8 +1442,8 @@ Not in this change, each [plan] and not designed:
 | Sky backdrops | Models with `sky` materials (O-GHOST-6). `/api/ghost/backdrops` answers an empty page. |
 | Level props | The props of a level (`.nil`, `.nsd`, `.npd`) as a category (O-GHOST-6). |
 | Other formats | Model bundles (`.nmb`, `.nnb`), packed textures (`.xpr`), collision meshes (`.noc`), terrain, sound. |
-| Shader looks | Environment maps, detail, glow and bump layers of 4.4; `ghostsuit` and `cloak` are drawn solid. What the engine does is researched (4.9, 4.10); the operator approved the change (4.9.10, bloom of 4.10); it is not built (O-GHOST-17). |
-| Motion flags | Kept as data, not acted on (O-GHOST-4). |
+| Shader looks | Environment maps, detail, glow and bump layers of 4.4; `ghostsuit` and `cloak` are drawn solid. What the engine does is researched (4.9, 4.10); the operator approved the change (4.9.10, bloom of 4.10); nothing of it is built (O-GHOST-17). |
+| Motion flags | Kept as data with no action on them (O-GHOST-4). |
 | Foreign clips | Clips for another model's bones are left out and named (O-GHOST-15). |
 | DXT2 | 10 textures refused by the library's reader (O-GHOST-5). A reader would be a commit in the library fork with its own test. |
 
@@ -1456,11 +1456,11 @@ The research points of section 12 (O-GHOST-1, 3, 7, 8, 10 to 14, 17 to
 | --- | --- |
 | O-GHOST-1 | `nod-survey` passed over all 1401 files (4.1). The rest-pose test passed (section 9). The bytes at 0x1E (0 or 2) and 0x20 (0 to 255) are not understood; 0x1F and 0x37 are always 0. |
 | O-GHOST-2 | Closed by the review: id 13 names the motion set (4.6). `not-survey` asserts it. |
-| O-GHOST-3 | Closed by `nad-survey`: the 12-byte track header reads all 1551 clips to their last byte, and `t` is in frames (4.2). No clip has shape tracks. Open: 1791 key joins of 633369 miss in frames, not explained. |
+| O-GHOST-3 | Closed by `nad-survey`: the 12-byte track header reads all 1551 clips to their last byte, and `t` is in frames (4.2). No clip has shape tracks. Open: 1791 key joins of 633369 miss in frames, unexplained. |
 | O-GHOST-4 | Motion flags are not acted on. `noloop` could set how a motion starts. Not decided. |
 | O-GHOST-5 | 10 DXT2 textures are refused. DXT2 is the DXT3 layout with colour already multiplied by alpha; a reader for it would be a change to the library. Not planned. The 79 files without a code are expected to load; no test has loaded one. |
 | O-GHOST-6 | More categories were asked for "where feasible". Candidates: backdrops from models with `sky` materials, and the props of a level. Neither is designed. |
-| O-GHOST-7 | An actor's `kind` is a number. Its names are not known, so it is not a filter. |
+| O-GHOST-7 | An actor's `kind` is a number. Its names are unknown, so it serves as no filter. |
 | O-GHOST-8 | Two orders are this document's choice: the 41 archives that `shaderlist.txt` does not list, and the texture folders. A wrong order gives a model the wrong material or texture where a name is defined twice. Not testable without the game's picture. |
 | O-GHOST-9 | The order of the three angles of a turn (4.2) has no programmatic test. |
 | O-GHOST-10 | Template ids 166 and 172 hold model names. What they are for is not known. |
@@ -1472,10 +1472,10 @@ The research points of section 12 (O-GHOST-1, 3, 7, 8, 10 to 14, 17 to
 | O-GHOST-15 | Motion sets list clips for another model's bones: the victim's side of a paired death (`zergling.nms`: `deathblown`). They are left out and named. Playing them on the other actor is not designed. |
 | O-GHOST-17 | The viewer draws by the [docs] grouping of 4.4, which does not fit the engine (4.9.10). First seen on Nova's back ring: `glow` is added, so its dark texels are holes. The operator approved 4.9.10 as the list of changes and the bloom of 4.10 (2026-11-26). The change is not built and has no test. |
 | O-GHOST-18 | Closed. `ghostsuit` `c1` is a flash value that game code drives; 0 at rest (4.9.5). |
-| O-GHOST-19 | Closed for the model draws: every class of `Ghost.exe` was read (4.9.11). Open: the game effects (`shield`, `cloak`, `teleport`, `screeneffect`, `comsat`, `zergantula`, the projected lights) were read for their render state only, not for the game logic that drives them. |
+| O-GHOST-19 | Closed for the model draws: every class of `Ghost.exe` was read (4.9.11). Open: the game effects (`shield`, `cloak`, `teleport`, `screeneffect`, `comsat`, `zergantula`, the projected lights) were read for their render state only, never for the game logic that drives them. |
 | O-GHOST-20 | Closed. `glow`: the key `mode 1` turns on blend 1 with the base alpha (4.9.5). |
 | O-GHOST-21 | Closed. The Xbox key table has 98 keys (4.9.2); the keys of each class are in 4.9.11. |
-| O-GHOST-22 | The counts of 4.9.9, per block and per mesh group, are scratch counts, not surveys of section 9, and the block counts differ from 4.4 in places. Both belong in `nsa-survey`. |
+| O-GHOST-22 | The counts of 4.9.9, per block and per mesh group, are scratch counts instead of surveys of section 9, and the block counts differ from 4.4 in places. Both belong in `nsa-survey`. |
 | O-GHOST-23 | Bloom (4.10): the threshold works on the game's lit frame; with the viewer's own light the same threshold gives another amount. The amount is an operator check. |
 | O-GHOST-24 | Closed. A NOD vertex has no colour (4.1). On a model `alphablend` mixes by the light's alpha, taken as 1: base * light. That the engine leaves the material alpha at 1 was not read. |
 | O-GHOST-25 | Skinned groups, some effects and the bloom quad are drawn through compiled vertex shaders (`.xvu`) with no source. They were not decoded. That they give the same UVs and reflection as the rigid path, and that a bloom tap offset is one texel, was not checked. |

@@ -12,7 +12,7 @@ sys.path.insert(0, str(SCRIPT_DIR / "vendor" / "m3addon"))
 import m3
 from hdtex.sc2.packaged import HD_MODEL_DIR
 from slow_death_assets import FAST_CLIPS, SLOW_DEATHS, SLOW_SIMULATIONS, event_names
-from validate_assets import fail
+from mapgen.checks.report import fail
 
 GAMEDATA = Path("Base.SC2Data") / "GameData"
 # The HD texture step copies a model and points the CModel at the copy.

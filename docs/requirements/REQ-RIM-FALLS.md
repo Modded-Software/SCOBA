@@ -29,7 +29,7 @@ Implementation: [SPEC-RIM-FALLS](../specifications/SPEC-RIM-FALLS.md).
 |---|---|
 | R-RF-01 | The build MUST place 12 to 24 groups of waterfalls at the inner rim: on the lower part of the wall that rises to the map edge, with raised terrain behind and flatter ground in front. Flat ground and ground that falls toward the edge MUST NOT get a group. |
 | R-RF-02 | A group MUST stand at a relatively empty position: clear of every placed object (a tree counts with its canopy) and of every water rectangle. Two groups MUST NOT stand close together. |
-| R-RF-03 | A group MUST have rock waterfalls and normal waterfalls, layered: the normal ones in front of a rock waterfall, not taller than it. |
+| R-RF-03 | A group MUST have rock waterfalls and normal waterfalls, layered: the normal ones in front of a rock waterfall and at most as tall as it. |
 | R-RF-04 | Counts, variations, sizes and offsets MUST be chosen by chance, so groups differ. |
 | R-RF-05 | Every waterfall MUST face the downhill normal of the raised terrain behind it, with a small turn of chance. |
 | R-RF-06 | A group MAY have a basin cut into the ground at its foot. A basin MUST have rocks on its bottom. The ground MUST only be lowered, by a bounded amount, and only at the group. A tree with an absolute height MUST follow the ground it stands on. |

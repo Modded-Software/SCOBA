@@ -139,7 +139,7 @@ Implementation lives in [SPEC-TPS](../specifications/SPEC-TPS.md).
 | R-TPS-75 | `Out of range` and `Friendly Fire Disabled` SHOULD be drawn the same way as `Miss`. |
 | R-TPS-76 | `Miss` and `Out of range` MUST be gray. `Friendly Fire Disabled` MUST be yellow. |
 | R-TPS-77 | A damage number MUST be larger than before (font size 24). Its size MUST grow with the damage value and MUST reach its largest size at damage 1000. Applies in TPS and Point & Click. |
-| R-TPS-84 | The crosshair MUST pick a unit along its whole visible body, not only near its base, also with the sky behind it. It MUST NOT pick a unit when aimed clear above it. |
+| R-TPS-84 | The crosshair MUST pick a unit along its whole visible body as well as near its base, also with the sky behind it. It MUST NOT pick a unit when aimed clear above it. |
 | R-TPS-85 | No TPS overlay element (crosshair, shot texts) may take mouse input. Hover and click on a unit behind the overlay MUST work in Point & Click and in the free-cursor state, also after shot texts were shown. |
 | R-TPS-78 | Every floater MUST start at a random x and y offset: the UI shot texts, the damage numbers, and the Point & Click `Out of range` text. The offset MUST NOT move a UI shot text onto the crosshair. |
 
@@ -174,11 +174,11 @@ uses for each.
 
 | ID | Criterion |
 | --- | --- |
-| AC-TPS-1 | In TPS, not aiming, hold S: the hero walks backward and keeps facing the camera view. Hold A: it strafes left. |
+| AC-TPS-1 | In TPS without aiming, hold S: the hero walks backward and keeps facing the camera view. Hold A: it strafes left. |
 | AC-TPS-2 | In TPS, turn the camera while standing and while walking: the hero facing stays on the camera yaw. |
-| AC-TPS-3 | In TPS, not aiming, look up and down: the torso does not pitch. The head tilts slightly. |
+| AC-TPS-3 | In TPS without aiming, look up and down: the torso does not pitch. The head tilts slightly. |
 | AC-TPS-4 | Aiming, look up and down slowly: the torso pitches. The head does not tilt separately. |
-| AC-TPS-4a | In TPS, not aiming, flick the camera sideways or up and down: the head turns ahead of the torso, then settles back. |
+| AC-TPS-4a | In TPS without aiming, flick the camera sideways or up and down: the head turns ahead of the torso, then settles back. |
 | AC-TPS-5 | Enter TPS: the cursor is hidden, the crosshair shows, mouse look is on. |
 | AC-TPS-6 | Point the crosshair at an out-of-range enemy, an in-range enemy, a friendly unit, and the ground: it is dark green, green, yellow, and normal. |
 | AC-TPS-7 | Click the middle button and release it: the camera stops turning, the cursor shows, the crosshair hides. Click it again: all three return. |
@@ -191,7 +191,7 @@ uses for each.
 | AC-TPS-14 | Aiming, left click three times inside one weapon period: one shot and no shot floater. |
 | AC-TPS-15 | Each of AC-TPS-10 to 13: the cooldown clock on `Weapon Attack` starts with the shot. The hero does not move. |
 | AC-TPS-16 | Not aiming, left click: no shot and no shot floater. |
-| AC-TPS-17 | Aiming, left click an enemy that is not the UI target: the UI target does not change. |
+| AC-TPS-17 | Aiming, left click an enemy other than the UI target: the UI target does not change. |
 | AC-TPS-18 | Not aiming, left click a unit under the crosshair: it becomes the UI target, as in Point & Click. |
 | AC-TPS-19 | Free-cursor state, left click a unit with the cursor: it becomes the UI target, as in Point & Click. |
 | AC-TPS-20 | Both heroes hold no more abilities than before this phase. |

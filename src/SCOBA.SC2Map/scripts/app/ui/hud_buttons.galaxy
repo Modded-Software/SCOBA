@@ -1,4 +1,11 @@
 // Module: ui/hud_buttons
+// The hover texts of the HUD buttons, in the stock look (ui/tooltips).
+const string c_HUD_TIP_STATS = "Spend your stat points. You get 3 every level.";
+const string c_HUD_TIP_SKILLS = "Learn a skill at levels 3, 6, 9, 12 and 15.";
+const string c_HUD_TIP_UPGRADES = "Buy hero and army upgrades.";
+const string c_HUD_TIP_SOON = "Coming soon";
+// The Upgrades button: a hero's level up (operator 2026-12-02).
+const string c_HUD_ICON_UPGRADES = "Assets\\Textures\\btn-ability-zerg-dehaka-levelup.dds";
 
 void gf_SBDialogCreateStatsButton () {
     int lv_localAnchor;
@@ -6,7 +13,7 @@ void gf_SBDialogCreateStatsButton () {
     text lv_localTooltip;
 
     lv_localIcon = "Assets\\Textures\\btn-ability-terran-liftoff.dds";
-    lv_localTooltip = StringExternal("Param/Value/8B0DE8A0");
+    lv_localTooltip = gf_TipTitleText(StringExternal("Param/Value/8B0DE8A0"), "") + StringToText(gf_TipBody(c_HUD_TIP_STATS));
     lv_localAnchor = c_anchorBottomRight;
     DialogCreate(64, 64, lv_localAnchor, 429, 35, true);
     gv_singleButtonDialog = DialogLastCreated();
@@ -27,7 +34,7 @@ void gf_SBDialogCreateAbilitiesButton () {
     text lv_localTooltip;
 
     lv_localIcon = "Assets\\Textures\\btn-ability-terran-emp-color.dds";
-    lv_localTooltip = StringExternal("Param/Value/4BF409FB");
+    lv_localTooltip = gf_TipTitleText(StringExternal("Param/Value/4BF409FB"), "") + StringToText(gf_TipBody(c_HUD_TIP_SKILLS));
     lv_localAnchor = c_anchorBottomRight;
     DialogCreate(64, 64, lv_localAnchor, 429, 112, true);
     gv_singleButtonDialogAbilities = DialogLastCreated();
@@ -42,25 +49,26 @@ void gf_SBDialogCreateAbilitiesButton () {
     gv_singleButtonLabelAbilities = DialogControlLastCreated();
 }
 
-void gf_SBDialogCreateInventoryButton () {
+// The Upgrades button (REQ-UPGRADES R-UPG-1). Its click: ui/upgrades_dialog.
+void gf_SBDialogCreateUpgradesButton () {
     text lv_tooltip;
 
-    lv_tooltip = StringToText("Inventory");
+    lv_tooltip = gf_Tip(c_UPG_BUTTON_TIP, c_HUD_TIP_UPGRADES);
     DialogCreate(64, 64, c_anchorBottomRight, 429, 189, true);
-    gv_singleButtonDialogInventory = DialogLastCreated();
+    gv_singleButtonDialogUpgrades = DialogLastCreated();
     libNtve_gf_CreateDialogItemButton(DialogLastCreated(), gv_singleButtonConstantButtonSizeAbilities, gv_singleButtonConstantButtonSizeAbilities, c_anchorCenter, 0, 0, lv_tooltip, StringToText(""), "");
-    gv_singleButtonButtonInventory = DialogControlLastCreated();
-    libNtve_gf_SetDialogItemBackgroundVisible(gv_singleButtonButtonInventory, false, PlayerGroupAll());
-    libNtve_gf_SetDialogItemBorderVisible(gv_singleButtonButtonInventory, false, PlayerGroupAll());
-    libNtve_gf_CreateDialogItemImage(DialogLastCreated(), gv_singleButtonConstantIconSizeAbilities, gv_singleButtonConstantIconSizeAbilities, c_anchorCenter, 0, 0, StringToText(""), "Assets\\Textures\\btn-unit-terran-predator.dds", c_triggerImageTypeNormal, false, Color(100,100,100), c_triggerBlendModeNormal);
-    gv_singleButtonIconInventory = DialogControlLastCreated();
-    libNtve_gf_CreateDialogItemLabel(gv_singleButtonDialogInventory, 24, 20, c_anchorTopLeft, 40, 40, StringToText(""), Color(100,100,100), false, 1.5);
-    gv_singleButtonLabelInventory = DialogControlLastCreated();
-    DialogSetVisible(gv_singleButtonDialogInventory, PlayerGroupAll(), true);
+    gv_singleButtonButtonUpgrades = DialogControlLastCreated();
+    libNtve_gf_SetDialogItemBackgroundVisible(gv_singleButtonButtonUpgrades, false, PlayerGroupAll());
+    libNtve_gf_SetDialogItemBorderVisible(gv_singleButtonButtonUpgrades, false, PlayerGroupAll());
+    libNtve_gf_CreateDialogItemImage(DialogLastCreated(), gv_singleButtonConstantIconSizeAbilities, gv_singleButtonConstantIconSizeAbilities, c_anchorCenter, 0, 0, StringToText(""), c_HUD_ICON_UPGRADES, c_triggerImageTypeNormal, false, Color(100,100,100), c_triggerBlendModeNormal);
+    gv_singleButtonIconUpgrades = DialogControlLastCreated();
+    libNtve_gf_CreateDialogItemLabel(gv_singleButtonDialogUpgrades, 24, 20, c_anchorTopLeft, 40, 40, StringToText(""), Color(100,100,100), false, 1.5);
+    gv_singleButtonLabelUpgrades = DialogControlLastCreated();
+    DialogSetVisible(gv_singleButtonDialogUpgrades, PlayerGroupAll(), true);
 }
 
 // Map-side buttons (operator 2026-11-16): three buttons right of the minimap,
-// mirroring stats/skills/inventory (same size, same heights, other side).
+// mirroring stats/skills/upgrades (same size, same heights, other side).
 // Minimap: 300 wide, 12 from the left (ScobaMinimap.SC2Layout), 6 px border.
 const int c_HUD_MAP_X = 330;  // 12 + 300 + 6 + 12 gap
 const int c_HUD_MAP_SLOTS = 3;
@@ -80,7 +88,7 @@ int gf_HudMapY (int lp_slot) {
     if (lp_slot == 1) {
         return 112;  // as the skills button
     }
-    return 189;  // as the inventory button
+    return 189;  // as the upgrades button
 }
 
 void gf_HudMapButtonCreate (int lp_slot, string lp_icon, text lp_tooltip) {
@@ -95,10 +103,18 @@ void gf_HudMapButtonCreate (int lp_slot, string lp_icon, text lp_tooltip) {
     DialogSetVisible(gv_hudMapDialog[lp_slot], PlayerGroupAll(), true);
 }
 
+// The hover of the mode button: the mode the player is in, and the other.
+text gf_HudModeTip (bool lp_actions) {
+    if (lp_actions) {
+        return gf_Tip("Controls: Actions", "Click to switch to WASD / Point & Click.");
+    }
+    return gf_Tip("Controls: WASD / Point & Click", "Click to switch to Actions.");
+}
+
 void gf_HudMapButtonsCreate () {
-    gf_HudMapButtonCreate(c_HUD_SLOT_MODE, c_HUD_ICON_PNC, StringToText("Controls: WASD / Point & Click. Click to switch to Actions."));
-    gf_HudMapButtonCreate(1, c_HUD_ICON_EMPTY, StringToText("Coming soon"));
-    gf_HudMapButtonCreate(2, c_HUD_ICON_EMPTY, StringToText("Coming soon"));
+    gf_HudMapButtonCreate(c_HUD_SLOT_MODE, c_HUD_ICON_PNC, gf_HudModeTip(false));
+    gf_HudMapButtonCreate(1, c_HUD_ICON_EMPTY, gf_Tip(c_HUD_TIP_SOON, ""));
+    gf_HudMapButtonCreate(2, c_HUD_ICON_EMPTY, gf_Tip(c_HUD_TIP_SOON, ""));
 }
 
 // The mode button shows the mode the player is in; called on every mode change.
@@ -110,11 +126,11 @@ void gf_HudModeIconUpdate (int lp_player) {
     }
     if (gf_TpsActive(lp_player)) {
         libNtve_gf_SetDialogItemImage(gv_hudMapIcon[c_HUD_SLOT_MODE], c_HUD_ICON_TPS, lv_one);
-        libNtve_gf_SetDialogItemTooltip(gv_hudMapButton[c_HUD_SLOT_MODE], StringToText("Controls: Actions. Click to switch to WASD / Point & Click."), lv_one);
+        libNtve_gf_SetDialogItemTooltip(gv_hudMapButton[c_HUD_SLOT_MODE], gf_HudModeTip(true), lv_one);
     }
     else {
         libNtve_gf_SetDialogItemImage(gv_hudMapIcon[c_HUD_SLOT_MODE], c_HUD_ICON_PNC, lv_one);
-        libNtve_gf_SetDialogItemTooltip(gv_hudMapButton[c_HUD_SLOT_MODE], StringToText("Controls: WASD / Point & Click. Click to switch to Actions."), lv_one);
+        libNtve_gf_SetDialogItemTooltip(gv_hudMapButton[c_HUD_SLOT_MODE], gf_HudModeTip(false), lv_one);
     }
 }
 
@@ -144,7 +160,7 @@ bool gt_HudMapClick_Func (bool testConds, bool runActions) {
         return true;
     }
     if ((EventDialogControl() == gv_hudMapButton[1]) || (EventDialogControl() == gv_hudMapButton[2])) {
-        UIDisplayMessage(PlayerGroupSingle(lv_player), c_messageAreaSubtitle, StringToText("Coming soon"));
+        UIDisplayMessage(PlayerGroupSingle(lv_player), c_messageAreaSubtitle, StringToText(c_HUD_TIP_SOON));
     }
     return true;
 }

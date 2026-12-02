@@ -142,7 +142,7 @@ Nearest geyser 18.0 or more.
 
 **The in-game run below is from before that round** (13 groups, other
 sites). No in-game run exists on the current sites: the operator's game was
-running. Rows that cite the run are "implemented, not verified" for the
+running. Rows that cite the run are "implemented and unverified" for the
 current build until it is re-run.
 
 | Requirement | State | Backed by |
@@ -151,13 +151,13 @@ current build until it is re-run.
 | R-RF-02 empty positions | Implemented, host-tested | `SitesTest` |
 | R-RF-03 layered rock and normal falls | Implemented, host-tested; the look is an operator check | `ComposeTest` |
 | R-RF-04 chance | Implemented, host-tested | `ComposeTest.test_sizes_and_turns_vary` |
-| R-RF-05 facing the wall normal | Implemented, host-tested; not verified in the game (Galaxy cannot read a doodad's rotation) | `ComposeTest`, `ApplyTest.test_written_falls_face_the_wall` |
+| R-RF-05 facing the wall normal | Implemented, host-tested; unverified in the game (Galaxy cannot read a doodad's rotation) | `ComposeTest`, `ApplyTest.test_written_falls_face_the_wall` |
 | R-RF-06 basin with rocks | Basin cut: verified. Rocks: implemented, host-tested | run `20261120-153715` (`r*_basin engine ground = built ground`, `basin is cut`); `CarveTest`, `ComposeTest` |
 | R-RF-07 walkable | Verified on the 39 sampled points that lie on ground the map leaves walkable | run `20261120-153715` (`r*_walk`, `rim points on ground the map left walkable`) |
 | R-RF-08 rock waterfalls here only | Implemented, host-tested | `test_water_features.py` (no rock waterfall in the water features) |
 | R-RF-09 same input, same groups; local change | Implemented, host-tested | `ApplyTest.test_two_builds_are_identical`, `SitesTest.test_a_change_only_reaches_the_sectors_near_it`, `ComposeTest.test_a_group_does_not_depend_on_the_other_sites` |
 | R-RF-10 build fails | Implemented, host-tested | `ApplyTest.test_a_map_without_a_rim_fails_and_writes_nothing` |
-| R-RF-11 flag | Implemented, not verified by a test; used once by hand for a staged build | |
+| R-RF-11 flag | Implemented and unverified by a test; used once by hand for a staged build | |
 | R-RF-12 embedded | Implemented, host-tested; the look is an operator check | `ComposeTest.test_rock_waterfalls_are_embedded_in_the_wall`, `test_a_floating_rock_waterfall_is_a_problem` |
 | R-RF-13 no geysers | Implemented, host-tested | `SitesTest.test_sites_keep_away_from_geysers` |
 | R-RF-14 close to the rim | Implemented, host-tested | `SitesTest.test_sites_are_close_to_the_rim` |
@@ -172,8 +172,8 @@ In-game: the `waterfeat` profile samples each group (`r<i>_basin`,
 Known limits:
 
 - In that run, groups 1 (basin 222,245) and 7 (basin 35,34) stood on
-  ground the map itself paints as not walkable. Their points were listed,
-  not judged. Not re-checked for the current sites.
+  ground the map itself paints as not walkable. Their points were listed
+  and left unjudged. Not re-checked for the current sites.
 - Embedding hides the foot of a rock waterfall and its splash in the
   wall. The normal waterfalls stand in front of it on the slope, so their
   feet are under the ground too.

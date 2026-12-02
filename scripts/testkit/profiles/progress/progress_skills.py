@@ -3,8 +3,8 @@
 The skills of each player (R-PROG-60 to 63). Script state: what a seat can
 pick and has picked, its points, trees and pick order. Engine state: the
 skill's ability on a hero unit (`Abil`, `On`), and the pick button on a
-seat's panel (`Button`). How the two panels look is an operator check
-(O-PROG-9).
+seat's panel: enabled (`Button`) and shown for its hover text (`Shown`,
+R-UI-7). How the two panels look is an operator check (O-PROG-9).
 Harness: testkit/galaxy/progress/progress_skills.galaxy.
 """
 
@@ -20,11 +20,12 @@ ULT_NEED = 3                # c_SKILL_ULT_NEED
 # The skills of the scenarios: key -> its place in the table (c_PGK_*).
 PLACES = {"A": 1, "B": 5, "Other": 2, "Next": 4, "Ult": 21, "UltOther": 20}
 UNIT_SKILLS = ("A", "B", "Other", "Next")
-FLAGS = ("Open", "Learned", "Abil", "Button")
-# One skill of one seat: (Open, Learned, Abil, Button).
-OPEN = (True, False, False, True)
-CLOSED = (False, False, False, False)
-LEARNED = (False, True, True, False)
+FLAGS = ("Open", "Learned", "Abil", "Button", "Shown")
+# One skill of one seat: (Open, Learned, Abil, Button, Shown). Every button
+# is shown; only an open skill's is enabled.
+OPEN = (True, False, False, True, True)
+CLOSED = (False, False, False, False, True)
+LEARNED = (False, True, True, False, True)
 COUNTS = ("Points", "Picks", "Refused", "KeyColumn", "On") + tuple(f"Tree{tree}" for tree in range(TREES))
 REFUSED = ("closed", "twice", "ultEarly", "indexLow", "indexEnd", "indexFar", "seatLow", "seatHigh")
 # The refused picks that are a seat's: a pick of no seat counts for nobody.
@@ -198,7 +199,7 @@ def check_skills_ult(checks) -> None:
     picked = checks.value(s, "", "edgeUlt")
     # Whatever O-PROG-28 decides: the pick is made exactly when the panel offers it.
     _ok(checks, s, "the ultimate is picked exactly when it is open", picked is not None and picked == edge["Ult"][0],
-        f"picked={picked} (open, learned, abil, button)={edge['Ult']}")
+        f"picked={picked} (open, learned, abil, button, shown)={edge['Ult']}")
 
 
 def check_skills(checks) -> None:

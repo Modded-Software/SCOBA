@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from functools import partial
 
-from .progress_base import FLOATER_ICON_SIZE, ICON_SIZE, resource_text
+from .progress_base import ICON_SIZE, bounty_text, resource_text
 from .progress_base import report as _ok
 from .progress_base import strays as _strays
 
@@ -51,7 +51,7 @@ def _paid(checks, s: str, race: str = "Terr") -> None:
     _ok(checks, s, "gas +10 % of the cost", dg == want_g and want_g > 0, f"cost={cg} got={dg} want={want_g}")
     _ok(checks, s, "one bounty, one floater", count == 1 and floaters == 1, f"bounties={count} floaters={floaters}")
     text = checks.value(s, "t1P1", "FloaterText")
-    want = resource_text(race, "+", want_m, want_g, FLOATER_ICON_SIZE)
+    want = bounty_text(race, want_m, want_g)
     _ok(checks, s, "floater: icons and amounts", text == want, f"got={text!r} want={want!r}")
 
 
@@ -67,6 +67,11 @@ def check_bounty(checks) -> None:
         checks.eq(s, "", f"c{cost}", bounty_share(cost))
     checks.eq(s, "", "c300", 30)
     checks.eq(s, "", "c4", 0)
+    # R-PROG-23: no gas yield, no gas part. Negative: no "+0" and no gas icon.
+    no_gas = checks.value(s, "", "textNoGas") or ""
+    checks.eq(s, "", "textNoGas", bounty_text("Terr", 5, 0))
+    _ok(checks, s, "no gas, no gas part", "+0" not in no_gas and "icon-gas" not in no_gas, f"got={no_gas!r}")
+    checks.eq(s, "", "textGas", bounty_text("Terr", 30, 20))
 
     # R-PROG-20, 21, 23: the hero's killing shot on a Thor.
     s = "bounty_kill"

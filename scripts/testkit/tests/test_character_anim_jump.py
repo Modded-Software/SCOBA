@@ -66,6 +66,19 @@ SCRIPTS = Path(__file__).resolve().parents[2]
 APP = SCRIPTS.parent / "src" / "SCOBA.SC2Map" / "scripts" / "app"
 JUMP_CORE = APP / "core" / "jump.galaxy"
 JUMP_SYSTEM = APP / "systems" / "jump.galaxy"
+# The jump by responsibility: the flight, and beside it the curve, the legs
+# on the ground and the clips.
+JUMP_PARTS = (
+    JUMP_SYSTEM,
+    APP / "systems" / "jump" / "arc.galaxy",
+    APP / "systems" / "jump" / "gait.galaxy",
+    APP / "systems" / "jump" / "anim.galaxy",
+)
+
+
+def jump_text() -> str:
+    """Every file of the jump, as one text."""
+    return "\n".join(path.read_text(encoding="utf-8") for path in JUMP_PARTS)
 
 
 def galaxy_number(name: str) -> float:
@@ -124,12 +137,29 @@ class JumpClipPlanTest(unittest.TestCase):
     def test_clip_time_message_uses_the_accepted_form(self) -> None:
         # libNtve_gf_AnimSetTime writes "False"; the engine rejects it
         # (ScriptError 2026-11-16 18.41.38). SetAnimationTime writes 0/1.
-        text = JUMP_SYSTEM.read_text(encoding="utf-8")
+        text = jump_text()
         self.assertNotIn("libNtve_gf_AnimSetTime(", text)
         self.assertIn("libNtve_gf_SetAnimationTime(", text)
 
+    def test_jump_parts_hold_their_own_work(self) -> None:
+        # The split by responsibility: each part holds what its name says,
+        # and the flight file holds none of the others' functions.
+        flight = JUMP_SYSTEM.read_text(encoding="utf-8")
+        owners = {
+            "arc.galaxy": ("fixed gf_JumpArcFrom (", "fixed gf_JumpArcAt (", "fixed gf_JumpFlightFrom ("),
+            "gait.galaxy": ("void gf_JumpGaitTrack (", "bool gf_JumpWalking (", "void gf_JumpPickBase ("),
+            "anim.galaxy": ("string gf_JumpClipNow (", "void gf_JumpAnimApply (", "void gf_JumpAnimRelease ("),
+        }
+        for path in JUMP_PARTS[1:]:
+            text = path.read_text(encoding="utf-8")
+            for definition in owners[path.name]:
+                self.assertIn(definition, text, path.name)
+                self.assertNotIn(definition, flight, definition)
+        for definition in ("bool gf_JumpPress (", "void gf_JumpStep (", "void gf_JumpLand ("):
+            self.assertIn(definition, flight)
+
     def test_no_bare_jump_clip_is_played(self) -> None:
-        text = JUMP_SYSTEM.read_text(encoding="utf-8")
+        text = jump_text()
         for bare in ("Jump,Start,Leg", "Jump,Leg", "Jump,End,Leg"):
             self.assertNotIn(f'"{bare}"', text)
 

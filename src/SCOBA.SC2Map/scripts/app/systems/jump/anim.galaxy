@@ -1,0 +1,82 @@
+// Module: systems/jump/anim
+// Hero jump (REQ-JUMP R-JUMP-13, 14, 16): the jump clips on the lower
+// bracket. Which clip the phase and the base ask for, playing it, and
+// handing the bracket back. The upper bracket is never written here.
+
+string gf_JumpClipNow (int lp_player) {
+    string lv_prefix;
+    string lv_base = "Stand";
+
+    if (gv_jumpPhase[lp_player] == c_JUMP_NONE || !UnitIsValid(gv_jumpUnit[lp_player])) {
+        return "";
+    }
+    lv_prefix = gv_jumpClip[gf_AnimHeroProfile(gv_jumpUnit[lp_player])][gv_jumpPhase[lp_player]];
+    if (lv_prefix == "") {
+        return "";
+    }
+    if (gv_jumpBase[lp_player] == c_ANIM_LOWER_WALK) {
+        // Walk jump clips exist once per stride, 01 and 02 (R-JUMP-18).
+        lv_base = gv_jumpDirName[gv_jumpBaseDir[lp_player]] + ",0" + IntToString(gv_jumpStride[lp_player] + 1);
+    }
+    return lv_prefix + "," + lv_base + ",Leg";
+}
+// True while the jump plays a clip on the lower bracket.
+bool gf_JumpOwnsLower (int lp_player) {
+    return gf_JumpClipNow(lp_player) != "";
+}
+// The lower bracket was cleared elsewhere (gf_AnimReset): play the clip again.
+void gf_JumpAnimInvalidate (int lp_player) {
+    gv_jumpClipPlayed[lp_player] = "";
+}
+void gf_JumpAnimApply (int lp_player) {
+    string lv_clip = gf_JumpClipNow(lp_player);
+    int lv_flags;
+    fixed lv_scale = 1.0;
+
+    if (lv_clip == "" || lv_clip == gv_jumpClipPlayed[lp_player]) {
+        return;
+    }
+    lv_flags = c_animFlagFullMatch | c_animFlagPlayForever;
+    if (gv_jumpPhase[lp_player] != c_JUMP_AIR) {
+        // Takeoff and landing hold their last frame.
+        lv_flags = lv_flags | c_animFlagNonLooping;
+    }
+    // The walk under Start and End is baked at walk rate 1: played at the
+    // walk clip rate, the feet keep the ground speed (R-JUMP-22).
+    if (gv_jumpPhase[lp_player] == c_JUMP_RISE) {
+        lv_scale = gv_jumpStartScale[lp_player];
+    }
+    else if (gv_jumpPhase[lp_player] == c_JUMP_LAND) {
+        if (gv_jumpBase[lp_player] == c_ANIM_LOWER_WALK) {
+            // Never slower than half rate: the recovery stays short.
+            lv_scale = MaxF(0.5, gf_JumpGaitRate(lp_player, gv_jumpUnit[lp_player]));
+        }
+        gv_jumpLandScale[lp_player] = lv_scale;
+    }
+    ActorSend(libNtve_gf_MainActorofUnit(gv_jumpUnit[lp_player]), MakeMsgAnimPlay(c_ANIM_BRACKET_LOWER, lv_clip, lv_flags, c_JUMP_BLEND, c_JUMP_BLEND, lv_scale, c_animTimeVariantAsTimeScale));
+    gv_jumpClipPlayed[lp_player] = lv_clip;
+    gv_jumpClipLog[lp_player] = gv_jumpClipLog[lp_player] + lv_clip + ";";
+    gv_jumpScaleLog[lp_player] = gv_jumpScaleLog[lp_player] + IntToString(FixedToInt(lv_scale * 100.0)) + ";";
+}
+// Hands the lower bracket back to the normal clip choice (R-JUMP-14).
+void gf_JumpAnimRelease (int lp_player) {
+    fixed lv_phase;
+
+    if (gv_jumpClipPlayed[lp_player] != "" && UnitIsValid(gv_jumpUnit[lp_player])) {
+        ActorSend(libNtve_gf_MainActorofUnit(gv_jumpUnit[lp_player]), "AnimClear " + c_ANIM_BRACKET_LOWER + " " + FixedToString(c_JUMP_RELEASE_BLEND, 3));
+        gv_jumpReleased[lp_player] = true;
+        gv_jumpReleaseBlendMs[lp_player] = FixedToInt(c_JUMP_RELEASE_BLEND * 1000.0);
+    }
+    gv_jumpClipPlayed[lp_player] = "";
+    // Landed into the aim or strafe walk: that walk clip starts at the walk
+    // phase the End clip stops at (gf_JumpGaitOnLowerPlay). Free movement
+    // goes back to the stock walk, which kept running under the jump clips.
+    gv_jumpGaitResume[lp_player] = gv_jumpPhase[lp_player] == c_JUMP_LAND && gv_jumpBase[lp_player] == c_ANIM_LOWER_WALK && gf_JumpAimWalkState(gv_animFullState[lp_player]);
+    if (gv_jumpGaitResume[lp_player]) {
+        lv_phase = gf_JumpGaitFlight(gv_jumpBaseDir[lp_player], gv_jumpStride[lp_player]) + c_JUMP_GAIT_LAND;
+        gv_jumpGait[lp_player] = lv_phase - IntToFixed(FixedToInt(lv_phase));
+    }
+    // gf_AnimFullSet plays its clip again on the next anim tick.
+    gv_animFullState[lp_player] = c_ANIM_LOWER_NONE;
+    gv_animFullDir[lp_player] = -1;
+}

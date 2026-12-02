@@ -281,6 +281,17 @@ int gf_AnimTargetPitchKey (fixed lp_pitch) {
     return lv_step;
 }
 
+// The pitch step the camera asks for, as the weapon aim pose takes it
+// (gf_AnimAimPitchTick): the rest pitch less the camera's pitch.
+int gf_AnimAimCameraStep (int lp_player) {
+    fixed lv_camera = CameraGetPitch(lp_player);
+
+    if (lv_camera > 180.0) {
+        lv_camera = lv_camera - 360.0;
+    }
+    return gf_AnimTargetPitchKey(gv_animAimPitchRest[lp_player] - lv_camera);
+}
+
 void gf_AnimTargetPitchApply (int lp_player, int lp_step) {
     unit lv_hero;
     actor lv_actor;

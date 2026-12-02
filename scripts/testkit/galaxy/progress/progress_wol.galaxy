@@ -1,0 +1,205 @@
+// Progression harness, group `wol`: the WoL skills Mind Blast and Implosion
+// in the offensive tree, slots 10 and 18 (operator 2026-12-02). For each hero
+// type: the skills are on a fresh unit only after the picks; each cast costs
+// its energy and does what the data says to an enemy; an ally is not hit.
+// Engine state: abilities on the unit, energy, life, alive, the stun
+// behavior. Raw values are banked, so a failure shows what the engine did.
+// How the casts look and sound is the operator's check.
+
+const int c_PGW_MIND = 10;           // MindBlast: third row, tree 2
+const int c_PGW_IMPL = 18;           // Implosion: fifth row, tree 2
+// The offensive picks up to Implosion, one per row (progress_tree).
+const string c_PGW_PICKS = "2 6 10 14 18";
+const fixed c_PGW_LIFE = 200.0;      // more than one Mind Blast (35)
+const fixed c_PGW_CAST_WAIT = 1.5;   // Mind Blast: 1 s finish, then the hit
+const fixed c_PGW_KILL_WAIT = 4.5;   // Implosion: kill after 3.125 s
+
+// Raw: each stage of an Implosion of any unit, in order ("q" queue, "x"
+// execute, "c" cancel, "p" preempt, "d" complete, else the number).
+trigger gt_PgwImplStage;
+string gv_pgwStages = "";
+
+bool gt_PgwImplStage_Func (bool testConds, bool runActions) {
+    int lv_st = EventUnitAbilityStage();
+    string lv_c = IntToString(lv_st);
+
+    if (lv_st == c_unitAbilStageQueue) { lv_c = "q"; }
+    if (lv_st == c_unitAbilStageExecute) { lv_c = "x"; }
+    if (lv_st == c_unitAbilStageCancel) { lv_c = "c"; }
+    if (lv_st == c_unitAbilStagePreempt) { lv_c = "p"; }
+    if (lv_st == c_unitAbilStageComplete) { lv_c = "d"; }
+    gv_pgwStages = gv_pgwStages + lv_c + " ";
+    return true;
+}
+
+// The cmd state bits of Implosion on the hero: disabled, cooldown, energy.
+int gf_PgwCmdBits (unit lp_h) {
+    int lv_bits = 0;
+
+    if (UnitCheckAbilCmdState(lp_h, AbilityCommand("Implosion", 0), c_cmdStateDisabled)) { lv_bits += 1; }
+    if (UnitCheckAbilCmdState(lp_h, AbilityCommand("Implosion", 0), c_cmdStateCooldown)) { lv_bits += 2; }
+    if (UnitCheckAbilCmdState(lp_h, AbilityCommand("Implosion", 0), c_cmdStateNoEnergy)) { lv_bits += 4; }
+    if (UnitCheckAbilCmdState(lp_h, AbilityCommand("Implosion", 0), c_cmdStateHidden)) { lv_bits += 8; }
+    if (UnitCheckAbilCmdState(lp_h, AbilityCommand("Implosion", 0), c_cmdStateCantSpend)) { lv_bits += 16; }
+    return lv_bits;
+}
+
+// A hero of lp_type for player 1, away from the seat's own hero. Not stunned:
+// it must cast. Attack single, the map's toggle: no shot of its own, so only
+// the skills hurt the targets (run 20261202-122118: UnitWeaponRemove left
+// the weapons, and the hero shot a target).
+unit gf_PgwHero (string lp_s, string lp_type) {
+    unit lv_h;
+
+    UnitCreate(1, lp_type, c_unitCreateIgnorePlacement, 1, gf_PgAt(30.0), 0.0);
+    lv_h = UnitLastCreated();
+    gf_AttackSingleSet(lv_h, true);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "weapons", UnitWeaponCount(lv_h));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "single", UnitBehaviorCount(lv_h, c_SCOBA_SINGLE_BEHAVIOR));
+    UnitSetPropertyFixed(lv_h, c_unitPropEnergyMax, 200.0);
+    return lv_h;
+}
+
+// The hero's order and cooldown after an Implosion order, and the target's
+// Implosion buff: raw, so a failed cast shows why.
+void gf_PgwOrderRow (string lp_s, string lp_t, unit lp_h, unit lp_u) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Orders", UnitOrderCount(lp_h));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "OrderImpl", UnitOrderHasAbil(lp_h, "Implosion"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Cd1000", gf_Pg1000(UnitAbilityGetCooldown(lp_h, "Implosion", "Abil/Implosion")));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Buff", UnitBehaviorCount(lp_u, "ImplosionTempBuff"));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Visible", UnitIsAlive(lp_u) && libNtve_gf_UnitIsVisibleToPlayer(lp_u, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CmdBits", gf_PgwCmdBits(lp_h));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Stages", gv_pgwStages);
+}
+
+// An enemy (player 4) or ally (player 1) Zergling with lp_life, stunned.
+unit gf_PgwMark (int lp_owner, point lp_at) {
+    unit lv_u = gf_PgUnit("Zergling", lp_owner, lp_at);
+
+    UnitSetPropertyFixed(lv_u, c_unitPropLifeMax, c_PGW_LIFE);
+    UnitSetPropertyFixed(lv_u, c_unitPropLife, c_PGW_LIFE);
+    return lv_u;
+}
+
+void gf_PgwAbilRow (string lp_s, string lp_t, unit lp_h) {
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Type", UnitGetType(lp_h));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "MindHas", UnitAbilityExists(lp_h, "MindBlast"));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "MindOn", UnitAbilityCheck(lp_h, "MindBlast", true));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "ImplHas", UnitAbilityExists(lp_h, "Implosion"));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "ImplOn", UnitAbilityCheck(lp_h, "Implosion", true));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "NovaHas", UnitAbilityExists(lp_h, "PoisonNova"));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "SiphonHas", UnitAbilityExists(lp_h, "Siphon"));
+}
+
+void gf_PgwUnitRow (string lp_s, string lp_t, unit lp_u) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Alive", UnitIsAlive(lp_u));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Life1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropLife, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Stun", UnitBehaviorCount(lp_u, "MindBlastStun"));
+}
+
+void gf_PgwEnergy (string lp_s, string lp_t, unit lp_h) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Energy1000", gf_Pg1000(UnitGetPropertyFixed(lp_h, c_unitPropEnergy, c_unitPropCurrent)));
+}
+
+// One hero type: picks, Mind Blast at two enemies with an ally beside them,
+// Implosion on an enemy, Implosion on an ally (refused).
+void gf_PgwHeroCase (string lp_s, string lp_type) {
+    unit lv_h;
+    unit lv_e1;
+    unit lv_e2;
+    unit lv_ally;
+    unit lv_e3;
+    point lv_at;
+
+    gf_PgReset(lp_s);
+    gf_PgkClear(1);
+    lv_h = gf_PgwHero(lp_s, lp_type);
+    gf_SkillsApply(1, lv_h);
+    gf_PgwAbilRow(lp_s, "before", lv_h);
+    gv_availableAbilityPoints[1] = 5;
+    BankValueSetFromInt(gv_dbgBank, lp_s, "made", gf_PgkPicks(1, c_PGW_PICKS));
+    gf_SkillsApply(1, lv_h);
+    gf_PgwAbilRow(lp_s, "after", lv_h);
+
+    // Mind Blast: two enemies and an ally of player 1 inside its radius 2.
+    lv_at = PointWithOffsetPolar(UnitGetPosition(lv_h), 5.0, 0.0);
+    lv_e1 = gf_PgwMark(4, PointWithOffset(lv_at, 0.5, 0.0));
+    lv_e2 = gf_PgwMark(4, PointWithOffset(lv_at, -0.5, 0.0));
+    lv_ally = gf_PgwMark(1, PointWithOffset(lv_at, 0.0, 0.5));
+    UnitSetPropertyFixed(lv_h, c_unitPropEnergy, 100.0);
+    gf_PgwEnergy(lp_s, "mind0", lv_h);
+    gf_PgwUnitRow(lp_s, "mind0E1", lv_e1);
+    gf_PgwUnitRow(lp_s, "mind0Ally", lv_ally);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "mindIssued", UnitIssueOrder(lv_h, OrderTargetingPoint(AbilityCommand("MindBlast", 0), lv_at), c_orderQueueReplace));
+    Wait(0.25, c_timeGame);
+    // Read at once after the hit, before the stun ends.
+    Wait(c_PGW_CAST_WAIT, c_timeGame);
+    gf_PgwEnergy(lp_s, "mind1", lv_h);
+    gf_PgwUnitRow(lp_s, "mind1E1", lv_e1);
+    gf_PgwUnitRow(lp_s, "mind1E2", lv_e2);
+    gf_PgwUnitRow(lp_s, "mind1Ally", lv_ally);
+    UnitRemove(lv_e1);
+    UnitRemove(lv_e2);
+
+    // Implosion on an ally: the target filter refuses it.
+    UnitSetPropertyFixed(lv_h, c_unitPropEnergy, 100.0);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "implAllyIssued", UnitIssueOrder(lv_h, OrderTargetingUnit(AbilityCommand("Implosion", 0), lv_ally), c_orderQueueReplace));
+    Wait(0.5, c_timeGame);
+    gf_PgwEnergy(lp_s, "implAlly", lv_h);
+
+    // Implosion on a biological enemy: lifted and killed. It waits a moment
+    // after its birth, so player 1 sees it (the filter needs Visible).
+    lv_e3 = gf_PgwMark(4, lv_at);
+    Wait(0.5, c_timeGame);
+    UnitSetPropertyFixed(lv_h, c_unitPropEnergy, 100.0);
+    gf_PgwEnergy(lp_s, "impl0", lv_h);
+    gf_PgwOrderRow(lp_s, "impl0", lv_h, lv_e3);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "implIssued", UnitIssueOrder(lv_h, OrderTargetingUnit(AbilityCommand("Implosion", 0), lv_e3), c_orderQueueReplace));
+    gf_PgwOrderRow(lp_s, "implNow", lv_h, lv_e3);
+    Wait(0.5, c_timeGame);
+    gf_PgwEnergy(lp_s, "impl1", lv_h);
+    gf_PgwOrderRow(lp_s, "impl1", lv_h, lv_e3);
+    Wait(c_PGW_KILL_WAIT, c_timeGame);
+    gf_PgwUnitRow(lp_s, "implE3", lv_e3);
+    gf_PgwUnitRow(lp_s, "implAlly", lv_ally);
+    if (UnitIsValid(lv_e3)) {
+        UnitRemove(lv_e3);
+    }
+
+    // Raw control: Implosion on an enemy Hellion, a target the stock filter
+    // (Mechanical) takes too. Not asserted.
+    lv_e3 = gf_PgUnit("Hellion", 4, lv_at);
+    Wait(0.5, c_timeGame);
+    UnitSetPropertyFixed(lv_h, c_unitPropEnergy, 100.0);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "mechIssued", UnitIssueOrder(lv_h, OrderTargetingUnit(AbilityCommand("Implosion", 0), lv_e3), c_orderQueueReplace));
+    Wait(0.5, c_timeGame);
+    gf_PgwEnergy(lp_s, "mech1", lv_h);
+    gf_PgwOrderRow(lp_s, "mech1", lv_h, lv_e3);
+    Wait(c_PGW_KILL_WAIT, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "mechAlive", UnitIsAlive(lv_e3));
+    if (UnitIsValid(lv_e3)) {
+        UnitRemove(lv_e3);
+    }
+
+    // Negative: Implosion on an enemy worker is refused (the filter).
+    lv_e3 = gf_PgUnit("SCV", 4, lv_at);
+    Wait(0.5, c_timeGame);
+    UnitSetPropertyFixed(lv_h, c_unitPropEnergy, 100.0);
+    UnitIssueOrder(lv_h, OrderTargetingUnit(AbilityCommand("Implosion", 0), lv_e3), c_orderQueueReplace);
+    Wait(0.5, c_timeGame);
+    gf_PgwEnergy(lp_s, "worker1", lv_h);
+    Wait(c_PGW_KILL_WAIT, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "workerAlive", UnitIsAlive(lv_e3));
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_e3);
+    UnitRemove(lv_ally);
+    UnitRemove(lv_h);
+    gf_PgkClear(1);
+}
+
+void gf_PgWol () {
+    gt_PgwImplStage = TriggerCreate("gt_PgwImplStage_Func");
+    TriggerAddEventUnitAbility(gt_PgwImplStage, null, AbilityCommand("Implosion", 0), c_unitAbilStageAll, false);
+    gf_PgwHeroCase("wol_tosh", "ToshSCOBA");
+    gf_PgwHeroCase("wol_kerrigan", "KerriganSCOBA");
+}

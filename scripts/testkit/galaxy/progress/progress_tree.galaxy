@@ -1,0 +1,230 @@
+// Progression harness, group `tree`: the skill table of operator 2026-12-02.
+// The offensive tree by row: Frenzy, Irradiate, Mind Blast, Psionic Storm,
+// Implosion, in command card slots 1 to 5 of both heroes with keys Q E R F
+// V. The icons of Guardian Shield, Stunning Blast, Berserk and Irradiate,
+// on the panel and on the command card. Berserk (the stock Frenzy) on an ally:
+// the damage it deals, measured against a twin that has no Berserk.
+// Engine state: abilities on the hero, the panel buttons, the buff and its
+// time left, life lost by the targets. How it looks is the operator's check.
+
+const int c_PGT_GUARDIAN = 4;        // GuardianShield: second row, tree 0
+const int c_PGT_STUN = 15;           // StunningBlast: fourth row, tree 3
+const int c_PGT_BERSERK = 16;        // Frenzy (Berserk): fifth row, tree 0
+const int c_PGT_IRRADIATE = 6;       // Irradiate: second row, tree 2
+// A target that lives through the window. In thousandths it must stay
+// below the fixed limit (524287): 3000 wrapped (run 20261202-155633).
+const fixed c_PGT_LIFE = 400.0;
+const fixed c_PGT_CAST_WAIT = 2.0;   // the Frenzy missile flies to the Marine
+const fixed c_PGT_FIGHT = 6.0;       // several Marine shots, far below 15 s
+
+// The offensive tree, slot by slot, and the panel image of three skills.
+void gf_PgtTable (string lp_s) {
+    int lv_row;
+    int lv_i;
+
+    for (lv_row = 0; lv_row < 5; lv_row += 1) {
+        lv_i = (lv_row * c_SKILL_TREES) + 2;
+        BankValueSetFromString(gv_dbgBank, lp_s, "off" + IntToString(lv_row), gv_abilitiesButtons[lv_i].lv_ability);
+    }
+    BankValueSetFromString(gv_dbgBank, lp_s, "guardianAbil", gv_abilitiesButtons[c_PGT_GUARDIAN].lv_ability);
+    BankValueSetFromString(gv_dbgBank, lp_s, "stunAbil", gv_abilitiesButtons[c_PGT_STUN].lv_ability);
+    BankValueSetFromString(gv_dbgBank, lp_s, "berserkAbil", gv_abilitiesButtons[c_PGT_BERSERK].lv_ability);
+    BankValueSetFromString(gv_dbgBank, lp_s, "guardianIcon", gv_abilitiesButtons[c_PGT_GUARDIAN].lv_icon);
+    BankValueSetFromString(gv_dbgBank, lp_s, "stunIcon", gv_abilitiesButtons[c_PGT_STUN].lv_icon);
+    BankValueSetFromString(gv_dbgBank, lp_s, "berserkIcon", gv_abilitiesButtons[c_PGT_BERSERK].lv_icon);
+    BankValueSetFromString(gv_dbgBank, lp_s, "guardianCard", CatalogFieldValueGet(c_gameCatalogButton, "GuardianShield", "Icon", c_playerAny));
+    BankValueSetFromString(gv_dbgBank, lp_s, "stunCard", CatalogFieldValueGet(c_gameCatalogButton, "StunningBlast", "Icon", c_playerAny));
+    BankValueSetFromString(gv_dbgBank, lp_s, "berserkCard", CatalogFieldValueGet(c_gameCatalogButton, "Frenzy", "Icon", c_playerAny));
+    BankValueSetFromString(gv_dbgBank, lp_s, "berserkName", CatalogFieldValueGet(c_gameCatalogButton, "Frenzy", "Name", c_playerAny));
+    BankValueSetFromString(gv_dbgBank, lp_s, "irradiateIcon", gv_abilitiesButtons[c_PGT_IRRADIATE].lv_icon);
+    BankValueSetFromString(gv_dbgBank, lp_s, "irradiateCard", CatalogFieldValueGet(c_gameCatalogButton, "Irradiate", "Icon", c_playerAny));
+}
+
+// One offensive skill on one hero's command card: the slot its ability
+// command has in the unit data (row, column, how many entries), and the key
+// of its button face.
+void gf_PgtSlot (string lp_s, string lp_hero, string lp_t, string lp_abil) {
+    string lv_path;
+    int lv_n = CatalogFieldValueCount(c_gameCatalogUnit, lp_hero, "CardLayouts[0].LayoutButtons", c_playerAny);
+    int lv_i;
+    int lv_found = 0;
+
+    for (lv_i = 0; lv_i < lv_n; lv_i += 1) {
+        lv_path = "CardLayouts[0].LayoutButtons[" + IntToString(lv_i) + "].";
+        if (CatalogFieldValueGet(c_gameCatalogUnit, lp_hero, lv_path + "AbilCmd", c_playerAny) == lp_abil + ",Execute") {
+            lv_found += 1;
+            BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Row", CatalogFieldValueGet(c_gameCatalogUnit, lp_hero, lv_path + "Row", c_playerAny));
+            BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Col", CatalogFieldValueGet(c_gameCatalogUnit, lp_hero, lv_path + "Column", c_playerAny));
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Found", lv_found);
+}
+
+// The offensive column on the command card of both heroes, and its keys
+// (GameHotkeys.txt through the button's Hotkey field).
+void gf_PgtCard (string lp_s) {
+    string[5] lv_face;
+    string lv_abil;
+    string lv_key;
+    int lv_row;
+
+    lv_face[0] = "HydraliskFrenzy";
+    lv_face[1] = "Irradiate";
+    lv_face[2] = "MindBlast";
+    lv_face[3] = "PsiStorm";
+    lv_face[4] = "Implosion";
+    for (lv_row = 0; lv_row < 5; lv_row += 1) {
+        lv_abil = gv_abilitiesButtons[(lv_row * c_SKILL_TREES) + 2].lv_ability;
+        gf_PgtSlot(lp_s, "KerriganSCOBA", "k" + IntToString(lv_row), lv_abil);
+        gf_PgtSlot(lp_s, "ToshSCOBA", "t" + IntToString(lv_row), lv_abil);
+        lv_key = CatalogFieldValueGet(c_gameCatalogButton, lv_face[lv_row], "Hotkey", c_playerAny);
+        BankValueSetFromString(gv_dbgBank, lp_s, "hkKey" + IntToString(lv_row), lv_key);
+        BankValueSetFromString(gv_dbgBank, lp_s, "hk" + IntToString(lv_row), TextToString(StringExternalHotkey(lv_key)));
+    }
+}
+
+// One skill of seat 1: open, learned, on the hero, its button, its icon
+// gray (desaturated) on the panel.
+void gf_PgtSkill (string lp_s, string lp_t, int lp_i) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Open", gv_skillOpen[1][lp_i]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Learned", gv_skillLearned[1][lp_i]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Abil", UnitAbilityCheck(gv_tPSUNIT[1], gv_abilitiesButtons[lp_i].lv_ability, true));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Button", DialogControlIsEnabled(gv_abilitiesSelectionButtons[lp_i], 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Gray", DialogControlGetPropertyAsBool(gv_abilitiesSelectionIcons[lp_i], c_triggerControlPropertyDesaturated, 1));
+}
+
+// The offensive picks in their rows. Negative: Implosion and Mind Blast
+// cannot be the first pick; a closed skill is gray, an open one is not.
+void gf_PgtOrder () {
+    string lv_s = "tree_order";
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gf_PgtTable(lv_s);
+    gf_PgtCard(lv_s);
+    gv_availableAbilityPoints[1] = 5;
+    gf_PgtSkill(lv_s, "t0Frenzy", 2);
+    gf_PgtSkill(lv_s, "t0Impl", 18);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "implFirst", gf_PgkPicks(1, "18"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "mindFirst", gf_PgkPicks(1, "10"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "made", gf_PgkPicks(1, "2 6 10 14 18"));
+    BankValueSetFromString(gv_dbgBank, lv_s, "order", gv_heroSkillOrder[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "tree2", gv_allocatedAbilityPoints[2][1]);
+    gf_PgtSkill(lv_s, "endFrenzy", 2);
+    gf_PgtSkill(lv_s, "endIrr", 6);
+    gf_PgtSkill(lv_s, "endMind", 10);
+    gf_PgtSkill(lv_s, "endStorm", 14);
+    gf_PgtSkill(lv_s, "endImpl", 18);
+    BankSave(gv_dbgBank);
+    gf_PgkClear(1);
+}
+
+// The hits on the two targets: count and amounts, from the engine's damage
+// event. A window holds one shot more or less (run 20261202-155925: 7
+// buffed shots against 6), so the gain is taken per hit.
+trigger gt_PgtHit;
+unit[3] gv_pgtTarget;
+int[3] gv_pgtHits;
+fixed[3] gv_pgtFirst;
+fixed[3] gv_pgtSum;
+
+bool gt_PgtHit_Func (bool testConds, bool runActions) {
+    int lv_i;
+
+    for (lv_i = 1; lv_i <= 2; lv_i += 1) {
+        if (EventUnit() == gv_pgtTarget[lv_i]) {
+            if (gv_pgtHits[lv_i] == 0) {
+                gv_pgtFirst[lv_i] = EventUnitDamageAmount();
+            }
+            gv_pgtHits[lv_i] += 1;
+            gv_pgtSum[lv_i] += EventUnitDamageAmount();
+        }
+    }
+    return true;
+}
+
+void gf_PgtHitRow (string lp_s, int lp_i) {
+    string lv_t = "hit" + IntToString(lp_i);
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_t + "Count", gv_pgtHits[lp_i]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_t + "First1000", gf_Pg1000(gv_pgtFirst[lp_i]));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_t + "Sum1000", gf_Pg1000(gv_pgtSum[lp_i]));
+}
+
+// The enemy target of one Marine: a stunned Zergling with c_PGT_LIFE.
+unit gf_PgtTarget (point lp_at) {
+    unit lv_u = gf_PgUnit("Zergling", 4, lp_at);
+
+    UnitSetPropertyFixed(lv_u, c_unitPropLifeMax, c_PGT_LIFE);
+    UnitSetPropertyFixed(lv_u, c_unitPropLife, c_PGT_LIFE);
+    return lv_u;
+}
+
+void gf_PgtLife (string lp_s, string lp_t, unit lp_u) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Life1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropLife, c_unitPropCurrent)));
+}
+
+// Berserk: the hero learns it in its row and casts it on a Marine. That
+// Marine and a twin without it each shoot their own target for the same
+// time. Negative: the twin has no buff, and its damage is the plain one.
+void gf_PgtBerserk () {
+    string lv_s = "tree_berserk";
+    unit lv_h = gv_tPSUNIT[1];
+    // Inside the Frenzy range (9) of the hero at the anchor.
+    point lv_at = gf_PgAt(7.0);
+    unit lv_m1;
+    unit lv_m2;
+    unit lv_t1;
+    unit lv_t2;
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gv_availableAbilityPoints[1] = 5;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "made", gf_PgkPicks(1, "0 4 8 12 16"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "heroAbil", UnitAbilityCheck(lv_h, "Frenzy", true));
+    UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, 1, PointWithOffset(lv_at, 0.0, 3.0), 0.0);
+    lv_m1 = UnitLastCreated();
+    UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, 1, PointWithOffset(lv_at, 0.0, -3.0), 0.0);
+    lv_m2 = UnitLastCreated();
+    UnitSetPropertyFixed(lv_h, c_unitPropEnergy, 100.0);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "energy0", gf_Pg1000(UnitGetPropertyFixed(lv_h, c_unitPropEnergy, c_unitPropCurrent)));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "castIssued", UnitIssueOrder(lv_h, OrderTargetingUnit(AbilityCommand("Frenzy", 0), lv_m1), c_orderQueueReplace));
+    Wait(c_PGT_CAST_WAIT, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "energy1", gf_Pg1000(UnitGetPropertyFixed(lv_h, c_unitPropEnergy, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "buff1", UnitBehaviorCount(lv_m1, "Frenzy"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "buff2", UnitBehaviorCount(lv_m2, "Frenzy"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "left1000", gf_Pg1000(UnitBehaviorDuration(lv_m1, "Frenzy")));
+
+    // Each Marine shoots its own target, placed beside it, at once.
+    lv_t1 = gf_PgtTarget(PointWithOffset(lv_at, 4.0, 3.0));
+    lv_t2 = gf_PgtTarget(PointWithOffset(lv_at, 4.0, -3.0));
+    gv_pgtTarget[1] = lv_t1;
+    gv_pgtTarget[2] = lv_t2;
+    Wait(0.5, c_timeGame);
+    gf_PgtLife(lv_s, "t1Start", lv_t1);
+    gf_PgtLife(lv_s, "t2Start", lv_t2);
+    UnitIssueOrder(lv_m1, OrderTargetingUnit(AbilityCommand("attack", 0), lv_t1), c_orderQueueReplace);
+    UnitIssueOrder(lv_m2, OrderTargetingUnit(AbilityCommand("attack", 0), lv_t2), c_orderQueueReplace);
+    Wait(c_PGT_FIGHT, c_timeGame);
+    gf_PgtLife(lv_s, "t1End", lv_t1);
+    gf_PgtLife(lv_s, "t2End", lv_t2);
+    gf_PgtHitRow(lv_s, 1);
+    gf_PgtHitRow(lv_s, 2);
+    gv_pgtTarget[1] = null;
+    gv_pgtTarget[2] = null;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "buffEnd1", UnitBehaviorCount(lv_m1, "Frenzy"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "buffEnd2", UnitBehaviorCount(lv_m2, "Frenzy"));
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_m1);
+    UnitRemove(lv_m2);
+    UnitRemove(lv_t1);
+    UnitRemove(lv_t2);
+    gf_PgkClear(1);
+}
+
+void gf_PgTree () {
+    gt_PgtHit = TriggerCreate("gt_PgtHit_Func");
+    TriggerAddEventUnitDamaged(gt_PgtHit, null, c_unitDamageTypeAny, c_unitDamageEither, null);
+    gf_PgtOrder();
+    gf_PgtBerserk();
+}

@@ -33,6 +33,9 @@ void gf_PgBountyShare () {
     BankValueSetFromInt(gv_dbgBank, lv_s, "c50", gf_BountyShare(50));
     BankValueSetFromInt(gv_dbgBank, lv_s, "c125", gf_BountyShare(125));
     BankValueSetFromInt(gv_dbgBank, lv_s, "c300", gf_BountyShare(300));
+    // The floater text: no gas shows no gas part; with gas, both (R-PROG-23).
+    BankValueSetFromString(gv_dbgBank, lv_s, "textNoGas", gf_BountyText(1, 5, 0));
+    BankValueSetFromString(gv_dbgBank, lv_s, "textGas", gf_BountyText(1, 30, 20));
     BankSave(gv_dbgBank);
 }
 

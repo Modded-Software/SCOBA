@@ -16,7 +16,7 @@ scratch file and offer the user to transfer them to the actual texture via a
 dialog".
 
 Operator answers (2026-11-25, later), to the first draft's questions. Where
-the button goes: "yes, in the window, not the list". One plane as a PNG, or
+the button goes: in the window instead of the list (operator: "yes", paraphrased). One plane as a PNG, or
 the whole file: "properly integrate everything as photoshop layers inside
 photocraft; make it professional". Whether a transfer also offers Save to
 Skin: "no, just creates the new variant". The quality limits on an edit: "it
@@ -161,7 +161,7 @@ agent's own rows.
 | --- | --- | --- |
 | R-PC-40 | The viewer MUST detect a changed scratch with no action of the person in the viewer. | operator |
 | R-PC-41 | It MUST detect a change made by a save in the editor window, and a change made by any other program that writes the scratch file. | operator ("detect edits to the scratch file") |
-| R-PC-42 | A scratch MUST count as edited by the pixels of its rendered planes, not by its time or its bytes. A scratch saved again with rendered planes equal to its base MUST be unchanged. | agent |
+| R-PC-42 | A scratch MUST count as edited by the pixels of its rendered planes alone, never by its time or its bytes. A scratch saved again with rendered planes equal to its base MUST be unchanged. | agent |
 | R-PC-43 | On an edit the viewer MUST offer the transfer in a dialog. It MUST NOT transfer without the person's confirmation. | operator |
 | R-PC-44 | The offer MUST open once per changed scratch content. An offer that was put off MUST leave a mark and a **Transfer Edit…** control on the session; it MUST NOT open again by itself until the scratch changes again. | agent |
 
@@ -187,7 +187,7 @@ agent's own rows.
 | R-PC-80 | The quality limits of REQ-HD-TEXTURES 3.3 MUST apply only to a variant a model made. They MUST NOT make a problem on an edited variant. | operator ("the rule only applies to uto-generated content") |
 | R-PC-81 | A bake MUST NOT be refused for the numbers of an edited variant. | operator ("it should be able to bake arbitrary things if user-made") |
 | R-PC-82 | The numbers of an edited variant MUST still be measured and shown, with no colour band. | agent |
-| R-PC-83 | A variant a model made from an edited variant MUST be held to the limits against that edited variant, not against the original. Through several model steps, it is the nearest edited variant among its inputs. | operator ("yes"); the second sentence is the agent's |
+| R-PC-83 | A variant a model made from an edited variant MUST be held to the limits against that edited variant instead of the original. Through several model steps, it is the nearest edited variant among its inputs. | operator ("yes"); the second sentence is the agent's |
 
 ### 3.9 Proof
 
@@ -208,7 +208,7 @@ operator to look at the game; none is marked verified here.
 
 | ID | Question |
 | --- | --- |
-| O-PC-10 | Closed (operator 2026-11-25): the button is on the tiles of the texture window, not on the list rows. |
+| O-PC-10 | Closed (operator 2026-11-25): the button is on the tiles of the texture window instead of on the list rows. |
 | O-PC-11 | Closed (operator 2026-11-25): not one plane as a PNG. Every plane, as layers of one document (3.4). |
 | O-PC-12 | Closed (operator 2026-11-25): a transfer makes the new variant and nothing else. |
 | O-PC-13 | Closed (operator 2026-11-25): the limits apply to variants a model made. A user-made variant is baked whatever its numbers (3.8). |
@@ -216,7 +216,7 @@ operator to look at the game; none is marked verified here.
 | O-PC-15 | Closed (operator 2026-11-25): the build brings its own toolchain. |
 | O-PC-16 | Closed (operator 2026-11-29): datasets that hold the same original share its edit sessions, as they share its variants (R-HD-87). One session can show in two datasets' lists (O-PCS-5). |
 | O-PC-17 | Closed (operator 2026-11-25): yes. A variant a model makes from an edited variant is compared with its edited input (R-PC-83). |
-| O-PC-18 | Closed (operator 2026-11-25): "separate alpha layer better than alpha channel". The alpha plane is a plane group, not a channel of the document (R-PC-70). |
+| O-PC-18 | Closed (operator 2026-11-25): "separate alpha layer better than alpha channel". The alpha plane is a plane group instead of a channel of the document (R-PC-70). |
 | O-PC-19 | Closed (operator 2026-11-25): "leave it out and say so". A layer outside the plane groups is left out and named (R-PC-76). |
 
 ## 6. Withdrawn

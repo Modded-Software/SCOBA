@@ -10,7 +10,7 @@ looks right.
 These items were parked in REQ-HD-TEXTURES section 4 and REQ-PHOTOCRAFT
 section 4. The operator accepted them as the acceptance checklist on
 2026-11-29 and asked for them in one file, out of the specifications. They
-are the agent's wording, not the operator's.
+are the agent's wording rather than the operator's.
 
 **Status:** accepted as the checklist. A verdict on each still needs the
 operator to look at the game. None is marked verified here. Only a person
@@ -42,39 +42,66 @@ judges them (R-VIEW-93, R-PC-61). The tooling does not claim them.
 
 ## Progression (from REQ-PROGRESSION)
 
-Added 2026-11-30. The agent's wording, not the operator's. The tests prove
+Added 2026-11-30. The agent's wording rather than the operator's. The tests prove
 the values and the texts sent (progress run 20261130-195336). They cannot
 see what is drawn.
 
 | ID | Check | Verdict |
 | --- | --- | --- |
 | O-PROG-1 | The stats panel reads well: six rows with icon, name, value and "+" button; nothing overlaps or is cut. | pending operator look |
-| O-PROG-2 | The bounty floater at a killed unit shows the mineral and gas icons with the amounts, not the raw `<img>` text. | pending operator look |
+| O-PROG-2 | The bounty floater at a killed unit shows the mineral and gas icons with the amounts and no raw `<img>` text. | pending operator look |
 | O-PROG-3 | The icon of the Random row fits. | pending operator look |
 | O-PROG-4 | The hire cost stands right of the "Hire" button with both icons, and the button and cost sit well under the target bar. | pending operator look |
 | O-PROG-5 | The wallet line, the hire cost and the floater look like one kind of text. | pending operator look |
 | O-PROG-6 | A damage number starts at the middle of the hit unit's body, on a small unit, a tall unit and a flying unit. It flies a believable arc: a bit up and to the left or the right of the screen, then down to the ground, fading on the way. Height, side drift, speed and fade feel right, also with many numbers at once and with the camera turned. | pending operator look |
 | O-PROG-7 | In a game that starts with a save (R-PROG-52): the stats panel, the skills panel, the key column and the XP bar look as they did when the last game was left. | pending operator look |
-| O-PROG-8 | A kill line (R-PROG-70): the hero's own voice, at a fitting volume, not cut off, not too often. Tosh's lines fit him (O-PROG-24). | pending operator look |
+| O-PROG-8 | A kill line (R-PROG-70): the hero's own voice, at a fitting volume, played to its end, and seldom. Tosh's lines fit him (O-PROG-24). | pending operator look |
 | O-PROG-9 | With two people in a game: each one's skills panel shows only their own picks (R-PROG-61). | pending operator look |
+| O-PROG-32 | The skills panel (R-PROG-64 to 66): the offensive tree reads Frenzy, Irradiate, Mind Blast, Psionic Storm, Implosion top to bottom; the new icons of Guardian Shield, Stunning Blast and Berserk on the panel and the command card; closed skills look gray; Berserk is named so in its tooltip, and its buff icon shows on the unit. The Reset buttons: see O-PROG-35. | pending operator look |
+| O-PROG-31 | Tosh and Kerrigan, skills 10 and 18 (R-PROG-64): `MindBlast` and `Implosion` cast with their WoL animation, effects and sound; the Implosion target lifts; the icons in the skills panel and on the command card; hotkeys R and V (R-PROG-67). | pending operator look |
+| O-PROG-34 | The offensive column on the command card (R-PROG-67): Frenzy in slot 1 (Q), Irradiate in slot 2 (E), Mind Blast slot 3 (R), Psionic Storm slot 4 (F), Implosion slot 5 (V); a key press casts it. Irradiate shows the same icon on the panel and the card. | pending operator look |
+| O-PROG-35 | The Reset buttons (R-PROG-68): at the bottom centre of the stats and abilities panels, in a much smaller font, clear of the other items; the hover shows the price; a click shows "Click and hold reset to refund."; while held the seconds left count down, and after 3 s the reset happens. | pending operator look |
 
 ## Cinematic mode (from REQ-CINEMATIC)
 
-Added 2026-11-30. The agent's wording, not the operator's.
+Added 2026-11-30. The agent's wording rather than the operator's.
 
 | ID | Check | Verdict |
 | --- | --- | --- |
-| O-CINE-1 | The pixel crosshair (R-CINE-12): five round dots at the screen centre, all five there; the green one in the middle, the four around it with a clear space between; the four change colour as the regular crosshair does (dark green out of range, yellow on a friendly unit only). First look, 2026-12-01: failed, only the centre and the lower pixel showed at 1080; the dots are 2 units wide since. On a screen that is not 1200 high a dot is not a whole number of pixels: the dots may differ by a pixel in width. | pending operator look (second) |
+| O-CINE-1 | The pixel crosshair (R-CINE-12): five round dots at the screen centre, all five there; the green one in the middle, the four around it with a clear space between; the four change colour as the regular crosshair does (dark green out of range, yellow on a friendly unit only). First look, 2026-12-01: failed, only the centre and the lower pixel showed at 1080; the dots are 2 units wide since. On a screen whose height differs from 1200 a dot is not a whole number of pixels: the dots may differ by a pixel in width. | pending operator look (second) |
 | O-CINE-2 | The near blur in cinematic mode without aiming (R-CINE-13) looks as strong as the blur while aiming. | pending operator look |
 | O-CINE-3 | No target bar and no other UI on screen in cinematic mode, also after a shot at a new target (R-CINE-11). | pending operator look |
 
 ## UI panels (from REQ-UI-PANELS)
 
-Added 2026-11-30. The agent's wording, not the operator's.
+Added 2026-11-30. The agent's wording rather than the operator's.
 
 | ID | Check | Verdict |
 | --- | --- | --- |
 | O-UI-1 | Hovering a skill in the abilities panel shows its name, its cost and its description, with the numbers of the description filled in and no raw tags. | pending operator look |
+| O-UI-2 | With the stats, abilities and upgrades panels open at once, none covers another (R-UI-7). The skill buttons are the size of the game's command buttons; the abilities panel is centred at the top below the bars, its key column to its left; the upgrades panel is on the right edge below the reinforcements line. The category button texts fit their narrower buttons. The key column and the abilities panel sit centred as one. The tree names and level keys look like labels, in a smaller font, and a click does nothing. A closed, learned, tree name or level key button still shows its hover text. | pending operator look |
+| O-UI-3 | Each of the stats, abilities and upgrades panels shows an X button at its top right, clear of the panel's title and items (R-UI-8). Its hover reads "Close". The upgrades tab titles "Hero Upgrades" and "Army Upgrades" are in a smaller font and fit their tabs. | pending operator look |
+| O-UI-4 | Every hover of the map (R-UI-10) looks like a stock game tooltip: white title, gold key in brackets, cost and cooldown icons on a sub line, blue body text. Check the skills panel and its key column, the tree names, the HUD buttons, the stats rows, the upgrades panel and its tabs, the hire and order buttons, the X and Reset buttons. The Upgrades HUD button shows the level-up icon. | pending operator look |
+| O-UI-5 | With a panel open, Space closes it and the hero does not jump or climb; the next Space press jumps (R-UI-8). | pending operator look |
+
+## Upgrades (from REQ-UPGRADES)
+
+Added 2026-12-02. The agent's wording rather than the operator's. What the tests
+read is in SPEC-UPGRADES 12 and 13. These are what only a person can
+judge.
+
+| ID | Check | Verdict |
+| --- | --- | --- |
+| O-UPG-1 | The Upgrades button and its panel read well: two tabs, the tab in view is clear. The upgrades look like a command card of the game: a grid of icon buttons, each with its own icon and a small rank number in its corner. No text table. Nothing overlaps or is cut. | pending operator look |
+| O-UPG-2 | An upgrade that cannot be bought reads as closed: its icon is gray like a command button that is unavailable. Its hover says why, in red. The hover reads like a command button's: name, ranks, cost with the mineral and gas icons, what the next rank does. | pending operator look |
+| O-UPG-3 | The Army tab: each group button shows its building's icon and is easy to find in the strip; the chosen one looks pressed; the card shows that building's research icons; the hover names the upgrade and its ranks. | pending operator look |
+| O-UPG-4 | The grenade aim pose fits Tosh: the frame of `Spell A` picked for it (300 ms, `scripts/heroanim/throw.py` `POSE_MS`) is the arm drawn back. It holds still while G is held, it shows over the weapon pose and gives way to it again, and the legs walk under it without a pop. The throw reads as a throw and goes back to the pose. In Actions the torso pitches front to back with the camera and never side to side (2026-12-02). | pending operator look |
+| O-UPG-5 | The grenade flies a believable arc and lands where the aim was. Stun, blast and fire each look and sound like what they do (the game's own grenade, EMP impact and ground fire), and the radius seen fits the radius that hits. | pending operator look |
+| O-UPG-6 | It is clear on screen which grenade type is chosen and when it is ready again. | not built: nothing on screen shows the type or the cooldown |
+| O-UPG-7 | An air jump looks like a second push instead of a snap. The legs' air clip fits it. The camera rides it without a step. | pending operator look |
+| O-UPG-8 | The dash: Tosh flies through the air in the stand jump pose, in the direction of the key, fast and without a jerk at its start or end. | pending operator look |
+| O-UPG-9 | Guardian Angel: the Medivac looks like a Medivac, is easy to fly, the camera fits it, its heal beam shows, the drop reads well, and its flight back to the base looks right. | pending operator look |
+| O-UPG-10 | Hero upgrades bought in one game are there in the next game, on the panel and on Tosh (two games in a row are not staged by a test, as O-PROG-21). Army upgrades are gone. | pending operator look |
 
 ## Viewer look checks
 

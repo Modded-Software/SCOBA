@@ -835,6 +835,29 @@
         <EditorCategories value="AbilityorEffectType:Units"/>
         <DamageResponse Chance="1" Location="Attacker" ModifyFraction="0" TargetFilters="-;Neutral,Enemy"/>
     </CBehaviorBuff>
+    <!-- Damage Reduction (REQ-UPGRADES R-UPG-20): on ToshSCOBA. The damage
+         he takes times ModifyFraction. 1 in the data: no change. Each
+         level of the engine upgrade SCOBAUpgArmor (UpgradeData.xml) takes
+         0.05 off, for that player. -->
+    <CBehaviorBuff id="SCOBAUpgArmor">
+        <InfoFlags index="Hidden" value="1"/>
+        <BehaviorCategories index="Permanent" value="1"/>
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <DamageResponse Chance="1" Location="Defender" ModifyFraction="1"/>
+    </CBehaviorBuff>
+    <!-- Stun Grenades (REQ-UPGRADES R-UPG-37): the unit is stunned for the
+         duration. 0.5 here is level 0 of the engine upgrade
+         SCOBAUpgGrenadeStun; each level adds 0.5, so rank 1 is 1.0 s. The
+         Stun flag as the game's own GenericStun (void campaign). -->
+    <CBehaviorBuff id="SCOBAGrenadeStun">
+        <Alignment value="Negative"/>
+        <EditorCategories value="Race:Terran,AbilityorEffectType:Units"/>
+        <Duration value="0.5"/>
+        <Modification>
+            <StateFlags index="Stun" value="1"/>
+        </Modification>
+        <BehaviorCategories index="Stun" value="1"/>
+    </CBehaviorBuff>
     <!-- Mineral fields 4x stock (operator 2026-11-18: much more per pile).
          The capacity caps the amount: a script set above 1500 is ignored
          (baseai macro run 20261118-120956). Geysers: systems/base/base_sites. -->
@@ -843,4 +866,21 @@
         <Contents value="6000"/>
         <DepletionThreshold value="3000"/>
     </CBehaviorResource>
+    <!-- Berserk, the support skill of row 5 (operator 2026-12-02): the stock
+         Frenzy buff, which has no effect and no end in the liberty data. Here
+         it adds 50% to the damage its unit deals, for 15 s, shown on the
+         unit. The fraction is added to 1, as Zagara's Enrage (+100%: 1)
+         and Rotting Bile (+25%: 0.25) in the swarm data. The progress group
+         `berserk` measures the damage. -->
+    <CBehaviorBuff id="Frenzy">
+        <Duration value="15"/>
+        <InfoIcon value="Assets\Textures\btn-ability-kerrigan-fury.dds"/>
+        <InfoFlags index="Hidden" value="0"/>
+        <Modification>
+            <DamageDealtFraction index="Spell" value="0.5"/>
+            <DamageDealtFraction index="Melee" value="0.5"/>
+            <DamageDealtFraction index="Ranged" value="0.5"/>
+            <DamageDealtFraction index="Splash" value="0.5"/>
+        </Modification>
+    </CBehaviorBuff>
 </Catalog>

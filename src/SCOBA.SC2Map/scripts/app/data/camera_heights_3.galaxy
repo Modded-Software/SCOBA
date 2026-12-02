@@ -244,6 +244,8 @@ void gf_CamHeightLoad3 () {
     gf_CamHeightType("RoguePurifierSupportDroneA", 0.4845);
     gf_CamHeightType("RoguePurifierSupportDroneB", 0.4391);
     gf_CamHeightType("RoughTerrain", 6.6368);
+    gf_CamHeightType("SCOBAAngelMedivac", 0.6100);
+    gf_CamHeightType("SCOBAGrenadeWeapon", 0.2004);
     gf_CamHeightType("SCOBAHeroPod", 98.3331);
     gf_CamHeightType("SCOBAMutalisk", 5.5512);
     gf_CamHeightType("SCOBAOvermind", 50.0343);
@@ -480,6 +482,4 @@ void gf_CamHeightLoad3 () {
     gf_CamHeightType("SMNova", 100.0000);
     gf_CamHeightType("SMPressRoomProps", 20.0000);
     gf_CamHeightType("SMRaynorCommander", 100.0000);
-    gf_CamHeightType("SMRaynorGun", 3.6070);
-    gf_CamHeightType("SMRaynorMarine", 100.3000);
 }

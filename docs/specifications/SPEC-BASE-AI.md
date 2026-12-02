@@ -4,7 +4,7 @@
 **Requirements:** [REQ-BASE-AI](../requirements/REQ-BASE-AI.md)
 **Status:** Partly built (section 9 runs). 2026-11-18: the map is made a
 proper melee map (4.7a); expansion and attacks are left to the stock AI.
-Section 3 lists engine assumptions that are not confirmed.
+Section 3 lists unconfirmed engine assumptions.
 
 ## 1. Requirement state
 
@@ -46,7 +46,7 @@ can judge it.
 | R-BASE-29 | [built] | `melee_map.check`; host `test_melee_map.py`; `macro` `DepotsQueued` = 2 for Terran |
 | R-BASE-31 | [built] | `resources.check`: no tree or unit in a keep-out; host `test_resources.py` |
 | R-BASE-32 | [built] | host `test_resources.py`: two plans equal, radii and angle steps vary, hall gap kept |
-| R-BASE-35 | [built] | host `test_resources.py` `GasSizeTest`: footprints, unit fields, actor scales, geyser snap, sibling sites; `resources.check` in the build; 36 geysers on whole coordinates in the built `Objects`. In the game, `baseai gas` run `20261122-122231` (failures 0): the footprint, direct-build and blocker checks pass (geyser and gas building block the whole 6x6, a script worker builds a Refinery and an Extractor on a geyser, bare ground takes none). Not met: the engine radius reads 4.25, not 3. The drawn model is an operator check (section 8) |
+| R-BASE-35 | [built] | host `test_resources.py` `GasSizeTest`: footprints, unit fields, actor scales, geyser snap, sibling sites; `resources.check` in the build; 36 geysers on whole coordinates in the built `Objects`. In the game, `baseai gas` run `20261122-122231` (failures 0): the footprint, direct-build and blocker checks pass (geyser and gas building block the whole 6x6, a script worker builds a Refinery and an Extractor on a geyser, bare ground takes none). Not met: the engine radius reads 4.25 instead of 3. The drawn model is an operator check (section 8) |
 | R-BASE-36 | [tested] (`gas` `20261122-122231`, `-125459`, `-130824`); awaits operator approval | `gas` group, AI lanes 11 to 14: a finished gas building on both placed geysers, 3 crew workers on each, gas taken from each geyser, `GasCollected` > 0 at 180 game s and higher at 240. Negative: no map gas order before the AI starts; none for the owners 9 and 10, whose AI is not started; no worker left script controlled without gas work. Hand-back case: a killed gas building frees its slot and its crew, and the map orders a new build |
 | R-BASE-33 | [built] | `macro`: supply used + supply lost grows within every 2 minutes (`baseai_live.galaxy` death counter); an attacker lost units |
 | R-BASE-34 | [built] | `macro`: attackers ≥ 4 by t480, an owner attacks twice (state 3 left and entered again); `at least 3 owners expanded by t480` |
@@ -64,7 +64,7 @@ in the map source (128 cells). The built map doubles them.
 | F2 | `AIMeleeStart(player)` calls `AIStart(player, false, DifficultyAPM(diff))`, sets the difficulty flags, declares town one at `PlayerStartLocation(player)`, starts the harvest, makes seven waves and starts scouting. | core.sc2mod `baseai.galaxy` |
 | F3 | The highest stock difficulty is `c_skirChInsane` = 10, "Cheater Insane". `PlayerSetDifficulty` sets it. | core.sc2mod `ai.galaxy`, `natives.galaxy` |
 | F4 | At difficulty 10 the harvest bonus starts at 1.2 and rises to 2.0 over 20 minutes. | core.sc2mod `baseai.galaxy`, `meleeai.galaxy` (`AIMeleeCheatResources`) |
-| F5 | The race scripts are not in `NativeLib`. `Computer.galaxy` includes `MeleeAI`, which includes `Terran/Terran`, `Zerg/Zerg`. `AIMeleeTerr` is in void.sc2mod `terran/terran.galaxy`. The Zerg file was listed, not read. | core.sc2mod `computer.galaxy`, `meleeai.galaxy`; void.sc2mod |
+| F5 | The race scripts are not in `NativeLib`. `Computer.galaxy` includes `MeleeAI`, which includes `Terran/Terran`, `Zerg/Zerg`. `AIMeleeTerr` is in void.sc2mod `terran/terran.galaxy`. The Zerg file was listed and left unread. | core.sc2mod `computer.galaxy`, `meleeai.galaxy`; void.sc2mod |
 | F6 | The map source has no start location, no mineral field and no geyser. `Objects` holds 156 units and 285 doodads and no `ObjectPoint`. | `src/SCOBA.SC2Map/Objects` |
 | F7 | liberty.sc2mod `RaceData` gives 6 workers and 50 minerals. The other `RaceData` files this map loads were not read. The design does not use them (section 4.3). | liberty.sc2mod `racedata.xml` |
 | F8 | No AI runs on the map today. No map script calls an `AI` native. | search of `src/SCOBA.SC2Map/scripts` |
@@ -85,14 +85,14 @@ in the map source (128 cells). The built map doubles them.
 | F24 | Macro run `20261118-123414`: `AIExpand` returned a town for every owner, no hall was built; `AIHasNearbyOpenExpansion` false all game; halls 1 per owner at t480. Terran p9 at t480: 7 Marines, 34/39 supply, no attack. | `baseai macro` |
 | F25 | Macro run `20261118-221854` (start locations, stock `AIMeleeStart`, script-made piles): every owner's `PlayerStartLocation` is its start point (campaign-style record pointer accepted); `GroundStartLocs` 5, `TotalStartLocs` 6; enemies 7 (Terran) and 5 (Zerg), 2 teams; opening type 3. Owners 9, 10, 13, 14 reach attack state 3 by t480 (Zerg from t240, p9 at t300). `AIHasNearbyOpenExpansion` false at every minute for every owner; every town slot but 0 empty; no hall at a site. Main minerals left 48000 at t1. While attacking, p13 fighters 16 → 10 (t300 → t360), supply 52 → 35; p14 fighters 25 → 12 (t360 → t420), supply 56 → 29. | `baseai macro` |
 | F26 | Macro run `20261118-230116` (placed piles, 18 lines; the game exited before t480, bank to t420, no crash log): `AIHasNearbyOpenExpansion` true from t1 for 9, 10, 11, 13, 14, false for 12; site table 12 sites, 144 fields, 36 geysers, amounts 6000 / 10000. Zerg 13 and 14 hold a Hatchery at `ZergJungle1B` and `ZergJungle2A` (2.1 from the site point) from t120. Terran 9 and 11: `NearbyOpen` true, ~2900 minerals at t420, no new Command Center, town slot 1 unused. Loss counters: p10 23, p14 20 supply lost by t420; attack entries 1 for 10, 13, 14, 0 for Terran. Terran ChIn depletion thresholds by phase start at 3000 and 7000 minerals left (`terranchin.galaxy` 2815, 2843); the 4x mains start at 48000 (O-BASE-6). | `baseai macro` |
-| F27 | Macro run `20261118-232439` (failures 1): Zerg 10, 13, 14 hold a second Hatchery by t240; attackers 9, 11, 12, 10; every owner enters attack state at most once by t480. `UnitTypePlacementFromPoint("CommandCenter")` returns the site point itself at all six Terran-side sites, BrakkFront and both InfestedTank sites; `null` at the four Zerg jungle sites (Zerg-held or on creep). So the 8x8 footprint fits the placed sites (O-BASE-7 closed for placement). p9 town slot 1: claimed at t360, building at t420, unused at t480: a Command Center was started and then lost. Terran ChIn openings 103, 104, 106 never call `TerranHDFastExpand` (`terranchin.galaxy` 282-570); 107, 108, 109, 113 do. Zerg `UnitsLost` rises with `SupplyLost` 0 (p14 76 units, 0 supply at t480), so the unit counter counts zero-supply deaths. The earlier session macro run started 23:15 lost its runner; its bank is kept only as `/tmp` diagnostics, not as a run. | `baseai macro` |
+| F27 | Macro run `20261118-232439` (failures 1): Zerg 10, 13, 14 hold a second Hatchery by t240; attackers 9, 11, 12, 10; every owner enters attack state at most once by t480. `UnitTypePlacementFromPoint("CommandCenter")` returns the site point itself at all six Terran-side sites, BrakkFront and both InfestedTank sites; `null` at the four Zerg jungle sites (Zerg-held or on creep). So the 8x8 footprint fits the placed sites (O-BASE-7 closed for placement). p9 town slot 1: claimed at t360, building at t420, unused at t480: a Command Center was started and then lost. Terran ChIn openings 103, 104, 106 never call `TerranHDFastExpand` (`terranchin.galaxy` 282-570); 107, 108, 109, 113 do. Zerg `UnitsLost` rises with `SupplyLost` 0 (p14 76 units, 0 supply at t480), so the unit counter counts zero-supply deaths. The earlier session macro run started 23:15 lost its runner; its bank is kept only as `/tmp` diagnostics instead of a run. | `baseai macro` |
 | F28 | Macro run `20261118-233712` (failures 1, death types recorded): all six owners reach attack state by t480 (five by t300); none enters it twice. Dead types: Zerg `Larva` from t60 (the Larva → Egg morph fires a death), then `Zergling`, `ZerglingBurrowed`; Terran `Marine`, `MULE`. Drone → building morphs fire no death. p9 town slot 1 again claimed t360, building t420, unused t480, and no hall of p9 died, so the Command Center was never placed. The death counter now skips types with zero mineral + vespene cost (`UnitTypeGetCost`). | `baseai macro` |
-| F29 | Macro run `20261119-105503` (failures 5, CC family `Footprint1x1PlacementOnly`, model x1.2): at t1, all three Terran halls report both footprints `Footprint1x1PlacementOnly` and 0 of 4 directions blocked at 1.0, 3.5 and 4.6. At the end, 0 blocked at 1.0, but 1 of 4 blocked at 3.5 for p9, p11, p12. Run `20261119-110954` measured the cause: the blocked cell (p9, 270°) lies in a `Barracks` the AI built beside the hall; the hall cell itself stays open. Run `20261119-110610` ended at about t150 with the bank incomplete and no ScriptError (SC2 exited; not a result). p9 placed a second Command Center at `TerranJungleLeftA` at t360 (the first Terran town claim that became a hall). SCVs mine: 408-432 minerals collected by t60. Attackers 9, 11, 12; no Zerg owner in attack state by t480; repeats none. | `baseai macro` |
+| F29 | Macro run `20261119-105503` (failures 5, CC family `Footprint1x1PlacementOnly`, model x1.2): at t1, all three Terran halls report both footprints `Footprint1x1PlacementOnly` and 0 of 4 directions blocked at 1.0, 3.5 and 4.6. At the end, 0 blocked at 1.0, but 1 of 4 blocked at 3.5 for p9, p11, p12. Run `20261119-110954` measured the cause: the blocked cell (p9, 270°) lies in a `Barracks` the AI built beside the hall; the hall cell itself stays open. Run `20261119-110610` ended at about t150 with the bank incomplete and no ScriptError (SC2 exited; no result). p9 placed a second Command Center at `TerranJungleLeftA` at t360 (the first Terran town claim that became a hall). SCVs mine: 408-432 minerals collected by t60. Attackers 9, 11, 12; no Zerg owner in attack state by t480; repeats none. | `baseai macro` |
 | F30 | Hall legs. Stock `Footprint1x1PlacementOnly` and a Check-only `Area="0,0,1,1"` footprint both put a created or landed Command Center on a cell corner (128.5 asked, 129.0 placed; land at 116.5 gave 117.0). An empty Place layer with `Area="0,0,1,1"` puts it on the cell centre. Then the 2x2 legs stand at (±4.5, ±4.5) on whole cells and the 1x1 at the origin. Run `20261119-114147`: legs on an SCV-built hall from the construction start, none after it dies under construction, legs on a created hall, none while flying (4 s after lift-off), legs at the landing point 12 west (landed in 15 game s), none left at the old point, none after death. Corners blocked and refused to a Barracks; the middle open at 1.0. An SCV build at the map centre was refunded and the SCV ended on an `attack` order (runs `20261119-113306` to `-113937`); on a ring around the owner start it builds. | `baseai hall` |
 | F31 | Mining with hall legs, run `20261119-115154` (invalid as a run: 12 real mouse clicks): one SCV, one field 7 south, 25 game s. With the four 2x2 legs and a 1x1 at the origin: 0 mined, the SCV held `SCVHarvest` by the field. Legs removed: 10 mined, the SCV reached 2.0 from the origin. Macro `20261119-114359` (stopped by the agent): every Terran owner 0 minerals collected at t60. Operator 2026-11-19: drop the middle 1x1. | `baseai hall` |
 | F32 | Four corner legs, no middle blocker. `hall` run `20261119-115642` (failures 0): one SCV mines 10 in 25 s with the legs and 10 without; legs on build, none after death under construction, on create, none while flying, at the landing point, none at the old point, none after death. `macro` run `20261119-120004` (failures 2, the attack window of F27): every Terran hall has 4 legs, 4 corners blocked and refused to a Barracks, the origin and 1.0 open, at t1 and as `OrbitalCommand` at the end; 420-450 minerals collected by t60; p11 and p12 hold a second Command Center at `TerranJungleLeftA` / `TerranJungleRightB` from t380. Attackers 10, 13, 14; repeats none. | `baseai hall`, `baseai macro` |
 | F33 | Measured hall footprint. The CC model sliced at scale 3.6 near the ground: legs at about ±6 (the script legs sat at ±4.5). As Place cells only, the starting CC of p9 refused a Barracks on its legs but no cell blocked pathing (`hall` run `20261119-134456`); the operator saw no path blocking. With a Shape of one loop per piece, run `20261119-135358` (failures 0): the engine grid of the starting CC covers every measured cell; built, created and landed CCs equal the cells exactly; lifted and dead: all open; origin and 1.0 open; one SCV mines 20 in 25 s (the lane AI is started only after the mining test). | `baseai hall` |
-| F34 | Starting CC moved off its start point. With the measured footprint over the fields, `UnitCreate` searched placement: p12 stood at (164.5, 215.5), not (159, 219) (`macro` run `20261119-135805`). `gf_BaseAiBaseAt` now creates it with `c_unitCreateIgnorePlacement`; the engine still snaps it to the cell centre, +0.5 per axis. `hall` run `20261119-172941` (failures 0): p9, p11, p12 at offset 0.5, every cell blocked. The same run moved the builder SCV removal before the `builtDead` probe; a living SCV on a leg refused the Barracks (run `20261119-172608`, grid open). | `baseai hall` |
+| F34 | Starting CC moved off its start point. With the measured footprint over the fields, `UnitCreate` searched placement: p12 stood at (164.5, 215.5) instead of (159, 219) (`macro` run `20261119-135805`). `gf_BaseAiBaseAt` now creates it with `c_unitCreateIgnorePlacement`; the engine still snaps it to the cell centre, +0.5 per axis. `hall` run `20261119-172941` (failures 0): p9, p11, p12 at offset 0.5, every cell blocked. The same run moved the builder SCV removal before the `builtDead` probe; a living SCV on a leg refused the Barracks (run `20261119-172608`, grid open). | `baseai hall` |
 | F35 | Hall legs at the wrong scale and lost on the Orbital morph. (1) The footprint used the actor scale 3.6 only; the engine draws actor x ModelData `ScaleMax` 0.8 = 2.88, so the cells sat at ±6, the legs at ±4.6. Fixed (`hall_scale`); `hall` run `20261119-180620` failures 0. (2) `macro` run `20261119-175309`: no CC lifted; all four leg centres opened at once 35 s (the Orbital morph time) before the type became `OrbitalCommand`: p9 t122/t157, p12 t239/t274, p11 t463 (morph not done at t480). The morph applies the OC footprint `FootprintSCOBAHall1x1` at its start. Open: OC and PF scale (operator). | `baseai hall`, `macro` raw `HallTypes`, `HallLegOpen` |
 | F18 | WASD and LMB+RMB move the bound unit with `move` orders, so at its own engine speed: the Wraith 7.50 = its data speed, Tosh 3.10. | `baseai flight` run `20261118-104517` |
 
@@ -110,7 +110,7 @@ values, so a failure shows what the engine did.
 | A11 | The engine counts only resources present at map load as expansions, so script-made piles make `AIHasNearbyOpenExpansion` false (F24). | `macro`: `NearbyOpen`, `TownState` of every town slot, halls at sites. | Record raw values and report. |
 | A12 | With start locations, `c_numGroundStartLocs` > 0 and the AI picks ground openings. | `macro`: `GroundStartLocs`, `TotalStartLocs`, `OpeningType`. | Record and report. |
 | A13 | The AI sees the other team as enemies. | `macro`: `AIGetNumEnemies`, `AINumEnemyBuildings`, `AIGetNumTeams`. | Record and report. |
-| A5 | `AISetUnitScriptControlled(unit, true)` with `AIRemoveUnitFromAnyWaves(unit)` keeps a unit out of AI waves and AI orders. | A Marine of player 2 made by script, excluded, ordered to hold. After 60 game seconds: order, position, `AIUnitGetWave`. A second Marine, not excluded, as the control: raw order and wave. | Stop and report. The waves cannot stay as they are. |
+| A5 | `AISetUnitScriptControlled(unit, true)` with `AIRemoveUnitFromAnyWaves(unit)` keeps a unit out of AI waves and AI orders. | A Marine of player 2 made by script, excluded, ordered to hold. After 60 game seconds: order, position, `AIUnitGetWave`. A second Marine, left included, as the control: raw order and wave. | Stop and report. The waves cannot stay as they are. |
 | A6 | `UnitSetState(unit, c_unitStateUsingSupply, false)` frees the supply of a unit. | `c_playerPropSuppliesUsed` before and after for one Marine. | Raise the supply limit of the lane players by the wave size instead. |
 | A7 | The AI builds and trains with the unit data this map loads and changes. | A1: structure count and trained unit count after 120 game seconds, types recorded. | Report the missing types. Fix the data or the dependency. |
 | A8 | The AI finds build space among the scaled trees. | A1: the count of new structures, their distance to the town hall. | Clear more ground around the main sites in the build. |
@@ -184,8 +184,8 @@ Module `systems/base/base_ai.galaxy`.
   the companion, the aim target dummy, the intro seed units.
 - At map init, before the AI starts, every unit that players 1 to 6
   already own is excluded. This covers the units of the map source.
-- The AI unit set needs no list: it is every unit of a lane player that
-  was not excluded.
+- The AI unit set needs no list: it is every unit of a lane player
+  left out of the exclusion.
 
 ### 4.3 Starting bases
 
@@ -208,7 +208,7 @@ These units are not excluded.
   `PlayerStartLocation(player)` (A4). The map has no start location (F6).
 - Players 7 and 8 are not touched (R-BASE-12, 19).
 
-Trigger `gt_BaseAi`: map init. It is not in the list of triggers the intro
+Trigger `gt_BaseAi`: map init. It is absent from the list of triggers the intro
 turns off, so the AI runs during the intro (R-BASE-15, A10).
 
 Order at map init: `gf_HeroUnitsReplace` (heroes exist) → exclude all →
@@ -300,7 +300,7 @@ the built map (256 cells).
     (pathing and placement of Refinery, AutomatedRefinery, Extractor,
     AutomatedExtractor). The solid square is 6x6; the ring that keeps
     town halls off keeps its stock width of 3. The pathing `Shape` of all
-    three is that same 6x6 square, not the stock rounded shape x2: the
+    three is that same 6x6 square instead of the stock rounded shape x2: the
     rounded geyser blocked only a 4x4, and a unit standing in the strip
     left inside the checked square stopped the build (`baseai gas` run
     `20261122-090349`). With the square the geyser, the building under
@@ -379,7 +379,7 @@ the built map (256 cells).
 
 - Alt+3 SCV and Alt+4 Viking (`systems/hero_switch.galaxy`), invulnerable;
   only Tosh and Kerrigan get a revive pod. The Viking is found by handle
-  (`gv_heroViking`), not by type.
+  (`gv_heroViking`) instead of by type.
 - `SCOBAVikingHero` (flight mode, parent `VikingFighter`): height 7.5,
   speed 12 (operator 2026-11-18: was 16), acceleration 15.75, actor scale 3 (operator 2026-11-18).
 - Morph pair (`AbilData.xml`): `SCOBAHeroAssaultMode` lands it as
@@ -458,7 +458,7 @@ else is ordered.
   keeps `c_BASE_GAS_CREW` (3) workers on a gather order. A member that
   died or has another order leaves the crew and another is sent.
 - **Which worker** (`gf_BaseGasPickWorker`). The owner's nearest worker
-  that gathers now, is not script controlled, not hired, and has no gas
+  that gathers now, is not script controlled or hired, and has no gas
   work yet.
 - **Script control.** The engine marks a worker script controlled when a
   script orders it (run `20261122-121438`: all 24 crew workers read
@@ -478,7 +478,7 @@ else is ordered.
   once, `ScriptAtOrder` 1; the map hands it back, refills the crew, and
   the AI sends the worker to gather within 1 game s); an empty gas
   building (slot freed, crew handed back, no new crew or builder in 20
-  game s). Seen raw, not asserted: the handed-back Drones of the empty
+  game s). Seen raw and unasserted: the handed-back Drones of the empty
   Extractor still have a `DroneHarvest` order; the AI did not move them
   in that time.
 - **Not tested:** a real person's order (no real input in a run); the
@@ -535,7 +535,7 @@ is one bank section. Windows are in game time.
 
 | Group | Asserts | Negative case |
 | --- | --- | --- |
-| `probe` | A1 to A8, with raw values. Runs first, before feature code, on a harness-made base. | The control Marine of A5 is recorded, so the exclusion is measured against a unit that was not excluded. |
+| `probe` | A1 to A8, with raw values. Runs first, before feature code, on a harness-made base. | The control Marine of A5 is recorded, so the exclusion is measured against a unit left included. |
 | `sites` | Per site: 8 mineral fields and 2 geysers inside the site radius, alive, owner 0. 13 sites. | No mineral field or geyser outside every site radius. |
 | `start` | Per lane player at 1 game second: 1 town hall of the right type within 2 of its main site point; 12 workers; 1 Overlord for Zerg, 0 for Terran; minerals 50; vespene 0; difficulty 10. | No town hall of the other race for the player. |
 | `macro` | All six lane owners, waves on, 8 game minutes, the operator in the Alt+4 Wraith. Per owner: minerals collected; workers, supply made, makers, fighters at t480; supply used plus supply lost (R-BASE-33: a harness death counter adds `c_unitPropSuppliesUsed` of every dying owner unit) grows within every 2 minutes; an owner whose fighters fell makes new fighters within 2 minutes (`FightersMade` counter). Terran halls: a CC links the measured footprint (R-FP-10) and its engine grid blocks every measured cell; an Orbital Command links `FootprintSCOBAHall1x1`; `PlacementFootprint` `FootprintSCOBAHall1x1`. Wraith flight as in `flight`. | Not supply-capped for 2 minutes. Hall: a Barracks refused at the four leg centres (±6, ±6); origin open; none of 4 directions blocked at 1.0 (R-BASE-30). Raw: the grid. |
@@ -572,7 +572,7 @@ Regression, full suites on the same build: `combat`, `tps`, `intro`,
   Work stops for an operator decision.
 - **Other profiles.** A mineral line near the hero spawn can stand where a
   test places a target. The regression runs show it. The fix is to move
-  the main site, not to drop resources from test maps.
+  the main site rather than to drop resources from test maps.
 - **AI structures in the spawn region.** The AI chooses where it builds.
   It can build where pods land. The engine moves a unit off a blocked
   cell. Not tested yet.
@@ -663,12 +663,12 @@ AC-BASE-1 to AC-BASE-7 of the requirements. Also:
 | `baseai/20261118-104231` (`flight`) | failures 3 (speed reference invalid: the click-move guard stops a plain move order). Height methods F17. |
 | `baseai/20261118-104517` (`flight`) | failures 0. Speed 7.50 = data (before the 22.5 change), flight climb, hold, descend. |
 | `baseai/20261118-104652` (`macro`) | failures 10. CC 8x8 checks pass; Terran supply stalls (F16), Zerg 6 fighters 0 at t240, Zerg 10 capped t300-t360. |
-| `baseai/20261118-173611` (`probe`, owners 9, 2) | failures 0. Player 2 `t180 Army` 3 = Medic + 2 Marines: the Medic came from `medic.galaxy` for seat 2, not from the AI. |
+| `baseai/20261118-173611` (`probe`, owners 9, 2) | failures 0. Player 2 `t180 Army` 3 = Medic + 2 Marines: the Medic came from `medic.galaxy` for seat 2 instead of from the AI. |
 | `baseai/20261118-221854` (`macro`, melee map: start locations, stock start) | failures 3. Pass: start location = hall point for all six, ground start locs 5, enemies > 0, attackers 9, 10, 13, 14. Fail: `at least 3 owners expanded by t480: expanded=[]` (`NearbyOpen` 0 all game, F25); `p13 supply used grows within 2 min` (stall t420) and `p14` (stall t480): fighters lost in attacks (F25). The supply check assumes no losses; open, operator decision. |
 | `baseai/20261118-204818` (`probe`, owners 11, 13) | failures 1: `p11t180 Army` 2, want > 2. Raw: 15/15 supply from t60, structures CC + 2 Refineries, `BuildOrder=none`, 1356 minerals; the same site as player 2 before (hall 22100,15900; F16). The hero Medic is now for played seats only (REQ-ROSTER), so nothing masks the stall. The probe runs stock supply by design (`t0 SupplyMade` = `START_SUPPLY`); the 200 rule (`gf_BaseAiSupplyInit`) only runs in `gf_BaseAiCreateLane`. Open: operator choice (probe with the 200 rule, or a `macro` run). |
 | `baseai/20261118-232439` (`macro`, placed piles, loss counters, site placement probe) | failures 1: `an owner attacked 2 times by t480: repeats=[]`. Pass: 12 sites, 144 fields, 36 geysers; start location = hall for all six; `at least 3 owners expanded by t480: expanded=[10, 13, 14]`; `at least 4 owners attacked: attackers=[9, 11, 12, 10]`; `an attacker lost units`; supply growth for all six. F27. |
 | `baseai/20261118-233712` (`macro`, death types, LostHalls) | failures 1: `an owner attacked 2 times by t480: repeats=[]`. Pass: `expanded=[10, 13, 14]`; `attackers=[9, 11, 12, 10, 13, 14]`; losses counted; supply growth for all six. F28. |
-| `baseai/20261118-234729` (`macro`, cost-filtered losses, hall build targets) | failures 3: `expanded=[13, 14]` (p10 attacked from t300, first Hatchery order at t464, at 67.5,54.5); `attackers=[10, 13, 14]`; `repeats=[]`. Terran openings 133, 134, 106: attack wave 9-22 units at t420-t480, `AttackEntries` 0, no town claim. The previous run (openings 103, 104) attacked at t300. Operator 2026-11-18: Terran are slow to claim towns; that is not a fault. Open: the t480 window against random stock openings. |
+| `baseai/20261118-234729` (`macro`, cost-filtered losses, hall build targets) | failures 3: `expanded=[13, 14]` (p10 attacked from t300, first Hatchery order at t464, at 67.5,54.5); `attackers=[10, 13, 14]`; `repeats=[]`. Terran openings 133, 134, 106: attack wave 9-22 units at t420-t480, `AttackEntries` 0, no town claim. The previous run (openings 103, 104) attacked at t300. Operator 2026-11-18: Terran are slow to claim towns, and that is fine. Open: the t480 window against random stock openings. |
 | `baseai/20261119-105503` (`macro`, CC family no pathing footprint, model x1.2) | failures 5: `ba_macro_end p9/p11/p12 HallBlocked35: got=1 want=0` (start: 0); `attackers=[9, 11, 12]`; `repeats=[]`. p9 second Command Center at `TerranJungleLeftA` t360. See F29. |
 | `baseai/20261119-110954` (`macro`, hall blocker probe) | failures 3: `ba_macro_end p9 HallBlocked35: got=1 want=0` with `HallBlockers35=270:Barracks` (p11, p12: 0); `attackers=[10, 13, 14]`; `repeats=[]`. p11 second Command Center at `TerranJungleLeftA` t360. |
 | `baseai/20261119-113306`, `-113642`, `-113937` (`hall`, iterations) | failures 14, 10, 7: hall on a cell corner until the empty Place layer; landing longer than 8 s (now polled); SCV build at the map centre refunded. See F30. |
@@ -689,10 +689,10 @@ AC-BASE-1 to AC-BASE-7 of the requirements. Also:
 | `baseai/20261122-122231`, `-125459` (`gas`, map gas orders with hand-back) | failures 0, both; `RealClicks` 0. Owners 11 to 14: 2 gas buildings on the placed geysers (13: a third on a sibling geyser), 3 crew each, `GasCollected` 705, 700, 645, 625 and 705, 690, 595, 620 at 240 game s. Hand-back case passes. |
 | `baseai/20261122-130824` (`gas`, kill, away and empty cases) | failures 0, 174 PASS, `RealClicks` 0. Away case: `ScriptAtOrder` 1, then handed back and gathering after 0 s of waiting. Empty case: crew raw `DroneHarvest` x3. |
 | `baseai/20261122-123025` (all) | failures 114, all `hall` with no value. Not a map fault: the harness dispatch is an `if / else if` chain, so group `all` runs only `probe` in the game, and the Python side still checks `hall`. Open. The `probe` checks of this run pass. |
-| `baseai/20261122-123555` (`probe`) | failures 2: `t60Out`, `t120Out` `Moved100` 379, want < 50. The excluded Marine has no order and no wave. Raw: owner 11 had two Barracks at t60 and a Barracks order at 212.5,156.5; the Marine stood at 211.0,155.4. Likely pushed by the placement; not measured (the nearest-structure read-out was added after this run). |
+| `baseai/20261122-123555` (`probe`) | failures 2: `t60Out`, `t120Out` `Moved100` 379, want < 50. The excluded Marine has no order and no wave. Raw: owner 11 had two Barracks at t60 and a Barracks order at 212.5,156.5; the Marine stood at 211.0,155.4. Likely pushed by the placement; unmeasured (the nearest-structure read-out was added after this run). |
 | `baseai/20261122-124813` (`probe`, nearest-structure read-out) | failures 1: `p11t180 Army` 2, want > 2. Raw: a second Command Center by t120. Same as `20261118-204818`. Marine moved 0, no structure within 8. |
-| `baseai/20261122-124022` (`hall`) | failures 12: `Refused` 3 of 4 on six hall states, `landed` not found. The same 12 as `20261120-113630`, before the gas orders existed. Open, not part of the gas work. |
-| `baseai/20261127-000851` (`mode`, middle, t60 window) | failures 1: `p6 t60SeatMobile` 0. Run `20261127-001236` (`mode`, 3v3) failed the same check, so it is not the mode: the lane 6 wave lands after t60. The window is now a 2 s peak over 120 game s. |
+| `baseai/20261122-124022` (`hall`) | failures 12: `Refused` 3 of 4 on six hall states, `landed` not found. The same 12 as `20261120-113630`, before the gas orders existed. Open, outside the gas work. |
+| `baseai/20261127-000851` (`mode`, middle, t60 window) | failures 1: `p6 t60SeatMobile` 0. Run `20261127-001236` (`mode`, 3v3) failed the same check, so the mode is no cause: the lane 6 wave lands after t60. The window is now a 2 s peak over 120 game s. |
 | `baseai/20261127-001611` (`mode`, 3v3) | failures 0. All six owners: AI started, 1 hall, 12 workers at t1; seat peaks 8 to 21 (seat 6: 15 at t120). |
 | `baseai/20261127-002028` (`mode`, middle) | failures 0, 117 PASS, `RealClicks` 0, no ScriptError, stamp `741b28c8b830-7c0354de693b2cde`. Owners 9, 10: AI started, 1 hall, 12 workers, 1134 and 882 minerals collected by t120. Owners 11 to 14 at t1 and t120: no AI, no hall, no worker, no new unit, no gas order, 0 minerals. Every seat's waves seen (peaks 15 to 21). |
 | `baseai/20261127-002456` (all) | failures 114, all `hall` with no value: the dispatch of `20261122-123025`. `probe` passes. |

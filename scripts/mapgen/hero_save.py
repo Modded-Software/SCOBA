@@ -26,7 +26,10 @@ HOOKS = {
     # The pick writes; the click and the load are picks.
     APP / "systems" / "progress" / "skills.galaxy": ("gf_HeroSaveWrite(", "bool gf_AbilityLearn ("),
     APP / "ui" / "abilities_dialog_update.galaxy": ("gf_AbilityLearn(", "gf_HeroSaveMark("),
-    APP / "systems" / "progress" / "hero_save.galaxy": ("gf_AbilityLearn(", '"minerals"', '"vespene"'),
+    # The hero upgrade ranks ride in the hero save (REQ-UPGRADES R-UPG-15):
+    # written with it, loaded with it, and a buy writes at once.
+    APP / "systems" / "progress" / "hero_save.galaxy": ("gf_AbilityLearn(", '"minerals"', '"vespene"', "gf_UpgSaveWrite(", "gf_UpgSaveRead(", "gf_UpgHeroSync("),
+    APP / "systems" / "upgrades" / "buy.galaxy": ("gf_HeroSaveWrite(",),
     APP / "systems" / "progress" / "wallet.galaxy": ("gv_heroSaveWallet[", "gf_HeroSaveWalletKnown("),
     APP / "main.galaxy": ("gt_HeroSave_Init();", 'include "scripts/app/systems/progress/hero_save"'),
 }

@@ -1,6 +1,6 @@
 # REQ-CAMERA-DOF: in-game camera depth of field
 
-Scope: the in-game camera, PnC and TPS modes. Not the intro, not the hero drop.
+Scope: the in-game camera, PnC and TPS modes. Excluded: the intro and the hero drop.
 Source: operator, 2026-11-17.
 
 Camera distance range: 1 (minimum zoom) to 40 (maximum zoom).
@@ -18,7 +18,7 @@ Camera distance range: 1 (minimum zoom) to 40 (maximum zoom).
 - R-DOF-5 With both strengths 0, DOF is off. Since R-DOF-1 (2026-11-27)
   this happens only at strength multiplier 0.
 - R-DOF-6 One strength multiplier scales the regular camera DOF, near and
-  far, not the aim DOF (operator 2026-11-27). Constant
+  far, and leaves the aim DOF alone (operator 2026-11-27). Constant
   `c_CAM_DOF_STRENGTH`, default 1.
 
 - R-DOF-7 Near DOF, cinematic mode (operator 2026-11-30; REQ-CINEMATIC

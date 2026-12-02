@@ -53,6 +53,8 @@ bool gf_HeroSaveWrite (int lp_player) {
     BankValueSetFromString(lv_bank, c_HERO_SAVE_SECTION, "skills", gv_heroSkillOrder[lp_player]);
     BankValueSetFromInt(lv_bank, c_HERO_SAVE_SECTION, "minerals", PlayerGetPropertyInt(lp_player, c_playerPropMinerals));
     BankValueSetFromInt(lv_bank, c_HERO_SAVE_SECTION, "vespene", PlayerGetPropertyInt(lp_player, c_playerPropVespene));
+    // The hero upgrade ranks (REQ-UPGRADES R-UPG-14).
+    gf_UpgSaveWrite(lv_bank, c_HERO_SAVE_SECTION, lp_player);
     BankValueSetFromString(lv_bank, c_HERO_SAVE_SECTION, "build", c_SCOBA_BUILD_STAMP);
     BankSave(lv_bank);
     gf_HeroSaveWalletKnown(lp_player);
@@ -116,12 +118,31 @@ bool gf_HeroSaveReadState (int lp_player) {
         gv_heroSaveWallet[lp_player] = true;
         gf_HeroSaveWalletKnown(lp_player);
     }
+    // The hero upgrade ranks (REQ-UPGRADES R-UPG-14, 15). A save from
+    // before them has no such keys: every rank is 0.
+    gf_UpgSaveRead(lv_bank, c_HERO_SAVE_SECTION, lp_player);
     return true;
 }
 
-// A word of the skill list that is a whole number, as it was written.
+// A word of the skill list that is a whole number, as it was written: digits
+// only, no leading zero. No StringToInt on other words: the game stops the
+// trigger on it (run 20261202-124113, the word "x" of save_bad).
 bool gf_HeroSaveIsIndex (string lp_word) {
-    return lp_word != "" && IntToString(StringToInt(lp_word)) == lp_word;
+    int lv_len = StringLength(lp_word);
+    int lv_i;
+
+    if (lv_len == 0 || lv_len > 3) {
+        return false;
+    }
+    if (lv_len > 1 && StringSub(lp_word, 1, 1) == "0") {
+        return false;
+    }
+    for (lv_i = 1; lv_i <= lv_len; lv_i += 1) {
+        if (StringFind("0123456789", StringSub(lp_word, lv_i, lv_i), c_stringCase) == c_stringNotFound) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // Puts the player's save onto its bound hero (R-PROG-52). The script state
@@ -172,6 +193,8 @@ bool gf_HeroSaveLoad (int lp_player) {
     gf_SkillsApply(lp_player, lv_hero);
     gf_AbilitiesSelectionDialogUpdateButtonsandIcons(lp_player);
     gf_StatApplyAll(lp_player);
+    // The ranks just read, on the body the seat plays (R-UPG-14).
+    gf_UpgHeroSync(lp_player);
     UnitSetPropertyFixed(lv_hero, c_unitPropLifePercent, 100.0);
     UnitSetPropertyFixed(lv_hero, c_unitPropEnergyPercent, 100.0);
     gf_XpBarRefresh(lp_player);

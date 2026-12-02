@@ -50,7 +50,7 @@ the engine's next key, camera distance between blended draws of different
 units.
 
 Constant colour layers (former A5; `constant-color.spec`): a layer with
-flag 0x400 and no texture draws its colour, not a sample. The colour is
+flag 0x400 and no texture draws its colour instead of a sample. The colour is
 stored b, g, r, a; the value is the rest colour times the rest
 `rgbMultiply` (the parser's `brightMult`), an all-zero colour and a
 multiply <= 0 reading as unset. No channel select or team colour on such a
@@ -88,7 +88,7 @@ drag and vertical acceleration, size, rotation, colour and alpha over the
 life (smoothing modes 0 to 4), world or emitter space, flipbook cells by
 the two phases. Drawn in the material's blend mode with its layers
 (patch 0035): colour is the diffuse plus the emissive layers, alpha the
-product of the alpha masks, not the diffuse alpha (WhiteoutFlakes
+product of the alpha masks instead of the diffuse alpha (WhiteoutFlakes
 `m3_standard.slang`); before, masked and emissive-only materials drew as
 solid squares. Quads by particle type: billboard (0), tail and trail (1,
 10) stretched along the current velocity by max(tail, speed x tail), or
@@ -128,7 +128,7 @@ Per-layer UV sources: a layer with uvSource 6 reads the flipbook cell,
 every other layer the whole quad (WhiteoutFlakes `m3_surface_table`).
 Blimp steam: centre 15, the four quad corners 0 (before, about a third of
 the centre). Patch 0043 parses the two floats after `lengthWidthRatio`
-(m3addon `unknownFloat7`, `unknown5AddedV21`), not used yet. Light shafts
+(m3addon `unknownFloat7`, `unknown5AddedV21`), unused yet. Light shafts
 (Shadow Battlecruiser, type 9, `lightcone4`): measured steady, 21 to 25
 alive at rate 10 in Stand, Stand A, Walk and GLstand 01, with no re-fire
 on a loop. The quad, the motion and the UV match WhiteoutFlakes, except
@@ -155,8 +155,8 @@ N.L x the squared near-far window (WhiteoutFlakes `m3_deferred_light`) x
 the cone, full inside the hot spot, none past the falloff, along bone -z.
 Shadow Battlecruiser: six lit patches, each lit only inside its predicted
 cone and range and at least 60 % of it; nothing under the hull's centre or
-12 units away; a Marine (no lights) draws the same. Viewer choices, not
-confirmed: the albedo, and the angles read as half angles from the axis.
+12 units away; a Marine (no lights) draws the same. Viewer choices awaiting
+confirmation: the albedo, and the angles read as half angles from the axis.
 The patch shapes are an operator check. Lights do not light meshes yet (E3).
 
 Done 2026-11-23 (`fresnel.spec`, patch 0048): the layer fresnel term
@@ -189,7 +189,7 @@ used), the pinned type's far-end width (`instanceDistance`), spline and mesh are
 edges M1, sorting, noise, forces, collision with objects and its children, trailing children, lit
 particles, the random flipbook start, the mid-key collapse of random
 colour and rotation, relative rotation. PAR_ version 14 (6 emitters, one
-file) is skipped and reported: implemented, not verified, because that
+file) is skipped and reported: implemented and unverified, because that
 file fails earlier on MODL version 24 (P1).
 
 ## Gaps by count
@@ -227,7 +227,7 @@ file fails earlier on MODL version 24 (P1).
 | L2 | environment (evio, evio mask) | 484 | 2632 |
 | L5 | ambient occlusion | 244 | 947 |
 | L1 | gloss | 116 | 267 |
-| L4 | light map (bound, not read) | 73 | 328 |
+| L4 | light map (bound, unread) | 73 | 328 |
 | L3 | height | 34 | 41 |
 
 ### Standard material: settings ignored (`M*`)
@@ -258,7 +258,7 @@ Values seen: `layerBlendType` 2 in 8658 of 8710 materials (others 0, 1,
 | A3 | flipbook | 464 | 2162 |
 | U2 | UV source: reflective cubic environment | 408 | 1198 |
 | U6 | UV source: particle flipbook | 395 | 1772 |
-| U-normal | normal map on a UV set other than 0 (now read through `getUV` with its own set; implemented, not verified) | 148 | 223 |
+| U-normal | normal map on a UV set other than 0 (now read through `getUV` with its own set; implemented and unverified) | 148 | 223 |
 | U3 | UV source: reflective spherical environment | 70 | 114 |
 | U5 | UV source: planar world z | 64 | 129 |
 | A5 | constant colour on an environment mask layer (waits for L2) | 46 | 76 |
@@ -270,21 +270,21 @@ Values seen: `layerBlendType` 2 in 8658 of 8710 materials (others 0, 1,
 | U4, U8, U13, U14 | planar local z (11), spherical env (7), planar world x (1) and y (7); sum, a model may count twice | 26 | 30 |
 
 The layer `brightness` field also takes many values (0.5 most often). Its
-meaning is unconfirmed; it is listed by the survey, not counted.
+meaning is unconfirmed; it is listed by the survey and left out of the count.
 
 ### Other (`V*`, `C*`, parser)
 
 | Id | Gap | Models | Uses |
 |---|---|---:|---:|
-| V1 | vertex colours in the vertex data, not drawn | 153 | 153 |
+| V1 | vertex colours in the vertex data and undrawn | 153 | 153 |
 | C1 | composite section alpha factor (not 1, or animated) | 105 | 556 |
 | P1 | model header MODL version 24 not parsed (SMX1KerriganUpgradeSet) | 1 | 1 |
 
-### Displacement: drawn, not exact
+### Displacement: drawn, inexact
 
 Drawn (`displacement.spec`), with two guesses that need the operator:
 the shift is the strength in pixels at a 1080 pixel high view, and the
-direction is the normal map's tangent-space x and y, not turned to the
+direction is the normal map's tangent-space x and y, never turned to the
 screen. Displacement is drawn after everything else.
 
 ## Doodads
@@ -298,7 +298,7 @@ Doodads (`CActorDoodad`) are in the viewer since 2026-11-22: catalog
 - Sample: `DOODAD_SURVEY_STRIDE=7 bash webviewer/scripts/test.sh
   doodads-survey` (`doodads-survey.spec`), run 2026-11-22: every 7th
   doodad, 365 of 2552. All 365 loaded; none was rejected.
-- A sample, not a count: multiply by 7 for a rough total.
+- A sample instead of a count: multiply by 7 for a rough total.
 
 | Gap | Doodads of 365 | Share |
 |---|---:|---:|
@@ -311,7 +311,7 @@ a terrain material.
 Nothing shows: 43 of the 46 have no vertices at all. By their names these
 are particle-only effects (fire, fog, sparks, rain), decals and splats,
 lights, and roads. They wait for E1 (particles), E4 (projections), E3
-(lights) and T4 (terrain). The kind of each was read from the name, not
+(lights) and T4 (terrain). The kind of each was read from the name and never
 measured.
 
 Parts not drawn, by material type: terrain T4 in 17 doodads, lens flare
@@ -319,7 +319,7 @@ T11 in 8, creep T7 in 5 (one of the T4 doodads also has a splat bake T9
 part). Terrain is far more common here than on units: 17 of 365 sampled
 doodads against 16 of 1530 unit models.
 
-Doodad data not applied (no test, not counted):
+Doodad data not applied (no test, no count):
 
 - child models attached on creation (`Create` sends), `ModelSwap`;
 - texture selection sends;
@@ -379,7 +379,7 @@ feature used only by particle materials waits for particles.
 18. Lens flare (T11 28), volume (T5 26), reflection (T10 10), terrain
     (T4 16), creep (T7 4), splat bake (T9 3). Unit counts; terrain is
     far more common on doodads (see "Doodads").
-19. Animated layer colour (A6 40), video textures (A4 26; not fetched
+19. Animated layer colour (A6 40), video textures (A4 26; unfetched
     since patch 0036, the layer stays off and is listed as not drawn,
     BlimpAds), render target
     channels (A9 22), blend modes 6 and 7 (M4 9), background object
@@ -389,7 +389,7 @@ feature used only by particle materials waits for particles.
     `billboards.spec`).
 21. Physics (E6 149): simulation, little to see in a still viewer.
 22. MODL version 24 (P1, 1 model).
-23. Not visual, not planned: E9.
+23. Neither visual nor planned: E9.
 
 ## Updating
 

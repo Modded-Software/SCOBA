@@ -4,10 +4,13 @@ XP and level-ups must not close the stats or abilities panel. A closed
 panel stays closed. Another player's XP does not touch player 1's panels.
 The last stat point keeps the stats panel open; a spend at 0 points does
 nothing. Visibility is engine state (DialogIsVisible).
+Space and the X buttons close panels (R-UI-8); the host presses one real
+Space key (`space_real`).
 """
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import workpaths
@@ -38,8 +41,24 @@ def map_spec() -> TestMapSpec:
     )
 
 
+SPACE_HOLD_S = 0.3              # how long the host holds the real Space key
+
+
 def on_ready(ctx, data: dict) -> None:
-    return
+    """space_real: one real Space key into the game window, when the harness waits."""
+    if data.get("space_real", {}).get("waiting") != 1:
+        return
+    from .. import input_driver
+
+    input_driver.focus()
+    time.sleep(0.2)
+    input_driver.key_down("space")
+    # No focus call between the edges: run 20261202-172018 refocused here
+    # and the engine reported no key up at all.
+    try:
+        time.sleep(SPACE_HOLD_S)
+    finally:
+        input_driver.key_up("space")
 
 
 def _open(checks, section: str, tag: str, stats: int, abil: int) -> None:
@@ -79,6 +98,7 @@ def check(ctx, data: dict, checks) -> None:
     _level_up(checks, "lvl_stats", "open", "after")
     checks.eq("lvl_stats", "after", "StatPts", 3)
 
+    print("abil raw spaces: " + " ".join(f"{t}={checks.value('abil', t, 'Spaces')}" for t in ("open", "xp", "lvl")))
     # R-UI-1: abilities panel and key column open through XP and a level-up.
     _open(checks, "abil", "open", 0, 1)
     _open(checks, "abil", "xp", 0, 1)
@@ -125,6 +145,147 @@ def check(ctx, data: dict, checks) -> None:
     checks.true("derived", "", "killXpAwarded")
 
     check_tips(checks)
+    check_layout(checks)
+    check_space(checks)
+    check_space_take(checks)
+    check_tip_look(checks)
+    check_close(checks)
+
+
+PANEL_KEYS = ("Stats", "Abil", "Col", "Upg")
+PANELS = 3                      # c_PANELS: stats, abilities, upgrades
+# The keys of gf_UiPanels each X button closes; the others stay open.
+X_CLOSES = {0: ("Stats",), 1: ("Abil", "Col"), 2: ("Upg",)}
+
+
+def _panels(checks, s: str, t: str, want: bool, keys=PANEL_KEYS) -> None:
+    for key in keys:
+        (checks.true if want else checks.false)(s, t, key)
+
+
+def check_space(checks) -> None:
+    """R-UI-8 integration: a real Space key closes every open panel."""
+    s = "space_real"
+    print(f"{s} raw: spaces0={checks.value(s, '', 'spaces0')} spaces={checks.value(s, '', 'spaces')} "
+          f"closed={checks.value(s, '', 'closed')}")
+    print(f"{s} raw jump: jumps0={checks.value(s, '', 'jumps0')} jumps={checks.value(s, '', 'jumps')} "
+          f"presses0={checks.value(s, '', 'presses0')} presses={checks.value(s, '', 'presses')} "
+          f"taken={checks.value(s, '', 'taken')} held={checks.value(s, '', 'held')}")
+    _panels(checks, s, "open", True)
+    checks.gt(s, "", "spaces", 0)
+    _panels(checks, s, "after", False)
+    checks.eq(s, "", "closed", PANELS)
+    # Negative (operator 2026-12-02): the press that closed the panels did
+    # not jump, and the key let go frees Space again.
+    checks.eq(s, "", "jumps", checks.value(s, "", "jumps0"))
+    checks.eq(s, "", "presses", checks.value(s, "", "presses0"))
+    checks.gt(s, "", "taken", 0)
+    checks.false(s, "", "held")
+
+
+TIP_TITLE = '<s val="StandardTooltipHeader_White">'     # ui/tooltips c_TIP_STYLE_TITLE
+TIP_BODY = '<s val="StandardTooltip">'                   # c_TIP_STYLE_BODY
+TIP_KEY = '<c val="ffd200">'                             # c_TIP_KEY_COLOR
+TIP_KEYS = ("stats", "abil", "upg", "mode", "soon", "tree", "skill", "close", "reset", "stat", "tab", "order")
+TIP_WITH_BODY = ("stats", "abil", "upg", "mode", "tree", "skill", "close", "reset", "stat", "order")
+UPGRADES_ICON = "Assets\\Textures\\btn-ability-zerg-dehaka-levelup.dds"  # c_HUD_ICON_UPGRADES
+
+
+def _tip_has(checks, s: str, key: str, part: str) -> None:
+    got = checks.value(s, "", key)
+    checks.report(s, f"{key} has {part!r}", got is not None and part in got, f"got={got!r}")
+
+
+def check_tip_look(checks) -> None:
+    """R-UI-10: every hover starts with the stock title style; the description in the stock body
+    style; the skill's key in gold; the cost icons. The Upgrades button shows the level up icon."""
+    s = "tip_look"
+    for key in TIP_KEYS:
+        print(f"{s} raw {key}: {checks.value(s, '', key)!r}")
+        got = checks.value(s, "", key)
+        checks.report(s, f"{key} starts with the title", got is not None and got.startswith(TIP_TITLE), f"got={got!r}")
+    for key in TIP_WITH_BODY:
+        _tip_has(checks, s, key, TIP_BODY)
+    checks.eq(s, "", "skillKey", "Q")
+    _tip_has(checks, s, "skill", f"{TIP_KEY}Q</c>")
+    # Frenzy (skill 2) has a cooldown and no energy cost (run 20261202-170610).
+    _tip_has(checks, s, "skill", "icon-time-terran")
+    _tip_has(checks, s, "reset", "icon-mineral-terran")
+    checks.eq(s, "", "upgIcon", UPGRADES_ICON)
+
+
+def check_space_take(checks) -> None:
+    """R-UI-8 unit: a press with panels open is taken until the key is let go."""
+    s = "space_take"
+    checks.false(s, "", "other")
+    _panels(checks, s, "other", True)
+    checks.true(s, "", "first")
+    _panels(checks, s, "first", False)
+    c0, c1, c2 = (checks.value(s, "", f"closed{i}") for i in range(3))
+    ok = None not in (c0, c1, c2) and c1 - c0 == PANELS and c2 == c1
+    checks.report(s, "closed counts", ok, f"closed0={c0} closed1={c1} closed2={c2} want +{PANELS} then +0")
+    checks.true(s, "", "repeat")
+    checks.true(s, "", "heldRepeat")
+    checks.false(s, "", "heldUp")
+    checks.false(s, "", "free")
+
+
+def check_close(checks) -> None:
+    """R-UI-8: close all, and each X button closes its own panel only."""
+    s = "close"
+    # Negative: player 2's close leaves player 1's panels open.
+    checks.eq(s, "", "allOther", 0)
+    _panels(checks, s, "other", True)
+    checks.eq(s, "", "all", PANELS)
+    _panels(checks, s, "all", False)
+    checks.eq(s, "", "allAgain", 0)
+    for panel in range(PANELS):
+        x = f"x{panel}"
+        checks.true(s, "", f"{x}Valid")
+        checks.true(s, "", f"{x}Shown")
+        checks.true(s, "", f"{x}On")
+        checks.eq(s, "", f"{x}Panel", panel)
+        _panels(checks, s, x, False, X_CLOSES[panel])
+        # Negative: the other panels stay open.
+        _panels(checks, s, x, True, tuple(k for k in PANEL_KEYS if k not in X_CLOSES[panel]))
+    # Negative: a click on an item that is no X button closes nothing.
+    checks.eq(s, "", "noX", -1)
+    _panels(checks, s, "noX", True)
+
+
+COLUMN_GAP = 8                  # c_ABIL_COLUMN_GAP
+TREES = 4                       # tree name buttons
+KEYS = 6                        # level key buttons
+
+
+def check_layout(checks) -> None:
+    """R-UI-7: the key column and the skill panel are centred as one, with
+    the gap between them. Tree names and level keys are shown and disabled.
+    A closed skill keeps its button for its hover text, disabled."""
+    s = "layout"
+
+    def v(key: str):
+        return checks.value(s, "", key)
+
+    px, pw, cx, cw = v("panelX"), v("panelW"), v("colX"), v("colW")
+    print(f"{s} raw: panelX={px} panelW={pw} colX={cx} colW={cw}")
+    known = None not in (px, pw, cx, cw)
+    left = cx - cw / 2 if known else None
+    right = px + pw / 2 if known else None
+    gap = (px - pw / 2) - (cx + cw / 2) if known else None
+    _tip_ok(checks, "layout pair centred", known and abs(left + right) <= 1, f"left={left} right={right}", s)
+    _tip_ok(checks, "layout column gap", known and abs(gap - COLUMN_GAP) <= 1, f"gap={gap} want={COLUMN_GAP}", s)
+    # Negative: the panel alone centred leaves the pair off centre.
+    _tip_ok(checks, "layout panel not centred alone", known and px != 0, f"panelX={px}", s)
+    for i in range(1, TREES + 1):
+        checks.true(s, "", f"tree{i}Shown")
+        checks.false(s, "", f"tree{i}On")
+    for i in range(1, KEYS + 1):
+        checks.true(s, "", f"key{i}Shown")
+        checks.false(s, "", f"key{i}On")
+    checks.false(s, "", "closedOpen")
+    checks.true(s, "", "closedShown")
+    checks.false(s, "", "closedOn")
 
 
 SKILLS = 24                     # gf_InitializeAbilitiesButtons
@@ -141,10 +302,10 @@ def cost_line(energy: int, cooldown10: int) -> str:
     return "   ".join(parts)
 
 
-def _tip_ok(checks, name: str, ok: bool, detail: str) -> None:
+def _tip_ok(checks, name: str, ok: bool, detail: str, section: str = "tips") -> None:
     status = "PASS" if ok else "FAIL"
-    print(f"tips {name}: {detail} {status}")
-    checks.results.append({"section": "tips", "tag": "", "key": name, "got": detail, "want": "", "status": status})
+    print(f"{section} {name}: {detail} {status}")
+    checks.results.append({"section": section, "tag": "", "key": name, "got": detail, "want": "", "status": status})
     if not ok:
         checks.failures += 1
 

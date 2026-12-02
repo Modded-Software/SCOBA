@@ -1,6 +1,7 @@
 """Progression checks, group `xp`.
 
-Kill XP by damage and distance (R-PROG-5 to 7) and heal XP (R-PROG-8).
+The cost of a level (R-PROG-9), kill XP by damage and distance (R-PROG-5 to 7)
+and heal XP (R-PROG-8).
 Harness: testkit/galaxy/progress/progress_xp.galaxy.
 """
 
@@ -22,6 +23,14 @@ XP_FLOOR_LIFE = 35          # xp_floor: a victim whose far award is below 1
 XP_FULL_R = 20.0            # R-PROG-6
 XP_FAR_R = 80.0
 XP_FAR_FLOOR = 0.1
+XP_LEVEL_STEP = 300         # R-PROG-9 (c_XP_LEVEL_STEP)
+XP_TOP_LEVEL = 30
+XP_TO_TOP = 130500          # R-PROG-9: levels 1 to 29, each level x 300
+# gf_PgXpCurve, tag: (level, XP left) after the award.
+CURVE_STEPS = {
+    "short1": (1, 299), "full1": (2, 0), "short29": (29, 8699), "full29": (30, 0),
+    "all": (30, 0), "allShort": (29, 8699),
+}
 
 
 def xp_factor(dist: float) -> float:
@@ -119,7 +128,40 @@ def check_xp_heal(checks) -> None:
     checks.eq(s, "", "carryEnd1000", 0)
 
 
+def level_cost(level: int) -> int:
+    """gf_XpLevelCost: the step from a level to the next (R-PROG-9)."""
+    return level * XP_LEVEL_STEP
+
+
+def old_level_cost(level: int) -> int:
+    """The cost before R-PROG-9. Equal to the new one at levels 1 and 2 only."""
+    return level * 298 + 2 ** level
+
+
+def check_xp_curve(checks) -> None:
+    """R-PROG-9: a level costs level x 300; level 30 is 130,500 XP in all."""
+    s = "xp_curve"
+    v = partial(checks.value, s)
+    costs = _ints(v("", "costs"))
+    print(f"{s} raw: step={v('', 'step')} sumTo30={v('', 'sumTo30')} costs={v('', 'costs')} "
+          + " ".join(f"{t}={v(t, 'Level')}/{v(t, 'Xp')}" for t in CURVE_STEPS))
+    checks.eq(s, "", "step", XP_LEVEL_STEP)
+    want = [level_cost(level) for level in range(1, XP_TOP_LEVEL + 1)]
+    _ok(checks, s, "gf_XpLevelCost is level x 300 at levels 1 to 30", costs == want,
+        f"got={costs} want={want}")
+    # Negative: from level 3 on, no cost is the one of before.
+    old = [level for level, cost in enumerate(costs, start=1) if level >= 3 and cost == old_level_cost(level)]
+    _ok(checks, s, "no cost from level 3 on is the old one", len(costs) == XP_TOP_LEVEL and not old,
+        f"levels with the old cost={old} read={len(costs)}")
+    checks.eq(s, "", "sumTo30", XP_TO_TOP)
+    # The award. Negative: one XP short of the cost gives no level.
+    for tag, (level, xp) in CURVE_STEPS.items():
+        checks.eq(s, tag, "Level", level)
+        checks.eq(s, tag, "Xp", xp)
+
+
 def check_xp(checks) -> None:
+    check_xp_curve(checks)
     near, near_damage, _ = _xp(checks, "xp_near")
     mid, mid_damage, _ = _xp(checks, "xp_mid")
     far, far_damage, _ = _xp(checks, "xp_far")

@@ -1,0 +1,213 @@
+// Progression harness, group `reset`: the Reset button of the stats and
+// abilities panels (R-PROG-65, 68, operator 2026-12-02). The reset is a
+// hold of the button: the case puts the mouse state the engine events set
+// (over the button, the left button down) and waits in game time; the
+// map's periodic check makes the reset. A click only says how. Engine
+// state: the minerals, the hero's max life and speed buff stacks, the
+// skills on the hero, the panel buttons, the button's place, text and
+// hover. Script state: points, stat levels, skills.
+
+const fixed c_PGR_HOLD = 3.5;     // longer than c_RESET_HOLD by one check and more
+const fixed c_PGR_SHORT = 1.5;    // shorter than c_RESET_HOLD
+const int c_PGR_NO_RUN = 99;      // the result slot when no reset ran
+
+// Stat levels of seat 1, all rows, and the sum of the five stats.
+void gf_PgrStatRow (string lp_s, string lp_t) {
+    int lv_stat;
+    int lv_sum = 0;
+
+    for (lv_stat = 0; lv_stat < c_STAT_COUNT; lv_stat += 1) {
+        lv_sum += gv_sTATLEVEL[1][lv_stat];
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Levels", lv_sum);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Random", gv_sTATLEVEL[1][c_STAT_RANDOM]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Points", gv_availableStatPoints[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Minerals", PlayerGetPropertyInt(1, c_playerPropMinerals));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LifeMax1000", gf_Pg1000(UnitGetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifeMax, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Speed", UnitBehaviorCount(gv_tPSUNIT[1], c_STAT_SPEED_BUFF));
+}
+
+// One panel's button as the engine has it for player 1: shown, enabled,
+// anchor, offsets, size, style, its text.
+void gf_PgrButton (string lp_s, string lp_t, int lp_panel) {
+    int lv_b = gv_panelResetButton[lp_panel];
+
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Shown", DialogControlIsVisible(lv_b, 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Enabled", DialogControlIsEnabled(lv_b, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Anchor", DialogControlGetAnchor(lv_b, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "X", DialogControlGetOffsetX(lv_b, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Y", DialogControlGetOffsetY(lv_b, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "W", DialogControlGetWidth(lv_b, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "H", DialogControlGetHeight(lv_b, 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Style", DialogControlGetPropertyAsString(lv_b, c_triggerControlPropertyStyle, 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Text", TextToString(DialogControlGetPropertyAsText(lv_b, c_triggerControlPropertyText, 1)));
+}
+
+// The buttons: on the stats and abilities panels for player 1. Negative:
+// the upgrades panel has none.
+void gf_PgrButtons (string lp_s) {
+    gf_PgrButton(lp_s, "stats", c_PANEL_STATS);
+    gf_PgrButton(lp_s, "abil", c_PANEL_ABILITIES);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "upgNone", gv_panelResetButton[c_PANEL_UPGRADES] == c_invalidDialogControlId);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "anchorBottom", c_anchorBottom);
+}
+
+// The hover of one panel's button for player 1, made new as the mouse
+// entering it makes it: as kept, and as the engine has it.
+void gf_PgrTip (string lp_s, string lp_t, int lp_panel) {
+    gf_PanelResetTipRefresh(1, lp_panel);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Tip", gv_resetTip[1][lp_panel]);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "TipUi", TextToString(DialogControlGetPropertyAsText(gv_panelResetButton[lp_panel], c_triggerControlPropertyTooltip, 1)));
+}
+
+// A hold of lp_time on one panel's button: over it, the left button down,
+// the wait, then up and away. Returns the reset's result, or c_PGR_NO_RUN.
+// Raw: the button's text halfway.
+int gf_PgrHold (string lp_s, string lp_t, int lp_panel, fixed lp_time) {
+    gv_resetResult[1][lp_panel] = c_PGR_NO_RUN;
+    gv_resetHover[1] = lp_panel;
+    gf_PanelResetHoldStart(1, lp_panel);
+    Wait(lp_time / 2.0, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "HalfText", TextToString(DialogControlGetPropertyAsText(gv_panelResetButton[lp_panel], c_triggerControlPropertyText, 1)));
+    Wait(lp_time / 2.0, c_timeGame);
+    gf_PanelResetHoldStop(1);
+    gv_resetHover[1] = c_RESET_NONE;
+    return gv_resetResult[1][lp_panel];
+}
+
+// A hold that the mouse leaves after the short time: no reset.
+int gf_PgrHoldLeft (int lp_panel) {
+    gv_resetResult[1][lp_panel] = c_PGR_NO_RUN;
+    gv_resetHover[1] = lp_panel;
+    gf_PanelResetHoldStart(1, lp_panel);
+    Wait(c_PGR_SHORT, c_timeGame);
+    gv_resetHover[1] = c_RESET_NONE;
+    Wait(c_PGR_HOLD, c_timeGame);
+    gf_PanelResetHoldStop(1);
+    return gv_resetResult[1][lp_panel];
+}
+
+// A click on one item: the panel it names, the hints said.
+void gf_PgrClick (string lp_s, string lp_t, int lp_control) {
+    int lv_hints = gv_resetHints[1];
+
+    gv_resetHoldDone[1] = false;
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Panel", gf_PanelResetClick(1, lp_control));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Hints", gv_resetHints[1] - lv_hints);
+}
+
+// Stats: 5 points spent, 1000 minerals. A click says how and resets
+// nothing; a short hold and a hold the mouse leaves reset nothing; a full
+// hold resets. Then: too poor, nothing to give back, another item.
+void gf_PgrStats () {
+    string lv_s = "reset_stats";
+
+    gf_PgReset(lv_s);
+    gf_PgrButtons(lv_s);
+    gf_PgrStatRow(lv_s, "base");
+    gv_availableStatPoints[1] = 5;
+    gf_UnitSelectionSpend(1, c_STAT_LIFE);
+    gf_UnitSelectionSpend(1, c_STAT_LIFE);
+    gf_UnitSelectionSpend(1, c_STAT_LIFE);
+    gf_UnitSelectionSpend(1, c_STAT_SPEED);
+    gf_UnitSelectionSpend(1, c_STAT_RANDOM);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000);
+    gf_PgrStatRow(lv_s, "spent");
+    gf_PgrTip(lv_s, "spent", c_PANEL_STATS);
+    gf_PgrClick(lv_s, "click", gv_panelResetButton[c_PANEL_STATS]);
+    gf_PgrStatRow(lv_s, "click");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "shortResult", gf_PgrHold(lv_s, "short", c_PANEL_STATS, c_PGR_SHORT));
+    gf_PgrStatRow(lv_s, "short");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "leftResult", gf_PgrHoldLeft(c_PANEL_STATS));
+    gf_PgrStatRow(lv_s, "left");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "result", gf_PgrHold(lv_s, "hold", c_PANEL_STATS, c_PGR_HOLD));
+    gf_PgrStatRow(lv_s, "reset");
+    gf_PgrButton(lv_s, "after", c_PANEL_STATS);
+    // The click that ends the hold says nothing.
+    gv_resetHoldDone[1] = true;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "doneHints0", gv_resetHints[1]);
+    gf_PanelResetClick(1, gv_panelResetButton[c_PANEL_STATS]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "doneHints1", gv_resetHints[1]);
+
+    // Too poor: 3 points cost 300, the wallet has 299.
+    gv_availableStatPoints[1] = 3;
+    gf_UnitSelectionSpend(1, c_STAT_LIFE);
+    gf_UnitSelectionSpend(1, c_STAT_LIFE);
+    gf_UnitSelectionSpend(1, c_STAT_LIFE);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 299);
+    gf_PgrStatRow(lv_s, "poor0");
+    gf_PgrTip(lv_s, "poor", c_PANEL_STATS);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "poorResult", gf_PgrHold(lv_s, "poorHold", c_PANEL_STATS, c_PGR_HOLD));
+    gf_PgrStatRow(lv_s, "poor1");
+
+    // Nothing spent: nothing paid.
+    gf_PgStatsClear();
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 500);
+    gf_PgrTip(lv_s, "none", c_PANEL_STATS);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noneResult", gf_PgrHold(lv_s, "noneHold", c_PANEL_STATS, c_PGR_HOLD));
+    gf_PgrStatRow(lv_s, "none");
+
+    // Another item: the X button of the stats panel is no Reset button.
+    gv_availableStatPoints[1] = 1;
+    gf_UnitSelectionSpend(1, c_STAT_LIFE);
+    gf_PgrClick(lv_s, "other", gv_panelCloseButton[c_PANEL_STATS]);
+    gf_PgrStatRow(lv_s, "other");
+    BankSave(gv_dbgBank);
+    gf_PgStatsClear();
+}
+
+// One seat's skills: points, learned count, order, trees, key column, and
+// the skills on the hero.
+void gf_PgrSkillRow (string lp_s, string lp_t) {
+    int lv_tree;
+    int lv_sum = 0;
+
+    for (lv_tree = 0; lv_tree < c_SKILL_TREES; lv_tree += 1) {
+        lv_sum += gv_allocatedAbilityPoints[lv_tree][1];
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Points", gv_availableAbilityPoints[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Learned", gf_SkillsInvested(1));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Order", gv_heroSkillOrder[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Trees", lv_sum);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "KeyColumn", gv_abilitiesSelectionAdditionalColumnAllocatedPoints[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "On", gf_PgkOn(gv_tPSUNIT[1]));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Minerals", PlayerGetPropertyInt(1, c_playerPropMinerals));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Button0", DialogControlIsEnabled(gv_abilitiesSelectionButtons[0], 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Button4", DialogControlIsEnabled(gv_abilitiesSelectionButtons[4], 1));
+}
+
+// Skills: three picks, 1000 minerals, the hold; the tree starts again and
+// takes new picks. Negative: too poor, nothing learned.
+void gf_PgrSkills () {
+    string lv_s = "reset_skills";
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gv_availableAbilityPoints[1] = 3;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "made", gf_PgkPicks(1, "0 4 8"));
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000);
+    gf_PgrSkillRow(lv_s, "picked");
+    gf_PgrTip(lv_s, "picked", c_PANEL_ABILITIES);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "result", gf_PgrHold(lv_s, "hold", c_PANEL_ABILITIES, c_PGR_HOLD));
+    gf_PgrSkillRow(lv_s, "reset");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "again", gf_PgkPicks(1, "2 6"));
+    gf_PgrSkillRow(lv_s, "again");
+
+    // Too poor: 2 skills cost 200, the wallet has 199.
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 199);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "poorResult", gf_PgrHold(lv_s, "poorHold", c_PANEL_ABILITIES, c_PGR_HOLD));
+    gf_PgrSkillRow(lv_s, "poor");
+
+    // Nothing learned: nothing paid.
+    gf_PgkClear(1);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 500);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noneResult", gf_PgrHold(lv_s, "noneHold", c_PANEL_ABILITIES, c_PGR_HOLD));
+    gf_PgrSkillRow(lv_s, "none");
+    BankSave(gv_dbgBank);
+    gf_PgkClear(1);
+}
+
+void gf_PgRespec () {
+    gf_PgrStats();
+    gf_PgrSkills();
+}

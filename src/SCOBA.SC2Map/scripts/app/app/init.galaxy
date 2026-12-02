@@ -92,7 +92,7 @@ bool gt_MapInit_Func (bool testConds, bool runActions) {
             libNtve_gf_DisplayBossBar(lv_localNRGBar, "Assets\\Textures\\btn-ability-protoss-psistorm-color.dds", StringExternal("Param/Value/213EE36E"), FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lv_localPlayer], c_unitPropEnergyMax, c_unitPropCurrent)), PlayerGroupSingle(lv_localPlayer));
             libNtve_gf_SetBossBarCurrentValue(lv_localNRGBar, FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lv_localPlayer], c_unitPropEnergy, c_unitPropCurrent)), true);
             libNtve_gf_MoveBossBar(lv_localNRGBar, c_anchorBottomLeft, 0, 20);
-            libNtve_gf_DisplayBossBar(lv_localXPBar, "Assets\\Textures\\btn-ability-kerrigan_revive.dds", (StringExternal("Param/Value/8C6298BA") + IntToText(gv_lEVEL[lv_localPlayer])), ((gv_lEVEL[lv_localPlayer] * 298) + PowI(2.0, gv_lEVEL[lv_localPlayer])), PlayerGroupSingle(lv_localPlayer));
+            libNtve_gf_DisplayBossBar(lv_localXPBar, "Assets\\Textures\\btn-ability-kerrigan_revive.dds", (StringExternal("Param/Value/8C6298BA") + IntToText(gv_lEVEL[lv_localPlayer])), gf_XpLevelCost(gv_lEVEL[lv_localPlayer]), PlayerGroupSingle(lv_localPlayer));
             libNtve_gf_SetBossBarCurrentValue(lv_localXPBar, gv_xP[lv_localPlayer], true);
             libNtve_gf_MoveBossBar(lv_localXPBar, c_anchorTopLeft, 0, 0);
             libNtve_gf_ShowHideBossBar(false, lv_localHPBar);

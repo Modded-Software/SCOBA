@@ -11,6 +11,7 @@ In scope:
 - the life and energy a hero starts with;
 - the XP a kill gives, and how the distance cuts it;
 - the XP a heal gives;
+- the XP a level costs;
 - the stats a stat point buys, the stats panel that shows them, and the
   life and energy bars that show the pools;
 - the minerals and gas a kill pays (the bounty);
@@ -25,8 +26,11 @@ Out of scope:
 
 - a way to start over in the game (O-PROG-19);
 - who gets heal XP and for which heals (unchanged: a hero player's heal of
-  an ally that is not its own unit);
-- the level thresholds and the 3 stat points per level (unchanged);
+  an ally other than its own unit);
+- the 3 stat points per level and the levels that give a skill point
+  (unchanged);
+- the hero upgrades and what is kept of them in the save
+  ([REQ-UPGRADES](REQ-UPGRADES.md));
 - which skills there are, their trees and what a pick costs (unchanged);
 - what hiring costs and who can be hired (`systems/hire.galaxy`,
   unchanged: the unit's own cost).
@@ -56,6 +60,7 @@ Out of scope:
 | R-PROG-6 | The distance factor MUST be 1 up to 20 from the player's hero to the victim, fall in a straight line to 0.10 at 80, and stay 0.10 beyond. |
 | R-PROG-7 | The kill XP MUST never be 0 for a player that damaged the victim: at least 1. |
 | R-PROG-8 | A heal MUST give its player the whole HP healed divided by 8 (operator 2026-11-30; 1 XP per HP before). The part below 1 XP MUST wait for the player's next heal. It MUST NOT be dropped and MUST NOT be rounded up. A heal of less than 1 HP gives nothing, as before. |
+| R-PROG-9 | Stated by the operator on 2026-12-02. The step from a level to the next MUST cost that level x 300 XP: 300 from level 1, 8700 from level 29. Level 15 is 31,500 XP in all, level 30 is 130,500. Was: level x 298 + 2^level, which put level 30 at about 1.07 billion XP. A hero upgrade needs level 30 (REQ-UPGRADES R-UPG-10). |
 
 ### 3.3 Stats
 
@@ -66,9 +71,9 @@ Out of scope:
 | R-PROG-12 | Random: a point MUST go to one of the five stats, each with the same chance. |
 | R-PROG-13 | The stats panel MUST show, per stat: its icon, its name, its value now with the percent its points give, and a "+" button. |
 | R-PROG-14 | A click with 0 points, or on a row that does not exist, MUST spend nothing. |
-| R-PROG-15 | A max HP point MUST raise the hero's life pool, and a max energy point its energy pool: the hero can hold the new max. The hero's life and energy bars and the target bar MUST show the unit's max now, not its data value. A bar MUST NOT read more than its max (operator 2026-11-30: `101/100` after one max HP point). A point MUST NOT fill the pool and MUST NOT take from it. |
+| R-PROG-15 | A max HP point MUST raise the hero's life pool, and a max energy point its energy pool: the hero can hold the new max. The hero's life and energy bars and the target bar MUST show the unit's max now instead of its data value. A bar MUST NOT read more than its max (operator 2026-11-30: `101/100` after one max HP point). A point MUST NOT fill the pool and MUST NOT take from it. |
 | R-PROG-16 | The stat points are the player's. Every stat MUST hold on the body the player plays, from the moment it is bound: at the start, after a hero switch, after a hero return. With no points the body MUST have its data values. |
-| R-PROG-17 | Movement speed points MUST join every other change of the hero's speed, not replace it (operator 2026-11-30: the slow walk no longer slowed the hero). A hero with points MUST slow walk at the slow walk's share of its speed with those points (REQ-SLOW-WALK R-SLOW-23). No script MUST write the movement speed property of a hero. |
+| R-PROG-17 | Movement speed points MUST join every other change of the hero's speed instead of replacing it (operator 2026-11-30: the slow walk no longer slowed the hero). A hero with points MUST slow walk at the slow walk's share of its speed with those points (REQ-SLOW-WALK R-SLOW-23). No script MUST write the movement speed property of a hero. |
 
 ### 3.4 Wallet
 
@@ -77,7 +82,7 @@ Out of scope:
 | R-PROG-20 | Only a hero's own killing shot MUST pay a bounty. A kill by a wave unit, a hired unit or any other unit of the player MUST pay nothing. |
 | R-PROG-21 | The bounty MUST be 10 % of the victim's mineral cost and 10 % of its gas cost, each rounded to the nearest whole, half up. A victim that costs nothing pays nothing. An allied victim pays nothing. |
 | R-PROG-22 | Damage without the killing shot (an assist) MUST pay nothing. Its XP stays (R-PROG-5). |
-| R-PROG-23 | A paid bounty MUST show at the victim as a floater: the mineral and gas icons with the amounts, to the paid player only. |
+| R-PROG-23 | A paid bounty MUST show at the victim as a floater: the mineral and gas icons with the amounts, to the paid player only. A victim that yields no gas MUST show the minerals alone, with no "+0" gas (operator 2026-12-02). |
 | R-PROG-30 | The hire button MUST read "Hire". The cost MUST show right of it, with the mineral and gas icons. A unit the player owns reads "Order" and shows no cost. |
 | R-PROG-31 | Every resource text MUST have one form: icon, value, icon, value. The wallet line, the hire cost and the bounty floater use it. |
 
@@ -87,9 +92,9 @@ Stated by the operator on 2026-11-30.
 
 | ID | Requirement |
 | --- | --- |
-| R-PROG-40 | Tosh's weapon MUST deal a base damage of 1 plus a random part, so that a hit is 1 to 4 before the victim's armor (was 8 to 12). A hit MUST NOT be below 1 or above 4. |
-| R-PROG-41 | A damage number MUST fly an arc, not rise in a straight line: it starts at the victim, flies a bit upward and to one side, then falls to the ground. The fall MUST be a constant downward acceleration (gravity). The side MUST be random, left or right. The number MUST end when it reaches the ground. |
-| R-PROG-43 | A damage number MUST start at the height of the middle of the victim's hit volume: halfway between the volume's lowest and highest point (operator 2026-11-30; a fixed 1.6 above the ground before). For a flying victim that is at its body, not on the ground under it. A victim whose type has no hit volume: the number starts at the unit's origin. |
+| R-PROG-40 | Tosh's weapon MUST deal a base damage of 1 plus a random part, so that a hit is 1 to 4 before the victim's armor (was 8 to 12). A hit MUST NOT be below 1 or above 4. The Ammunition upgrade adds 1 per rank to both ends (REQ-UPGRADES R-UPG-22); this row holds for rank 0. |
+| R-PROG-41 | A damage number MUST fly an arc instead of rising in a straight line: it starts at the victim, flies a bit upward and to one side, then falls to the ground. The fall MUST be a constant downward acceleration (gravity). The side MUST be random, left or right. The number MUST end when it reaches the ground. |
+| R-PROG-43 | A damage number MUST start at the height of the middle of the victim's hit volume: halfway between the volume's lowest and highest point (operator 2026-11-30; a fixed 1.6 above the ground before). For a flying victim that is at its body instead of on the ground under it. A victim whose type has no hit volume: the number starts at the unit's origin. |
 | R-PROG-42 | A hit that deals no damage, and a hit by a unit that is no hero, MUST start no damage number (unchanged). The bounty floater keeps its straight rise. |
 
 ### 3.6 Hero save
@@ -100,7 +105,7 @@ abilities persist between games in the data bank."
 | ID | Requirement |
 | --- | --- |
 | R-PROG-50 | The progress of each played seat MUST be kept in a bank of its player: the level, the XP, the free stat points, the free skill points, the points in each stat (Random's count too), and the skills learned, in the order they were picked. |
-| R-PROG-51 | A spent stat point, a learned skill and a new level MUST be written at once. New XP below a level MUST be written within 5 seconds of game time, not at each award. |
+| R-PROG-51 | A spent stat point, a learned skill and a new level MUST be written at once. New XP below a level MUST be written within 5 seconds of game time instead of at each award. |
 | R-PROG-52 | At the start of a game the save of each played seat MUST go onto its hero: the level and XP, the free points, every stat on the unit (R-PROG-16), and every saved skill learned and usable as after its pick. The hero MUST start with full life and energy at its new max. |
 | R-PROG-53 | A seat with no save MUST start as in a first game. A save of another version MUST NOT be read. A value below its least MUST be raised to it. A saved skill that cannot be picked again MUST NOT be learned, and its point MUST stay free. A seat no person plays MUST have no save. Nothing MUST be written for a seat before its save was looked for: a write then would put a first game over the save. A test map MUST NOT read or write the save of a played game. |
 | R-PROG-54 | Added 2026-11-30 by the operator: minerals and gas carry over. The minerals and the gas of each played seat MUST be kept in its save and MUST be its wallet at the start of the next game. A change of the wallet MUST be written within 5 seconds of game time, and with every write R-PROG-51 makes at once. |
@@ -117,6 +122,11 @@ their own skills.
 | R-PROG-61 | A pick by one player MUST change only that player: its panel, its hero's abilities, its points and its save. Another player MUST still be able to pick the same skill, and MUST NOT get it without a pick. |
 | R-PROG-62 | What a skill is (its ability, icons, text, tree and row) MUST be stated once, for all players. The rules of a pick MUST be one code path for the click, the loaded save (R-PROG-52) and the hero's return. |
 | R-PROG-63 | A hero that returns, and a body the player switches to, MUST have the skills its own player learned, and no other player's. |
+| R-PROG-64 | Operator 2026-12-02: the offensive tree (tree 2) MUST have, by row, `HydraliskFrenzy` (skill 2), `Irradiate` (6), WoL `MindBlast` (10), `KarassPsiStorm` (14) and WoL `Implosion` (18). With a pick every third level, they open at levels 3, 6, 9, 12 and 15. A skill MUST NOT be picked before its row opens. Both WoL skills MUST be on Tosh and on Kerrigan. `MindBlast`: 50 energy, 35 damage and a stun to enemies within radius 2 of the point, no ally hit. `Implosion`: 75 energy, kills any enemy unit but structures, workers and invulnerable units; it MUST NOT be cast on an ally. Neither hero MUST hold `PoisonNova` or `Siphon`. |
+| R-PROG-65 | Operator 2026-12-02: the stats panel and the abilities panel MUST each have a Reset button. A click MUST give back every point the player put into that panel and start it as in a first game: every stat at 0, or no skill learned with the first row open. The free points, the level and the XP MUST NOT change otherwise. It MUST cost 100 minerals per point given back. A player with too few minerals MUST keep everything and pay nothing. With no point put in, nothing MUST be paid. The reset MUST be written to the save at once. |
+| R-PROG-66 | Operator 2026-12-02: the support skill of row 5 (skill 16, the stock `Frenzy`) MUST be named Berserk and MUST add 50 % to the damage its target deals. Guardian Shield, Stunning Blast and Berserk MUST have new icons, the same on the panel and on the command card. A closed skill MUST look gray on the panel. |
+| R-PROG-67 | Operator 2026-12-02: the skills of one row are exclusive and share one command card slot and key (row 1 Q, row 2 E, row 3 R, row 4 F, row 5 V; the bottom row, columns 1 to 5). The offensive tree MUST follow it on Tosh and Kerrigan: `HydraliskFrenzy` slot 1 Q, `Irradiate` slot 2 E, `MindBlast` slot 3 R, `KarassPsiStorm` slot 4 F, `Implosion` slot 5 V. No two offensive skills MUST share a slot or a key. `Irradiate` MUST show its stock command card icon (`btn-ability-terran-irradiate`) on the panel too. |
+| R-PROG-68 | Operator 2026-12-02, changes R-PROG-65: the Reset button MUST sit at the bottom centre of its panel, in a much smaller font. Its hover MUST show the price of a reset now (100 minerals per point put in). A click MUST NOT reset; it MUST show "Click and hold reset to refund.". Holding the button 3 s MUST do the reset; let go or leave earlier MUST NOT. While held, the button shows the seconds left. |
 
 ### 3.8 Kill line
 
@@ -127,7 +137,7 @@ Stated by the operator on 2026-11-30.
 | R-PROG-70 | On each killing shot of a hero on an enemy, the hero MUST say one of its click lines: the lines it says when it is selected. The engine picks which. Its player MUST hear it. |
 | R-PROG-71 | A kill by any other unit of the player, damage without the killing shot, and the death of an own or allied unit MUST start no line. A dead hero MUST say nothing. |
 | R-PROG-72 | The line set of each hero type MUST be stated once, as data. A hero type with no line set says nothing. Tosh has no click lines in the game data: he uses the Spectre's (O-PROG-24). |
-| R-PROG-73 | A new line MUST NOT start within 1.5 seconds of game time of the hero's last one: several kills at once give one line, not a chorus (O-PROG-25). |
+| R-PROG-73 | A new line MUST NOT start within 1.5 seconds of game time of the hero's last one: several kills at once give one line instead of a chorus (O-PROG-25). |
 
 ## 4. Operator checks
 
@@ -141,15 +151,15 @@ loaded: O-PROG-7.
 | ID | Point |
 | --- | --- |
 | O-PROG-10 | The air creep Wraiths of a seat are owned by the seat's player. Their kills give that player kill XP (R-PROG-5), at the 0.10 factor when the hero is far (run 20261130-195336: a Wraith kill of a Mutalisk 110 away gave 24 XP). Whether a creep's kill should give the hero XP is not decided. |
-| O-PROG-11 | The engine drops the hero's script damage on an ally, so the allied-victim rule (R-PROG-21) is tested on the pay function, not on a real allied death. |
+| O-PROG-11 | The engine drops the hero's script damage on an ally, so the allied-victim rule (R-PROG-21) is tested on the pay function instead of a real allied death. |
 | O-PROG-12 | A hit of 1 to 4 is small next to armor. What an armored victim loses per hit is not measured (the test victim has no armor). Whether Tosh's hit should ignore armor is not decided. |
 | O-PROG-13 | Other suites (`combat`, `pnc`, `tps`) were written with Tosh at 8 to 12 a hit. Whether any of their scenarios needs the old damage (a kill inside a time window) is not checked. |
 | O-PROG-14 | What the engine does to the life in the pool when the max goes up is not measured: it may keep the life, keep its share, or add the gain. `stat_pool` banks it. Which of the three the operator wants is not decided (R-PROG-15 allows all three). |
 | O-PROG-15 | Keeping the part of the heal XP below 1 (R-PROG-8) is the agent's reading of "divided by 8". Without it a heal below 8 HP would give nothing, ever. The operator has not confirmed it. |
 | O-PROG-16 | The behaviors `HEALTHREGEN`, `HEALTHREGENMeele` and one more in `BehaviorData.xml` add life regen. Whether a hero can get one is not checked (R-PROG-11: nothing else adds life regen to a hero). |
 | O-PROG-17 | Closed by 3.7 (operator 2026-11-30): the skills are per player. |
-| O-PROG-18 | The save is the player's, not the hero's: the same progress on Tosh, Kerrigan and the Viking. That follows R-PROG-16 and is the agent's reading. A save per hero is not built. |
-| O-PROG-19 | There is no way to start over in the game. The save ends when its bank file is deleted. Not asked. |
+| O-PROG-18 | The save is the player's rather than the hero's: the same progress on Tosh, Kerrigan and the Viking. That follows R-PROG-16 and is the agent's reading. A save per hero is not built. |
+| O-PROG-19 | Since 2026-12-02 the Reset buttons start the stats and the skills over (R-PROG-65). The level, XP and wallet have no reset. The save ends when its bank file is deleted. |
 | O-PROG-20 | The points of the development key (`O`: 1 skill point and 9 stat points) go into the save like any other. |
 | O-PROG-21 | That the save is there in the next game is not tested by a program: the `save` test group reads the bank inside one game. Two games in a row are the operator's test. |
 | O-PROG-22 | The part of the heal XP below 1 (R-PROG-8) is not saved. |
@@ -159,6 +169,11 @@ loaded: O-PROG-7.
 | O-PROG-26 | The wallet is the player's, as the rest of the save (O-PROG-18). What a hired unit cost is gone in the next game; the unit is too. |
 | O-PROG-27 | The movement speed stat is a buff with one stack per point (R-PROG-17). The data caps the stacks at 10000: +10000 %. R-PROG-10 says no cap. That the engine adds the stacks to +1 % each, and joins them with the slow walk, is not confirmed in a game: `slow_stat` banks the raw speeds. |
 | O-PROG-28 | An ultimate opens when its tree has 3 skills (R-PROG-62). The count is taken as the fifth row opens, before the fifth-row pick itself is counted. So a tree that reaches 3 only with that pick does not open its ultimate. That is the order the click had before the skills were per player; the agent kept it. Whether the fifth-row pick should count is not decided. `skills_ult` banks the case raw. |
+| O-PROG-29 | The new level cost (R-PROG-9) and a save of before it. The saved level stays. Saved XP at or above the new cost of its level becomes levels at the next XP award instead of at the load. The agent's reading. No code of its own: the load keeps both and the award loop does the rest. Not tested. |
+| O-PROG-30 | Operator 2026-12-02: Tosh is the commander of a save, one per save; Kerrigan and the Viking are proof-of-concept bodies (REQ-UPGRADES R-UPG-13). The stats and the skills still go to any body the player plays (R-PROG-16, R-PROG-63, O-PROG-18). Whether they should become the commander's alone is not decided. |
+| O-PROG-31 | `MindBlast` and `Implosion` (R-PROG-64, skills 10 and 18 since the new order): the cast animation, effects and sound, the lift of the Implosion target, the panel and command card icons and the hotkeys R and V (R-PROG-67). Operator check. The saved hero bank was reset for this change (backup in the work folder, `scratch/banks-20261202/`). |
+| O-PROG-32 | Operator check (R-PROG-64 to 66): the new icons, the gray closed skills, the Berserk name and buff icon on the unit, and the Reset buttons on both panels. Agent choices the operator did not ask for: the icons (`btn-ability-spearofadun-guardianshell`, `btn-ability-protoss-disruptionblast`, `btn-ability-kerrigan-fury`); Berserk lasts 15 s (the stock buff had no end and no effect); the Reset has no confirm step. A save keeps skill numbers, so a save from before the new order gets the skill now in its slot: the same tree and row. |
+| O-PROG-33 | The stock Frenzy targets any biological unit other than a neutral one, enemies too. So Berserk can be cast on an enemy. Not changed: not asked. |
 
 Implementation lives in
 [SPEC-PROGRESSION](../specifications/SPEC-PROGRESSION.md).

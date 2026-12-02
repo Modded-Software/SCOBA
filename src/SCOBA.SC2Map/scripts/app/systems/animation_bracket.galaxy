@@ -345,6 +345,10 @@ void gf_AnimFullSet (int lp_player, int lp_state) {
     if (gf_JumpOwnsLower(lp_player)) {
         return;
     }
+    // So does a dash, for its quarter second (REQ-UPGRADES R-UPG-51).
+    if (gf_DashOwnsLower(lp_player)) {
+        return;
+    }
     if (lp_state == c_ANIM_LOWER_NONE) {
         gf_AnimFullClear(lp_player);
         gv_jumpReleased[lp_player] = false;  // the stock clip took over

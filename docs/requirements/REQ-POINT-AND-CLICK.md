@@ -29,7 +29,7 @@ Implementation lives in
 ## 2. Definitions
 
 - **Hero**: the character unit the player controls.
-- **UI target**: the unit shown in the boss bar. It is script state. It is not
+- **UI target**: the unit shown in the boss bar. It is script state, separate from
   the engine selection.
 - **Engine target**: the target of the hero's current attack order.
 - **Click**: press and release without a hold gesture.
@@ -139,7 +139,7 @@ Implementation lives in
 | R-PNC-71 | Behavior both modes need MUST exist once and be called by both: UI target, toggles, attack cooldown, WASD key state, floaters. |
 | R-PNC-72 | Switching modes MUST leave no input state from the previous mode active. |
 | R-PNC-73 | Every player-visible `RPG` label MUST read `WASD / Point & Click`. |
-| R-PNC-74 | The toggle buttons MUST read `Attack: Auto`, `Attack: Single`, `Chase: Move`, `Chase: Stand`. Each label names the current state, not the action. Their tooltips MUST describe this contract. |
+| R-PNC-74 | The toggle buttons MUST read `Attack: Auto`, `Attack: Single`, `Chase: Move`, `Chase: Stand`. Each label names the current state instead of the action. Their tooltips MUST describe this contract. |
 | R-PNC-75 | Order mode MUST keep working in PNC. |
 
 ### 3.9 Shooting pose

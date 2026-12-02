@@ -1,0 +1,370 @@
+// Module: systems/upgrades/grenade
+// Grenades (REQ-UPGRADES 3.4, SPEC-UPGRADES 8.6). A tap of G takes the
+// next type Tosh has. Holding G aims: his upper body holds the throw pose.
+// A left click in the aim throws the chosen type; that click does nothing
+// else. No ability: the key and the click are read here and the throw is
+// an effect made at a point, so the hero's ability list stays as it is
+// (R-UPG-17). What a grenade does by rank is in the game data, on the
+// type's engine upgrade (UpgradeData.xml): level 0 plus one step per rank.
+
+const int c_GRENADE_KEY = c_keyG;
+const int c_GRENADE_TYPES = 3;              // in the order of the hero rows 5, 6, 7
+const fixed c_GRENADE_TAP = 0.2;            // a release within it is a tap (O-UPG-26)
+const fixed c_GRENADE_TICK = 0.0625;        // one game loop
+const fixed c_GRENADE_RANGE = 10.0;         // R-UPG-34
+const fixed c_GRENADE_COOLDOWN = 8.0;       // per type (R-UPG-35)
+const fixed c_GRENADE_RADIUS_0 = 1.75;      // level 0; rank 1 is 2.0 (R-UPG-36)
+const fixed c_GRENADE_RADIUS_STEP = 0.25;
+const fixed c_GRENADE_STUN_0 = 0.5;         // level 0; rank 1 is 1.0 s (R-UPG-37)
+const fixed c_GRENADE_STUN_STEP = 0.5;
+const int c_GRENADE_BLAST_0 = 10;           // level 0; rank 1 is 20 (R-UPG-38)
+const int c_GRENADE_BLAST_STEP = 10;
+const int c_GRENADE_BURN_0 = 2;             // damage a second, level 0; rank 1 is 4 (R-UPG-39)
+const int c_GRENADE_BURN_STEP = 2;
+// The pose and the throw (scripts/heroanim/throw.py bakes the clips; the
+// build checks these against it, heroanim.validate).
+const string c_GRENADE_BRACKET_POSE = "SCOBAGren";
+const string c_GRENADE_BRACKET_THROW = "SCOBAGrenThrow";
+const string c_GRENADE_POSE_CLIP = "Ready,Throw,";      // plus the pitch step, two digits
+const string c_GRENADE_THROW_CLIP = "Spell,Throw";
+const fixed c_GRENADE_THROW_FROM = 0.3;     // the throw clip starts at the pose's frame
+const fixed c_GRENADE_THROW_SPEED = 4.0;    // time scale of the throw clip (operator 2026-12-02: 4x)
+const fixed c_GRENADE_BLEND = 0.1;
+
+int[8] gv_grenadeType;          // the chosen type; -1 none
+bool[8] gv_grenadeDown;         // G is held
+fixed[8] gv_grenadeDownAt;      // clock at the press
+bool[8] gv_grenadeAim;          // the aim is on
+unit[8] gv_grenadeUnit;         // the body that holds the pose
+int[8] gv_grenadePoseStep;      // the pitch step of the pose shown; 0 none
+fixed[8][c_GRENADE_TYPES] gv_grenadeReadyAt;    // clock when the type may be thrown again
+int[8] gv_grenadeThrows;        // tests
+int[8] gv_grenadeCold;          // throws refused inside the cooldown
+int[8] gv_grenadeRefused;       // throws refused for any other reason
+int[8] gv_grenadeCycles;        // taps that chose a type
+int[8] gv_grenadeIdle;          // presses with no type to choose
+int[8] gv_grenadeAimStarts;
+int[8] gv_grenadeAimEnds;
+int[8] gv_grenadeLastType;      // the type of the last throw; -1 none
+point[8] gv_grenadeLastTo;      // where the last throw went
+trigger gt_GrenadeDown;
+trigger gt_GrenadeUp;
+trigger gt_GrenadeTick;
+
+fixed gf_GrenadeRadius (int lp_rank) {
+    return c_GRENADE_RADIUS_0 + c_GRENADE_RADIUS_STEP * IntToFixed(lp_rank);
+}
+
+fixed gf_GrenadeStunTime (int lp_rank) {
+    return c_GRENADE_STUN_0 + c_GRENADE_STUN_STEP * IntToFixed(lp_rank);
+}
+
+int gf_GrenadeBlast (int lp_rank) {
+    return c_GRENADE_BLAST_0 + c_GRENADE_BLAST_STEP * lp_rank;
+}
+
+// Damage a second of the fire.
+int gf_GrenadeBurn (int lp_rank) {
+    return c_GRENADE_BURN_0 + c_GRENADE_BURN_STEP * lp_rank;
+}
+
+bool gf_GrenadeTypeIs (int lp_type) {
+    return lp_type >= 0 && lp_type < c_GRENADE_TYPES;
+}
+
+// The launch effect of a type (EffectData.xml).
+string gf_GrenadeEffect (int lp_type) {
+    if (lp_type == 0) {
+        return "SCOBAGrenadeStunLaunch";
+    }
+    if (lp_type == 1) {
+        return "SCOBAGrenadeBlastLaunch";
+    }
+    return "SCOBAGrenadeBurnLaunch";
+}
+
+// The rank of a type on the body the player has now. 0: not Tosh, or not
+// bought (R-UPG-30).
+int gf_GrenadeRank (int lp_player, int lp_type) {
+    if (!gf_GrenadeTypeIs(lp_type)) {
+        return 0;
+    }
+    return gf_UpgRankOn(lp_player, c_UPG_GRENADE_STUN + lp_type);
+}
+
+// The next type with a rank after lp_from, around the three. -1: none.
+int gf_GrenadeNext (int lp_player, int lp_from) {
+    int lv_i;
+    int lv_type;
+
+    for (lv_i = 1; lv_i <= c_GRENADE_TYPES; lv_i += 1) {
+        lv_type = ModI(MaxI(lp_from, -1) + lv_i, c_GRENADE_TYPES);
+        if (gf_GrenadeRank(lp_player, lv_type) > 0) {
+            return lv_type;
+        }
+    }
+    return -1;
+}
+
+// The chosen type is one the body has, or none.
+void gf_GrenadeTypeFix (int lp_player) {
+    if (gf_GrenadeRank(lp_player, gv_grenadeType[lp_player]) <= 0) {
+        gv_grenadeType[lp_player] = gf_GrenadeNext(lp_player, -1);
+    }
+}
+
+// Seconds until a type may be thrown again. 0: now.
+fixed gf_GrenadeCooldownLeft (int lp_player, int lp_type) {
+    if (!gf_GrenadeTypeIs(lp_type)) {
+        return 0.0;
+    }
+    return MaxF(0.0, gv_grenadeReadyAt[lp_player][lp_type] - TimerGetElapsed(gv_sCOBA_Clock));
+}
+
+// Where a click throws: the crosshair's point in Actions, the cursor's
+// point of the click in Point & Click (O-UPG-25).
+point gf_GrenadeAimPoint (int lp_player) {
+    if (gf_TpsActive(lp_player) && !gv_mOUSEMIDDLE[lp_player]) {
+        return gf_AimCrosshairPoint(lp_player);
+    }
+    return Point(gv_mOUSELEFTPRESSX[lp_player], gv_mOUSELEFTPRESSY[lp_player]);
+}
+
+// A point past the range: the point at the range on the line to it.
+point gf_GrenadeCut (point lp_from, point lp_to) {
+    if (DistanceBetweenPoints(lp_from, lp_to) <= c_GRENADE_RANGE) {
+        return lp_to;
+    }
+    return PointWithOffsetPolar(lp_from, c_GRENADE_RANGE, AngleBetweenPoints(lp_from, lp_to));
+}
+
+// The pitch step of the pose: the camera's pitch in Actions, as the weapon
+// aim pose takes it (operator 2026-12-02: the torso pitches front to back
+// with the camera); level in Point & Click (the cursor's point is known at
+// the click only).
+int gf_GrenadePoseStepOf (int lp_player, unit lp_hero) {
+    if (!gf_TpsActive(lp_player) || gv_mOUSEMIDDLE[lp_player]) {
+        return gf_AnimTargetPitchKey(c_ANIM_AIM_PITCH_REST);
+    }
+    return gf_AnimAimCameraStep(lp_player);
+}
+
+// The pose clips lie above the weapon's upper-body clips (their priority,
+// heroanim.throw), on a bracket of their own: the weapon's clips go on
+// below and show again when the pose is cleared (R-UPG-32).
+void gf_GrenadePoseTick (int lp_player) {
+    unit lv_hero = gv_grenadeUnit[lp_player];
+    int lv_step;
+
+    if (!gv_grenadeAim[lp_player] || !UnitIsValid(lv_hero)) {
+        return;
+    }
+    lv_step = gf_GrenadePoseStepOf(lp_player, lv_hero);
+    if (lv_step == gv_grenadePoseStep[lp_player]) {
+        return;
+    }
+    ActorSend(libNtve_gf_MainActorofUnit(lv_hero), MakeMsgAnimPlay(c_GRENADE_BRACKET_POSE, c_GRENADE_POSE_CLIP + gf_AnimAimPitchNum(lv_step), c_animFlagFullMatch | c_animFlagPlayForever, c_GRENADE_BLEND, c_GRENADE_BLEND, c_animTimeDefault, c_animTimeVariantAsAutomatic));
+    gv_grenadePoseStep[lp_player] = lv_step;
+}
+
+void gf_GrenadeAimSet (int lp_player, bool lp_on) {
+    unit lv_hero;
+
+    if (gv_grenadeAim[lp_player] == lp_on) {
+        return;
+    }
+    gv_grenadeAim[lp_player] = lp_on;
+    if (lp_on) {
+        gv_grenadeUnit[lp_player] = gv_tPSUNIT[lp_player];
+        gv_grenadePoseStep[lp_player] = 0;
+        gv_grenadeAimStarts[lp_player] += 1;
+        gf_GrenadePoseTick(lp_player);
+        return;
+    }
+    lv_hero = gv_grenadeUnit[lp_player];
+    if (UnitIsValid(lv_hero)) {
+        ActorSend(libNtve_gf_MainActorofUnit(lv_hero), "AnimClear " + c_GRENADE_BRACKET_POSE + " " + FixedToString(c_GRENADE_BLEND, 3));
+    }
+    gv_grenadeUnit[lp_player] = null;
+    gv_grenadePoseStep[lp_player] = 0;
+    gv_grenadeAimEnds[lp_player] += 1;
+}
+
+// G is no longer held, and the aim is off. Nothing is thrown (R-UPG-41).
+void gf_GrenadeEnd (int lp_player) {
+    gv_grenadeDown[lp_player] = false;
+    gf_GrenadeAimSet(lp_player, false);
+}
+
+// Throws the chosen type at a point. False, and nothing thrown: no type
+// with a rank on this body, a dead hero, the type's cooldown (R-UPG-30,
+// 35). No energy is taken (R-UPG-35).
+bool gf_GrenadeThrowAt (int lp_player, point lp_point) {
+    unit lv_hero;
+    int lv_type;
+    point lv_to;
+    fixed lv_now = TimerGetElapsed(gv_sCOBA_Clock);
+
+    if (!gf_IsHeroPlayer(lp_player)) {
+        return false;
+    }
+    lv_hero = gv_tPSUNIT[lp_player];
+    lv_type = gv_grenadeType[lp_player];
+    if (!UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero) || lp_point == null || gf_GrenadeRank(lp_player, lv_type) <= 0) {
+        gv_grenadeRefused[lp_player] += 1;
+        return false;
+    }
+    if (lv_now < gv_grenadeReadyAt[lp_player][lv_type]) {
+        gv_grenadeCold[lp_player] += 1;
+        return false;
+    }
+    lv_to = gf_GrenadeCut(UnitGetPosition(lv_hero), lp_point);
+    UnitCreateEffectPoint(lv_hero, gf_GrenadeEffect(lv_type), lv_to);
+    gv_grenadeReadyAt[lp_player][lv_type] = lv_now + c_GRENADE_COOLDOWN;
+    gv_grenadeThrows[lp_player] += 1;
+    gv_grenadeLastType[lp_player] = lv_type;
+    gv_grenadeLastTo[lp_player] = lv_to;
+    // The throw clip plays once, above the pose, from the pose's frame.
+    // The pose shows again when it ends.
+    if (gv_grenadeAim[lp_player]) {
+        ActorSend(libNtve_gf_MainActorofUnit(lv_hero), MakeMsgAnimPlay(c_GRENADE_BRACKET_THROW, c_GRENADE_THROW_CLIP, c_animFlagFullMatch | c_animFlagNonLooping, c_GRENADE_BLEND, c_GRENADE_BLEND, c_GRENADE_THROW_SPEED, c_animTimeVariantAsTimeScale));
+        ActorSend(libNtve_gf_MainActorofUnit(lv_hero), "AnimSetTime " + c_GRENADE_BRACKET_THROW + " " + FixedToString(c_GRENADE_THROW_FROM, c_fixedPrecisionAny) + " 0");
+    }
+    return true;
+}
+
+// A left mouse down. True: the aim is on and the click was the throw, or
+// a throw the cooldown refused. The caller does nothing else with the
+// click: no shot, no UI target (R-UPG-33). False: the aim is off.
+bool gf_GrenadeLeftPress (int lp_player) {
+    if (!gf_IsHeroPlayer(lp_player) || !gv_grenadeAim[lp_player]) {
+        return false;
+    }
+    gf_GrenadeThrowAt(lp_player, gf_GrenadeAimPoint(lp_player));
+    return true;
+}
+
+// G went down or up (R-UPG-31). A down with no type: nothing. An up with
+// the aim on ends the aim. An up before the aim came on is a tap: the
+// next type.
+void gf_GrenadeKey (int lp_player, bool lp_down) {
+    if (!gf_IsHeroPlayer(lp_player)) {
+        return;
+    }
+    if (lp_down) {
+        if (gv_grenadeDown[lp_player]) {
+            return;     // the key repeats while held
+        }
+        gf_GrenadeTypeFix(lp_player);
+        if (gv_grenadeType[lp_player] < 0) {
+            gv_grenadeIdle[lp_player] += 1;
+            return;
+        }
+        gv_grenadeDown[lp_player] = true;
+        gv_grenadeDownAt[lp_player] = TimerGetElapsed(gv_sCOBA_Clock);
+        return;
+    }
+    if (!gv_grenadeDown[lp_player]) {
+        return;
+    }
+    gv_grenadeDown[lp_player] = false;
+    if (gv_grenadeAim[lp_player]) {
+        gf_GrenadeAimSet(lp_player, false);
+        return;
+    }
+    if (TimerGetElapsed(gv_sCOBA_Clock) - gv_grenadeDownAt[lp_player] <= c_GRENADE_TAP) {
+        gv_grenadeType[lp_player] = gf_GrenadeNext(lp_player, gv_grenadeType[lp_player]);
+        gv_grenadeCycles[lp_player] += 1;
+    }
+}
+
+// One game loop of a held G: past the tap time the aim comes on. Tosh's
+// death, another body and an input hold end it (R-UPG-41).
+void gf_GrenadeStep (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+
+    if (!gv_grenadeDown[lp_player]) {
+        return;
+    }
+    gf_GrenadeTypeFix(lp_player);
+    if (!UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero) || gv_grenadeType[lp_player] < 0 || gf_InputHeld(lp_player)) {
+        gf_GrenadeEnd(lp_player);
+        return;
+    }
+    if (gv_grenadeAim[lp_player] && gv_grenadeUnit[lp_player] != lv_hero) {
+        gf_GrenadeEnd(lp_player);
+        return;
+    }
+    if (!gv_grenadeAim[lp_player] && TimerGetElapsed(gv_sCOBA_Clock) - gv_grenadeDownAt[lp_player] > c_GRENADE_TAP) {
+        gf_GrenadeAimSet(lp_player, true);
+    }
+    gf_GrenadePoseTick(lp_player);
+}
+
+// For the tests: a seat as before its first grenade.
+void gf_GrenadeReset (int lp_player) {
+    int lv_type;
+
+    gf_GrenadeEnd(lp_player);
+    gv_grenadeType[lp_player] = -1;
+    for (lv_type = 0; lv_type < c_GRENADE_TYPES; lv_type += 1) {
+        gv_grenadeReadyAt[lp_player][lv_type] = 0.0;
+    }
+    gv_grenadeThrows[lp_player] = 0;
+    gv_grenadeCold[lp_player] = 0;
+    gv_grenadeRefused[lp_player] = 0;
+    gv_grenadeCycles[lp_player] = 0;
+    gv_grenadeIdle[lp_player] = 0;
+    gv_grenadeAimStarts[lp_player] = 0;
+    gv_grenadeAimEnds[lp_player] = 0;
+    gv_grenadeLastType[lp_player] = -1;
+    gv_grenadeLastTo[lp_player] = null;
+}
+
+bool gt_GrenadeDown_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    // Input hold of this player (systems/input_hold).
+    if (gf_InputHeld(EventPlayer())) {
+        return true;
+    }
+    gf_GrenadeKey(EventPlayer(), true);
+    return true;
+}
+
+// The release is never held back: a key let go in a hold ends the aim.
+bool gt_GrenadeUp_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    gf_GrenadeKey(EventPlayer(), false);
+    return true;
+}
+
+bool gt_GrenadeTick_Func (bool testConds, bool runActions) {
+    int lv_p;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        gf_GrenadeStep(lv_p);
+    }
+    return true;
+}
+
+void gt_Grenade_Init () {
+    int lv_p;
+
+    for (lv_p = 0; lv_p < 8; lv_p += 1) {
+        gv_grenadeType[lv_p] = -1;
+        gv_grenadeLastType[lv_p] = -1;
+    }
+    gt_GrenadeDown = TriggerCreate("gt_GrenadeDown_Func");
+    TriggerAddEventKeyPressed(gt_GrenadeDown, c_playerAny, c_GRENADE_KEY, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_GrenadeUp = TriggerCreate("gt_GrenadeUp_Func");
+    TriggerAddEventKeyPressed(gt_GrenadeUp, c_playerAny, c_GRENADE_KEY, false, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_GrenadeTick = TriggerCreate("gt_GrenadeTick_Func");
+    TriggerAddEventTimePeriodic(gt_GrenadeTick, c_GRENADE_TICK, c_timeGame);
+}

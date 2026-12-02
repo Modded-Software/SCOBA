@@ -16,10 +16,10 @@ States: `[planned]` = not built; `[built]` = code exists, no test passed;
 | R-ROSTER-3 | [build] [operator] | `player_slots.check` of MapInfo and Attributes in the validator; the lobby itself: AC-ROSTER-1 |
 | R-ROSTER-4 | [tested] | `roster/20261118-201457` `rs_table`: `inBad` 0, `crossBad` 0 (passive and vision, both ways, 7 x 7 pairs) |
 | R-ROSTER-5 | [tested] | `roster/20261118-201457` `rs_seats`: seat 1 hero and wallet; seats 2..6 no hero, no wallet, no pod; every lane's wave made and ordered. Base AI per owner: `baseai` |
-| R-ROSTER-6 | [tested] | `herodrop/20261118-202228` `drop_seat2`: seat 2 death, pod, fresh return owned by 2; seat 1 hero same, alive, not held, yaw unchanged |
-| R-ROSTER-7 | [built] | the touchdown facing is `c_DROP_YAW`, not the camera yaw. No build check yet |
+| R-ROSTER-6 | [tested] | `herodrop/20261118-202228` `drop_seat2`: seat 2 death, pod, fresh return owned by 2; seat 1 hero same, alive, free of the hold, yaw unchanged |
+| R-ROSTER-7 | [built] | the touchdown facing is `c_DROP_YAW` instead of the camera yaw. No build check yet |
 | R-ROSTER-9 | [tested] | `roster/20261119-175106` `rs_gate`: seats 1, 2, 3 and 5 head for the enemy spawn past the X; before the fix (`roster/20261119-174828`) seats 2, 3 (race `''`) turned to their own spawn |
-| R-ROSTER-8 | [tested] | `herodrop/20261118-202228` `drop_leave`: `gf_RosterLeave(2)` mid-fall: pod gone, hold off, not pending, not played, no landing. The engine leave event: operator (AC-ROSTER-1) |
+| R-ROSTER-8 | [tested] | `herodrop/20261118-202228` `drop_leave`: `gf_RosterLeave(2)` mid-fall: pod gone, hold off, no pending drop, no played seat, no landing. The engine leave event: operator (AC-ROSTER-1) |
 
 ## 2. Facts
 
@@ -27,7 +27,7 @@ States: `[planned]` = not built; `[built]` = code exists, no test passed;
 | --- | --- | --- |
 | F1 | Source MapInfo: players 1 and 4 user; 2, 3, 5, 6, 7, 8 computer; 9 to 14 neutral; 15 hostile. The build makes 9 and 10 computer. | `slots_probe.py` 2026-11-18 |
 | F2 | Source Attributes (controller 500): slots 0, 1, 7, 8 `Open`; slots 2 to 6 `Comp`, locked. | `Attributes` |
-| F3 | Waves are made for the seat player (lane N: player N), not for the base owner. | `systems/spawns.galaxy` |
+| F3 | Waves are made for the seat player (lane N: player N) instead of the base owner. | `systems/spawns.galaxy` |
 | F4 | The map places `Tosh` for player 1 and `Kerrigan` for player 4. | `Objects` |
 | F5 | An empty seat has `PlayerRace` `''` (seats 2, 3: type 0, status 0). Side by race sent their units back from the X to their own spawn. | `roster/20261119-174828` `rs_gate` |
 

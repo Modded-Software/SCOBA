@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="us-ascii"?>
+<Catalog>
+    <!-- The engine upgrades of the hero rows (REQ-UPGRADES 3.3,
+         SPEC-UPGRADES 8). One per row, as many levels as the row has
+         ranks. A level changes data fields for one player. No research
+         ability, no button, no requirement: only the script gives a level
+         (gf_UpgTechSync). Leveled as the game's own KerriganKitUpgrade*
+         (swarm campaign, MaxLevel 127). None adds an ability to a hero:
+         the hero's ability list is full (R-UPG-17). -->
+    <!-- Damage Reduction (R-UPG-20): 5 % off the damage Tosh takes, per
+         level. The buff SCOBAUpgArmor is on ToshSCOBA only. -->
+    <CUpgrade id="SCOBAUpgArmor">
+        <Race value="Terr"/>
+        <MaxLevel value="7"/>
+        <AffectedUnitArray value="ToshSCOBA"/>
+        <EffectArray Operation="Subtract" Reference="Behavior,SCOBAUpgArmor,DamageResponse.ModifyFraction" Value="0.05"/>
+    </CUpgrade>
+    <!-- Ammunition (R-UPG-22): +1 base damage of Tosh's shot per level.
+         Only Tosh's weapon fires ToshU. -->
+    <CUpgrade id="SCOBAUpgAmmo">
+        <Race value="Terr"/>
+        <MaxLevel value="7"/>
+        <AffectedUnitArray value="ToshSCOBA"/>
+        <EffectArray Reference="Effect,ToshU,Amount" Value="1"/>
+    </CUpgrade>
+    <!-- Ability Energy Cost Reduction (R-UPG-21): 5 % of the data cost off
+         each skill's energy cost, per level. One entry per skill that
+         costs energy; its value is the data cost / 20 (the costs: ui run
+         20261202-015121; the build check holds the table,
+         scripts/mapgen/checks/upgrade_data.py ENERGY_COSTS). -->
+    <CUpgrade id="SCOBAUpgEnergy">
+        <Race value="Terr"/>
+        <MaxLevel value="7"/>
+        <AffectedUnitArray value="ToshSCOBA"/>
+        <EffectArray Operation="Subtract" Reference="Abil,VoodooShield,Cost[0].Vital[Energy]" Value="1.5"/>
+        <EffectArray Operation="Subtract" Reference="Abil,GuardianShield,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,BlindingCloud,Cost[0].Vital[Energy]" Value="5"/>
+        <EffectArray Operation="Subtract" Reference="Abil,ForceField,Cost[0].Vital[Energy]" Value="2.5"/>
+        <EffectArray Operation="Subtract" Reference="Abil,InvulnerabilityShield,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,DisablingCloud,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,Irradiate,Cost[0].Vital[Energy]" Value="1.25"/>
+        <EffectArray Operation="Subtract" Reference="Abil,TemporalField,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,BuildingStasis,Cost[0].Vital[Energy]" Value="2.5"/>
+        <EffectArray Operation="Subtract" Reference="Abil,KarassPsiStorm,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,Frenzy,Cost[0].Vital[Energy]" Value="1.25"/>
+        <EffectArray Operation="Subtract" Reference="Abil,RogueGhostCloak,Cost[0].Vital[Energy]" Value="1.25"/>
+        <EffectArray Operation="Subtract" Reference="Abil,ArtanisVortex,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,BansheeCloak,Cost[0].Vital[Energy]" Value="1.25"/>
+        <!-- WoL MindBlast 50 and Implosion 75 (liberty.sc2campaign data). -->
+        <EffectArray Operation="Subtract" Reference="Abil,MindBlast,Cost[0].Vital[Energy]" Value="2.5"/>
+        <EffectArray Operation="Subtract" Reference="Abil,Implosion,Cost[0].Vital[Energy]" Value="3.75"/>
+    </CUpgrade>
+    <!-- Grenades (R-UPG-36 to 39, SPEC-UPGRADES 8.6): 5 levels each. The
+         data holds level 0, one step below rank 1. A level adds 0.25 to
+         the radius of the type's search and one step to its strength:
+         0.5 s of stun, 10 blast damage, 1 burn damage per half second. -->
+    <CUpgrade id="SCOBAUpgGrenadeStun">
+        <Race value="Terr"/>
+        <MaxLevel value="5"/>
+        <AffectedUnitArray value="ToshSCOBA"/>
+        <EffectArray Reference="Effect,SCOBAGrenadeStunSearch,AreaArray[0].Radius" Value="0.25"/>
+        <EffectArray Reference="Behavior,SCOBAGrenadeStun,Duration" Value="0.5"/>
+    </CUpgrade>
+    <CUpgrade id="SCOBAUpgGrenadeBlast">
+        <Race value="Terr"/>
+        <MaxLevel value="5"/>
+        <AffectedUnitArray value="ToshSCOBA"/>
+        <EffectArray Reference="Effect,SCOBAGrenadeBlastSearch,AreaArray[0].Radius" Value="0.25"/>
+        <EffectArray Reference="Effect,SCOBAGrenadeBlastDamage,Amount" Value="10"/>
+    </CUpgrade>
+    <CUpgrade id="SCOBAUpgGrenadeBurn">
+        <Race value="Terr"/>
+        <MaxLevel value="5"/>
+        <AffectedUnitArray value="ToshSCOBA"/>
+        <EffectArray Reference="Effect,SCOBAGrenadeBurnSearch,AreaArray[0].Radius" Value="0.25"/>
+        <EffectArray Reference="Effect,SCOBAGrenadeBurnDamage,Amount" Value="1"/>
+    </CUpgrade>
+</Catalog>

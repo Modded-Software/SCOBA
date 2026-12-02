@@ -72,6 +72,15 @@
         <CalldownEffect value="HeroNukePersistent"/>
         <CmdButtonArray index="Execute" Requirements=""/>
     </CAbilEffectTarget>
+    <!-- WoL Implosion is a hero skill (operator 2026-12-02). Stock it needs
+         a Mechanical target; here any visible enemy unit that is not a
+         structure, a worker or invulnerable. The stock effect lifts the
+         target and kills it after 3.125 s. TargetFilters is an array: the
+         override needs index 0 (run 20261202-122933: without it a Zergling
+         was refused, a Hellion was not). -->
+    <CAbilEffectTarget id="Implosion">
+        <TargetFilters index="0" value="Visible;Self,Player,Ally,Neutral,Structure,Worker,Missile,Dead,Hidden,Invulnerable"/>
+    </CAbilEffectTarget>
     <CAbilSpecialize id="MakeVultureSpiderMines">
         <InfoArray index="Specialize1">
             <Resource index="Minerals" value="10"/>
@@ -80,6 +89,16 @@
     <CAbilEffectInstant id="SummonCompanion">
         <EditorCategories value="AbilityorEffectType:Units"/>
         <CmdButtonArray index="Execute" DefaultButtonFace="Salvage2"/>
+    </CAbilEffectInstant>
+    <!-- The Guardian Angel Medivac's "drop hero" (REQ-UPGRADES R-UPG-63).
+         No effect of its own: the script reads its Execute stage
+         (systems/upgrades/angel gt_AngelDrop), as for SummonCompanion.
+         Transient: it does not take the Medivac's order, so the script's
+         move order home stands. Only SCOBAAngelMedivac lists it. -->
+    <CAbilEffectInstant id="SCOBAAngelDrop">
+        <EditorCategories value="Race:Terran,AbilityorEffectType:Units"/>
+        <Flags index="Transient" value="1"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="SCOBAAngelDrop"/>
     </CAbilEffectInstant>
     <CAbilBehavior id="SCOBAAutoAttackToggle">
         <EditorCategories value="AbilityorEffectType:Units"/>

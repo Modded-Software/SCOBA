@@ -1,18 +1,28 @@
 // Module: systems/medic
 
-void gf_MedicSpawn (int lp_player) {
+// One Medic of lp_player at lp_at. It follows the player's bound unit.
+// Callers: the map start, and the Guardian Angel drop (REQ-UPGRADES
+// R-UPG-63).
+void gf_MedicSpawnAt (int lp_player, point lp_at) {
     if (!gf_RosterPlayed(lp_player)) {
         return;
     }
     if (!UnitIsValid(gv_tPSUNIT[lp_player])) {
         return;
     }
-    libNtve_gf_CreateUnitsWithDefaultFacing(1, "Medic", 0, lp_player, PointWithOffset(UnitGetPosition(gv_tPSUNIT[lp_player]), 2.0, 2.0));
+    libNtve_gf_CreateUnitsWithDefaultFacing(1, "Medic", 0, lp_player, lp_at);
     gv_sCOBAMedic[lp_player] = UnitLastCreated();
     if (gf_BaseAiIsAiPlayer(lp_player)) {
         gf_BaseAiExclude(gv_sCOBAMedic[lp_player]);
     }
     UnitIssueOrder(gv_sCOBAMedic[lp_player], OrderTargetingUnit(AbilityCommand("move", 0), gv_tPSUNIT[lp_player]), c_orderQueueReplace);
+}
+
+void gf_MedicSpawn (int lp_player) {
+    if (!UnitIsValid(gv_tPSUNIT[lp_player])) {
+        return;
+    }
+    gf_MedicSpawnAt(lp_player, PointWithOffset(UnitGetPosition(gv_tPSUNIT[lp_player]), 2.0, 2.0));
 }
 
 bool gt_MedicSpawn_Func (bool testConds, bool runActions) {

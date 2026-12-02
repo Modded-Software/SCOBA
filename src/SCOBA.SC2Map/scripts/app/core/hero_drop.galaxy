@@ -58,6 +58,10 @@ const int c_DROP_PHASE_ARM = 4;
 // Birth not reported this long after the create: the zoom starts on the
 // script clock, and the case is counted (gv_dropArmLate).
 const fixed c_DROP_ARM_MAX = 0.5;
+// The dead hero's player flies the Guardian Angel Medivac (REQ-UPGRADES
+// R-UPG-60, systems/upgrades/angel). No pod, no scene. The hero still
+// waits: the hero switch stays off (R-DROP-7).
+const int c_DROP_PHASE_ANGEL = 5;
 // The pod fall sound at the pod create, for the seat (SoundData
 // SCOBAHeroPodFall; operator 2026-11-20: the drop had no sound).
 const string c_DROP_SOUND = "SCOBAHeroPodFall";
@@ -131,3 +135,16 @@ int[8] gv_dropDeaths;
 int[8] gv_dropPods;
 int[8] gv_dropLandings;
 int[8] gv_dropSwitchBlocked;
+
+// The phase of the one drop sequence (SPEC-HERO-DROP 3a).
+void gf_HeroDropPhase (int lp_player, int lp_phase) {
+    gv_dropPhase[lp_player] = lp_phase;
+    gv_dropPending[lp_player] = lp_phase != c_DROP_PHASE_IDLE;
+    gv_dropPhaseTrace[lp_player] = gv_dropPhaseTrace[lp_player] + IntToString(lp_phase);
+}
+
+// A pod or a waiting hero owns the camera. Not the Medivac flight: its
+// camera is the bound unit's, as for any body (systems/camera/refollow).
+bool gf_HeroDropOwnsCamera (int lp_player) {
+    return gv_dropPending[lp_player] && gv_dropPhase[lp_player] != c_DROP_PHASE_ANGEL;
+}

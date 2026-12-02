@@ -104,12 +104,12 @@ void gf_HireButtonApply (int lp_player) {
     bool lv_hire = gf_HireOffered(lp_player, lv_unit);
     string lv_label = "Order";
     string lv_cost = "";
-    text lv_tip = StringToText("Order this unit");
+    text lv_tip = gf_Tip("Order", "Give orders to this unit. Ctrl+E.");
 
     if (lv_hire) {
         lv_label = "Hire";
         lv_cost = gf_WalletResourceText(lp_player, "", gf_HireMinerals(lv_unit), gf_HireVespene(lv_unit), c_WALLET_ICON_SIZE);
-        lv_tip = StringToText("Hire this unit for its minerals and gas");
+        lv_tip = StringToText(gf_TipTitle("Hire", "") + gf_TipLine(gf_WalletResourceText(lp_player, "", gf_HireMinerals(lv_unit), gf_HireVespene(lv_unit), c_TIP_ICON_SIZE)) + gf_TipBody("Hire this unit for its minerals and gas. Ctrl+E."));
     }
     gv_hireButtonText[lp_player] = lv_label;
     gv_hireCostText[lp_player] = lv_cost;

@@ -83,7 +83,7 @@ Besides `src/`, under `webviewer/`:
 | `tests/` | Playwright tests |
 | `scripts/` | shell entry points |
 | `ref/`, `patches/` | the renderer library's repo and its commits as files (section 9) |
-| `build/` | bundles; not in git |
+| `build/` | bundles; outside git |
 
 Adding a game adds `src/games/<id>/` and one line in each `main.ts`.
 
@@ -209,10 +209,10 @@ texture side it shows; options.
 
 - Options are checked by the game. An unknown key refuses the item, with
   its name; the item is not added. Neither game has options of its own.
-- `team` and the skin are item fields, not game options: the team
+- `team` and the skin are item fields instead of game options: the team
   colour is a format capability, the skin core's (17.4). The scene
-  document keeps the skin as the option `skin`. A `team` that is not a
-  whole number, or a skin that is not a name, refuses the item.
+  document keeps the skin as the option `skin`. A `team` other than a
+  whole number, or a skin other than a name, refuses the item.
 - A team or an animation the model does not have refuses the item, with
   the number; neither is replaced.
 - A scene document keeps them all in the item's options.
@@ -251,7 +251,7 @@ reported. The others still run.
 ## 7. Server interface
 
 `src/server/core/backend.ts`. A backend answers in values and throws for a
-reply that is not a success. It never sees a request, except in its
+reply other than a success. It never sees a request, except in its
 extensions.
 
 | Member | Duty |
@@ -312,7 +312,7 @@ Replies are JSON unless a file is served.
   not have.
 - Errors: 400 a missing or bad parameter; 404 an unknown game, dataset,
   category, record, file or asset kind the game lacks; 405 a wrong method;
-  503 a game that is not available; 500 anything else.
+  503 an unavailable game; 500 anything else.
 - The route is matched on the raw URL, so an encoded `..` reaches no
   route.
 - The id rule: `^[a-z0-9][a-z0-9_-]{0,39}$`.
@@ -358,7 +358,7 @@ The renderer library, `mdx-m3-viewer`, is viewer code (operator
   panel's right edge (R-VIEW-24).
 - With the gallery closed, its tabs and handle stay clickable at the
   window edge. A tab click opens the gallery on that game (R-VIEW-23).
-- The tab of a game that is not available is disabled. Its title is the
+- The tab of an unavailable game is disabled. Its title is the
   reason (R-VIEW-27).
 - Inside the gallery: the dataset select, the category tabs, and one pane
   per category built from its filters.
@@ -432,7 +432,7 @@ under `viewer.`:
   name their game and dataset. The chosen landmark is the origin (0) or
   one of the list.
 - Before the page starts, `main.ts` checks every stored `viewer.*` key
-  (`refusedSettings`). A key the page does not know, text that is not
+  (`refusedSettings`). A key the page does not know, text other than
   JSON, and a value its parser refuses are refused.
 - At start the game, dataset and scene choices are checked against what
   exists: a game the server cannot open, a dataset the game does not
@@ -449,10 +449,10 @@ under `viewer.`:
   `landmarkState().start`: `stored` or `default`).
 - A write is checked by the same parser first. A module cannot store
   what it could not read back.
-- The server's default game that cannot open is an error, not a
+- The server's default game that cannot open is an error instead of a
   refusal: it names no stored key.
 - Only a choice is stored as the game. The startup pick is not.
-- The camera, the grid, the backdrop and the landmarks are global, not per
+- The camera, the grid, the backdrop and the landmarks are global instead of per
   scene.
 
 ## 11. Tests
@@ -567,7 +567,7 @@ full run of section 13.
 | 61 | [today] | `ground-sky.spec`, `grid-levels.spec` |
 | 62 | [today] | `ground-sky.spec`, `skyboxes.spec` |
 | 63 | [today] | `landmarks.spec`, `landmarks-store.spec` |
-| 66 | [plan] | Implemented, not verified. `edges.spec`: 8 of 9 passed in one run; the ninth passed alone after a test fix. |
+| 66 | [plan] | Implemented and unverified. `edges.spec`: 8 of 9 passed in one run; the ninth passed alone after a test fix. |
 | 70 | [today] | `scenes.spec` |
 | 71, 74 to 77 | [today] | `scenes.spec`, `scene-document.spec` (unit) |
 | 72, 73 | [today] | `settings.spec` (unit), `landmarks-store.spec`, `side.spec`, `scenes.spec`, `game-tabs.spec` |
@@ -614,7 +614,7 @@ history.
 | O-VSPEC-3 | Closed (operator 2026-11-29): keep deferred. A capability for a format's own effects (particles, lights) stays with probes and post passes until a second format needs it. |
 | O-VSPEC-6 | Section 16 was written from the page code and the test titles. What no test asserts there is read from the code. Review individually with O-VIEW-1, after the code work of 2026-11-29. |
 | O-VSPEC-7 | Closed (operator 2026-11-29): `held` follows the bake below (a unit showing its model's bake reads held when the package holds that file), and the In game tile names which owner and skin baked what it shows (`baker`). Done in code and tests: `view.owner_state(..., current_sha)` compares the serving bake's file hash, `statewriter._current_sha`, `OwnerState.baker`, the In-game tile "baked by <owner> · <skin>"; `test_view_owner` (10 tests). Was [agent] 2026-11-26: an owner's `held` was true only when the owner itself had a bake the package holds, so a unit showing a bake below read false and its tile wrongly said "not in the package yet". |
-| O-VSPEC-8 | [closed] 2026-11-29, operator: a pick of the original must apply. While a bake stands in the owner's chain the picks count against what the game shows now (`applyBase`); that baseline stays. The auto re-bake on save and the Original save target added the same day were reverted (operator: keep R-HD-136 and R-PC-56); Save to Skin… sets picks only, a bake stays a separate act. 17.6.2. Was: [agent] 2026-11-26, the texture window on a unit whose model file is baked (`unit:Barracks`) showed no draft bar after a click on the tile the game shows: a pick was counted against the target Save to Skin… offers (`baseOf`, R-VIEW-133), not against In game. |
+| O-VSPEC-8 | [closed] 2026-11-29, operator: a pick of the original must apply. While a bake stands in the owner's chain the picks count against what the game shows now (`applyBase`); that baseline stays. The auto re-bake on save and the Original save target added the same day were reverted (operator: keep R-HD-136 and R-PC-56); Save to Skin… sets picks only, a bake stays a separate act. 17.6.2. Was: [agent] 2026-11-26, the texture window on a unit whose model file is baked (`unit:Barracks`) showed no draft bar after a click on the tile the game shows: a pick was counted against the target Save to Skin… offers (`baseOf`, R-VIEW-133) instead of In game. |
 
 ## 16. Feature behaviour
 
@@ -696,7 +696,7 @@ move that starts it moves nothing, so nothing jumps or snaps. A fast drag
 acts from the press point, so it does not lose its quick travel. The select rectangle
 still starts at the press point. One rule for the left, middle and right
 button, in `features/controls`, `features/pick` and `features/select`.
-Ctrl + left with a selection is a hold, not a drag: it turns the units
+Ctrl + left with a selection is a hold instead of a drag: it turns the units
 from the press on.
 
 The cancel key (Escape) during a unit move or turn puts every unit it
@@ -828,7 +828,7 @@ key is not used: the browser takes it before the page.
 
 ### 16.7 Clipboard
 
-- The clipboard is kept in the page. It is not the system clipboard.
+- The clipboard is kept in the page. It is separate from the system clipboard.
 - A copy keeps what defines the item: game, dataset, record or file,
   variant, scale, angle, animation, pick, options.
 - A paste keeps the shape of the group. Its centre goes under the pointer,
@@ -1045,7 +1045,7 @@ passed yet.
 - A request, and each request of a skin upscale, answers once the index shows it or its variant, at most 30 s
   after its process started. What the index held of that variant before,
   an attempt that failed or a stale variant, does not count.
-- A variant made, not stale, with no open request of its recipe, is not
+- A variant made and fresh, with no open request of its recipe, is not
   asked for again: such a request writes nothing the index would show, so
   the wait ran out after 30 s and the skin upscale reported it failed
   (`ghost-upscale`, 2026-11-26).
@@ -1128,7 +1128,7 @@ What the server says of one owner:
 - An original is served by the asset route. For a texture it is the file
   the index's origin table names for the asset in that dataset
   (R-VIEW-112, R-VIEW-33). The viewer does not decide the original itself:
-  an asset the table does not hold is reported as unknown, not guessed from
+  an asset the table does not hold is reported as unknown instead of guessed from
   the game's listing (B16, 2026-11-29).
 
 ### 17.3 Texture window
@@ -1471,7 +1471,7 @@ One dialog for both windows (R-VIEW-133).
     The Original save target and the auto re-bake added 2026-11-29 were
     reverted the same day (operator: keep R-HD-136 and R-PC-56).
 - First (`firstSaveInto`): the instance's skin when the owner has it and
-  it is not Original; else the new skin.
+  it differs from Original; else the new skin.
 - What a pick changes against (`applyBase`): while a bake stands in the
   owner's chain (its own or one below), what the game shows now
   (`shows`), for the window's bar and the dialog alike; else what the
@@ -1532,11 +1532,11 @@ enlarges on a GPU.
 | Area | Proves | Negative | Spec |
 | --- | --- | --- | --- |
 | Routes | the page and its script are served | the pick, default and chain routes: 404 | `texture-service-api` (unit) |
-| Start | the server lists every dataset in a state index that was not there | a name that is no texture is unknown | `texture-service-api` (unit) |
+| Start | the server lists every dataset in a state index that was missing | a name that is no texture is unknown | `texture-service-api` (unit) |
 | State read | the states of one model's textures are read from the index, the same each time (the 250 ms bound is not tested, section 11) | no read fails beside eight writers | `texture-service`, `texture-service-api` (unit) |
 | Judge | the route has a texture judged | an unknown name: 400 | `texture-service-api` (unit) |
 | Instance add | the instance is added and usable while states stall or fail | no skin controls until the owner is in | `texture-service` |
-| Gone request | a killed request shows as failed and may be asked again | while it runs it is not failed | `texture-service-api` (unit) |
+| Gone request | a killed request shows as failed and may be asked again | while it runs it shows no failure | `texture-service-api` (unit) |
 | Request | input, model and factor give the variant; it is listed | `seedvr2` on a data texture: 400, nothing queued; 3x, a size no factor gives, a body with factor and size: 400 | `texture-service-api` (unit) |
 | Largest side | `TEXTURE_MAX_SIDE=1024`: the head says 1024; every factor's size is at most it; the states are written again at the start without a whole index | a size past it: 400, nothing queued; an owner upscale that asks for nothing: 400, no skin stored, the dialog's button disabled | `texture-max-side` (e2e, its own server) |
 | Dialog | the disabled models and factors match the state, each factor with its size; submit queues | `pbrify` and `seedvr2` on a data texture cannot be chosen; a factor no texture can have asks for nothing | `skin-choices` (unit); the owner dialog in `texture-variants`. The texture card's dialog in the page: not tested (removed 2026-11-25) |

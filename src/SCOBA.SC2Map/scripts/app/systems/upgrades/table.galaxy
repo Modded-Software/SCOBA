@@ -1,0 +1,79 @@
+// Module: systems/upgrades/table
+// What an upgrade is, stated once for both tabs (REQ-UPGRADES R-UPG-7,
+// SPEC-UPGRADES 4): the rows of core/upgrades. The hero rows are stated
+// here. The army rows come from the game data (systems/upgrades/army).
+
+bool gf_UpgRowIs (int lp_row) {
+    return lp_row >= 0 && lp_row < gv_upgRows;
+}
+
+// A new row with no cost and no engine upgrade yet. c_UPG_NO_ROW_ID, and
+// a count: the table is full.
+int gf_UpgRowAdd (int lp_tab, int lp_group, int lp_race, string lp_name, text lp_title, string lp_icon, int lp_ranks, int lp_level, int lp_costKind) {
+    int lv_row = gv_upgRows;
+    int lv_r;
+
+    if (lv_row >= c_UPG_ROWS) {
+        gv_upgRowsLost += 1;
+        return c_UPG_NO_ROW_ID;
+    }
+    gv_upgRowTab[lv_row] = lp_tab;
+    gv_upgRowGroup[lv_row] = lp_group;
+    gv_upgRowRace[lv_row] = lp_race;
+    gv_upgRowName[lv_row] = lp_name;
+    gv_upgRowTitle[lv_row] = lp_title;
+    gv_upgRowIcon[lv_row] = lp_icon;
+    gv_upgRowTipLink[lv_row] = "";
+    gv_upgRowRanks[lv_row] = MinI(MaxI(lp_ranks, 1), c_UPG_RANKS - 1);
+    gv_upgRowLevel[lv_row] = lp_level;
+    gv_upgRowCostKind[lv_row] = lp_costKind;
+    gv_upgRowTechLevels[lv_row] = false;
+    for (lv_r = 0; lv_r < c_UPG_RANKS; lv_r += 1) {
+        gv_upgRowMinerals[lv_row][lv_r] = 0;
+        gv_upgRowVespene[lv_row][lv_r] = 0;
+        gv_upgRowTech[lv_row][lv_r] = "";
+    }
+    gv_upgRows += 1;
+    return lv_row;
+}
+
+// One engine upgrade with a level per rank (a hero row).
+void gf_UpgRowTechLevels (int lp_row, string lp_tech) {
+    int lv_r;
+
+    if (!gf_UpgRowIs(lp_row)) {
+        return;
+    }
+    gv_upgRowTechLevels[lp_row] = true;
+    for (lv_r = 1; lv_r <= gv_upgRowRanks[lp_row]; lv_r += 1) {
+        gv_upgRowTech[lp_row][lv_r] = lp_tech;
+    }
+}
+
+int gf_UpgHeroRow (string lp_name, string lp_icon, int lp_ranks, int lp_level) {
+    return gf_UpgRowAdd(c_UPG_TAB_HERO, -1, c_UPG_RACE_NONE, lp_name, StringToText(lp_name), lp_icon, lp_ranks, lp_level, c_UPG_COST_LEVEL);
+}
+
+// The nine hero rows (R-UPG-10). Their order is the order of the tab and
+// of the constants c_UPG_DOUBLE_JUMP to c_UPG_GUARDIAN_ANGEL.
+void gf_UpgTableHero () {
+    gf_UpgHeroRow("Double Jump", "Assets\\Textures\\btn-ability-terran-stimpack-color.dds", 3, 3);
+    gf_UpgHeroRow("Dash", "Assets\\Textures\\btn-ability-protoss-blink-color.dds", 3, 3);
+    gf_UpgRowTechLevels(gf_UpgHeroRow("Damage Reduction", "Assets\\Textures\\btn-techupgrade-terran-combatshield-color.dds", 7, 5), c_UPG_TECH_ARMOR);
+    gf_UpgRowTechLevels(gf_UpgHeroRow("Ability Energy Cost Reduction", "Assets\\Textures\\btn-tips-terran-energynova.dds", 7, 5), c_UPG_TECH_ENERGY);
+    gf_UpgRowTechLevels(gf_UpgHeroRow("Ammunition", "Assets\\Textures\\btn-upgrade-terran-infantryweaponslevel1.dds", 7, 5), c_UPG_TECH_AMMO);
+    gf_UpgRowTechLevels(gf_UpgHeroRow("Stun Grenades", "Assets\\Textures\\btn-ability-terran-tosh-mindblast.dds", 5, 11), c_UPG_TECH_STUN);
+    gf_UpgRowTechLevels(gf_UpgHeroRow("Explosive Grenades", "Assets\\Textures\\btn-ability-terran-nuclearstrike-color.dds", 5, 13), c_UPG_TECH_BLAST);
+    gf_UpgRowTechLevels(gf_UpgHeroRow("Burning Grenades", "Assets\\Textures\\btn-unit-terran-shredderirradiate.dds", 5, 15), c_UPG_TECH_BURN);
+    gf_UpgHeroRow("Guardian Angel", "Assets\\Textures\\btn-ability-terran-heal-color.dds", 1, 30);
+}
+
+// The table. It fills once: the hero rows first, so a hero row's number
+// is its constant. Called by whoever needs a row.
+void gf_UpgTableInit () {
+    if (gv_upgRows > 0) {
+        return;
+    }
+    gf_UpgTableHero();
+    gf_UpgTableArmy();
+}

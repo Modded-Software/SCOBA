@@ -40,9 +40,9 @@ passing check. **[plan]** not in the code. **[operator]** only a person
 can judge it.
 
 Source of a fact: **[read]** read in PhotoCraft's source at the pin of
-section 5.1, not run. **[machine]** seen on this machine on 2026-11-25.
+section 5.1, never run. **[machine]** seen on this machine on 2026-11-25.
 **[trial]** measured by a trial of section 13. **[told]** said by a page
-that is not PhotoCraft's own; not checked.
+other than PhotoCraft's own; unchecked.
 
 ## 3. Facts
 
@@ -59,7 +59,7 @@ that is not PhotoCraft's own; not checked.
 | P7 | One dependency is fetched from git by revision (`storytold/craft-libs`). The interface translations are a second repository, at the revision in `craft-i18n.rev`. Without them the build is English only. | [read] `Cargo.toml`, `Dockerfile` |
 | P8 | The site is static files. It has no server code. Every address in its page is relative, so it works below any path, and the packaging script says it works inside a frame. | [read] `packaging/web/README.md`, `packaging/web/package.sh` |
 | P9 | The server must send `.wasm` as `application/wasm`. | [read] `packaging/web/README.md` |
-| P10 | The app draws with WebGPU when the browser has it, else with WebGL2. The address flags `?webgl` and `?cpu` force WebGL2 and the CPU canvas. Upstream says WebGPU needs a secure context: `https://` or `http://localhost`. The viewer is opened at `127.0.0.1`. The site starts there in the test browser (S2). Which of the two it draws with there was not recorded. | [read] `apps/photocraft-web/src/web.rs`, `packaging/web/README.md`; [trial] S2 |
+| P10 | The app draws with WebGPU when the browser has it, else with WebGL2. The address flags `?webgl` and `?cpu` force WebGL2 and the CPU canvas. Upstream says WebGPU needs a secure context: `https://` or `http://localhost`. The viewer is opened at `127.0.0.1`. The site starts there in the test browser (S2). Which of the two it draws with there is unrecorded. | [read] `apps/photocraft-web/src/web.rs`, `packaging/web/README.md`; [trial] S2 |
 | P11 | The browser app runs on one thread. | [read] `docs/development.md` |
 | P12 | The page has no script of its own, no `postMessage`, and no address flag that names a file to open. | [read] `apps/photocraft-web/index.html`, `web.rs` |
 | P13 | A file reaches the app in two ways: the browser's file chooser, and a drop on the canvas. Both end in a queue of name and bytes, `Services::inbox`, that the app drains each frame and opens as documents. | [read] `web.rs`, `crates/ui-egui/src/app/frame.rs` |
@@ -68,7 +68,7 @@ that is not PhotoCraft's own; not checked.
 | P16 | A document opened from the queue has no path. **File > Save** on it suggests the document's name with the extension `psd`. A PNG comes out of **Export As**. | [read] `crates/ui-egui/src/app/files.rs` |
 | P17 | The shell holds the app, and through it the open document. | [read] `web.rs` |
 | P18 | Preferences are kept in the browser's `localStorage` under `photocraft.preferences`; brush presets in IndexedDB. Both belong to the address the site is served from. | [read] `web.rs` |
-| P19 | The app asks before the page is left with work that is not saved. A module that traps shows a "PhotoCraft stopped" message with a reload link. | [read] `web.rs`, `index.html` |
+| P19 | The app asks before the page is left with unsaved work. A module that traps shows a "PhotoCraft stopped" message with a reload link. | [read] `web.rs`, `index.html` |
 | P20 | The app reads and writes DDS, PSD and its own layered format. | [read] `web.rs`, `files.rs` |
 | P21 | The release archives of the browser build from v0.17.0 to v0.23.1 are said not to start: the app's script imports a small helper that the archive holds in another folder. The packaging script copies the script and not the helper, which fits. A build straight from Trunk keeps them together. | [told] a community page; [read] `packaging/web/package.sh` |
 | P22 | The `.wasm` of v0.23.1 is said to be 37.5 MiB, 15.2 MiB compressed. The one built here, English only and with the bridge, has 32,090,848 bytes. | [told]; [trial] S1 |
@@ -165,12 +165,12 @@ says "photocraft present" and runs no step (R-PC-3).
 | --- | --- |
 | `toolchain` | installs the pinned Rust toolchain with its WebAssembly target into the tools folder, with the machine's `rustup` and the two home variables set. The shared toolchain is not touched (R-PC-6). |
 | `trunk` | fetches the pinned Trunk archive once, checks it against the pinned SHA-256, unpacks the binary into the tools folder. Another hash is an error that names the archive to delete. |
-| `clone` | clones the source at the tag into the first clone, when it is not there. A clone that does not hold the pinned commit is an error. |
+| `clone` | clones the source at the tag into the first clone, when that clone is missing. A clone that does not hold the pinned commit is an error. |
 | `tree` | deletes the build tree and clones it from the first clone at the tag. A tag that names another commit is an error. Then applies each patch in name order, with git, inside the tree. A patch that does not apply is an error that names it. |
 | `build-site` | `trunk build --release --locked` in the tree's `apps/photocraft-web` |
 | `build-renderer` | `cargo build` with the pinned words, for this machine, with the same toolchain |
 | `check-site` | `index.html`, a script, one `.wasm` of more than 1 MiB, no address in the page that starts at the root, and upstream's four licence files in the tree |
-| `check-renderer` | the built renderer makes two pictures, builds a PSD with one group for each, and writes one PNG per group. The step checks that both files are there. Their pixels are compared by the host tests of section 12, not by this step. |
+| `check-renderer` | the built renderer makes two pictures, builds a PSD with one group for each, and writes one PNG per group. The step checks that both files are there. Their pixels are compared by the host tests of section 12 instead of this step. |
 | `install` | copies both results to a new folder beside the install, adds upstream's licence, notice and attribution files (R-PC-8), a fonts manifest and the pin record, then renames the folder to the install. A step that failed before leaves the old install as it is (R-PC-7). |
 
 - The builds run with a path of their own: the tools folder, the pinned
@@ -243,7 +243,7 @@ shapes are `shared/edits.ts`.
 
 | Method and route | Reply |
 | --- | --- |
-| `GET /photocraft/<file>` | a file of the site. `.wasm` as `application/wasm`. A file that is not there: 404, never the page. |
+| `GET /photocraft/<file>` | a file of the site. `.wasm` as `application/wasm`. A missing file: 404, never the page. |
 | `GET /api/health` | also `photocraft`: whether it is installed, the install's recorded pins, or why there is none |
 | `GET /api/<game>/textures/edit?dataset=` | the sessions of the dataset's textures, each with its state (section 8) |
 | `POST /api/<game>/textures/edit/open?dataset=` | takes an asset and a variant. Makes or resumes their session; its state. A texture not judged yet is judged first. |
@@ -267,8 +267,8 @@ shapes are `shared/edits.ts`.
 - The server sends files as they are, with no compression. The site
   started in 306 ms in the test browser (S2). No compressed copy is made.
 - A session id is 16 hex digits (section 8). A plane is one of the
-  session's plane names. Anything else: 400. A session that is not
-  there: 404. Another method: 405.
+  session's plane names. Anything else: 400. A missing
+  session: 404. Another method: 405.
 - A written scratch is streamed to a new name and renamed. The server
   never holds it whole in memory (M5). A scratch may be at most 1 GiB;
   more is a 413 and no file changes. [agent]
@@ -551,7 +551,7 @@ Limits (R-PC-80 to R-PC-83, SPEC-HD-TEXTURES 4.5):
 - A bake does not look at the numbers of a user-made variant.
 - A variant a model makes from a user-made one is a model's: the limits
   apply to it. Its reference is the nearest user-made variant among its
-  inputs, not the original (R-PC-83). The reference is used where the
+  inputs instead of the original (R-PC-83). The reference is used where the
   original is used today: as the source the join matches the coarse
   content to, and as what the numbers compare with.
 - A variant with no user-made variant among its inputs keeps the
@@ -596,7 +596,7 @@ as another program would. The tests passed in targeted runs on
 | --- | --- | --- | --- |
 | Pins | `deps.sh` holds every pin; the install's record equals them | a later patch: the check names the pin the install was built without; a record with a pin that is gone: out of date | host `deps/test_deps_photocraft` |
 | Provisioning steps | the steps run in order, on the build tree; the install has the site, the renderer, the licence files, the fonts manifest and the record; a present install does no work; a stale one is built again | a Trunk archive of another hash, a patch that does not apply, a site with too small a module, a first clone at another commit: each stops the steps, names the step and its log, and leaves the old install | host `deps/test_deps_photocraft`, with the build's tools as stand-ins |
-| Site routes | the page, the script and the `.wasm` are served, the `.wasm` as `application/wasm`; the health answer has the pins | a file that is not there: 404, not the page; no install: 404, the edit routes 503, and the health answer says why | e2e `photocraft-site`; unit `photocraft-absent` |
+| Site routes | the page, the script and the `.wasm` are served, the `.wasm` as `application/wasm`; the health answer has the pins | a missing file: 404 and never the page; no install: 404, the edit routes 503, and the health answer says why | e2e `photocraft-site`; unit `photocraft-absent` |
 | Session open | the folder holds a base per plane, the scratch and the record; the scratch has one group per plane, in order, each with one layer `base`; a second open answers the same session | a variant that is no variant of the texture, a texture with no role: refused, no session | host `textures/test_edits`; unit `texture-edits-api` |
 | States | unchanged, edited, transferred and stale each from files that make it | a scratch saved again with other bytes and the same planes is unchanged | host `textures/test_edits`, `test_edit_transfer` |
 | Layers | a layer with a mask and a blend mode, and an adjustment layer, change their plane only; a hidden group is still read | a hidden added layer changes nothing | host `textures/test_edits` |
@@ -628,7 +628,7 @@ Not proven by a test:
 Not for a test (R-PC-61): O-PC-1 to O-PC-6 of the requirements. A
 screenshot of the editor proves nothing here.
 
-R-PC-74 has no test of its own with a program that is not PhotoCraft:
+R-PC-74 has no test of its own with a program other than PhotoCraft:
 none is provisioned. The Detecting row writes the scratch with the
 renderer. A scratch edited in another editor is an operator check until
 one is provisioned (O-PCS-9).
@@ -653,12 +653,12 @@ design rests on these results. A new pin means they are run again
 - The editor's side of S3, S5 and S6 is now a test of section 12
   (`texture-edit-window`), on the session's own routes.
 - How a plane group made see-through renders was not tried. The check
-  refuses any pixel that is not opaque (section 10).
+  refuses any pixel below full opacity (section 10).
 
 ## 14. Requirement state
 
 The state is that of the tests of section 12 that cover the group. A
-group is [host] or [run] when its named tests passed; that is not a
+group is [host] or [run] when its named tests passed; that makes no
 claim for every clause of every requirement in it.
 
 | Requirements | Section | State |
@@ -666,7 +666,7 @@ claim for every clause of every requirement in it.
 | R-PC-1 to R-PC-9 | 5 | [host] the steps, with the build's tools as stand-ins. [machine] the real build and install (S1). |
 | R-PC-10 to R-PC-13 | 5.4, 7 | [run]. The Ansible step: [machine], with a present install only. |
 | R-PC-20 to R-PC-29 | 6, 9.1, 9.2 | [run]. How the editor looks and works: [operator], O-PC-1 to O-PC-6. |
-| R-PC-70 to R-PC-76 | 8, 9.4, 9.5, 10 | [host], [run]. R-PC-74 with a program that is not PhotoCraft: [operator] (O-PCS-9). |
+| R-PC-70 to R-PC-76 | 8, 9.4, 9.5, 10 | [host], [run]. R-PC-74 with a program other than PhotoCraft: [operator] (O-PCS-9). |
 | R-PC-30 to R-PC-35, R-PC-37 | 8, 9.1, 9.5 | [host], [run] |
 | R-PC-40 to R-PC-44 | 8, 9.3 | [run] |
 | R-PC-50 to R-PC-59 | 9.4, 10 | [host], [run]. R-PC-53's reason in the dialog: [built]. |
@@ -680,7 +680,7 @@ claim for every clause of every requirement in it.
 | O-PCS-1 | The pin is a release of a project in early alpha (P2). A new pin means the patches are applied again and S2 to S8 are run again. |
 | O-PCS-2 | The bound of section 7 (1 GiB), the 2 s of 9.3 and the 60 s of 9.2 are the agent's numbers. |
 | O-PCS-3 | Two editors on one session have no lock (section 8). |
-| O-PCS-4 | An edited variant has one size. A smaller size of it would be its mip chain without the largest levels, as for other variants; not designed. |
+| O-PCS-4 | An edited variant has one size. A smaller size of it would be its mip chain without the largest levels, as for other variants; no design yet. |
 | O-PCS-5 | Confirmed (operator 2026-11-29, O-PC-16 closed): the session list is per dataset; sessions are shared by origin, so one session can show in two datasets' lists. |
 | O-PCS-6 | By its id an edited variant can be the input of an upscale request. Whether the request code takes it as one is not read and not designed. |
 | O-PCS-7 | The session and transfer routes write into the texture store, as the request and skin routes do. The server listens on this machine only. No further guard is designed. |

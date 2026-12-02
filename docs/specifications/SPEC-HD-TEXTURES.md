@@ -147,7 +147,7 @@ kept in one folder (4.4).
 - A `pbrify` or `fast` step whose input already has a side of 4096 is
   refused: it can add nothing.
 - The size rule needs the original's longest side. A side of 0 or below
-  is an error, not a size. An original whose DDS header cannot be read
+  is an error instead of a size. An original whose DDS header cannot be read
   has no size: it is a state with its reason (4.9), and no request of it
   is offered or made. The colour-plane rule needs no size
   (`model_refusal`).
@@ -157,7 +157,7 @@ kept in one folder (4.4).
 One step, per plane:
 
 1. The input is the plane of the input variant, or of the original.
-2. An input above 2048 on a side is halved until it is not.
+2. An input above 2048 on a side is halved until no side is above 2048.
 3. The runner upscales it four times. Only for a texture that tiles are
    its edges made to match (`--tiling`); for one that does not, its edges
    are taken as they come.
@@ -188,7 +188,7 @@ the input, the changed planes, the hash and the session.
 
 The folder named by `TEXTURE_STORE`. `scripts/paths.sh` derives it as
 `SC2_BUILD/texture-store` (SPEC-PATHS); unset, the pipeline stops. Not in
-git, not on the repository disk (R-HD-85). The store holds no queue: the queue is the runner's.
+git, off the repository disk (R-HD-85). The store holds no queue: the queue is the runner's.
 
 | Path | Holds |
 | --- | --- |
@@ -221,7 +221,7 @@ git, not on the repository disk (R-HD-85). The store holds no queue: the queue i
   one. A failed request leaves no variant. Upscaled planes stay
   (R-HD-100).
 - The runner's version covers the tool's locked dependencies and the
-  modules that decide pixels, not its queue or command line.
+  modules that decide pixels and leave out its queue and command line.
 - An entry does not say whether its variant has a problem. That is worked
   out from the entry's numbers and the texture's description (4.5), and
   kept in the index (4.9).
@@ -288,12 +288,12 @@ upscale reads its source once, and keeps no link to it.
   owner's skins named `New Skin <number>` (ignoring case), from 1. A
   deleted number below the highest is not taken again. The answer names
   the skin made (`skin`). It is stored, renamed, baked and deleted as any
-  skin; any number of them may be there. Nothing is offered that was not
+  skin; any number of them may be there. Nothing is offered unless it was
   made. The owner's state names the next one (`next`, 4.9).
 - A skin is read under the name it is stored with. Reading renames
   nothing and writes nothing. A skin `new` stored before New Skin N is an
   ordinary skin of that name.
-- A skin may name a variant that is not made yet. Until it is made, the
+- A skin may name a variant that is still to be made. Until it is made, the
   texture shows its original, with the request's state.
 - A skin may name `original` for a texture. Baked, it shows the original
   over the bakes of the layers below, and packages no file.
@@ -365,7 +365,7 @@ upscale reads its source once, and keeps no link to it.
 A request is one texture and one variant id (R-HD-97).
 
 **Design: a process per click (D42, operator 2026-11-29).** This is the
-chosen architecture of a single-operator tool, not a set of accidents. Each
+chosen architecture of a single-operator tool instead of a set of accidents. Each
 change the viewer asks for spawns the CLI as its own process; a request
 outlives the server that asked for it and is read back by polling
 `request.json` (its pid and start time) and the runner's `job.json`. The
@@ -422,7 +422,7 @@ Each state has one source. The index holds a copy of it for readers
   - Kept without planes: the file is the mip chain of a larger kept file
     without its largest levels. No larger file: refused with the reason.
   - The kept entry, its marks and its other files stay byte for byte. The
-    new size is a new variant beside (a revision id, `recipe~N@size`), not a
+    new size is a new variant beside (a revision id, `recipe~N@size`) instead of a
     key added to the kept entry. The new variant carries no acceptance mark.
   - A step before the last is not given a size: its planes are the input
     (below).
@@ -444,7 +444,7 @@ Each state has one source. The index holds a copy of it for readers
     model of `pbrify~2` is `pbrify`. Its title is `PBRify #2 at 512`.
   - Which id serves a request (`results.served`): from the revision
     asked for upward, the first recipe that is sound or not kept. Sound:
-    kept, not stale, its edges of the texture's rule. So a second
+    kept and fresh, its edges of the texture's rule. So a second
     request of `pbrify@512` finds `pbrify~2@512` and makes no `~3`.
     `[agent]`
   - `request` names the id that served it as `variant`, and the id it
@@ -454,7 +454,7 @@ Each state has one source. The index holds a copy of it for readers
   - The transfer of an edit follows the same rule: an edit kept for
     another original gets a revision.
 - Chain reuse (R-HD-159). A step before the last takes the kept
-  variant its id names as input, as it is; it is not made again.
+  variant its id names as input, as it is; nothing makes it again.
   - Kept with planes: its planes, halved to the step's size (4.3).
   - Kept without planes: the file of the step's size is read, checked
     against the entry's hash, decoded and split by the role. No file of
@@ -535,7 +535,7 @@ For SC2 (5.1) the kinds are:
 | names the map shows that have no model | `sc2/shown.py` |
 | terrain fields that cannot be read | the terrain listing |
 | model entries that name no file | the model listing, of every entry |
-| model files the data names that are not there | the model listing, of every entry |
+| model files the data names that are missing | the model listing, of every entry |
 
 ### 4.9 State index
 
@@ -611,7 +611,7 @@ names is listed too: the two are separate facts.
   model (`asks` is empty).
 - A skin, a bake and a package read no original that is known.
 - A package writes every row of the dataset again (`changed_all`). A row
-  whose original file is gone since the last `index` is refused, not
+  whose original file is gone since the last `index` is refused instead of
   dropped: "its original cannot be read (...); the index is out of
   date: run index, then this again". The package itself is written
   then; the index is not.
@@ -843,8 +843,8 @@ the reading of that folder without it.
 
 `validate-map.py` reads the built map only. It fails when a catalog names
 a packaged file that is absent, a packaged file is named by nothing, a
-packaged file lacks the prefix, a packaged texture has a side that is
-not a power of two, a short mip chain, or more than 16 bytes after the
+packaged file lacks the prefix, a packaged texture has a side other than
+a power of two, a short mip chain, or more than 16 bytes after the
 last mip, or a catalog does not read back through the note.
 
 A partly upscaled terrain mixes sharp and soft ground. So when one
@@ -870,7 +870,7 @@ its files and NODExport are those of
 ### 6.1 Settings and dataset
 
 - `GHOST_PATH`: the extracted build, a viewer setting of
-  `webviewer/local.env` (SPEC-VIEWER-GHOST 3), not a work path of
+  `webviewer/local.env` (SPEC-VIEWER-GHOST 3) instead of a work path of
   SPEC-PATHS. `NODSDK_EXPORT`: the NODExport program; unset,
   `build/nodsdk/cmake/NODExport` below `WEBVIEWER_WORK`
   (`workpaths.path`), where the viewer's link points. Both are read
@@ -913,7 +913,7 @@ its files and NODExport are those of
   (most triangles) do. Was: every Ghost texture taken to tile, so Nova's
   textures missed the seam limit and were upscaled with matched edges
   (operator 2026-11-26).
-- No role, with the reason, before the file is read: a file that is not
+- No role, with the reason, before the file is read: a file other than
   `.dds`; a material whose shader is `sky`, `invis` or `video`, or starts
   with `constraint_`, when no other material names the file.
 - No role, with the reason, from the file: a cube map, a volume, a format
@@ -962,7 +962,7 @@ Registered by the adapter in `CODECS` (R-HD-109). No core codec changes.
   or empty. It is JSON in the row, so the schema number stays 4.
 - The adapter's `package` and `check` raise the same reason.
 - The interface gained `bakes` with this change. That is one core edit
-  for a new rule of every game, not for Ghost alone (R-HD-110).
+  for a new rule of every game instead of Ghost alone (R-HD-110).
 
 ## 7. Requirement State
 
@@ -986,21 +986,21 @@ passed on that day.
 | R-HD-134 | [host]; [e2e] for the viewer | `test_dataset.py` (by factor, kept with reason, nothing asked: refused and nothing stored), `test_cli_skins.py`, run 2026-11-26; an upscale without a name makes New Skin 1 then New Skin 2 (`test_dataset.py`); `texture-max-side`, `texture-variants` (e2e) |
 | R-HD-137 | [host]; [e2e] for the viewer | `test_skins.py` (next_new counts up from the highest, a name that only starts so is none; every row of `skin_names.json`; a stored `new` read as `new`, nothing written), `test_new_skin.py` (copies count up and stand side by side, a deleted number is not taken again; a New Skin N bakes and renames, the bake follows; taken and reserved names refused, nothing requested), `test_dataset.py`, `test_dataset_bakes.py`, `test_index.py` (negative: nothing offered above a bake); `texture-new-skins` (e2e); run 2026-11-26 (host 526 OK, e2e 47 passed) |
 | R-HD-97 to 100 | [host] for chains; [plan] for variant ids | `test_requests.py`, `test_requests_kept.py`, `test_arc_queue.py`; R-HD-98 on GPU 1 is not run |
-| R-HD-140 to 143 | [host] for what the package writes; not in game | `test_sc2_owners.py`, run 2026-11-25; E-1, E-2 need a game run |
+| R-HD-140 to 143 | [host] for what the package writes; untested in game | `test_sc2_owners.py`, run 2026-11-25; E-1, E-2 need a game run |
 | R-HD-144 | [plan] | event-line models are not copied (section 5.2) |
 | R-HD-145 | [host] | `test_sc2_game.py` (`PackageTest`, terrain tests) |
 | R-HD-101 to 106, 54, 22 | [host] for picks; [plan] for bakes | `test_package.py`, `test_sc2_game.py` (`PackageTest`), `test_sc2_packaged.py`, `test_cli_bake.py`, `test_sc2_check.py` (`BuiltMapTest`) |
 | R-HD-24 | [host] | `test_sc2_check.py` (`CheckTest`) |
-| R-HD-21, 55 | [boot] | run `tps/20261124-220055`, picks; not run with bakes |
+| R-HD-21, 55 | [boot] | run `tps/20261124-220055`, picks; never run with bakes |
 | R-HD-107 to 111 | [host] | `test_registry.py`, `doubles.py`: a second game, a second format, a stand-in upscaler |
-| R-HD-115, 150 to 155 | [host] [viewer], run 2026-11-25; not on the GPU queue (O-HDS-17) | `test_ghost_game.py` (a made-up build, a stand-in NODExport), `test_ghost_codecs.py`, `test_ghost_bake.py`; SC2 keeps refusing DXT3 with Ghost's codecs loaded (`test_sc2_sources.py`); viewer `ghost-upscale`, `ghost-bake-off`, `ghost-textures`, `ghost-mix`, `texture-edit-button` |
-| R-HD-160 | [host], run 2026-11-26 (section 10, Guards); the 145 live bakes hold no pin until baked again | `test_dataset_bakes.py`: a bake pins each named variant's hash, not the original; an unbake removes the pins; a rename keeps them; a terrain bake pins too. `test_package.py`: a pinned bake whose variant has another file now fails the package and names each such bake with its `bake` command; baked again, it packages. Negative: a bake of the same variant by an owner whose pin matches is not named; a bake without pins packages as before; nothing is written by a refused package |
+| R-HD-115, 150 to 155 | [host] [viewer], run 2026-11-25; off the GPU queue (O-HDS-17) | `test_ghost_game.py` (a made-up build, a stand-in NODExport), `test_ghost_codecs.py`, `test_ghost_bake.py`; SC2 keeps refusing DXT3 with Ghost's codecs loaded (`test_sc2_sources.py`); viewer `ghost-upscale`, `ghost-bake-off`, `ghost-textures`, `ghost-mix`, `texture-edit-button` |
+| R-HD-160 | [host], run 2026-11-26 (section 10, Guards); the 145 live bakes hold no pin until baked again | `test_dataset_bakes.py`: a bake pins each named variant's hash instead of the original; an unbake removes the pins; a rename keeps them; a terrain bake pins too. `test_package.py`: a pinned bake whose variant has another file now fails the package and names each such bake with its `bake` command; baked again, it packages. Negative: a bake of the same variant by an owner whose pin matches is not named; a bake without pins packages as before; nothing is written by a refused package |
 | R-HD-161 | [host] | Run 2026-11-26 (section 10, Guards, accepted; Old mark removed). `test_store.py`: a write of an entry that holds `accepted` is refused and leaves no file; a mark set by hand is read |
 | R-HD-162 | [host]; [unit] for the viewer's server; no controlled run on the live store (section 10, Live store), none with a real upscaler | Run 2026-11-26 (section 10, Guards, revert). `test_dataset.py`: an upscale over a made variant with a problem keeps the input with the reason and names nothing for it; with the mark it is named. `test_cli_skins.py`: `request --owner --skin` whose result misses a limit puts the input back and says `reverted`; over a variant, that variant is put back; the variant stays; `skin upscale` without `--defer` does the same. Negative: a sound result reverts nothing; a skin that names another variant by then is not changed; a skin that is gone changes nothing; a failed request keeps the name; `--owner` without `--skin` is a usage error and makes nothing. Viewer, `texture-service-api.spec.mjs`: an Upscale Skin of `unit:Battlecruiser` ends with the three tiling textures whose seam the tests' runner breaks back on the original, and each sound variant named; the variants stay listed |
 | R-HD-156 | [host]; [e2e] for the badge and the "named by" row (R-VIEW-160, 161) and for the Delete Variant dialog (R-VIEW-162) | Run 2026-11-26 (section 10, Named by). `test_index_named.py` `NamedByTest`: two owners name variants of one texture, one baked: the bake's line stands before the skin's, the owners in order; a skin change, a bake, a rename of the baked skin, an unbake and a delete each write the texture's row again; a bake keeps its line when its skin names another variant since; an index made anew gives the same lines. Negative: a made variant nobody names, a texture no owner names and a skin back on the original have no line |
 | R-HD-157 | [host] | `test_package.py`, run 2026-11-26: one failing variant baked by three owners names the three, their number and each `unbake` command; another variant of the texture lists its one owner; a path owner keeps single backslashes; a texture's own bake is listed with `--asset`. Negative: no owner twice, none under another variant, a sound texture is not named. Not seen in a failing build since |
 | R-HD-158 | [host]; [unit] for the viewer; no controlled run on the live store (section 10, Live store) | Run 2026-11-26 (section 10, Immutable). `test_variants.py` `RevisionTest`: `pbrify~2@512` splits to recipe `pbrify~2`, its model is `pbrify`; `~1`, `~0`, `~02`, `~` are refused. `test_store.py`: `write_recipe` on a kept recipe is refused and changes no byte. `test_requests_kept.py` `ImmutableTest`: a request on a kept variant that is stale or has edges of the other rule makes `~2`; a second request finds `~2` and runs no job; an original that is back is served by the first; a failed revision is asked again under its id. `test_cli.py`: the reply names `variant` and `asked`. `test_dataset.py`: a skin upscale names the revision; a bake of a skin that names the stale one is still refused. `test_index.py`: `remake`. `test_edit_transfer.py`: an edit kept for another original gets a revision. Viewer, `texture-service-api.spec.mjs`: the request route follows `remake`, the kept folder keeps its hashes, asked again no third is made; `skin-choices.spec.mjs`: Ask Again drops the revision from the model. Negative in each: the kept entry, files and `accepted` are the same byte for byte, no `~3` appears |
-| R-HD-159 | [host]; no controlled run on the live store (section 10, Live store) | Run 2026-11-26 (section 10, Immutable). `test_requests_kept.py` `ChainTest`: a chain over a first step kept without planes takes the colour of its decoded file and runs no job for that step; one with edges of the other rule is used as it is; a stale first step refuses the chain and leaves no request; a first step without planes and without the file of its size is refused; a file that is not the entry's fails the chain. Negative: the runner sees no call for the kept step, the kept folder is the same byte for byte, no revision of it appears |
+| R-HD-159 | [host]; no controlled run on the live store (section 10, Live store) | Run 2026-11-26 (section 10, Immutable). `test_requests_kept.py` `ChainTest`: a chain over a first step kept without planes takes the colour of its decoded file and runs no job for that step; one with edges of the other rule is used as it is; a stale first step refuses the chain and leaves no request; a first step without planes and without the file of its size is refused; a file other than the entry's fails the chain. Negative: the runner sees no call for the kept step, the kept folder is the same byte for byte, no revision of it appears |
 | R-HD-60 to 65 | section 12 | |
 | R-HD-70 to 72 | section 13 | |
 
@@ -1014,7 +1014,7 @@ passed on that day.
 | O-HDS-4 | Until 2026-11-26, 18 variants that skins and bakes named missed a limit and were packaged as accepted. Since the fix of O-HDS-18 every skin and bake names `original` for them (operator 2026-11-26). The variants stay in the store, still marked accepted. Open: whether each is made again, and what becomes of the mark. |
 | O-HDS-5 | The map shows 201 model entries; 159 of them name a picked texture. Their 287 model copies take 76 MB. The map of the variant code held 167 copies of 44 entries, 19 MB; its folder was 1134 MB and is 1186 MB now. The package step takes 18 s of the build. Whether the larger map costs load time or memory in the game is not measured. |
 | O-HDS-6 | Whether the game loads a 4096 texture named by a model file is not known. The terrain ones load (H11). |
-| O-HDS-8 | Why GPU 0 stalls on a SeedVR2 tile that fills it is not known. GPU 1 reports "out of memory" for the same tile, also while another process holds 1.3 GiB there. The tool's watch ends the stall; it does not explain it. |
+| O-HDS-8 | Why GPU 0 stalls on a SeedVR2 tile that fills it is unknown. GPU 1 reports "out of memory" for the same tile, also while another process holds 1.3 GiB there. The tool's watch ends the stall; it does not explain it. |
 | O-HDS-9 | Two requests that ask for one plane in the same instant may both submit it. The plane is then upscaled twice, with the same pixels. No lock prevents it. |
 | O-HDS-12 | Which asset folder the running game reads is not checked: whether `teen.sc2assets` ever wins over `base.sc2assets`, and which language folder an install of another language reads. The rule of 5.1 names `enus` in the code. |
 | O-HDS-13 | `newgoosculpted_diffuseblood.dds` misses the correlation limit with Upscale 4x (0.477) and with Soft 4x (0.447), so the build packages its original. Whether another model reaches the limit is not tried. |
@@ -1022,7 +1022,7 @@ passed on that day.
 | O-HDS-15 | Ghost: a texture tiles when its UVs repeat it (6.2). A material key for a wrap or clamp mode was not found in what NODExport exports; the game's material format was not searched for one. A texture named only by `envmap` is judged by the UVs too, though an environment map is not sampled by them. |
 | O-HDS-16 | Ghost: a texture several model files name, where one material reads it as colour and another as `envmap`, takes `diffuse`. Whether the environment map then looks right is not checked. |
 | O-HDS-17 | Ghost: no request has run on the real GPU queue; the host and viewer tests use the stand-in runners. |
-| O-HDS-18 | 2026-11-26, 14:50: a request of `pbrify@256+seedvr2` for `glow_haze1.dds` and `glow_red1.dds` found `pbrify` kept without planes and with edges of the other rule, so its first step made `pbrify` again in place (4.7, `requests._make`). The new entry has no `accepted` mark; its `coarse_rmse` is 4.172 and 1.635 against 1.5. 18 bakes named `glow_haze1` `pbrify@512`, 8 named `glow_red1`; the build failed on them. Fix (operator 2026-11-26, "Original everywhere"), done once by a scratch script over `skin set` and `bake`, not by a command of the pipeline: each skin and bake that named a failing variant names `original`. That was 20 variants: the two remade glows and the 18 of O-HDS-4; 118 skin lines of 52 owners, 52 bakes made again (section 10). Two of the skins were not baked: `unit:Battlecruiser` `Test` and `unit:Thor` `New Skin 1`. Two owners are model files only the built map holds (`battlecruiserlokideathslow.m3`, `goliathdeathslow.m3`); the index, synced from the map source, did not know them, so `index` ran with the built map before their commands and with the map source after. The four variants the operator remade and kept were not touched. The broken variants stay in the store. The store's bakes, skins, package record and the two packaged files of the last good build, with the scripts and logs of the fix, are kept in `$SC2_WORK/scratch/hd-fix-20261126/`. Lasting rule: R-HD-158 and R-HD-159 (4.7), built 2026-11-26: a request writes no kept recipe again, and a chain reads a first step kept without planes from its file. Measured 2026-11-26, 22:22 (section 10, Live store): 244 of the store's 285 entries hold no planes, and the same 244 hold the `accepted` text "the map had it before the store had limits". Requests ran on the store that evening. Not known: which change wrote that text into those 244 entries; no code of this repository holds it. |
+| O-HDS-18 | 2026-11-26, 14:50: a request of `pbrify@256+seedvr2` for `glow_haze1.dds` and `glow_red1.dds` found `pbrify` kept without planes and with edges of the other rule, so its first step made `pbrify` again in place (4.7, `requests._make`). The new entry has no `accepted` mark; its `coarse_rmse` is 4.172 and 1.635 against 1.5. 18 bakes named `glow_haze1` `pbrify@512`, 8 named `glow_red1`; the build failed on them. Fix (operator 2026-11-26, "Original everywhere"), done once by a scratch script over `skin set` and `bake` instead of a command of the pipeline: each skin and bake that named a failing variant names `original`. That was 20 variants: the two remade glows and the 18 of O-HDS-4; 118 skin lines of 52 owners, 52 bakes made again (section 10). Two of the skins were not baked: `unit:Battlecruiser` `Test` and `unit:Thor` `New Skin 1`. Two owners are model files only the built map holds (`battlecruiserlokideathslow.m3`, `goliathdeathslow.m3`); the index, synced from the map source, did not know them, so `index` ran with the built map before their commands and with the map source after. The four variants the operator remade and kept were not touched. The broken variants stay in the store. The store's bakes, skins, package record and the two packaged files of the last good build, with the scripts and logs of the fix, are kept in `$SC2_WORK/scratch/hd-fix-20261126/`. Lasting rule: R-HD-158 and R-HD-159 (4.7), built 2026-11-26: a request writes no kept recipe again, and a chain reads a first step kept without planes from its file. Measured 2026-11-26, 22:22 (section 10, Live store): 244 of the store's 285 entries hold no planes, and the same 244 hold the `accepted` text "the map had it before the store had limits". Requests ran on the store that evening. Not known: which change wrote that text into those 244 entries; no code of this repository holds it. |
 | O-HDS-19 | Defect against R-HD-123, seen by the operator 2026-11-26: one request kept a file of every size of its recipe (`encode.encode` wrote each size a request may ask for), and each showed as a variant: `pbrify@1024`, `@2048` and `@4096` after one Upscale. The spec said so until that day (4.3). Fix: 4.3 and 4.7, built 2026-11-26 (section 10, "One size"). The sizes already in the store stay and stay listed (operator 2026-11-26: what is generated is not touched). Until 22:22 no file of the live store's variants was newer than 20:56; the fix's first red run is of 21:02. The 11 entries made there after it, 22:37 to 23:15, hold one size file each (section 10, Live store). |
 | O-HDS-11 | The waterfall model `ZerusWaterfall` names the terrain texture `zerus_4`. It now shows the terrain's pick of it (Soft 4x at 4096). The map of the variant code gave the model a file of its own (Upscale 4x at 2048). Not seen in the game. |
 
@@ -1061,7 +1061,7 @@ a run as "(section 10, <name>)"; the row itself is in that file.
 
 ## 12. Classic Skins
 
-**Built, not seen in the game.** R-HD-60 to 62, R-HD-65.
+**Built and unseen in the game.** R-HD-60 to 62, R-HD-65.
 
 - The game swaps a skin in by model entry: a `CSkin` lists pairs of
   `CModel` ids. `classic_skins.py` reads the pairs from the game data and
@@ -1082,7 +1082,7 @@ a run as "(section 10, <name>)"; the row itself is in that file.
   in the game data. It is kept as written and `--list` prints it: 10
   ragdoll `LowQualityModel` fields hold `##low##`, on both sides of their
   pair, so they are no change. Every other catalog error stops the tool.
-  So does a catalog text that is not XML or not UTF-8: none of the 1097
+  So does a catalog text that fails as XML or as UTF-8: none of the 1097
   texts is either.
 - A packaged map holds `.hd_prior`: what each catalog line named before
   the pack step set it (section 5.2). A read of the map puts it back.
@@ -1097,7 +1097,7 @@ Backing: [host] `test_classic_skins.py` (`SwapTest`, `MapDataTest`,
 
 ## 13. Back Faces
 
-**Built, not seen in the game.** R-HD-70 to 72.
+**Built and unseen in the game.** R-HD-70 to 72.
 
 - The game draws a triangle from its front only. The psi destroyer is made
   for a camera above it: pipes are open tubes, plates have no underside.

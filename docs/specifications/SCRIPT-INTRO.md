@@ -20,7 +20,7 @@ Each rule comes from a source and drives a choice below.
 | P3 | Contrast raises intensity, affinity lowers it. Build affinity, then spend contrast at the peak. Use it sparingly. | Block, *The Visual Story*, ch. 2 and 9. | Intensity graph, S3 vs S4, S8. |
 | P4 | Every move has a function: orientation, pacing, inflection, focalization, reflexive, abstract. | Nielsen, *Camera Movement in Narrative Cinema* (2007), ch. 3. | Function line of each card. |
 | P5 | Motivated moves are invisible; unmotivated moves are a stylised choice. | Brown, *Cinematography: Theory and Practice*, camera movement chapter. | S8 is the one reflexive move. |
-| P6 | Shot lengths cluster with their neighbours: long with long, short with short. | Cutting, DeLong, Nothelfer, *Psychological Science* 21 (2010). The paper finds no link to audience ratings; this is a tendency, not a recipe. | Shot lengths. |
+| P6 | Shot lengths cluster with their neighbours: long with long, short with short. | Cutting, DeLong, Nothelfer, *Psychological Science* 21 (2010). The paper finds no link to audience ratings; this is a tendency rather than a recipe. | Shot lengths. |
 | P7 | Low angle gives power. The "trunk shot": static, wide, low, a frame inside the frame. | Tarantino analyses (StudioBinder; In Depth Cine; Scene360). | S1, S4. |
 | P8 | A slow arc circles like a predator. | In Depth Cine, *6 Trademark Tarantino Shots*. | S6. |
 | P9 | The crash zoom is an exclamation mark. It dies with repetition: use it once. | In Depth Cine; tarantinocinema.com. | Deploy. |
@@ -170,7 +170,7 @@ creeps in. The chains strain.
 **Camera.** Target the Hybrid, 4 above its ground. Yaw 90.8. Pitch 8.
 Distance 18 to 12. Lens 48 to 44.
 
-**Easing.** Slow in, slow out. A creep, not a push.
+**Easing.** Slow in, slow out. A creep instead of a push.
 
 **Function.** Inflection: the slow creep-in of a moment of threat (Holben,
 *Shot Craft: Tools for Camera Movement*, ASC, 2024).

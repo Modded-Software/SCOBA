@@ -48,7 +48,7 @@ from jumpanim.bake import (
     walk_rate,
 )
 from character_anim_assets import AIM_DIRECTIONS
-from validate_assets import fail
+from mapgen.checks.report import fail
 from walkanim.slow import check_slow
 from jumpanim.donor_check import check_donors
 

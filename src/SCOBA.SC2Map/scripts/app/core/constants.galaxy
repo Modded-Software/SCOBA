@@ -28,10 +28,17 @@ const int gv_abilitiesnCols = 4;
 const int gv_cRowGapAbilities = 42;
 const int gv_cHeaderHeightAbilities = 24;
 const int gv_cButtonAmountAbilities = 32;
-const int gv_cButtonGapAbilities = 24;
-const int gv_cIconSizeAbilities = 96;
-const int gv_cButtonSizeAbilities = 104;
-const int gv_cDialogBorderAbilities = 45;
+// Operator 2026-12-02: an ability button is the size of a command card
+// button (as an upgrade cell, c_UPG_CELL), so the abilities, stats and
+// upgrades panels can be open at once without covering each other.
+const int gv_cButtonGapAbilities = 6;
+const int gv_cIconSizeAbilities = 70;
+const int gv_cButtonSizeAbilities = 76;
+const int gv_cDialogBorderAbilities = 30;
+// The panel: centred at the top, its top at the row of the reinforcements
+// line (ui/player_bars), below the bars. The key column to its left.
+const int c_ABIL_PANEL_Y = 66;
+const int c_ABIL_COLUMN_GAP = 8;
 const int c_SCOBA_HERO_FIRST = 1;
 const int c_SCOBA_HERO_LAST = 6;
 const bool c_SCOBA_DEBUG_COOLDOWN = false;
@@ -179,6 +186,13 @@ const fixed c_XP_BASE_DIVISOR = 8.0;
 const fixed c_XP_FULL_R = 20.0;
 const fixed c_XP_FAR_R = 80.0;
 const fixed c_XP_FAR_FLOOR = 0.1;
+// The XP a level costs (R-PROG-9, operator 2026-12-02): level x 300. Was
+// level x 298 + 2^level: level 30 cost a thousand million. The one place
+// of the formula: the award, the XP bars and the tests call it.
+const int c_XP_LEVEL_STEP = 300;
+int gf_XpLevelCost (int lp_level) {
+    return MaxI(lp_level, 1) * c_XP_LEVEL_STEP;
+}
 // Kill bounty: percent of the victim's mineral and gas cost (R-PROG-21).
 const int c_BOUNTY_PERCENT = 10;
 // Resource icon size in the wallet HUD and the hire cost (systems/progress/wallet).

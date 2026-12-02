@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 
 from testkit.checks import Checks
+from testkit.galaxy_source import body, constant, read
+from testkit.profiles.progress import progress_xp
 from testkit.profiles.progress import spec as progress
+
+ROOT = Path(__file__).resolve().parents[4]
+APP = ROOT / "src" / "SCOBA.SC2Map" / "scripts" / "app"
+HARNESS = ROOT / "scripts" / "testkit" / "galaxy" / "progress" / "progress_xp.galaxy"
 
 
 def xp_section(award: int, dist100: int, factor1000: int, t1_xp: int, seen: bool = True,
@@ -28,6 +35,94 @@ def heal_section(**changes) -> dict:
     }
     section.update(changes)
     return section
+
+
+def curve_section(costs: list[int] | None = None, **changes) -> dict:
+    """The xp_curve scenario as the harness banks it (gf_PgXpCurve)."""
+    costs = costs or [level * 300 for level in range(1, 31)]
+    section = {
+        "costs": "".join(f"{cost}," for cost in costs), "sumTo30": sum(costs[:29]), "step": 300,
+        "short1Level": 1, "short1Xp": 299, "full1Level": 2, "full1Xp": 0,
+        "short29Level": 29, "short29Xp": 8699, "full29Level": 30, "full29Xp": 0,
+        "allLevel": 30, "allXp": 0, "allShortLevel": 29, "allShortXp": 8699,
+    }
+    section.update(changes)
+    return section
+
+
+class ProgressXpCurveTests(unittest.TestCase):
+    """R-PROG-9: the check of the cost of a level, and the map code it stands on."""
+
+    def failures(self, section: dict | None) -> int:
+        checks = Checks({} if section is None else {"xp_curve": section})
+        progress_xp.check_xp_curve(checks)
+        return checks.failures
+
+    def test_cost_is_the_level_by_300(self):
+        self.assertEqual([progress_xp.level_cost(level) for level in (1, 2, 14, 29, 30)],
+                         [300, 600, 4200, 8700, 9000])
+        self.assertEqual(sum(progress_xp.level_cost(level) for level in range(1, 15)), 31500)
+        self.assertEqual(sum(progress_xp.level_cost(level) for level in range(1, 30)), progress_xp.XP_TO_TOP)
+
+    def test_old_cost_differs_from_level_3_on(self):
+        self.assertEqual([progress_xp.old_level_cost(level) for level in (1, 2, 3)], [300, 600, 902])
+        for level in range(3, 31):
+            self.assertNotEqual(progress_xp.old_level_cost(level), progress_xp.level_cost(level))
+
+    def test_good_run_passes(self):
+        self.assertEqual(self.failures(curve_section()), 0)
+
+    def test_old_curve_fails(self):
+        old = [progress_xp.old_level_cost(level) for level in range(1, 31)]
+        self.assertGreater(self.failures(curve_section(old)), 0)
+
+    def test_one_old_cost_fails(self):
+        costs = [level * 300 for level in range(1, 31)]
+        costs[9] = progress_xp.old_level_cost(10)
+        self.assertGreater(self.failures(curve_section(costs, sumTo30=130500)), 0)
+
+    def test_short_list_fails(self):
+        self.assertGreater(self.failures(curve_section([300, 600])), 0)
+
+    def test_level_one_xp_short_fails(self):
+        self.assertGreater(self.failures(curve_section(short1Level=2, short1Xp=0)), 0)
+        self.assertGreater(self.failures(curve_section(short29Level=30, short29Xp=0)), 0)
+
+    def test_no_level_at_the_cost_fails(self):
+        self.assertGreater(self.failures(curve_section(full1Level=1, full1Xp=300)), 0)
+        self.assertGreater(self.failures(curve_section(full29Level=29, full29Xp=8700)), 0)
+
+    def test_whole_way_that_ends_elsewhere_fails(self):
+        self.assertGreater(self.failures(curve_section(allLevel=18, allXp=4000)), 0)
+        self.assertGreater(self.failures(curve_section(allShortLevel=30, allShortXp=0)), 0)
+
+    def test_other_step_fails(self):
+        self.assertGreater(self.failures(curve_section(step=298)), 0)
+
+    def test_no_section_fails(self):
+        self.assertGreater(self.failures(None), 0)
+
+    def test_values_are_the_map_constants(self):
+        text = read(APP / "core" / "constants.galaxy")
+        self.assertEqual(int(constant(text, "int", "c_XP_LEVEL_STEP")), progress_xp.XP_LEVEL_STEP)
+        self.assertIn("* c_XP_LEVEL_STEP", body(text, "int gf_XpLevelCost (int lp_level)"))
+
+    def test_map_has_one_place_of_the_cost(self):
+        # The award and the bars call the function; the old formula is gone.
+        for path in (APP / "systems" / "progress" / "xp.galaxy", APP / "ui" / "player_bars.galaxy",
+                     APP / "app" / "init.galaxy"):
+            text = read(path)
+            self.assertIn("gf_XpLevelCost(", text, path.name)
+            self.assertNotIn("* 298", text, path.name)
+            self.assertNotIn("Pow(2", text, path.name)
+
+    def test_harness_awards_the_numbers_of_the_check(self):
+        text = body(read(HARNESS), "void gf_PgXpCurve ()")
+        for tag, level, award in (("short1", 1, 299), ("full1", 0, 1), ("short29", 29, 8699), ("full29", 0, 1),
+                                  ("all", 1, 130500), ("allShort", 1, 130499)):
+            self.assertIn(f'gf_PgCurveStep(lv_s, "{tag}", {level}, {award});', text)
+        self.assertEqual(set(progress_xp.CURVE_STEPS), {"short1", "full1", "short29", "full29", "all", "allShort"})
+        self.assertIn("gf_PgXpCurve();", body(read(HARNESS), "void gf_PgXp ()"))
 
 
 class ProgressXpArithmeticTests(unittest.TestCase):
@@ -64,6 +159,7 @@ class ProgressXpCheckTests(unittest.TestCase):
             "xp_far": xp_section(5, 9998, 100, 5),
             "xp_floor": xp_section(1, 9998, 100, 1, damage=progress.XP_FLOOR_LIFE),
             "xp_heal": heal_section(),
+            "xp_curve": curve_section(),
         }
         data.update(sections)
         return data

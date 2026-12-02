@@ -1,0 +1,46 @@
+// Module: systems/upgrades/save
+// The hero ranks in the hero save (REQ-UPGRADES R-UPG-14, R-UPG-15;
+// SPEC-UPGRADES 7): the commander and one key per hero row. The army
+// ranks are in no bank (R-UPG-76). systems/progress/hero_save calls both.
+
+string gf_UpgSaveKey (int lp_row) {
+    return "upg" + IntToString(lp_row);
+}
+
+void gf_UpgSaveWrite (bank lp_bank, string lp_section, int lp_player) {
+    int lv_row;
+
+    gf_UpgTableInit();
+    if (!gf_UpgSeat(lp_player)) {
+        return;
+    }
+    BankValueSetFromString(lp_bank, lp_section, "commander", c_UPG_COMMANDER);
+    for (lv_row = 0; lv_row < c_UPG_HERO_ROWS; lv_row += 1) {
+        BankValueSetFromInt(lp_bank, lp_section, gf_UpgSaveKey(lv_row), gv_upgRank[lp_player][lv_row]);
+    }
+}
+
+// The player's hero ranks become the save's. A key that is not there: 0.
+// Below 0: 0. Above the row's ranks: the ranks (a bank is a file a person
+// can edit). A save of another commander: every rank 0, and a count.
+void gf_UpgSaveRead (bank lp_bank, string lp_section, int lp_player) {
+    bool lv_other = false;
+    int lv_row;
+    int lv_rank;
+
+    gf_UpgTableInit();
+    if (!gf_UpgSeat(lp_player)) {
+        return;
+    }
+    if (BankKeyExists(lp_bank, lp_section, "commander") && BankValueGetAsString(lp_bank, lp_section, "commander") != c_UPG_COMMANDER) {
+        lv_other = true;
+        gv_upgSaveOther[lp_player] += 1;
+    }
+    for (lv_row = 0; lv_row < c_UPG_HERO_ROWS; lv_row += 1) {
+        lv_rank = 0;
+        if (!lv_other && BankKeyExists(lp_bank, lp_section, gf_UpgSaveKey(lv_row))) {
+            lv_rank = BankValueGetAsInt(lp_bank, lp_section, gf_UpgSaveKey(lv_row));
+        }
+        gv_upgRank[lp_player][lv_row] = MinI(MaxI(lv_rank, 0), gv_upgRowRanks[lv_row]);
+    }
+}

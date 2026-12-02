@@ -79,9 +79,25 @@ void gf_AddUnitButton (int lp_statGet, int lp_statSet, string lp_icon, text lp_t
     gv_unitButtons[gv_nUnitButtons].lv_statGet = lp_statGet;
     gv_unitButtons[gv_nUnitButtons].lv_statSet = lp_statSet;
     gv_unitButtons[gv_nUnitButtons].lv_icon = lp_icon;
-    gv_unitButtons[gv_nUnitButtons].lv_tooltip = lp_tooltip;
+    // The hover in the stock look (ui/tooltips): the stat's name, then what
+    // one point gives.
+    gv_unitButtons[gv_nUnitButtons].lv_tooltip = gf_TipTitleText(lp_name, "") + gf_TipBodyText(lp_tooltip);
     gv_unitButtons[gv_nUnitButtons].lv_name = lp_name;
     gv_nUnitButtons += 1;
+}
+
+// The HP and energy bars of the player's hero at its max values now: after
+// a point is spent, and after the reset (ui/panels_reset).
+void gf_StatBarsUpdate (int lp_player) {
+    int lv_hpBar = gf_BossBarId(lp_player, 1);
+    int lv_nrgBar = gf_BossBarId(lp_player, 2);
+
+    if (!UnitIsValid(gv_tPSUNIT[lp_player])) {
+        return;
+    }
+    libNtve_gf_SetBossBarMaximumValue(lv_hpBar, FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lp_player], c_unitPropLifeMax, c_unitPropCurrent)), true);
+    libNtve_gf_SetBossBarBoss(lv_hpBar, gv_tPSUNIT[lp_player], true);
+    libNtve_gf_SetBossBarMaximumValue(lv_nrgBar, FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lp_player], c_unitPropEnergyMax, c_unitPropCurrent)), true);
 }
 
 // Spends one stat point on row lp_iButton. At 0 points it spends nothing
@@ -89,8 +105,6 @@ void gf_AddUnitButton (int lp_statGet, int lp_statSet, string lp_icon, text lp_t
 // own count is the points spent on Random. The panel stays open, also after
 // the last point (REQ-UI-PANELS R-UI-3).
 bool gf_UnitSelectionSpend (int lp_player, int lp_iButton) {
-    int lv_hpBar = gf_BossBarId(lp_player, 1);
-    int lv_nrgBar = gf_BossBarId(lp_player, 2);
     int lv_stat = lp_iButton;
 
     if (lp_iButton < 0 || lp_iButton >= gv_nUnitButtons) {
@@ -108,11 +122,7 @@ bool gf_UnitSelectionSpend (int lp_player, int lp_iButton) {
     gv_sTATLEVEL[lp_player][lv_stat] += 1;
     gv_statLastPick[lp_player] = lv_stat;
     gf_StatApply(lp_player, lv_stat);
-    if (UnitIsValid(gv_tPSUNIT[lp_player])) {
-        libNtve_gf_SetBossBarMaximumValue(lv_hpBar, FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lp_player], c_unitPropLifeMax, c_unitPropCurrent)), true);
-        libNtve_gf_SetBossBarBoss(lv_hpBar, gv_tPSUNIT[lp_player], true);
-        libNtve_gf_SetBossBarMaximumValue(lv_nrgBar, FixedToInt(UnitGetPropertyFixed(gv_tPSUNIT[lp_player], c_unitPropEnergyMax, c_unitPropCurrent)), true);
-    }
+    gf_StatBarsUpdate(lp_player);
     gv_availableStatPoints[lp_player] -= 1;
     // A spent point is written at once (R-PROG-51).
     gf_HeroSaveWrite(lp_player);

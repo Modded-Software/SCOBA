@@ -1,0 +1,303 @@
+// Upgrades harness, group `angel`: Guardian Angel (R-UPG-60 to 67). The
+// harness kills the hero, calls gf_AngelStart (what the reinforcement runs
+// for a seat, systems/spawns) and orders the Medivac's drop ability, as a
+// click on its button does. Engine state: units alive, their types,
+// owners, positions, heights, orders, life and energy.
+const string c_UGA_DIRECT = "UnitDirectControl";
+
+int gf_UgaMedics () {
+    return UnitGroupCount(UnitGroup("Medic", 1, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 0), c_unitCountAlive);
+}
+
+int gf_UgaDist100 (point lp_a, point lp_b) {
+    if (lp_a == null || lp_b == null) {
+        return -1;
+    }
+    return FixedToInt(DistanceBetweenPoints(lp_a, lp_b) * 100.0);
+}
+
+// The position of a unit; null with no unit. Reading the position of no
+// unit is a trigger error (upgrades run 20261202-113417, gf_UgaSnap).
+point gf_UgaAt (unit lp_u) {
+    if (lp_u == null) {
+        return null;
+    }
+    return UnitGetPosition(lp_u);
+}
+
+// The distance of a unit to the Medivac's home; -1 with no unit.
+int gf_UgaHome100 (unit lp_u) {
+    return gf_UgaDist100(gf_UgaAt(lp_u), gv_angelHome[1]);
+}
+
+void gf_UgaSnap (string lp_s, string lp_t) {
+    unit lv_m = gv_angelUnit[1];
+    unit lv_bound = gv_tPSUNIT[1];
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Phase", gv_dropPhase[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Pending", gv_dropPending[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Flown", gf_AngelFlown(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "PodNext", gv_angelPod[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Made", gv_angelMade[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Starts", gv_angelStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Drops", gv_angelDrops[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Refused", gv_angelRefused[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Lost", gv_angelLost[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Failed", gv_angelFailed[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "MedAlive", UnitIsAlive(lv_m));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "MedType", UnitGetType(lv_m));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "MedOwner", UnitGetOwner(lv_m));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "MedBound", lv_m != null && lv_bound == lv_m);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "MedDirect", UnitBehaviorCount(lv_m, c_UGA_DIRECT));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "MedH100", FixedToInt(UnitGetHeight(lv_m) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "MedEnergy", FixedToInt(UnitGetPropertyFixed(lv_m, c_unitPropEnergy, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "MedSpeed100", FixedToInt(UnitGetPropertyFixed(lv_m, c_unitPropMovementSpeed, c_unitPropCurrent) * 100.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "MedMove", UnitOrderHasAbil(lv_m, "move"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "MedHome100", gf_UgaHome100(lv_m));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "BoundType", UnitGetType(lv_bound));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "BoundAlive", UnitIsAlive(lv_bound));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BoundDirect", UnitBehaviorCount(lv_bound, c_UGA_DIRECT));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "BoundFollowed", UnitGroupHasUnit(CameraFollowUnitGroupGet(1), lv_bound));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Flight", gf_FlightIs(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "ToshAlive", UnitIsAlive(gv_heroTosh));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Pods", gv_dropPods[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Landings", gv_dropLandings[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Returns", gv_heroReturns[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Blocked", gv_dropSwitchBlocked[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Level", gv_lEVEL[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Medics", gf_UgaMedics());
+    BankSave(gv_dbgBank);
+}
+
+// The bound hero dies. The death event makes its seat wait.
+void gf_UgaKill () {
+    UnitKill(gv_tPSUNIT[1]);
+    Wait(0.5, c_timeGame);
+}
+
+// The pod drop of a waiting hero, to its touchdown.
+void gf_UgaPod () {
+    int lv_i;
+
+    gf_HeroDropGo(1, null, null);
+    for (lv_i = 0; lv_i < 240 && gv_dropPhase[1] != c_DROP_PHASE_IDLE; lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+    }
+    Wait(1.5, c_timeGame);
+}
+
+// After a return the hero is in Actions: back to Point & Click.
+void gf_UgaCalm () {
+    Wait(1.0, c_timeGame);
+    gf_PncEnsure(1);
+    Wait(0.25, c_timeGame);
+}
+
+// A seat as before its first Medivac.
+void gf_UgaClear () {
+    gf_AngelEnd(1);
+    gv_angelMade[1] = 0;
+    gv_angelStarts[1] = 0;
+    gv_angelDrops[1] = 0;
+    gv_angelRefused[1] = 0;
+    gv_angelLost[1] = 0;
+    gv_angelFailed[1] = 0;
+}
+
+// Without the upgrade (R-UPG-66): the dead commander gets no Medivac, and
+// the pod brings him back. The death also ends a dash and a grenade aim
+// (R-UPG-41, R-UPG-55).
+void gf_UgaNone () {
+    string lv_s = "angel_none";
+
+    gf_UgReset(lv_s);
+    gf_UgaClear();
+    gf_PncEnsure(1);
+    gf_UgRank(1, c_UPG_DASH, 3);
+    gf_UgRank(1, c_UPG_GRENADE_EXPLOSIVE, 1);
+    gf_GrenadeKey(1, true);
+    Wait(c_GRENADE_TAP + 3.0 * c_UG_TICK, c_timeGame);
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "aimBefore", gv_grenadeAim[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "dashBefore", gv_dashOn[1]);
+    gf_UgaKill();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "aimAfter", gv_grenadeAim[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "dashAfter", gv_dashOn[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "throws", gv_grenadeThrows[1]);
+    gf_GrenadeKey(1, false);
+    gf_UgaSnap(lv_s, "dead");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "started", gf_AngelStart(1));
+    gf_UgaSnap(lv_s, "start");
+    gf_UgaPod();
+    gf_UgaSnap(lv_s, "back");
+    gf_UgaCalm();
+}
+
+// With the upgrade (R-UPG-60 to 65): the Medivac in place of the pod, its
+// flight, its heal, a refused drop, the drop, the way home.
+void gf_UgaFly () {
+    string lv_s = "angel_fly";
+    unit lv_m;
+    unit lv_hurt;
+    unit lv_wall;
+    point lv_at;
+    fixed lv_h;
+    int lv_i;
+
+    gf_UgReset(lv_s);
+    gf_UgaClear();
+    gf_UgRank(1, c_UPG_GUARDIAN_ANGEL, 1);
+    gf_UgaSnap(lv_s, "t0");
+    gf_UgaKill();
+    gf_UgaSnap(lv_s, "dead");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "started", gf_AngelStart(1));
+    Wait(0.5, c_timeGame);
+    lv_m = gv_angelUnit[1];
+    gf_UgaSnap(lv_s, "fly");
+    // No Medivac: the rest needs one. Its checks fail on missing values.
+    if (lv_m == null) {
+        BankSave(gv_dbgBank);
+        gf_UgaCalm();
+        return;
+    }
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "hasDrop", UnitAbilityExists(lv_m, c_ANGEL_ABIL));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "hasHeal", UnitAbilityExists(lv_m, "MedivacHeal"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "hasLoad", UnitAbilityExists(lv_m, "MedivacTransport"));
+    // Negative: no hero switch while the hero waits (R-DROP-7).
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    gf_UgaSnap(lv_s, "switch");
+    // The flight keys (systems/flight): Space held for half a second.
+    lv_h = UnitGetHeight(lv_m);
+    gv_flightUp[1] = true;
+    gf_FlightDirSet(1);
+    Wait(0.5, c_timeGame);
+    gv_flightUp[1] = false;
+    gf_FlightDirSet(1);
+    Wait(2.0 * c_UG_TICK, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "climb100", FixedToInt((UnitGetHeight(lv_m) - lv_h) * 100.0));
+    // A move order: how far it flies in half a second.
+    UnitSetPosition(lv_m, gf_UgAt(2.0), false);
+    Wait(0.25, c_timeGame);
+    lv_at = UnitGetPosition(lv_m);
+    UnitIssueOrder(lv_m, OrderTargetingPoint(AbilityCommand("move", 0), gf_UgAt(14.0)), c_orderQueueReplace);
+    Wait(1.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "flown100", gf_UgaDist100(lv_at, gf_UgaAt(lv_m)));
+    UnitIssueOrder(lv_m, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    // The heal (R-UPG-61): a hurt unit of the player next to it.
+    lv_hurt = gf_UgUnit("Marine", 1, PointWithOffsetPolar(UnitGetPosition(lv_m), 1.5, 0.0));
+    UnitSetPropertyFixed(lv_hurt, c_unitPropLife, 10.0);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "healEnergy0", FixedToInt(UnitGetPropertyFixed(lv_m, c_unitPropEnergy, c_unitPropCurrent)));
+    Wait(3.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "healLife1000", gf_Ug1000(gf_UgLifeOf(lv_hurt)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "healEnergy1", FixedToInt(UnitGetPropertyFixed(lv_m, c_unitPropEnergy, c_unitPropCurrent)));
+    UnitRemove(lv_hurt);
+    // A drop over a building is refused (R-UPG-65).
+    lv_at = gf_UgAt(10.0);
+    UnitCreate(1, "SupplyDepot", c_unitCreateIgnorePlacement, 1, lv_at, 0.0);
+    lv_wall = UnitLastCreated();
+    UnitIssueOrder(lv_m, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    UnitSetPosition(lv_m, lv_at, false);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "wallFree", PointPathingPassable(UnitGetPosition(lv_m)));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "refuseOrdered", UnitIssueOrder(lv_m, Order(AbilityCommand(c_ANGEL_ABIL, 0)), c_orderQueueReplace));
+    Wait(0.5, c_timeGame);
+    gf_UgaSnap(lv_s, "refuse");
+    UnitRemove(lv_wall);
+    // The drop on free ground (R-UPG-62, 63).
+    lv_at = gf_UgAt(5.0);
+    UnitSetPosition(lv_m, lv_at, false);
+    Wait(0.25, c_timeGame);
+    lv_at = UnitGetPosition(lv_m);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "dropFree", PointPathingPassable(lv_at));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "dropOrdered", UnitIssueOrder(lv_m, Order(AbilityCommand(c_ANGEL_ABIL, 0)), c_orderQueueReplace));
+    Wait(0.5, c_timeGame);
+    gf_UgaSnap(lv_s, "drop");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroAt100", gf_UgaDist100(lv_at, gf_UgaAt(gv_tPSUNIT[1])));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroH100", FixedToInt(UnitGetHeight(gv_tPSUNIT[1]) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "medicAt100", gf_UgaDist100(gf_UgaAt(gv_tPSUNIT[1]), gf_UgaAt(gv_sCOBAMedic[1])));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "medicAlive", UnitIsAlive(gv_sCOBAMedic[1]));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "heroHasDrop", UnitAbilityExists(gv_tPSUNIT[1], c_ANGEL_ABIL));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "orderHome100", gf_UgaDist100(OrderGetTargetPoint(UnitOrder(lv_m, 0)), gv_angelHome[1]));
+    // Home (R-UPG-64): the last of its way, then it stays.
+    UnitSetPosition(lv_m, PointWithOffsetPolar(gv_angelHome[1], 4.0, 0.0), false);
+    for (lv_i = 0; lv_i < 64 && gf_UgaHome100(lv_m) > 50; lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+    }
+    Wait(1.5, c_timeGame);
+    gf_UgaSnap(lv_s, "home");
+    gf_UgaCalm();
+}
+
+// The Medivac waits for the next death and is flown again (R-UPG-64). Shot
+// down in flight: the pod at the next reinforcement (O-UPG-31), and a new
+// Medivac for the death after it.
+void gf_UgaAgain () {
+    string lv_s = "angel_again";
+    unit lv_m;
+
+    gf_UgReset(lv_s);
+    gf_UgRank(1, c_UPG_GUARDIAN_ANGEL, 1);
+    gf_UgaSnap(lv_s, "t0");
+    gf_UgaKill();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "started", gf_AngelStart(1));
+    Wait(0.5, c_timeGame);
+    gf_UgaSnap(lv_s, "fly");
+    lv_m = gv_angelUnit[1];
+    UnitKill(lv_m);
+    Wait(0.5, c_timeGame);
+    gf_UgaSnap(lv_s, "lost");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "lostStarted", gf_AngelStart(1));
+    gf_UgaSnap(lv_s, "lostStart");
+    gf_UgaPod();
+    gf_UgaSnap(lv_s, "pod");
+    gf_UgaCalm();
+    // The death after it: a new Medivac.
+    gf_UgRank(1, c_UPG_GUARDIAN_ANGEL, 1);
+    gf_UgaKill();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "nextStarted", gf_AngelStart(1));
+    Wait(0.5, c_timeGame);
+    gf_UgaSnap(lv_s, "next");
+    lv_m = gv_angelUnit[1];
+    UnitSetPosition(lv_m, gf_UgAt(5.0), false);
+    Wait(0.25, c_timeGame);
+    UnitIssueOrder(lv_m, Order(AbilityCommand(c_ANGEL_ABIL, 0)), c_orderQueueReplace);
+    Wait(0.5, c_timeGame);
+    gf_UgaSnap(lv_s, "nextDrop");
+    gf_UgaCalm();
+}
+
+// Negative (R-UPG-13, R-UPG-67): the rank is bought and Kerrigan dies: the
+// pod. A seat with no rank and a player that is no seat get no Medivac.
+void gf_UgaBody () {
+    string lv_s = "angel_body";
+
+    gf_UgReset(lv_s);
+    gf_UgRank(1, c_UPG_GUARDIAN_ANGEL, 1);
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "bodyType", UnitGetType(gv_tPSUNIT[1]));
+    gf_UgaSnap(lv_s, "t0");
+    gf_UgaKill();
+    gf_UgaSnap(lv_s, "dead");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "started", gf_AngelStart(1));
+    gf_UgaSnap(lv_s, "start");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "seat2Started", gf_AngelStart(2));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "noSeatStarted", gf_AngelStart(-1) || gf_AngelStart(c_UPG_PLAYERS));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "seat2Made", gv_angelMade[2]);
+    gf_UgaPod();
+    gf_UgaSnap(lv_s, "back");
+    BankValueSetFromString(gv_dbgBank, lv_s, "backType", UnitGetType(gv_tPSUNIT[1]));
+    BankSave(gv_dbgBank);
+    gf_UgaCalm();
+    gf_UgaClear();
+}
+
+void gf_UgAngelGroup () {
+    gf_UgaNone();
+    gf_UgaFly();
+    gf_UgaAgain();
+    gf_UgaBody();
+}

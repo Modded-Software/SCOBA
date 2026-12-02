@@ -1,0 +1,84 @@
+// Module: ui/tooltips
+// One look for every hover text of the map (operator 2026-12-02,
+// REQ-UI-PANELS R-UI-10), as the game's own command card tooltips:
+// - the name in the stock tooltip header font, white, its key in gold;
+// - sub lines (cost, rank, state) in the smaller stock header font;
+// - a warning in the stock red of a tooltip that cannot be used;
+// - the description in the stock tooltip body font and colour, after a
+//   half line of space.
+// The styles are the stock ones of core FontStyles; no own style.
+
+const string c_TIP_STYLE_TITLE = "StandardTooltipHeader_White";
+const string c_TIP_STYLE_SUB = "StandardTooltipHeaderSub";
+const string c_TIP_STYLE_BODY = "StandardTooltip";
+const string c_TIP_STYLE_GAP = "StandardTooltipHalfSize";
+const string c_TIP_KEY_COLOR = "ffd200";     // stock Tooltip_Gold
+const string c_TIP_WARN_COLOR = "fb0808";    // stock TooltipNotResearchable
+const string c_TIP_ICON_ENERGY = "Assets\\Textures\\icon-energy-terran.dds";
+const string c_TIP_ICON_TIME = "Assets\\Textures\\icon-time-terran.dds";
+const string c_TIP_ICON_MINERALS = "Assets\\Textures\\icon-mineral-terran.dds";
+const int c_TIP_ICON_SIZE = 18;
+
+string gf_TipStyled (string lp_style, string lp_s) {
+    return "<s val=\"" + lp_style + "\">" + lp_s + "</s>";
+}
+
+// An icon inside a line, as the cost icons of a stock tooltip.
+string gf_TipIcon (string lp_path) {
+    return "<img path=\"" + lp_path + "\" alignment=\"absolutemiddle\" width=\"" + IntToString(c_TIP_ICON_SIZE) + "\" height=\"" + IntToString(c_TIP_ICON_SIZE) + "\"/>";
+}
+
+// The key part of a title: " (Q)" with the key in gold; "" for no key.
+string gf_TipKey (string lp_key) {
+    if (lp_key == "") {
+        return "";
+    }
+    return " (<c val=\"" + c_TIP_KEY_COLOR + "\">" + lp_key + "</c>)";
+}
+
+// The first line: the name and its key.
+string gf_TipTitle (string lp_name, string lp_key) {
+    return gf_TipStyled(c_TIP_STYLE_TITLE, lp_name + gf_TipKey(lp_key));
+}
+
+text gf_TipTitleText (text lp_name, string lp_key) {
+    return StringToText("<s val=\"" + c_TIP_STYLE_TITLE + "\">") + lp_name + StringToText(gf_TipKey(lp_key) + "</s>");
+}
+
+// A sub line below the title.
+string gf_TipLine (string lp_s) {
+    if (lp_s == "") {
+        return "";
+    }
+    return "<n/>" + gf_TipStyled(c_TIP_STYLE_SUB, lp_s);
+}
+
+// A sub line in red: why it cannot be used now.
+string gf_TipWarn (string lp_s) {
+    if (lp_s == "") {
+        return "";
+    }
+    return "<n/>" + gf_TipStyled(c_TIP_STYLE_SUB, "<c val=\"" + c_TIP_WARN_COLOR + "\">" + lp_s + "</c>");
+}
+
+// The half line of space before the description.
+string gf_TipGap () {
+    return "<n/>" + gf_TipStyled(c_TIP_STYLE_GAP, " ") + "<n/>";
+}
+
+// The description, after the gap.
+string gf_TipBody (string lp_s) {
+    if (lp_s == "") {
+        return "";
+    }
+    return gf_TipGap() + gf_TipStyled(c_TIP_STYLE_BODY, lp_s);
+}
+
+text gf_TipBodyText (text lp_body) {
+    return StringToText(gf_TipGap() + "<s val=\"" + c_TIP_STYLE_BODY + "\">") + lp_body + StringToText("</s>");
+}
+
+// A whole hover of a plain button: its name and what it does.
+text gf_Tip (string lp_name, string lp_body) {
+    return StringToText(gf_TipTitle(lp_name, "") + gf_TipBody(lp_body));
+}

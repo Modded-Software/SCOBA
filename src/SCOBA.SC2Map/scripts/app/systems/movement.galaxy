@@ -230,6 +230,9 @@ bool gf_MoveKeySet (int lp_player, int lp_key, bool lp_down) {
     if (!gf_IsHeroPlayer(lp_player) || gf_MoveKeyGet(lp_player, lp_key) == lp_down) {
         return true;
     }
+    // A double press of a key is a dash (REQ-UPGRADES R-UPG-50). Past the
+    // test above: a key repeat is no second press.
+    gf_DashKey(lp_player, lp_key, lp_down);
     if (lp_key == c_MOVE_KEY_FWD) {
         gv_kEYFORWARD[lp_player] = lp_down;
         if (lp_down) {

@@ -1,0 +1,144 @@
+// Module: systems/jump/gait
+// Hero jump (REQ-JUMP R-JUMP-18): what the legs do on the ground when a
+// jump starts or ends. The travel of the last game loop, whether the hero
+// walks, the walk phase, and the clip a jump is built on (idle, or the walk
+// of one stride). The jump itself: systems/jump.
+
+// Hero travel over the last game loop; the jump tick runs every loop.
+void gf_JumpTrackMove (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+    point lv_at;
+
+    if (!UnitIsValid(lv_hero)) {
+        gv_jumpLastPos[lp_player] = null;
+        gv_jumpStepDist[lp_player] = 0.0;
+        return;
+    }
+    lv_at = UnitGetPosition(lv_hero);
+    gv_jumpStepDist[lp_player] = 0.0;
+    if (gv_jumpLastPos[lp_player] != null) {
+        gv_jumpStepDist[lp_player] = DistanceBetweenPoints(gv_jumpLastPos[lp_player], lv_at);
+    }
+    gv_jumpLastPos[lp_player] = lv_at;
+}
+// True only while the hero is walking now: it moved over the last game loop,
+// and a movement key or a move order drives it. A key held against a wall, a
+// move order left over after the keys are released, or a push is not walking.
+bool gf_JumpWalking (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+
+    if (gv_jumpStepDist[lp_player] <= c_JUMP_WALK_STEP) {
+        return false;
+    }
+    return gf_MovementKeyHeld(lp_player) || (UnitOrderCount(lv_hero) > 0 && UnitOrderHasAbil(lv_hero, "move"));
+}
+// --- Gait phase (R-JUMP-18) ---
+bool gf_JumpHasClips (unit lp_hero) {
+    return UnitIsValid(lp_hero) && gv_jumpClip[gf_AnimHeroProfile(lp_hero)][c_JUMP_RISE] != "";
+}
+bool gf_JumpAimWalkState (int lp_state) {
+    return lp_state == c_ANIM_LOWER_WALK || lp_state == c_ANIM_LOWER_WALK_BACK;
+}
+// Walk clip rate: the engine plays the stock walk at speed /
+// WalkAnimMoveSpeed; an aim or strafe walk clip plays c_ANIM_STRAFE_RATE
+// faster (gf_AnimWalkScale).
+fixed gf_JumpGaitRate (int lp_player, unit lp_hero) {
+    fixed lv_walk = gv_animWalkMoveSpeed[gf_AnimHeroProfile(lp_hero)];
+    fixed lv_rate = 1.0;
+
+    if (lv_walk > 0.0) {
+        lv_rate = UnitGetPropertyFixed(lp_hero, c_unitPropMovementSpeed, c_unitPropCurrent) / lv_walk;
+    }
+    if (gf_JumpAimWalkState(gv_animFullState[lp_player])) {
+        lv_rate = lv_rate * c_ANIM_STRAFE_RATE;
+    }
+    return lv_rate;
+}
+// Every game loop: advance the walk phase the legs are in. Free movement plays
+// the stock walk, which starts when the hero starts to move; aim and strafe
+// walk clips restart in gf_JumpGaitOnLowerPlay.
+void gf_JumpGaitTrack (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+    bool lv_walking;
+    fixed lv_phase;
+
+    if (!gf_JumpHasClips(lv_hero)) {
+        gv_jumpGaitWalking[lp_player] = false;
+        return;
+    }
+    lv_walking = gf_JumpWalking(lp_player);
+    if (lv_walking && !gv_jumpGaitWalking[lp_player] && !gf_JumpAimWalkState(gv_animFullState[lp_player])) {
+        gv_jumpGait[lp_player] = 0.0;
+    }
+    // An aim or strafe walk clip advances from the moment it plays, moving or
+    // not; outside a jump nothing else owns the lower bracket.
+    if (lv_walking || (gf_JumpAimWalkState(gv_animFullState[lp_player]) && gv_jumpPhase[lp_player] == c_JUMP_NONE)) {
+        lv_phase = gv_jumpGait[lp_player] + c_JUMP_TICK * gf_JumpGaitRate(lp_player, lv_hero) / gv_jumpGaitCycle[gf_AnimHeroProfile(lv_hero)];
+        gv_jumpGait[lp_player] = lv_phase - IntToFixed(FixedToInt(lv_phase));
+    }
+    gv_jumpGaitWalking[lp_player] = lv_walking;
+}
+// Walk phase of a stride's flight frame in a walk direction.
+fixed gf_JumpGaitFlight (int lp_dir, int lp_stride) {
+    fixed lv_phase = c_JUMP_GAIT_FLIGHT;
+
+    if (lp_dir == c_ANIM_DIR_BACK_LEFT || lp_dir == c_ANIM_DIR_BACK || lp_dir == c_ANIM_DIR_BACK_RIGHT) {
+        lv_phase = c_JUMP_GAIT_FLIGHT_BACK;
+    }
+    lv_phase = lv_phase + IntToFixed(lp_stride) / IntToFixed(c_JUMP_GAIT_STRIDES);
+    return lv_phase - IntToFixed(FixedToInt(lv_phase));
+}
+// The stride whose Start clip begins nearest the tracked phase: the Start
+// clip begins c_JUMP_GAIT_PUSH before its flight frame.
+int gf_JumpGaitStride (int lp_player, int lp_dir) {
+    fixed lv_x = (gv_jumpGait[lp_player] + c_JUMP_GAIT_PUSH - gf_JumpGaitFlight(lp_dir, 0) + 1.0) * IntToFixed(c_JUMP_GAIT_STRIDES);
+
+    return ModI(FixedToInt(lv_x + 0.5), c_JUMP_GAIT_STRIDES);
+}
+void gf_JumpSetClipTime (int lp_player, unit lp_hero, string lp_tag) {
+    fixed lv_time = gv_jumpGait[lp_player] * gv_jumpGaitCycle[gf_AnimHeroProfile(lp_hero)];
+
+    // Unscaled clip time. libNtve_gf_SetAnimationTime writes the flag as 0/1;
+    // libNtve_gf_AnimSetTime writes "False", which the engine rejects.
+    libNtve_gf_SetAnimationTime(libNtve_gf_MainActorofUnit(lp_hero), c_ANIM_BRACKET_LOWER, lv_time, false);
+    gv_jumpSetTimes[lp_player] += 1;
+    gv_jumpSetTimeLog[lp_player] = gv_jumpSetTimeLog[lp_player] + lp_tag + ":" + IntToString(FixedToInt(lv_time * 1000.0)) + ";";
+}
+// Hook in gf_AnimFullSet after it plays a lower clip. A walk clip after a
+// jump that landed into the aim walk continues the tracked phase; any other
+// walk clip starts the cycle at 0.
+void gf_JumpGaitOnLowerPlay (int lp_player, int lp_state) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+
+    if (gf_JumpAimWalkState(lp_state) && gf_JumpHasClips(lv_hero)) {
+        if (gv_jumpGaitResume[lp_player]) {
+            gf_JumpSetClipTime(lp_player, lv_hero, "R");
+        }
+        else {
+            gv_jumpGait[lp_player] = 0.0;
+        }
+    }
+    gv_jumpGaitResume[lp_player] = false;
+}
+// The clip the jump is built on: walk in the move direction, else idle. A
+// walk jump keeps its stride from takeoff to landing: the legs never swap
+// in the air (R-JUMP-18).
+void gf_JumpPickBase (int lp_player) {
+    int lv_stride = gv_jumpStride[lp_player];
+
+    gv_jumpBase[lp_player] = c_ANIM_LOWER_IDLE;
+    gv_jumpBaseDir[lp_player] = c_ANIM_DIR_FORWARD;
+    gv_jumpStride[lp_player] = -1;
+    if (!gf_JumpWalking(lp_player)) {
+        return;
+    }
+    gv_jumpBase[lp_player] = c_ANIM_LOWER_WALK;
+    // Free movement faces the move; aim and strafe walk in gv_animAimDir.
+    if (gv_aIMACTIVE[lp_player] || gv_holdStrafe[lp_player]) {
+        gv_jumpBaseDir[lp_player] = gv_animAimDir[lp_player];
+    }
+    if (lv_stride < 0) {
+        lv_stride = gf_JumpGaitStride(lp_player, gv_jumpBaseDir[lp_player]);
+    }
+    gv_jumpStride[lp_player] = lv_stride;
+}

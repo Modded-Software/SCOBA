@@ -1,0 +1,185 @@
+// Upgrades harness, group `buy`: the table, the cost, the cells of the
+// card and the buy (R-UPG-4 to 7, R-UPG-10 to 12). The harness calls
+// gf_UpgBuy, the function a click on an upgrade's icon button runs.
+
+// The hero rows as the table holds them, and the cost of every rank
+// (R-UPG-10, R-UPG-12). Negative: a rank or a row that is not there costs 0.
+void gf_UgbCostTable () {
+    string lv_s = "cost_table";
+    string lv_m;
+    string lv_v;
+    int lv_row;
+    int lv_r;
+
+    gf_UgReset(lv_s);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "rows", gv_upgRows);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "rowsLost", gv_upgRowsLost);
+    for (lv_row = 0; lv_row < c_UPG_HERO_ROWS; lv_row += 1) {
+        lv_m = "";
+        lv_v = "";
+        for (lv_r = 1; lv_r <= gv_upgRowRanks[lv_row]; lv_r += 1) {
+            lv_m = lv_m + IntToString(gf_UpgCost(lv_row, lv_r, c_UPG_RES_MINERALS)) + " ";
+            lv_v = lv_v + IntToString(gf_UpgCost(lv_row, lv_r, c_UPG_RES_VESPENE)) + " ";
+        }
+        BankValueSetFromString(gv_dbgBank, lv_s, "name" + IntToString(lv_row), gv_upgRowName[lv_row]);
+        BankValueSetFromInt(gv_dbgBank, lv_s, "tab" + IntToString(lv_row), gv_upgRowTab[lv_row]);
+        BankValueSetFromInt(gv_dbgBank, lv_s, "ranks" + IntToString(lv_row), gv_upgRowRanks[lv_row]);
+        BankValueSetFromInt(gv_dbgBank, lv_s, "level" + IntToString(lv_row), gv_upgRowLevel[lv_row]);
+        BankValueSetFromString(gv_dbgBank, lv_s, "tech" + IntToString(lv_row), gv_upgRowTech[lv_row][1]);
+        BankValueSetFromString(gv_dbgBank, lv_s, "minerals" + IntToString(lv_row), lv_m);
+        BankValueSetFromString(gv_dbgBank, lv_s, "vespene" + IntToString(lv_row), lv_v);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "rank0Cost", gf_UpgCost(c_UPG_DASH, 0, c_UPG_RES_MINERALS));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "rankPastCost", gf_UpgCost(c_UPG_DASH, gv_upgRowRanks[c_UPG_DASH] + 1, c_UPG_RES_MINERALS));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noRowCost", gf_UpgCost(-1, 1, c_UPG_RES_MINERALS) + gf_UpgCost(gv_upgRows, 1, c_UPG_RES_VESPENE));
+    BankSave(gv_dbgBank);
+}
+
+// The cells of player 1's card. Script state: the row of a cell, the
+// texts sent to it (the rank number, the hover's lines). Engine state:
+// whether the cell's button, icon and number are shown, the image the icon
+// draws, and whether the icon is gray. The engine reads of the look are
+// made only for a cell the script has set: a read of a property that was
+// never set is a trigger error.
+void gf_UgbSlots (string lp_s, string lp_t) {
+    string lv_n;
+    int lv_i;
+    int lv_row;
+
+    gf_UpgPanelRefresh(1);
+    for (lv_i = 0; lv_i < c_UPG_SLOTS; lv_i += 1) {
+        lv_n = IntToString(lv_i);
+        lv_row = gf_UpgSlotRowOf(1, lv_i);
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Row" + lv_n, lv_row);
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Text" + lv_n, gv_upgSlotText[1][lv_i]);
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Tip" + lv_n, gv_upgSlotTip[1][lv_i]);
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Shown" + lv_n, BoolToInt(DialogControlIsVisible(gv_upgSlotButton[lv_i], 1)));
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "IconShown" + lv_n, BoolToInt(DialogControlIsVisible(gv_upgSlotIcon[lv_i], 1)));
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "NumShown" + lv_n, BoolToInt(DialogControlIsVisible(gv_upgSlotRank[lv_i], 1)));
+        if (lv_row == c_UPG_NO_ROW_ID) {
+            continue;
+        }
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Gray" + lv_n, BoolToInt(DialogControlGetPropertyAsBool(gv_upgSlotIcon[lv_i], c_triggerControlPropertyDesaturated, 1)));
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Icon" + lv_n, DialogControlGetPropertyAsString(gv_upgSlotIcon[lv_i], c_triggerControlPropertyImage, 1));
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "IconWant" + lv_n, gv_upgRowIcon[lv_row]);
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Effect" + lv_n, gf_UpgHeroTipOf(lv_row, MinI(gf_UpgRankOf(1, lv_row) + 1, gv_upgRowRanks[lv_row])));
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "SlotsLost", gv_upgSlotsLost[1]);
+    BankSave(gv_dbgBank);
+}
+
+// What a cell of the card says (R-UPG-4, R-UPG-5): its icon, its rank
+// number, and in its hover the cost of the next rank and why it cannot be
+// bought. The card's shape, as the script states it.
+void gf_UgbPanelRows () {
+    string lv_s = "panel_rows";
+    int lv_r;
+
+    gf_UgReset(lv_s);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "p2Refreshes0", gv_upgRefreshes[2]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "slots", c_UPG_SLOTS);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "cols", c_UPG_COLS);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "cardRows", c_UPG_CARD_ROWS);
+    gf_UpgPanelToggle(1);
+    // Level 1, rich: every row is below its level.
+    gf_UgWallet(1, c_UG_RICH, c_UG_RICH);
+    gf_UgbSlots(lv_s, "low");
+    // Level 30, nothing in the wallet: too poor.
+    gv_lEVEL[1] = 30;
+    gf_UgWallet(1, 0, 0);
+    gf_UgbSlots(lv_s, "poor");
+    // Level 30, rich: every row can be bought.
+    gf_UgWallet(1, c_UG_RICH, c_UG_RICH);
+    gf_UgbSlots(lv_s, "open");
+    gf_UgRank(1, c_UPG_DAMAGE_REDUCTION, 1);
+    for (lv_r = 0; lv_r < gv_upgRowRanks[c_UPG_DASH]; lv_r += 1) {
+        gf_UpgBuy(1, c_UPG_DASH);
+    }
+    gf_UgbSlots(lv_s, "bought");
+    // Negative: player 2 saw none of it.
+    BankValueSetFromInt(gv_dbgBank, lv_s, "p2Refreshes", gv_upgRefreshes[2]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "p2Panel", gf_UgPanel(2));
+    BankSave(gv_dbgBank);
+    gf_UpgPanelToggle(1);
+}
+
+// One buy (R-UPG-6): the cost leaves the wallet, the rank is 1, the engine
+// has the level. Negative: player 2 has nothing of it.
+void gf_UgbBuyOk () {
+    string lv_s = "buy_ok";
+
+    gf_UgReset(lv_s);
+    gv_lEVEL[1] = 5;
+    gf_UgWallet(1, 10000, 10000);
+    gf_UgState(lv_s, "t0", 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "bought", gf_UpgBuy(1, c_UPG_DAMAGE_REDUCTION));
+    gf_UgState(lv_s, "after", 1);
+    gf_UgState(lv_s, "p2", 2);
+}
+
+// One refused buy: the result, and the state after it.
+void gf_UgbRefuse (string lp_s, string lp_t, int lp_player, int lp_row) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Bought", gf_UpgBuy(lp_player, lp_row));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Check", gf_UpgCheck(lp_player, lp_row));
+    gf_UgState(lp_s, lp_t, 1);
+}
+
+// Negative (R-UPG-5, 6, 11), each alone: the level one below, 1 mineral
+// short, 1 gas short, the last rank bought, no such row, no seat. Row
+// Damage Reduction: open level 5, rank 1 costs 500 and 500.
+void gf_UgbBuyRefuse () {
+    string lv_s = "buy_refuse";
+    int lv_row = c_UPG_DAMAGE_REDUCTION;
+    int lv_cost;
+
+    gf_UgReset(lv_s);
+    lv_cost = gf_UpgCost(lv_row, 1, c_UPG_RES_MINERALS);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "cost", lv_cost);
+    gv_lEVEL[1] = gv_upgRowLevel[lv_row] - 1;
+    gf_UgWallet(1, 10000, 10000);
+    gf_UgbRefuse(lv_s, "level", 1, lv_row);
+    gv_lEVEL[1] = gv_upgRowLevel[lv_row];
+    gf_UgWallet(1, lv_cost - 1, 10000);
+    gf_UgbRefuse(lv_s, "minerals", 1, lv_row);
+    gf_UgWallet(1, 10000, lv_cost - 1);
+    gf_UgbRefuse(lv_s, "vespene", 1, lv_row);
+    gf_UgWallet(1, 10000, 10000);
+    gf_UgbRefuse(lv_s, "noRow", 1, gv_upgRows);
+    gf_UgbRefuse(lv_s, "noRowLow", 1, -1);
+    gf_UgbRefuse(lv_s, "noSeat", 0, lv_row);
+    gf_UgbRefuse(lv_s, "noSeatHigh", 9, lv_row);
+    // Only rank 1 needs the level (R-UPG-11): rank 2 below it is bought.
+    gf_UgRank(1, lv_row, 1);
+    gv_lEVEL[1] = 1;
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "rank2Bought", gf_UpgBuy(1, lv_row));
+    gf_UgState(lv_s, "rank2", 1);
+    // The last rank bought: no more.
+    gf_UgRank(1, lv_row, gv_upgRowRanks[lv_row]);
+    gf_UgWallet(1, c_UG_RICH, c_UG_RICH);
+    gf_UgbRefuse(lv_s, "max", 1, lv_row);
+}
+
+// Seven buys of a 7-rank row (R-UPG-6): ranks 1 to 7, each cost taken once.
+// Negative: an eighth buy does nothing.
+void gf_UgbBuyOrder () {
+    string lv_s = "buy_order";
+    int lv_row = c_UPG_AMMUNITION;
+    int lv_i;
+
+    gf_UgReset(lv_s);
+    gv_lEVEL[1] = gv_upgRowLevel[lv_row];
+    gf_UgWallet(1, c_UG_RICH, c_UG_RICH);
+    gf_UgState(lv_s, "b0", 1);
+    for (lv_i = 1; lv_i <= gv_upgRowRanks[lv_row] + 1; lv_i += 1) {
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "b" + IntToString(lv_i) + "Bought", gf_UpgBuy(1, lv_row));
+        gf_UgState(lv_s, "b" + IntToString(lv_i), 1);
+    }
+}
+
+void gf_UgBuyGroup () {
+    gf_UgbCostTable();
+    gf_UgbPanelRows();
+    gf_UgbBuyOk();
+    gf_UgbBuyRefuse();
+    gf_UgbBuyOrder();
+}
