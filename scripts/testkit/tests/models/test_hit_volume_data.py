@@ -3,18 +3,28 @@ model resolution, the stale check (fresh.py), and the m3 worker pool."""
 
 from __future__ import annotations
 
-import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 from hdtex.sc2.packaged import HD_MODEL_DIR, name_files
-from hitvolumes import fresh, galaxy, measure
-from hitvolumes.resolve import STACK, Catalog, GameData
+from hitvolumes import dump_m3_bounds, fresh, galaxy, measure, records
+from hitvolumes.records import HitVolumes, UnitRecord
+from hitvolumes.resolve import STACK, Catalog, GameData, Resolution
 from hitvolumes.units import concrete, unit_types
+from vendor.m3addon import m3
 
 ROOT = Path(__file__).resolve().parents[4]
 TOSH = ROOT / "src" / "SCOBA.SC2Map" / "Assets" / "Units" / "Terran" / "Tosh" / "ToshSCOBA.m3"
+
+
+@runtime_checkable
+class Positioned(Protocol):
+    """A parsed vertex: every VertexFormat structure has a position."""
+
+    position: m3.VEC3
+
 
 STOCK_UNITS = """<Catalog>
     <CUnit default="1" id="MISSILE"><FlagArray index="Missile" value="1"/></CUnit>
@@ -77,7 +87,15 @@ def packaged_map(map_dir: Path) -> None:
     and its note of what the lines replaced."""
     for name in ("Marine.m3", "Egg.m3", "Egg_00.m3"):
         write(map_dir.joinpath(*HD_MODEL_DIR.split("\\")) / name, "the copy")
-    name_files(map_dir, {("ModelData.xml", "CModel"): {("Marine", "Model"): f"{HD_MODEL_DIR}\\Marine.m3", ("Egg", "Model"): f"{HD_MODEL_DIR}\\Egg.m3"}})
+    name_files(
+        map_dir,
+        {
+            ("ModelData.xml", "CModel"): {
+                ("Marine", "Model"): f"{HD_MODEL_DIR}\\Marine.m3",
+                ("Egg", "Model"): f"{HD_MODEL_DIR}\\Egg.m3",
+            }
+        },
+    )
 
 
 def actor_baked_map(map_dir: Path) -> None:
@@ -106,6 +124,18 @@ class StockUnitTests(unittest.TestCase):
         self.assertNotIn("Bolt", got)
 
 
+class Unresolved(AssertionError):
+    def __init__(self, unit: str) -> None:
+        super().__init__(f"{unit} did not resolve")
+
+
+def resolved(data: GameData, unit: str) -> Resolution:
+    res = data.resolve(unit)
+    if res is None:
+        raise Unresolved(unit)
+    return res
+
+
 class ResolveTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -116,7 +146,7 @@ class ResolveTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_map_wins_and_chains_are_kept(self) -> None:
-        res = self.data.resolve("Marine")
+        res = resolved(self.data, "Marine")
         self.assertEqual(res.m3, "Assets\\Models\\hd\\Marine.m3")
         self.assertEqual(res.actor_scale, (1.25, 1.25, 1.25))
         self.assertEqual(res.actors, ("Marine",))
@@ -126,15 +156,19 @@ class ResolveTests(unittest.TestCase):
         root = Path(self.tmp.name) / "packaged"
         packaged_map(map_tree(root))
         data = GameData(stock_tree(root), root / "map")
-        self.assertEqual(data.resolve("Marine").m3, "Assets\\Models\\hd\\Marine.m3", "the map's own model, not its copy")
-        self.assertEqual(data.resolve("Egg").files(), ["Assets\\Egg\\Egg.m3", "Assets\\Egg\\Egg_00.m3"], "the stock model")
-        self.assertEqual(data.resolve("Egg").models, ("Egg",))
+        self.assertEqual(
+            resolved(data, "Marine").m3, "Assets\\Models\\hd\\Marine.m3", "the map's own model, not its copy"
+        )
+        self.assertEqual(
+            resolved(data, "Egg").files(), ["Assets\\Egg\\Egg.m3", "Assets\\Egg\\Egg_00.m3"], "the stock model"
+        )
+        self.assertEqual(resolved(data, "Egg").models, ("Egg",))
 
     def test_a_unit_bake_resolves_to_the_model_the_actor_showed_before(self) -> None:
         root = Path(self.tmp.name) / "baked"
         actor_baked_map(map_tree(root))
         data = GameData(stock_tree(root), root / "map")
-        res = data.resolve("Marine")
+        res = resolved(data, "Marine")
         self.assertEqual(res.m3, "Assets\\Models\\hd\\Marine.m3", "the map's own model, not the actor's copy")
         self.assertEqual(res.models, ("Marine",), "negative: not the made entry")
         self.assertEqual(res.actor_scale, (1.25, 1.25, 1.25), "the map's own actor line stays")
@@ -147,10 +181,15 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(self.data.by_morph["BanelingBurrowed"], "Baneling")
 
     def test_variation_files(self) -> None:
-        res = self.data.resolve("Egg")
+        res = resolved(self.data, "Egg")
         self.assertEqual(res.files(), ["Assets\\Egg\\Egg.m3", "Assets\\Egg\\Egg_00.m3"])
         # Negative: a model without variations has one file.
-        self.assertEqual(self.data.resolve("Marine").files(), ["Assets\\Models\\hd\\Marine.m3"])
+        self.assertEqual(resolved(self.data, "Marine").files(), ["Assets\\Models\\hd\\Marine.m3"])
+
+
+def fuzzy_record(entry: str, ident: str) -> UnitRecord:
+    """A measured record of one m3, actor and model, without its key."""
+    return UnitRecord(source="fuzzy", m3=entry, files=[entry], actors=[ident], models=[ident])
 
 
 class FreshTests(unittest.TestCase):
@@ -162,10 +201,8 @@ class FreshTests(unittest.TestCase):
         self.harness = self.root / "harness"
         self.harness.mkdir()
         self.map = map_tree(self.root)
-        rec = {"source": "fuzzy", "m3": "Assets\\Models\\hd\\Marine.m3", "files": ["Assets\\Models\\hd\\Marine.m3"],
-               "actors": ["Marine"], "models": ["Marine"]}
-        rec["inputs"] = fresh.MapInputs(self.map).key("Marine", rec)
-        self.data = {"units": {"Marine": rec}}
+        rec = fuzzy_record("Assets\\Models\\hd\\Marine.m3", "Marine")
+        self.data = HitVolumes(units={"Marine": rec.keyed(fresh.MapInputs(self.map).key("Marine", rec))})
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -207,11 +244,13 @@ class FreshTests(unittest.TestCase):
     def test_a_copy_for_an_entry_of_the_map_that_named_no_model_stays_fresh(self) -> None:
         # The map build writes a model of its own at the game's path. The map's entry names no model.
         entry = '<CModel id="Egg"><Occlusion value="None"/></CModel>'
-        write(self.map / "Base.SC2Data" / "GameData" / "ModelData.xml", MAP_MODELS.replace("</Catalog>", f"{entry}</Catalog>"))
+        write(
+            self.map / "Base.SC2Data" / "GameData" / "ModelData.xml",
+            MAP_MODELS.replace("</Catalog>", f"{entry}</Catalog>"),
+        )
         write(self.map / "Assets" / "Egg" / "Egg.m3", "the map's egg")
-        rec = {"source": "fuzzy", "m3": "Assets\\Egg\\Egg.m3", "files": ["Assets\\Egg\\Egg.m3"], "actors": ["Egg"], "models": ["Egg"]}
-        rec["inputs"] = fresh.MapInputs(self.map).key("Egg", rec)
-        self.data["units"]["Egg"] = rec
+        rec = fuzzy_record("Assets\\Egg\\Egg.m3", "Egg")
+        self.data.units["Egg"] = rec.keyed(fresh.MapInputs(self.map).key("Egg", rec))
         packaged_map(self.map)
         self.assertEqual(self.problems(), [])
         # Negative: the map's own model is still an input.
@@ -243,13 +282,15 @@ class FreshTests(unittest.TestCase):
         self.assertIn("unit type SCOBANew is not measured", "\n".join(self.problems()))
 
     def test_record_without_key_fails(self) -> None:
-        del self.data["units"]["Marine"]["inputs"]
+        self.data.units["Marine"] = fuzzy_record("Assets\\Models\\hd\\Marine.m3", "Marine")
         self.assertIn("Marine has no input key", "\n".join(self.problems()))
 
 
 class MeasureTests(unittest.TestCase):
     def test_suffix_index(self) -> None:
-        index = measure.suffix_index(["mods\\b.sc2mod\\base.sc2assets\\Assets\\X\\X.m3", "mods\\a.sc2mod\\base.sc2assets\\assets\\x\\x.m3"])
+        index = measure.suffix_index(
+            ["mods\\b.sc2mod\\base.sc2assets\\Assets\\X\\X.m3", "mods\\a.sc2mod\\base.sc2assets\\assets\\x\\x.m3"]
+        )
         # Two stored copies: the first in sort order wins.
         self.assertEqual(index["assets\\x\\x.m3"], "mods\\a.sc2mod\\base.sc2assets\\assets\\x\\x.m3")
         # Negative: a suffix that does not start after a backslash is absent.
@@ -259,7 +300,7 @@ class MeasureTests(unittest.TestCase):
         files = {str(TOSH): [(1.0, 1.0, 1.0), (2.0, 2.0, 2.0)]}
         serial = measure.shapes_by_file(files, 1)
         pooled = measure.shapes_by_file(files, 2)
-        self.assertEqual(json.dumps(serial[(str(TOSH), (2.0, 2.0, 2.0))]), json.dumps(pooled[(str(TOSH), (2.0, 2.0, 2.0))]))
+        self.assertEqual(serial[(str(TOSH), (2.0, 2.0, 2.0))], pooled[(str(TOSH), (2.0, 2.0, 2.0))])
         self.assertNotEqual(serial[(str(TOSH), (1.0, 1.0, 1.0))], serial[(str(TOSH), (2.0, 2.0, 2.0))])
 
     def test_unreadable_file_is_reported(self) -> None:
@@ -270,34 +311,63 @@ class MeasureTests(unittest.TestCase):
         self.assertIsInstance(got, measure.Unreadable)
 
 
+class DumpTests(unittest.TestCase):
+    def test_buffer_positions_equal_the_parsed_vertices(self) -> None:
+        model = m3.loadModel(str(TOSH))
+        got = dump_m3_bounds.positions(model)
+        description = m3.structures["VertexFormat" + hex(model.vFlags)].getVersion(0)
+        self.assertIsNotNone(description)
+        assert description is not None
+        parsed = description.createInstances(buffer=model.vertices, count=len(got))
+        self.assertIsInstance(parsed, list)
+        want = [dump_m3_bounds.vec(v.position) for v in parsed if isinstance(v, Positioned)]
+        self.assertEqual(len(want), len(got))
+        self.assertEqual(got, want)
+        # Negative: the extent is not flat in any axis.
+        low, high = dump_m3_bounds.mesh_extent(model)
+        self.assertTrue(all(low[i] < high[i] for i in range(3)))
+
+
 class CommittedDataTests(unittest.TestCase):
+    def test_records_write_the_file_they_read(self) -> None:
+        text = galaxy.JSON.read_text(encoding="utf-8")
+        data = records.read(galaxy.JSON)
+        self.assertEqual(data.text(), text)
+        # Negative: a record keeps only the keys it was read with.
+        self.assertNotIn("shapes", data.units["BanelingBurrowed"].model_fields_set)
+        self.assertIsNone(data.units["BanelingBurrowed"].reach)
+
     def test_classic_and_ai_types_have_volumes(self) -> None:
-        units = galaxy.load_json()["units"]
+        units = galaxy.load_json().units
         for name in ("SCV", "Marine", "Drone", "Larva", "Egg", "MULE", "SpawningPool", "Dehaka", "ArchiveSealed"):
-            self.assertTrue(units[name].get("shapes"), name)
-        self.assertIn("_Remastered", units["SCV"]["m3"])
+            self.assertTrue(units[name].shapes, name)
+        self.assertIn("_Remastered", units["SCV"].m3)
         # Negative: a morph state carries a reason, not a guessed volume.
-        self.assertEqual(units["BanelingBurrowed"]["source"], "none")
-        self.assertIn("morph state", units["BanelingBurrowed"]["reason"])
+        self.assertEqual(units["BanelingBurrowed"].source, "none")
+        self.assertIn("morph state", units["BanelingBurrowed"].reason)
 
     def test_no_map_type_has_a_bloated_bounds_volume(self) -> None:
         # A bounds-only box this wide is the animation path: ZergDropPod
         # (reach 71) took the pick from a Roach 3 away (operator 2026-11-27).
-        units = galaxy.load_json()["units"]
+        units = galaxy.load_json().units
         names = unit_types(galaxy.ROOT / "src" / "SCOBA.SC2Map", galaxy.HARNESS)
-        bloated = sorted(
-            n for n in names
-            if n not in galaxy.HV_UNPICKABLE
-            and units.get(n, {}).get("source") == "bounds"
-            and units[n]["reach"] > galaxy.HV_BOUNDS_REACH_MAX
-        )
+        reaches = {
+            n: units[n].reach
+            for n in names
+            if n not in galaxy.HV_UNPICKABLE and n in units and units[n].source == "bounds"
+        }
+        self.assertNotIn(None, reaches.values())
+        bloated = sorted(n for n, reach in reaches.items() if reach is not None and reach > galaxy.HV_BOUNDS_REACH_MAX)
         self.assertEqual(bloated, [])
         # Negative: the limit still lets a real body through (Overmind 14).
-        self.assertLessEqual(units["Overmind"]["reach"], galaxy.HV_BOUNDS_REACH_MAX)
-        self.assertEqual(units["Overmind"]["source"], "bounds")
+        overmind = units["Overmind"]
+        self.assertIsNotNone(overmind.reach)
+        assert overmind.reach is not None
+        self.assertLessEqual(overmind.reach, galaxy.HV_BOUNDS_REACH_MAX)
+        self.assertEqual(overmind.source, "bounds")
 
     def test_every_record_has_an_input_key(self) -> None:
-        missing = [n for n, rec in galaxy.load_json()["units"].items() if "inputs" not in rec]
+        missing = [n for n, rec in galaxy.load_json().units.items() if rec.inputs is None]
         self.assertEqual(missing, [])
 
 

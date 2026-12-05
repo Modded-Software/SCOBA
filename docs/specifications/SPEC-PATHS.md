@@ -51,7 +51,7 @@ A value may name `$HOME` and nothing else.
 | `SC2_TEST_RUNS` | `SC2_WORK/test-runs` | In-game test runs: `<profile>/<run>/summary.txt`. |
 | `SC2_TESTKIT` | `SC2_WORK/testkit` | Files the test profiles generate, such as the hdbake store and map. |
 | `SC2_TMP` | `SC2_WORK/tmp` | Temporary files; exported as `TMPDIR`. |
-| `UV_PROJECT_ENVIRONMENT` | `SC2_WORK/venv` | The Python environment uv makes. |
+| `UV_PROJECT_ENVIRONMENT` | `SC2_WORK/venv`, always | The Python environment uv makes. An inherited value is not taken, and `VIRTUAL_ENV` is unset: `uv sync --frozen` would strip another environment. `deps.sh venv` refuses any other. |
 | `WEBVIEWER_WORK` | `SC2_WORK/webviewer` | The viewer's `build`, `node_modules`, `test-results` and default data. |
 | `SC2_INSTALL` | `BNET_PREFIX/SC2_WINE_DRIVE/Program Files (x86)/StarCraft II` | The game install. |
 | `SC2_DOCUMENTS` | `BNET_PREFIX/SC2_WINE_DRIVE/users/SC2_WINE_USER/Documents/StarCraft II` | Banks, logs and `Variables.txt`. |

@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import logging
 import xml.etree.ElementTree as ET
-from typing import NamedTuple
+
+from hdtex.core.doc import Frozen
 
 from .catalog import CatalogError
 from .sources import TERRAIN_FIELDS, file_name, stored_name
@@ -21,15 +22,13 @@ ELEMENT = "CTerrainTex"
 LOG = logging.getLogger(__name__)
 
 
-class Use(NamedTuple):
+class Use(Frozen):
     """One terrain texture file and everything that names it."""
 
     asset: str  # as the storage spells it
     origin: str | None  # None: the dataset cannot show the file
     roles: tuple[str, ...]  # more than one: entries disagree on what the file is
-    fields: tuple[
-        tuple[str, str], ...
-    ]  # (entry, field) of each catalog field that names it
+    fields: tuple[tuple[str, str], ...]  # (entry, field) of each catalog field that names it
     sets: tuple[str, ...]  # the terrain sets that blend one of those entries
     name: str  # the file name as the first of `fields` spells it
 
@@ -40,10 +39,8 @@ def sets_by_entry(texts: list[str]) -> dict[str, set[str]]:
     for text in texts:
         for node in ET.fromstring(text).iter("CTerrain"):
             for blend in node.iter("BlendTextures"):
-                if node.get("id") and blend.get("value"):
-                    found.setdefault(blend.get("value", ""), set()).add(
-                        node.get("id", "")
-                    )
+                if (terrain := node.get("id")) and (entry := blend.get("value")):
+                    found.setdefault(entry, set()).add(terrain)
     return found
 
 
@@ -61,9 +58,7 @@ def uses(storage: Storage) -> list[Use]:
                 unnamed.append(f"{entry}.{field}: {error}")
                 continue
             if value:
-                grouped.setdefault(stored_name(value), []).append(
-                    (entry, field, role, file_name(value))
-                )
+                grouped.setdefault(stored_name(value), []).append((entry, field, role, file_name(value)))
     storage.gaps[GAP_TERRAIN] = tuple(unnamed)
     LOG.info(
         "%s: %d terrain texture files of %d entries; %d fields have no value (first: %s)",
@@ -75,21 +70,15 @@ def uses(storage: Storage) -> list[Use]:
     )
     return [
         Use(
-            asset,
-            storage.origin(asset),
-            tuple(sorted({role for _entry, _field, role, _name in named})),
-            tuple(sorted((entry, field) for entry, field, _role, _name in named)),
-            tuple(
-                sorted(
-                    set().union(
-                        *(
-                            sets.get(entry, set())
-                            for entry, _field, _role, _name in named
-                        )
-                    )
-                )
+            asset=asset,
+            origin=storage.origin(asset),
+            roles=tuple(sorted({role for _entry, _field, role, _name in grouped[asset]})),
+            fields=tuple(sorted((entry, field) for entry, field, _role, _name in grouped[asset])),
+            # An entry no terrain set blends adds no set.
+            sets=tuple(
+                sorted(set().union(*(sets.get(entry, set()) for entry, _field, _role, _name in grouped[asset])))
             ),
-            min(named)[3],
+            name=min(grouped[asset])[3],
         )
-        for asset, named in sorted(grouped.items())
+        for asset in sorted(grouped)
     ]

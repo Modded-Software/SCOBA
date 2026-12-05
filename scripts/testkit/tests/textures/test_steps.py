@@ -5,8 +5,8 @@ from __future__ import annotations
 import unittest
 
 import numpy as np
-from hdtex.core import steps
 
+from hdtex.core import steps
 from testkit.tests.textures.fixtures import repeat
 
 
@@ -37,19 +37,26 @@ class FitTest(unittest.TestCase):
         self.assertGreater(int(steps.fit(colour, 2, True)[0, 0, 0]), 180)
 
     def test_a_grey_plane_stays_grey(self) -> None:
-        self.assertEqual(
-            steps.fit(np.zeros((8, 8), dtype=np.uint8), 4, False).shape, (4, 4)
-        )
+        self.assertEqual(steps.fit(np.zeros((8, 8), dtype=np.uint8), 4, False).shape, (4, 4))
 
     def test_an_odd_side_cannot_be_halved(self) -> None:
         with self.assertRaises(steps.StepError):
             steps.fit(np.zeros((6, 5, 3), dtype=np.uint8), 4, True)
 
 
-class StepTest(unittest.TestCase):
+class PrepareCase(unittest.TestCase):
+    def prepared(self, plane: np.ndarray, colour: bool, grid: tuple[int, int]) -> np.ndarray:
+        """What a step gives its upscaler; the test expects the plane to be enlarged, not passed on."""
+        given = steps.prepare(plane, colour, grid)
+        if given is None:
+            self.fail("the plane was passed on")
+        return given
+
+
+class StepTest(PrepareCase):
     def test_a_step_enlarges_four_times(self) -> None:
         plane = np.arange(64 * 64 * 3, dtype=np.uint8).reshape(64, 64, 3)
-        given = steps.prepare(plane, True, steps.SINGLE)
+        given = self.prepared(plane, True, steps.SINGLE)
         self.assertIs(given, plane)
         self.assertEqual(
             steps.conclude(plane, repeat(given), True, steps.SINGLE).shape,
@@ -58,17 +65,13 @@ class StepTest(unittest.TestCase):
 
     def test_an_input_above_2048_is_halved_first(self) -> None:
         plane = np.zeros((4096, 8, 3), dtype=np.uint8)
-        given = steps.prepare(plane, True, steps.SINGLE)
+        given = self.prepared(plane, True, steps.SINGLE)
         self.assertEqual(given.shape, (2048, 4, 3))
-        self.assertEqual(
-            steps.conclude(plane, repeat(given), True, steps.SINGLE).shape, (4096, 8, 3)
-        )
+        self.assertEqual(steps.conclude(plane, repeat(given), True, steps.SINGLE).shape, (4096, 8, 3))
 
     def test_an_output_above_4096_is_halved(self) -> None:
         plane = np.zeros((2048, 4), dtype=np.uint8)
-        kept = steps.conclude(
-            plane, np.zeros((8192, 16), dtype=np.uint8), False, steps.SINGLE
-        )
+        kept = steps.conclude(plane, np.zeros((8192, 16), dtype=np.uint8), False, steps.SINGLE)
         self.assertEqual(kept.shape, (4096, 8))
         self.assertEqual(steps.after(2048, False), 4096)
         self.assertEqual(steps.after(256, True), 1024)
@@ -78,22 +81,16 @@ class StepTest(unittest.TestCase):
         self.assertIsNone(steps.prepare(data, False, steps.SINGLE))
         self.assertIs(steps.conclude(data, None, False, steps.SINGLE), data)
         self.assertEqual(steps.after(4096, False), 4096)
-        self.assertIsNotNone(
-            steps.prepare(np.zeros((4096, 8, 3), dtype=np.uint8), True, steps.SINGLE)
-        )
-        self.assertIsNotNone(
-            steps.prepare(np.zeros((2048, 4), dtype=np.uint8), False, steps.SINGLE)
-        )
+        self.assertIsNotNone(steps.prepare(np.zeros((4096, 8, 3), dtype=np.uint8), True, steps.SINGLE))
+        self.assertIsNotNone(steps.prepare(np.zeros((2048, 4), dtype=np.uint8), False, steps.SINGLE))
 
     def test_an_output_of_another_size_is_refused(self) -> None:
         plane = np.zeros((64, 64, 3), dtype=np.uint8)
         with self.assertRaises(steps.StepError):
-            steps.conclude(
-                plane, np.zeros((128, 128, 3), dtype=np.uint8), True, steps.SINGLE
-            )
+            steps.conclude(plane, np.zeros((128, 128, 3), dtype=np.uint8), True, steps.SINGLE)
 
 
-class FlipBookTest(unittest.TestCase):
+class FlipBookTest(PrepareCase):
     def setUp(self) -> None:
         # Two cells side by side: the left one black, the right one white.
         self.plane = np.zeros((64, 128), dtype=np.uint8)
@@ -101,7 +98,7 @@ class FlipBookTest(unittest.TestCase):
         self.grid = (2, 1)
 
     def test_no_cell_takes_pixels_from_the_next(self) -> None:
-        given = steps.prepare(self.plane, False, self.grid)
+        given = self.prepared(self.plane, False, self.grid)
         self.assertEqual(given.shape, (64 + 32, 128 + 64))
         kept = steps.conclude(self.plane, smear(given), False, self.grid)
         self.assertEqual(kept.shape, (256, 512))
@@ -109,7 +106,7 @@ class FlipBookTest(unittest.TestCase):
         self.assertEqual(int(kept[:, 256:].min()), 255)
 
     def test_without_cells_the_same_upscaler_mixes_them(self) -> None:
-        given = steps.prepare(self.plane, False, steps.SINGLE)
+        given = self.prepared(self.plane, False, steps.SINGLE)
         kept = steps.conclude(self.plane, smear(given), False, steps.SINGLE)
         self.assertGreater(int(kept[:, :256].max()), 0)
         self.assertLess(int(kept[:, 256:].min()), 255)

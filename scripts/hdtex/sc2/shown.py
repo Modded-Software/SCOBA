@@ -41,11 +41,7 @@ LOG = logging.getLogger(__name__)
 def placed(map_dir: Path) -> set[str]:
     """The doodad and unit types the map places."""
     objects = map_dir / OBJECTS
-    return (
-        set(PLACED.findall(objects.read_text(encoding="utf-8", errors="replace")))
-        if objects.is_file()
-        else set()
-    )
+    return set(PLACED.findall(objects.read_text(encoding="utf-8", errors="replace"))) if objects.is_file() else set()
 
 
 def own(catalog: Path, cls: str) -> tuple[set[str], set[str]]:
@@ -55,12 +51,14 @@ def own(catalog: Path, cls: str) -> tuple[set[str], set[str]]:
     ids: set[str] = set()
     linked: set[str] = set()
     for node in ET.fromstring(catalog.read_text(encoding="utf-8-sig")):
-        if not node.tag.startswith(cls) or not node.get("id"):
+        entry = node.get("id")
+        if not node.tag.startswith(cls) or not entry:
             continue
-        ids.add(node.get("id", ""))
+        ids.add(entry)
         for line in node.iter():
-            linked.update(line.get(name, "") for name in LINKS if line is not node)
-    return ids, linked - {""}
+            if line is not node:
+                linked.update(value for name in LINKS if (value := line.get(name)))
+    return ids, linked
 
 
 def given_files(map_dir: Path) -> set[str]:
@@ -73,11 +71,7 @@ def given_files(map_dir: Path) -> set[str]:
     if text is None:
         return set()
     root = ET.fromstring(text)
-    return {
-        node.get("id", "")
-        for node in root.iter("CModel")
-        if node.get("id") and node.find("Model") is not None
-    }
+    return {entry for node in root.iter("CModel") if (entry := node.get("id")) and node.find("Model") is not None}
 
 
 def entries(storage: Storage) -> frozenset[str] | None:
@@ -103,7 +97,16 @@ def entries(storage: Storage) -> frozenset[str] | None:
             nameless.append(f"{actor}: no actor with a model")
     storage.gaps[GAP_SHOWN] = tuple(nameless)
     LOG.info(
-        "%s: the map shows %d model entries: it places %d types, its catalogs hold %d actors and %d units, link %d models and give %d entries a file; %d names have no model (first: %s)",
-        storage.name, len(shown), len(on_map), len(actors), len(units), len(linked), len(given), len(nameless), nameless[:1],
-    )  # fmt: skip
+        "%s: the map shows %d model entries: it places %d types, its catalogs hold %d actors and %d units, "
+        "link %d models and give %d entries a file; %d names have no model (first: %s)",
+        storage.name,
+        len(shown),
+        len(on_map),
+        len(actors),
+        len(units),
+        len(linked),
+        len(given),
+        len(nameless),
+        nameless[:1],
+    )
     return frozenset(shown)

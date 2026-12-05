@@ -56,15 +56,24 @@ HOOKS = {
 # The panel is a command card of icon buttons (operator 2026-12-02). These
 # are the names of the table of text rows it was: none may come back.
 TABLE_NAMES = ("gv_upgSlotName", "gv_upgSlotCost", "gv_upgSlotBuy", "c_UPG_BUY_TEXT", "c_UPG_SLOT_NAME_W")
-CARD_CONSTANT = re.compile(r"^const int (c_UPG_(?:COLS|CARD_ROWS|SLOTS|CELL|CELL_GAP|CARD_W|CARD_H)) = (\d+);", re.MULTILINE)
+CARD_CONSTANT = re.compile(
+    r"^const int (c_UPG_(?:COLS|CARD_ROWS|SLOTS|CELL|CELL_GAP|CARD_W|CARD_H)) = (\d+);", re.MULTILINE
+)
 
 
 def card_problems(core: str) -> list[str]:
     """The card's shape as core/upgrades.galaxy states it: 5 x 3 cells, as a
     command card, and a width and height that are those cells and their gaps."""
     got = {name: int(value) for name, value in CARD_CONSTANT.findall(core)}
-    names = ("c_UPG_COLS", "c_UPG_CARD_ROWS", "c_UPG_SLOTS", "c_UPG_CELL", "c_UPG_CELL_GAP", "c_UPG_CARD_W",
-             "c_UPG_CARD_H")
+    names = (
+        "c_UPG_COLS",
+        "c_UPG_CARD_ROWS",
+        "c_UPG_SLOTS",
+        "c_UPG_CELL",
+        "c_UPG_CELL_GAP",
+        "c_UPG_CARD_W",
+        "c_UPG_CARD_H",
+    )
     missing = [name for name in names if name not in got]
     if missing:
         return [f"upgrades: core/upgrades.galaxy lacks the card constant {name}" for name in missing]
@@ -85,9 +94,10 @@ def old_name_lines(text: str) -> list[int]:
     """The lines of a script text that still hold the old name."""
     lines = []
     for number, line in enumerate(text.splitlines(), start=1):
+        rest = line
         for name in ENGINE_NAMES:
-            line = line.replace(name, "")
-        if OLD_NAME.search(line):
+            rest = rest.replace(name, "")
+        if OLD_NAME.search(rest):
             lines.append(number)
     return lines
 
@@ -96,18 +106,20 @@ def check(map_dir: Path) -> list[str]:
     problems: list[str] = []
     for rel, wanted in HOOKS.items():
         path = map_dir / rel
-        body = read(path) if path.is_file() else ""
-        for line in wanted:
-            if line not in body:
-                problems.append(f"upgrades: {rel} lacks {line}")
+        body = read(path) if path.is_file() else ""  # a missing file lacks every line
+        problems.extend(f"upgrades: {rel} lacks {line}" for line in wanted if line not in body)
     core = map_dir / APP / "core" / "upgrades.galaxy"
     problems += card_problems(read(core) if core.is_file() else "")
     for path in sorted((map_dir / APP).rglob("*.galaxy")):
         text = read(path)
-        for number in old_name_lines(text):
-            problems.append(f"upgrades: {path.relative_to(map_dir)}:{number} holds the old name of the Upgrades button")
+        problems.extend(
+            f"upgrades: {path.relative_to(map_dir)}:{number} holds the old name of the Upgrades button"
+            for number in old_name_lines(text)
+        )
         for name in TABLE_NAMES:
             if name in text:
-                problems.append(f"upgrades: {path.relative_to(map_dir)} holds {name}: the panel is a command card "
-                                "of icon buttons, not a table of text rows")
+                problems.append(
+                    f"upgrades: {path.relative_to(map_dir)} holds {name}: the panel is a command card "
+                    "of icon buttons, not a table of text rows"
+                )
     return problems

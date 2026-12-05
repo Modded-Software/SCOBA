@@ -9,17 +9,22 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
+
 from hdtex.core import edits, index, photocraft
+from hdtex.core.answers import SessionAnswer
+from hdtex.core.editrecords import SessionState
 from hdtex.core.index import Index
 from hdtex.core.store import GameStore
-
+from hdtex.core.view import TextureState
 from testkit.tests.textures.doubles import GAME, ROCK
 from testkit.tests.textures.test_cli import CliCase
 
 ORIGIN = f"storage\\{ROCK}"
 RED = "#ff0000"
+STDERR_TAIL = 1500  # the characters of the renderer's stderr a failure names
 
 
 cmd = photocraft.cmd
@@ -44,6 +49,13 @@ def left_half(size: int) -> list[str]:
     )
 
 
+class RendererRefused(AssertionError):
+    """The renderer refused the commands a test gave it: the test's own steps are wrong."""
+
+    def __init__(self, words: list[str], stderr: str) -> None:
+        super().__init__(f"the renderer refused {words}: {stderr[-STDERR_TAIL:]}")
+
+
 def run_on(scratch: Path, *steps: list[str]) -> None:
     """Apply renderer commands to a scratch and save it over itself, as another program would."""
     words = [word for step in steps for word in step]
@@ -56,7 +68,7 @@ def run_on(scratch: Path, *steps: list[str]) -> None:
             check=True,
         )
     except subprocess.CalledProcessError as error:
-        raise AssertionError(f"the renderer refused {words}: {error.stderr[-1500:]}") from error
+        raise RendererRefused(words, error.stderr) from error
     saved.replace(scratch)
 
 
@@ -64,7 +76,7 @@ class EditCase(CliCase):
     """A 64 by 64 colour texture, the rock, with its planes `color` and `alpha`."""
 
     SIZE = 64
-    PLANES = ["color", "alpha"]
+    PLANES: ClassVar[list[str]] = ["color", "alpha"]
 
     def setUp(self) -> None:
         super().setUp()
@@ -74,12 +86,12 @@ class EditCase(CliCase):
     def game(self) -> GameStore:
         return self.store.game(GAME)
 
-    def open(self, variant: str | None = None, asset: str = ROCK) -> dict:
-        words = ["--asset", asset] + (["--variant", variant] if variant else [])
-        return self.ok("edit", "open", *words)["session"]
+    def open(self, variant: str | None = None, asset: str = ROCK) -> SessionState:
+        words = ["--asset", asset, *(["--variant", variant] if variant else [])]
+        return self.answer(SessionAnswer, "edit", "open", *words).session
 
-    def check(self, session: str) -> dict:
-        return self.ok("edit", "check", "--session", session)["session"]
+    def check(self, session: str) -> SessionState:
+        return self.answer(SessionAnswer, "edit", "check", "--session", session).session
 
     def folder(self, session: str) -> Path:
         return edits.session_dir(self.game, session)
@@ -87,7 +99,7 @@ class EditCase(CliCase):
     def scratch(self, session: str) -> Path:
         return self.folder(session) / edits.SCRATCH
 
-    def change(self, session: str, *steps: list[str]) -> dict:
+    def change(self, session: str, *steps: list[str]) -> SessionState:
         """Change the scratch, then check it. Returns the session's state."""
         run_on(self.scratch(session), *steps)
         return self.check(session)
@@ -98,8 +110,12 @@ class EditCase(CliCase):
     def recipes(self) -> list[str]:
         return self.game.recipes(ORIGIN)
 
-    def indexed(self, asset: str = ROCK) -> dict:
+    def indexed(self, asset: str = ROCK) -> TextureState:
         """The texture's state as a reader gets it from the state index."""
         with Index(self.store.root).reading() as con:
-            self.assertIsNotNone(con, "there is an index")
-            return index.rows(con, GAME, "one", [asset])[asset].state
+            if con is None:
+                self.fail("there is no index of this schema")
+            state = index.rows(con, GAME, "one", [asset])[asset].state
+        if state is None:
+            self.fail(f"{asset} has no state in the index")
+        return state

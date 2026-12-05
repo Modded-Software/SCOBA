@@ -13,63 +13,62 @@ from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
+from .bank_checks import _report
 from .registry import PROFILE_BANKS, profile_output
+from .slowwalk_spec import (
+    ARM,
+    ARM_BACK,
+    FACING_TOLERANCE,
+    GROUPS,
+    JUMP_NONE,
+    KERRIGAN_LEVEL_AWAY,
+    KERRIGAN_PROP1000,
+    KERRIGAN_PROP_TOLERANCE,
+    KERRIGAN_RAMP_GAP,
+    KERRIGAN_RAMP_IN,
+    KERRIGAN_RAMP_OUT,
+    KERRIGAN_SLOW_RATIO,
+    LOWER_NONE,
+    LOWER_SLOW,
+    LOWER_SLOW_BACK,
+    LOWER_WALK,
+    RAMP_GAP,
+    RAMP_IN,
+    RAMP_OUT,
+    RAMP_SAMPLES,
+    RAMP_TOLERANCE,
+    RATE_TOLERANCE,
+    SAME_RATIO,
+    SECTIONS,
+    SLOW_BLEND_MS,
+    SLOW_RATIO,
+    STAT_POINTS,
+    STAT_RATIO,
+    UPPER_AIM_MID,
+    UPPER_SLOW,
+    UPPER_SLOW_BACK,
+    slow_const,
+)
 
 ROOT = project_root()
-SLOW_CORE = ROOT / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "core" / "slow_walk.galaxy"
-GROUPS = ("walk", "mode", "hero", "stat", "jump")
-SECTIONS = {
-    "walk": ("slow_free", "slow_pnc"),
-    "mode": ("slow_strafe", "slow_back", "slow_aim"),
-    "hero": ("slow_kerrigan", "slow_kerrigan_aim", "slow_switch", "slow_intro"),
-    "stat": ("slow_stat",),
-    "jump": ("slow_jump_aim", "slow_jump_pnc"),
-}
-# R-SLOW-23, R-PROG-17: c_SW_STAT_POINTS movement speed points, +1 % each.
-STAT_POINTS = 20
-STAT_RATIO = (1.14, 1.26)
-# R-SLOW-2, 3, 5: travel ratios against the normal walk window.
-SLOW_RATIO = (0.25, 0.35)  # operator 2026-11-22: 30 % (was 40 %)
-SAME_RATIO = (0.95, 1.05)
-# R-SLOW-21: speed ratio 0.25, 0.5, 0.75, 1.0 s after the key change.
-RAMP_IN = (0.825, 0.65, 0.475, 0.3)
-RAMP_OUT = (0.475, 0.65, 0.825, 1.0)
-RAMP_TOLERANCE = 0.08
-# R-SLOW-22 (operator 2026-11-23): Kerrigan walks 2.6, slow walks 1.3.
-KERRIGAN_PROP1000 = (2600, 1300)
-KERRIGAN_PROP_TOLERANCE = 20
-KERRIGAN_SLOW_RATIO = (0.45, 0.55)
-KERRIGAN_RAMP_IN = (0.875, 0.75, 0.625, 0.5)
-KERRIGAN_RAMP_OUT = (0.625, 0.75, 0.875, 1.0)
-# R-SLOW-20: c_ANIM_SLOW_BLEND, 3 x the 0.15 s clip blend (operator 2026-11-21).
-SLOW_BLEND_MS = 450
-# R-SLOW-15: clip rate vs engine travel / stride, part of the rate.
-RATE_TOLERANCE = 0.10
-# R-SLOW-4: facing kept, degrees.
-FACING_TOLERANCE = 10
-LOWER_WALK, LOWER_WALK_BACK, LOWER_SLOW, LOWER_SLOW_BACK = 2, 3, 6, 7
-LOWER_NONE = 0
-UPPER_AIM_MID = 4
-UPPER_SLOW, UPPER_SLOW_BACK = 10, 11
-ARM, ARM_BACK = "Walk,Slow,Arm", "Walk,Slow,Arm,Back"
-JUMP_NONE = 0
 
 
-def slow_const(name: str) -> float:
-    """A c_ANIM_SLOW_* or c_SLOW_WALK_* value from the map script."""
-    match = re.search(rf"const fixed {name} = (-?[0-9.]+);", SLOW_CORE.read_text(encoding="utf-8"))
-    if match is None:
-        raise SystemExit(f"{name} not in {SLOW_CORE}")
-    return float(match.group(1))
+class UnknownGroup(SystemExit):
+    """SC2_TEST_GROUP names no slowwalk group."""
+
+    def __init__(self, group: str) -> None:
+        super().__init__(f"unknown slowwalk group: {group}; choose all or one of {', '.join(GROUPS)}")
 
 
 def selected_group() -> str:
     group = os.environ.get("SC2_TEST_GROUP", "all")
     if group != "all" and group not in GROUPS:
-        raise SystemExit(f"unknown slowwalk group: {group}; choose all or one of {', '.join(GROUPS)}")
+        raise UnknownGroup(group)
     return group
 
 
@@ -91,52 +90,55 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def _report(checks, name: str, ok: bool, detail: str) -> None:
-    status = "PASS" if ok else "FAIL"
-    print(f"{name}: {detail} {status}")
-    checks.results.append({"section": name, "tag": "", "key": "", "got": detail, "want": "", "status": status})
-    if not ok:
-        checks.failures += 1
-
-
-def _ratio(checks, section: str, tag: str, window: tuple[float, float], label: str) -> None:
-    ref, got = checks.value(section, "ref", "Speed1000"), checks.value(section, tag, "Speed1000")
-    print(f"{section} raw steps: ref={checks.value(section, 'ref', 'Steps')} {tag}={checks.value(section, tag, 'Steps')}")
+def _ratio(checks: Checks, section: str, tag: str, window: tuple[float, float], label: str) -> None:
+    ref, got = checks.num(section, "ref", "Speed1000"), checks.num(section, tag, "Speed1000")
+    print(
+        f"{section} raw steps: ref={checks.value(section, 'ref', 'Steps')} {tag}={checks.value(section, tag, 'Steps')}"
+    )
     ratio = None if not ref or got is None else got / ref
     ok = ratio is not None and window[0] <= ratio <= window[1]
     _report(checks, f"{section} {label}", ok, f"ref={ref} {tag}={got} ratio={ratio}")
 
 
-def _facing_kept(checks, section: str) -> None:
-    a, b = checks.value(section, "ref", "Facing"), checks.value(section, "slow", "Facing")
-    gap = None if None in (a, b) else abs((a - b + 180) % 360 - 180)
-    _report(checks, f"{section} facing kept", gap is not None and gap <= FACING_TOLERANCE, f"ref={a} slow={b} gap={gap}")
+def _facing_kept(checks: Checks, section: str) -> None:
+    facing = checks.nums(section, [("ref", "Facing"), ("slow", "Facing")])
+    gap = None if facing is None else abs((facing[0] - facing[1] + 180) % 360 - 180)
+    _report(
+        checks, f"{section} facing kept", gap is not None and gap <= FACING_TOLERANCE, f"ref,slow={facing} gap={gap}"
+    )
 
 
-def _rate(checks, section: str) -> None:
+def _rate(checks: Checks, section: str) -> None:
     """R-SLOW-15: the slow clip rate = c_ANIM_SLOW_RATE x engine travel /
     stride (operator 2026-11-27: 1.66, was 1.33). Raw: the speed property and the scale."""
-    speed, scale = checks.value(section, "slow", "Speed1000"), checks.value(section, "slow", "WalkScale1000")
     stride = slow_const("c_ANIM_SLOW_STRIDE")
     rate = slow_const("c_ANIM_SLOW_RATE")  # operator 2026-11-27: 1.66
-    print(f"{section} rate raw: travel1000={speed} scale1000={scale} prop1000={checks.value(section, 'slow', 'UnitSpeed1000')} stride={stride} rate={rate}")
-    want = None if speed is None else rate * speed / stride
-    ok = None not in (want, scale) and want > 0 and abs(scale - want) <= RATE_TOLERANCE * want
-    _report(checks, f"{section} slow clip rate matches the ground", ok, f"scale1000={scale} want1000={want}")
+    # Speed1000 is the engine travel; UnitSpeed1000 the speed property.
+    checks.raw(section, "slow", ("Speed1000", "WalkScale1000", "UnitSpeed1000"))
+    print(f"{section} rate raw: stride={stride} rate={rate}")
+    got = checks.nums(section, [("slow", "Speed1000"), ("slow", "WalkScale1000")])
+    want = None if got is None else rate * got[0] / stride
+    ok = got is not None and want is not None and want > 0 and abs(got[1] - want) <= RATE_TOLERANCE * want
+    _report(checks, f"{section} slow clip rate matches the ground", ok, f"travel,scale1000={got} want1000={want}")
 
 
-def _walk(checks, section: str, slow_state: int, clip: str | None, arm: str | None = ARM) -> None:
+def _walk(checks: Checks, section: str, slow_state: int, clip: str | None, arm: str | None = ARM) -> None:
     """Normal, slow, released windows of one walk (R-SLOW-1..4, 13..17)."""
     checks.eq(section, "", "resetBuff", 0)
     # Normal walk: no buff, no slow clip (negative, R-SLOW-14).
     checks.eq(section, "ref", "Buff", 0)
     checks.false(section, "ref", "SlowOn")
-    ref_clip = checks.value(section, "ref", "Clip") or ""
-    _report(checks, f"{section} no slow clip without Shift", "Slow" not in ref_clip, f"clip={ref_clip!r}")
+    ref_clip = checks.text(section, "ref", "Clip")
+    _report(
+        checks,
+        f"{section} no slow clip without Shift",
+        ref_clip is not None and "Slow" not in ref_clip,
+        f"clip={ref_clip!r}",
+    )
     # Slow walk.
     checks.eq(section, "slow", "Buff", 1)
     # Negative: Tosh never gets Kerrigan's buff (R-SLOW-22).
@@ -152,52 +154,76 @@ def _walk(checks, section: str, slow_state: int, clip: str | None, arm: str | No
     checks.eq(section, "", "starts", 1)
     # Released: the final buff off and no slow clip 0.25 s after (R-SLOW-16).
     checks.eq(section, "out1", "Buff", 0)
-    release = checks.value(section, "out1", "FullState")
-    _report(checks, f"{section} normal legs within 0.25 s", release not in (LOWER_SLOW, LOWER_SLOW_BACK), f"fullState={release}")
+    release = checks.num(section, "out1", "FullState")
+    _report(
+        checks,
+        f"{section} normal legs within 0.25 s",
+        release not in (LOWER_SLOW, LOWER_SLOW_BACK),
+        f"fullState={release}",
+    )
     _ramp(checks, section)
     checks.false(section, "after", "SlowOn")
     _ratio(checks, section, "after", SAME_RATIO, "normal speed after the release")
     _blends(checks, section, arm is not None)
 
 
-def _ramp(checks, section: str, ramp=(RAMP_IN, RAMP_OUT), gap: float = 0.3) -> None:
+type Ramp = tuple[float, float, float, float]
+
+
+def _ramp(checks: Checks, section: str, ramp: tuple[Ramp, Ramp] = (RAMP_IN, RAMP_OUT), gap: float = RAMP_GAP) -> None:
     """R-SLOW-21: the speed property ramps linearly over 1 s, in and out.
     Expected ratio to the normal speed at each 0.25 s sample, within
     RAMP_TOLERANCE (tick and level steps). Negative: not at the end value
     after the first 0.25 s (no jump): first sample more than gap off it."""
-    ref = checks.value(section, "ref", "SpeedProp1000")
-    for tag, want in zip(("in", "out"), ramp):
-        got = [checks.value(section, f"{tag}{i}", "Prop1000") for i in range(1, 5)]
-        levels = [checks.value(section, f"{tag}{i}", "Level") for i in range(1, 5)]
-        ratios = None if not ref or None in got else [g / ref for g in got]
-        ok = ratios is not None and all(abs(r - w) <= RAMP_TOLERANCE for r, w in zip(ratios, want))
-        _report(checks, f"{section} speed ramps {tag} over 1 s", ok, f"ref={ref} props={got} ratios={ratios} want={want} levels={levels}")
+    ref = checks.num(section, "ref", "SpeedProp1000")
+    samples = range(1, RAMP_SAMPLES + 1)
+    for tag, want in zip(("in", "out"), ramp, strict=True):
+        got = checks.nums(section, [(f"{tag}{i}", "Prop1000") for i in samples])
+        levels = [checks.num(section, f"{tag}{i}", "Level") for i in samples]
+        ratios = None if not ref or got is None else [g / ref for g in got]
+        ok = ratios is not None and all(abs(r - w) <= RAMP_TOLERANCE for r, w in zip(ratios, want, strict=True))
+        _report(
+            checks,
+            f"{section} speed ramps {tag} over 1 s",
+            ok,
+            f"ref={ref} props={got} ratios={ratios} want={want} levels={levels}",
+        )
         first = None if ratios is None else ratios[0]
         end = want[-1]
-        _report(checks, f"{section} {tag} not at once", first is not None and abs(first - end) > gap, f"first={first} end={end} gap={gap}")
+        _report(
+            checks,
+            f"{section} {tag} not at once",
+            first is not None and abs(first - end) > gap,
+            f"first={first} end={end} gap={gap}",
+        )
 
 
-def _blends(checks, section: str, arms: bool) -> None:
+def _blends(checks: Checks, section: str, arms: bool) -> None:
     """R-SLOW-20: into and out of the slow walk with SLOW_BLEND_MS, legs and
     (not aiming) arms; the normal walk start does not use it (negative)."""
     keys = ("LowerBlendMs", "UpperBlendMs")
-    print(f"{section} blends raw: " + " ".join(f"{tag}:{key}={checks.value(section, tag, key)}" for tag in ("ref", "slow", "after") for key in keys))
+    print(
+        f"{section} blends raw: "
+        + " ".join(f"{tag}:{key}={checks.value(section, tag, key)}" for tag in ("ref", "slow", "after") for key in keys)
+    )
     for key in keys[: 2 if arms else 1]:
         checks.eq(section, "slow", key, SLOW_BLEND_MS)
         checks.eq(section, "after", key, SLOW_BLEND_MS)
-        got = checks.value(section, "ref", key)
-        _report(checks, f"{section} ref {key} not the slow blend", got is not None and got != SLOW_BLEND_MS, f"got={got}")
+        got = checks.num(section, "ref", key)
+        _report(
+            checks, f"{section} ref {key} not the slow blend", got is not None and got != SLOW_BLEND_MS, f"got={got}"
+        )
 
 
-def _arms(checks, section: str, arm: str | None) -> None:
+def _arms(checks: Checks, section: str, arm: str | None) -> None:
     """R-SLOW-19: not aiming, the upper body plays the slow arm clip; none
     without Shift and after the release (negative). Raw: plays, start time."""
-    print(f"{section} arms raw: plays={checks.value(section, 'slow', 'ArmPlays')} timeMs={checks.value(section, 'slow', 'ArmTimeMs')}")
+    checks.raw(section, "slow", ("ArmPlays", "ArmTimeMs"))
     for tag in ("ref", "after"):
-        upper = checks.value(section, tag, "Upper")
+        upper = checks.num(section, tag, "Upper")
         _report(checks, f"{section} {tag} no slow arms", upper not in (UPPER_SLOW, UPPER_SLOW_BACK), f"upper={upper}")
     if arm is None:
-        upper = checks.value(section, "slow", "Upper")
+        upper = checks.num(section, "slow", "Upper")
         _report(checks, f"{section} slow no slow arms", upper not in (UPPER_SLOW, UPPER_SLOW_BACK), f"upper={upper}")
         return
     checks.eq(section, "slow", "Upper", UPPER_SLOW_BACK if arm == ARM_BACK else UPPER_SLOW)
@@ -205,13 +231,13 @@ def _arms(checks, section: str, arm: str | None) -> None:
     checks.gt(section, "slow", "ArmPlays", 0)
 
 
-def check_free(checks) -> None:
+def check_free(checks: Checks) -> None:
     s = "slow_free"
     _walk(checks, s, LOWER_SLOW, "Attack,Walk,Slow,Forward")
     _facing_kept(checks, s)
 
 
-def check_pnc(checks) -> None:
+def check_pnc(checks: Checks) -> None:
     s = "slow_pnc"
     _walk(checks, s, LOWER_SLOW, "Attack,Walk,Slow,Forward")
     # R-SLOW-4: the move order stays.
@@ -220,21 +246,21 @@ def check_pnc(checks) -> None:
     _facing_kept(checks, s)
 
 
-def check_strafe(checks) -> None:
+def check_strafe(checks: Checks) -> None:
     s = "slow_strafe"
     _walk(checks, s, LOWER_SLOW, "Attack,Walk,Slow,Left")
     checks.true(s, "slow", "HoldStrafe")
     _facing_kept(checks, s)
 
 
-def check_back(checks) -> None:
+def check_back(checks: Checks) -> None:
     s = "slow_back"
     _walk(checks, s, LOWER_SLOW_BACK, "Attack,Walk,Slow,Back", ARM_BACK)
     checks.true(s, "slow", "HoldStrafe")
     _facing_kept(checks, s)
 
 
-def check_aim(checks) -> None:
+def check_aim(checks: Checks) -> None:
     s = "slow_aim"
     _walk(checks, s, LOWER_SLOW, "Attack,Walk,Slow,Forward", None)
     # R-SLOW-17: the upper body stays on the aim.
@@ -251,7 +277,7 @@ KERRIGAN_ENGINE_PER_SCALE = (0.6, 0.85)
 KERRIGAN_ENGINE_SLOW_MAX = 0.6
 
 
-def _kerrigan(checks, s: str, lower: int) -> None:
+def _kerrigan(checks: Checks, s: str, lower: int) -> None:
     """Kerrigan slow walk (operator 2026-11-23): 2.6 to 1.3 on her own
     buff and ramp, her own walk clips slowed with her speed. Negatives:
     no slow clip, no slow arms, no buff without Shift and after it, never
@@ -264,64 +290,89 @@ def _kerrigan(checks, s: str, lower: int) -> None:
         checks.eq(s, tag, "BuffTosh", 0)
         checks.eq(s, tag, "SlowOn", buff == 1)
         checks.eq(s, tag, "FullState", lower)
-        clip = checks.value(s, tag, "Clip") or ""
-        _report(checks, f"{s} {tag} no slow clip", "Slow" not in clip, f"clip={clip!r}")
-        upper = checks.value(s, tag, "Upper")
+        clip = checks.text(s, tag, "Clip")
+        _report(checks, f"{s} {tag} no slow clip", clip is not None and "Slow" not in clip, f"clip={clip!r}")
+        upper = checks.num(s, tag, "Upper")
         _report(checks, f"{s} {tag} no slow arms", upper not in (UPPER_SLOW, UPPER_SLOW_BACK), f"upper={upper}")
-    for tag, want in zip(("ref", "slow"), KERRIGAN_PROP1000):
-        got = checks.value(s, tag, "SpeedProp1000")
-        _report(checks, f"{s} {tag} speed property", got is not None and abs(got - want) <= KERRIGAN_PROP_TOLERANCE, f"prop1000={got} want={want}")
+    for tag, want in zip(("ref", "slow"), KERRIGAN_PROP1000, strict=True):
+        got = checks.num(s, tag, "SpeedProp1000")
+        _report(
+            checks,
+            f"{s} {tag} speed property",
+            got is not None and abs(got - want) <= KERRIGAN_PROP_TOLERANCE,
+            f"prop1000={got} want={want}",
+        )
     _ratio(checks, s, "slow", KERRIGAN_SLOW_RATIO, "Kerrigan slow walk is 50 % speed")
-    _ramp(checks, s, (KERRIGAN_RAMP_IN, KERRIGAN_RAMP_OUT), 0.2)
+    _ramp(checks, s, (KERRIGAN_RAMP_IN, KERRIGAN_RAMP_OUT), KERRIGAN_RAMP_GAP)
     _ratio(checks, s, "after", SAME_RATIO, "Kerrigan normal speed after the release")
 
 
-def check_kerrigan(checks) -> None:
+def check_kerrigan(checks: Checks) -> None:
     _kerrigan(checks, "slow_kerrigan", LOWER_NONE)
 
 
-def check_kerrigan_aim(checks) -> None:
+def check_kerrigan_aim(checks: Checks) -> None:
     """Aiming she walks on the script walk clip: its rate follows her speed."""
     s = "slow_kerrigan_aim"
     _kerrigan(checks, s, LOWER_WALK)
-    scale = [checks.value(s, tag, "WalkScale1000") for tag in ("ref", "slow")]
-    ratio = None if None in scale or not scale[0] else scale[1] / scale[0]
-    _report(checks, f"{s} walk clip rate is 50 %", ratio is not None and KERRIGAN_SLOW_RATIO[0] <= ratio <= KERRIGAN_SLOW_RATIO[1], f"scale1000={scale} ratio={ratio}")
+    scale = checks.nums(s, [("ref", "WalkScale1000"), ("slow", "WalkScale1000")])
+    ratio = None if scale is None or not scale[0] else scale[1] / scale[0]
+    _report(
+        checks,
+        f"{s} walk clip rate is 50 %",
+        ratio is not None and KERRIGAN_SLOW_RATIO[0] <= ratio <= KERRIGAN_SLOW_RATIO[1],
+        f"scale1000={scale} ratio={ratio}",
+    )
+    clip_keys = ("ClipLenMs", "ClipAdvMs", "ClipGameMs")
     for tag in ("ref", "slow"):
-        print(f"{s} {tag} engine clip raw: " + " ".join(f"{key}={checks.value(s, tag, key)}" for key in ("ClipLenMs", "ClipAdvMs", "ClipGameMs")))
-    length, adv, game = (checks.value(s, "slow", key) for key in ("ClipLenMs", "ClipAdvMs", "ClipGameMs"))
-    rate = None if None in (length, adv, game) or not length or not game else (adv % length) / game
-    per = None if rate is None or None in scale or not scale[1] else rate * 1000 / scale[1]
-    ok = per is not None and KERRIGAN_ENGINE_PER_SCALE[0] <= per <= KERRIGAN_ENGINE_PER_SCALE[1]
-    _report(checks, f"{s} engine plays her walk at the slow script rate", ok, f"rate={rate} scale1000={scale[1]} per={per} want {KERRIGAN_ENGINE_PER_SCALE}")
-    normal = None if per is None or not scale[0] else per * scale[0] / 1000
-    ok = normal is not None and rate < KERRIGAN_ENGINE_SLOW_MAX * normal
-    _report(checks, f"{s} engine walk is slowed", ok, f"slow={rate} normal={normal} want < {KERRIGAN_ENGINE_SLOW_MAX} x")
+        checks.raw(s, tag, clip_keys)  # engine clip
+    clip = checks.nums(s, [("slow", key) for key in clip_keys])
+    if scale is None or clip is None or not scale[0] or not scale[1] or not clip[0] or not clip[2]:
+        _report(checks, f"{s} engine plays her walk at the slow script rate", False, f"scale={scale} clip={clip}")
+        return
+    length, adv, game = clip
+    rate = (adv % length) / game
+    per = rate * 1000 / scale[1]
+    ok = KERRIGAN_ENGINE_PER_SCALE[0] <= per <= KERRIGAN_ENGINE_PER_SCALE[1]
+    _report(
+        checks,
+        f"{s} engine plays her walk at the slow script rate",
+        ok,
+        f"rate={rate} scale1000={scale[1]} per={per} want {KERRIGAN_ENGINE_PER_SCALE}",
+    )
+    normal = per * scale[0] / 1000
+    _report(
+        checks,
+        f"{s} engine walk is slowed",
+        rate < KERRIGAN_ENGINE_SLOW_MAX * normal,
+        f"slow={rate} normal={normal} want < {KERRIGAN_ENGINE_SLOW_MAX} x",
+    )
 
 
-def _travel_ratio(checks, section: str, tag: str, base: str, window: tuple[float, float], label: str) -> None:
-    """Engine travel of one window over another's."""
-    den, num = checks.value(section, base, "Speed1000"), checks.value(section, tag, "Speed1000")
+def _travel_ratio(checks: Checks, section: str, tags: tuple[str, str], window: tuple[float, float], label: str) -> None:
+    """Engine travel of one window (tags[0]) over another's (tags[1])."""
+    tag, base = tags
+    den, num = checks.num(section, base, "Speed1000"), checks.num(section, tag, "Speed1000")
     ratio = None if not den or num is None else num / den
     ok = ratio is not None and window[0] <= ratio <= window[1]
     _report(checks, f"{section} {label}", ok, f"{base}={den} {tag}={num} ratio={ratio} want={window}")
 
 
-def check_stat(checks) -> None:
+def check_stat(checks: Checks) -> None:
     """R-SLOW-23, R-PROG-17: movement speed points join the slow walk.
     Travel is the proof; the speed property, the data value and the stacks
     are raw (the engine facts are not confirmed, O-PROG-27)."""
     s = "slow_stat"
     tags = ("base", "ref", "slow", "after", "none")
+    stat_keys = ("Speed1000", "SpeedProp1000", "Data1000", "Want1000", "Stacks", "Points", "Buff", "Level", "Steps")
     for tag in tags:
-        raw = {key: checks.value(s, tag, key) for key in ("Speed1000", "SpeedProp1000", "Data1000", "Want1000", "Stacks", "Points", "Buff", "Level", "Steps")}
-        print(f"{s} {tag} raw: {raw}")
+        checks.raw(s, tag, stat_keys)
     checks.eq(s, "", "resetBuff", 0)
-    for tag, points in zip(tags, (0, STAT_POINTS, STAT_POINTS, STAT_POINTS, 0)):
+    for tag, points in zip(tags, (0, STAT_POINTS, STAT_POINTS, STAT_POINTS, 0), strict=True):
         checks.eq(s, tag, "Points", points)
         checks.eq(s, tag, "Stacks", points)
     # The points speed the walk up: +1 % each.
-    _travel_ratio(checks, s, "ref", "base", STAT_RATIO, f"{STAT_POINTS} points walk {STAT_POINTS} % faster")
+    _travel_ratio(checks, s, ("ref", "base"), STAT_RATIO, f"{STAT_POINTS} points walk {STAT_POINTS} % faster")
     # The slow walk slows the speed with the points: the regression was a
     # slow walk at full speed.
     checks.eq(s, "slow", "Buff", 1)
@@ -333,26 +384,26 @@ def check_stat(checks) -> None:
     checks.eq(s, "after", "Buff", 0)
     _ratio(checks, s, "after", SAME_RATIO, "walk with points after the release")
     # Negative: the points taken back, the data speed again; no stack left.
-    _travel_ratio(checks, s, "none", "base", SAME_RATIO, "no points, the first speed again")
+    _travel_ratio(checks, s, ("none", "base"), SAME_RATIO, "no points, the first speed again")
     checks.eq(s, "", "presses", 1)
     checks.eq(s, "", "starts", 1)
 
 
-def check_switch(checks) -> None:
+def check_switch(checks: Checks) -> None:
     s = "slow_switch"
     checks.eq(s, "", "toshBuffBefore", 1)
     checks.eq(s, "", "toshBuffAway", 0)
     # Kerrigan slow walks too (operator 2026-11-23): Shift held, she gets it.
     checks.eq(s, "", "kerriganBuff", 1)
     checks.eq(s, "", "kerriganToshBuff", 0)
-    checks.eq(s, "", "levelAway", 16)
+    checks.eq(s, "", "levelAway", KERRIGAN_LEVEL_AWAY)
     checks.true(s, "", "slowOnAway")
     checks.eq(s, "", "toshBuffBack", 1)
     checks.true(s, "", "slowOnBack")
     checks.eq(s, "", "toshBuffEnd", 0)
 
 
-def check_intro(checks) -> None:
+def check_intro(checks: Checks) -> None:
     s = "slow_intro"
     checks.eq(s, "", "introBuff", 0)
     checks.false(s, "", "introSlowOn")
@@ -360,7 +411,7 @@ def check_intro(checks) -> None:
     checks.true(s, "", "afterSlowOn")
 
 
-def _jump(checks, section: str, press_state: int) -> None:
+def _jump(checks: Checks, section: str, press_state: int) -> None:
     """R-SLOW-18: the jump takes off from the regular walk."""
     checks.eq(section, "", "preBuff", 1)
     checks.eq(section, "", "preFullState", LOWER_SLOW)
@@ -373,9 +424,15 @@ def _jump(checks, section: str, press_state: int) -> None:
     checks.eq(section, "", "pressBursts", 1)
     checks.eq(section, "", "airBuff", 0)
     checks.false(section, "", "airSlowOn")
-    clips = [clip for clip in (checks.value(section, "", "clipLog") or "").split(";") if clip]
-    print(f"{section} clips: {clips} gaitMs={checks.value(section, '', 'slowJumpGaitMs')} stride={checks.value(section, '', 'pressStride')}")
-    ok = bool(clips) and re.fullmatch(r"Jump,Start,\w+(,\w+)?,0[12],Leg", clips[0]) is not None and "Slow" not in "".join(clips)
+    log = checks.need_text(section, "", "clipLog")
+    clips = [] if log is None else [clip for clip in log.split(";") if clip]
+    print(f"{section} clips: {clips}")
+    checks.raw(section, "", ("slowJumpGaitMs", "pressStride"))
+    ok = (
+        bool(clips)
+        and re.fullmatch(r"Jump,Start,\w+(,\w+)?,0[12],Leg", clips[0]) is not None
+        and "Slow" not in "".join(clips)
+    )
     _report(checks, f"{section} takes off from the regular walk", ok, f"first={clips[:1]}")
     # Back on the ground with Shift held: the slow walk returns.
     checks.eq(section, "", "endPhase", JUMP_NONE)
@@ -383,11 +440,11 @@ def _jump(checks, section: str, press_state: int) -> None:
     checks.eq(section, "", "endFullState", LOWER_SLOW)
 
 
-def check_jump_aim(checks) -> None:
+def check_jump_aim(checks: Checks) -> None:
     _jump(checks, "slow_jump_aim", LOWER_WALK)
 
 
-def check_jump_pnc(checks) -> None:
+def check_jump_pnc(checks: Checks) -> None:
     _jump(checks, "slow_jump_pnc", LOWER_NONE)
 
 
@@ -407,17 +464,14 @@ CHECKS = {
 }
 
 
-def _common(checks, section: str) -> None:
+def _common(checks: Checks, section: str) -> None:
     """Real mouse input makes a run invalid."""
-    clicks = [checks.value(section, tag, "RealClicks") for tag in ("ref", "slow", "after", "end")]
+    clicks = [checks.num(section, tag, "RealClicks") for tag in ("ref", "slow", "after", "end")]
     seen = [value for value in clicks if value is not None]
     _report(checks, f"{section} no real clicks", bool(seen) and all(value == 0 for value in seen), f"clicks={seen}")
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     group = selected_group()
     for name in GROUPS:

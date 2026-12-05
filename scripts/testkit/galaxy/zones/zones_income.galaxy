@@ -1,0 +1,180 @@
+// Zone control harness, group income (R-ZONE-6..9): what a team earns per
+// scan for 1, 2, 3 held zones, who gets it, and the timed tick.
+
+int gf_ZtMin (int lp_p) {
+    return PlayerGetPropertyInt(lp_p, c_playerPropMinerals);
+}
+
+int gf_ZtGas (int lp_p) {
+    return PlayerGetPropertyInt(lp_p, c_playerPropVespene);
+}
+
+// lp_steps scans; seat 1's engine wallet delta and every player's paid count.
+void gf_ZtSteps (string lp_s, string lp_k, int lp_steps) {
+    int lv_m0 = gf_ZtMin(1);
+    int lv_g0 = gf_ZtGas(1);
+    int lv_i;
+    int lv_p;
+
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_zonePaidM[lv_p] = 0;
+        gv_zonePaidG[lv_p] = 0;
+    }
+    for (lv_i = 0; lv_i < lp_steps; lv_i += 1) {
+        gf_ZoneStep();
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Seat1M", gf_ZtMin(1) - lv_m0);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Seat1G", gf_ZtGas(1) - lv_g0);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "HeldT", gv_zoneHeld[c_ZONE_TERRAN]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "HeldZ", gv_zoneHeld[c_ZONE_ZERG]);
+    for (lv_p = 1; lv_p <= 14; lv_p += 1) {
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "PaidM" + IntToString(lv_p), gv_zonePaidM[lv_p]);
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "PaidG" + IntToString(lv_p), gv_zonePaidG[lv_p]);
+    }
+}
+
+void gf_ZtIncome () {
+    string lv_s = "zt_income";
+    int lv_t0;
+    int lv_m0;
+
+    gf_ZtReset();
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "played1", gf_RosterPlayed(1));
+    // None held: nobody earns (negative).
+    gf_ZtSteps(lv_s, "n0", 4);
+    // One zone.
+    gf_ZtPut(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, c_ZT_X_CENTER, 0.0, false);
+    gf_ZtSteps(lv_s, "n1", 4);
+    // Two zones.
+    gf_ZtPut(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, c_ZT_X_TOP, 0.0, false);
+    gf_ZtSteps(lv_s, "n2", 4);
+    // Three zones.
+    gf_ZtPut(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, c_ZT_X_BOTTOM, 0.0, false);
+    gf_ZtSteps(lv_s, "n3", 4);
+    // X Top contested: two held.
+    gf_ZtPut(c_ZT_ZERG_OWNER, c_ZT_ZERG_BUILDING, c_ZT_X_TOP, 6.0, false);
+    gf_ZtSteps(lv_s, "con", 4);
+    gf_ZtReset();
+    // Zerg holds one: Zerg owners earn, Terran nobody.
+    gf_ZtPut(c_ZT_ZERG_OWNER, c_ZT_ZERG_BUILDING, c_ZT_X_BOTTOM, 0.0, false);
+    gf_ZtSteps(lv_s, "zg", 4);
+    gf_ZtReset();
+
+    // The timed tick in game time: one zone, 5 game s.
+    gf_ZtPut(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, c_ZT_X_CENTER, 0.0, false);
+    lv_t0 = gv_zoneTicks;
+    lv_m0 = gf_ZtMin(1);
+    gv_zoneOn = true;
+    Wait(5.0, c_timeGame);
+    gv_zoneOn = false;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "tickTicks", gv_zoneTicks - lv_t0);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "tickSeat1M", gf_ZtMin(1) - lv_m0);
+    gf_ZtReset();
+    BankSave(gv_dbgBank);
+}
+
+// One minimap flag, engine state as seen by player 1: colour (0-100,
+// rounded), image alpha, image, offset; for whom it is visible. The
+// tooltip is the script's (no text read-back).
+void gf_ZtFlag (string lp_s, string lp_k, int lp_zone, int lp_team) {
+    int lv_c = gv_zoneFlag[lp_zone][lp_team];
+    color lv_col = DialogControlGetPropertyAsColor(lv_c, c_triggerControlPropertyColor, 1);
+    int lv_p;
+    int lv_n = 0;
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "R", FixedToInt(ColorGetComponent(lv_col, c_colorComponentRed) + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "G", FixedToInt(ColorGetComponent(lv_col, c_colorComponentGreen) + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "B", FixedToInt(ColorGetComponent(lv_col, c_colorComponentBlue) + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "CA", FixedToInt(ColorGetComponent(lv_col, c_colorComponentAlpha) + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Alpha", DialogControlGetPropertyAsInt(lv_c, c_triggerControlPropertyAlpha, 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "Image", DialogControlGetPropertyAsString(lv_c, c_triggerControlPropertyImage, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Look", gv_zoneFlagLook[lp_zone][lp_team]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "For1", DialogControlIsVisible(lv_c, 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "For4", DialogControlIsVisible(lv_c, 4));
+    for (lv_p = 0; lv_p <= 15; lv_p += 1) {
+        if (DialogControlIsVisible(lv_c, lv_p)) {
+            lv_n += 1;
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Viewers", lv_n);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "Tip", gv_zoneFlagTip[lp_zone][lp_team]);
+}
+
+// The X Center flags of both views and the X Top Terran one.
+void gf_ZtIcons (string lp_s, string lp_k) {
+    gf_ZtFlag(lp_s, lp_k + "T", c_ZT_X_CENTER, c_ZONE_TERRAN);
+    gf_ZtFlag(lp_s, lp_k + "Z", c_ZT_X_CENTER, c_ZONE_ZERG);
+    gf_ZtFlag(lp_s, lp_k + "TopT", c_ZT_X_TOP, c_ZONE_TERRAN);
+}
+
+// Where every flag sits: the engine offset (player 1) and the script's.
+void gf_ZtFlagPlaces (string lp_s) {
+    int lv_z;
+    int lv_c;
+    int lv_t;
+    int lv_hooked = 0;
+
+    for (lv_z = 0; lv_z < gv_zoneCount; lv_z += 1) {
+        for (lv_t = c_ZONE_TERRAN; lv_t <= c_ZONE_ZERG; lv_t += 1) {
+            if (gv_zoneFlag[lv_z][lv_t] != c_invalidDialogControlId) {
+                lv_hooked += 1;
+            }
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "hooked", lv_hooked);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "flags", gv_zoneCount);
+    for (lv_z = 0; lv_z < gv_zoneCount; lv_z += 1) {
+        lv_c = gv_zoneFlag[lv_z][c_ZONE_TERRAN];
+        BankValueSetFromInt(gv_dbgBank, lp_s, "x" + IntToString(lv_z), DialogControlGetPropertyAsInt(lv_c, c_triggerControlPropertyOffsetX, 1));
+        BankValueSetFromInt(gv_dbgBank, lp_s, "y" + IntToString(lv_z), DialogControlGetPropertyAsInt(lv_c, c_triggerControlPropertyOffsetY, 1));
+        BankValueSetFromInt(gv_dbgBank, lp_s, "w" + IntToString(lv_z), DialogControlGetPropertyAsInt(lv_c, c_triggerControlPropertyWidth, 1));
+        BankValueSetFromInt(gv_dbgBank, lp_s, "sx" + IntToString(lv_z), gv_zoneFlagX[lv_z]);
+        BankValueSetFromInt(gv_dbgBank, lp_s, "sy" + IntToString(lv_z), gv_zoneFlagY[lv_z]);
+    }
+}
+
+// Chat announcements and the icons (R-ZONE-9, 10).
+void gf_ZtChat () {
+    string lv_s = "zt_chat";
+    unit lv_t;
+    unit lv_top;
+
+    gf_ZtReset();
+    gf_ZoneStep();
+    gf_ZtFlagPlaces(lv_s);
+    gf_ZtIcons(lv_s, "i0");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c0", gv_zoneMsgCount);
+    lv_t = gf_ZtPut(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, c_ZT_X_CENTER, 0.0, false);
+    gf_ZoneStep();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "gainT", gv_zoneMsgGained[c_ZONE_TERRAN]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c1", gv_zoneMsgCount);
+    BankValueSetFromString(gv_dbgBank, lv_s, "last1", gv_zoneMsgLast);
+    gf_ZtIcons(lv_s, "i1");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "scene1", gf_SceneActive(1));
+
+    // Same state again: no message (negative).
+    gf_ZoneStep();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c2", gv_zoneMsgCount);
+    // Contested: Terran lost, nobody gained.
+    gf_ZtPut(c_ZT_ZERG_OWNER, c_ZT_ZERG_BUILDING, c_ZT_X_CENTER, 6.0, false);
+    gf_ZoneStep();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "lostT", gv_zoneMsgLost[c_ZONE_TERRAN]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "gainZa", gv_zoneMsgGained[c_ZONE_ZERG]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c3", gv_zoneMsgCount);
+    BankValueSetFromString(gv_dbgBank, lv_s, "last3", gv_zoneMsgLast);
+    gf_ZtIcons(lv_s, "i3");
+    // The Terran one gone: Zerg gained.
+    UnitRemove(lv_t);
+    Wait(0.125, c_timeGame);
+    gf_ZoneStep();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "gainZ", gv_zoneMsgGained[c_ZONE_ZERG]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "c4", gv_zoneMsgCount);
+    BankValueSetFromString(gv_dbgBank, lv_s, "last4", gv_zoneMsgLast);
+    gf_ZtIcons(lv_s, "i4");
+    // Zerg holds two: each zone's tooltip shows the bonus share.
+    lv_top = gf_ZtPut(c_ZT_ZERG_OWNER, c_ZT_ZERG_BUILDING, c_ZT_X_TOP, 0.0, false);
+    gf_ZoneStep();
+    gf_ZtIcons(lv_s, "i5");
+    gf_ZtReset();
+    BankSave(gv_dbgBank);
+}

@@ -1,5 +1,8 @@
-from pathlib import Path
 import sys
+from pathlib import Path
+
+EOLS = {"lf", "crlf"}
+ARGC = 3  # program, file, eol
 
 
 def normalize(path: Path, eol: str) -> None:
@@ -11,7 +14,7 @@ def normalize(path: Path, eol: str) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3 or argv[2] not in {"lf", "crlf"}:
+    if len(argv) != ARGC or argv[2] not in EOLS:
         print("usage: normalize_eol.py <file> <lf|crlf>")
         return 2
     normalize(Path(argv[1]), argv[2])

@@ -18,7 +18,8 @@ from __future__ import annotations
 import math
 import re
 from pathlib import Path
-from typing import NamedTuple
+
+from pydantic import BaseModel, ConfigDict
 
 from flora.treevary import CANOPY_PER_SCALE
 
@@ -29,14 +30,18 @@ _TAG = re.compile(r"<ObjectDoodad\b[^>]*>")
 _CLOSE = "</ObjectDoodad>"
 
 
-class Placed(NamedTuple):
+class Placed(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     name: str
     x: float
     y: float
     canopy: float
 
 
-class Hit(NamedTuple):
+class Hit(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     start: int  # element span in the Objects text
     end: int
     ident: str
@@ -47,7 +52,15 @@ class Hit(NamedTuple):
     distance: float
 
     def line(self) -> str:
-        return f"tree {self.ident} at ({self.x:.2f},{self.y:.2f}) scale {self.scale:.2f}: {self.distance:.2f} from the intro {self.placed}"
+        return (
+            f"tree {self.ident} at ({self.x:.2f},{self.y:.2f}) scale {self.scale:.2f}: "
+            f"{self.distance:.2f} from the intro {self.placed}"
+        )
+
+
+class UnclosedDoodad(ValueError):
+    def __init__(self, offset: int) -> None:
+        super().__init__(f"unclosed ObjectDoodad at offset {offset}")
 
 
 def placed() -> tuple[Placed, Placed]:
@@ -55,8 +68,8 @@ def placed() -> tuple[Placed, Placed]:
     x2, y2 = intro_shots.s2_tree2()
     actor = intro_shots.TREE_ACTOR_SCALE
     return (
-        Placed("tree 1", x1, y1, CANOPY_PER_SCALE * intro_shots.TREE_DOODAD_SCALE * actor),
-        Placed("tree 2", x2, y2, CANOPY_PER_SCALE * intro_shots.TREE2_DOODAD_SCALE * actor),
+        Placed(name="tree 1", x=x1, y=y1, canopy=CANOPY_PER_SCALE * intro_shots.TREE_DOODAD_SCALE * actor),
+        Placed(name="tree 2", x=x2, y=y2, canopy=CANOPY_PER_SCALE * intro_shots.TREE2_DOODAD_SCALE * actor),
     )
 
 
@@ -71,7 +84,7 @@ def _span(text: str, tag: re.Match[str]) -> tuple[int, int]:
     if not tag.group(0).endswith("/>"):
         close = text.find(_CLOSE, end)
         if close < 0:
-            raise ValueError(f"unclosed ObjectDoodad at offset {tag.start()}")
+            raise UnclosedDoodad(tag.start())
         end = close + len(_CLOSE)
     start = tag.start()
     while start > 0 and text[start - 1] in " \t":
@@ -97,14 +110,26 @@ def overlapping(text: str) -> list[Hit]:
             distance = math.hypot(x - spot.x, y - spot.y)
             if distance < spot.canopy + CANOPY_PER_SCALE * scale:
                 start, end = _span(text, tag)
-                hits.append(Hit(start, end, _attr(body, "Id") or "?", x, y, scale, spot.name, distance))
+                hits.append(
+                    Hit(
+                        start=start,
+                        end=end,
+                        ident=_attr(body, "Id") or "?",
+                        x=x,
+                        y=y,
+                        scale=scale,
+                        placed=spot.name,
+                        distance=distance,
+                    )
+                )
                 break
     return hits
 
 
 def clear(text: str) -> tuple[str, list[Hit]]:
     hits = overlapping(text)
-    pieces, last = [], 0
+    pieces: list[str] = []
+    last = 0
     for hit in hits:
         pieces.append(text[last : hit.start])
         last = hit.end

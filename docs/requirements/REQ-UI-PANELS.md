@@ -52,6 +52,16 @@ seconds by themselves").
   (`btn-ability-zerg-dehaka-levelup`) instead of the Predator. The look is an
   operator check (O-UI-4).
 
+- R-UI-11 The stock chat display (zone and player chat lines) sits on the
+  left edge of the view, below the health and energy bars, at 66 % of its
+  stock size: box and font (operator 2026-12-03). Its top edge is fixed;
+  new lines grow it downward. The chat input bar stays where it is. The
+  intro still hides it (R-INTRO-18). The look is an operator check (O-UI-6).
+- R-UI-12 The stock error text (red, e.g. "Target is out of range") sits
+  horizontally centred near the bottom edge of the view, at its stock size
+  (operator 2026-12-03). It no longer stands over the minimap. The look is
+  an operator check (O-UI-6).
+
 The rows of the stats panel and what a stat point buys: REQ-PROGRESSION
 section 3.3.
 

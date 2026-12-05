@@ -11,17 +11,28 @@ import unittest
 from pathlib import Path
 
 from project_root import project_root
+from testkit.tests.procs import Exited, Run, exited
 
 SCRIPT = project_root() / "scripts" / "setup" / "deps.sh"
 STORMEX_COMMIT = "1e931794583869bd8f4de9c18a3292a6715034ed"
 # The stormex dependencies as deps.sh pins them: (path, url, tag, commit).
 DEPS = [
     tuple(entry.split())
-    for entry in re.findall(r'^\s+"(\S+ \S+ \S+ [0-9a-f]{40})"$', SCRIPT.read_text(encoding="utf-8"), re.M)
+    for entry in re.findall(r'^\s+"(\S+ \S+ \S+ [0-9a-f]{40})"$', SCRIPT.read_text(encoding="utf-8"), re.MULTILINE)
 ]
 # The only system commands the script may use besides the stubs.
 SYSTEM_COMMANDS = (
-    "bash", "dirname", "mkdir", "install", "nproc", "cat", "chmod", "rm", "basename", "sha256sum", "cut",
+    "bash",
+    "dirname",
+    "mkdir",
+    "install",
+    "nproc",
+    "cat",
+    "chmod",
+    "rm",
+    "basename",
+    "sha256sum",
+    "cut",
 )
 
 
@@ -38,9 +49,7 @@ class DepsTest(unittest.TestCase):
             directory.mkdir()
         self.calls.touch()
         for name in SYSTEM_COMMANDS:
-            found = shutil.which(name)
-            self.assertIsNotNone(found, name)
-            (self.system / name).symlink_to(found)
+            (self.system / name).symlink_to(self.which(name))
         self.stormex = self.root / "tools" / "stormex"
         # The work folders make passes from scripts/paths.sh (SPEC-PATHS).
         self.build = root / "work" / "build"
@@ -59,6 +68,13 @@ class DepsTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
+    def which(self, name: str) -> str:
+        """The host's command; a host without it fails the test."""
+        found = shutil.which(name)
+        if found is None:
+            self.fail(f"the host has no {name}")
+        return found
+
     def stub(self, name: str, body: str = "exit 0\n") -> None:
         """A command that logs its arguments to calls.log, then runs `body`."""
         path = self.stubs / name
@@ -73,8 +89,10 @@ class DepsTest(unittest.TestCase):
     def pins(self) -> str:
         """The pins file deps.sh writes for the current pins and patches."""
         lines = [f"stormex v2.2.0 {STORMEX_COMMIT}"] + [" ".join(dep) for dep in DEPS]
-        for patch in sorted(self.patches.glob("*.patch")):
-            lines.append(f"patch {patch.name} {hashlib.sha256(patch.read_bytes()).hexdigest()}")
+        lines.extend(
+            f"patch {patch.name} {hashlib.sha256(patch.read_bytes()).hexdigest()}"
+            for patch in sorted(self.patches.glob("*.patch"))
+        )
         return "\n".join(lines) + "\n"
 
     def pinned_stormex(self) -> None:
@@ -84,7 +102,7 @@ class DepsTest(unittest.TestCase):
     def full_machine(self) -> None:
         for name in ("git", "uv", "node", "npm", "cmake"):
             self.stub(name)
-        (self.toolchain / "c++").symlink_to(shutil.which("true"))
+        (self.toolchain / "c++").symlink_to(self.which("true"))
         self.stub("pkg-config", 'case "$1" in --modversion) echo 2.9.9 ;; esac\nexit 0\n')
         self.pinned_stormex()
         self.sc2.mkdir(parents=True)
@@ -97,8 +115,9 @@ class DepsTest(unittest.TestCase):
             self.executable(nodsdk / tool, "exit 0\n")
         self.executable(self.proton / "proton", "exit 0\n")
 
-    def run_deps(self, command: str) -> subprocess.CompletedProcess[str]:
-        env = {
+    def deps_env(self) -> dict[str, str]:
+        """The environment make gives deps.sh (scripts/paths.sh)."""
+        return {
             "HOME": str(self.home),
             "PATH": f"{self.stubs}:{self.system}",
             "STORMEX_PATH": f"{self.toolchain}:{self.system}",
@@ -107,10 +126,33 @@ class DepsTest(unittest.TestCase):
             "WEBVIEWER_WORK": str(self.viewer_work),
             "SC2_INSTALL": str(self.sc2),
             "PHOTOCRAFT_HOME": str(self.build / "photocraft"),
+            "SC2_WORK": str(self.build.parent),
+            "UV_PROJECT_ENVIRONMENT": str(self.build.parent / "venv"),
         }
-        return subprocess.run(
-            [str(self.system / "bash"), str(SCRIPT), command], env=env, text=True, capture_output=True
-        )
+
+    def run_deps(self, command: str) -> Exited:
+        return self.run_deps_in(command, self.deps_env())
+
+    def run_deps_in(self, command: str, env: dict[str, str]) -> Exited:
+        return exited([str(self.system / "bash"), str(SCRIPT), command], Run(env=env))
+
+    # ------------------------------------------------------------ venv
+
+    def test_venv_syncs_the_project_environment(self) -> None:
+        self.stub("uv")
+        result = self.run_deps("venv")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.calls_made(), [f"uv sync --frozen --project {self.root}"])
+
+    def test_venv_refuses_another_environment(self) -> None:
+        self.stub("uv")
+        shared = str(self.home / "shared-venv")
+        for extra in ({"UV_PROJECT_ENVIRONMENT": shared}, {"VIRTUAL_ENV": shared}):
+            result = self.run_deps_in("venv", {**self.deps_env(), **extra})
+            self.assertEqual(result.returncode, 1, extra)
+            self.assertIn("deps: error:", result.stderr, extra)
+        # Negative: uv never ran.
+        self.assertEqual(self.calls_made(), [])
 
     def calls_made(self) -> list[str]:
         return self.calls.read_text(encoding="utf-8").splitlines()
@@ -148,7 +190,8 @@ class DepsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertRegex(
             result.stdout,
-            r"(?m)^OPTIONAL +launch-dialog +cannot load \(Gjs-CRITICAL: Typelib file for namespace Adw not found\); only the dock entries need it",
+            r"(?m)^OPTIONAL +launch-dialog +cannot load \(Gjs-CRITICAL: Typelib file for namespace Adw not found\);"
+            r" only the dock entries need it",
         )
         self.assertNotRegex(result.stdout, r"(?m)^OK +launch-dialog ")
 
@@ -201,7 +244,7 @@ class DepsTest(unittest.TestCase):
         self.full_machine()
         self.stormex.unlink()
         (self.src / ".git").mkdir(parents=True)
-        self.stub("git", 'echo 0000000000000000000000000000000000000000\n')
+        self.stub("git", "echo 0000000000000000000000000000000000000000\n")
         result = self.run_deps("stormex")
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"not v2.2.0 ({STORMEX_COMMIT})", result.stderr)
@@ -231,7 +274,7 @@ class DepsTest(unittest.TestCase):
             "cmake",
             f'echo "cmake-path $PATH" >> "{self.calls}"\n'
             f'case "$1" in --build) mkdir -p "{built.parent}"; '
-            f"printf '#!/bin/sh\\necho \"stormex v2.2.0 | CascLib v3.0\"\\n' > \"{built}\"; "
+            f'printf \'#!/bin/sh\\necho "stormex v2.2.0 | CascLib v3.0"\\n\' > "{built}"; '
             f'chmod 755 "{built}" ;; esac\n',
         )
 
@@ -266,7 +309,10 @@ class DepsTest(unittest.TestCase):
                 f"git -c advice.detachedHead=false clone --depth 1 --branch {tag} {url} {self.src}/{path}", calls
             )
         self.assertIn(f"git -C {self.src} apply {patch}", calls)
-        self.assertLess(calls.index(f"git -C {self.src} apply {patch}"), next(i for i, c in enumerate(calls) if c.startswith("cmake ")))
+        self.assertLess(
+            calls.index(f"git -C {self.src} apply {patch}"),
+            next(i for i, c in enumerate(calls) if c.startswith("cmake ")),
+        )
         self.assertIn(f"cmake-path {self.toolchain}:{self.system}", calls)  # the build PATH, not PATH
         self.assertFalse(any(" submodule " in call for call in calls))  # negative: no git submodule
 

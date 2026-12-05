@@ -161,6 +161,15 @@ The pools and their bars (R-PROG-15):
   form of a resource text (R-PROG-31). The gas icon follows the player's
   race.
 - The random bounty is removed.
+- Creep costs (R-PROG-24): `UnitData.xml` sets `CostResource` of each
+  creep type to 3 x its regular unit; the table `CREEP_COST` in
+  `profiles/progress/progress_bounty.py` is the same (host test
+  `test_creep_cost`). Hunter killers 300/150, lurkers 450/450, Brakk and
+  abomination 825/600, infested terran and civilian 150/0, infested medic
+  300/75, siege breaker 450/375, colonist ship 300/300. Test: group
+  `bounty`, sections `bounty_c_<type>` (the hero kills each type, owned as
+  on the map: 8 or 15) and `bounty_types` (raw: every type of players 7,
+  8, 15 on the map, its engine cost, enemy of seat 1).
 
 Hire (`systems/hire.galaxy`, `systems/orders.galaxy`):
 
@@ -181,7 +190,7 @@ Tosh's damage (R-PROG-40), `Base.SC2Data/GameData/EffectData.xml`:
   `ToshU`. `ToshAuto` inherits it. `SCOBAToshAirU` (the aim shot into the
   air) stays at 0.
 - The build validator (`scripts/mapgen/checks/hero_data.py`, `TOSH_DAMAGE`
-  in `scripts/validate_aim_shot.py`) fails on any other amount or random
+  in `scripts/mapgen/checks/aim_shot.py`) fails on any other amount or random
   part.
 
 The arc of a damage number (R-PROG-41), `systems/damage_floaters.galaxy`:
@@ -260,7 +269,7 @@ One file per subject, with the same stem on each side:
 | `save` | `progress_save.galaxy` | `progress_save.py` | `test_progress_save.py`, `test_hero_save_map.py` |
 | `wallet` | `progress_wallet.galaxy` | `progress_wallet.py` | `test_progress_wallet.py` |
 | `killline` | `progress_kill_line.galaxy` | `progress_kill_line.py` | `test_progress_kill_line.py` |
-| `skills` | `progress_skills.galaxy` | `progress_skills.py` | `test_progress_skills.py` |
+| `skills` | `progress_skills.galaxy` | `progress_skills.py` | `test_progress_skills.py`, `test_progress_skills_source.py` |
 | `wol` | `progress_wol.galaxy` | `progress_wol.py` | `test_progress_wol.py` |
 | `tree` | `progress_tree.galaxy` | `progress_tree.py` | `test_progress_tree.py` |
 | `reset` | `progress_reset.galaxy` | `progress_reset.py` | `test_progress_reset.py` |
@@ -366,6 +375,7 @@ and checked by the build validator; the shot itself is the `combat` and
 | R-PROG-40 | implemented and unverified | none yet |
 | R-PROG-41, 42 | implemented and unverified; the look is O-PROG-6 | none yet |
 | R-PROG-43 | implemented and unverified; the look is O-PROG-6 | none yet |
+| R-PROG-18 | verified: 9 points per level up (`c_STAT_POINTS_PER_LEVEL`, `systems/progress/xp.galaxy`). The other failure of the save run, `save_load back speed`, is known and not this change. | `ui` 20261202-195338 (`lvl_stats`), progress `save` 20261202-195627 (`save_write level`) |
 | R-PROG-17 | implemented and unverified. Groups `stats` (stacks) and `slowwalk stat` (travel). That the engine joins the stacks with the slow walk is O-PROG-27. | none yet |
 | R-PROG-50, 51, 52, 53 | implemented and unverified. The map script was not compiled or run after the change. The next game is the operator's test (O-PROG-21). The look after a load is O-PROG-7. | none yet |
 | R-PROG-54, 55 | implemented and unverified. Group `wallet`. The next game is the operator's test (O-PROG-21). | none yet |
@@ -578,13 +588,18 @@ The reset (R-PROG-65), `ui/panels_reset.galaxy`:
   `gf_PanelResetRun(player, panel)`: input hold first, as a spent point.
   Mouse up or mouse exit stops the hold, with no reset.
 - The hover (`gf_PanelResetTipRefresh`, `gv_resetTip`) shows the price now:
-  `c_RESET_MINERALS` times the points put in.
+  `gf_ResetPrice(panel)` times the points put in.
 - `gf_StatsReset(player)`: the points put in are the five stats' levels
   (Random's count is a part of them). `gf_SkillsReset(player)`: one per
-  learned skill. `gf_ResetPay` takes `c_RESET_MINERALS` (100) per point.
-  Too few minerals, or none to give back: nothing changes.
-- Stats: every level 0, the points free, `gf_StatApplyAll`, the HP and
-  energy bars. Skills: `gf_SkillStateReset`, the points free,
+  learned skill. `gf_ResetPay` takes `gf_ResetPrice(panel)` per point:
+  `c_RESET_MINERALS_STAT` (10, operator 2026-12-02; was 100) per stat
+  point, `c_RESET_MINERALS_SKILL` (100) per skill point. Too few minerals,
+  or none to give back: nothing changes.
+- Stats: every level 0; the free points become `gf_StatsRefundPool`: the
+  free and the put-in points, and at least `c_STAT_POINTS_PER_LEVEL` (9)
+  for each level past the first. So a save from the time of 3 a level
+  gets 9 a level back; a pool above that keeps all its points.
+  `gf_StatApplyAll`, the HP and energy bars. Skills: `gf_SkillStateReset`, the points free,
   `gf_SkillsApply`, the key column emptied. Both write the save and
   refresh the panel and the HUD count.
 - `gv_resetResult` and `gv_resetCost` per player and panel, for the tests.
@@ -631,3 +646,155 @@ Limits:
   hero says nothing; `kill_line_hero` fails on it (`SoundValid`).
 - A dead hero (R-PROG-71) is not staged in a scenario. `kill_line_unit`
   passes no hero.
+
+## 11. Skill balance (R-PROG-80 to 90)
+
+Status: in work. Order of the work:
+
+1. Data sheet. Group `balance` of profile `progress`, scenario
+   `balance_sheet` (unit test): for each of the 24 skills the engine's own
+   values through `CatalogFieldValueGet` (player 1): ability class, energy
+   cost, cooldown, range, target filters; the effect tree's radius,
+   damage or heal and the behavior's duration where the skill has them.
+   Also the life of the map's creeps, heroes and defenses, and each hero's
+   energy regen. Raw only: it is the baseline below.
+2. Data. The numbers go into the map's own catalog
+   (`Base.SC2Data/GameData/*.xml`), as overrides of the stock entries.
+   Hero energy regen: `EnergyRegenRate` 1 on `ToshSCOBA` and
+   `KerriganSCOBA` (R-PROG-81). The stat code reads the data value, so
+   R-PROG-10 follows.
+3. Swap (R-PROG-84): slot 12 `BuildingStasis` becomes `NanoRepair`, slot 9
+   `DisablingCloud` becomes `SpectreShield`, in `gf_AddAbilitiesButton`
+   and on both heroes. A save keeps skill numbers, so a save with the old
+   skill gets the new one in its slot.
+4. Texts and icons (R-PROG-87): each skill's button face (the ability's
+   `DefaultButtonFace`, the same face as on the command card) has its own
+   `Button/Name` and `Button/Tooltip` in the map's enUS `GameStrings.txt`,
+   with `<d ref>` for every number. Stock faces keep their id; the map
+   gives them its own name and text. Summon Companion has its own button
+   `SCOBASummonCompanion` (it was `Salvage2`). `ZeratulBlink`,
+   `BansheeCloak` and `HeroNuclearStrike` get the command card's face as
+   their default (`Blink`, `CloakingField`, `SpectreNukeCalldown`), so the
+   skills panel shows the same text. Names: Heal, Psi Barrier, Haste,
+   Graviton Prison, Guardian Field, Blinding Cloud, Irradiate, Force Wall,
+   Invulnerability, Damping Shield (the `SpectreShield` skill: "Spectre" is
+   a stock unit name), Mind Blast, Time Warp, Nano Repair, Blink, Psionic
+   Storm, Stunning Blast, Berserk, Cloak, Implosion, Vortex, Summon
+   Companion, Shadow Veil, Nuclear Strike, Psionic Shockwave.
+5. Command card (R-PROG-88): row N of every tree at row 2, column N-1,
+   keys Q E R F V; the ultimates at row 1, column 4, key C. Kerrigan's
+   `Apocalypse` moved from row 1, column 4 to column 3, so the ultimates'
+   slot holds them alone. `Vortex` got its key V.
+
+Target values (R-PROG-80, 82): energy and cooldown by row.
+
+| Row | Level | Energy | Cooldown |
+| --- | --- | --- | --- |
+| 1 | 3 | 15 | 6 s |
+| 2 | 6 | 25 | 10 s |
+| 3 | 9 | 35 | 14 s |
+| 4 | 12 | 45 | 18 s |
+| 5 | 15 | 55 | 24 s |
+| ultimate | 18 | 75 | 60 to 90 s |
+
+Data sheet tool: `make skill-sheet` (`scripts/skillsheet/sheet.py`, ARGS
+`--abil <id>` for a candidate) walks each skill from its ability through its
+effects and behaviors, over the stock stack and the built map, and writes
+`$SC2_WORK/skills/sheet.md` and `sheet.json`. The catalog stack reader is
+`scripts/skillsheet/stack.py`. A class default's `##id##` stands for the
+entry's own id. Host tests: `test_skillsheet`.
+
+Tooltip check: `make tooltip-check` (`scripts/skillsheet/tips.py`) reads
+each skill's face, its name and tooltip in `GameStrings.txt`, and resolves
+every `<d ref>` over the stock stack and the built map (a field, or a
+product of fields and numbers). It fails on a skill with no own name or
+tooltip, two skills with one name, or a ref that names no field. Run of
+2026-12-02 on the built map: 24 skills, 0 problems. Host tests:
+`test_skilltips` (also: 24 different panel icons, no stock unit name in a
+button name).
+
+Baseline, sheet of 2026-12-02 (stock values, before the rework). Hero:
+100 life, 100 energy, regen 0.5625/s. Targets: Zergling 35, Marine 45,
+Hydralisk 80, Roach 145, Queen 150, Mutalisk 120, Wraith 125, Thor 400,
+Battlecruiser 450, Ultralisk 500, Spine Crawler 300, Brutalisk 1500,
+Leviathan 2000 life.
+
+Findings of the sheet:
+
+- `heal` and `NanoRepair` are Medic channels (`CEffectCreateHealer`,
+  autocast). Biological only, or mechanical only.
+- `SpectreShield` has no effect in the stock data: the ability does
+  nothing. Its behavior is 30 s of invulnerability.
+- `Irradiate` hits biological units only.
+- `BuildingStasis` holds enemy structures for 45 s.
+- `ZeratulBlink` has range 500.
+- `SummonCompanion` has no data effect: the script runs it.
+
+Targets (agent start values, O-PROG-36). Energy and cooldown by row as
+above. Range 14 unless said. Times in game seconds.
+
+| Slot | Skill | Now (stock) | Target |
+| --- | --- | --- | --- |
+| 0 | Heal | channel, range 2, biological | one cast on an ally or self: +40 life; no autocast |
+| 1 | Voodoo Shield | self, 300 shields, 15 s | self, 60 shields, 5 s |
+| 2 | Hydralisk Frenzy | self, attack speed +50 %, 15 s | self, 5 s |
+| 3 | Graviton Prison | enemy held 4 s, 6 per 0.4 s, range 8 | held 2.5 s, 10 per 0.4 s |
+| 4 | Guardian Shield | radius 4, 15 s | radius 8, 8 s |
+| 5 | Blinding Cloud | radius 2, 13.5 s, range 10 | radius 4, 6 s |
+| 6 | Irradiate | radius 1.5, 10 + 8/s for 30 s, biological | radius 3, 20 + 12/s for 8 s, any non-structure |
+| 7 | Force Field | 15 s, range 9 | 8 s |
+| 8 | Invulnerability Shield | ally, 5 s, range 9 | ally or self, 4 s |
+| 9 | Spectre Shield (new) | no effect | ally or self, 50 % less damage taken, 6 s |
+| 10 | Mind Blast | 35, radius 2, stun 3 s, range 9 | 80, radius 3, stun 2 s |
+| 11 | Temporal Field | radius 3.5, 10 s | radius 5, 6 s |
+| 12 | Nano Repair (new) | channel, mechanical, range 4 | allies within radius 5 of the target point: +10 life/s for 6 s |
+| 13 | Blink | range 500 | range 16 |
+| 14 | Psionic Storm | radius 2, 14 per 0.57 s, 3.4 s | radius 4, 25 per 0.57 s (about 150) |
+| 15 | Stunning Blast | radius 2.5, stun 3 s, range 7 | radius 5, stun 2.5 s |
+| 16 | Berserk | +50 % damage, 15 s, biological, any side | allies and self only, 10 s |
+| 17 | Ghost Cloak | toggle, -1.48 energy/s | 55 to switch on, drain unchanged |
+| 18 | Implosion | kill, range 10 | kill, range 14 |
+| 19 | Vortex | radius 2.5, 20 s | radius 4, 5 s |
+| 20 | Summon Companion | script | 75 energy, 90 s cooldown |
+| 21 | Banshee Cloak | toggle | 75 to switch on, 60 s cooldown |
+| 22 | Nuke | 750, radius 4/6/8, range 20, 180 s | 75 energy, 90 s cooldown |
+| 23 | Psionic Shockwave | radius 1, 20, stun 0.9 s, 12 s | radius 4, 100, 75 energy, 60 s |
+
+A buff ends before its cooldown does. A held or stunned target is held at
+most 3 s (R-PROG-83).
+
+Tests:
+
+- Host: `scripts/testkit/profiles/progress/balance_table.py` holds each
+  skill's cost, cooldown and range. `test_progress_balance` checks the map
+  XML and the skill list against it, and the checks of group `balance`
+  with good and broken banks.
+- In game, group `balance` of profile `progress`
+  (`testkit/galaxy/progress/progress_balance.galaxy`):
+  - `balance_card`: both heroes' command cards from the unit data: every
+    row skill at row 2, column N-1, the ultimates at row 1, column 4 and
+    nothing else there (negative); each face's key; Tosh has all 24.
+  - `balance_sheet`: cost, cooldown and range of all 24 from the game's
+    catalog; both heroes' energy regen.
+  - `balance_cooldown`: Mind Blast spends 35 and deals 80; a second cast
+    in the cooldown spends nothing and hits nothing (negative); one after
+    it works.
+  - `balance_spectre`: the shield halves an 80 hit; the twin and the same
+    unit after 6 s take it in full; an enemy gets no shield (negatives).
+  - `balance_nano`: allies within 5 healed 50 to 70 over 6 s; an ally at
+    8 and an enemy inside get nothing (negatives).
+  The skill cooldowns are on the unit (`Location="Unit"`): the harnesses
+  read them with `UnitGetCooldown` and end them with `UnitClearCooldowns`.
+- Look, sound and feel: O-PROG-36 and the operator checks.
+
+State (2026-12-02):
+
+| Part | State |
+| --- | --- |
+| Costs, cooldowns, ranges (R-PROG-80, 82, 83) | `balance_sheet` read the right values for all 24 in run 20261202-202843, but the run did not finish (the GPU was in its low power state), so it stays unverified. |
+| Energy regen 1/s (R-PROG-81) | same run, same: read, unverified. |
+| Cooldown refuses a second cast (R-PROG-82) | same run: Mind Blast spent 34 (35 less regen), hit 80, the second cast spent and hit nothing. Not verified (run incomplete). |
+| Damping Shield, Nano Repair (R-PROG-84) | implemented, unverified. |
+| Tooltips (R-PROG-87) | implemented; `make tooltip-check` 0 problems. How they read is an operator check (O-PROG-36). |
+| Command card (R-PROG-88, 89) | implemented, unverified (`balance_card`). |
+| Areas, amounts and the rest of the scale (R-PROG-83, 85, 86) | implemented, unverified, except as above. |

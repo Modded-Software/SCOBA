@@ -7,20 +7,18 @@ angle compare. The groups are the other modules of this package;
 
 from __future__ import annotations
 
+from testkit.checks import Checks
+
 LOOP_MS = 62.5
 STATE_LOOP, STATE_DROP, STATE_DONE = 1, 2, 3
 PHASE_FALL = 3  # drop phase (core/hero_drop.galaxy)
-ANGLE_TOL = 2.0       # degrees, engine against script
-DIST_TOL = 0.03       # share, engine against script
+ANGLE_TOL = 2.0  # degrees, engine against script
+DIST_TOL = 0.03  # share, engine against script
 
 
-def report(checks, name: str, ok: bool, detail: str) -> None:
+def report(checks: Checks, name: str, ok: bool, detail: str) -> None:
     """One named result that is not a single banked value."""
-    status = "PASS" if ok else "FAIL"
-    print(f"{name}: {detail} {status}")
-    checks.results.append({"section": name, "tag": "", "key": "", "got": detail, "want": "", "status": status})
-    if not ok:
-        checks.failures += 1
+    checks.named(name, ok, detail)
 
 
 def angle(a: float, b: float) -> float:

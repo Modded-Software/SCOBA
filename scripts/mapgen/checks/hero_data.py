@@ -10,8 +10,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from validate_aim_shot import TOSH_CLOCK, check_aim_shot_data
-
+from .aim_shot import TOSH_CLOCK, check_aim_shot_data
 from .report import GAMEDATA, catalog, entry, fail, ids_of, read
 
 CUSTOM_ABILITIES = ["SCOBAAutoAttackToggle", "SCOBARightClickToggle", "SCOBATPSToggle", "SCOBAAutoAttackStatus"]
@@ -180,7 +179,7 @@ def effect_set(effects: ET.Element, set_id: str) -> list[str | None]:
     return [e.get("value") for e in effects.findall(f"CEffectSet[@id='{set_id}']/EffectArray")]
 
 
-def check_attack_clock(effects: ET.Element, weapons: ET.Element) -> None:
+def check_clock_effects(effects: ET.Element) -> None:
     for effect_id, period in CLOCKS:
         cost = effects.find(f"CEffectModifyUnit[@id='{effect_id}']/Cost")
         if cost is None:
@@ -189,6 +188,10 @@ def check_attack_clock(effects: ET.Element, weapons: ET.Element) -> None:
             fail(f"{effect_id} must set the Weapon Attack button cooldown")
         if cost.get("CooldownTimeUse") != period:
             fail(f"{effect_id} must set the cooldown to {period}")
+
+
+def check_attack_clock(effects: ET.Element, weapons: ET.Element) -> None:
+    check_clock_effects(effects)
     tosh_effect = weapons.find("CWeaponLegacy[@id='Tosh']/Effect")
     if tosh_effect is None or tosh_effect.get("value") != "SCOBAToshShot":
         fail("Tosh weapon must fire SCOBAToshShot")

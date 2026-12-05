@@ -12,9 +12,12 @@ from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
+from .bank_checks import _report
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
@@ -26,33 +29,28 @@ BASE_HEIGHT = 256.0  # MengskBC UnitData Height
 HEIGHT_TOL = 2.0
 SPOTS = (("center", BASE_HEIGHT), ("north", 2.0 * BASE_HEIGHT), ("east", 2.0 * BASE_HEIGHT))
 HOLD_TOL = 0.1  # world: a held BC does not drift
+TURN_TOL = 0.01  # degrees: a held BC does not turn
 SPREAD = 100.0  # world: the raised BCs are this far from the center one
 
 
-def _xy(checks, key: str) -> tuple[float, float] | None:
-    raw = checks.value(S, "", key)
+def _xy(checks: Checks, key: str) -> tuple[float, float] | None:
+    raw = checks.text(S, "", key)
     if not raw:
         return None
     x, y = (int(v) / 100.0 for v in str(raw).split(","))
     return x, y
 
 
-def _report(checks, name: str, ok: bool, detail: str) -> None:
-    print(f"{name}: {detail} {'PASS' if ok else 'FAIL'}")
-    if not ok:
-        checks.failures += 1
-
-
 def _wrap(a: float) -> float:
     return (a + 180.0) % 360.0 - 180.0
 
 
-def _num(checks, key: str) -> float | None:
-    raw = checks.value(S, "", key)
+def _num(checks: Checks, key: str) -> float | None:
+    raw = checks.text(S, "", key)
     return None if raw is None else int(raw) / 100.0
 
 
-def check_spot(checks, tag: str, height: float) -> None:
+def check_spot(checks: Checks, tag: str, height: float) -> None:
     for t in (tag, tag + "Late"):
         print(
             f"{S} raw {t} region={_xy(checks, t + 'Region100')} count={checks.value(S, '', t + 'Count')}"
@@ -63,8 +61,8 @@ def check_spot(checks, tag: str, height: float) -> None:
     checks.eq(S, "", tag + "Owner", 7)
     region = _xy(checks, tag + "Region100")
     at = _xy(checks, tag + "At100")
-    d = math.dist(at, region) if at and region else 9999.0
-    _report(checks, f"{S} BC over {tag}", d <= ON_SPOT, f"dist={d:.2f}")
+    d = math.dist(at, region) if at and region else None
+    _report(checks, f"{S} BC over {tag}", d is not None and d <= ON_SPOT, f"dist={d} at={at} region={region}")
     for t in (tag, tag + "Late"):
         h = _num(checks, t + "Height100")
         ok = h is not None and abs(h - height) <= HEIGHT_TOL
@@ -74,18 +72,18 @@ def check_spot(checks, tag: str, height: float) -> None:
     _report(checks, f"{S} {tag} facing", ok, f"facing={f} want={BC_FACING:.2f}")
     # Hold: no drift, no turn over 2 s; suppressed states set; no live order.
     late = _xy(checks, tag + "LateAt100")
-    drift = math.dist(at, late) if at and late else 9999.0
-    _report(checks, f"{S} {tag} did not move", drift <= HOLD_TOL, f"drift={drift:.3f}")
+    drift = math.dist(at, late) if at and late else None
+    _report(checks, f"{S} {tag} did not move", drift is not None and drift <= HOLD_TOL, f"drift={drift}")
     fl = _num(checks, tag + "LateFacing100")
-    turn = abs(_wrap(fl - f)) if f is not None and fl is not None else 9999.0
-    _report(checks, f"{S} {tag} did not turn", turn <= 0.01, f"turn={turn:.3f}")
+    turn = abs(_wrap(fl - f)) if f is not None and fl is not None else None
+    _report(checks, f"{S} {tag} did not turn", turn is not None and turn <= TURN_TOL, f"turn={turn}")
     for t in (tag, tag + "Late"):
         checks.true(S, "", t + "MoveSup")
         checks.true(S, "", t + "TurnSup")
     checks.eq(S, "", tag + "LateOrders", 0)
 
 
-def check_main(checks) -> None:
+def check_main(checks: Checks) -> None:
     print(f"{S} raw bcAll count={checks.value(S, '', 'bcAllCount')}")
     # Exactly three BCs (negative: none left at an old spot).
     checks.eq(S, "", "bcAllCount", 3)
@@ -98,10 +96,25 @@ def check_main(checks) -> None:
     n = _xy(checks, "northAt100")
     e = _xy(checks, "eastAt100")
     if c and n and e:
-        _report(checks, f"{S} north BC north of center", n[1] - c[1] >= SPREAD and abs(n[0] - c[0]) <= ON_SPOT, f"d={n[0] - c[0]:.1f},{n[1] - c[1]:.1f}")
-        _report(checks, f"{S} east BC east of center", e[0] - c[0] >= SPREAD and abs(e[1] - c[1]) <= ON_SPOT, f"d={e[0] - c[0]:.1f},{e[1] - c[1]:.1f}")
+        _report(
+            checks,
+            f"{S} north BC north of center",
+            n[1] - c[1] >= SPREAD and abs(n[0] - c[0]) <= ON_SPOT,
+            f"d={n[0] - c[0]:.1f},{n[1] - c[1]:.1f}",
+        )
+        _report(
+            checks,
+            f"{S} east BC east of center",
+            e[0] - c[0] >= SPREAD and abs(e[1] - c[1]) <= ON_SPOT,
+            f"d={e[0] - c[0]:.1f},{e[1] - c[1]:.1f}",
+        )
         # Negative: the two raised BCs are not stacked.
-        _report(checks, f"{S} negative: north and east not stacked", math.dist(n, e) >= SPREAD, f"dist={math.dist(n, e):.1f}")
+        _report(
+            checks,
+            f"{S} negative: north and east not stacked",
+            math.dist(n, e) >= SPREAD,
+            f"dist={math.dist(n, e):.1f}",
+        )
     else:
         _report(checks, f"{S} spread read", False, f"c={c} n={n} e={e}")
     # Negative: the center BC is not raised.
@@ -109,7 +122,7 @@ def check_main(checks) -> None:
     _report(checks, f"{S} negative: center BC not raised", hc is not None and hc < 1.5 * BASE_HEIGHT, f"height={hc}")
     # Leviathan: still placed and alive, hidden, and stays hidden.
     for t in ("lev", "levLate"):
-        print(f"{S} raw {t} count={checks.value(S, '', t + 'Count')} hidden={checks.value(S, '', t + 'Hidden')} alive={checks.value(S, '', t + 'Alive')}")
+        checks.raw(S, t, ("Count", "Hidden", "Alive"))
         checks.eq(S, "", t + "Count", 1)
         checks.true(S, "", t + "Hidden")
         checks.true(S, "", t + "Alive")
@@ -133,14 +146,11 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.eq("sd_end", "", "RealClicks", 0)
     check_main(checks)

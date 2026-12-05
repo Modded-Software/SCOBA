@@ -11,6 +11,16 @@ from . import config
 from .raster import Polygon
 
 
+class NoCatalogEnd(ValueError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} has no </Catalog>")
+
+
+class NoTreePreload(ValueError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} has no {config.TREE_TYPE} actor preload")
+
+
 def attr(block: str, name: str) -> str | None:
     match = re.search(rf'\b{name}="([^"]*)"', block)
     return match.group(1) if match else None
@@ -39,11 +49,11 @@ def footprint_xml(polygon: Polygon, cells: tuple[str, ...] = ()) -> str:
     else:
         area = "0,0,1,1"
         rows = '            <Rows value="x"/>\n'
-    layers = "".join(f'        <Layers index="{name}" Area="{area}">\n{rows}        </Layers>\n' for name in ("Check", "Place"))
+    layers = "".join(
+        f'        <Layers index="{name}" Area="{area}">\n{rows}        </Layers>\n' for name in ("Check", "Place")
+    )
     return (
-        f'    <CFootprint id="{footprint_id(polygon, cells)}">\n'
-        + layers
-        + "        <Shape>\n"
+        f'    <CFootprint id="{footprint_id(polygon, cells)}">\n' + layers + "        <Shape>\n"
         f'            <Radius value="{radius:.4f}"/>\n'
         f'            <Offsets value="{offsets}"/>\n'
         f'            <Borders value="{borders}"/>\n'
@@ -62,7 +72,7 @@ def tree_actor_xml(polygon: Polygon) -> str:
 
 
 def set_unit_footprint(text: str, unit: str, footprint: str) -> str:
-    block = re.compile(r'(<CUnit\b[^>]*\bid="' + unit + r'"[^>]*>)(.*?)(\s*</CUnit>)', re.S)
+    block = re.compile(r'(<CUnit\b[^>]*\bid="' + unit + r'"[^>]*>)(.*?)(\s*</CUnit>)', re.DOTALL)
     match = block.search(text)
     line = f'<Footprint value="{footprint}"/>'
     if match is None:
@@ -80,7 +90,7 @@ def append_catalog(path: Path, entries: str) -> None:
     if path.exists():
         text = path.read_text(encoding="utf-8")
         if "</Catalog>" not in text:
-            raise ValueError(f"{path} has no </Catalog>")
+            raise NoCatalogEnd(path)
         text = text.replace("</Catalog>", entries + "</Catalog>", 1)
     else:
         text = '<?xml version="1.0" encoding="us-ascii"?>\n<Catalog>\n' + entries + "</Catalog>\n"
@@ -92,7 +102,7 @@ def add_preload(path: Path, actor_ids: list[str]) -> None:
     text = path.read_text(encoding="utf-8")
     line = re.search(r'<Actor id="' + config.TREE_TYPE + r'"[^>]*/>', text)
     if line is None:
-        raise ValueError(f"{path} has no {config.TREE_TYPE} actor preload")
+        raise NoTreePreload(path)
     variations = attr(line.group(0), "Variations")
     suffix = f' Variations="{variations}"' if variations else ""
     extra = "".join(f'\n<Actor id="{actor}"{suffix}/>' for actor in actor_ids)
@@ -100,15 +110,18 @@ def add_preload(path: Path, actor_ids: list[str]) -> None:
 
 
 def catalog_bodies(path: Path, tag: str) -> dict[str, str]:
-    """Entry id to inner XML for every `tag` entry of a catalog file."""
+    """Entry id to inner XML for every `tag` entry of a catalog file.
+
+    A map without the file has no entries: the editor writes a catalog only once it holds one."""
     if not path.exists():
         return {}
     text = path.read_text(encoding="utf-8")
-    pattern = re.compile(r"<" + tag + r'\b[^>]*\bid="([^"]+)"[^>]*>(.*?)</' + tag + r">", re.S)
+    pattern = re.compile(r"<" + tag + r'\b[^>]*\bid="([^"]+)"[^>]*>(.*?)</' + tag + r">", re.DOTALL)
     return {m.group(1): m.group(2) for m in pattern.finditer(text)}
 
 
 def shape_of(body: str) -> Polygon:
+    """The Shape polygon of a footprint entry; empty for a footprint without a Shape."""
     match = re.search(r'<Offsets value="([^"]+)"/>', body)
     if match is None:
         return ()

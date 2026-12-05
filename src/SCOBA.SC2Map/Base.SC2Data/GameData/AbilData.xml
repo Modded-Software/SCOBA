@@ -64,9 +64,14 @@
     </CAbilEffectTarget>
     <CAbilEffectTarget id="HeroNuclearStrike">
         <Effect index="0" value="HeroNukePersistent"/>
+        <!-- The face of the command card here too, so the skills panel shows
+             the same name and tooltip (R-PROG-87). -->
+        <CmdButtonArray index="Execute" DefaultButtonFace="SpectreNukeCalldown"/>
+        <!-- Ultimate (R-PROG-80, 82): 75 energy, 90 s. Was free, 180 s. -->
         <Cost>
             <Charge Link=""/>
-            <Cooldown Link="Abil/HeroNuclearStrike" TimeUse="180"/>
+            <Vital index="Energy" value="75"/>
+            <Cooldown Link="Abil/HeroNuclearStrike" TimeUse="90"/>
         </Cost>
         <Range index="0" value="20"/>
         <CalldownEffect value="HeroNukePersistent"/>
@@ -80,7 +85,182 @@
          was refused, a Hellion was not). -->
     <CAbilEffectTarget id="Implosion">
         <TargetFilters index="0" value="Visible;Self,Player,Ally,Neutral,Structure,Worker,Missile,Dead,Hidden,Invulnerable"/>
+        <Cost index="0">
+            <Vital index="Energy" value="55"/>
+            <Cooldown Link="Abil/Implosion" Location="Unit" TimeUse="24"/>
+        </Cost>
+        <Range index="0" value="14"/>
     </CAbilEffectTarget>
+    <!-- Skill balance (REQ-PROGRESSION 3.9, SPEC-PROGRESSION 11). Energy and
+         cooldown by row: 15/6, 25/10, 35/14, 45/18, 55/24 s; an ultimate 75.
+         Cast range 14. Arrays need index 0 to override (see Implosion). -->
+    <CAbilEffectTarget id="heal">
+        <!-- Row 1 support: one cast, +40 life, on an ally or self; no
+             autocast, no Medic channel (R-PROG-85). -->
+        <Effect index="0" value="SCOBASkillHeal"/>
+        <TargetFilters index="0" value="Visible;Enemy,Neutral,Structure,Missile,Dead,Hidden"/>
+        <Flags index="AutoCast" value="0"/>
+        <Flags index="AutoCastOn" value="0"/>
+        <Cost index="0">
+            <Vital index="Energy" value="15"/>
+            <Cooldown Link="Abil/heal" Location="Unit" TimeUse="6"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectInstant id="VoodooShield">
+        <Cost index="0">
+            <Vital index="Energy" value="15"/>
+            <Cooldown Link="Abil/VoodooShield" Location="Unit" TimeUse="6"/>
+        </Cost>
+    </CAbilEffectInstant>
+    <CAbilEffectInstant id="HydraliskFrenzy">
+        <Cost index="0">
+            <Vital index="Energy" value="15"/>
+            <Cooldown Link="Abil/HydraliskFrenzy" Location="Unit" TimeUse="6"/>
+        </Cost>
+    </CAbilEffectInstant>
+    <CAbilEffectTarget id="ZHybridGravitonPrison">
+        <Cost index="0">
+            <Vital index="Energy" value="15"/>
+            <Cooldown Link="Abil/ZHybridGravitonPrison" Location="Unit" TimeUse="6"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectInstant id="GuardianShield">
+        <Cost index="0">
+            <Vital index="Energy" value="25"/>
+            <Cooldown Link="Abil/GuardianShield" Location="Unit" TimeUse="10"/>
+        </Cost>
+    </CAbilEffectInstant>
+    <CAbilEffectTarget id="BlindingCloud">
+        <Cost index="0">
+            <Vital index="Energy" value="25"/>
+            <Cooldown Link="Abil/BlindingCloud" Location="Unit" TimeUse="10"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="Irradiate">
+        <Cost index="0">
+            <Vital index="Energy" value="25"/>
+            <Cooldown Link="Abil/Irradiate" Location="Unit" TimeUse="10"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="ForceField">
+        <Cost index="0">
+            <Vital index="Energy" value="25"/>
+            <Cooldown Link="Abil/ForceField" Location="Unit" TimeUse="10"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="InvulnerabilityShield">
+        <!-- An ally or self (stock: own units but self). -->
+        <TargetFilters index="0" value="Visible;Neutral,Enemy,Structure,Missile,UnderConstruction,Dead,Hidden,Invulnerable"/>
+        <Cost index="0">
+            <Vital index="Energy" value="35"/>
+            <Cooldown Link="Abil/InvulnerabilityShield" Location="Unit" TimeUse="14"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="SpectreShield">
+        <!-- Row 3 defense, replaces Disabling Cloud (R-PROG-84). The stock
+             ability has no effect; this one halves the damage an ally or
+             self takes for 6 s. -->
+        <Effect index="0" value="SCOBASpectreShieldApply"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="SCOBASpectreShield"/>
+        <TargetFilters index="0" value="Visible;Neutral,Enemy,Structure,Missile,Stasis,Dead,Hidden,Invulnerable"/>
+        <Cost index="0">
+            <Vital index="Energy" value="35"/>
+            <Cooldown Link="Abil/SpectreShield" Location="Unit" TimeUse="14"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="MindBlast">
+        <Cost index="0">
+            <Vital index="Energy" value="35"/>
+            <Cooldown Link="Abil/MindBlast" Location="Unit" TimeUse="14"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="TemporalField">
+        <Cost index="0">
+            <Vital index="Energy" value="35"/>
+            <Cooldown Link="Abil/TemporalField" Location="Unit" TimeUse="14"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="NanoRepair">
+        <!-- Row 4 support, replaces Building Stasis (R-PROG-84): allies
+             within 5 of the target ally get +10 life a second for 6 s. Any
+             ally, not only mechanical ones; one cast, no autocast. -->
+        <Effect index="0" value="SCOBANanoRepairPersistent"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="SCOBANanoRepair"/>
+        <TargetFilters index="0" value="Visible;Enemy,Neutral,Structure,Missile,Dead,Hidden"/>
+        <Flags index="AutoCast" value="0"/>
+        <Flags index="AutoCastOn" value="0"/>
+        <Cost index="0">
+            <Vital index="Energy" value="45"/>
+            <Cooldown Link="Abil/NanoRepair" Location="Unit" TimeUse="18"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="ZeratulBlink">
+        <CmdButtonArray index="Execute" DefaultButtonFace="Blink"/>
+        <Cost index="0">
+            <Vital index="Energy" value="45"/>
+            <Cooldown Link="Abil/ZeratulBlink" Location="Unit" TimeUse="18"/>
+        </Cost>
+        <Range index="0" value="16"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="KarassPsiStorm">
+        <Cost index="0">
+            <Vital index="Energy" value="45"/>
+            <Cooldown Link="Abil/KarassPsiStorm" Location="Unit" TimeUse="18"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="StunningBlast">
+        <Cost index="0">
+            <Vital index="Energy" value="45"/>
+            <Cooldown Link="Abil/StunningBlast" Location="Unit" TimeUse="18"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="Frenzy">
+        <!-- Berserk: allies and self only (R-PROG-86). -->
+        <TargetFilters index="0" value="Visible;Enemy,Neutral,Structure,Missile,Stasis,Dead,Hidden,Invulnerable"/>
+        <Cost index="0">
+            <Vital index="Energy" value="55"/>
+            <Cooldown Link="Abil/Frenzy" Location="Unit" TimeUse="24"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilBehavior id="RogueGhostCloak">
+        <Cost index="0">
+            <Vital index="Energy" value="55"/>
+            <Cooldown Link="Abil/RogueGhostCloak" Location="Unit" TimeUse="24"/>
+        </Cost>
+    </CAbilBehavior>
+    <CAbilEffectTarget id="ArtanisVortex">
+        <Cost index="0">
+            <Vital index="Energy" value="55"/>
+            <Cooldown Link="Abil/ArtanisVortex" Location="Unit" TimeUse="24"/>
+        </Cost>
+        <Range index="0" value="14"/>
+    </CAbilEffectTarget>
+    <CAbilBehavior id="BansheeCloak">
+        <CmdButtonArray index="On" DefaultButtonFace="CloakingField"/>
+        <Cost index="0">
+            <Vital index="Energy" value="75"/>
+            <Cooldown Link="Abil/BansheeCloak" Location="Unit" TimeUse="60"/>
+        </Cost>
+    </CAbilBehavior>
+    <CAbilEffectInstant id="ZHybridPsionicShockwave">
+        <Cost index="0">
+            <Vital index="Energy" value="75"/>
+            <Cooldown Link="Abil/ZHybridPsionicShockwave" Location="Unit" TimeUse="60"/>
+        </Cost>
+    </CAbilEffectInstant>
     <CAbilSpecialize id="MakeVultureSpiderMines">
         <InfoArray index="Specialize1">
             <Resource index="Minerals" value="10"/>
@@ -88,7 +268,12 @@
     </CAbilSpecialize>
     <CAbilEffectInstant id="SummonCompanion">
         <EditorCategories value="AbilityorEffectType:Units"/>
-        <CmdButtonArray index="Execute" DefaultButtonFace="Salvage2"/>
+        <!-- Ultimate: 75 energy, 90 s (R-PROG-80, 82). -->
+        <CmdButtonArray index="Execute" DefaultButtonFace="SCOBASummonCompanion"/>
+        <Cost index="0">
+            <Vital index="Energy" value="75"/>
+            <Cooldown Link="Abil/SummonCompanion" Location="Unit" TimeUse="90"/>
+        </Cost>
     </CAbilEffectInstant>
     <!-- The Guardian Angel Medivac's "drop hero" (REQ-UPGRADES R-UPG-63).
          No effect of its own: the script reads its Execute stage

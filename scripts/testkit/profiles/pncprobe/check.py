@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
-from ...checks import Checks
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.runner import TestContext
+
 from .attach import print_attach
 from .click import CLICK_PROBE_PRESSES, print_click, print_hit, print_warp
 from .hover import print_hover, print_recenter, print_recentre, print_rotate, print_scale
@@ -13,10 +16,10 @@ from .roach import print_roach
 from .shots import print_shots
 
 # A group report: prints the raw lines, may add verdicts to checks.
-Report = Callable[[dict, Checks], None]
+Report = Callable[[BankData, Checks], None]
 
 
-def _point(data: dict, checks: Checks) -> None:
+def _point(data: BankData, checks: Checks) -> None:
     check_point(data.get("hover", {}), checks)
 
 
@@ -24,32 +27,35 @@ def _point(data: dict, checks: Checks) -> None:
 # range 14. The script in-range check ignores the hero facing (the native
 # does not: pncprobe 20261116-145031) and measures distance only.
 INRANGE_STATES = ("rest", "away", "aim", "shot")
+INRANGE_NEAR = 5  # d0-d4 are inside weapon range; d5 is the negative case
 
 
-def _inrange(data: dict, checks: Checks) -> None:
+def _inrange(data: BankData, checks: Checks) -> None:
     raw = data.get("inrange", {})
     for key in sorted(raw):
         print(f"  {key}: {raw[key]}")
-    for d in range(6):
-        want = 1 if d < 5 else 0
+    for d in range(INRANGE_NEAR + 1):
+        want = 1 if d < INRANGE_NEAR else 0
         for state in INRANGE_STATES:
-            row = str(raw.get(f"d{d}{state}", "")).split()
-            got = int(row[row.index("script") + 1]) if "script" in row else None
-            verdict = "PASS" if got == want else "FAIL"
-            print(f"inrange d{d}{state} script: got={got} want={want} {verdict}")
-            if verdict == "FAIL":
-                checks.failures += 1
+            got = _field(checks, f"d{d}{state}", "script")
+            checks.report("inrange", f"d{d}{state} script", got == want, f"got={got} want={want}")
         # The probe aimed the crosshair at the Marine: the pick must see it.
         for state in ("rest", "aim"):
-            row = str(raw.get(f"d{d}{state}", "")).split()
-            got = int(row[row.index("pick") + 1]) if "pick" in row else None
-            verdict = "PASS" if got == 1 else "FAIL"
-            print(f"inrange d{d}{state} pick: got={got} want=1 {verdict}")
-            if verdict == "FAIL":
-                checks.failures += 1
+            got = _field(checks, f"d{d}{state}", "pick")
+            checks.report("inrange", f"d{d}{state} pick", got == 1, f"got={got} want=1")
 
 
-def _report(fn: Callable[[dict], None]) -> Report:
+def _field(checks: Checks, key: str, name: str) -> int | None:
+    """One "name value" pair of a banked row ("... script 1 pick 0 ..."); a missing row or pair gives None."""
+    text = checks.text("inrange", "", key)
+    words = [] if text is None else text.split()
+    if name not in words or words.index(name) + 1 >= len(words):
+        return None
+    value = words[words.index(name) + 1]
+    return int(value) if value.lstrip("-").isdigit() else None
+
+
+def _report(fn: Callable[[BankData], None]) -> Report:
     return lambda data, _checks: fn(data)
 
 
@@ -74,10 +80,7 @@ GROUP_REPORTS: dict[str, Report] = {
 }
 
 
-def check(ctx, data: dict, checks, group: str) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks, group: str) -> None:
     checks.eq("meta", "", "done", 1)
     # The click probe presses the left button itself, once per case
     # (operator approval for this group only). Every other group: none.

@@ -5,8 +5,24 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-import input_inject
+import numpy as np
 from PIL import Image, ImageChops
+
+import input_inject
+
+MIN_PERIOD_RECORDS = 3  # a first frame, a moved one, a returned one
+MIN_CHANGED_PIXELS = 50
+CHANGED_SHARE = 0.005  # of the box's pixels
+
+
+class FileTaken(RuntimeError):
+    def __init__(self, what: str, path: Path) -> None:
+        super().__init__(f"{what} already exists: {path}")
+
+
+class ShotMissing(RuntimeError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"screenshot was not created: {path}")
 
 
 class FrameCollector:
@@ -22,13 +38,13 @@ class FrameCollector:
         self.index += 1
         path = self.dir / f"{name}-{self.index:04d}.png"
         if path.exists():
-            raise RuntimeError(f"screenshot already exists: {path}")
+            raise FileTaken("screenshot", path)
         input_inject.shot(str(path))
         xwd = Path(str(path) + ".xwd")
         if xwd.exists():
             xwd.unlink()
         if not path.is_file():
-            raise RuntimeError(f"screenshot was not created: {path}")
+            raise ShotMissing(path)
         self.captured.append(path)
         return path
 
@@ -44,12 +60,13 @@ class FrameCollector:
         return records
 
     def period_ms(self, records: list[tuple[float, Path]], box: tuple[float, float, float, float]) -> int | None:
-        if len(records) < 3:
+        if len(records) < MIN_PERIOD_RECORDS:
             return None
         first = records[0][1]
         baseline = self.difference(first, first, box)
-        pixels = max(1, len(Image.open(first).crop(self._box(first, box)).getdata()))
-        threshold = max(50, int(pixels * 0.005))
+        left, top, right, bottom = self._box(first, box)
+        pixels = max(1, (right - left) * (bottom - top))
+        threshold = max(MIN_CHANGED_PIXELS, int(pixels * CHANGED_SHARE))
         moved = False
         for stamp, path in records[1:]:
             delta = self.difference(first, path, box)
@@ -58,7 +75,7 @@ class FrameCollector:
                 continue
             if moved and delta <= max(baseline, threshold):
                 start = records[0][0]
-                return int(round((stamp - start) * 1000.0))
+                return round((stamp - start) * 1000.0)
         return None
 
     @staticmethod
@@ -81,7 +98,7 @@ class FrameCollector:
         bottom = int(height * box[3])
         target = path.with_name(path.stem + "-crop.png")
         if target.exists():
-            raise RuntimeError(f"crop already exists: {target}")
+            raise FileTaken("crop", target)
         image.crop((left, top, right, bottom)).save(target)
         return target
 
@@ -98,5 +115,5 @@ class FrameCollector:
         )
         left_image = left_image.crop(crop)
         right_image = right_image.crop(crop)
-        diff = ImageChops.difference(left_image, right_image)
-        return sum(1 for pixel in diff.getdata() if pixel != (0, 0, 0))
+        diff = np.asarray(ImageChops.difference(left_image, right_image))
+        return int(np.count_nonzero(diff.any(axis=2)))

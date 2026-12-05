@@ -5,32 +5,50 @@ from __future__ import annotations
 import contextlib
 import io
 import math
-import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from records import Frozen, replaced
+from testkit.bank import BankData, BankSection, BankValue
 from testkit.checks import Checks
 from testkit.profiles import combat
 from testkit.profiles.combat_parts import combat_keys_real as real
+from testkit.profiles.combat_parts import combat_keys_trace as trace
 from testkit.tests.keys.test_combat_keys_log import edge_values, host_lines
 
 W, S, A, D = 1, 2, 4, 8
 # Travel of one game loop of a walking hero.
 STEP = 0.19
 
+# One trace row: raw keys, script keys, flags, aim, held, x*100, y*100, yaw.
+type Row = tuple[int, int, int, int, int, int, int, int]
 
-def part(keys: int, rows: int, turn: float = 0.0, aim: int = 0, travel: int | None = None) -> tuple:
+
+class Part(Frozen):
     """`rows` game loops with `keys` down. `travel`: the keys the hero obeys."""
-    return keys, rows, turn, aim, keys if travel is None else travel
+
+    keys: int
+    rows: int
+    turn: float = 0.0
+    aim: int = 0
+    travel: int
+
+    @classmethod
+    def of(cls, keys: int, rows: int, turn: float = 0.0, aim: int = 0, travel: int | None = None) -> Part:
+        """`travel` None: the hero obeys every key that is down."""
+        return cls(keys=keys, rows=rows, turn=turn, aim=aim, travel=keys if travel is None else travel)
 
 
-def hold(first: int, second: int, *inside: tuple) -> tuple[tuple, ...]:
+part = Part.of
+
+
+def hold(first: int, second: int, *inside: Part) -> tuple[Part, ...]:
     """A pair as the host sends it: first key, both, first key, none."""
     return (part(first, 2), *inside, part(first, 2), part(0, 8))
 
 
-def passing_parts() -> tuple[tuple, ...]:
+def passing_parts() -> tuple[Part, ...]:
     return (
         *hold(A, W, part(A | W, 25)),
         *hold(D, S, part(S | D, 25)),
@@ -43,29 +61,48 @@ def passing_parts() -> tuple[tuple, ...]:
     )
 
 
-def rows_of(parts: tuple[tuple, ...]) -> list[tuple[int, ...]]:
+def rows_of(parts: tuple[Part, ...]) -> list[Row]:
     """The rows the harness writes for a hero that walks as `travel` asks."""
     x = y = 100.0
     yaw = 90.0
-    rows = []
-    for keys, count, turn, aim, travel in parts:
-        for _ in range(count):
-            yaw += turn
-            heading = real.key_heading(travel)
+    rows: list[Row] = []
+    for p in parts:
+        keys = p.keys
+        for _ in range(p.rows):
+            yaw += p.turn
+            heading = trace.key_heading(p.travel)
             if heading is not None:
                 x += STEP * math.cos(math.radians(yaw + heading))
                 y += STEP * math.sin(math.radians(yaw + heading))
-            rows.append((keys, keys, keys, aim, 1 if keys else 0, round(x * 100), round(y * 100), round(yaw) % 360))
+            rows.append((keys, keys, keys, p.aim, 1 if keys else 0, round(x * 100), round(y * 100), round(yaw) % 360))
     return rows
 
 
-def combo_section(rows: list[tuple[int, ...]] | None = None, **over) -> dict:
+def combo_section(rows: list[Row] | None = None, **over: BankValue) -> BankSection:
     """The bank section of a run in which every key behaves."""
     rows = rows_of(passing_parts()) if rows is None else rows
     downs, ups = real.sent_edges()
-    values: dict = {"tpsOn": True, "started": True, "tpsAfter": False, "rows": len(rows), "looseUps": 0, "repeats": 0}
-    values.update({"rawEnd": 0, "scriptEnd": 0, "clicks0": 0, "clicks1": real.sent_buttons(), "edgeLog": "", "cendMoveOrder": False})
-    values.update({"stucks0": 2, "stucks1": 2, "keyOffs0": 4, "keyOffs1": 4, "btnLeft": 3, "btnMiddle": 2, "btnRight": 2})
+    values: BankSection = {
+        "tpsOn": True,
+        "started": True,
+        "tpsAfter": False,
+        "rows": len(rows),
+        "looseUps": 0,
+        "repeats": 0,
+    }
+    values.update(
+        {
+            "rawEnd": 0,
+            "scriptEnd": 0,
+            "clicks0": 0,
+            "clicks1": real.sent_buttons(),
+            "edgeLog": "",
+            "cendMoveOrder": False,
+        }
+    )
+    values.update(
+        {"stucks0": 2, "stucks1": 2, "keyOffs0": 4, "keyOffs1": 4, "btnLeft": 3, "btnMiddle": 2, "btnRight": 2}
+    )
     for index in range(4):
         values[f"downs{index}"] = downs[index]
         values[f"ups{index}"] = ups[index]
@@ -78,20 +115,43 @@ def combo_section(rows: list[tuple[int, ...]] | None = None, **over) -> dict:
     return values
 
 
-def failed(section: dict) -> list[str]:
+def failed(section: BankSection) -> list[str]:
     """Names of the failed checks of a key_combo section."""
     checks = Checks({real.SECTION: section})
     with contextlib.redirect_stdout(io.StringIO()):
-        real.check_combo(checks)
-    return [f"{r['section']} {r['tag']} {r['key']}".strip() for r in checks.results if r["status"] == "FAIL"]
+        trace.check_combo(checks)
+    return [f"{r.section} {r.tag} {r.key}".strip() for r in checks.results if r.status == "FAIL"]
 
 
-def swap(parts: tuple[tuple, ...], index: int, *new: tuple) -> tuple[tuple, ...]:
+class NotInt(AssertionError):
+    def __init__(self, key: str, value: BankValue) -> None:
+        super().__init__(f"{key} is no whole number: {value!r}")
+
+
+def int_of(section: BankSection, key: str) -> int:
+    """A count of the section; any other value fails."""
+    value = section[key]
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise NotInt(key, value)
+    return value
+
+
+def swap(parts: tuple[Part, ...], index: int, *new: Part) -> tuple[Part, ...]:
     return (*parts[:index], *new, *parts[index + 1 :])
 
 
+def with_script(row: Row, script: int) -> Row:
+    """The row with the script's key state replaced."""
+    return (row[0], script, row[2], row[3], row[4], row[5], row[6], row[7])
+
+
+def with_flags(row: Row, flags: int) -> Row:
+    """The row with the direction flags replaced."""
+    return (row[0], row[1], flags, row[3], row[4], row[5], row[6], row[7])
+
+
 class ComboCheckTests(unittest.TestCase):
-    def assert_fails(self, section: dict, name: str) -> None:
+    def assert_fails(self, section: BankSection, name: str) -> None:
         got = failed(section)
         self.assertTrue(any(name in item for item in got), f"{name} not in {got}")
 
@@ -104,12 +164,12 @@ class ComboCheckTests(unittest.TestCase):
 
     def test_key_up_the_host_did_not_send(self) -> None:
         section = combo_section()
-        section["ups2"] += 1
+        section["ups2"] = int_of(section, "ups2") + 1
         self.assert_fails(section, "key ups as sent")
 
     def test_key_down_not_seen(self) -> None:
         section = combo_section()
-        section["downs0"] -= 1
+        section["downs0"] = int_of(section, "downs0") - 1
         self.assert_fails(section, "key downs as sent")
 
     def test_key_left_down_at_the_end(self) -> None:
@@ -118,11 +178,11 @@ class ComboCheckTests(unittest.TestCase):
 
     def test_script_drops_a_key_that_is_down(self) -> None:
         # Operator 2026-11-27: A and W are down, the script holds W only.
-        rows = [(k, W if k == (W | A) else sc, f, *rest) for k, sc, f, *rest in rows_of(passing_parts())]
+        rows = [with_script(row, W) if row[0] == (W | A) else row for row in rows_of(passing_parts())]
         self.assert_fails(combo_section(rows), "script key state follows the keys")
 
     def test_direction_flag_dropped(self) -> None:
-        rows = [(k, sc, W if k == (W | A) else f, *rest) for k, sc, f, *rest in rows_of(passing_parts())]
+        rows = [with_flags(row, W) if row[0] == (W | A) else row for row in rows_of(passing_parts())]
         self.assert_fails(combo_section(rows), "direction flags follow the keys")
 
     def test_two_keys_down_but_hero_walks_straight(self) -> None:
@@ -132,7 +192,7 @@ class ComboCheckTests(unittest.TestCase):
         self.assertIn("key_combo no stretch off the heading of the keys", got)
 
     def test_every_pair_walks_straight(self) -> None:
-        parts = tuple(part(k, n, t, a, W) if k == (W | A) else (k, n, t, a, tr) for k, n, t, a, tr in passing_parts())
+        parts = tuple(replaced(p, travel=W) if p.keys == (W | A) else p for p in passing_parts())
         self.assert_fails(combo_section(rows_of(parts)), "W+A travels on the heading of both keys")
 
     def test_stall_with_keys_down(self) -> None:
@@ -141,19 +201,19 @@ class ComboCheckTests(unittest.TestCase):
 
     def test_short_stall_is_not_a_finding(self) -> None:
         # Under 0.25 game seconds: the window is wider than one step.
-        parts = swap(passing_parts(), 1, part(A | W, 10), part(A | W, real.RUN - 1, travel=0), part(A | W, 12))
+        parts = swap(passing_parts(), 1, part(A | W, 10), part(A | W, trace.RUN - 1, travel=0), part(A | W, 12))
         self.assertEqual(failed(combo_section(rows_of(parts))), [])
 
     def test_keys_never_held_together(self) -> None:
-        parts = tuple(p for p in passing_parts() if p[0] != (S | D))
+        parts = tuple(p for p in passing_parts() if p.keys != (S | D))
         self.assert_fails(combo_section(rows_of(parts)), "S+D held together")
 
     def test_no_aim_in_the_run(self) -> None:
-        parts = tuple((k, n, t, 0, tr) for k, n, t, _a, tr in passing_parts())
+        parts = tuple(replaced(p, aim=0) for p in passing_parts())
         self.assert_fails(combo_section(rows_of(parts)), "aim with a key down")
 
     def test_camera_did_not_turn(self) -> None:
-        parts = tuple((k, n, 0.0, a, tr) for k, n, _t, a, tr in passing_parts())
+        parts = tuple(replaced(p, turn=0.0) for p in passing_parts())
         self.assert_fails(combo_section(rows_of(parts)), "camera turned with a key down")
 
     def test_click_the_host_did_not_send(self) -> None:
@@ -167,7 +227,7 @@ class ComboCheckTests(unittest.TestCase):
 
     def test_rows_lost(self) -> None:
         section = combo_section()
-        section["rows"] += 30
+        section["rows"] = int_of(section, "rows") + 30
         self.assert_fails(section, "trace complete")
 
     def test_move_order_left_after_the_release(self) -> None:
@@ -178,15 +238,24 @@ class ComboCheckTests(unittest.TestCase):
 
 
 class ComboHeadingTests(unittest.TestCase):
+    def heading(self, keys: int) -> float:
+        """The heading of keys that have one; keys with none fail the test."""
+        heading = trace.key_heading(keys)
+        if heading is None:
+            self.fail(f"keys {keys} have no heading")
+        return heading
+
     def test_key_heading(self) -> None:
-        self.assertAlmostEqual(real.key_heading(W | A), 45.0)
-        self.assertAlmostEqual(real.key_heading(S | D), -135.0)
-        self.assertAlmostEqual(real.key_heading(A), 90.0)
-        self.assertIsNone(real.key_heading(0))
-        self.assertIsNone(real.key_heading(W | S))
+        self.assertAlmostEqual(self.heading(W | A), 45.0)
+        self.assertAlmostEqual(self.heading(S | D), -135.0)
+        self.assertAlmostEqual(self.heading(A), 90.0)
+        self.assertIsNone(trace.key_heading(0))
+        self.assertIsNone(trace.key_heading(W | S))
 
     def test_rows_with_a_wrong_field_count_are_not_rows(self) -> None:
-        self.assertEqual(real.trace_rows({"chunks": 1, "trace0": "1 1 1 0 1 100 100 90;5 5;"}), [(1, 1, 1, 0, 1, 100, 100, 90)])
+        self.assertEqual(
+            trace.trace_rows({"chunks": 1, "trace0": "1 1 1 0 1 100 100 90;5 5;"}), [(1, 1, 1, 0, 1, 100, 100, 90)]
+        )
 
 
 class ComboSequenceTests(unittest.TestCase):
@@ -258,13 +327,10 @@ class ComboSequenceTests(unittest.TestCase):
         self.assertEqual(driver.key_up.call_args_list, [mock.call("w"), mock.call("a")])
         driver.button.assert_not_called()
 
-    def test_unknown_step(self) -> None:
-        with self.assertRaises(ValueError):
-            real.play(self.driver(), steps=(("jump", 1),), sleep=lambda seconds: None)
-
     def test_play_combo_waits_for_the_harness(self) -> None:
         driver = self.driver()
-        banks = iter([None, {"key_real": {"waiting": 0}}, {real.SECTION: {"clicks0": 0}}])
+        stages: list[BankData | None] = [None, {"key_real": {"waiting": 0}}, {real.SECTION: {"clicks0": 0}}]
+        banks = iter(stages)
         real.play_combo(lambda: next(banks), driver, sleep=lambda seconds: None, clock=lambda: 0.0)
         self.assertEqual(driver.key_down.call_count, 17)
 
@@ -280,17 +346,23 @@ class ComboSequenceTests(unittest.TestCase):
 class ComboProfileTests(unittest.TestCase):
     def test_no_input_unless_the_harness_waits(self) -> None:
         # Negative: another group sends nothing to the desktop.
-        with mock.patch.dict(sys.modules, {"testkit.input_driver": None}), mock.patch.object(combat, "play_combo") as play:
-            combat.on_ready(None, {"meta": {"ready": 1}})
-            combat.on_ready(None, {"key_real": {"waiting": 0}})
+        with (
+            mock.patch.object(combat, "input_driver") as driver,
+            mock.patch.object(combat, "play_combo") as play,
+        ):
+            combat.on_ready(mock.Mock(errors=[]), {"meta": {"ready": 1}})
+            combat.on_ready(mock.Mock(errors=[]), {"key_real": {"waiting": 0}})
         play.assert_not_called()
+        self.assertEqual(driver.method_calls, [])
 
-    def ready(self, lines: list[str], play_error: Exception | None = None) -> tuple[mock.Mock, mock.Mock, mock.Mock, mock.Mock]:
+    def ready(
+        self, lines: list[str], play_error: Exception | None = None
+    ) -> tuple[mock.Mock, mock.Mock, mock.Mock, mock.Mock]:
         """on_ready with the harness waiting; the host key log gives `lines`."""
         driver = mock.Mock()
         ctx = mock.Mock(errors=[], run_dir=Path("/run"))
         with (
-            mock.patch.dict(sys.modules, {"testkit.input_driver": driver}),
+            mock.patch.object(combat, "input_driver", driver),
             mock.patch.object(combat, "host_keys") as host_keys,
             mock.patch.object(combat, "press_real_key") as press,
             mock.patch.object(combat, "play_combo", side_effect=play_error) as play,

@@ -127,6 +127,11 @@ stormex_is_pinned() {
 cmd_venv() {
     local uv
     uv="$(command -v uv)" || die "uv is not installed; see https://docs.astral.sh/uv/"
+    : "${SC2_WORK:?SC2_WORK is not set: run this through make (SPEC-PATHS)}"
+    # uv sync --frozen removes what the lock does not name: only ever the project's own venv.
+    [[ "${UV_PROJECT_ENVIRONMENT:-}" == "$SC2_WORK/venv" ]] \
+        || die "UV_PROJECT_ENVIRONMENT='${UV_PROJECT_ENVIRONMENT:-}' is not SC2_WORK/venv; refusing to sync another environment (SPEC-PATHS)"
+    [[ -z "${VIRTUAL_ENV:-}" ]] || die "VIRTUAL_ENV='$VIRTUAL_ENV' is set: run this through make (SPEC-PATHS)"
     "$uv" sync --frozen --project "$ROOT_DIR"
 }
 

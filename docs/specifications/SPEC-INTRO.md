@@ -65,7 +65,7 @@ Confirmed by reading files on 2026-11-17.
 | F13 | In the intro, `CameraGetTarget(1)` reads (12, 8), also in the tick right after the pan. Pitch reads 0..360: −5 reads 355. | `intro/20261117-024416` raw values |
 | F14 | `WorldHeight(c_heightMapGround, p)` reads 0 at X, the hero cell and the Hybrid. `c_heightMapAir` reads 8.0 at X. `UnitGetHeight` of a seeded Marine reads 0. The survey ground at X is 3.87. | `intro/20261117-024416` raw values; `scripts/flora/terrain.py` |
 | F15 | The soundtrack category is `c_soundtrackCategoryMusic`. `c_soundCategoryMusic` is a sound category and gives a runtime error. | ScriptError in an earlier `intro` run |
-| F16 | `CameraLockInput` is banned in the map (SPEC-TPS: it kept the cursor captured). | `scripts/validate_aim_shot.py` |
+| F16 | `CameraLockInput` is banned in the map (SPEC-TPS: it kept the cursor captured). | `scripts/mapgen/checks/aim_shot.py` |
 
 Unconfirmed. Each has a probe that records raw values.
 
@@ -85,6 +85,7 @@ Unconfirmed. Each has a probe that records raw values.
 | File | Role |
 | --- | --- |
 | `scripts/hitvolumes/intro_shots.py` | The shot table. Single source. Writes `data/intro_shots.galaxy`. Also the host checks' input. |
+| `scripts/hitvolumes/intro_camera.py` | The row model (`Shot`), beat grid, easing (`ease`), `sample`, `eye`, `start_eye`. |
 | `scripts/app/data/intro_shots.galaxy` | Generated. Shot arrays. Never hand-edited. |
 | `scripts/app/core/intro.galaxy` | Constants, states, globals. `c_INTRO_ENABLED`. |
 | `scripts/app/systems/intro.galaxy` | Per seat: shots, camera, prompt, UI hide and restore, creep seed, countdown. |

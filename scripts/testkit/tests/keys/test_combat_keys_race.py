@@ -4,31 +4,75 @@ from __future__ import annotations
 
 import contextlib
 import io
-import sys
 import unittest
+from collections.abc import Sequence
 from pathlib import Path
 from unittest import mock
 
+from testkit.bank import BankData, BankSection, BankValue
 from testkit.checks import Checks
 from testkit.profiles import combat
 from testkit.profiles.combat_parts import combat_keys_race as race
 from testkit.profiles.combat_parts import combat_keys_real as real
+from testkit.profiles.combat_parts.combat_keys_real import Step
 
 # Key index in the harness counters: 0 W, 1 S, 2 A, 3 D.
 INDEX = {"w": 0, "s": 1, "a": 2, "d": 3}
-# Steps that pass time and send no edge: a sweep also moves the mouse.
-WAITS = ("wait", "sweep")
 
 
-def race_section(**over) -> dict:
+class NoEdge(AssertionError):
+    def __init__(self, step: Step) -> None:
+        super().__init__(f"step {step} is no wait and no edge")
+
+
+def wait_of(step: Step) -> float | None:
+    """Seconds of a step that passes time and sends no edge (a sweep also moves the mouse); None for the others."""
+    match step:
+        case ("wait", float() | int() as seconds):
+            return seconds
+        case ("sweep", float() | int() as seconds, int()):
+            return seconds
+    return None
+
+
+def sweep_px(step: Step) -> int | None:
+    """Mouse x per nudge of a sweep; None for the other steps."""
+    match step:
+        case ("sweep", _, int() as px):
+            return px
+    return None
+
+
+def race_section(**over: BankValue) -> BankSection:
     """The bank section of a run in which every key and click arrives."""
-    values: dict = {"tpsOn": True, "armed": 1, "started": True, "tpsAfter": False, "repeats": 0, "looseUps": 0, "rawEnd": 0, "scriptEnd": 0, "edgeLog": ""}
+    values: BankSection = {
+        "tpsOn": True,
+        "armed": 1,
+        "started": True,
+        "tpsAfter": False,
+        "repeats": 0,
+        "looseUps": 0,
+        "rawEnd": 0,
+        "scriptEnd": 0,
+        "edgeLog": "",
+    }
     for key, (downs, ups) in race.sent_keys().items():
         values[f"downs{INDEX[key]}"] = downs
         values[f"ups{INDEX[key]}"] = ups
     values["btnLeft"] = race.sent_presses()[race.SHOT_BUTTON]
     values["btnRight"] = race.sent_presses()[race.AIM_BUTTON]
-    values.update({"scriptOff": 0, "mapKeyEdges": 2 * 4 * race.ROUNDS, "mapAnyEdges": 900, "mapBtnEdges": 362, "rows": 620, "heldRows": 400, "path100": 5200, "turn10": 2400})
+    values.update(
+        {
+            "scriptOff": 0,
+            "mapKeyEdges": 2 * 4 * race.ROUNDS,
+            "mapAnyEdges": 900,
+            "mapBtnEdges": 362,
+            "rows": 620,
+            "heldRows": 400,
+            "path100": 5200,
+            "turn10": 2400,
+        }
+    )
     values.update(over)
     return values
 
@@ -38,32 +82,36 @@ def race_lines() -> list[str]:
     lines = ["1000 start hz=250", "1004 focus id=0x3c00007 game=1", "1004 state down="]
     ms = 1004.0
     for step in race.RACE:
-        if step[0] in WAITS:
-            ms += step[1] * 1000
+        wait = wait_of(step)
+        if wait is not None:
+            ms += wait * 1000
             continue
-        _kind, name, down = real.step_edge(step)
+        edge = real.step_edge(step)
+        if edge is None:
+            raise NoEdge(step)
+        _kind, name, down = edge
         lines.append(f"{round(ms)} {'d' if down else 'u'} {name if isinstance(name, str) else f'B{name}'}")
     return [*lines, f"{round(ms) + 4} end reason=stop"]
 
 
-def failed(section: dict) -> list[str]:
+def failed(section: BankSection) -> list[str]:
     checks = Checks({race.SECTION: section})
     with contextlib.redirect_stdout(io.StringIO()):
         race.check_race(checks)
-    return [f"{r['section']} {r['tag']} {r['key']}".strip() for r in checks.results if r["status"] == "FAIL"]
+    return [f"{r.section} {r.tag} {r.key}".strip() for r in checks.results if r.status == "FAIL"]
 
 
-def neighbours(steps: tuple[tuple, ...], index: int) -> tuple[tuple, float, tuple, float]:
+def neighbours(steps: Sequence[Step], index: int) -> tuple[Step, float, Step, float]:
     """(edge before, seconds to it, edge after, seconds to it) of a step."""
     before = index - 1
     wait_before = 0.0
-    while steps[before][0] in WAITS:
-        wait_before += steps[before][1]
+    while (wait := wait_of(steps[before])) is not None:
+        wait_before += wait
         before -= 1
     after = index + 1
     wait_after = 0.0
-    while steps[after][0] in WAITS:
-        wait_after += steps[after][1]
+    while (wait := wait_of(steps[after])) is not None:
+        wait_after += wait
         after += 1
     return steps[before], wait_before, steps[after], wait_after
 
@@ -100,7 +148,7 @@ class RaceSequenceTests(unittest.TestCase):
         self.assertEqual(found, 2 * race.ROUNDS)
 
     def test_one_key_at_a_time_and_the_aim_button_around_all(self) -> None:
-        down: set = set()
+        down: set[tuple[str, str | int]] = set()
         for step in race.RACE:
             edge = real.step_edge(step)
             if edge is None:
@@ -121,7 +169,10 @@ class RaceSequenceTests(unittest.TestCase):
         # The host key log reads the X server every 4 ms: the sequence ends
         # with a wait, so the log holds the last up (run 20261127-193353).
         self.assertEqual(race.RACE[-1][0], "wait")
-        self.assertGreaterEqual(race.RACE[-1][1], 0.1)
+        last_wait = wait_of(race.RACE[-1])
+        if last_wait is None:
+            self.fail(f"the race ends with {race.RACE[-1]}, no wait")
+        self.assertGreaterEqual(last_wait, 0.1)
 
     def test_the_mouse_moves_through_every_round(self) -> None:
         # A player who aims moves the mouse while clicking and pressing keys.
@@ -129,11 +180,11 @@ class RaceSequenceTests(unittest.TestCase):
         last = max(i for i, step in enumerate(race.RACE) if step[0] == "kup")
         inside = race.RACE[first : last + 1]
         self.assertFalse([step for step in inside if step[0] == "wait"])
-        sweeps = [step for step in inside if step[0] == "sweep"]
+        sweeps = [px for step in inside if (px := sweep_px(step)) is not None]
         self.assertGreater(len(sweeps), 6 * 4 * race.ROUNDS)
         # Both ways, so the camera does not spin.
-        self.assertEqual({step[2] for step in sweeps}, {race.SWEEP_PX, -race.SWEEP_PX})
-        self.assertLessEqual(abs(sum(step[2] for step in sweeps)), race.SWEEP_PX)
+        self.assertEqual(set(sweeps), {race.SWEEP_PX, -race.SWEEP_PX})
+        self.assertLessEqual(abs(sum(sweeps)), race.SWEEP_PX)
 
     def test_play_moves_the_mouse(self) -> None:
         driver = mock.Mock()
@@ -150,7 +201,8 @@ class RaceSequenceTests(unittest.TestCase):
     def test_play_sends_the_fast_edges(self) -> None:
         driver = mock.Mock()
         driver.center_point.return_value = (640, 360)
-        banks = iter([None, {race.SECTION: {"armed": 1}}])
+        stages: list[BankData | None] = [None, {race.SECTION: {"armed": 1}}]
+        banks = iter(stages)
         race.play_race(lambda: next(banks), driver, sleep=lambda seconds: None, clock=lambda: 0.0)
         self.assertEqual(driver.key_edge.call_count, 2 * 4 * race.ROUNDS)
         self.assertEqual(driver.button_edge.call_count, 2 * (3 * 4 * race.ROUNDS + 1))
@@ -181,7 +233,7 @@ class RaceSequenceTests(unittest.TestCase):
 
 
 class RaceCheckTests(unittest.TestCase):
-    def assert_fails(self, section: dict, name: str) -> None:
+    def assert_fails(self, section: BankSection, name: str) -> None:
         got = failed(section)
         self.assertTrue(any(name in item for item in got), f"{name} not in {got}")
 
@@ -281,7 +333,7 @@ class RaceProfileTests(unittest.TestCase):
         driver = mock.Mock()
         ctx = mock.Mock(errors=[], run_dir=Path("/run"))
         with (
-            mock.patch.dict(sys.modules, {"testkit.input_driver": driver}),
+            mock.patch.object(combat, "input_driver", driver),
             mock.patch.object(combat, "host_keys") as host_keys,
             mock.patch.object(combat, "press_real_key"),
             mock.patch.object(combat, "play_combo", side_effect=combo_error),
@@ -300,7 +352,10 @@ class RaceProfileTests(unittest.TestCase):
     def test_race_runs_after_the_combo_with_its_own_host_log(self) -> None:
         ctx, host_keys, play = self.ready()
         play.assert_called_once_with(combat._read_test_bank, mock.ANY)
-        self.assertEqual(host_keys.Recording.call_args_list, [mock.call(Path("/run") / "host_keys.log"), mock.call(Path("/run") / "host_keys_race.log")])
+        self.assertEqual(
+            host_keys.Recording.call_args_list,
+            [mock.call(Path("/run") / "host_keys.log"), mock.call(Path("/run") / "host_keys_race.log")],
+        )
         self.assertEqual(host_keys.Recording.return_value.stop.call_count, 2)
         self.assertEqual(ctx.errors, [])
 
@@ -310,9 +365,13 @@ class RaceProfileTests(unittest.TestCase):
         play.assert_not_called()
 
     def test_no_input_unless_the_harness_waits(self) -> None:
-        with mock.patch.dict(sys.modules, {"testkit.input_driver": None}), mock.patch.object(combat, "play_race") as play:
-            combat.on_ready(None, {"meta": {"ready": 1}})
+        with (
+            mock.patch.object(combat, "input_driver") as driver,
+            mock.patch.object(combat, "play_race") as play,
+        ):
+            combat.on_ready(mock.Mock(errors=[]), {"meta": {"ready": 1}})
         play.assert_not_called()
+        self.assertEqual(driver.method_calls, [])
 
     def test_clicks_a_run_must_count(self) -> None:
         clicks = real.sent_buttons() + 3 * 4 * race.ROUNDS + 1
@@ -333,7 +392,7 @@ class RaceProfileTests(unittest.TestCase):
         checks = Checks({})
         with contextlib.redirect_stdout(io.StringIO()):
             combat.GROUP_CHECKS["keys"](checks)
-        self.assertTrue(any(str(r["section"]).startswith(race.SECTION) for r in checks.results))
+        self.assertTrue(any(str(r.section).startswith(race.SECTION) for r in checks.results))
 
 
 if __name__ == "__main__":

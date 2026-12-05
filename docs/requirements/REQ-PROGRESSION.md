@@ -27,7 +27,7 @@ Out of scope:
 - a way to start over in the game (O-PROG-19);
 - who gets heal XP and for which heals (unchanged: a hero player's heal of
   an ally other than its own unit);
-- the 3 stat points per level and the levels that give a skill point
+- the 9 stat points per level (operator 2026-12-02; was 3) and the levels that give a skill point
   (unchanged);
 - the hero upgrades and what is kept of them in the save
   ([REQ-UPGRADES](REQ-UPGRADES.md));
@@ -68,6 +68,7 @@ Out of scope:
 | --- | --- |
 | R-PROG-10 | Max HP, max energy, energy regen and movement speed: each point MUST add 1 % of the data value. Levels start at 0. There is no cap. |
 | R-PROG-11 | HP regen: the base MUST be 1 HP per second (operator 2026-11-30), from the moment the hero is played and with no point spent. Each point MUST add 0.1 % of the hero's max HP per second. The regen MUST follow the max HP when that changes. Nothing else MUST add life regen to a hero. |
+| R-PROG-18 | Operator 2026-12-02: each level up MUST give 9 stat points (was 3). |
 | R-PROG-12 | Random: a point MUST go to one of the five stats, each with the same chance. |
 | R-PROG-13 | The stats panel MUST show, per stat: its icon, its name, its value now with the percent its points give, and a "+" button. |
 | R-PROG-14 | A click with 0 points, or on a row that does not exist, MUST spend nothing. |
@@ -82,6 +83,7 @@ Out of scope:
 | R-PROG-20 | Only a hero's own killing shot MUST pay a bounty. A kill by a wave unit, a hired unit or any other unit of the player MUST pay nothing. |
 | R-PROG-21 | The bounty MUST be 10 % of the victim's mineral cost and 10 % of its gas cost, each rounded to the nearest whole, half up. A victim that costs nothing pays nothing. An allied victim pays nothing. |
 | R-PROG-22 | Damage without the killing shot (an assist) MUST pay nothing. Its XP stays (R-PROG-5). |
+| R-PROG-24 | Every creep MUST pay a bounty (operator 2026-12-03): hunter killers, lurkers, Brakk, the infested. Each creep type MUST cost 3 x its regular unit: hunter killer 3 x Hydralisk, lurker 3 x Lurker, infested terran and civilian 3 x Marine, infested medic 3 x Medic, siege breaker 3 x Siege Tank, colonist ship 3 x Medivac, Brakk and abomination 3 x Ultralisk. |
 | R-PROG-23 | A paid bounty MUST show at the victim as a floater: the mineral and gas icons with the amounts, to the paid player only. A victim that yields no gas MUST show the minerals alone, with no "+0" gas (operator 2026-12-02). |
 | R-PROG-30 | The hire button MUST read "Hire". The cost MUST show right of it, with the mineral and gas icons. A unit the player owns reads "Order" and shows no cost. |
 | R-PROG-31 | Every resource text MUST have one form: icon, value, icon, value. The wallet line, the hire cost and the bounty floater use it. |
@@ -123,10 +125,31 @@ their own skills.
 | R-PROG-62 | What a skill is (its ability, icons, text, tree and row) MUST be stated once, for all players. The rules of a pick MUST be one code path for the click, the loaded save (R-PROG-52) and the hero's return. |
 | R-PROG-63 | A hero that returns, and a body the player switches to, MUST have the skills its own player learned, and no other player's. |
 | R-PROG-64 | Operator 2026-12-02: the offensive tree (tree 2) MUST have, by row, `HydraliskFrenzy` (skill 2), `Irradiate` (6), WoL `MindBlast` (10), `KarassPsiStorm` (14) and WoL `Implosion` (18). With a pick every third level, they open at levels 3, 6, 9, 12 and 15. A skill MUST NOT be picked before its row opens. Both WoL skills MUST be on Tosh and on Kerrigan. `MindBlast`: 50 energy, 35 damage and a stun to enemies within radius 2 of the point, no ally hit. `Implosion`: 75 energy, kills any enemy unit but structures, workers and invulnerable units; it MUST NOT be cast on an ally. Neither hero MUST hold `PoisonNova` or `Siphon`. |
-| R-PROG-65 | Operator 2026-12-02: the stats panel and the abilities panel MUST each have a Reset button. A click MUST give back every point the player put into that panel and start it as in a first game: every stat at 0, or no skill learned with the first row open. The free points, the level and the XP MUST NOT change otherwise. It MUST cost 100 minerals per point given back. A player with too few minerals MUST keep everything and pay nothing. With no point put in, nothing MUST be paid. The reset MUST be written to the save at once. |
+| R-PROG-65 | Operator 2026-12-02: the stats panel and the abilities panel MUST each have a Reset button. A click MUST give back every point the player put into that panel and start it as in a first game: every stat at 0, or no skill learned with the first row open. The free points, the level and the XP MUST NOT change otherwise. It MUST cost 100 minerals per point given back (stat points: 10, R-PROG-68). A player with too few minerals MUST keep everything and pay nothing. With no point put in, nothing MUST be paid. The reset MUST be written to the save at once. |
 | R-PROG-66 | Operator 2026-12-02: the support skill of row 5 (skill 16, the stock `Frenzy`) MUST be named Berserk and MUST add 50 % to the damage its target deals. Guardian Shield, Stunning Blast and Berserk MUST have new icons, the same on the panel and on the command card. A closed skill MUST look gray on the panel. |
 | R-PROG-67 | Operator 2026-12-02: the skills of one row are exclusive and share one command card slot and key (row 1 Q, row 2 E, row 3 R, row 4 F, row 5 V; the bottom row, columns 1 to 5). The offensive tree MUST follow it on Tosh and Kerrigan: `HydraliskFrenzy` slot 1 Q, `Irradiate` slot 2 E, `MindBlast` slot 3 R, `KarassPsiStorm` slot 4 F, `Implosion` slot 5 V. No two offensive skills MUST share a slot or a key. `Irradiate` MUST show its stock command card icon (`btn-ability-terran-irradiate`) on the panel too. |
-| R-PROG-68 | Operator 2026-12-02, changes R-PROG-65: the Reset button MUST sit at the bottom centre of its panel, in a much smaller font. Its hover MUST show the price of a reset now (100 minerals per point put in). A click MUST NOT reset; it MUST show "Click and hold reset to refund.". Holding the button 3 s MUST do the reset; let go or leave earlier MUST NOT. While held, the button shows the seconds left. |
+| R-PROG-68 | Operator 2026-12-02, changes R-PROG-65: the Reset button MUST sit at the bottom centre of its panel, in a much smaller font. Its hover MUST show the price of a reset now (10 minerals per stat point, 100 per skill point put in; operator 2026-12-02: the stat price 10 times lower). After a stats reset the free stat points MUST be at least 9 for every level past the first (R-PROG-18), and no point MUST be lost. A click MUST NOT reset; it MUST show "Click and hold reset to refund.". Holding the button 3 s MUST do the reset; let go or leave earlier MUST NOT. While held, the button shows the seconds left. |
+
+### 3.9 Skill balance
+
+Operator 2026-12-02: the skills are near stock SC2 and weak as hero
+skills. The whole tree is reworked. Rows: row 1 opens at level 3, row 5 at
+15; row 6 is the four ultimates. Numbers marked "agent" are the agent's
+starting values, accepted with the plan; playtests tune them.
+
+| ID | Requirement |
+| --- | --- |
+| R-PROG-80 | Every skill MUST cost energy, by its row: 15, 25, 35, 45, 55; an ultimate 75. A skill that is a toggle (a cloak) MUST cost it to switch on. |
+| R-PROG-81 | The base energy regen of every hero MUST be 1 per second. The energy regen stat (R-PROG-10) adds 1 % of that per point. |
+| R-PROG-82 | Every skill MUST have a cooldown (agent): by row 6, 10, 14, 18, 24 s; an ultimate 60 to 90 s. A skill MUST NOT be cast again before its cooldown ends. |
+| R-PROG-83 | The scale MUST fit the hero (agent): cast range 12 to 16 (Tosh's weapon range is 12); an area radius about twice stock; a buff or debuff about 1.5 times its stock time. A stun, a stasis or a hold on an enemy hero MUST last at most 3 s. |
+| R-PROG-84 | Operator: `BuildingStasis` (support, row 4) MUST be replaced by Nano Repair; `DisablingCloud` (defense, row 3) by `SpectreShield`. The ultimates stay. Nano Repair MUST heal any ally, biological and mechanical alike (agent: both heroes are biological). |
+| R-PROG-85 | No skill MUST be useless against the map's own units (agent). Each MUST reach the targets its tree is for: `Irradiate` MUST also hurt mechanical units; Heal MUST be one manual cast on an ally, with no autocast channel. |
+| R-PROG-86 | A skill that harms MUST NOT hit an ally or its own hero. A skill that helps MUST NOT be cast on an enemy (agent; closes O-PROG-33). |
+| R-PROG-87 | Every skill MUST have its own tooltip: its name, what it does, with the numbers taken from the data so they follow a change. No stock unit name (Medic, Sentry, Zeratul, Mothership and the like). No two skills MUST share a name or an icon. Summon Companion MUST show its own button in place of Salvage. |
+| R-PROG-88 | The row rule of R-PROG-67 (one slot and key per row: Q E R F V, bottom row) MUST hold for all four trees on Tosh and Kerrigan. The ultimates MUST share one more slot and key, used by no row skill and no other hero command (agent; the slot is chosen from the data sheet). |
+| R-PROG-89 | Tosh and Kerrigan MUST both be able to cast all 24 skills. |
+| R-PROG-90 | Operator: a skill's power MUST NOT grow with the hero's level. Unit and point targets MUST keep the stock SC2 cursor targeting. |
 
 ### 3.8 Kill line
 
@@ -173,7 +196,8 @@ loaded: O-PROG-7.
 | O-PROG-30 | Operator 2026-12-02: Tosh is the commander of a save, one per save; Kerrigan and the Viking are proof-of-concept bodies (REQ-UPGRADES R-UPG-13). The stats and the skills still go to any body the player plays (R-PROG-16, R-PROG-63, O-PROG-18). Whether they should become the commander's alone is not decided. |
 | O-PROG-31 | `MindBlast` and `Implosion` (R-PROG-64, skills 10 and 18 since the new order): the cast animation, effects and sound, the lift of the Implosion target, the panel and command card icons and the hotkeys R and V (R-PROG-67). Operator check. The saved hero bank was reset for this change (backup in the work folder, `scratch/banks-20261202/`). |
 | O-PROG-32 | Operator check (R-PROG-64 to 66): the new icons, the gray closed skills, the Berserk name and buff icon on the unit, and the Reset buttons on both panels. Agent choices the operator did not ask for: the icons (`btn-ability-spearofadun-guardianshell`, `btn-ability-protoss-disruptionblast`, `btn-ability-kerrigan-fury`); Berserk lasts 15 s (the stock buff had no end and no effect); the Reset has no confirm step. A save keeps skill numbers, so a save from before the new order gets the skill now in its slot: the same tree and row. |
-| O-PROG-33 | The stock Frenzy targets any biological unit other than a neutral one, enemies too. So Berserk can be cast on an enemy. Not changed: not asked. |
+| O-PROG-33 | The stock Frenzy targets any biological unit other than a neutral one, enemies too. So Berserk could be cast on an enemy. Closed by R-PROG-86 (agent), unless the operator wants otherwise. |
+| O-PROG-36 | The numbers of R-PROG-82 and 83 are the agent's start values. Whether the skills feel right in a fight is the operator's playtest. |
 
 Implementation lives in
 [SPEC-PROGRESSION](../specifications/SPEC-PROGRESSION.md).

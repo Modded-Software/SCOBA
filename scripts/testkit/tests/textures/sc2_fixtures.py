@@ -6,7 +6,6 @@ Nothing here touches the game.
 
 from __future__ import annotations
 
-import json
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -15,13 +14,13 @@ from typing import ClassVar
 from unittest import mock
 
 import numpy as np
+
 from hdtex.core import progress, registry, requests, skins
 from hdtex.core.dataset import Dataset
 from hdtex.core.interfaces import MODEL
 from hdtex.core.store import Store
 from hdtex.sc2 import game, m3tex, modelindex, owned, pack
 from hdtex.sc2.casc import CascError
-
 from testkit.tests.textures.doubles import StandIn
 from testkit.tests.textures.fixtures import SIZE, colour_rgba, normal_rgba, texture_file
 
@@ -31,13 +30,17 @@ GAMEDATA = ARCHIVE + "base.sc2data\\gamedata\\"
 TEXTURES = "assets\\textures\\"
 
 DOCUMENT_INFO = """<?xml version="1.0" encoding="utf-8"?>
-<DocInfo><Dependencies><Value>bnet:Void Story (Campaign)/0.0/999,file:Campaigns/VoidStory.SC2Campaign</Value></Dependencies></DocInfo>
+<DocInfo><Dependencies><Value>\
+bnet:Void Story (Campaign)/0.0/999,file:Campaigns/VoidStory.SC2Campaign\
+</Value></Dependencies></DocInfo>
 """
 
 TERRAIN_TEXTURES = """<Catalog>
 <CTerrainTex default="1" id="Simple"><Texture value="Assets\\Textures\\##texId##.dds"/></CTerrainTex>
-<CTerrainTex id="Grass"><Texture value="Assets\\Textures\\grass.dds"/><Normalmap value="Assets\\Textures\\grass_normal.dds"/></CTerrainTex>
-<CTerrainTex id="Dirt"><Texture value="Assets\\Textures\\Dirt.dds"/><Normalmap value="Assets\\Textures\\grass_normal.dds"/></CTerrainTex>
+<CTerrainTex id="Grass"><Texture value="Assets\\Textures\\grass.dds"/>\
+<Normalmap value="Assets\\Textures\\grass_normal.dds"/></CTerrainTex>
+<CTerrainTex id="Dirt"><Texture value="Assets\\Textures\\Dirt.dds"/>\
+<Normalmap value="Assets\\Textures\\grass_normal.dds"/></CTerrainTex>
 <CTerrainTex id="Lost"><Texture value="Assets\\Textures\\lost.dds"/></CTerrainTex>
 <CTerrainTex id="Made" parent="Simple" texId="tree_diffuse"/>
 </Catalog>"""
@@ -70,51 +73,66 @@ ACTORS = """<Catalog>
 def layer(
     path: str,
     slot: str = "diffuseLayer",
-    material: str = "standardMaterials",
     flipbook: bool = False,
     grid: tuple[int, int] | None = None,
     moves: bool = False,
-) -> dict:
-    return {
-        "material": material,
-        "index": 0,
-        "slot": slot,
-        "path": path,
-        "video": False,
-        "flipbook": flipbook,
-        "wrap": True,
-        "grid": grid,
-        "moves": moves,
-        "spans": 0,
-        "triangles": 0,
-    }
+) -> m3tex.Layer:
+    """A layer of a standard material that names `path`."""
+    return m3tex.Layer(
+        material="standardMaterials",
+        index=0,
+        slot=slot,
+        path=path,
+        video=False,
+        flipbook=flipbook,
+        wrap=True,
+        grid=grid,
+        moves=moves,
+        spans=0,
+        triangles=0,
+    )
 
 
 MAGIC = b"43DM"
 
 
-def model_bytes(layers: list[dict]) -> bytes:
+class NoModel(ValueError):
+    """A file that is no test model file."""
+
+
+class NoMagic(NoModel):
+    def __init__(self) -> None:
+        super().__init__("no model magic")
+
+
+class NoPath(NoModel):
+    def __init__(self) -> None:
+        super().__init__("a layer without a path")
+
+
+def model_bytes(layers: list[m3tex.Layer]) -> bytes:
     """A test model file: the magic of a model, then per layer its facts and its path, each ended by a zero byte.
 
     As in a real model, a texture path stands in the file as plain text.
     """
     parts = [MAGIC]
     for item in layers:
-        facts = {key: value for key, value in item.items() if key != "path"}
-        parts += [json.dumps(facts).encode(), b"\x00", item["path"].encode(), b"\x00"]
+        # The path stands apart, so its facts hold an empty one.
+        facts = item.model_copy(update={"path": ""}).model_dump_json()
+        parts += [facts.encode(), b"\x00", item.path.encode(), b"\x00"]
     return b"".join(parts)
 
 
-def model_layers(data: bytes) -> list[dict]:
-    """The layers of a test model file. ValueError when it is none."""
+def model_layers(data: bytes) -> list[m3tex.Layer]:
+    """The layers of a test model file. NoModel (a ValueError) when it is none."""
     if data[:4] != MAGIC:
-        raise ValueError("no model magic")
+        raise NoMagic
     fields = data[4:].split(b"\x00")[:-1]
     if len(fields) % 2:
-        raise ValueError("a layer without a path")
+        raise NoPath
     return [
-        {**json.loads(facts), "path": path.decode()}
-        for facts, path in zip(fields[0::2], fields[1::2])
+        m3tex.Layer.model_validate_json(facts).model_copy(update={"path": path.decode()})
+        for facts, path in zip(fields[0::2], fields[1::2], strict=True)
     ]
 
 
@@ -131,18 +149,14 @@ MODEL_LAYERS = {
         layer("Assets\\Textures\\tree_normal.dds", "normalLayer"),
         layer("Assets\\Textures\\nowhere.dds"),
     ],
-    "assets\\doodads\\tree\\tree_01.m3": [
-        layer("Assets\\Textures\\boom.dds", flipbook=True)
-    ],
+    "assets\\doodads\\tree\\tree_01.m3": [layer("Assets\\Textures\\boom.dds", flipbook=True)],
     "assets\\doodads\\rock\\rock.m3": [
         layer("Assets\\Textures\\rock_spec.dds", "specularLayer", moves=True),  # it scrolls, say
         layer("Assets\\Textures\\rock_normal.dds", "normalLayer"),
-        layer("Assets\\Textures\\waves.dds", "normalLayer", "displacementMaterials"),
+        layer("Assets\\Textures\\waves.dds", "normalLayer").model_copy(update={"material": "displacementMaterials"}),
         layer("Assets/Textures/Grass.dds"),
     ],
-    "assets\\doodads\\mist\\mist.m3": [
-        layer("Assets\\Textures\\cells.dds", flipbook=True, grid=(2, 2))
-    ],
+    "assets\\doodads\\mist\\mist.m3": [layer("Assets\\Textures\\cells.dds", flipbook=True, grid=(2, 2))],
 }
 
 STORED_TEXTURES = {
@@ -157,6 +171,11 @@ STORED_TEXTURES = {
     "boom.dds": texture_file("diffuse", colour_rgba(5)),
     "cells.dds": texture_file("diffuse", colour_rgba(6)),
 }
+
+
+class NotStored(CascError):
+    def __init__(self, path: str) -> None:
+        super().__init__(f"not in the storage: {path}")
 
 
 class FakeCasc:
@@ -178,19 +197,13 @@ class FakeCasc:
         self.taken: list[str] = []
 
     def find(self, suffixes: list[str]) -> list[str]:
-        return sorted(
-            path
-            for path in self.files
-            if path.endswith(tuple(suffix.lower() for suffix in suffixes))
-        )
+        return sorted(path for path in self.files if path.endswith(tuple(suffix.lower() for suffix in suffixes)))
 
-    def extract(
-        self, paths: list[str], out_dir: Path, batch: int = 0, jobs: int = 1
-    ) -> dict[str, Path]:
+    def extract(self, paths: list[str], out_dir: Path, batch: int = 0, jobs: int = 1) -> dict[str, Path]:
         found = {}
         for path in paths:
             if path not in self.files:
-                raise CascError(f"not in the storage: {path}")
+                raise NotStored(path)
             target = out_dir / Path(*path.split("\\"))
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(self.files[path])
@@ -199,44 +212,45 @@ class FakeCasc:
         return found
 
 
+class Unreadable(m3tex.ModelError):
+    def __init__(self, path: Path, error: NoModel) -> None:
+        super().__init__(f"{path.name}: {error}")
+
+
 class FakeModels:
-    """Stands in for the model reader: it reads test model files (`model_bytes`). It counts what it reads."""
+    """Stands in for the model reader: it reads test model files (`model_bytes`). It counts what it reads.
+
+    A loaded model is its list of layers.
+    """
 
     ModelError = m3tex.ModelError
     Layer = m3tex.Layer
-    read: ClassVar[
-        list[str]
-    ] = []  # one list for the test that runs; `Sc2Case.setUp` empties it
+    read: ClassVar[list[str]] = []  # one list for the test that runs; `Sc2Case.setUp` empties it
 
     @classmethod
-    def load(cls, path: Path):
+    def load(cls, path: Path) -> list[m3tex.Layer]:
         cls.read.append(Path(path).name)
         try:
             return model_layers(Path(path).read_bytes())
-        except ValueError as error:
-            raise m3tex.ModelError(f"{Path(path).name}: {error}") from error
+        except NoModel as error:
+            raise Unreadable(Path(path), error) from error
 
     @staticmethod
-    def layers(model) -> list[m3tex.Layer]:
-        # JSON has no tuples: the cells of a flip book come back as a list.
-        return [
-            m3tex.Layer(
-                **{**item, "grid": tuple(item["grid"]) if item.get("grid") else None}
-            )
-            for item in model
-        ]
+    def layers(model: list[m3tex.Layer]) -> list[m3tex.Layer]:
+        return model
 
     @staticmethod
     def rewrite(source: Path, target: Path, paths: dict[str, str]) -> int:
         model = model_layers(Path(source).read_bytes())
         changed = 0
+        written = []
         for item in model:
-            new = paths.get(item["path"].replace("/", "\\").lower())
+            new = paths.get(item.path.replace("/", "\\").lower())
             if new is not None:
-                item["path"] = new
                 changed += 1
+            written.append(item if new is None else item.model_copy(update={"path": new}))
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(model_bytes(model))
+        target.write_bytes(model_bytes(written))
         return changed
 
 
@@ -247,10 +261,7 @@ MAP_FILES = ["DocumentInfo", "Objects", "t3Terrain.xml"]  # what `write_map` wri
 
 def objects(doodads: tuple[str, ...] = (), units: tuple[str, ...] = ()) -> str:
     """The file of a map that says what it places."""
-    rows = [
-        f'<ObjectDoodad Id="{index}" Position="1,1,0" Type="{name}"/>'
-        for index, name in enumerate(doodads)
-    ]
+    rows = [f'<ObjectDoodad Id="{index}" Position="1,1,0" Type="{name}"/>' for index, name in enumerate(doodads)]
     rows += [
         f'<ObjectUnit Id="{index + 100}" Position="1,1,0" UnitType="{name}" Player="1"/>'
         for index, name in enumerate(units)
@@ -262,9 +273,7 @@ def write_map(map_dir: Path) -> Path:
     map_dir.mkdir(parents=True, exist_ok=True)
     (map_dir / "DocumentInfo").write_text(DOCUMENT_INFO)
     (map_dir / "Objects").write_text(objects(PLACED))
-    rows = "".join(
-        f'<texture i="{index}" name="{name}"/>' for index, name in enumerate(PAINTED)
-    )
+    rows = "".join(f'<texture i="{index}" name="{name}"/>' for index, name in enumerate(PAINTED))
     (map_dir / "t3Terrain.xml").write_text(
         f'<terrain><textureList num="64">{rows}<texture i="63" name=""/></textureList></terrain>'
     )
@@ -323,7 +332,10 @@ class PackCase(Sc2Case):
         return f"{'pbrify' if progress.has_colour(texture) else 'fast'}@256"
 
     def pick(self, asset: str) -> None:
-        """Make a variant of the texture and bake it: on its own for a terrain texture, else in skin hd of each model file that shows it."""
+        """Make a variant of the texture and bake it.
+
+        A terrain texture is baked on its own; any other in skin hd of each model file that shows it.
+        """
         found = self.dataset()
         texture = found.texture(asset)
         variant = self.variant(asset)
@@ -335,9 +347,7 @@ class PackCase(Sc2Case):
             if owner.layer != MODEL or asset not in owner.textures:
                 continue
             if SKIN not in found.skins_of(owner.id):
-                found.change_skin(
-                    owner.id, lambda now: skins.copied(now, skins.ORIGINAL_SKIN, SKIN)
-                )
+                found.change_skin(owner.id, lambda now: skins.copied(now, skins.ORIGINAL_SKIN, SKIN))
             found.set_texture(owner.id, SKIN, asset, variant)
             found.bake(owner.id, SKIN)
 
@@ -349,11 +359,6 @@ class PackCase(Sc2Case):
     def value(self, catalog: str, element: str, entry: str, field: str) -> str | None:
         """A field of an entry in a catalog file of the map."""
         root = ET.parse(self.map_dir / "Base.SC2Data" / "GameData" / catalog).getroot()
-        node = next(
-            (item for item in root.iter(element) if item.get("id") == entry), None
-        )
-        return (
-            None
-            if node is None or node.find(field) is None
-            else node.find(field).get("value")
-        )
+        node = next((item for item in root.iter(element) if item.get("id") == entry), None)
+        found = None if node is None else node.find(field)
+        return None if found is None else found.get("value")

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import unittest
+from collections.abc import Callable, Sequence
 
 import numpy as np
-from hdtex.core import dds, encode, limits, roles
 
+from hdtex.core import dds, encode, limits, roles
+from hdtex.core.limits import Numbers
 from testkit.tests.textures.fixtures import (
     SIZE,
     TRAILER,
@@ -20,23 +22,26 @@ from testkit.tests.textures.fixtures import (
     texture_file,
 )
 
-SOUND = {
-    "encode_psnr": [40.0, 41.0, 42.0, 99.0],
-    "fidelity_psnr": [30.0, 30.0, 30.0, 30.0],
-    "fidelity_corr": [0.9, 0.9, 0.9, 0.9],
-    "coarse_rmse": 0.5,
-    "seam_source": 1.0,
-    "seam": 1.2,
-}
+SOUND = Numbers(
+    encode_psnr=[40.0, 41.0, 42.0, 99.0],
+    fidelity_psnr=[30.0, 30.0, 30.0, 30.0],
+    fidelity_corr=[0.9, 0.9, 0.9, 0.9],
+    coarse_rmse=0.5,
+    seam_source=1.0,
+    seam=1.2,
+)
+# A model's variant of a texture that repeats, matched to the original's own planes.
+TILED = encode.Matching(reference=None, matched=True, tiles=True)
 
 
 def result_of(
-    role: str, rgba: np.ndarray, enlarge, format: str = "DXT5", trailer: bytes = b""
+    role: str, rgba: np.ndarray, enlarge: Callable[[np.ndarray], np.ndarray], format: str = "DXT5", trailer: bytes = b""
 ) -> encode.Encoded:
     return encode.encode(
         texture_file(role, rgba, format, trailer),
         roles.ROLES.get(role),
         planes_of(role, rgba, enlarge),
+        TILED,
     )
 
 
@@ -55,9 +60,7 @@ class LayoutTest(unittest.TestCase):
                 (texture.format, texture.width, texture.height, texture.trailer),
                 (format, SIZE * 4, SIZE * 4, TRAILER),
             )
-            self.assertEqual(
-                len(texture.levels), dds.full_mip_count(SIZE * 4, SIZE * 4)
-            )
+            self.assertEqual(len(texture.levels), dds.full_mip_count(SIZE * 4, SIZE * 4))
             self.assertEqual(made.mips, len(texture.levels))
 
     def test_a_normal_map_keeps_its_channels(self) -> None:
@@ -95,11 +98,7 @@ class LayoutTest(unittest.TestCase):
         rgba[:, :, 3] = 255
         original = texture_file("diffuse", rgba, "DXT1")
         self.assertEqual(
-            int(
-                encode.read_texture(
-                    result_of("diffuse", rgba, repeat, "DXT1").file(SIZE * 4)
-                )[1][:, :, 3].min()
-            ),
+            int(encode.read_texture(result_of("diffuse", rgba, repeat, "DXT1").file(SIZE * 4))[1][:, :, 3].min()),
             255,
         )
         source, _decoded = encode.read_texture(original)
@@ -112,18 +111,14 @@ class LayoutTest(unittest.TestCase):
                 bytes(blocks),
                 roles.ROLES.get("diffuse"),
                 planes_of("diffuse", rgba, repeat),
+                TILED,
             )
 
     def test_planes_of_another_shape_are_refused(self) -> None:
         rgba = colour_rgba()
-        planes = {
-            name: plane[:, : SIZE * 2]
-            for name, plane in planes_of("diffuse", rgba, repeat).items()
-        }
+        planes = {name: plane[:, : SIZE * 2] for name, plane in planes_of("diffuse", rgba, repeat).items()}
         with self.assertRaises(encode.EncodeError):
-            encode.encode(
-                texture_file("diffuse", rgba), roles.ROLES.get("diffuse"), planes
-            )
+            encode.encode(texture_file("diffuse", rgba), roles.ROLES.get("diffuse"), planes, TILED)
 
 
 class MeasuredTest(unittest.TestCase):
@@ -134,34 +129,36 @@ class MeasuredTest(unittest.TestCase):
     def test_a_seam_blocks_a_texture_that_tiles_and_no_other(self) -> None:
         made = result_of("diffuse", colour_rgba(), repeat)
         missed = limits.missed(made.numbers, tiles=True)
-        self.assertEqual([miss["limit"] for miss in missed], ["seam"])
-        self.assertGreater(missed[0]["value"], missed[0]["bound"])
+        self.assertEqual([miss.limit for miss in missed], ["seam"])
+        value, bound = missed[0].value, missed[0].bound
+        if value is None or bound is None:
+            self.fail(f"the seam miss has no number: {missed[0]}")
+        self.assertGreater(value, bound)
         self.assertEqual(limits.missed(made.numbers, tiles=False), [])
 
     def test_another_picture_is_blocked_with_the_number_and_the_bound(self) -> None:
         made = result_of("data", noise_rgba(), invert)
-        missed = {
-            miss["limit"]: miss for miss in limits.missed(made.numbers, tiles=False)
-        }
+        missed = {miss.limit: miss for miss in limits.missed(made.numbers, tiles=False)}
         self.assertIn("correlation", missed)
-        self.assertLess(missed["correlation"]["value"], 0)
-        self.assertEqual(missed["correlation"]["bound"], limits.MIN_CORRELATION)
+        value = missed["correlation"].value
+        if value is None:
+            self.fail("the correlation miss has no number")
+        self.assertLess(value, 0)
+        self.assertEqual(missed["correlation"].bound, limits.MIN_CORRELATION)
 
 
 class LimitTest(unittest.TestCase):
-    def missed(self, tiles: bool = True, **changed) -> list[str]:
-        return [miss["limit"] for miss in limits.missed({**SOUND, **changed}, tiles)]
+    def missed(self, tiles: bool = True, **changed: Sequence[float | None] | float | None) -> list[str]:
+        """The limits the sound numbers miss with `changed` set; the changed numbers are validated."""
+        numbers = Numbers.model_validate({**SOUND.model_dump(), **changed})
+        return [miss.limit for miss in limits.missed(numbers, tiles)]
 
     def test_sound_numbers_miss_nothing(self) -> None:
         self.assertEqual(self.missed(), [])
 
     def test_each_limit_is_missed_on_its_own(self) -> None:
-        self.assertEqual(
-            self.missed(encode_psnr=[40.0, 34.9, 42.0, 99.0]), ["encode_psnr"]
-        )
-        self.assertEqual(
-            self.missed(fidelity_corr=[0.9, 0.69, 0.9, 0.9]), ["correlation"]
-        )
+        self.assertEqual(self.missed(encode_psnr=[40.0, 34.9, 42.0, 99.0]), ["encode_psnr"])
+        self.assertEqual(self.missed(fidelity_corr=[0.9, 0.69, 0.9, 0.9]), ["correlation"])
         self.assertEqual(self.missed(coarse_rmse=1.51), ["coarse_rmse"])
         self.assertEqual(self.missed(seam=1.51), ["seam"])
 
@@ -178,9 +175,7 @@ class LimitTest(unittest.TestCase):
 
     def test_the_seam_limit_is_for_textures_that_tile(self) -> None:
         self.assertEqual(self.missed(tiles=False, seam=9.0), [])
-        self.assertEqual(
-            self.missed(tiles=False, seam=9.0, coarse_rmse=2.0), ["coarse_rmse"]
-        )
+        self.assertEqual(self.missed(tiles=False, seam=9.0, coarse_rmse=2.0), ["coarse_rmse"])
 
     def test_an_original_with_a_seam_of_its_own_allows_more(self) -> None:
         self.assertEqual(self.missed(seam_source=2.0, seam=2.9), [])

@@ -33,7 +33,7 @@ class RunnerCase(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.checkout = Path(self.temp.name).resolve() / "tool"
-        for name in runner.PIXEL_FILES + ("arc_upscale/jobs.py",):
+        for name in (*runner.PIXEL_FILES, "arc_upscale/jobs.py"):
             path = self.checkout / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(name)
@@ -81,17 +81,15 @@ class RunnerCase(unittest.TestCase):
         return path
 
     def queue_files(self) -> list[str]:
-        return sorted(
-            str(path.relative_to(self.queue))
-            for path in self.queue.rglob("*")
-            if path.is_file()
-        )
+        return sorted(str(path.relative_to(self.queue)) for path in self.queue.rglob("*") if path.is_file())
 
 
 class ToolTest(RunnerCase):
     def test_the_runner_is_registered_and_made_when_needed(self) -> None:
         self.assertIs(registry.RUNNERS.get(runner.ID), ArcRunner)
         made = registry.RUNNERS.get(runner.ID)()
+        if not isinstance(made, ArcRunner):
+            self.fail(f"the registered runner made {type(made).__name__}")
         self.assertEqual((made.tool, made.queue), (self.tool, self.queue))
 
     def test_a_missing_tool_is_refused_with_the_setting_to_use(self) -> None:
@@ -113,9 +111,7 @@ class ToolTest(RunnerCase):
             ArcRunner().version()
 
     def test_the_output_is_named_as_the_tool_names_it(self) -> None:
-        self.assertEqual(
-            ArcRunner().output(PLANE, self.folder), self.folder / "abcd_4x.png"
-        )
+        self.assertEqual(ArcRunner().output(PLANE, self.folder), self.folder / "abcd_4x.png")
 
 
 class SubmitTest(RunnerCase):
@@ -172,12 +168,12 @@ class SubmitTest(RunnerCase):
 
     def test_an_answer_that_names_no_job_is_refused_with_the_answer(self) -> None:
         for text, reason in (
-            ("queued something", "did not answer in JSON"),
+            ("queued something", r"did not give the answer this module reads .*\n  Invalid JSON"),
             (
                 json.dumps({"queue": "/another/queue", "job": JOB}),
                 "did not answer for the queue",
             ),
-            (json.dumps({"queue": str(self.queue)}), "named no job file"),
+            (json.dumps({"queue": str(self.queue)}), r"did not give the answer this module reads .*\njob\n"),
             (
                 json.dumps({"queue": str(self.queue), "job": "../../etc/passwd"}),
                 "named no job file",
@@ -187,41 +183,39 @@ class SubmitTest(RunnerCase):
                 self.answer(text)
                 with self.assertRaises(RunnerError) as refused:
                     ArcRunner().submit(PLANE, self.folder, "fast", True)
-                self.assertIn(reason, str(refused.exception))
+                self.assertRegex(str(refused.exception), reason)
 
 
 class StateTest(RunnerCase):
     def test_a_job_is_where_its_file_is(self) -> None:
         made = ArcRunner()
         waiting = self.job("pending")
-        self.assertEqual(made.state(JOB), JobState(WAITING))
+        self.assertEqual(made.state(JOB), JobState(state=WAITING))
         running = self.queue / "working" / "gpu1" / JOB
         running.parent.mkdir(parents=True)
         waiting.rename(running)
-        self.assertEqual(made.state(JOB), JobState(RUNNING))
+        self.assertEqual(made.state(JOB), JobState(state=RUNNING))
         done = self.queue / "done" / JOB
         done.parent.mkdir()
         running.rename(done)
-        self.assertEqual(made.state(JOB), JobState(DONE))
+        self.assertEqual(made.state(JOB), JobState(state=DONE))
         done.unlink()
         self.job("failed", error="out of GPU memory")
-        self.assertEqual(made.state(JOB), JobState(FAILED, "out of GPU memory"))
+        self.assertEqual(made.state(JOB), JobState(state=FAILED, error="out of GPU memory"))
 
     def test_a_job_in_no_folder_is_lost_and_the_queue_is_named(self) -> None:
         self.job("pending", name="another.json")
         self.job("failed", name="third.json", error="x")
         found = ArcRunner().state(JOB)
         self.assertEqual(found.state, LOST)
-        self.assertIn(
-            f"job {JOB} is in no folder of the queue {self.queue}", found.error
-        )
+        self.assertIn(f"job {JOB} is in no folder of the queue {self.queue}", found.error)
 
     def test_a_queue_that_is_not_there_holds_no_job(self) -> None:
         self.assertEqual(ArcRunner().state(JOB).state, LOST)
 
     def test_a_failed_job_without_a_reason_has_none(self) -> None:
         self.job("failed")
-        self.assertEqual(ArcRunner().state(JOB), JobState(FAILED, ""))
+        self.assertEqual(ArcRunner().state(JOB), JobState(state=FAILED, error=""))
 
     def test_a_failed_job_that_cannot_be_read_is_an_error_with_its_path(self) -> None:
         self.job("failed").write_text("{")
@@ -248,20 +242,16 @@ class IdleTest(RunnerCase):
 
     def test_no_worker_is_said_with_the_queue(self) -> None:
         self.answer(workers=[])
-        self.assertIn(
-            f"no arc-upscale worker runs on the queue {self.queue}", ArcRunner().idle()
-        )
+        self.assertIn(f"no arc-upscale worker runs on the queue {self.queue}", ArcRunner().idle())
 
     def test_an_answer_without_workers_is_refused(self) -> None:
         self.answer(pending=[])
         with self.assertRaises(RunnerError) as refused:
             ArcRunner().idle()
-        self.assertIn("named no workers", str(refused.exception))
+        self.assertRegex(str(refused.exception), r"did not give the answer this module reads .*\nworkers\n")
 
     def test_a_queue_command_that_fails_is_an_error_with_the_tools_words(self) -> None:
         (self.checkout / "refuse").write_text("")
         with self.assertRaises(RunnerError) as refused:
             ArcRunner().idle()
-        self.assertIn(
-            "arc-upscale queue ended with exit status 2", str(refused.exception)
-        )
+        self.assertIn("arc-upscale queue ended with exit status 2", str(refused.exception))

@@ -12,20 +12,32 @@ Usage: uv run -m footfall.m3_footfalls MODEL.m3 --clip Walk --bone "Bone Foot L"
 from __future__ import annotations
 
 import argparse
-import sys
+from collections.abc import Sequence
 from pathlib import Path
 
-from project_root import project_root
-
-sys.path.insert(0, str(project_root() / "scripts" / "vendor" / "m3addon"))
-
-import m3
+from records import Frozen
+from vendor.m3addon import m3
 
 SD3V_KIND = 2
 SD4Q_KIND = 3
+VEC3_SIZE = 3
+QUAT_SIZE = 4
+CONTACT_BAND = 0.2  # a footfall is in the lowest 20 % of the swing
+
+type Key = tuple[float, ...]
 
 
-def qmul(a, b):
+class Track(Frozen):
+    frames: tuple[int, ...]
+    keys: tuple[Key, ...]
+
+
+class NoClip(ValueError):
+    def __init__(self, clip: str) -> None:
+        super().__init__(f"model has no clip {clip}")
+
+
+def qmul(a: Key, b: Key) -> Key:
     ax, ay, az, aw = a
     bx, by, bz, bw = b
     return (
@@ -36,7 +48,7 @@ def qmul(a, b):
     )
 
 
-def qrot(q, v):
+def qrot(q: Key, v: Key) -> Key:
     x, y, z, w = q
     tx = 2 * (y * v[2] - z * v[1])
     ty = 2 * (z * v[0] - x * v[2])
@@ -48,7 +60,7 @@ def qrot(q, v):
     )
 
 
-def lerp_keys(frames, keys, t, size):
+def lerp_keys(frames: Sequence[int], keys: Sequence[Key], t: float, size: int) -> Key:
     if t <= frames[0]:
         return keys[0]
     for i in range(1, len(frames)):
@@ -58,70 +70,85 @@ def lerp_keys(frames, keys, t, size):
     return keys[-1]
 
 
-def tracks(model, clip: str) -> dict[int, tuple[list[int], list[tuple]]]:
-    index = [s.name for s in model.sequences].index(clip)
-    out: dict[int, tuple[list[int], list[tuple]]] = {}
+def clip_index(model: m3.MODL, clip: str) -> int:
+    names = [s.name for s in model.sequences]
+    if clip not in names:
+        raise NoClip(clip)
+    return names.index(clip)
+
+
+def tracks(model: m3.MODL, clip: str) -> dict[int, Track]:
+    index = clip_index(model, clip)
+    out: dict[int, Track] = {}
     for stc_index in model.sequenceTransformationGroups[index].stcIndices:
         stc = model.sequenceTransformationCollections[stc_index]
-        for anim_id, ref in zip(stc.animIds, stc.animRefs):
+        for anim_id, ref in zip(stc.animIds, stc.animRefs, strict=True):
             kind = (ref >> 16) & 0xFFFF
+            keys: list[Key]
             if kind == SD3V_KIND:
-                block = stc.sd3v[ref & 0xFFFF]
-                keys = [(float(k.x), float(k.y), float(k.z)) for k in block.keys]
+                vectors = stc.sd3v[ref & 0xFFFF]
+                frames = vectors.frames
+                keys = [(float(k.x), float(k.y), float(k.z)) for k in vectors.keys]
             elif kind == SD4Q_KIND:
-                block = stc.sd4q[ref & 0xFFFF]
-                keys = [(float(k.x), float(k.y), float(k.z), float(k.w)) for k in block.keys]
+                quats = stc.sd4q[ref & 0xFFFF]
+                frames = quats.frames
+                keys = [(float(k.x), float(k.y), float(k.z), float(k.w)) for k in quats.keys]
             else:
                 continue
-            out[anim_id] = ([int(f) for f in block.frames], keys)
+            out[anim_id] = Track(frames=tuple(int(f) for f in frames), keys=tuple(keys))
     return out
 
 
-def bone_value(ref, keyed, t, size):
+def location_at(ref: m3.Vector3AnimationReference, keyed: dict[int, Track], t: float) -> Key:
     track = keyed.get(ref.header.animId)
-    if track is None:
+    if track is None:  # not animated in the clip: the bone's rest value
         v = ref.initValue
-        return (float(v.x), float(v.y), float(v.z)) if size == 3 else (float(v.x), float(v.y), float(v.z), float(v.w))
-    return lerp_keys(track[0], track[1], t, size)
+        return (float(v.x), float(v.y), float(v.z))
+    return lerp_keys(track.frames, track.keys, t, VEC3_SIZE)
 
 
-def world_height(model, keyed, bone_index: int, t: float) -> float:
+def rotation_at(ref: m3.QuaternionAnimationReference, keyed: dict[int, Track], t: float) -> Key:
+    track = keyed.get(ref.header.animId)
+    if track is None:  # not animated in the clip: the bone's rest value
+        v = ref.initValue
+        return (float(v.x), float(v.y), float(v.z), float(v.w))
+    return lerp_keys(track.frames, track.keys, t, QUAT_SIZE)
+
+
+def world_height(model: m3.MODL, keyed: dict[int, Track], bone_index: int, t: float) -> float:
     chain = []
     i = bone_index
     while i != -1:
         chain.append(i)
         i = model.bones[i].parent
-    pos = (0.0, 0.0, 0.0)
-    rot = (0.0, 0.0, 0.0, 1.0)
+    pos: Key = (0.0, 0.0, 0.0)
+    rot: Key = (0.0, 0.0, 0.0, 1.0)
     for i in reversed(chain):
         bone = model.bones[i]
-        loc = bone_value(bone.location, keyed, t, 3)
-        pos = tuple(p + d for p, d in zip(pos, qrot(rot, loc)))
-        rot = qmul(rot, bone_value(bone.rotation, keyed, t, 4))
+        loc = location_at(bone.location, keyed, t)
+        pos = tuple(p + d for p, d in zip(pos, qrot(rot, loc), strict=True))
+        rot = qmul(rot, rotation_at(bone.rotation, keyed, t))
     return pos[2]
 
 
-def footfalls(path: Path, clip: str, bones: list[str], step_ms: int = 10) -> dict[str, list[int]]:
+def footfalls(path: Path, clip: str, bones: Sequence[str], step_ms: int = 10) -> dict[str, list[int]]:
     model = m3.loadModel(str(path))
     keyed = tracks(model, clip)
-    sequence = model.sequences[[s.name for s in model.sequences].index(clip)]
+    sequence = model.sequences[clip_index(model, clip)]
     start, end = int(sequence.animStartInMS), int(sequence.animEndInMS)
     names = [b.name for b in model.bones]
-    result = {}
+    result: dict[str, list[int]] = {}
     for bone in bones:
         index = names.index(bone)
         heights = [(t, world_height(model, keyed, index, t)) for t in range(start, end, step_ms)]
         low = min(h for _, h in heights)
         span = max(h for _, h in heights) - low
-        contacts = []
-        # Loop the clip: a footfall is the first sample in the lowest 20 % of
+        # Loop the clip: a footfall is the first sample in the lowest band of
         # the swing after a sample above it (the foot coming down).
-        band = low + 0.2 * span
-        n = len(heights)
-        for k in range(n):
-            if heights[k][1] <= band and heights[k - 1][1] > band:
-                contacts.append(heights[k][0] - start)
-        result[bone] = contacts
+        band = low + CONTACT_BAND * span
+        result[bone] = [
+            heights[k][0] - start for k in range(len(heights)) if heights[k][1] <= band and heights[k - 1][1] > band
+        ]
     return result
 
 

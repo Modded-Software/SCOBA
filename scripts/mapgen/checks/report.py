@@ -37,8 +37,7 @@ def read(path: Path) -> str:
 def galaxy_text(map_dir: Path) -> str:
     """The whole map script: MapScript.galaxy and every file below scripts/."""
     galaxy = [read(map_dir / "MapScript.galaxy")]
-    for path in sorted((map_dir / "scripts").rglob("*.galaxy")):
-        galaxy.append(read(path))
+    galaxy.extend(read(path) for path in sorted((map_dir / "scripts").rglob("*.galaxy")))
     return "\n".join(galaxy)
 
 
@@ -48,7 +47,7 @@ def catalog(map_dir: Path, name: str) -> ET.Element:
 
 
 def ids_of(root: ET.Element, tag: str) -> set[str]:
-    return {element.get("id") for element in root.iter(tag) if element.get("id")}
+    return {ident for element in root.iter(tag) if (ident := element.get("id"))}
 
 
 def entry(root: ET.Element, tag: str, entry_id: str) -> ET.Element | None:

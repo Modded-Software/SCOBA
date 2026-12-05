@@ -85,7 +85,7 @@ game files, temp files and the Python and Node environments go below
 | `TEXTURE_STORE` | `SC2_WORK/build/texture-store` | The texture store: results, selections, package records. |
 | `SC2_BUILD` | `SC2_WORK/build` | The stormex source (`deps/stormex`), the caches of the earlier texture pipeline (`hdtex`). |
 | `SC2_TMP` | `SC2_WORK/tmp` | Temp files (`TMPDIR`). |
-| `UV_PROJECT_ENVIRONMENT` | `SC2_WORK/venv` | The Python environment. |
+| `UV_PROJECT_ENVIRONMENT` | `SC2_WORK/venv`, always | The Python environment. An inherited value or `VIRTUAL_ENV` is not used. |
 | `WEBVIEWER_WORK` | `SC2_WORK/webviewer` | The viewer's `build`, `node_modules`, `test-results`; `webviewer/` links to them. `webviewer/ref` stays in the repo. |
 
 `make` and `scripts/playtest.sh` source `scripts/paths.sh`. It refuses a

@@ -11,26 +11,24 @@ Radius. Raw rows are printed so a failure shows what the engine did.
 
 from __future__ import annotations
 
-from ...checks import Checks
+from testkit.bank import BankData, BankSection, BankValue
+from testkit.checks import Checks
 
 HEROES = (0, 1)
 CASES = 8
 NEGATIVE = 7
 
 
-def _fields(row: str) -> dict[str, str]:
+def _fields(row: BankValue) -> dict[str, str]:
     parts = str(row).split()
-    return dict(zip(parts[0::2], parts[1::2]))
+    return dict(zip(parts[0::2], parts[1::2], strict=False))  # an odd last word has no value
 
 
-def _verdict(checks: Checks, label: str, got, want) -> None:
-    verdict = "PASS" if got == want else "FAIL"
-    print(f"roach {label}: got={got} want={want} {verdict}")
-    if verdict == "FAIL":
-        checks.failures += 1
+def _verdict(checks: Checks, label: str, got: BankValue | None, want: BankValue) -> None:
+    checks.report("roach", label, got is not None and got == want, f"got={got} want={want}")
 
 
-def _case(raw: dict, checks: Checks, tag: str, negative: bool) -> None:
+def _case(raw: BankSection, checks: Checks, tag: str, negative: bool) -> None:
     rows = {state: _fields(raw.get(f"{tag}{state}", "")) for state in ("tps", "aim")}
     shot = _fields(raw.get(f"{tag}shot", ""))
     aim = rows["aim"]
@@ -49,7 +47,7 @@ def _case(raw: dict, checks: Checks, tag: str, negative: bool) -> None:
     _verdict(checks, f"{tag} shot proxy", shot.get("proxy"), "0" if in_reach else "1")
 
 
-def print_roach(data: dict, checks: Checks) -> None:
+def print_roach(data: BankData, checks: Checks) -> None:
     raw = data.get("roach", {})
     for key in sorted(raw):
         print(f"  {key}: {raw[key]}")

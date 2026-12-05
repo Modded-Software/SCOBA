@@ -6,12 +6,12 @@ Every entry starts through the launch dialog (REQ-LAUNCH-DIALOG).
 from __future__ import annotations
 
 import os
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 from project_root import project_root
+from testkit.tests.procs import Exited, Run, exited
 
 SCRIPT = project_root() / "scripts" / "install-dock-icon.sh"
 EDITOR_SCRIPT = project_root() / "scripts" / "install-editor-dock-icon.sh"
@@ -61,7 +61,7 @@ class InstallDockIconTest(unittest.TestCase):
         path.write_text("#!/bin/sh\n" + body, encoding="utf-8")
         path.chmod(0o755)
 
-    def run_installer(self, **overrides: str) -> subprocess.CompletedProcess[str]:
+    def run_installer(self, **overrides: str) -> Exited:
         env = dict(
             os.environ,
             HOME=str(self.home),
@@ -71,7 +71,7 @@ class InstallDockIconTest(unittest.TestCase):
             SC2_PROJECT_ROOT=str(project_root()),
         )
         env.update(overrides)
-        return subprocess.run(["bash", str(SCRIPT)], env=env, text=True, capture_output=True)
+        return exited(["bash", str(SCRIPT)], Run(env=env))
 
     def test_both_entries_are_provisioned(self) -> None:
         result = self.run_installer()
@@ -121,8 +121,11 @@ class InstallDockIconTest(unittest.TestCase):
             self.assertEqual(entry.count("[Desktop Action "), 3, name)
             self.assertEqual(entry.count('launch-dialog.sh" launch-built\n'), 3, name)
             self.assertIn('launch-dialog.sh" launch\n', entry)
-            self.assertIn("Right-click: Instant Launch (no build), Instant Launch 1280x800 Borderless, "
-                          "Instant Launch 1920x1200 Borderless", entry)
+            self.assertIn(
+                "Right-click: Instant Launch (no build), Instant Launch 1280x800 Borderless, "
+                "Instant Launch 1920x1200 Borderless",
+                entry,
+            )
             self.assertNotIn("HD_TEXTURES", entry)  # negative: the build takes its textures from the store
             self.assertNotIn("Textures", entry)
 
@@ -140,7 +143,9 @@ class InstallDockIconTest(unittest.TestCase):
                 self.assertIn(f'SC2_WINDOW_WIDTH="{width}" SC2_WINDOW_HEIGHT="{height}" SC2_BORDERLESS="1"', line)
                 self.assertTrue(line.endswith(" launch-built"), line)
             # Negative: the click and the plain instant launch keep the framed 1920x1080 window.
-            self.assertIn('SC2_WINDOW_WIDTH="1920" SC2_WINDOW_HEIGHT="1080" SC2_BORDERLESS="0"', self.action_exec(entry, "built"))
+            self.assertIn(
+                'SC2_WINDOW_WIDTH="1920" SC2_WINDOW_HEIGHT="1080" SC2_BORDERLESS="0"', self.action_exec(entry, "built")
+            )
             main = next(line for line in entry.splitlines() if line.startswith("Exec="))
             self.assertIn('SC2_WINDOW_WIDTH="1920" SC2_WINDOW_HEIGHT="1080" SC2_BORDERLESS="0"', main)
 
@@ -148,14 +153,29 @@ class InstallDockIconTest(unittest.TestCase):
         result = self.run_installer(SCOBA_GAME_GPU="0000:03:00.0", SCOBA_FG_GPU="0000:09:00.0")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         root = project_root()
-        for name, extra in (("scoba.desktop", ""), ("scoba-fg.desktop", 'LSFGVK_ENV="1" LSFGVK_MULTIPLIER="2" LSFGVK_PERFORMANCE_MODE="1" SCOBA_FG_GPU="0000:09:00.0" ')):
-            lines = [line for line in (self.apps / name).read_text(encoding="utf-8").splitlines() if line.startswith("Exec=")]
+        for name, extra in (
+            ("scoba.desktop", ""),
+            (
+                "scoba-fg.desktop",
+                'LSFGVK_ENV="1" LSFGVK_MULTIPLIER="2" LSFGVK_PERFORMANCE_MODE="1" SCOBA_FG_GPU="0000:09:00.0" ',
+            ),
+        ):
+            lines = [
+                line for line in (self.apps / name).read_text(encoding="utf-8").splitlines() if line.startswith("Exec=")
+            ]
             self.assertEqual(len(lines), 4, name)  # the entry and its three actions
-            for line, action in zip(lines, ("launch", "launch-built", "launch-built", "launch-built")):
+            for line, action in zip(lines, ("launch", "launch-built", "launch-built", "launch-built"), strict=True):
                 self.assertTrue(line.endswith(f' bash "{root}/scripts/launch-dialog.sh" {action}'), line)
                 # The dialog hands its environment to the build and the launch.
-                for kept in (f'UV_BIN="{self.bin}/uv"', f'SC2_PROJECT_ROOT="{root}"', 'SC2_WINDOW_WIDTH="',
-                             'SC2_WINDOW_HEIGHT="', 'SC2_BORDERLESS="', 'SCOBA_GAME_GPU="0000:03:00.0"', extra):
+                for kept in (
+                    f'UV_BIN="{self.bin}/uv"',
+                    f'SC2_PROJECT_ROOT="{root}"',
+                    'SC2_WINDOW_WIDTH="',
+                    'SC2_WINDOW_HEIGHT="',
+                    'SC2_BORDERLESS="',
+                    'SCOBA_GAME_GPU="0000:03:00.0"',
+                    extra,
+                ):
                     self.assertIn(kept, line)
                 self.assertNotIn("playtest.sh", line)  # negative: no entry starts a build with no dialog
 
@@ -199,7 +219,14 @@ class InstallEditorDockIconTest(unittest.TestCase):
         self.prefix = root / "prefix"
         self.steam = root / "steam"
         proton = self.steam / "compatibilitytools.d" / "GE-Proton-test" / "proton"
-        for folder in (self.home, self.bin, self.install / "Support64", self.map, self.prefix / "dosdevices", proton.parent):
+        for folder in (
+            self.home,
+            self.bin,
+            self.install / "Support64",
+            self.map,
+            self.prefix / "dosdevices",
+            proton.parent,
+        ):
             folder.mkdir(parents=True)
         (self.install / "StarCraft II Editor_x64.exe").touch()
         (self.install / "Support64" / "SC2Editor_x64.exe").touch()
@@ -213,7 +240,12 @@ class InstallEditorDockIconTest(unittest.TestCase):
         self.stub("desktop-file-validate", "exit 0\n")
         self.stub("update-desktop-database", "exit 0\n")
         self.stub("gtk-update-icon-cache", "exit 0\n")
-        self.stub("gsettings", f'case "$1" in\n  get) cat "{self.favorites}" ;;\n  set) printf "%s\\n" "$4" > "{self.favorites}" ;;\n  *) exit 1 ;;\nesac\n')
+        self.stub(
+            "gsettings",
+            f'case "$1" in\n  get) cat "{self.favorites}" ;;\n'
+            f'  set) printf "%s\\n" "$4" > "{self.favorites}" ;;\n'
+            "  *) exit 1 ;;\nesac\n",
+        )
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -223,7 +255,7 @@ class InstallEditorDockIconTest(unittest.TestCase):
         path.write_text("#!/bin/sh\n" + body, encoding="utf-8")
         path.chmod(0o755)
 
-    def run_installer(self) -> subprocess.CompletedProcess[str]:
+    def run_installer(self) -> Exited:
         env = dict(
             os.environ,
             HOME=str(self.home),
@@ -237,7 +269,7 @@ class InstallEditorDockIconTest(unittest.TestCase):
             STEAM_ROOT=str(self.steam),
         )
         env.pop("SC2_EDITOR_MAP", None)
-        return subprocess.run(["bash", str(EDITOR_SCRIPT)], env=env, text=True, capture_output=True)
+        return exited(["bash", str(EDITOR_SCRIPT)], Run(env=env))
 
     def test_the_entry_opens_the_editor_through_the_launch_dialog(self) -> None:
         result = self.run_installer()
@@ -265,12 +297,7 @@ class GpuEnvTest(unittest.TestCase):
             env.pop(name, None)
         env.update(overrides)
         command = '. "$1"; sc2_apply_gpu_env; printf "%s\\n%s\\n" "${DRI_PRIME:-}" "${LSFGVK_GPU:-}"'
-        result = subprocess.run(
-            ["bash", "-c", command, "bash", str(GPU_ENV)],
-            env=env,
-            text=True,
-            capture_output=True,
-        )
+        result = exited(["bash", "-c", command, "bash", str(GPU_ENV)], Run(env=env))
         self.assertEqual(result.returncode, 0, result.stderr)
         game, frame_gen = result.stdout.splitlines()
         return (game, frame_gen)

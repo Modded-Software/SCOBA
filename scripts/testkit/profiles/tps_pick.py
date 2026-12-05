@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from hitvolumes import galaxy
+from testkit.checks import Checks
 
 # section -> (tags the pick must return the target for, tags it must not)
 CASES = {
@@ -36,11 +37,11 @@ RAW = ("Pick", "PickT100", "Ray", "Aim", "Missing")
 SKY = ("MengskBC", "Mothership", "Overlord", "Battlecruiser", "lane")
 
 
-def check_pick(checks) -> None:
+def check_pick(checks: Checks) -> None:
     for key in SKY:
         print(f"tps_pick_sky raw {key}: {checks.value('tps_pick_sky', '', key)}")
     for section, (hits, misses) in CASES.items():
-        print(f"{section} raw: dist100={checks.value(section, '', 'Dist100')} facing={checks.value(section, '', 'Facing')} z100={checks.value(section, '', 'Z100')} height100={checks.value(section, '', 'Height100')} ground100={checks.value(section, '', 'Ground100')}")
+        checks.raw(section, "", ("Dist100", "Facing", "Z100", "Height100", "Ground100"))
         for tag in hits + misses:
             print(f"  {tag}: " + " ".join(f"{key}={checks.value(section, tag, key)}" for key in RAW))
         for tag in hits:
@@ -56,7 +57,10 @@ def check_pick(checks) -> None:
     # Scenery: the engine holds it invulnerable, and the Invulnerable target
     # filter excludes it. Marine control: the opposite on both points.
     for kind in (*SCENERY, "Marine"):
-        print(f"tps_pick_scenery raw {kind}: " + " ".join(f"{k}={checks.value('tps_pick_scenery', '', kind + k)}" for k in SCENERY_KEYS))
+        print(
+            f"tps_pick_scenery raw {kind}: "
+            + " ".join(f"{k}={checks.value('tps_pick_scenery', '', kind + k)}" for k in SCENERY_KEYS)
+        )
     for kind in SCENERY:
         checks.false("tps_pick_scenery", "", kind + "FilterIn")
         checks.true("tps_pick_scenery", "", kind + "StateInvuln")
@@ -81,7 +85,7 @@ def check_pick(checks) -> None:
 LOAD_RAW = ("Types", "Shapes", "FarTypes", "FarUnits", "ReloadRealMs", "ReloadGameMs")
 
 
-def check_table(checks) -> None:
+def check_table(checks: Checks) -> None:
     """The full table loads, a far type made after start is in the far
     group, and a near type is not."""
     for key in LOAD_RAW:

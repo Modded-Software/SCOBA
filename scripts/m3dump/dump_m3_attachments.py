@@ -4,17 +4,11 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
 import workpaths
 from heroanim.rig import HEROES
-from project_root import project_root
-
-ROOT = project_root()
-sys.path.insert(0, str(ROOT / "scripts" / "vendor" / "m3addon"))
-
-import m3
+from vendor.m3addon import m3
 
 
 def main() -> int:

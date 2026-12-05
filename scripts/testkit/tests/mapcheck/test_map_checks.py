@@ -8,16 +8,33 @@ import io
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
 
 from mapgen.checks import hero_data, report, script, structure
+from testkit.tests.xmlread import attr
 
 ROOT = Path(__file__).resolve().parents[4]
 SRC_MAP = ROOT / "src" / "SCOBA.SC2Map"
 ENTRY = ROOT / "scripts" / "validate-map.py"
 
 
-def failure(call, *args) -> str:
+class WrongExitCode(AssertionError):
+    def __init__(self, code: object) -> None:
+        super().__init__(f"exit code {code}")
+
+
+class CheckPassed(AssertionError):
+    def __init__(self) -> None:
+        super().__init__("the check passed")
+
+
+class CheckFailed(AssertionError):
+    def __init__(self, text: str) -> None:
+        super().__init__(f"the check failed: {text}")
+
+
+def failure[*A](call: Callable[[*A], object], *args: *A) -> str:
     """The text a check fails with. No failure: an assertion error."""
     err = io.StringIO()
     with contextlib.redirect_stderr(err):
@@ -25,18 +42,18 @@ def failure(call, *args) -> str:
             call(*args)
         except SystemExit as exc:
             if exc.code != 1:
-                raise AssertionError(f"exit code {exc.code}") from exc
+                raise WrongExitCode(exc.code) from exc
             return err.getvalue().strip()
-    raise AssertionError("the check passed")
+    raise CheckPassed
 
 
-def passes(call, *args) -> None:
+def passes[*A](call: Callable[[*A], object], *args: *A) -> None:
     err = io.StringIO()
     with contextlib.redirect_stderr(err):
         try:
             call(*args)
         except SystemExit as exc:
-            raise AssertionError(f"the check failed: {err.getvalue().strip()}") from exc
+            raise CheckFailed(err.getvalue().strip()) from exc
 
 
 def catalog(text: str) -> ET.Element:
@@ -66,7 +83,10 @@ class ReportTest(unittest.TestCase):
     def test_entry_and_ids(self) -> None:
         root = catalog('<CUnit id="A"/><CUnit id="B" parent="A"/><CUnit/><CButton id="A"/>')
         self.assertEqual(report.ids_of(root, "CUnit"), {"A", "B"})
-        self.assertEqual(report.entry(root, "CUnit", "B").get("parent"), "A")
+        found = report.entry(root, "CUnit", "B")
+        if found is None:
+            self.fail("no CUnit B")
+        self.assertEqual(attr(found, "parent"), "A")
         # Negative: an id of another tag is not that entry.
         self.assertIsNone(report.entry(root, "CButton", "B"))
 
@@ -81,8 +101,9 @@ class StructureTest(unittest.TestCase):
 
     def test_missing_file_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(failure(structure.check_required, Path(tmp)),
-                             f"ERROR: missing required file: {structure.REQUIRED[0]}")
+            self.assertEqual(
+                failure(structure.check_required, Path(tmp)), f"ERROR: missing required file: {structure.REQUIRED[0]}"
+            )
 
     def test_bad_xml_fails_and_good_xml_passes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -95,12 +116,16 @@ class StructureTest(unittest.TestCase):
             self.assertIn("invalid XML: deep/x.xml", failure(structure.check_xml, root))
 
 
-STAND_ROOT = ('<CBehaviorBuff id="SCOBAStandRoot"><Modification>'
-              '<ModifyFlags index="SuppressMoving" value="1"/>{extra}</Modification></CBehaviorBuff>')
-TWIN = ('<CWeaponLegacy id="Tosh"/><CWeaponLegacy id="ToshAuto" parent="Tosh">'
-        '<AllowedMovement value="{move}"/><Arc value="360"/>'
-        '<Options index="OnlyFireWhileInAttackOrder" value="0"/>'
-        '<Options index="OnlyFireAtAttackOrderTarget" value="{target}"/></CWeaponLegacy>')
+STAND_ROOT = (
+    '<CBehaviorBuff id="SCOBAStandRoot"><Modification>'
+    '<ModifyFlags index="SuppressMoving" value="1"/>{extra}</Modification></CBehaviorBuff>'
+)
+TWIN = (
+    '<CWeaponLegacy id="Tosh"/><CWeaponLegacy id="ToshAuto" parent="Tosh">'
+    '<AllowedMovement value="{move}"/><Arc value="360"/>'
+    '<Options index="OnlyFireWhileInAttackOrder" value="0"/>'
+    '<Options index="OnlyFireAtAttackOrderTarget" value="{target}"/></CWeaponLegacy>'
+)
 SINGLE = '<WeaponDisableArray value="ToshAuto"/>'
 
 
@@ -130,13 +155,16 @@ class HeroDataTest(unittest.TestCase):
         self.assertIn("missing unit: ToshSCOBA", failure(hero_data.check_hero_units, catalog(stock)))
         other = heroes.replace('parent="Tosh"', 'parent="Marine"')
         self.assertIn("ToshSCOBA parent must be Tosh", failure(hero_data.check_hero_units, catalog(stock + other)))
-        toggled = heroes.replace('<CUnit id="ToshSCOBA" parent="Tosh"/>',
-                                 '<CUnit id="ToshSCOBA" parent="Tosh"><BehaviorArray Link="SCOBAAttackSingle"/></CUnit>')
-        self.assertIn("must not carry a toggle behavior",
-                      failure(hero_data.check_hero_units, catalog(stock + toggled)))
+        toggled = heroes.replace(
+            '<CUnit id="ToshSCOBA" parent="Tosh"/>',
+            '<CUnit id="ToshSCOBA" parent="Tosh"><BehaviorArray Link="SCOBAAttackSingle"/></CUnit>',
+        )
+        self.assertIn("must not carry a toggle behavior", failure(hero_data.check_hero_units, catalog(stock + toggled)))
         bare = stock.replace('<AbilArray Link="SCOBATPSToggle"/>', "", 1)
-        self.assertIn("Kerrigan missing AbilArray link: SCOBATPSToggle",
-                      failure(hero_data.check_hero_units, catalog(bare + heroes)))
+        self.assertIn(
+            "Kerrigan missing AbilArray link: SCOBATPSToggle",
+            failure(hero_data.check_hero_units, catalog(bare + heroes)),
+        )
 
     def test_card_layout(self) -> None:
         card = "".join(f'<LayoutButtons AbilCmd="{cmd}" Face="{face}"/>' for cmd, face in hero_data.CARD_FACES.items())
@@ -144,26 +172,33 @@ class HeroDataTest(unittest.TestCase):
         # Negative: one hero's card only.
         self.assertIn("missing toggle buttons", failure(hero_data.check_card_layout, catalog(card)))
         wrong = card.replace('Face="SCOBAAutoAttackOn"', 'Face="SCOBAAutoAttackOff"')
-        self.assertIn("SCOBAAutoAttackToggle,On must be SCOBAAutoAttackOn",
-                      failure(hero_data.check_card_layout, catalog(card + wrong)))
+        self.assertIn(
+            "SCOBAAutoAttackToggle,On must be SCOBAAutoAttackOn",
+            failure(hero_data.check_card_layout, catalog(card + wrong)),
+        )
         mode = '<LayoutButtons AbilCmd="SCOBATPSToggle,On" Face="SCOBAControlTPS"/>'
-        self.assertIn("must not be on the command card",
-                      failure(hero_data.check_card_layout, catalog(card + card + mode)))
+        self.assertIn(
+            "must not be on the command card", failure(hero_data.check_card_layout, catalog(card + card + mode))
+        )
 
     def test_auto_twin(self) -> None:
         good = catalog(TWIN.format(move="Moving", target="0"))
         passes(hero_data.check_auto_twin, good, "Tosh", SINGLE)
-        self.assertIn("SCOBAAttackSingle must disable weapon: ToshAuto",
-                      failure(hero_data.check_auto_twin, good, "Tosh", ""))
+        self.assertIn(
+            "SCOBAAttackSingle must disable weapon: ToshAuto", failure(hero_data.check_auto_twin, good, "Tosh", "")
+        )
         still = catalog(TWIN.format(move="None", target="0"))
         self.assertIn("must allow moving fire", failure(hero_data.check_auto_twin, still, "Tosh", SINGLE))
         bound = catalog(TWIN.format(move="Moving", target="1"))
         self.assertIn("outside attack-order targets", failure(hero_data.check_auto_twin, bound, "Tosh", SINGLE))
-        self.assertIn("missing auto weapon: RazorTalonsAuto",
-                      failure(hero_data.check_auto_twin, good, "RazorTalons", SINGLE))
+        self.assertIn(
+            "missing auto weapon: RazorTalonsAuto", failure(hero_data.check_auto_twin, good, "RazorTalons", SINGLE)
+        )
 
     def test_single_behavior_text(self) -> None:
-        text = f'<CBehaviorBuff id="SCOBAAttackSingle">{SINGLE}</CBehaviorBuff><CBehaviorBuff id="X">other</CBehaviorBuff>'
+        text = (
+            f'<CBehaviorBuff id="SCOBAAttackSingle">{SINGLE}</CBehaviorBuff><CBehaviorBuff id="X">other</CBehaviorBuff>'
+        )
         got = hero_data.single_behavior_text(text)
         self.assertIn(SINGLE, got)
         self.assertNotIn("other", got)
@@ -196,8 +231,9 @@ class ScriptRuleTest(unittest.TestCase):
 
     def test_start_reads_init_triggers_from_the_bootstrap_only(self) -> None:
         combined = report.galaxy_text(SRC_MAP)
-        self.assertEqual(failure(script.check_start, "// no init", combined),
-                         "ERROR: MapScript.galaxy missing InitTriggers")
+        self.assertEqual(
+            failure(script.check_start, "// no init", combined), "ERROR: MapScript.galaxy missing InitTriggers"
+        )
 
 
 class EntryTest(unittest.TestCase):
@@ -205,7 +241,7 @@ class EntryTest(unittest.TestCase):
 
     def test_the_entry_holds_no_check_of_its_own(self) -> None:
         text = ENTRY.read_text(encoding="utf-8")
-        self.assertNotIn("fail(f\"", text.replace('fail(f"map folder not found', ""))
+        self.assertNotIn('fail(f"', text.replace('fail(f"map folder not found', ""))
         for name in ("ET.parse", "re.search", "struct.unpack", "m3.loadModel"):
             self.assertNotIn(name, text, name)
 

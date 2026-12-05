@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from testkit.bank import BankData, BankSection
+
 TPS_SHOT_SECTIONS = (
     "tps_ff_own_tosh",
     "tps_ff_enemy_tosh",
@@ -23,15 +25,16 @@ WALK_SECTIONS = (
 )
 
 
-def _delta(raw: dict, tag_a: str, tag_b: str, key: str):
+def _delta(raw: BankSection, tag_a: str, tag_b: str, key: str) -> float | None:
+    """The change of one number between two tags; None when either is missing or not a number."""
     before = raw.get(tag_a + key)
     after = raw.get(tag_b + key)
-    if before is None or after is None:
+    if not isinstance(before, int | float) or not isinstance(after, int | float):
         return None
     return after - before
 
 
-def print_shots(data: dict) -> None:
+def print_shots(data: BankData) -> None:
     for section in TPS_SHOT_SECTIONS:
         raw = data.get(section, {})
         print(
@@ -40,7 +43,8 @@ def print_shots(data: dict) -> None:
             f" shots={_delta(raw, 't0000', 'tend', 'Shots')}"
             f" moved10=({_delta(raw, 't0000', 'tend', 'HeroX10')},{_delta(raw, 't0000', 'tend', 'HeroY10')})"
             f" ally={raw.get('allyHp')}/{raw.get('allyHpMax')} dist10={raw.get('allyDist10')}"
-            f" missiles=({raw.get('missiles4')},{raw.get('missiles8')},{raw.get('missiles47')}) orderZ100={raw.get('orderZ100')} proxyZ100={raw.get('proxyZ100')}"
+            f" missiles=({raw.get('missiles4')},{raw.get('missiles8')},{raw.get('missiles47')})"
+            f" orderZ100={raw.get('orderZ100')} proxyZ100={raw.get('proxyZ100')}"
             f" | orders t0=[{raw.get('t0000Orders')}] t250=[{raw.get('t0250Orders')}]"
             f" end=[{raw.get('tendOrders')}]"
             f" | cd t250 link={raw.get('t0250CdUnitLinkMs')} btn={raw.get('t0250CdStatusAbilMs')}"
@@ -62,6 +66,5 @@ def print_shots(data: dict) -> None:
     scan = data.get("spawn_scan", {})
     for step in range(17):
         print(
-            f"spawn_scan dx10={120 + step * 5}: dist10={scan.get(f'dist10_{step}')}"
-            f" passable={scan.get(f'pass_{step}')}"
+            f"spawn_scan dx10={120 + step * 5}: dist10={scan.get(f'dist10_{step}')} passable={scan.get(f'pass_{step}')}"
         )

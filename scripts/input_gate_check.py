@@ -14,7 +14,9 @@ GATE = "gf_InputHeld("
 
 
 def _body(text: str, name: str) -> str | None:
-    m = re.search(rf"^bool {name}_Func \(bool testConds, bool runActions\) \{{\n(.*?)^\}}", text, re.S | re.M)
+    m = re.search(
+        rf"^bool {name}_Func \(bool testConds, bool runActions\) \{{\n(.*?)^\}}", text, re.DOTALL | re.MULTILINE
+    )
     return None if m is None else m.group(1)
 
 
@@ -23,12 +25,12 @@ def _helper(text: str, body: str) -> str:
     m = re.search(r"return (gf_\w+)\(", body)
     if m is None:
         return ""
-    h = re.search(rf"^bool {m.group(1)} \([^)]*\) \{{\n(.*?)^\}}", text, re.S | re.M)
+    h = re.search(rf"^bool {m.group(1)} \([^)]*\) \{{\n(.*?)^\}}", text, re.DOTALL | re.MULTILINE)
     return "" if h is None else h.group(1)
 
 
 def gated(text: str) -> list[str]:
-    m = re.search(r"trigger gf_SceneTrigger \(int lp_i\) \{\n(.*?)^\}", text, re.S | re.M)
+    m = re.search(r"trigger gf_SceneTrigger \(int lp_i\) \{\n(.*?)^\}", text, re.DOTALL | re.MULTILINE)
     if m is None:
         return ["input gate: gf_SceneTrigger not found"]
     names = re.findall(r"return (gt_\w+)(\[1\])?;", m.group(1))

@@ -2,7 +2,7 @@
 // lanes. Speed: W held and LMB+RMB held against a plain engine move order
 // and the unit's speed property. Height: four engine methods for climb and
 // stop, traced every game tick, so the flight design rests on measured
-// engine behavior. scripts/testkit/profiles/baseai.py asserts.
+// engine behavior. scripts/testkit/profiles/baseai/spec.py asserts.
 
 const fixed c_BF_TICK = 0.0625;
 const int c_BF_TICKS = 16;                // 1 s trace

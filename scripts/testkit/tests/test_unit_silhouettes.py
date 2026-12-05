@@ -6,6 +6,7 @@ from pathlib import Path
 
 import doodad_occlusion as occ
 from project_root import project_root
+from testkit.tests.xmlread import attr, child
 
 MAP_MODELS = """<?xml version="1.0" encoding="utf-8"?>
 <Catalog>
@@ -49,7 +50,7 @@ class BuiltMapTest(unittest.TestCase):
             (game / "ModelData.xml").write_text(MAP_MODELS, encoding="utf-8")
             occ.disable_unit_silhouettes(Path(tmp))
             root = ET.parse(game / "ModelData.xml").getroot()
-            value = {e.get("id"): e.find("Occlusion").get("value") for e in root.findall("CModel")}
+            value = {attr(e, "id"): attr(child(e, "Occlusion"), "value") for e in root.findall("CModel")}
         self.assertEqual(value["SCOBAThing"], "None")
         self.assertEqual(value["Marine"], "None")
         # Negative: a map model that hides stays Hide.

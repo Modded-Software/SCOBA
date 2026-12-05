@@ -371,6 +371,34 @@ void gf_UiClose () {
     BankSave(gv_dbgBank);
 }
 
+// R-UI-11, R-UI-12: the moved stock frames still exist under their path,
+// the chat frame is not hidden by the intro outside it, and a chat and an
+// error line go out without a script error. Place and size: the build check
+// (mapgen/checks/messages_layout); a hooked frame gives no size back.
+void gf_UiMsgFrames () {
+    string lv_s = "msg_frames";
+    int lv_error;
+
+    gf_UiReset();
+    if (gv_introChatFrame == c_invalidDialogControlId) {
+        DialogControlHookupStandard(c_triggerControlTypePanel, c_INTRO_CHAT_FRAME);
+        gv_introChatFrame = DialogControlLastCreated();
+    }
+    DialogControlHookupStandard(c_triggerControlTypePanel, "UIContainer/FullscreenUpperContainer/ErrorDisplay");
+    lv_error = DialogControlLastCreated();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "chatId", gv_introChatFrame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "errorId", lv_error);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "chatHidden", gv_introChatHidden[1]);
+    UIDisplayMessage(PlayerGroupSingle(1), c_messageAreaChat, StringToText("msg_frames chat line"));
+    UIDisplayMessage(PlayerGroupSingle(1), c_messageAreaError, StringToText("msg_frames error line"));
+    Wait(0.5, c_timeGame);
+    // No DialogControlIsVisible here: on a hooked frame whose visibility was
+    // never set it is a script error (run 2026-12-03 13.06.19).
+    BankValueSetFromInt(gv_dbgBank, lv_s, "done", 1);
+    UIClearMessages(PlayerGroupSingle(1), c_messageAreaAll);
+    BankSave(gv_dbgBank);
+}
+
 bool gt_UiTest_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
@@ -399,6 +427,7 @@ bool gt_UiTest_Func (bool testConds, bool runActions) {
     gf_UiClose();
     gf_UiSpaceTake();
     gf_UiTipLook();
+    gf_UiMsgFrames();
     gf_UiReset();
     BankValueSetFromInt(gv_dbgBank, "ui_end", "RealClicks", gv_dbgRealClicks);
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);

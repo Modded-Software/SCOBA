@@ -10,18 +10,18 @@ from mapgen.spore_scale import (
     PSI_DESTROYER_MARKER,
     PSI_DESTROYER_SCALE,
     PSI_DESTROYER_UNITS,
+    SPORE_UNITS,
     scale_psi_destroyer,
     scale_unit_instances,
 )
 from project_root import project_root
-
 from testkit.tests.built_map import needs_built
 
 ROOT = project_root()
 SRC_OBJECTS = ROOT / "src" / "SCOBA.SC2Map" / "Objects"
 
 
-def built_objects():
+def built_objects() -> Path:
     return workpaths.path("SC2_BUILT_MAP") / "Objects"
 
 
@@ -39,7 +39,7 @@ OBJECTS = """<?xml version="1.0" encoding="utf-8"?>
 
 def unit_scales(text: str) -> dict[str, list[list[float]]]:
     scales: dict[str, list[list[float]]] = {}
-    for block in re.findall(r"<ObjectUnit\b[^>]*>", text, re.S):
+    for block in re.findall(r"<ObjectUnit\b[^>]*>", text, re.DOTALL):
         unit_type = re.search(r'\bUnitType="([^"]+)"', block)
         scale = re.search(r'\bScale="([^"]+)"', block)
         if unit_type is None or scale is None:
@@ -135,8 +135,6 @@ class BuiltMapTest(unittest.TestCase):
     @needs_built("Objects")
     def test_built_units_outside_the_step_keep_source_scale(self) -> None:
         # Spores have their own scale step, so they are excluded here.
-        from mapgen.spore_scale import SPORE_UNITS
-
         source = unit_scales(SRC_OBJECTS.read_text(encoding="utf-8"))
         built = unit_scales(built_objects().read_text(encoding="utf-8"))
         skipped = PSI_DESTROYER_UNITS | SPORE_UNITS

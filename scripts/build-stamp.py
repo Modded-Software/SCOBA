@@ -29,15 +29,13 @@ def git_revision(root: Path) -> str:
             cwd=root,
             capture_output=True,
             text=True,
+            check=True,
         )
     except OSError as exc:
         print(f"WARNING: git revision unavailable: {exc}", file=sys.stderr)
         return "nogit"
-    if result.returncode != 0:
-        print(
-            f"WARNING: git rev-parse failed: {result.stderr.strip()}",
-            file=sys.stderr,
-        )
+    except subprocess.CalledProcessError as exc:
+        print(f"WARNING: git rev-parse failed: {exc.stderr.strip()}", file=sys.stderr)
         return "nogit"
     value = result.stdout.strip()
     return value or "nogit"

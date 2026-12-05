@@ -270,7 +270,7 @@ drop sequence. Owners per seat (`gv_sceneOwners[p]`, bits
 | `scripts/app/systems/hero_drop.galaxy` | The pod sequence: death, wait, go, zoom, fall, touchdown impact |
 | `scripts/app/core/scene.galaxy`, `scripts/app/systems/scene.galaxy` | The scene: owners, enter, leave, dialog enforce, dialog and trigger lists, tick |
 | `scripts/hitvolumes/drop_path_check.py` | Build check R-DROP-11 (in `scripts/validate-map.py`) |
-| `scripts/testkit/tests/test_drop_zoom.py`, `test_drop_path.py` | Host tests: zoom constants and ground clearance; the build check |
+| `scripts/testkit/tests/drop/test_drop_zoom.py`, `test_drop_path.py` | Host tests: zoom constants and ground clearance; the build check |
 | `scripts/app/systems/hero_switch.galaxy` | `gf_HeroBindPlayer`, `gf_HeroBind` (player 1), switch block, seat heroes |
 | `scripts/app/systems/hero_return.galaxy` | The one way back (`gf_HeroDropRevive`): fresh unit, abilities, stats, handles, bind, TPS on, toggles |
 | `scripts/app/systems/upgrades/angel.galaxy` | Guardian Angel: the Medivac in place of the pod (SPEC-UPGRADES 8.7) |
@@ -279,10 +279,10 @@ drop sequence. Owners per seat (`gv_sceneOwners[p]`, bits
 | `scripts/app/systems/camera/collision.galaxy` | Collision clamp skipped while the pod falls |
 | `scripts/app/systems/camera/dof.galaxy` | DOF skipped while the pod falls |
 | `scripts/hitvolumes/pod_birth.py`, `scripts/app/data/pod_birth.galaxy` | Birth root keys, travel, pitch |
-| `scripts/testkit/galaxy/podbirth.galaxy`, `scripts/testkit/profiles/podbirth.py` | Birth, drop camera, DOF tests |
+| `scripts/testkit/galaxy/podbirth.galaxy`, `scripts/testkit/profiles/podbirth.py`, `scripts/testkit/profiles/podbirth_dof.py` | Birth, drop camera, DOF tests |
 | `scripts/app/systems/podimpact.galaxy` | `gf_PodImpactNow` |
 | `Base.SC2Data/GameData/UnitData.xml`, `ActorData.xml` | Pod unit and actor, hero `DeathTime` |
-| `scripts/testkit/galaxy/herodrop.galaxy`, `scripts/testkit/profiles/herodrop.py` | Tests |
+| `scripts/testkit/galaxy/herodrop.galaxy`, `scripts/testkit/profiles/herodrop.py`, `scripts/testkit/profiles/herodrop_parts/herodrop_cycles.py` | Tests |
 | `scripts/testkit/galaxy/herodrop_land.galaxy`, `scripts/testkit/profiles/herodrop_parts/herodrop_land.py` | Touchdown start state: camera snap, reset, `drop_land` |
 
 ## 5. Tests
@@ -312,12 +312,12 @@ phase trace, zoom rows and scene flags; `profiles/herodrop.py`
 `gf_DbgZoomTrace` and the scene with `gf_DbgSceneSnap`
 (`scripts/testkit/galaxy/common.galaxy`).
 
-Host tests: `scripts/testkit/tests/test_drop_zoom.py` reads the zoom
+Host tests: `scripts/testkit/tests/drop/test_drop_zoom.py` reads the zoom
 constants from the map script (no copy) and checks the end on the fall's
 first frame, the held easing, no zoom row in the intro table, and that the
 zoom eye clears the ground over the three Terran lane spawn regions
 (center and 8 edge points; negative: the same zoom pitched below the
-horizon). `scripts/testkit/tests/test_drop_path.py` checks
+horizon). `scripts/testkit/tests/drop/test_drop_path.py` checks
 `scripts/hitvolumes/drop_path_check.py` on the source and on injected violations.
 
 ## 6. Known limits

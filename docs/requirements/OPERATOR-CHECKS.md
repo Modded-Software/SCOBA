@@ -83,6 +83,7 @@ Added 2026-11-30. The agent's wording rather than the operator's.
 | O-UI-3 | Each of the stats, abilities and upgrades panels shows an X button at its top right, clear of the panel's title and items (R-UI-8). Its hover reads "Close". The upgrades tab titles "Hero Upgrades" and "Army Upgrades" are in a smaller font and fit their tabs. | pending operator look |
 | O-UI-4 | Every hover of the map (R-UI-10) looks like a stock game tooltip: white title, gold key in brackets, cost and cooldown icons on a sub line, blue body text. Check the skills panel and its key column, the tree names, the HUD buttons, the stats rows, the upgrades panel and its tabs, the hire and order buttons, the X and Reset buttons. The Upgrades HUD button shows the level-up icon. | pending operator look |
 | O-UI-5 | With a panel open, Space closes it and the hero does not jump or climb; the next Space press jumps (R-UI-8). | pending operator look |
+| O-UI-6 | Chat lines stand on the left edge just below the energy bar, about 2/3 of the old size, readable, the first line at the top (R-UI-11). The red error lines stand centred near the bottom edge, clear of the minimap, and cover no panel in use (R-UI-12). | pending operator look |
 
 ## Upgrades (from REQ-UPGRADES)
 
@@ -102,6 +103,13 @@ judge.
 | O-UPG-8 | The dash: Tosh flies through the air in the stand jump pose, in the direction of the key, fast and without a jerk at its start or end. | pending operator look |
 | O-UPG-9 | Guardian Angel: the Medivac looks like a Medivac, is easy to fly, the camera fits it, its heal beam shows, the drop reads well, and its flight back to the base looks right. | pending operator look |
 | O-UPG-10 | Hero upgrades bought in one game are there in the next game, on the panel and on Tosh (two games in a row are not staged by a test, as O-PROG-21). Army upgrades are gone. | pending operator look |
+
+## Zone control and hunter killers (from REQ-ZONES)
+
+| ID | Check | Verdict |
+| --- | --- | --- |
+| OC-ZONE-1 | The chat lines of control gained and lost read well. Each zone shows a static flag on the minimap (no pinging), nothing in the world, on top of its zone: unclaimed faint grey, contested orange, own green, enemy red; the colour tints the cloth. The hover tooltip shows and reads well. Size (28 px) is right. | pending operator look (2026-12-03: flags visible, 20 px too small) |
+| OC-ZONE-2 | Hunter killers come up from the ground with their unburrow animation and run at their target. | pending operator look |
 
 ## Viewer look checks
 

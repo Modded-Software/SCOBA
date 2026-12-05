@@ -1,5 +1,4 @@
 #!/usr/bin/python3
-# -*- coding: utf-8 -*-
 
 # ##### BEGIN GPL LICENSE BLOCK #####
 #
@@ -19,18 +18,18 @@
 #
 # ##### END GPL LICENSE BLOCK #####
 
-import xml.dom.minidom
-from xml.dom.minidom import Node
-import re
-from sys import stderr
-import struct
 import copy
+import re
+import struct
 import sys
+import xml.dom.minidom
+from sys import stderr
+from xml.dom.minidom import Node
 
 
 def increaseToValidSectionSize(size):
     blockSize = 16
-    incompleteBlockBytes = (size % blockSize)
+    incompleteBlockBytes = size % blockSize
     if incompleteBlockBytes != 0:
         missingBytesToCompleteBlock = blockSize - incompleteBlockBytes
         return size + missingBytesToCompleteBlock
@@ -39,20 +38,20 @@ def increaseToValidSectionSize(size):
 
 
 class Section:
-    """Has fields indexEntry and structureDescription and sometimes also the fields rawBytes and content """
+    """Has fields indexEntry and structureDescription and sometimes also the fields rawBytes and content"""
 
     def __init__(self):
         self.timesReferenced = 0
 
     def __str__(self):
-        return 'Section %s timesReferenced=%d %sV%s' % (
+        return "Section %s timesReferenced=%d %sV%s" % (
             self.indexEntry,
             self.timesReferenced,
             self.structureDescription.structureName,
-            self.structureDescription.structureVersion
+            self.structureDescription.structureVersion,
         )
 
-    def from_instances(self, content, tag=''):
+    def from_instances(self, content, tag=""):
         if tag:
             self.content = content
             self.structureDescription = structures[tag].structureDescription
@@ -61,20 +60,30 @@ class Section:
             self.structureDescription = content[0].structureDescription
 
     def determineContentField(self, checkExpectedValue):
-        self.content = self.structureDescription.createInstances(buffer=self.rawBytes, count=self.indexEntry.repetitions, checkExpectedValue=checkExpectedValue)
+        self.content = self.structureDescription.createInstances(
+            buffer=self.rawBytes, count=self.indexEntry.repetitions, checkExpectedValue=checkExpectedValue
+        )
 
     def determineFieldRawBytes(self):
         minRawBytes = self.determineRawBytesWithData()
         if len(minRawBytes) != self.bytesRequiredForContent():
-            raise Exception("Section size calculation failed: Expected %s but was %s for %s; content: %s" % (self.bytesRequiredForContent(), len(minRawBytes), self.structureDescription.structureName, minRawBytes))
+            raise Exception(
+                "Section size calculation failed: Expected %s but was %s for %s; content: %s"
+                % (
+                    self.bytesRequiredForContent(),
+                    len(minRawBytes),
+                    self.structureDescription.structureName,
+                    minRawBytes,
+                )
+            )
         sectionSize = increaseToValidSectionSize(len(minRawBytes))
         if len(minRawBytes) == sectionSize:
             self.rawBytes = minRawBytes
         else:
             rawBytes = bytearray(sectionSize)
-            rawBytes[0:len(minRawBytes)] = minRawBytes
+            rawBytes[0 : len(minRawBytes)] = minRawBytes
             for i in range(len(minRawBytes), sectionSize):
-                rawBytes[i] = 0xaa
+                rawBytes[i] = 0xAA
             self.rawBytes = rawBytes
 
     def determineRawBytesWithData(self):
@@ -89,8 +98,28 @@ class Section:
                 object.resolveReferences(sections)
 
 
-primitiveFieldTypeSizes = {"uint32": 4, "int32": 4, "uint16": 2, "int16": 2, "uint8": 1, "int8": 1, "float": 4, "tag": 4, "fixed8": 1}
-primitiveFieldTypeFormats = {"uint32": "I", "int32": "i", "uint16": "H", "int16": "h", "uint8": "B", "int8": "b", "float": "f", "tag": "4s", "fixed8": "B"}
+primitiveFieldTypeSizes = {
+    "uint32": 4,
+    "int32": 4,
+    "uint16": 2,
+    "int16": 2,
+    "uint8": 1,
+    "int8": 1,
+    "float": 4,
+    "tag": 4,
+    "fixed8": 1,
+}
+primitiveFieldTypeFormats = {
+    "uint32": "I",
+    "int32": "i",
+    "uint16": "H",
+    "int16": "h",
+    "uint8": "B",
+    "int8": "b",
+    "float": "f",
+    "tag": "4s",
+    "fixed8": "B",
+}
 intTypes = {"uint32", "int32", "uint16", "int16", "uint8", "int8"}
 
 structureNamesOfPrimitiveTypes = set(["CHAR", "U8__", "REAL", "I16_", "U16_", "I32_", "U32_", "FLAG"])
@@ -113,16 +142,16 @@ class M3StructureHistory:
         finalFields = []
         # dirty patching of all structures to make MD33 models work
         # - they use `SmallReference` instead of `Reference` across all structures
-        if fmagic == 'MD33':
+        if fmagic == "MD33":
             for field in usedFields:
                 if isinstance(field, ReferenceField):
                     field = copy.copy(field)
-                    if field.referenceStructureDescription.structureName == 'Reference':
-                        newStructureHistory = structures['SmallReference']
+                    if field.referenceStructureDescription.structureName == "Reference":
+                        newStructureHistory = structures["SmallReference"]
                         newDescription = newStructureHistory.getVersion(0, fmagic)
                         field.referenceStructureDescription = newDescription
                         field.size = newDescription.size
-                elif self.name == 'MODL' and field.name == 'tightHitTest':
+                elif self.name == "MODL" and field.name == "tightHitTest":
                     field = copy.copy(field)
                     newStructureHistory = structures[field.structureDescription.structureName]
                     newDescription = newStructureHistory.getVersion(1, fmagic)
@@ -131,11 +160,11 @@ class M3StructureHistory:
                 finalFields.append(field)
         else:
             finalFields = usedFields
-        structure = M3StructureDescription(self.name, version, finalFields, specifiedSize, self, fmagic != 'MD33')
+        structure = M3StructureDescription(self.name, version, finalFields, specifiedSize, self, fmagic != "MD33")
         return structure
 
-    def getVersion(self, version, fmagic='MD34', force=False):
-        structure = self.versionToStructureDescriptionMap.get(fmagic + '_' + str(version))
+    def getVersion(self, version, fmagic="MD34", force=False):
+        structure = self.versionToStructureDescriptionMap.get(fmagic + "_" + str(version))
         if structure is None:
             usedFields = []
             for field in self.allFields:
@@ -150,7 +179,7 @@ class M3StructureHistory:
             if not force and specifiedSize is None:
                 return None
             structure = self.createStructureDescription(version, usedFields, specifiedSize, fmagic)
-            self.versionToStructureDescriptionMap[fmagic + '_' + str(version)] = structure
+            self.versionToStructureDescriptionMap[fmagic + "_" + str(version)] = structure
         return structure
 
     def getNewestVersion(self):
@@ -173,7 +202,6 @@ class M3StructureHistory:
 
 
 class M3StructureDescription:
-
     def __init__(self, structureName, structureVersion, fields, specifiedSize, history, validateSize=True):
         self.structureName = structureName
         self.structureVersion = structureVersion
@@ -189,12 +217,18 @@ class M3StructureDescription:
         # Validate the specified size:
         if validateSize and calculatedSize != specifiedSize:
             self.dumpOffsets()
-            raise Exception("Size mismatch: %s in version %d has been specified to have size %d, but the calculated size was %d" % (structureName, structureVersion, specifiedSize, calculatedSize))
+            raise Exception(
+                "Size mismatch: %s in version %d has been specified to have size %d, but the calculated size was %d"
+                % (structureName, structureVersion, specifiedSize, calculatedSize)
+            )
 
         nameToFieldMap = {}
         for field in fields:
             if field.name in nameToFieldMap:
-                raise Exception("%s contains in version %s multiple fields with the name %s" % (structureName, structureVersion, field.name))
+                raise Exception(
+                    "%s contains in version %s multiple fields with the name %s"
+                    % (structureName, structureVersion, field.name)
+                )
             nameToFieldMap[field.name] = field
         self.nameToFieldMap = nameToFieldMap
 
@@ -204,14 +238,14 @@ class M3StructureDescription:
     def createInstances(self, buffer, count, checkExpectedValue=True):
         if self.isPrimitive:
             if self.structureName == "CHAR":
-                return buffer[:count - 1].decode("ASCII", "replace")
+                return buffer[: count - 1].decode("ASCII", "replace")
             elif self.structureName == "U8__":
                 return bytearray(buffer[:count])
             else:
                 structFormat = self.fields[0].structFormat
                 list = []
                 for offset in range(0, count * self.size, self.size):
-                    bytesOfOneEntry = buffer[offset:(offset + self.size)]
+                    bytesOfOneEntry = buffer[offset : (offset + self.size)]
                     intValue = structFormat.unpack(bytesOfOneEntry)[0]
                     list.append(intValue)
                 return list
@@ -219,7 +253,9 @@ class M3StructureDescription:
             list = []
             instanceOffset = 0
             for i in range(count):
-                list.append(self.createInstance(buffer=buffer, offset=instanceOffset, checkExpectedValue=checkExpectedValue))
+                list.append(
+                    self.createInstance(buffer=buffer, offset=instanceOffset, checkExpectedValue=checkExpectedValue)
+                )
                 instanceOffset += self.size
             return list
 
@@ -256,7 +292,7 @@ class M3StructureDescription:
         if self.structureName == "CHAR":
             if type(instances) != str:
                 raise Exception("Expected a string but it was a %s" % type(instances))
-            return instances.encode("ASCII") + b'\x00'
+            return instances.encode("ASCII") + b"\x00"
         elif self.structureName == "U8__":
             if type(instances) != bytes and type(instances) != bytearray:
                 raise Exception("Expected a byte array but it was a %s" % type(instances))
@@ -283,7 +319,6 @@ class M3StructureDescription:
 
 
 class M3Structure:
-
     def __init__(self, structureDescription: M3StructureDescription, buffer=None, offset=0, checkExpectedValue=True):
         self.structureDescription = structureDescription
 
@@ -307,7 +342,11 @@ class M3Structure:
             try:
                 field.readFromBuffer(self, buffer, fieldOffset, checkExpectedValue)
             except struct.error as e:
-                raise Exception('failed to unpack %sV%s %s' % (self.structureDescription.structureName, self.structureDescription.structureVersion, field.name), e)
+                raise Exception(
+                    "failed to unpack %sV%s %s"
+                    % (self.structureDescription.structureName, self.structureDescription.structureVersion, field.name),
+                    e,
+                )
             fieldOffset += field.size
         assert fieldOffset - offset == self.structureDescription.size
 
@@ -322,7 +361,11 @@ class M3Structure:
         fieldValueMap = {}
         for field in self.structureDescription.fields:
             fieldValueMap[field.name] = str(getattr(self, field.name))
-        return "%sV%s: {%s}" % (self.structureDescription.structureName, self.structureDescription.structureVersion, fieldValueMap)
+        return "%sV%s: {%s}" % (
+            self.structureDescription.structureName,
+            self.structureDescription.structureVersion,
+            fieldValueMap,
+        )
 
     def getNamedBit(self, fieldName, bitName):
         field = self.structureDescription.nameToFieldMap[fieldName]
@@ -351,7 +394,6 @@ class Field:
 
 
 class TagField(Field):
-
     def __init__(self, name, sinceVersion, tillVersion):
         Field.__init__(self, name, sinceVersion, tillVersion)
         self.structFormat = struct.Struct("<4B")
@@ -393,7 +435,9 @@ class ReferenceField(Field):
         referencedObjects = getattr(owner, self.name)
         structureDescription = self.getListContentStructureDefinition(referencedObjects, "while adding index ref")
 
-        indexReference = indexMaker.getIndexReferenceTo(referencedObjects, self.referenceStructureDescription, structureDescription)
+        indexReference = indexMaker.getIndexReferenceTo(
+            referencedObjects, self.referenceStructureDescription, structureDescription
+        )
         isPrimitive = self.historyOfReferencedStructures is not None and self.historyOfReferencedStructures.isPrimitive
         if not isPrimitive:
             for referencedObject in referencedObjects:
@@ -415,14 +459,19 @@ class ReferenceField(Field):
             indexEntry = referencedSection.indexEntry
 
             if indexEntry.repetitions < ref.entries:
-                raise Exception("%s tries to reference %s elements in a %s section that contains just %s element(s)" % (variable, ref.entries, indexEntry.tag, indexEntry.repetitions))
+                raise Exception(
+                    "%s tries to reference %s elements in a %s section that contains just %s element(s)"
+                    % (variable, ref.entries, indexEntry.tag, indexEntry.repetitions)
+                )
 
             referencedObjects = referencedSection.content
             if self.historyOfReferencedStructures is not None:
                 expectedTagName = self.historyOfReferencedStructures.name
                 actualTagName = indexEntry.tag
                 if actualTagName != expectedTagName:
-                    raise Exception("Expected ref %s point to %s, but it points to %s" % (variable, expectedTagName, actualTagName))
+                    raise Exception(
+                        "Expected ref %s point to %s, but it points to %s" % (variable, expectedTagName, actualTagName)
+                    )
             else:
                 raise Exception("Field %s can be marked as a reference pointing to %s" % (variable, indexEntry.tag))
 
@@ -447,7 +496,9 @@ class ReferenceField(Field):
         firstElement = li[0]
         contentClass = type(firstElement)
         if contentClass != M3Structure:
-            raise Exception("%s: Expected a list to contain an M3Structure object and not a %s" % (contextString, contentClass))
+            raise Exception(
+                "%s: Expected a list to contain an M3Structure object and not a %s" % (contextString, contentClass)
+            )
         # Optional: Enable check:
         # if not contentClass.tagName == tagName:
         #     raise Exception("Expected a list to contain a object of a class with tagName %s, but it contained a object of class %s with tagName %s" % (tagName, contentClass, contentClass.tagName))
@@ -473,9 +524,10 @@ class ReferenceField(Field):
 
 
 class CharReferenceField(ReferenceField):
-
     def __init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion):
-        ReferenceField.__init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+        ReferenceField.__init__(
+            self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion
+        )
 
     def validateContent(self, fieldContent, fieldPath):
         if (fieldContent is not None) and (type(fieldContent) != str):
@@ -483,22 +535,24 @@ class CharReferenceField(ReferenceField):
 
 
 class ByteReferenceField(ReferenceField):
-
     def __init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion):
-        ReferenceField.__init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+        ReferenceField.__init__(
+            self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion
+        )
 
     def validateContent(self, fieldContent, fieldPath):
-        if (type(fieldContent) != bytearray):
+        if type(fieldContent) != bytearray:
             raise Exception("%s is not a bytearray but a %s" % (fieldPath, type(fieldContent)))
 
 
 class RealReferenceField(ReferenceField):
-
     def __init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion):
-        ReferenceField.__init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+        ReferenceField.__init__(
+            self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion
+        )
 
     def validateContent(self, fieldContent, fieldPath):
-        if (type(fieldContent) != list):
+        if type(fieldContent) != list:
             raise Exception("%s is not a list of float" % (fieldPath))
         for itemIndex, item in enumerate(fieldContent):
             if type(item) != float:
@@ -508,44 +562,59 @@ class RealReferenceField(ReferenceField):
 
 class IntReferenceField(ReferenceField):
     intRefToMinValue = {"I16_": (-(1 << 15)), "U16_": 0, "I32_": (-(1 << 31)), "U32_": 0, "FLAG": 0}
-    intRefToMaxValue = {"I16_": ((1 << 15) - 1), "U16_": ((1 << 16) - 1), "I32_": ((1 << 31) - 1), "U32_": ((1 << 32) - 1), "FLAG": ((1 << 32) - 1)}
+    intRefToMaxValue = {
+        "I16_": ((1 << 15) - 1),
+        "U16_": ((1 << 16) - 1),
+        "I32_": ((1 << 31) - 1),
+        "U32_": ((1 << 32) - 1),
+        "FLAG": ((1 << 32) - 1),
+    }
 
     def __init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion):
-        ReferenceField.__init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+        ReferenceField.__init__(
+            self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion
+        )
         self.minValue = IntReferenceField.intRefToMinValue[historyOfReferencedStructures.name]
         self.maxValue = IntReferenceField.intRefToMaxValue[historyOfReferencedStructures.name]
 
     def validateContent(self, fieldContent, fieldPath):
-        if (type(fieldContent) != list):
+        if type(fieldContent) != list:
             raise Exception("%s is not a list of integers" % (fieldPath))
         for itemIndex, item in enumerate(fieldContent):
             itemPath = "%s[%d]" % (fieldPath, itemIndex)
             if type(item) != int:
                 raise Exception("%s is not an integer" % (itemPath))
             if (item < self.minValue) or (item > self.maxValue):
-                raise Exception("%s has value %d which is not in range [%s, %s]" % (itemPath, item, self.minValue, self.maxValue))
+                raise Exception(
+                    "%s has value %d which is not in range [%s, %s]" % (itemPath, item, self.minValue, self.maxValue)
+                )
 
 
 class StructureReferenceField(ReferenceField):
-
     def __init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion):
-        ReferenceField.__init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+        ReferenceField.__init__(
+            self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion
+        )
 
     def validateContent(self, fieldContent, fieldPath):
-        if (type(fieldContent) != list):
+        if type(fieldContent) != list:
             raise Exception("%s is not a list, but a %s" % (fieldPath, type(fieldContent)))
         if len(fieldContent) > 0:
             structureDescription = self.getListContentStructureDefinition(fieldContent, fieldPath)
             if structureDescription.history != self.historyOfReferencedStructures:
-                raise Exception("Expected that %s is a list of %s and not %s" % (fieldPath, self.historyOfReferencedStructures.name, structureDescription.history.name))
+                raise Exception(
+                    "Expected that %s is a list of %s and not %s"
+                    % (fieldPath, self.historyOfReferencedStructures.name, structureDescription.history.name)
+                )
             for itemIndex, item in enumerate(fieldContent):
                 structureDescription.validateInstance(item, "%s[%d]" % (fieldPath, itemIndex))
 
 
 class UnknownReferenceField(ReferenceField):
-
     def __init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion):
-        ReferenceField.__init__(self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+        ReferenceField.__init__(
+            self, name, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion
+        )
 
     def validateContent(self, fieldContent, fieldPath):
         if (type(fieldContent) != list) or (len(fieldContent) != 0):
@@ -553,7 +622,6 @@ class UnknownReferenceField(ReferenceField):
 
 
 class EmbeddedStructureField(Field):
-
     def __init__(self, name, structureDescription, sinceVersion, tillVersion):
         Field.__init__(self, name, sinceVersion, tillVersion)
         self.structureDescription = structureDescription
@@ -589,7 +657,7 @@ class EmbeddedStructureField(Field):
 
 
 class PrimitiveField(Field):
-    """ Base class for IntField and FloatField """
+    """Base class for IntField and FloatField"""
 
     def __init__(self, name, typeString, sinceVersion, tillVersion, defaultValue, expectedValue):
         Field.__init__(self, name, sinceVersion, tillVersion)
@@ -604,7 +672,10 @@ class PrimitiveField(Field):
         if self.expectedValue is not None and value != self.expectedValue:
             structureName = owner.structureDescription.structureName
             structureVersion = owner.structureDescription.structureVersion
-            raise Exception("Expected that field %s of %s (V. %d) has always the value %s, but it was %s" % (self.name, structureName, structureVersion, self.expectedValue, value))
+            raise Exception(
+                "Expected that field %s of %s (V. %d) has always the value %s, but it was %s"
+                % (self.name, structureName, structureVersion, self.expectedValue, value)
+            )
         setattr(owner, self.name, value)
 
     def writeToBuffer(self, owner, buffer, offset):
@@ -616,8 +687,22 @@ class PrimitiveField(Field):
 
 
 class IntField(PrimitiveField):
-    intTypeToMinValue = {"int16": (-(1 << 15)), "uint16": 0, "int32": (-(1 << 31)), "uint32": 0, "int8": -(1 << 7), "uint8": 0}
-    intTypeToMaxValue = {"int16": ((1 << 15) - 1), "uint16": ((1 << 16) - 1), "int32": ((1 << 31) - 1), "uint32": ((1 << 32) - 1), "int8": ((1 << 7) - 1), "uint8": ((1 << 8) - 1)}
+    intTypeToMinValue = {
+        "int16": (-(1 << 15)),
+        "uint16": 0,
+        "int32": (-(1 << 31)),
+        "uint32": 0,
+        "int8": -(1 << 7),
+        "uint8": 0,
+    }
+    intTypeToMaxValue = {
+        "int16": ((1 << 15) - 1),
+        "uint16": ((1 << 16) - 1),
+        "int32": ((1 << 31) - 1),
+        "uint32": ((1 << 32) - 1),
+        "int8": ((1 << 7) - 1),
+        "uint8": ((1 << 8) - 1),
+    }
 
     def __init__(self, name, typeString, sinceVersion, tillVersion, defaultValue, expectedValue, bitMaskMap):
         PrimitiveField.__init__(self, name, typeString, sinceVersion, tillVersion, defaultValue, expectedValue)
@@ -626,52 +711,55 @@ class IntField(PrimitiveField):
         self.bitMaskMap = bitMaskMap
 
     def validateContent(self, fieldContent, fieldPath):
-        if (type(fieldContent) != int):
+        if type(fieldContent) != int:
             raise Exception("%s is not an int but a %s!" % (fieldPath, type(fieldContent)))
         if (fieldContent < self.minValue) or (fieldContent > self.maxValue):
-            raise Exception("%s has value %d which is not in range [%d, %d]" % (fieldPath, fieldContent, self.minValue, self.maxValue))
+            raise Exception(
+                "%s has value %d which is not in range [%d, %d]"
+                % (fieldPath, fieldContent, self.minValue, self.maxValue)
+            )
 
     def getNamedBit(self, owner, bitName):
         mask = self.bitMaskMap[bitName]
         intValue = getattr(owner, self.name)
-        return ((intValue & mask) != 0)
+        return (intValue & mask) != 0
 
     def setNamedBit(self, owner, bitName, value):
         mask = self.bitMaskMap[bitName]
         intValue = getattr(owner, self.name)
         if value:
             setattr(owner, self.name, intValue | mask)
-        else:
-            if (intValue & mask) != 0:
-                setattr(owner, self.name, intValue ^ mask)
+        elif (intValue & mask) != 0:
+            setattr(owner, self.name, intValue ^ mask)
 
     def getBitNameMaskPairs(self):
         return self.bitMaskMap.items()
 
 
 class FloatField(PrimitiveField):
-
     def __init__(self, name, typeString, sinceVersion, tillVersion, defaultValue, expectedValue):
         PrimitiveField.__init__(self, name, typeString, sinceVersion, tillVersion, defaultValue, expectedValue)
 
     def validateContent(self, fieldContent, fieldPath):
-        if (type(fieldContent) != float):
+        if type(fieldContent) != float:
             raise Exception("%s is not a float but a %s!" % (fieldPath, type(fieldContent)))
 
 
 class Fixed8Field(PrimitiveField):
-
     def __init__(self, name, typeString, sinceVersion, tillVersion, defaultValue, expectedValue):
         PrimitiveField.__init__(self, name, typeString, sinceVersion, tillVersion, defaultValue, expectedValue)
 
     def readFromBuffer(self, owner, buffer, offset, checkExpectedValue):
         intValue = self.structFormat.unpack_from(buffer, offset)[0]
-        floatValue = ((intValue / 255.0 * 2.0) - 1)
+        floatValue = (intValue / 255.0 * 2.0) - 1
 
         if checkExpectedValue and self.expectedValue is not None and floatValue != self.expectedValue:
             structureName = owner.structureDescription.structureName
             structureVersion = owner.structureDescription.structureVersion
-            raise Exception("Expected that field %s of %s (V. %d) has always the value %s, but it was %s" % (self.name, structureName, structureVersion, self.expectedValue, intValue))
+            raise Exception(
+                "Expected that field %s of %s (V. %d) has always the value %s, but it was %s"
+                % (self.name, structureName, structureVersion, self.expectedValue, intValue)
+            )
         setattr(owner, self.name, floatValue)
 
     def writeToBuffer(self, owner, buffer, offset):
@@ -680,12 +768,11 @@ class Fixed8Field(PrimitiveField):
         return self.structFormat.pack_into(buffer, offset, intValue)
 
     def validateContent(self, fieldContent, fieldPath):
-        if (type(fieldContent) != float):
+        if type(fieldContent) != float:
             raise Exception("%s is not a float but a %s!" % (fieldPath, type(fieldContent)))
 
 
 class UnknownBytesField(Field):
-
     def __init__(self, name, size, sinceVersion, tillVersion, defaultValue, expectedValue):
         Field.__init__(self, name, sinceVersion, tillVersion)
         self.size = size
@@ -697,7 +784,16 @@ class UnknownBytesField(Field):
     def readFromBuffer(self, owner, buffer, offset, checkExpectedValue):
         value = self.structFormat.unpack_from(buffer, offset)[0]
         if checkExpectedValue and self.expectedValue is not None and value != self.expectedValue:
-            raise Exception("Expected that %sV%s.%s has always the value %s, but it was %s" % (owner.structureDescription.structureName, owner.structureDescription.structureVersion, self.name, self.expectedValue, value))
+            raise Exception(
+                "Expected that %sV%s.%s has always the value %s, but it was %s"
+                % (
+                    owner.structureDescription.structureName,
+                    owner.structureDescription.structureVersion,
+                    self.name,
+                    self.expectedValue,
+                    value,
+                )
+            )
 
         setattr(owner, self.name, value)
 
@@ -753,19 +849,23 @@ class StructureAttributesReader(Visitor):
         if xmlNode.hasAttribute("number"):
             version = int(xmlNode.getAttribute("number"))
         else:
-            raise Exception("The structure %s has a version element without a number attribute" % classDataMap["tagName"])
+            raise Exception(
+                "The structure %s has a version element without a number attribute" % classDataMap["tagName"]
+            )
         if xmlNode.hasAttribute("size"):
             sizeString = xmlNode.getAttribute("size")
             try:
                 size = int(sizeString)
             except ValueError:
                 structureName = classDataMap["structureName"]
-                raise Exception("The size specified for version %d of structure %s is not an int" % (version, structureName))
+                raise Exception(
+                    "The size specified for version %d of structure %s is not an int" % (version, structureName)
+                )
         else:
             raise Exception("The structure %s has a version element without a size attribute" % classDataMap["tagName"])
         versionToSizeMap = classDataMap["versionToSizeMap"]
         if version in versionToSizeMap:
-            raise Exception(("The structure %s has two times the same version" % classDataMap["tagName"]))
+            raise Exception("The structure %s has two times the same version" % classDataMap["tagName"])
         versionToSizeMap[version] = size
 
 
@@ -830,7 +930,6 @@ class FieldAttributesReader(Visitor):
 
 
 class BitAttributesReader(Visitor):
-
     def visitFieldBit(self, generalDataMap, classDataMap, fieldDataMap, bitDataMap):
         xmlNode = bitDataMap["xmlNode"]
         if xmlNode.hasAttribute("name"):
@@ -838,7 +937,10 @@ class BitAttributesReader(Visitor):
         else:
             structureName = classDataMap["structureName"]
             fieldName = fieldDataMap["fieldName"]
-            raise Exception("There is bit xml node in field %(fieldName)s of structure %(structureName)s without a name attribute" % {"fieldName": fieldName, "structureName": structureName})
+            raise Exception(
+                "There is bit xml node in field %(fieldName)s of structure %(structureName)s without a name attribute"
+                % {"fieldName": fieldName, "structureName": structureName}
+            )
 
         if xmlNode.hasAttribute("mask"):
             maskString = xmlNode.getAttribute("mask")
@@ -846,19 +948,25 @@ class BitAttributesReader(Visitor):
                 structureName = classDataMap["structureName"]
                 fieldName = fieldDataMap["fieldName"]
                 bitName = bitDataMap["name"]
-                raise Exception("The bit %(bitName)s of %(structureName)s.%(fieldName)s has an invalid mask attribute" % {"fieldName": fieldName, "structureName": structureName, "bitName": bitName})
+                raise Exception(
+                    "The bit %(bitName)s of %(structureName)s.%(fieldName)s has an invalid mask attribute"
+                    % {"fieldName": fieldName, "structureName": structureName, "bitName": bitName}
+                )
 
             bitDataMap["mask"] = int(maskString, 0)
         else:
             structureName = classDataMap["structureName"]
             fieldName = fieldDataMap["fieldName"]
-            raise Exception("There is bit xml node in field %(fieldName)s of structure %(structureName)s without a mask attribute" % {"fieldName": fieldName, "structureName": structureName})
+            raise Exception(
+                "There is bit xml node in field %(fieldName)s of structure %(structureName)s without a mask attribute"
+                % {"fieldName": fieldName, "structureName": structureName}
+            )
 
 
 class ExpectedAndDefaultConstantsDeterminer(Visitor):
     def parseHex(self, hexString):
         hexString = hexString[2:]
-        return bytes([int(hexString[x:x + 2], 16) for x in range(0, len(hexString), 2)])
+        return bytes([int(hexString[x : x + 2], 16) for x in range(0, len(hexString), 2)])
 
     def visitFieldStart(self, generalDataMap, classDataMap, fieldDataMap):
         structureName = classDataMap["structureName"]
@@ -881,11 +989,10 @@ class ExpectedAndDefaultConstantsDeterminer(Visitor):
                     defaultValue = int(defaultValueString, 0)
                 except ValueError as exc:
                     raise Exception("The specified default value for %s is not an integer" % variableName) from exc
+            elif expectedValue is not None:
+                defaultValue = expectedValue
             else:
-                if expectedValue is not None:
-                    defaultValue = expectedValue
-                else:
-                    defaultValue = 0
+                defaultValue = 0
         elif fieldType == "float" or fieldType == "fixed8":
             if expectedValueString is not None:
                 try:
@@ -898,24 +1005,27 @@ class ExpectedAndDefaultConstantsDeterminer(Visitor):
                     defaultValue = float(defaultValueString)
                 except ValueError as exc:
                     raise Exception("The specified default value for %s is not a a float" % variableName) from exc
+            elif expectedValue is not None:
+                defaultValue = expectedValue
             else:
-                if expectedValue is not None:
-                    defaultValue = expectedValue
-                else:
-                    defaultValue = 0.0
+                defaultValue = 0.0
         elif fieldType is None:
             specifiedFieldSize = fieldDataMap["specifiedFieldSize"]
             defaultValue = None
             if expectedValueString is not None:
                 if not expectedValueString.startswith("0x"):
                     hexString = None  # * ???
-                    raise Exception('The expected-value "%s" of field %s does not start with 0x' % (hexString, variableName))
+                    raise Exception(
+                        'The expected-value "%s" of field %s does not start with 0x' % (hexString, variableName)
+                    )
                 expectedValue = self.parseHex(expectedValueString)
                 defaultValue = expectedValue
 
             if defaultValueString is not None:
                 if not defaultValueString.startswith("0x"):
-                    raise Exception('The expected-value "%s" of field %s does not start with 0x' % (hexString, variableName))
+                    raise Exception(
+                        'The expected-value "%s" of field %s does not start with 0x' % (hexString, variableName)
+                    )
                 defaultValue = self.parseHex(defaultValueString)
 
             if defaultValue is None:
@@ -963,20 +1073,25 @@ class FieldListCreator(Visitor):
         elif typeString == "fixed8":
             field = Fixed8Field(fieldName, typeString, sinceVersion, tillVersion, defaultValue, expectedValue)
         elif typeString is None:
-            field = UnknownBytesField(fieldName, specifiedFieldSize, sinceVersion, tillVersion, defaultValue, expectedValue)
+            field = UnknownBytesField(
+                fieldName, specifiedFieldSize, sinceVersion, tillVersion, defaultValue, expectedValue
+            )
         else:
             vPos = typeString.rfind("V")
             if vPos != -1:
                 fieldStructureName = typeString[:vPos]
-                fieldStructureVersion = int(typeString[vPos + 1:])
+                fieldStructureVersion = int(typeString[vPos + 1 :])
 
             else:
                 fieldStructureName = typeString
                 fieldStructureVersion = 0
             if fieldStructureName == "Reference" or fieldStructureName == "SmallReference":
                 refTo = fieldDataMap["refTo"]
-                if (refTo is not None) and (not (refTo in structures)):
-                    raise Exception("The structure with name %s referenced by %s.%s is not defined" % (refTo, structureName, fieldName))
+                if (refTo is not None) and (refTo not in structures):
+                    raise Exception(
+                        "The structure with name %s referenced by %s.%s is not defined"
+                        % (refTo, structureName, fieldName)
+                    )
                 if refTo is not None:
                     historyOfReferencedStructures = structures[refTo]
                 else:
@@ -984,21 +1099,60 @@ class FieldListCreator(Visitor):
                 referenceStructureDescription = structures[fieldStructureName].getVersion(fieldStructureVersion)
 
                 if refTo is None:
-                    field = UnknownReferenceField(fieldName, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+                    field = UnknownReferenceField(
+                        fieldName,
+                        referenceStructureDescription,
+                        historyOfReferencedStructures,
+                        sinceVersion,
+                        tillVersion,
+                    )
                 elif refTo == "CHAR":
-                    field = CharReferenceField(fieldName, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+                    field = CharReferenceField(
+                        fieldName,
+                        referenceStructureDescription,
+                        historyOfReferencedStructures,
+                        sinceVersion,
+                        tillVersion,
+                    )
                 elif refTo == "U8__":
-                    field = ByteReferenceField(fieldName, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+                    field = ByteReferenceField(
+                        fieldName,
+                        referenceStructureDescription,
+                        historyOfReferencedStructures,
+                        sinceVersion,
+                        tillVersion,
+                    )
                 elif refTo == "REAL":
-                    field = RealReferenceField(fieldName, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+                    field = RealReferenceField(
+                        fieldName,
+                        referenceStructureDescription,
+                        historyOfReferencedStructures,
+                        sinceVersion,
+                        tillVersion,
+                    )
                 elif refTo in ["I16_", "U16_", "I32_", "U32_", "FLAG"]:
-                    field = IntReferenceField(fieldName, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+                    field = IntReferenceField(
+                        fieldName,
+                        referenceStructureDescription,
+                        historyOfReferencedStructures,
+                        sinceVersion,
+                        tillVersion,
+                    )
                 else:
-                    field = StructureReferenceField(fieldName, referenceStructureDescription, historyOfReferencedStructures, sinceVersion, tillVersion)
+                    field = StructureReferenceField(
+                        fieldName,
+                        referenceStructureDescription,
+                        historyOfReferencedStructures,
+                        sinceVersion,
+                        tillVersion,
+                    )
             else:
                 fieldStructureHistory = structures.get(fieldStructureName)
                 if fieldStructureHistory is None:
-                    raise Exception("The structure %s has not been defined before structure %s" % (fieldStructureName, structureName))
+                    raise Exception(
+                        "The structure %s has not been defined before structure %s"
+                        % (fieldStructureName, structureName)
+                    )
                 fieldStructureDescription = fieldStructureHistory.getVersion(fieldStructureVersion)
                 field = EmbeddedStructureField(fieldName, fieldStructureDescription, sinceVersion, tillVersion)
         fields.append(field)
@@ -1052,7 +1206,6 @@ def visitStructresDomWith(structuresDom, visitors, generalDataMap):
             versionDataMap = {}
             versionDataMap["xmlNode"] = versionNode
             for visitor in visitors:
-
                 visitor.visitVersion(generalDataMap, classDataMap, versionDataMap)
 
         fieldsNode = firstNodeWithName(structureNode, "fields")
@@ -1075,7 +1228,7 @@ def visitStructresDomWith(structuresDom, visitors, generalDataMap):
                 visitor.visitFieldEnd(generalDataMap, classDataMap, fieldDataMap)
 
         for visitor in visitors:
-            visitor. visitClassEnd(generalDataMap, classDataMap)
+            visitor.visitClassEnd(generalDataMap, classDataMap)
 
     for visitor in visitors:
         visitor.visitEnd(generalDataMap)
@@ -1101,7 +1254,7 @@ def readStructureDefinitions(structuresXmlFile):
         BitAttributesReader(),
         BitMaskMapDeterminer(),
         FieldListCreator(),
-        StructureHistoryListCreator()
+        StructureHistoryListCreator(),
     ]
 
     visitStructresDomWith(doc, secondRunVisitors, generalDataMap)
@@ -1120,7 +1273,7 @@ def resolveAllReferences(list, sections):
 def loadSections(filename, checkExpectedValue=True):
     source = open(filename, "rb")
     try:
-        fmagic = source.read(4)[::-1].decode('ascii')
+        fmagic = source.read(4)[::-1].decode("ascii")
         source.seek(0)
 
         m3Header = structures[fmagic].getVersion(11)
@@ -1167,34 +1320,55 @@ def loadSections(filename, checkExpectedValue=True):
             else:
                 guessedUnusedSectionBytes = 0
                 for i in range(1, 16):
-                    if section.rawBytes[len(section.rawBytes) - i] == 0xaa:
+                    if section.rawBytes[len(section.rawBytes) - i] == 0xAA:
                         guessedUnusedSectionBytes += 1
                     else:
                         break
                 guessedBytesPerEntry = float(len(section.rawBytes) - guessedUnusedSectionBytes) / indexEntry.repetitions
-                message = "ERROR: Unknown section at offset %s with tag=%s version=%s repetitions=%s sectionLengthInBytes=%s guessedUnusedSectionBytes=%s guessedBytesPerEntry=%s\n" % (indexEntry.offset, indexEntry.tag, indexEntry.version, indexEntry.repetitions, len(section.rawBytes), guessedUnusedSectionBytes, guessedBytesPerEntry)
+                message = (
+                    "ERROR: Unknown section at offset %s with tag=%s version=%s repetitions=%s sectionLengthInBytes=%s guessedUnusedSectionBytes=%s guessedBytesPerEntry=%s\n"
+                    % (
+                        indexEntry.offset,
+                        indexEntry.tag,
+                        indexEntry.version,
+                        indexEntry.repetitions,
+                        len(section.rawBytes),
+                        guessedUnusedSectionBytes,
+                        guessedBytesPerEntry,
+                    )
+                )
                 stderr.write(message)
                 if sys.stderr.isatty():
                     for entryNum in range(indexEntry.repetitions):
-                        stderr.write('Entry %d\n' % entryNum)
+                        stderr.write("Entry %d\n" % entryNum)
                         offset = 0
                         while offset < int(guessedBytesPerEntry):
-                            val_u32 = struct.unpack_from('<I', section.rawBytes, int(guessedBytesPerEntry) * entryNum + offset)[0]
-                            val_float = struct.unpack_from('<f', section.rawBytes, int(guessedBytesPerEntry) * entryNum + offset)[0]
-                            stderr.write('%sV%d @%02d -> %04X:%04d = 0x%08X  %15d  %20.5f\n' % (
-                                indexEntry.tag,
-                                indexEntry.version,
-                                entryNum,
-                                offset,
-                                offset,
-                                val_u32,
-                                val_u32,
-                                val_float,
-                            ))
+                            val_u32 = struct.unpack_from(
+                                "<I", section.rawBytes, int(guessedBytesPerEntry) * entryNum + offset
+                            )[0]
+                            val_float = struct.unpack_from(
+                                "<f", section.rawBytes, int(guessedBytesPerEntry) * entryNum + offset
+                            )[0]
+                            stderr.write(
+                                "%sV%d @%02d -> %04X:%04d = 0x%08X  %15d  %20.5f\n"
+                                % (
+                                    indexEntry.tag,
+                                    indexEntry.version,
+                                    entryNum,
+                                    offset,
+                                    offset,
+                                    val_u32,
+                                    val_u32,
+                                    val_float,
+                                )
+                            )
                             offset += 4
                 unknownSections.add("%sV%s" % (indexEntry.tag, indexEntry.version))
         if len(unknownSections) != 0:
-            raise Exception("There were %s unknown sections: %s (see console log for more details)" % (len(unknownSections), unknownSections))
+            raise Exception(
+                "There were %s unknown sections: %s (see console log for more details)"
+                % (len(unknownSections), unknownSections)
+            )
     finally:
         source.close()
     return sections
@@ -1209,10 +1383,17 @@ def checkThatAllSectionsGotReferenced(sections):
     numberOfUnreferencedSections = 0
     referenceStructureDescription = reference = structures["SmallReference"].getVersion(0)
     for sectionIndex, section in enumerate(sections):
-
         if (section.timesReferenced == 0) and (sectionIndex != 0):
             numberOfUnreferencedSections += 1
-            stderr.write("WARNING: %sV%s (%d repetitions) got %d times referenced\n" % (section.indexEntry.tag, section.indexEntry.version, section.indexEntry.repetitions, section.timesReferenced))
+            stderr.write(
+                "WARNING: %sV%s (%d repetitions) got %d times referenced\n"
+                % (
+                    section.indexEntry.tag,
+                    section.indexEntry.version,
+                    section.indexEntry.repetitions,
+                    section.timesReferenced,
+                )
+            )
             reference = referenceStructureDescription.createInstance()
             reference.entries = section.indexEntry.repetitions
             reference.index = sectionIndex
@@ -1220,18 +1401,24 @@ def checkThatAllSectionsGotReferenced(sections):
             for sectionToCheck in sections:
                 positionInSection = sectionToCheck.rawBytes.find(bytesToSearch)
                 if positionInSection != -1:
-                    flagBytes = sectionToCheck.rawBytes[positionInSection + 8:positionInSection + 12]
-                    flagsAsHex = ''.join(["%02x" % x for x in flagBytes])
-                    stderr.write("  -> Found possible reference at offset %d in a section of type %sV%s with flag %s\n" % (
-                        positionInSection % sectionToCheck.structureDescription.size,
-                        sectionToCheck.indexEntry.tag,
-                        sectionToCheck.indexEntry.version,
-                        flagsAsHex
-                    ))
+                    flagBytes = sectionToCheck.rawBytes[positionInSection + 8 : positionInSection + 12]
+                    flagsAsHex = "".join(["%02x" % x for x in flagBytes])
+                    stderr.write(
+                        "  -> Found possible reference at offset %d in a section of type %sV%s with flag %s\n"
+                        % (
+                            positionInSection % sectionToCheck.structureDescription.size,
+                            sectionToCheck.indexEntry.tag,
+                            sectionToCheck.indexEntry.version,
+                            flagsAsHex,
+                        )
+                    )
                     sectionToCheck.structureDescription.dumpOffsets()
 
     if numberOfUnreferencedSections > 0:
-        raise Exception("Unable to load all data: There were %d unreferenced sections. View log for details" % numberOfUnreferencedSections)
+        raise Exception(
+            "Unable to load all data: There were %d unreferenced sections. View log for details"
+            % numberOfUnreferencedSections
+        )
 
 
 def loadModel(filename, checkExpectedValue=True):
@@ -1246,7 +1433,8 @@ def loadModel(filename, checkExpectedValue=True):
 
 
 class IndexReferenceSourceAndSectionListMaker:
-    """ Creates a list of sections which are needed to store the objects for which index references are requested"""
+    """Creates a list of sections which are needed to store the objects for which index references are requested"""
+
     def __init__(self):
         self.objectsIdToIndexReferenceMap = {}
         self.offset = 0
@@ -1268,7 +1456,7 @@ class IndexReferenceSourceAndSectionListMaker:
             indexReference.entries = repetitions
             indexReference.index = self.nextFreeIndexPosition
 
-        if (repetitions > 0):
+        if repetitions > 0:
             indexEntry = self.MD34IndexEntry.createInstance()
             indexEntry.tag = structureDescription.structureName
             indexEntry.offset = self.offset
@@ -1312,12 +1500,22 @@ def saveSections(sections, filename):
         previousSection = None
         for section in sections:
             if section.indexEntry.offset != fileObject.tell():
-                raise Exception("Section length problem: Section with index entry %(previousIndexEntry)s has length %(previousLength)s and gets followed by section with index entry %(currentIndexEntry)s" % {"previousIndexEntry": previousSection.indexEntry, "previousLength": len(previousSection.rawBytes), "currentIndexEntry": section.indexEntry})
+                raise Exception(
+                    "Section length problem: Section with index entry %(previousIndexEntry)s has length %(previousLength)s and gets followed by section with index entry %(currentIndexEntry)s"
+                    % {
+                        "previousIndexEntry": previousSection.indexEntry,
+                        "previousLength": len(previousSection.rawBytes),
+                        "currentIndexEntry": section.indexEntry,
+                    }
+                )
             fileObject.write(section.rawBytes)
             previousSection = section
         header = sections[0].content[0]
         if fileObject.tell() != header.indexOffset:
-            raise Exception("Not at expected write position %s after writing sections, but %s" % (header.indexOffset, fileObject.tell()))
+            raise Exception(
+                "Not at expected write position %s after writing sections, but %s"
+                % (header.indexOffset, fileObject.tell())
+            )
         for section in sections:
             indexEntryBytesBuffer = bytearray(section.indexEntry.structureDescription.size)
             section.indexEntry.writeToBuffer(indexEntryBytesBuffer, 0)
@@ -1327,7 +1525,7 @@ def saveSections(sections, filename):
 
 
 def saveAndInvalidateModel(model, filename):
-    '''Do not use the model object after calling this method since it gets modified'''
+    """Do not use the model object after calling this method since it gets modified"""
     model.structureDescription.validateInstance(model, "model")
     sections = modelToSections(model)
     saveSections(sections, filename)
@@ -1335,6 +1533,7 @@ def saveAndInvalidateModel(model, filename):
 
 def readStructures():
     from os import path
+
     directory = path.dirname(__file__)
     structuresXmlPath = path.join(directory, "structures.xml")
     return readStructureDefinitions(structuresXmlPath)

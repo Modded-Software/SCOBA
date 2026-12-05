@@ -14,13 +14,14 @@ import sys
 from pathlib import Path
 
 import numpy as np
+
 from hdtex.core import dds
+from hdtex.core.doc import Json
 from hdtex.ghost import codecs  # its formats name the fence and raw crate files below
 from hdtex.ghost.build import Build
-
 from testkit.tests.textures.fixtures import colour_rgba, texture_file
 
-STAND_IN = r'''
+STAND_IN = r"""
 import json, sys
 from pathlib import Path
 here = Path(__file__).parent
@@ -30,9 +31,12 @@ with open(here / "calls.log", "a") as log:
 mode = sys.argv[1]
 if mode == "catalog":
     models = sorted(p.name for p in (Path(sys.argv[2]) / "3D" / "Models").glob("*.nod"))
-    out = {"format": "catalog", "templates": spec["templates"], "refusedTemplates": [], "motionSets": [], "refusedMotionSets": [],
-           "models": [{"file": m, "materials": 1, "bones": 1, "groups": 1, "vertexTypes": [0]} for m in models if m not in spec["catalogRefused"]],
-           "refusedModels": [{"name": m, "error": e} for m, e in spec["catalogRefused"].items()]}
+    refused = spec["catalogRefused"]
+    out = {"format": "catalog", "templates": spec["templates"], "refusedTemplates": [],
+           "motionSets": [], "refusedMotionSets": [],
+           "models": [{"file": m, "materials": 1, "bones": 1, "groups": 1, "vertexTypes": [0]}
+                      for m in models if m not in refused],
+           "refusedModels": [{"name": m, "error": e} for m, e in refused.items()]}
     Path(sys.argv[3]).write_text(json.dumps(out))
     sys.exit(0)
 if mode == "nod":
@@ -48,10 +52,12 @@ if mode == "nod":
         corners = spec["uvs"].get(name, {}).get(material, [[0.1, 0.1], [0.9, 0.1], [0.1, 1.004]])
         for u, v in corners:
             vertices += struct.pack("<3f3f2f4B4f", 0, 0, 0, 0, 0, 1, u, v, 0, 0, 0, 0, 1, 0, 0, 0)
-        groups.append({"material": at, "vertexType": 0, "firstVertex": 3 * at, "vertexCount": 3, "firstIndex": 3 * at, "indexCount": 3, "droppedTriangles": 0, "bones": [0]})
+        groups.append({"material": at, "vertexType": 0, "firstVertex": 3 * at, "vertexCount": 3,
+                       "firstIndex": 3 * at, "indexCount": 3, "droppedTriangles": 0, "bones": [0]})
     indices = struct.pack(f"<{3 * len(materials)}I", *range(3 * len(materials)))
-    Path(sys.argv[3]).write_text(json.dumps({"format": "nod", "materials": materials, "vertexStride": 52, "vertexCount": 3 * len(materials),
-                                             "indexOffset": len(vertices), "indexCount": 3 * len(materials), "groups": groups}))
+    Path(sys.argv[3]).write_text(json.dumps({"format": "nod", "materials": materials, "vertexStride": 52,
+                                             "vertexCount": 3 * len(materials), "indexOffset": len(vertices),
+                                             "indexCount": 3 * len(materials), "groups": groups}))
     Path(sys.argv[4]).write_bytes(vertices + indices)
     sys.exit(0)
 if mode == "materials":
@@ -61,7 +67,7 @@ if mode == "materials":
     Path(sys.argv[4]).write_text(json.dumps({"format": "materials", "materials": out}))
     sys.exit(0)
 sys.exit(2)
-'''
+"""
 
 CRATE = "3d\\materials\\chestcrate2.dds"
 GLOW = "materials\\colors\\glowred.dds"
@@ -124,18 +130,33 @@ def make_build(root: Path) -> Build:
         (root / "game" / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / "game" / rel).write_bytes(data)
 
-    def tex(rel: str, key: str = "texture") -> dict:
-        return {"step": "archive", "source": "Materials/common.nsa", "line": 1, "properties": [["shader", "Normal"]], "textures": {key: rel}}
+    def tex(rel: str | None, key: str = "texture") -> dict[str, Json]:
+        """A material of the archive step; a texture of None names no file (goneMat)."""
+        return {
+            "step": "archive",
+            "source": "Materials/common.nsa",
+            "line": 1,
+            "properties": [["shader", "Normal"]],
+            "textures": {key: rel},
+        }
 
-    spec = {
+    spec: dict[str, Json] = {
         "templates": [
             {"name": "crate_actor", "model": "Crate", "motionSet": None, "script": None, "type": 1, "scale": None},
-            {"name": "ghost_of_nothing", "model": "nothing.nod", "motionSet": None, "script": None, "type": 1, "scale": None},
+            {
+                "name": "ghost_of_nothing",
+                "model": "nothing.nod",
+                "motionSet": None,
+                "script": None,
+                "type": 1,
+                "scale": None,
+            },
             {"name": "no_model", "model": None, "motionSet": None, "script": None, "type": 1, "scale": None},
         ],
         "catalogRefused": {"old.nod": "version 8, not 10"},
         "nodRefused": {"broken.nod": "version 9, not 10"},
-        # The crate's own triangle spans u 0.2 to 1.6: chestCrate2 repeats there, so it tiles (props.nod does not repeat it).
+        # The crate's own triangle spans u 0.2 to 1.6: chestCrate2 repeats there, so it tiles
+        # (props.nod does not repeat it).
         # The fence's triangle is moved whole to u 2.1 .. 2.9: that is no repeat.
         "uvs": {
             "crate.nod": {"chestCrate2": [[0.2, 0.2], [1.6, 0.2], [0.2, 0.8]]},
@@ -143,10 +164,29 @@ def make_build(root: Path) -> Build:
         },
         "models": {
             "crate.nod": ["chestCrate2", "glowRed", "chrome"],
-            "props.nod": ["chestCrate2", "skyMat", "leaves", "cubeMat", "dotMat", "premul", "fence", "raw", "fogMat", "goneMat", "vine", "collide"],
+            "props.nod": [
+                "chestCrate2",
+                "skyMat",
+                "leaves",
+                "cubeMat",
+                "dotMat",
+                "premul",
+                "fence",
+                "raw",
+                "fogMat",
+                "goneMat",
+                "vine",
+                "collide",
+            ],
         },
         "materials": {
-            "chestCrate2": {"step": "texture", "source": "3D/Materials/chestCrate2.dds", "line": 0, "properties": [], "textures": {"texture": "3D/Materials/chestCrate2.dds"}},
+            "chestCrate2": {
+                "step": "texture",
+                "source": "3D/Materials/chestCrate2.dds",
+                "line": 0,
+                "properties": [],
+                "textures": {"texture": "3D/Materials/chestCrate2.dds"},
+            },
             "glowRed": tex("Materials/Colors/glowRed.dds", "glow"),
             "chrome": tex("3D/Materials/chrome_env.dds", "envmap"),
             "skyMat": {**tex("3D/Materials/sky_top.dds"), "properties": [["shader", "sky"]]},
@@ -167,7 +207,7 @@ def make_build(root: Path) -> Build:
     script = tool / "NODExport"
     script.write_text(f"#!{sys.executable}\n{STAND_IN}")
     script.chmod(0o755)
-    return Build(root / "game", script)
+    return Build(root=root / "game", exporter=script)
 
 
 def calls(build: Build) -> list[str]:

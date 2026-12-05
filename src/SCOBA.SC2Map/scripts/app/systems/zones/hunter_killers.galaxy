@@ -1,0 +1,220 @@
+// Module: systems/zones/hunter_killers
+// Hunter killer packs (REQ-ZONES part B, SPEC-ZONES 4). Every 30 game
+// seconds a pack of player 8 (the Zerg corner) comes up at a random point of
+// the playable map: ground pathing, passable, no structure near. One hunter
+// killer per 3 levels of the played Terran heroes (sum / 3, rounded). They are made
+// burrowed (HunterKillerBurrowed: cloaked, so detectable, and vulnerable).
+// After 1 s they unburrow; a hunter killer up and idle gets an attack
+// order on the enemy structure nearest to it, again whenever it is idle.
+
+const fixed c_HK_PERIOD = 30.0;           // game seconds between packs
+const fixed c_HK_UNBURROW_AFTER = 1.0;    // game seconds
+const fixed c_HK_TICK = 0.25;             // idle check, game seconds
+const int c_HK_PLAYER = 8;
+const int c_HK_LEVELS_EACH = 3;           // hero levels per hunter killer
+const int c_HK_MAX = 20;                  // 3 heroes x level 20 / 3
+const int c_HK_TRIES = 64;                // random points per pack
+const fixed c_HK_CLEAR = 6.0;             // no structure this near the point
+const fixed c_HK_EDGE = 4.0;              // keep off the map edge
+const fixed c_HK_RING = 1.5;              // pack spread around the point
+const string c_HK_BURROWED = "HunterKillerBurrowed";
+const string c_HK_UP = "HunterKiller";
+const string c_HK_UNBURROW = "BurrowHunterKillerUp";
+
+timer gv_hkTimer;
+unitgroup gv_hkUnits;                     // every live hunter killer of the packs
+unitgroup gv_hkPack;                      // the last pack (tests)
+bool gv_hkOn = true;                      // tests pause the timer packs
+int gv_hkPacks;                           // packs made (tests)
+int gv_hkSkipped;                         // packs with no point or no level (tests)
+int gv_hkLastCount;                       // size asked for the last pack (tests)
+int gv_hkLastTries;                       // points tried for it (tests)
+point gv_hkLastAt;                        // its point (tests)
+int gv_hkUnburrowOrders;                  // unburrow orders issued (tests)
+int gv_hkAttackOrders;                    // attack orders issued (tests)
+unit gv_hkLastTarget;                     // last attack target (tests)
+trigger gt_HkPack;
+trigger gt_HkTick;
+
+// One hunter killer per 3 levels, rounded (operator 2026-12-03): n / 3 has
+// a fraction of 0, 1/3 or 2/3, so (n + 1) / 3 is the nearest whole.
+int gf_HkSizeOfLevels (int lp_levels) {
+    return MinI((MaxI(lp_levels, 0) + 1) / c_HK_LEVELS_EACH, c_HK_MAX);
+}
+
+// The pack size: from the sum of the levels of the played Terran seats.
+int gf_HkPackSize () {
+    int lv_lane;
+    int lv_p;
+    int lv_n = 0;
+
+    for (lv_lane = 1; lv_lane <= c_ROSTER_LANES; lv_lane += 1) {
+        lv_p = gf_RosterSeat(lv_lane);
+        if (gf_RosterTerran(lv_lane) && gf_RosterPlayed(lv_p)) {
+            lv_n += gv_lEVEL[lv_p];
+        }
+    }
+    return gf_HkSizeOfLevels(lv_n);
+}
+
+int gf_HkStructuresNear (point lp_p, fixed lp_r) {
+    return UnitGroupCount(UnitGroup(null, c_playerAny, RegionCircle(lp_p, lp_r), UnitFilter((1 << c_targetFilterStructure), 0, 0, (1 << (c_targetFilterDead - 32))), 1), c_unitCountAll);
+}
+
+// A spawn point: ground pathing, passable, no structure near.
+bool gf_HkPointOk (point lp_p) {
+    return PathingType(lp_p) == c_pathingGround && PointPathingPassable(lp_p) && gf_HkStructuresNear(lp_p, c_HK_CLEAR) == 0;
+}
+
+// A random spawn point, null when none of c_HK_TRIES fits.
+point gf_HkPoint () {
+    region lv_map = RegionPlayableMap();
+    point lv_lo = RegionGetBoundsMin(lv_map);
+    point lv_hi = RegionGetBoundsMax(lv_map);
+    point lv_p;
+    int lv_i;
+
+    for (lv_i = 1; lv_i <= c_HK_TRIES; lv_i += 1) {
+        lv_p = Point(RandomFixed(PointGetX(lv_lo) + c_HK_EDGE, PointGetX(lv_hi) - c_HK_EDGE), RandomFixed(PointGetY(lv_lo) + c_HK_EDGE, PointGetY(lv_hi) - c_HK_EDGE));
+        gv_hkLastTries = lv_i;
+        if (gf_HkPointOk(lv_p)) {
+            return lv_p;
+        }
+    }
+    return null;
+}
+
+// Live structures of the enemies of player 8.
+unitgroup gf_HkEnemyStructures () {
+    unitgroup lv_all = UnitGroup(null, c_playerAny, RegionEntireMap(), UnitFilter((1 << c_targetFilterStructure), 0, 0, (1 << (c_targetFilterDead - 32))), 0);
+    unitgroup lv_out = UnitGroupEmpty();
+    unit lv_u;
+    int lv_o;
+
+    UnitGroupLoopBegin(lv_all);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        lv_u = UnitGroupLoopCurrent();
+        lv_o = UnitGetOwner(lv_u);
+        if (lv_o > 0 && lv_o < 15 && libNtve_gf_PlayerIsEnemy(c_HK_PLAYER, lv_o, libNtve_ge_PlayerRelation_Enemy)) {
+            UnitGroupAdd(lv_out, lv_u);
+        }
+    }
+    UnitGroupLoopEnd();
+    return lv_out;
+}
+
+// Makes one pack of lp_n at lp_at; returns the pack. Tests call it.
+unitgroup gf_HkSpawnAt (point lp_at, int lp_n) {
+    unitgroup lv_pack = UnitGroupEmpty();
+    int lv_i;
+    point lv_p;
+
+    for (lv_i = 0; lv_i < lp_n; lv_i += 1) {
+        lv_p = lp_at;
+        if (lp_n > 1) {
+            lv_p = PointWithOffsetPolar(lp_at, c_HK_RING, IntToFixed(lv_i) * 360.0 / IntToFixed(lp_n));
+        }
+        UnitCreate(1, c_HK_BURROWED, 0, c_HK_PLAYER, lv_p, RandomFixed(0.0, 360.0));
+        UnitGroupAdd(lv_pack, UnitLastCreated());
+        UnitGroupAdd(gv_hkUnits, UnitLastCreated());
+    }
+    gv_hkPack = lv_pack;
+    gv_hkLastAt = lp_at;
+    gv_hkLastCount = lp_n;
+    gv_hkPacks += 1;
+    return lv_pack;
+}
+
+void gf_HkUnburrow (unitgroup lp_pack) {
+    unit lv_u;
+
+    UnitGroupLoopBegin(lp_pack);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        lv_u = UnitGroupLoopCurrent();
+        if (UnitIsAlive(lv_u) && UnitGetType(lv_u) == c_HK_BURROWED) {
+            UnitIssueOrder(lv_u, Order(AbilityCommand(c_HK_UNBURROW, 0)), c_orderQueueReplace);
+            gv_hkUnburrowOrders += 1;
+        }
+    }
+    UnitGroupLoopEnd();
+}
+
+// One timed pack: size, point, spawn, 1 s, unburrow.
+void gf_HkPackRun () {
+    int lv_n = gf_HkPackSize();
+    point lv_at;
+    unitgroup lv_pack;
+
+    if (lv_n <= 0) {
+        gv_hkSkipped += 1;
+        return;
+    }
+    lv_at = gf_HkPoint();
+    if (lv_at == null) {
+        gv_hkSkipped += 1;
+        return;
+    }
+    lv_pack = gf_HkSpawnAt(lv_at, lv_n);
+    Wait(c_HK_UNBURROW_AFTER, c_timeGame);
+    gf_HkUnburrow(lv_pack);
+}
+
+// Every hunter killer that is up and idle: attack the nearest enemy structure.
+void gf_HkOrderIdle () {
+    unitgroup lv_enemy;
+    unit lv_u;
+    unit lv_t;
+
+    if (UnitGroupCount(gv_hkUnits, c_unitCountAlive) == 0) {
+        return;
+    }
+    lv_enemy = gf_HkEnemyStructures();
+    if (UnitGroupCount(lv_enemy, c_unitCountAlive) == 0) {
+        return;
+    }
+    UnitGroupLoopBegin(gv_hkUnits);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        lv_u = UnitGroupLoopCurrent();
+        if (!UnitIsAlive(lv_u) || UnitGetType(lv_u) != c_HK_UP || UnitOrderCount(lv_u) > 0) {
+            continue;
+        }
+        lv_t = UnitGroupClosestToPoint(lv_enemy, UnitGetPosition(lv_u));
+        if (lv_t == null) {
+            continue;
+        }
+        UnitIssueOrder(lv_u, OrderTargetingUnit(AbilityCommand("attack", 0), lv_t), c_orderQueueReplace);
+        gv_hkAttackOrders += 1;
+        gv_hkLastTarget = lv_t;
+    }
+    UnitGroupLoopEnd();
+}
+
+bool gt_HkPack_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    if (!gv_hkOn) {
+        return true;
+    }
+    gf_HkPackRun();
+    return true;
+}
+
+bool gt_HkTick_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    gf_HkOrderIdle();
+    return true;
+}
+
+void gt_HunterKillers_Init () {
+    gv_hkUnits = UnitGroupEmpty();
+    gv_hkPack = UnitGroupEmpty();
+    gv_hkTimer = TimerCreate();
+    gt_HkPack = TriggerCreate("gt_HkPack_Func");
+    TriggerAddEventTimer(gt_HkPack, gv_hkTimer);
+    gt_HkTick = TriggerCreate("gt_HkTick_Func");
+    TriggerAddEventTimePeriodic(gt_HkTick, c_HK_TICK, c_timeGame);
+    TimerStart(gv_hkTimer, c_HK_PERIOD, true, c_timeGame);
+}

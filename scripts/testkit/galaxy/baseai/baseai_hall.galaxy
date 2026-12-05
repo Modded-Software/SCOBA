@@ -4,7 +4,7 @@
 // killed, created, mined, lifted, landed 20 or more away, killed. Also
 // the owner's starting hall. Raw engine values:
 // the pathing grid of whole cells around the hall.
-// scripts/testkit/profiles/baseai_hall.py compares it with the generated cells.
+// scripts/testkit/profiles/baseai/baseai_hall.py compares it with the generated cells.
 
 const fixed c_BH_MORPH_MAX = 90.0;        // game s, a morph to finish
 const int c_BH_SUB = 18;                 // grid half size in 0.5 sub-cells (36x36: 9 cells each way)

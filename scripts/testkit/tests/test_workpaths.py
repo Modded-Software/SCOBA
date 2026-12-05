@@ -6,6 +6,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
@@ -24,9 +25,7 @@ LAYOUT_OWNERS = {
 # Text that hard-codes a place the resolver owns.
 HARD_CODED = (
     (
-        re.compile(
-            r"""(?<![.\w])(?:ROOT|root|project_root\(\))\s*/\s*["'](?:out|build)["']"""
-        ),
+        re.compile(r"""(?<![.\w])(?:ROOT|root|project_root\(\))\s*/\s*["'](?:out|build)["']"""),
         "a join below the repo's out or build",
     ),
     (
@@ -47,12 +46,20 @@ def _sources(*patterns: str) -> list[Path]:
     found: set[Path] = set()
     for pattern in patterns:
         found.update(SCRIPTS.rglob(pattern))
-    return sorted(
-        p for p in found if "vendor" not in p.parts and p not in LAYOUT_OWNERS
-    )
+    return sorted(p for p in found if "vendor" not in p.parts and p not in LAYOUT_OWNERS)
 
 
-def _printed(env: dict[str, str], *args: str) -> subprocess.CompletedProcess:
+class PathsRefused(AssertionError):
+    def __init__(self, error: subprocess.CalledProcessError) -> None:
+        super().__init__(f"paths.sh refused (rc {error.returncode}): {error.stderr}")
+
+
+class PathsTook(AssertionError):
+    def __init__(self, env: dict[str, str], stdout: str) -> None:
+        super().__init__(f"paths.sh took {env}: {stdout}")
+
+
+def _printed(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
     # This run's own exports would win over the file; start from none of them.
     derived = set(workpaths.NAMES) | {"TMPDIR"}
     clean = {key: value for key, value in os.environ.items() if key not in derived}
@@ -66,16 +73,16 @@ def _printed(env: dict[str, str], *args: str) -> subprocess.CompletedProcess:
             check=True,
         )
     except subprocess.CalledProcessError as error:
-        raise AssertionError(f"paths.sh refused (rc {error.returncode}): {error.stderr}") from error
+        raise PathsRefused(error) from error
 
 
 def _refused(env: dict[str, str], *args: str) -> str:
     """What paths.sh prints when it refuses `env`. A run it takes fails the test."""
     try:
         done = _printed(env, *args)
-    except AssertionError as refused:
+    except PathsRefused as refused:
         return str(refused)
-    raise AssertionError(f"paths.sh took {env}: {done.stdout}")
+    raise PathsTook(env, done.stdout)
 
 
 def _exported(env: dict[str, str]) -> dict[str, str]:
@@ -112,6 +119,14 @@ class ResolverTest(unittest.TestCase):
         self.assertEqual(exported["SC2_OUT"], str(other))
         self.assertEqual(exported["SC2_BUILT_MAP"], str(other / "SCOBA256.SC2Map"))
 
+    def test_an_inherited_python_environment_does_not_leak(self) -> None:
+        shared = str(Path(self.temp.name) / "shared-venv")
+        env = {"SC2_WORK": str(self.work), "UV_PROJECT_ENVIRONMENT": shared, "VIRTUAL_ENV": shared}
+        exported = _exported(env)
+        self.assertEqual(exported["UV_PROJECT_ENVIRONMENT"], str(self.work / "venv"))
+        last = _printed(env, "--venv").stdout.splitlines()[-1]
+        self.assertEqual(last, "VIRTUAL_ENV=unset")
+
     def test_a_blank_or_relative_path_is_refused(self) -> None:
         for env in (
             {"SC2_WORK": "  "},
@@ -125,9 +140,7 @@ class ResolverTest(unittest.TestCase):
             if os.stat(inside).st_dev == os.stat(self.work.parent).st_dev:
                 self.skipTest("the scratch folder of this run is on the repo disk")
             self.assertIn("disk of the repository", _refused(env, "--device"))
-            self.assertEqual(
-                _printed({**env, "SC2_ALLOW_REPO_DISK": "1"}, "--device").returncode, 0
-            )
+            self.assertEqual(_printed({**env, "SC2_ALLOW_REPO_DISK": "1"}, "--device").returncode, 0)
 
 
 class ReaderTest(unittest.TestCase):
@@ -156,21 +169,17 @@ class ReaderTest(unittest.TestCase):
                     workpaths.path("SC2_OUT")
         with mock.patch.dict(os.environ):
             os.environ.pop("SC2_OUT", None)
-            with self.assertRaisesRegex(
-                workpaths.PathsError, "make or scripts/playtest.sh"
-            ):
+            with self.assertRaisesRegex(workpaths.PathsError, "make or scripts/playtest.sh"):
                 workpaths.path("SC2_OUT")
         with self.assertRaisesRegex(workpaths.PathsError, "no path variable"):
             workpaths.path("SC2_NOT_A_NAME")
 
     def test_a_path_that_may_be_missing_is_not_checked_for_a_folder(self) -> None:
         with mock.patch.dict(os.environ, {"SC2_BUILT_MAP": "/nowhere/map.SC2Map"}):
-            self.assertEqual(
-                workpaths.path("SC2_BUILT_MAP"), Path("/nowhere/map.SC2Map")
-            )
+            self.assertEqual(workpaths.path("SC2_BUILT_MAP"), Path("/nowhere/map.SC2Map"))
 
 
-def _import_time(tree: ast.Module):
+def _import_time(tree: ast.Module) -> Iterator[ast.expr | ast.stmt]:
     """Expressions Python evaluates when the module is imported."""
     for stmt in tree.body:
         if isinstance(stmt, (ast.Import, ast.ImportFrom)):
@@ -196,18 +205,10 @@ def _import_time(tree: ast.Module):
 
 def _reads_paths(tree: ast.Module) -> set[str]:
     """Module functions that call workpaths.path, directly or through each other."""
-    bodies = {
-        s.name: s
-        for s in tree.body
-        if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
+    bodies = {s.name: s for s in tree.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))}
     found: set[str] = set()
     while True:
-        more = {
-            name
-            for name, body in bodies.items()
-            if name not in found and _calls(body, found)
-        }
+        more = {name for name, body in bodies.items() if name not in found and _calls(body, found)}
         if not more:
             return found
         found |= more
@@ -234,23 +235,17 @@ class CallerTest(unittest.TestCase):
     """Callers ask workpaths when they run; none names a place itself."""
 
     def test_no_module_reads_a_path_at_import(self) -> None:
-        bad = []
+        bad: list[str] = []
         for file in _sources("*.py"):
             tree = ast.parse(file.read_text(encoding="utf-8"))
             local = _reads_paths(tree)
-            bad.extend(
-                f"{file.relative_to(ROOT)}:{node.lineno}"
-                for node in _import_time(tree)
-                if _calls(node, local)
-            )
+            bad.extend(f"{file.relative_to(ROOT)}:{node.lineno}" for node in _import_time(tree) if _calls(node, local))
         self.assertFalse(bad, "\n" + "\n".join(bad))
 
     def test_no_file_hard_codes_a_place_the_resolver_owns(self) -> None:
         bad = []
         for file in _sources("*.py", "*.sh"):
-            for number, line in enumerate(
-                file.read_text(encoding="utf-8").splitlines(), 1
-            ):
+            for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
                 for pattern, what in HARD_CODED:
                     if pattern.search(line):
                         bad.append(f"{file.relative_to(ROOT)}:{number}: {what}")
@@ -265,9 +260,7 @@ class CallerTest(unittest.TestCase):
         )
         bad = []
         for file in _sources("*.py"):
-            for number, line in enumerate(
-                file.read_text(encoding="utf-8").splitlines(), 1
-            ):
+            for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
                 if pattern.search(line) and "mock" not in line:
                     bad.append(f"{file.relative_to(ROOT)}:{number}")
         self.assertFalse(bad, "\n" + "\n".join(bad))

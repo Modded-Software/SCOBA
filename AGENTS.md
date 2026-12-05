@@ -50,7 +50,8 @@ Read these from Galaxy and write them to the bank:
 
 - Harness Galaxy lives in `scripts/testkit/galaxy/`. Assertions live in
   `scripts/testkit/profiles/<profile>.py`. Register the profile in
-  `scripts/testkit/profiles/registry.py`.
+  `scripts/testkit/profiles/registry.py` (map, banks) and
+  `scripts/testkit/profiles/profile_modules.py` (module).
 - The harness is injected into a copy of the built map. It never ships in
   `src/SCOBA.SC2Map`.
 - Each scenario is one bank section: reset, arrange, act, wait in game time,

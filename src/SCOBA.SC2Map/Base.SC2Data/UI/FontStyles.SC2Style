@@ -27,5 +27,8 @@
     <!-- The Reset button at the bottom centre of the stats and abilities
          panels (R-PROG-65): a small font, it fits the panel's border. -->
     <Style name="SCOBAPanelReset" template="TalentTreeButtonText" height="12" textcolor="255,255,255,255"/>
+    <!-- Chat (R-UI-11): the stock ChatDisplay at 66 % (22 to 15), lines
+         from the top, under the bars. -->
+    <Style name="SCOBAChat" template="ChatDisplay" height="15" vjustify="Top"/>
     <Style name="SCOBAOrderButton" template="TalentTreeButtonText" styleflags="Underline" textcolor="255,255,255,255" highlightcolor="255,255,255,255"/>
 </StyleFile>

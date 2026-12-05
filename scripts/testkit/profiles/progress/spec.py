@@ -20,10 +20,13 @@ from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.profiles.registry import PROFILE_BANKS, profile_output
+from testkit.runner import TestContext, TestRunSpec
 
-from ...map_builder import TestMapSpec
-from ...runner import TestRunSpec
-from ..registry import PROFILE_BANKS, profile_output
+from .progress_balance import check_balance
 from .progress_base import (
     FLOATER_ICON_SIZE,
     ICON,
@@ -106,25 +109,104 @@ from .progress_xp import (
 
 # The names of the parts that are names of this module too.
 __all__ = [
-    "ARC_GRAVITY", "ARC_LOOP", "ARC_MANY", "ARC_MATH_STARTS", "ARC_OLD_HEIGHT_1000", "ARC_POOL", "ARC_SIDE", "ARC_UP",
-    "BOUNTY_PERCENT", "CHECKS", "ENERGY", "ENERGY_REGEN", "FLOATER_ICON_SIZE", "GROUPS", "HARNESS_FILES",
-    "HERO_START", "HIRE_OK", "HIRE_OWN", "HIRE_POOR", "ICON", "ICON_SIZE", "LIFE", "LIFE_REGEN", "RANDOM",
-    "REGEN_BASE_1000", "REGEN_STEP", "SPEED", "STATS", "STAT_STEP", "STRAY_ROWS", "TOL_1000", "TOSH_HITS",
-    "TOSH_MAX_1000", "TOSH_MIN_1000", "XP_DIVISOR", "XP_FAR_FLOOR", "XP_FAR_R", "XP_FLOOR_LIFE", "XP_FULL_R",
-    "XP_LIFE", "XP_MULT", "arc_flight", "arc_height", "arc_top", "bounty_share", "check", "check_bounty",
-    "check_floater", "check_floater_math", "check_floater_start", "check_hero", "check_hire", "check_kill_line",
-    "check_reset", "check_save", "check_skills",
-    "check_stat_nocap", "check_stat_pct", "check_stat_pool", "check_stat_random", "check_stat_regen",
-    "check_stat_switch", "check_stats", "check_tree", "check_wallet", "check_weapon", "check_wol", "check_xp",
-    "check_xp_heal", "heal_xp",
+    "ARC_GRAVITY",
+    "ARC_LOOP",
+    "ARC_MANY",
+    "ARC_MATH_STARTS",
+    "ARC_OLD_HEIGHT_1000",
+    "ARC_POOL",
+    "ARC_SIDE",
+    "ARC_UP",
+    "BOUNTY_PERCENT",
+    "CHECKS",
+    "ENERGY",
+    "ENERGY_REGEN",
+    "FLOATER_ICON_SIZE",
+    "GROUPS",
+    "HARNESS_FILES",
+    "HERO_START",
+    "HIRE_OK",
+    "HIRE_OWN",
+    "HIRE_POOR",
+    "ICON",
+    "ICON_SIZE",
+    "LIFE",
+    "LIFE_REGEN",
+    "RANDOM",
+    "REGEN_BASE_1000",
+    "REGEN_STEP",
+    "SPEED",
+    "STATS",
+    "STAT_STEP",
+    "STRAY_ROWS",
+    "TOL_1000",
+    "TOSH_HITS",
+    "TOSH_MAX_1000",
+    "TOSH_MIN_1000",
+    "XP_DIVISOR",
+    "XP_FAR_FLOOR",
+    "XP_FAR_R",
+    "XP_FLOOR_LIFE",
+    "XP_FULL_R",
+    "XP_LIFE",
+    "XP_MULT",
+    "arc_flight",
+    "arc_height",
+    "arc_top",
+    "bounty_share",
+    "check",
+    "check_balance",
+    "check_bounty",
+    "check_floater",
+    "check_floater_math",
+    "check_floater_start",
+    "check_hero",
+    "check_hire",
+    "check_kill_line",
+    "check_reset",
+    "check_save",
+    "check_skills",
+    "check_stat_nocap",
+    "check_stat_pct",
+    "check_stat_pool",
+    "check_stat_random",
+    "check_stat_regen",
+    "check_stat_switch",
+    "check_stats",
+    "check_tree",
+    "check_wallet",
+    "check_weapon",
+    "check_wol",
+    "check_xp",
+    "check_xp_heal",
+    "heal_xp",
     "kill_xp",
-    "map_spec", "on_ready", "resource_text", "run_spec", "selected_group", "volume_mid", "xp_factor",
+    "map_spec",
+    "on_ready",
+    "resource_text",
+    "run_spec",
+    "selected_group",
+    "volume_mid",
+    "xp_factor",
 ]
 
 ROOT = project_root()
 GROUPS = (
-    "hero", "stats", "xp", "bounty", "hire", "weapon", "floater", "save", "wallet", "killline", "skills", "wol",
-    "tree", "reset",
+    "hero",
+    "stats",
+    "xp",
+    "bounty",
+    "hire",
+    "weapon",
+    "floater",
+    "save",
+    "wallet",
+    "killline",
+    "skills",
+    "wol",
+    "tree",
+    "reset",
+    "balance",
 )
 HARNESS = ROOT / "scripts" / "testkit" / "galaxy"
 # The harness files in their include order: what the groups share, the
@@ -143,14 +225,22 @@ HARNESS_FILES = (
     HARNESS / "progress" / "progress_wol.galaxy",
     HARNESS / "progress" / "progress_tree.galaxy",
     HARNESS / "progress" / "progress_reset.galaxy",
+    HARNESS / "progress" / "progress_balance.galaxy",
     HARNESS / "progress" / "progress.galaxy",
 )
+
+
+class UnknownGroup(SystemExit):
+    """SC2_TEST_GROUP names no group of this profile."""
+
+    def __init__(self, group: str) -> None:
+        super().__init__(f"unknown progress group: {group}; choose all or one of {', '.join(GROUPS)}")
 
 
 def selected_group() -> str:
     group = os.environ.get("SC2_TEST_GROUP", "all")
     if group != "all" and group not in GROUPS:
-        raise SystemExit(f"unknown progress group: {group}; choose all or one of {', '.join(GROUPS)}")
+        raise UnknownGroup(group)
     return group
 
 
@@ -166,11 +256,11 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def check_stats(checks) -> None:
+def check_stats(checks: Checks) -> None:
     check_stat_pct(checks)
     check_stat_regen(checks)
     check_stat_nocap(checks)
@@ -194,13 +284,11 @@ CHECKS = {
     "wol": check_wol,
     "tree": check_tree,
     "reset": check_reset,
+    "balance": check_balance,
 }
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.true("meta", "", "hero")
     checks.eq("progress_end", "", "RealClicks", 0)

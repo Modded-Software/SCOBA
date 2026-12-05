@@ -5,10 +5,13 @@ from __future__ import annotations
 import contextlib
 import io
 import unittest
+from collections.abc import Sequence
 
+from testkit.bank import BankSection, BankValue
 from testkit.checks import Checks
 from testkit.profiles.combat_parts import combat_keys_log as keys_log
 from testkit.profiles.combat_parts import combat_keys_real as real
+from testkit.profiles.combat_parts.combat_keys_real import SECTION, Step
 
 MARK = (
     "ms=58000 pos=120.00;118.50 travel=1.54 raw=10 keys=10 flags=10 held=0 strafe=1 aim=0 root=0 ticks=900 steps=140"
@@ -18,51 +21,59 @@ CODES = keys_log.GAME_CODES
 NAMES = keys_log.GAME_NAMES
 
 
-def edge_text(steps: tuple[tuple, ...] = real.SEQUENCE) -> str:
+def edge_text(steps: Sequence[Step] = real.SEQUENCE) -> str:
     """The edge log of a game that saw every key and button of the sequence."""
     edges = []
     ms = 40000
     for step in steps:
         ms += 60
-        if step[0] in ("down", "up"):
-            edge = step[0][0]
-            if step[1] in NAMES:
-                edges.append(f"{ms}{edge}{NAMES[step[1]]}")
-            edges.append(f"{ms}{edge}k{CODES[step[1]]}")
-        elif step[0] in ("press", "release"):
-            edges.append(f"{ms}{'d' if step[0] == 'press' else 'u'}B{step[1]}")
+        match step:
+            case ("down" | "up" as op, str() as key):
+                if key in NAMES:
+                    edges.append(f"{ms}{op[0]}{NAMES[key]}")
+                edges.append(f"{ms}{op[0]}k{CODES[key]}")
+            case ("press" | "release" as op, int() as button):
+                edges.append(f"{ms}{'d' if op == 'press' else 'u'}B{button}")
     return " ".join(edges) + " "
 
 
-def edge_values(**over) -> dict:
+def edge_values(**over: BankValue) -> BankSection:
     """The edge log keys of a key_combo section in which the recorder behaves."""
-    values = {"moveEdges": edge_text(), "marks0": 0, "marks1": 1, "seq0": 200, "seq1": 364, "markText": MARK}
+    values: BankSection = {
+        "moveEdges": edge_text(),
+        "marks0": 0,
+        "marks1": 1,
+        "seq0": 200,
+        "seq1": 364,
+        "markText": MARK,
+    }
     values.update(over)
     return values
 
 
-def host_lines(steps: tuple[tuple, ...] = real.SEQUENCE) -> list[str]:
+def host_lines(steps: Sequence[Step] = real.SEQUENCE) -> list[str]:
     """The host key log of a sequence that stayed in the game window."""
     lines = ["1000 start hz=250", "1004 focus id=0x3c00007 game=1", "1004 state down="]
     ms = 1004
     for step in steps:
         ms += 80
-        if step[0] in ("down", "up"):
-            lines.append(f"{ms} {step[0][0]} {step[1]}")
-        elif step[0] in ("press", "release"):
-            lines.append(f"{ms} {'d' if step[0] == 'press' else 'u'} B{step[1]}")
+        match step:
+            case ("down" | "up" as op, str() as key):
+                lines.append(f"{ms} {op[0]} {key}")
+            case ("press" | "release" as op, int() as button):
+                lines.append(f"{ms} {'d' if op == 'press' else 'u'} B{button}")
     return [*lines, f"{ms + 4} end reason=stop"]
 
 
-def failed(values: dict) -> list[str]:
-    checks = Checks({keys_log.SECTION: values})
+def failed(values: BankSection) -> list[str]:
+    checks = Checks({SECTION: values})
     with contextlib.redirect_stdout(io.StringIO()):
         keys_log.check_edge_log(checks)
-    return [str(r["section"]) for r in checks.results if r["status"] == "FAIL"]
+    return [str(r.section) for r in checks.results if r.status == "FAIL"]
 
 
 class EdgeLogCheckTests(unittest.TestCase):
-    def assert_fails(self, values: dict, name: str) -> None:
+    def assert_fails(self, values: BankSection, name: str) -> None:
         got = failed(values)
         self.assertTrue(any(name in item for item in got), f"{name} not in {got}")
 
@@ -76,7 +87,9 @@ class EdgeLogCheckTests(unittest.TestCase):
     def test_sent_counts(self) -> None:
         want = keys_log.sent_counts()
         self.assertEqual([want[name] for name in ("dW", "uW", "dS", "uS", "dA", "uA", "dD", "uD")], [4] * 8)
-        self.assertEqual([want[name] for name in ("dk35", "uk35", "dk31", "uk31", "dk13", "uk13", "dk16", "uk16")], [4] * 8)
+        self.assertEqual(
+            [want[name] for name in ("dk35", "uk35", "dk31", "uk31", "dk13", "uk13", "dk16", "uk16")], [4] * 8
+        )
         self.assertEqual((want["dk25"], want["uk25"]), (1, 1))
         self.assertEqual([want[name] for name in ("dB1", "uB1", "dB2", "uB2", "dB3", "uB3")], [3, 3, 2, 2, 2, 2])
 
@@ -102,7 +115,9 @@ class EdgeLogCheckTests(unittest.TestCase):
         # Negative. Run combat/20261127-165541: a NumLock tap (k81) with
         # every key event.
         for extra in ("59000dk0 ", "59000rk81*37from57812 "):
-            self.assertEqual(failed(edge_values(moveEdges=edge_text() + extra)), ["key_combo edge log: no key the host did not send"])
+            self.assertEqual(
+                failed(edge_values(moveEdges=edge_text() + extra)), ["key_combo edge log: no key the host did not send"]
+            )
 
     def test_a_tap_counts_as_a_down_and_an_up(self) -> None:
         # M down and up with no edge between is one taps entry.
@@ -123,7 +138,10 @@ class EdgeLogCheckTests(unittest.TestCase):
         self.assert_fails(edge_values(seq1=234), "mark wrote its rows and edges")
 
     def test_edge_counts(self) -> None:
-        self.assertEqual(keys_log.edge_counts("100dW 100dk35 220dB1 300uk35 300uW junk "), {"dW": 1, "dk35": 1, "dB1": 1, "uk35": 1, "uW": 1})
+        self.assertEqual(
+            keys_log.edge_counts("100dW 100dk35 220dB1 300uk35 300uW junk "),
+            {"dW": 1, "dk35": 1, "dB1": 1, "uk35": 1, "uW": 1},
+        )
         self.assertEqual(keys_log.edge_counts("400rk81*3from120 450dk81 "), {"dk81": 4, "uk81": 3})
         self.assertEqual(keys_log.edge_counts(None), {})
 

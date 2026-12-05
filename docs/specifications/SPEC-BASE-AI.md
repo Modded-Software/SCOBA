@@ -51,6 +51,7 @@ can judge it.
 | R-BASE-33 | [built] | `macro`: supply used + supply lost grows within every 2 minutes (`baseai_live.galaxy` death counter); an attacker lost units |
 | R-BASE-34 | [built] | `macro`: attackers ≥ 4 by t480, an owner attacks twice (state 3 left and entered again); `at least 3 owners expanded by t480` |
 | R-BASE-37 | [tested] (`mode` middle `20261127-002028`, 3v3 `20261127-001611`) | `mode` group in both modes (4.10); validator `base_mode.check_script`; host `test_base_mode.py` |
+| R-BASE-38 | [tested] (`repair` `20261203-131716`) | `repair` group (4.11): a damaged player 7 AutoTurret gets 2 SCVs of owner 11 with repair orders on it, its life rises to full, they go back to the AI and gather again. Negative: none at full life; none for a damaged SensorTower; a turret killed during repair releases its SCVs, none stuck |
 | R-BASE-30 | [tested] (`hall` `20261119-203139`, `-172941`, `-135358`; earlier script legs: `20261119-115642`, `-121141`, `macro` `-120004`) | `hall` group: the engine pathing grid (36x36 sub-cells of 0.5) of the starting CC covers the measured feet outline; built, created and landed CCs equal them; open while flying and after death; an SCV mines. `macro`: every Terran CC covers the measured cells at t1; the Orbital Command links `FootprintSCOBAHall1x1` |
 
 ## 2. Facts
@@ -503,6 +504,23 @@ else is ordered.
   map. The `gas`, `macro` and `hall` groups call `gf_BaseAiCreateLane`
   per lane and do not read the mode.
 
+### 4.11 Lane turret repair (R-BASE-38)
+
+- `systems/base/turret_repair.galaxy`, `gt_RepairTick` every 1 game s.
+- Turrets: `AutoTurret`, `PerditionTurret`, `PerditionTurretUnderground`,
+  `KorhalPalaceTurret` of player 7, alive, life below 100 %.
+- Helpers: Terran base owners (roster) with `gv_baseAiStarted` and
+  `gf_BaseAiIsAiPlayer`. An SCV is free when the AI plays it (no script
+  control, no hire, no gas or repair work) and its order is
+  `SCVHarvest`. Per turret up to 2, nearest first.
+- Order: stock `Repair` on the turret. The engine then marks the SCV script
+  controlled; `gf_BaseAiUnitIsAi` still counts it (`gf_RepairHas`).
+- Release: turret full or dead, SCV dead, or its order no longer `Repair`:
+  `AISetUnitScriptControlled(false)`, as `base_gas` does. A refused order
+  is released at once (`gv_repairRefused`).
+- Player 7 is no enemy of owner 11 (run `20261203-131716`, `enemy7` 0), so
+  the stock `Repair` filter (no `Enemy`) accepts its turrets.
+
 ## 5. Files
 
 | File | Role |
@@ -511,20 +529,21 @@ else is ordered.
 | `scripts/expand_map.py` | Calls `resources.apply` after footprints, before flora; calls `melee_map.apply` after Regions scale |
 | `scripts/testkit/tests/test_resources.py` | Host tests R-BASE-3, 8, 26 |
 | `scripts/mapgen/melee_map.py` | Start locations (Objects, MapInfo records), depot owners, `check` for the validator (4.7a) |
-| `scripts/testkit/profiles/baseai_melee.py`, `scripts/testkit/tests/test_melee_map.py` | `macro` melee checks (A11 to A13); host tests R-BASE-24, 27 to 29 |
+| `scripts/testkit/profiles/baseai/baseai_melee.py`, `scripts/testkit/tests/test_melee_map.py` | `macro` melee checks (A11 to A13); host tests R-BASE-24, 27 to 29 |
 | `scripts/flora/scene.py`, `scripts/flora/build.py` | Site keep-outs |
 | `scripts/validate-map.py` | `check_base_sites`, `c_BASE_AI_ENABLED`, `c_BASE_AI_MODE` (`base_mode.check_script`) |
 | `src/SCOBA.SC2Map/scripts/app/data/base_sites.galaxy` | Site table (empty in `src/`) |
 | `src/SCOBA.SC2Map/scripts/app/core/base_ai.galaxy` | Constants, state |
 | `src/SCOBA.SC2Map/scripts/app/systems/base/base_ai.galaxy` | Exclusion, bases, AI start |
 | `src/SCOBA.SC2Map/scripts/app/systems/base/base_gas.galaxy` | Gas orders for the base owners (4.9) |
-| `scripts/testkit/galaxy/baseai/baseai_gas.galaxy` (core), `baseai_gas_build`, `baseai_gas_probe`, `baseai_gas_help`, `baseai_gas_map`, `baseai_gas_main` (`.galaxy`); `scripts/testkit/profiles/baseai_gas.py` | `gas` group: 6x6 checks (R-BASE-35), gas orders (R-BASE-36), probe modes of section 8 |
+| `src/SCOBA.SC2Map/scripts/app/systems/base/turret_repair.galaxy`; `scripts/testkit/galaxy/baseai/baseai_repair.galaxy`, `scripts/testkit/profiles/baseai/baseai_repair.py` | Lane turret repair (4.11) and its `repair` group |
+| `scripts/testkit/galaxy/baseai/baseai_gas.galaxy` (core), `baseai_gas_build`, `baseai_gas_probe`, `baseai_gas_help`, `baseai_gas_map`, `baseai_gas_main` (`.galaxy`); `scripts/testkit/profiles/baseai/baseai_gas.py` | `gas` group: 6x6 checks (R-BASE-35), gas orders (R-BASE-36), probe modes of section 8 |
 | `src/SCOBA.SC2Map/scripts/app/main.galaxy`, `header.galaxy`, `app/init.galaxy` | Includes, declarations, init order |
 | `spawns.galaxy`, `air_creep.galaxy`, `hero_switch.galaxy`, `hero_drop.galaxy`, `medic.galaxy`, `companion.galaxy`, `aim.galaxy`, `intro.galaxy` | Exclusion calls |
-| `scripts/testkit/galaxy/baseai/baseai.galaxy`, `baseai_macro.galaxy`, `baseai_flight.galaxy`, `scripts/testkit/profiles/baseai.py` (wiring), `baseai_probe.py`, `baseai_macro.py`, `baseai_flight.py`, `baseai_viking.py`, `baseai_common.py` | In-game tests |
-| `scripts/testkit/profiles/baseai_env.py`, `baseai_patch.py`, `baseai_scan.py` | Run switches; A/B data patches of the probe map (lane mode, depot, gas scan) |
-| `scripts/mapgen/base_mode.py`, `scripts/testkit/galaxy/baseai/baseai_mode.galaxy`, `scripts/testkit/profiles/baseai_mode.py`, `scripts/testkit/tests/test_base_mode.py` | Lane mode (4.10): validator check, test patch, `mode` group, host tests |
-| `scripts/testkit/profiles/registry.py`, `scripts/testkit/map_builder.py`, `scripts/playtest.sh` | Profile, switch, entry point |
+| `scripts/testkit/galaxy/baseai/baseai.galaxy`, `baseai_macro.galaxy`, `baseai_flight.galaxy`, `scripts/testkit/profiles/baseai/spec.py` (wiring), `baseai_probe.py`, `baseai_macro.py`, `baseai_flight.py`, `baseai_viking.py`, `baseai_common.py` | In-game tests |
+| `scripts/testkit/profiles/baseai/baseai_env.py`, `baseai_patch.py`, `baseai_scan.py` | Run switches; A/B data patches of the probe map (lane mode, depot, gas scan) |
+| `scripts/mapgen/base_mode.py`, `scripts/testkit/galaxy/baseai/baseai_mode.galaxy`, `scripts/testkit/profiles/baseai/baseai_mode.py`, `scripts/testkit/tests/test_base_mode.py` | Lane mode (4.10): validator check, test patch, `mode` group, host tests |
+| `scripts/testkit/profiles/registry.py`, `scripts/testkit/profiles/profile_modules.py`, `scripts/testkit/map_builder.py`, `scripts/playtest.sh` | Profile, switch, entry point |
 | `scripts/testkit/tests/test_base_sites.py`, `test_base_ai.py` | Host tests |
 | `README.md` | Feature and command list |
 
@@ -541,6 +560,7 @@ is one bank section. Windows are in game time.
 | `macro` | All six lane owners, waves on, 8 game minutes, the operator in the Alt+4 Wraith. Per owner: minerals collected; workers, supply made, makers, fighters at t480; supply used plus supply lost (R-BASE-33: a harness death counter adds `c_unitPropSuppliesUsed` of every dying owner unit) grows within every 2 minutes; an owner whose fighters fell makes new fighters within 2 minutes (`FightersMade` counter). Terran halls: a CC links the measured footprint (R-FP-10) and its engine grid blocks every measured cell; an Orbital Command links `FootprintSCOBAHall1x1`; `PlacementFootprint` `FootprintSCOBAHall1x1`. Wraith flight as in `flight`. | Not supply-capped for 2 minutes. Hall: a Barracks refused at the four leg centres (±6, ±6); origin open; none of 4 directions blocked at 1.0 (R-BASE-30). Raw: the grid. |
 | `hall` | The first Terran lane owner, no waves, a script-controlled hall at a clear point A and a landing point B at least 20 away (19x19 pathable each). The engine pathing grid (36x36 sub-cells of 0.5) at A and B against the feet outline the build generates. Before: both open, a Barracks fits at each leg centre. Built by an SCV: grid A equals the cells, legs refuse a Barracks, origin open. Killed under construction: open. Created: equals; one SCV mines from a field 11 south in 25 s. Lift-off (4 s): both open. Land at B (polled up to 60 game s, then 2 s): B equals, A open. Killed: open. Last: lanes 1-3 started by the game path (`gf_BaseAiCreateLane`); each starting CC covers every cell and stands within half a cell per axis of its start point (the cell-centre snap). | Nothing blocked while flying, at the old point, or after death. Origin and 1.0 open on the ground. |
 | `gas` | Runs by name only (about 5 min). Lanes 1 and 4 (owners 9, 10): no AI; a script worker builds on a placed geyser; geyser, building under construction and finished building block the 6x6 (R-BASE-35). AI lanes (owners 11 to 14), 240 game s: a finished gas building on both placed geysers, 3 crew workers each, all counted as AI units, gas taken from each geyser, `GasCollected` > 0 at t180 and higher at t240 (R-BASE-36). Last, one case per owner: owner 11's gas building on its first geyser is killed (slot free after two looks, crew not script controlled and gathering again, a new build within 30 game s); a crew member of owner 12 gets a move order (it leaves the crew, is not script controlled, still an AI unit, the crew is full again, the AI gives it a gather or build order within 30 game s); owner 13's gas building is set to 0 gas (slot free, crew handed back, still free 20 game s later, no builder sent to its geyser). Raw: `CrewScript` (the engine's script-control mark). Probe modes by environment (`SC2_BA_GAS_SCAN`, `HELP`, `RING`, `TOWN`, `EXTRA`) turn the map's gas orders off. | Bare ground takes no gas building. No map gas order at t1. No map gas order for owners 9 and 10. No worker script controlled without gas work (`Stuck` 0), at the end and after the kill. |
+| `repair` | R-BASE-38 (4.11), about 1.5 min. Lane 2 (owner 11) started by `gf_BaseAiCreateLane`, no waves, no air creeps; after 20 game s a player 7 AutoTurret 10 south of the start. Set to 30 %: 2 SCVs of owner 11 with a `Repair` order on it; life above 30 % at 10 s, full within 60 s; then no slot, free of script control, AI units, gathering within 30 s. | Full life: no order. Damaged SensorTower of player 7: none. Turret killed during repair: slots freed, no SCV script controlled, `Stuck` 0. |
 | `mode` | R-BASE-37 (4.10), about 2.5 min. Run once per mode: `SC2_BA_MODE=middle` and `SC2_BA_MODE=3v3`. Unit: `gf_BaseAiLaneHasBase` for lanes 0 to 7 in both modes (middle: lanes 1, 4; 3v3: 1 to 6). Integration: the map-init path `gf_BaseAiInitMode(c_BASE_AI_MODE)`, waves on, no air creeps. Per owner with a base: AI started, one hall and 12 workers at t1, a hall and minerals collected at t120. Every seat has wave units: the peak of 2 s looks over 120 game s is above 0 (lane 6 lands after t60). The bank's `mode` equals the asked mode. | Per owner without a base, at t1 and t120: no AI, no hall, no worker, no new unit, no gas order, nothing mined. Nothing for any owner at t0, before the init. |
 | `flight` | Alt+4 Viking (regular unit, PNC), no lanes, no waves. W held and LMB+RMB held: ground speed within 10 % of the unit's speed property, which equals its data speed. Space 1 s climbs 4, Ctrl 1 s descends 4 (within 1), camera = base + flight. Land and lift by the hero morph pair: landed type `SCOBAVikingHeroAssault` on the ground; lifted type `SCOBAVikingHero` at speed 12. Raw: the height methods of F17, each form's ability list. | Speed not Tosh's. Height holds after each release. No jump on the flyer. No TPS, no Stand. No stock morph in either hero form; lift is not a stock `VikingFighter`. A / D: no flag, no move, no turn; the release keeps a move order. Control: Tosh on A moves along camera yaw + 90 (within 20). |
 | `macro` raw (A11 to A13) | Per owner at t0 and every minute: `StartLoc100`, `GroundStartLocs`, `TotalStartLocs`, `NumEnemies`, `NumTeams`, `EnemyBuildings`, `OpeningType`, `AttackState`, wave sizes (main, attack), `NearbyOpen`, town state per slot. Asserts: start location equals the hall point; ground start locs > 0; enemies > 0; at least 3 owners hold a hall at a site by t480; at least 4 owners in attack state by t480 and one owner enters it twice (R-BASE-34). | No `AIExpand` call by script (counter stays 0). |

@@ -1,0 +1,124 @@
+// Zone control harness (REQ-ZONES): what the groups share. Each scenario
+// resets: the zone tick and the timed packs off, the made units removed,
+// every zone state back to nobody, the income carry and counters zeroed.
+
+const string c_ZT_TERRAN_BUILDING = "SupplyDepot";
+const string c_ZT_ZERG_BUILDING = "EvolutionChamber";
+const int c_ZT_TERRAN_OWNER = 9;
+const int c_ZT_ZERG_OWNER = 10;
+const int c_ZT_X_CENTER = 0;
+const int c_ZT_X_TOP = 1;
+const int c_ZT_X_BOTTOM = 2;
+const int c_ZT_JUNGLE = 3;              // the first generated zone
+
+unitgroup gv_ztMade;
+
+void gf_ZtInit () {
+    gv_ztMade = UnitGroupEmpty();
+    if (gv_zoneCount == 0) {
+        gf_ZonesLoad();
+    }
+}
+
+// Raw: every zone's state and structures as the map starts.
+void gf_ZtDump (string lp_s) {
+    int lv_z;
+    string lv_k;
+    string lv_list;
+    unitgroup lv_g;
+    unit lv_u;
+
+    gf_ZoneStep();
+    for (lv_z = 0; lv_z < gv_zoneCount; lv_z += 1) {
+        lv_k = "z" + IntToString(lv_z);
+        lv_list = "";
+        lv_g = UnitGroup(null, c_playerAny, gv_zoneRegion[lv_z], UnitFilter((1 << c_targetFilterStructure), 0, 0, (1 << (c_targetFilterDead - 32))), 0);
+        UnitGroupLoopBegin(lv_g);
+        for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+            lv_u = UnitGroupLoopCurrent();
+            lv_list = lv_list + UnitGetType(lv_u) + "/" + IntToString(UnitGetOwner(lv_u)) + " ";
+        }
+        UnitGroupLoopEnd();
+        BankValueSetFromString(gv_dbgBank, lp_s, lv_k + "Name", gv_zoneName[lv_z]);
+        BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "State", gv_zoneState[lv_z]);
+        BankValueSetFromString(gv_dbgBank, lp_s, lv_k + "Structures", lv_list);
+    }
+    BankSave(gv_dbgBank);
+}
+
+void gf_ZtReset () {
+    int lv_z;
+    int lv_p;
+
+    gv_zoneOn = false;
+    gv_hkOn = false;
+    UnitGroupLoopBegin(gv_ztMade);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        UnitRemove(UnitGroupLoopCurrent());
+    }
+    UnitGroupLoopEnd();
+    gv_ztMade = UnitGroupEmpty();
+    UnitGroupLoopBegin(gv_hkUnits);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        UnitRemove(UnitGroupLoopCurrent());
+    }
+    UnitGroupLoopEnd();
+    Wait(0.125, c_timeGame);
+    for (lv_z = 0; lv_z < gv_zoneCount; lv_z += 1) {
+        gv_zoneState[lv_z] = c_ZONE_NONE;
+    }
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_zoneCarryM[lv_p] = 0.0;
+        gv_zoneCarryG[lv_p] = 0.0;
+        gv_zonePaidM[lv_p] = 0;
+        gv_zonePaidG[lv_p] = 0;
+    }
+    gv_zoneMsgGained[c_ZONE_TERRAN] = 0;
+    gv_zoneMsgGained[c_ZONE_ZERG] = 0;
+    gv_zoneMsgLost[c_ZONE_TERRAN] = 0;
+    gv_zoneMsgLost[c_ZONE_ZERG] = 0;
+    gv_zoneMsgCount = 0;
+    gv_zoneMsgLast = "";
+}
+
+point gf_ZtAt (int lp_zone, fixed lp_dx) {
+    point lv_c = RegionGetCenter(gv_zoneRegion[lp_zone]);
+
+    return Point(PointGetX(lv_c) + lp_dx, PointGetY(lv_c));
+}
+
+unit gf_ZtPutAt (int lp_player, string lp_type, point lp_at, bool lp_construct) {
+    int lv_style = c_unitCreateIgnorePlacement;
+
+    if (lp_construct) {
+        lv_style = lv_style | c_unitCreateConstruct;
+    }
+    UnitCreate(1, lp_type, lv_style, lp_player, lp_at, 270.0);
+    UnitGroupAdd(gv_ztMade, UnitLastCreated());
+    return UnitLastCreated();
+}
+
+unit gf_ZtPut (int lp_player, string lp_type, int lp_zone, fixed lp_dx, bool lp_construct) {
+    return gf_ZtPutAt(lp_player, lp_type, gf_ZtAt(lp_zone, lp_dx), lp_construct);
+}
+
+// The zone's state after one scan, with its counts and the made unit's
+// engine state.
+void gf_ZtSnapZone (string lp_s, string lp_k, int lp_zone) {
+    gf_ZoneStep();
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "State", gv_zoneState[lp_zone]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "BuiltT", gv_zoneBuilt[lp_zone][c_ZONE_TERRAN]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "BuiltZ", gv_zoneBuilt[lp_zone][c_ZONE_ZERG]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Building", gv_zoneBuilding[lp_zone]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "HeldT", gv_zoneHeld[c_ZONE_TERRAN]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "HeldZ", gv_zoneHeld[c_ZONE_ZERG]);
+}
+
+void gf_ZtUnitRaw (string lp_s, string lp_k, unit lp_u) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Alive", UnitIsAlive(lp_u));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Owner", UnitGetOwner(lp_u));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "UnderCon", UnitTestState(lp_u, c_unitStateUnderConstruction));
+    if (UnitIsAlive(lp_u)) {
+        BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "InZone", libNtve_gf_UnitInRegion(lp_u, gv_zoneRegion[c_ZT_X_CENTER]));
+    }
+}

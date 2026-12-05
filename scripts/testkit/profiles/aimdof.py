@@ -10,12 +10,18 @@ from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
+CANDIDATES = 10  # banked candidate rows, keys "1" to "10"
+CANDIDATE_PARTS = 5  # comma-separated fields per row; field 3 is arm x100, field 4 the aim flag
+ARM_100 = 100  # arm 1.0, x100
+ARM_TOL_100 = 10
 
 
 def map_spec() -> TestMapSpec:
@@ -36,23 +42,23 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.eq("ad_end", "", "RealClicks", 0)
-    for k in (str(i) for i in range(1, 11)):
-        raw = str(checks.value("ad", "", k) or "")
-        parts = raw.split(",")
-        ok = len(parts) == 5 and abs(int(parts[3]) - 100) <= 10 and parts[4] == "1"
-        print(f"ad candidate {k} arm 1 and aiming (blur: operator check) raw={raw} {'PASS' if ok else 'FAIL'}")
-        if not ok:
-            checks.failures += 1
+    for k in (str(i) for i in range(1, CANDIDATES + 1)):
+        raw = checks.text("ad", "", k)
+        parts = raw.split(",") if raw is not None else []
+        ok = (
+            len(parts) == CANDIDATE_PARTS
+            and parts[3].lstrip("-").isdigit()
+            and abs(int(parts[3]) - ARM_100) <= ARM_TOL_100
+            and parts[4] == "1"
+        )
+        checks.report("ad", f"candidate {k} arm 1 and aiming (blur: operator check)", ok, f"raw={raw}")
 
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:

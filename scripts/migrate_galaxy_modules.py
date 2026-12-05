@@ -4,11 +4,12 @@
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
-from typing import NotRequired, TypedDict
+
+from pydantic import BaseModel, Field
 
 from project_root import project_root
+from records import Frozen
 
 ROOT = project_root()
 SRC = ROOT / "src" / "SCOBA.SC2Map"
@@ -17,18 +18,15 @@ OUT = SRC / "scripts" / "app"
 MAPSCRIPT = SRC / "MapScript.galaxy"
 COMBAT = SRC / "scripts" / "combat.galaxy"
 
-FUNC_RE = re.compile(
-    r"^([A-Za-z_][A-Za-z0-9_ ]*?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^;]*)\)\s*\{\s*$"
-)
-PROTO_RE = re.compile(
-    r"^[A-Za-z_][A-Za-z0-9_ ]*\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^;]*\)\s*;\s*$"
-)
+FUNC_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_ ]*?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^;]*)\)\s*\{\s*$")
+PROTO_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_ ]*\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^;]*\)\s*;\s*$")
 GLOBAL_RE = re.compile(
     r"^[A-Za-z_][A-Za-z0-9_]*(?:[ ]*\[[^\]]*\])*[ ]+"
     r"[A-Za-z_][A-Za-z0-9_]*(?:[ ]*\[[^\]]*\])*[ ]*;[ ]*$"
 )
 
 SKIP_FUNCS = {"InitLibs", "InitGlobals", "InitTriggers", "InitMap"}
+INIT_FUNCS = ("InitGlobals", "InitLibs")  # kept for core/config and app/init
 
 MODULE = {
     "gf_InitializeLevelingInterface": "ui/stats_dialog",
@@ -273,105 +271,133 @@ INIT_CALLS = [
 ]
 
 
-def split_file(path: Path) -> dict[str, list[str]]:
+class Split(BaseModel):
+    """The pieces of one monolith, in file order (an accumulator)."""
+
+    constants: list[str] = Field(default_factory=list)
+    types: list[list[str]] = Field(default_factory=list)
+    globals: list[str] = Field(default_factory=list)
+    prototypes: list[str] = Field(default_factory=list)
+    functions: list[tuple[str, list[str]]] = Field(default_factory=list)
+
+
+def _block(lines: list[str], index: int, end: str) -> tuple[list[str], int]:
+    """The lines from index through the first line that is end; the next index."""
+    block = [lines[index]]
+    index += 1
+    while index < len(lines):
+        block.append(lines[index])
+        if lines[index].rstrip() == end:
+            return block, index + 1
+        index += 1
+    return block, index
+
+
+def _skipped(stripped: str) -> bool:
+    return not stripped or stripped.startswith(("//", "include "))
+
+
+def _single(result: Split, line: str) -> None:
+    """File a one-line piece; other lines are dropped."""
+    stripped = line.strip()
+    if PROTO_RE.match(line):
+        result.prototypes.append(line)
+    elif stripped.startswith("const "):
+        if "c_SCOBA_BUILD_STAMP" not in line:
+            result.constants.append(line)
+    elif GLOBAL_RE.match(line):
+        result.globals.append(line)
+
+
+def split_file(path: Path) -> Split:
     lines = path.read_text(encoding="utf-8").splitlines()
-    result: dict[str, list[str]] = {
-        "constants": [],
-        "types": [],
-        "globals": [],
-        "prototypes": [],
-        "functions": [],
-    }
+    result = Split()
     index = 0
     while index < len(lines):
         line = lines[index]
         stripped = line.strip()
-        if not stripped or stripped.startswith("//"):
-            index += 1
-            continue
-        if stripped.startswith("include "):
-            index += 1
-            continue
-        func = FUNC_RE.match(line)
+        func = None if _skipped(stripped) else FUNC_RE.match(line)
         if func is not None:
-            name = func.group(2)
-            block = [line]
+            block, index = _block(lines, index, "}")
+            result.functions.append((func.group(2), block))
+        elif not _skipped(stripped) and stripped.startswith("struct "):
+            block, index = _block(lines, index, "};")
+            result.types.append(block)
+        else:
+            if not _skipped(stripped):
+                _single(result, line)
             index += 1
-            while index < len(lines):
-                block.append(lines[index])
-                if lines[index].rstrip() == "}":
-                    index += 1
-                    break
-                index += 1
-            result["functions"].append((name, block))
-            continue
-        if stripped.startswith("struct "):
-            block = [line]
-            index += 1
-            while index < len(lines):
-                block.append(lines[index])
-                if lines[index].rstrip() == "};":
-                    index += 1
-                    break
-                index += 1
-            result["types"].append(block)
-            continue
-        if PROTO_RE.match(line):
-            result["prototypes"].append(line)
-            index += 1
-            continue
-        if stripped.startswith("const "):
-            if "c_SCOBA_BUILD_STAMP" in line:
-                index += 1
-                continue
-            result["constants"].append(line)
-            index += 1
-            continue
-        if GLOBAL_RE.match(line):
-            result["globals"].append(line)
-            index += 1
-            continue
-        index += 1
     return result
 
 
-class Part(TypedDict):
+class Part(Frozen):
     constants: list[str]
-    types: list[str]
+    types: list[list[str]]
     globals: list[str]
     prototypes: list[str]
     modules: dict[str, dict[str, list[str]]]
-    init_globals: NotRequired[list[str]]
-    init_libs: NotRequired[list[str]]
+    init_globals: list[str]
+    init_libs: list[str]
+
+
+class MonolithsRemoved(SystemExit):
+    def __init__(self, missing: list[str]) -> None:
+        super().__init__("source monoliths already removed: " + ", ".join(missing))
+
+
+class UnmappedFunction(SystemExit):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"unmapped function: {name}")
+
+
+class DuplicateFunction(SystemExit):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"duplicate function: {name}")
+
+
+class NoInitFunction(SystemExit):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"no {name} function in the monoliths")
 
 
 def collect() -> Part:
     missing = [str(path) for path in (MAPSCRIPT, COMBAT) if not path.is_file()]
     if missing:
-        raise SystemExit("source monoliths already removed: " + ", ".join(missing))
-    data = {"constants": [], "types": [], "globals": [], "prototypes": [], "modules": {}}
+        raise MonolithsRemoved(missing)
+    data = Split()
+    modules: dict[str, dict[str, list[str]]] = {}
+    inits: dict[str, list[str]] = {}
     for path in (MAPSCRIPT, COMBAT):
         part = split_file(path)
-        for key in ("constants", "globals", "prototypes"):
-            data[key].extend(part[key])
-        data["types"].extend(part["types"])
-        for name, block in part["functions"]:
-            if name == "InitGlobals":
-                data["init_globals"] = block
-                continue
-            if name == "InitLibs":
-                data["init_libs"] = block
+        data.constants.extend(part.constants)
+        data.globals.extend(part.globals)
+        data.prototypes.extend(part.prototypes)
+        data.types.extend(part.types)
+        for name, block in part.functions:
+            if name in INIT_FUNCS:
+                inits[name] = block
                 continue
             if name in SKIP_FUNCS:
                 continue
             target = MODULE.get(name)
             if target is None:
-                raise SystemExit(f"unmapped function: {name}")
-            bucket = data["modules"].setdefault(target, {})
+                raise UnmappedFunction(name)
+            bucket = modules.setdefault(target, {})
             if name in bucket:
-                raise SystemExit(f"duplicate function: {name}")
+                raise DuplicateFunction(name)
             bucket[name] = block
-    return data
+    for name in INIT_FUNCS:
+        if name not in inits:
+            raise NoInitFunction(name)
+    return Part(
+        constants=data.constants,
+        types=data.types,
+        globals=data.globals,
+        prototypes=data.prototypes,
+        modules=modules,
+        init_globals=inits["InitGlobals"],
+        init_libs=inits["InitLibs"],
+    )
 
 
 def write_module(name: str, functions: dict[str, list[str]]) -> None:
@@ -388,28 +414,28 @@ def write_core(data: Part) -> None:
     core = OUT / "core"
     core.mkdir(parents=True, exist_ok=True)
     types_text = ["// Module: core/types"]
-    for block in data["types"]:
+    for block in data.types:
         types_text.append("")
         types_text.extend(block)
     (core / "types.galaxy").write_text("\n".join(types_text) + "\n", encoding="utf-8")
 
     constants_text = ["// Module: core/constants", ""]
-    constants_text.extend(data["constants"])
+    constants_text.extend(data.constants)
     (core / "constants.galaxy").write_text("\n".join(constants_text) + "\n", encoding="utf-8")
 
     globals_text = ["// Module: core/globals", ""]
-    globals_text.extend(data["globals"])
+    globals_text.extend(data.globals)
     (core / "globals.galaxy").write_text("\n".join(globals_text) + "\n", encoding="utf-8")
 
     header_text = ["// Module: header", ""]
     seen: set[str] = set()
-    for line in data["prototypes"]:
+    for line in data.prototypes:
         name = line.split("(")[0].split()[-1]
         if name in seen:
             continue
         seen.add(name)
         header_text.append(line)
-    for functions in data["modules"].values():
+    for functions in data.modules.values():
         for block in functions.values():
             line = block[0].rsplit("{", 1)[0].rstrip() + ";"
             name = line.split("(")[0].split()[-1]
@@ -438,8 +464,7 @@ def write_main() -> None:
     lines.append("")
     lines.append("void main () {")
     lines.append("    InitGlobals();")
-    for call in INIT_CALLS:
-        lines.append(f"    {call}();")
+    lines.extend(f"    {call}();" for call in INIT_CALLS)
     lines.append("}")
     (OUT / "main.galaxy").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -447,17 +472,17 @@ def write_main() -> None:
 def write_init(data: Part) -> None:
     app = OUT / "app"
     app.mkdir(parents=True, exist_ok=True)
-    funcs = data["modules"].get("app/init", {})
+    funcs = data.modules["app/init"]  # app/init is a MODULE target
     parts = ["// Module: app/init", ""]
-    parts.extend(data["init_libs"])
-    for name, block in funcs.items():
+    parts.extend(data.init_libs)
+    for block in funcs.values():
         parts.append("")
         parts.extend(block)
     (app / "init.galaxy").write_text("\n".join(parts) + "\n", encoding="utf-8")
 
     config = OUT / "core" / "config.galaxy"
     config.write_text(
-        "// Module: core/config\n\n" + "\n".join(data["init_globals"]) + "\n",
+        "// Module: core/config\n\n" + "\n".join(data.init_globals) + "\n",
         encoding="utf-8",
     )
 
@@ -465,7 +490,7 @@ def write_init(data: Part) -> None:
 def main() -> int:
     data = collect()
     for module in MODULES:
-        write_module(module, data["modules"][module])
+        write_module(module, data.modules[module])
     write_core(data)
     write_init(data)
     write_main()

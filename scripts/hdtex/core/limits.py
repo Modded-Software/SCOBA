@@ -6,10 +6,21 @@ named by a skin. A bake of it is refused unless it is accepted (R-HD-90).
 
 from __future__ import annotations
 
-from typing import NotRequired, TypedDict
+from .doc import Frozen
 
 
-class Missed(TypedDict):
+class Numbers(Frozen):
+    """What `encode.measure` found of a variant; an entry keeps them (store.Entry)."""
+
+    encode_psnr: list[float]  # per channel
+    fidelity_psnr: list[float]  # per channel
+    fidelity_corr: list[float | None]  # per channel; None: the channel is flat
+    coarse_rmse: float
+    seam_source: float | None  # None: no finite ratio
+    seam: float | None
+
+
+class Missed(Frozen):
     """One limit a variant's numbers miss. A bound of None: the original's own seam has none."""
 
     limit: str
@@ -17,11 +28,15 @@ class Missed(TypedDict):
     bound: float | None
 
 
-class Band(Missed):
-    """One limit that applies, with its band and, in the state, its info text."""
+class Band(Frozen):
+    """One limit that applies, with its number, its bound, its band and its info text."""
 
+    limit: str
+    value: float | None
+    bound: float | None
     band: str
-    info: NotRequired[str]
+    info: str
+
 
 # Loss of the encoding on the largest level, in dB.
 MIN_ENCODE_PSNR = 35.0
@@ -37,57 +52,35 @@ MAX_COARSE_RMSE = 1.5
 MAX_SEAM_GROWTH = 1.5
 
 
-def lowest_correlation(numbers: dict) -> float:
+def lowest_correlation(numbers: Numbers) -> float:
     """The lowest correlation over the channels that carry a picture. 1.0 when none does."""
-    pairs = zip(numbers["fidelity_corr"], numbers["fidelity_psnr"])
+    pairs = zip(numbers.fidelity_corr, numbers.fidelity_psnr, strict=True)
     values = [corr for corr, psnr in pairs if corr is not None and psnr < FLAT_PSNR]
     return min(values) if values else 1.0
 
 
-def seam_bound(numbers: dict) -> float | None:
+def seam_bound(numbers: Numbers) -> float | None:
     """The largest seam the result may have. None: the original's own seam has no bound."""
-    source = numbers["seam_source"]
+    source = numbers.seam_source
     return None if source is None else max(1.0, source) * MAX_SEAM_GROWTH
 
 
-def missed(numbers: dict, tiles: bool) -> list[Missed]:
+def missed(numbers: Numbers, tiles: bool) -> list[Missed]:
     """Each limit the numbers miss, with the measured value and the bound. Empty: the result is sound.
 
     The seam limit is for a texture that tiles. A seam of None is one with
     no finite ratio: the inside of the picture is flat and its edges differ.
     """
     found: list[Missed] = []
-    if min(numbers["encode_psnr"]) < MIN_ENCODE_PSNR:
-        found.append(
-            {
-                "limit": "encode_psnr",
-                "value": min(numbers["encode_psnr"]),
-                "bound": MIN_ENCODE_PSNR,
-            }
-        )
+    if min(numbers.encode_psnr) < MIN_ENCODE_PSNR:
+        found.append(Missed(limit="encode_psnr", value=min(numbers.encode_psnr), bound=MIN_ENCODE_PSNR))
     if lowest_correlation(numbers) < MIN_CORRELATION:
-        found.append(
-            {
-                "limit": "correlation",
-                "value": lowest_correlation(numbers),
-                "bound": MIN_CORRELATION,
-            }
-        )
-    if numbers["coarse_rmse"] > MAX_COARSE_RMSE:
-        found.append(
-            {
-                "limit": "coarse_rmse",
-                "value": numbers["coarse_rmse"],
-                "bound": MAX_COARSE_RMSE,
-            }
-        )
+        found.append(Missed(limit="correlation", value=lowest_correlation(numbers), bound=MIN_CORRELATION))
+    if numbers.coarse_rmse > MAX_COARSE_RMSE:
+        found.append(Missed(limit="coarse_rmse", value=numbers.coarse_rmse, bound=MAX_COARSE_RMSE))
     bound = seam_bound(numbers)
-    if (
-        tiles
-        and bound is not None
-        and (numbers["seam"] is None or numbers["seam"] > bound)
-    ):
-        found.append({"limit": "seam", "value": numbers["seam"], "bound": bound})
+    if tiles and bound is not None and (numbers.seam is None or numbers.seam > bound):
+        found.append(Missed(limit="seam", value=numbers.seam, bound=bound))
     return found
 
 
@@ -99,10 +92,21 @@ NEAR_CORRELATION = 0.8
 NEAR_COARSE_RMSE = 1.2
 NEAR_SEAM_GROWTH = 1.3
 INFO = {
-    "encode_psnr": "Loss of the compression on the largest level, in dB. Low: blocks and banding the upscale did not have.",
-    "correlation": "The variant shrunk to the original's size, against the original, lowest channel. Low: another picture, a swapped or inverted channel.",
-    "coarse_rmse": "A small mip of the variant against the same mip of the original, in levels. High: from far away it is brighter, darker or of another colour.",
-    "seam": "The step across the wrap-around edge, against the original's. High: the tiled texture shows its edges as lines.",
+    "encode_psnr": (
+        "Loss of the compression on the largest level, in dB. Low: blocks and banding the upscale did not have."
+    ),
+    "correlation": (
+        "The variant shrunk to the original's size, against the original, lowest channel."
+        " Low: another picture, a swapped or inverted channel."
+    ),
+    "coarse_rmse": (
+        "A small mip of the variant against the same mip of the original, in levels."
+        " High: from far away it is brighter, darker or of another colour."
+    ),
+    "seam": (
+        "The step across the wrap-around edge, against the original's."
+        " High: the tiled texture shows its edges as lines."
+    ),
 }
 
 
@@ -116,46 +120,28 @@ def _band(value: float | None, bound: float, near: float, low_is_bad: bool) -> s
 
 def unbound(found: list[Band]) -> list[Band]:
     """The same numbers with no band: those of a user-made variant, which no limit binds."""
-    return [{**item, "band": NONE} for item in found]
+    return [item.model_copy(update={"band": NONE}) for item in found]
 
 
-def bands(numbers: dict, tiles: bool) -> list[Band]:
+def _banded(limit: str, value: float | None, bound: float, band: str) -> Band:
+    return Band(limit=limit, value=value, bound=bound, band=band, info=INFO[limit])
+
+
+def bands(numbers: Numbers, tiles: bool) -> list[Band]:
     """Every limit that applies, with the number, the bound, its band and its info text (R-VIEW-120)."""
-    found: list[Band] = [
-        {
-            "limit": "encode_psnr",
-            "value": min(numbers["encode_psnr"]),
-            "bound": MIN_ENCODE_PSNR,
-            "band": _band(
-                min(numbers["encode_psnr"]), MIN_ENCODE_PSNR, NEAR_ENCODE_PSNR, True
-            ),
-        },
-        {
-            "limit": "correlation",
-            "value": lowest_correlation(numbers),
-            "bound": MIN_CORRELATION,
-            "band": _band(
-                lowest_correlation(numbers), MIN_CORRELATION, NEAR_CORRELATION, True
-            ),
-        },
-        {
-            "limit": "coarse_rmse",
-            "value": numbers["coarse_rmse"],
-            "bound": MAX_COARSE_RMSE,
-            "band": _band(
-                numbers["coarse_rmse"], MAX_COARSE_RMSE, NEAR_COARSE_RMSE, False
-            ),
-        },
+    psnr, corr = min(numbers.encode_psnr), lowest_correlation(numbers)
+    found = [
+        _banded("encode_psnr", psnr, MIN_ENCODE_PSNR, _band(psnr, MIN_ENCODE_PSNR, NEAR_ENCODE_PSNR, True)),
+        _banded("correlation", corr, MIN_CORRELATION, _band(corr, MIN_CORRELATION, NEAR_CORRELATION, True)),
+        _banded(
+            "coarse_rmse",
+            numbers.coarse_rmse,
+            MAX_COARSE_RMSE,
+            _band(numbers.coarse_rmse, MAX_COARSE_RMSE, NEAR_COARSE_RMSE, False),
+        ),
     ]
     bound = seam_bound(numbers)
-    if tiles and bound is not None:
-        near = max(1.0, numbers["seam_source"]) * NEAR_SEAM_GROWTH
-        found.append(
-            {
-                "limit": "seam",
-                "value": numbers["seam"],
-                "bound": bound,
-                "band": _band(numbers["seam"], bound, near, False),
-            }
-        )
-    return [{**item, "info": INFO[item["limit"]]} for item in found]
+    if tiles and bound is not None and numbers.seam_source is not None:
+        near = max(1.0, numbers.seam_source) * NEAR_SEAM_GROWTH
+        found.append(_banded("seam", numbers.seam, bound, _band(numbers.seam, bound, near, False)))
+    return found

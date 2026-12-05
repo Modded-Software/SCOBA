@@ -3,6 +3,8 @@
 // damaged the victim: its damage x c_XP_DAMAGE_MULT x the distance factor
 // / c_XP_BASE_DIVISOR. A heal pays its whole HP / c_XP_BASE_DIVISOR.
 
+const int c_STAT_POINTS_PER_LEVEL = 9;  // operator 2026-12-02 (was 3)
+
 fixed[16] gv_xpHealCarry;       // heal XP below 1 so far, kept for the next heal
 int[16] gv_xpLastAward;         // last death award per player (tests)
 int[16] gv_xpLastDamage100;     // its damage x 100
@@ -128,7 +130,7 @@ void gf_AwardExperience (int lp_player, int lp_amount) {
     while (gv_xP[lp_player] >= lv_threshold) {
         gv_xP[lp_player] -= lv_threshold;
         gv_lEVEL[lp_player] += 1;
-        gv_availableStatPoints[lp_player] += 3;
+        gv_availableStatPoints[lp_player] += c_STAT_POINTS_PER_LEVEL;
         libNtve_gf_SendActorMessageToUnit(gv_tPSUNIT[lp_player], "AnimPlay WarpIn");
         // No "LEVEL n" floating text (operator 2026-11-18); the XP bar shows the level.
         if ((DialogIsVisible(gv_abilitiesSelectionDialog, lp_player) == true)) {

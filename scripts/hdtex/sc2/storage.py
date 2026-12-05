@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 
-from .casc import Casc
+from .casc import Archive
 from .catalog import Catalog
 from .packaged import is_packaged, own_catalog
 from .sources import DEPENDENCY_ARCHIVES, SourceError, map_archives, stored_name
@@ -37,6 +37,7 @@ BASE_ASSETS = "base.sc2assets"
 LANGUAGE_ASSETS = "enus.sc2assets"
 OWN = "dataset\\"
 EXTRACT_BATCH = 100  # paths per stormex call: its pattern has a state limit
+EXTRACT_JOBS = 8  # stormex calls at a time, at most
 # The kinds of gap a listing records in `Storage.gaps`.
 GAP_ACTORS = "actors whose model cannot be read"
 GAP_SHOWN = "names the map shows that have no model"
@@ -77,11 +78,39 @@ def standing(path: str, archive: str) -> int:
     return 1 if folder == LANGUAGE_ASSETS else 0
 
 
+class NoMapFolder(SourceError):
+    def __init__(self, layer: Path) -> None:
+        super().__init__(f"{layer} is no map folder: it has no DocumentInfo")
+
+
+class NotInLayer(SourceError):
+    def __init__(self, origin: str, layer: Path | None) -> None:
+        super().__init__(f"{origin} is not in the layer {layer}")
+
+
+class OtherDataset(SourceError):
+    def __init__(self, origin: str, name: str) -> None:
+        super().__init__(f"{origin} is a file of another dataset than {name}")
+
+
+class NoCpuCount(SourceError):
+    def __init__(self) -> None:
+        super().__init__("the number of processors is not known: os.cpu_count() gives None")
+
+
+def _extract_jobs() -> int:
+    """stormex calls at a time: one a processor, at most EXTRACT_JOBS."""
+    cpus = os.cpu_count()
+    if cpus is None:
+        raise NoCpuCount
+    return min(EXTRACT_JOBS, cpus)
+
+
 class Storage:
-    def __init__(self, name: str, layer: Path | None, casc: Casc, keep: Path) -> None:
+    def __init__(self, name: str, layer: Path | None, casc: Archive, keep: Path) -> None:
         """`keep`: where files taken out of the game's storage stay, for every dataset."""
         if layer is not None and not (layer / "DocumentInfo").is_file():
-            raise SourceError(f"{layer} is no map folder: it has no DocumentInfo")
+            raise NoMapFolder(layer)
         self.name, self.layer, self.casc, self.keep = name, layer, casc, keep
         self.archives = STOCK_ARCHIVES if layer is None else map_archives(layer)
         # What the game data leaves out, by what found it: each line names the entry and why.
@@ -114,9 +143,7 @@ class Storage:
         """
         best: dict[str, tuple[int, int, str]] = {}
         for path in self.listed:
-            found = (
-                asset_of(path, self.archives) if path.endswith(ASSET_KINDS) else None
-            )
+            found = asset_of(path, self.archives) if path.endswith(ASSET_KINDS) else None
             if found is None:
                 continue
             index, asset = found
@@ -149,16 +176,8 @@ class Storage:
 
     def origins(self, ending: str) -> dict[str, str]:
         """The origin of every asset of one file kind the dataset can show, by asset."""
-        found = {
-            asset: path for asset, path in self.stored.items() if asset.endswith(ending)
-        }
-        found.update(
-            {
-                asset: f"{OWN}{self.name}\\{asset}"
-                for asset in self.own
-                if asset.endswith(ending)
-            }
-        )
+        found = {asset: path for asset, path in self.stored.items() if asset.endswith(ending)}
+        found.update({asset: f"{OWN}{self.name}\\{asset}" for asset in self.own if asset.endswith(ending)})
         return dict(sorted(found.items()))
 
     @cached_property
@@ -175,20 +194,11 @@ class Storage:
         A file found kept is not looked for again by this object: nothing
         deletes a kept file (stormex writes only the missing ones).
         """
-        stored = {
-            origin
-            for origin in origins
-            if not origin.startswith(OWN) and origin not in self._seen
-        }
+        stored = {origin for origin in origins if not origin.startswith(OWN) and origin not in self._seen}
         missing = sorted(origin for origin in stored if not self._kept(origin).is_file())
         if missing:
             start = time.monotonic()
-            self.casc.extract(
-                missing,
-                self.keep,
-                batch=EXTRACT_BATCH,
-                jobs=min(8, os.cpu_count() or 1),
-            )
+            self.casc.extract(missing, self.keep, batch=EXTRACT_BATCH, jobs=_extract_jobs())
             LOG.info(
                 "%s: took %d files out of the storage in %.1f s",
                 self.name,
@@ -202,19 +212,17 @@ class Storage:
         mine = f"{OWN}{self.name}\\"
         if origin.startswith(mine):
             if origin[len(mine) :] not in self.own:
-                raise SourceError(f"{origin} is not in the layer {self.layer}")
+                raise NotInLayer(origin, self.layer)
             return self.own[origin[len(mine) :]]
         if origin.startswith(OWN):
-            raise SourceError(f"{origin} is a file of another dataset than {self.name}")
+            raise OtherDataset(origin, self.name)
         self.fetch([origin])
         return self._kept(origin)
 
     def catalog_texts(self, name: str) -> list[str]:
         """One catalog file from every archive the dataset loads, then from its layer, as texts."""
         tail = GAMEDATA + name.lower()
-        stored = [
-            archive + tail for archive in self.archives if archive + tail in self.present
-        ]
+        stored = [archive + tail for archive in self.archives if archive + tail in self.present]
         self.fetch(stored)
         texts = [self._kept(path).read_text(encoding="utf-8-sig") for path in stored]
         own = None if self.layer is None else own_catalog(self.layer, name)

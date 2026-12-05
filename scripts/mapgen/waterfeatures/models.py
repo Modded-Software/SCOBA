@@ -9,23 +9,33 @@ from __future__ import annotations
 
 import json
 import math
+from itertools import pairwise
 from pathlib import Path
-from typing import NamedTuple
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from project_root import project_root
 
 DATA = project_root() / "scripts" / "data" / "water_models.json"
+MIN_POLYGON = 3  # corners of the smallest polygon with an area
 
 Point = tuple[float, float]
+Vec3 = tuple[float, float, float]
 
 
-class Fall(NamedTuple):
+class Frozen(BaseModel):
+    """A value of the water feature plan: compared and hashed by its fields, never changed in place."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Fall(Frozen):
     """One water doodad model, model space."""
 
     kind: str
     variation: int
-    lo: tuple[float, float, float]
-    hi: tuple[float, float, float]
+    lo: Vec3
+    hi: Vec3
     base_z: float  # the water surface the model was made for
     splashes: tuple[Point, ...]  # where its streams land
 
@@ -47,7 +57,7 @@ class Fall(NamedTuple):
         return ((self.lo[0] + self.hi[0]) / 2, (self.lo[1] + self.hi[1]) / 2)
 
 
-class Tube(NamedTuple):
+class Tube(Frozen):
     """One pipe of a unit model, model space."""
 
     mouth: Point
@@ -58,18 +68,18 @@ class Tube(NamedTuple):
     length: float
 
 
-class Pipe(NamedTuple):
+class Pipe(Frozen):
     model_scale: float
     tubes: tuple[Tube, ...]
 
 
-class Rock(NamedTuple):
+class Rock(Frozen):
     """One rock doodad model, model space."""
 
     kind: str
     variation: int
-    lo: tuple[float, float, float]
-    hi: tuple[float, float, float]
+    lo: Vec3
+    hi: Vec3
 
     @property
     def radius(self) -> float:
@@ -77,33 +87,96 @@ class Rock(NamedTuple):
         return max(abs(self.lo[0]), abs(self.lo[1]), abs(self.hi[0]), abs(self.hi[1]))
 
 
-class Models(NamedTuple):
+class Models(Frozen):
     falls: dict[str, dict[int, Fall]]
     pipes: dict[str, Pipe]
-    rocks: dict[str, dict[int, Rock]] = {}
+    rocks: dict[str, dict[int, Rock]] = Field(default_factory=dict)
+
+
+class FallRow(Frozen):
+    """One fall variation in water_models.json."""
+
+    min: Vec3
+    max: Vec3
+    base_z: float
+    splashes: tuple[Point, ...]
+
+
+class TubeRow(Frozen):
+    """One pipe of a unit in water_models.json."""
+
+    mouth: Point
+    lip_z: float
+    top_z: float
+    dir: Point
+    radius: float
+    length: float
+
+
+class PipeRow(Frozen):
+    model_scale: float
+    tubes: tuple[TubeRow, ...]
+
+
+class RockRow(Frozen):
+    min: Vec3
+    max: Vec3
+
+
+FallRows = dict[str, dict[int, FallRow]]  # per doodad type, per variation (a JSON string key in the file)
+
+
+class FallsFile(Frozen):
+    """rim_models.json: falls only."""
+
+    falls: FallRows
+
+
+class ModelsFile(Frozen):
+    """water_models.json: what measure.py wrote."""
+
+    falls: FallRows
+    pipes: dict[str, PipeRow]
+    rocks: dict[str, dict[int, RockRow]] = Field(default_factory=dict)
+
+
+def dumped(data: BaseModel) -> str:
+    """The committed form of a models file: indent 1, sorted keys, a final newline."""
+    return json.dumps(data.model_dump(mode="json"), indent=1, sort_keys=True) + "\n"
+
+
+def write_json(path: Path, data: BaseModel) -> None:
+    path.write_text(dumped(data), encoding="utf-8")
+
+
+def falls_of(rows: FallRows) -> dict[str, dict[int, Fall]]:
+    return {
+        kind: {
+            v: Fall(kind=kind, variation=v, lo=f.min, hi=f.max, base_z=f.base_z, splashes=f.splashes)
+            for v, f in variations.items()
+        }
+        for kind, variations in rows.items()
+    }
 
 
 def load(path: Path = DATA) -> Models:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    falls = {
-        kind: {
-            int(v): Fall(kind, int(v), tuple(f["min"]), tuple(f["max"]), float(f["base_z"]), tuple((float(x), float(y)) for x, y in f["splashes"]))
-            for v, f in variations.items()
-        }
-        for kind, variations in data["falls"].items()
-    }
+    data = ModelsFile.model_validate_json(Path(path).read_text(encoding="utf-8"))
+    falls = falls_of(data.falls)
     pipes = {
         name: Pipe(
-            float(p["model_scale"]),
-            tuple(Tube(tuple(t["mouth"]), float(t["lip_z"]), float(t["top_z"]), tuple(t["dir"]), float(t["radius"]), float(t["length"])) for t in p["tubes"]),
+            model_scale=p.model_scale,
+            tubes=tuple(
+                Tube(mouth=t.mouth, lip_z=t.lip_z, top_z=t.top_z, dir=t.dir, radius=t.radius, length=t.length)
+                for t in p.tubes
+            ),
         )
-        for name, p in data["pipes"].items()
+        for name, p in data.pipes.items()
     }
     rocks = {
-        kind: {int(v): Rock(kind, int(v), tuple(r["min"]), tuple(r["max"])) for v, r in variations.items()}
-        for kind, variations in data.get("rocks", {}).items()
+        kind: {v: Rock(kind=kind, variation=v, lo=r.min, hi=r.max) for v, r in variations.items()}
+        for kind, variations in data.rocks.items()
     }
-    return Models(falls, pipes, rocks)
+    return Models(falls=falls, pipes=pipes, rocks=rocks)
 
 
 def turned(p: Point, rotation: float) -> Point:
@@ -129,41 +202,48 @@ def footprint(fall: Fall, x: float, y: float, rotation: float, scale: float) -> 
     return [to_world(c, x, y, rotation, scale) for c in corners]
 
 
+def _ring(polygon: list[Point]) -> list[tuple[Point, Point]]:
+    """Each edge of a closed polygon: (corner, next corner), the last back to the first."""
+    return list(pairwise([*polygon, *polygon[:1]]))
+
+
 def area(polygon: list[Point]) -> float:
-    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(polygon, polygon[1:] + polygon[:1]))) / 2
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in _ring(polygon))) / 2
+
+
+def _side(a: Point, b: Point, p: Point) -> float:
+    """Which side of the edge a -> b a point is on: >= 0 inside (left)."""
+    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+
+
+def _crossing(a: Point, b: Point, p: Point, q: Point) -> Point:
+    """Where the segment p -> q crosses the line through a -> b."""
+    sp, sq = _side(a, b, p), _side(a, b, q)
+    t = sp / (sp - sq)
+    return (p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
 
 
 def clip(subject: list[Point], clipper: list[Point]) -> list[Point]:
     """Intersection of two convex counter-clockwise polygons (Sutherland-Hodgman)."""
     out = list(subject)
-    for a, b in zip(clipper, clipper[1:] + clipper[:1]):
+    for a, b in _ring(clipper):
         if not out:
             break
-        ex, ey = b[0] - a[0], b[1] - a[1]
-
-        def side(p: Point) -> float:
-            return ex * (p[1] - a[1]) - ey * (p[0] - a[0])
-
-        def crossing(p: Point, q: Point) -> Point:
-            sp, sq = side(p), side(q)
-            t = sp / (sp - sq)
-            return (p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
-
         points, out = out, []
-        for prev, cur in zip(points[-1:] + points[:-1], points):
-            if side(cur) >= 0:
-                if side(prev) < 0:
-                    out.append(crossing(prev, cur))
+        for prev, cur in zip([*points[-1:], *points[:-1]], points, strict=True):
+            if _side(a, b, cur) >= 0:
+                if _side(a, b, prev) < 0:
+                    out.append(_crossing(a, b, prev, cur))
                 out.append(cur)
-            elif side(prev) >= 0:
-                out.append(crossing(prev, cur))
+            elif _side(a, b, prev) >= 0:
+                out.append(_crossing(a, b, prev, cur))
     return out
 
 
 def overlap_share(a: list[Point], b: list[Point]) -> float:
     """Shared area of two footprints as a share of the smaller one."""
     shared = clip(a, b)
-    if len(shared) < 3:
+    if len(shared) < MIN_POLYGON:
         return 0.0
     return area(shared) / min(area(a), area(b))
 

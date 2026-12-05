@@ -11,11 +11,11 @@ ROOT = project_root()
 SRC = ROOT / "src" / "SCOBA.SC2Map"
 
 
-def dst():
+def dst() -> Path:
     return workpaths.path("SC2_OUT") / "SCOBA128TEST.SC2Map"
 
 
-HARNESS = '''void gf_DbgLogUnit (bank lp_bank, string lp_section, unit lp_unit) {
+HARNESS = """void gf_DbgLogUnit (bank lp_bank, string lp_section, unit lp_unit) {
     if (UnitIsValid(lp_unit)) {
         BankValueSetFromInt(lp_bank, lp_section, "x", FixedToInt(PointGetX(UnitGetPosition(lp_unit))));
         BankValueSetFromInt(lp_bank, lp_section, "y", FixedToInt(PointGetY(UnitGetPosition(lp_unit))));
@@ -57,7 +57,7 @@ void gt_DbgTest_Init () {
     TriggerAddEventMapInit(gt_DbgTest);
 }
 
-'''
+"""
 
 
 def main() -> int:

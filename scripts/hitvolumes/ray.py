@@ -9,27 +9,11 @@ Used by the host tests and to choose the in-game aim points.
 from __future__ import annotations
 
 import math
-from typing import TypedDict
 
-Vec3 = tuple[float, float, float]
+from .records import Box, Capsule, Shape, Sphere, Vec3
+
 MODEL_YAW = 90.0
 PARALLEL = 0.001
-
-
-class Shape(TypedDict, total=False):
-    """One hit volume as stored in hit_volumes.json. k: sphere, capsule or box.
-
-    sphere: c centre, r radius. capsule: a, b segment ends, r radius.
-    box: c centre, u three unit axes, h three half sizes.
-    """
-
-    k: str
-    c: list[float]
-    r: float
-    a: list[float]
-    b: list[float]
-    u: list[list[float]]
-    h: list[float]
 
 
 def dot(a: Vec3, b: Vec3) -> float:
@@ -38,6 +22,14 @@ def dot(a: Vec3, b: Vec3) -> float:
 
 def sub(a: Vec3, b: Vec3) -> Vec3:
     return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def times(a: Vec3, s: float) -> Vec3:
+    return (a[0] * s, a[1] * s, a[2] * s)
+
+
+def over(a: Vec3, s: float) -> Vec3:
+    return (a[0] / s, a[1] / s, a[2] / s)
 
 
 def add_scaled(a: Vec3, b: Vec3, s: float) -> Vec3:
@@ -66,15 +58,16 @@ def sphere(o: Vec3, d: Vec3, c: Vec3, r: float) -> float | None:
     return t - math.sqrt(r * r - pp)
 
 
-def capsule(o: Vec3, d: Vec3, a: Vec3, b: Vec3, r: float) -> float | None:
+def capsule(o: Vec3, d: Vec3, s: Capsule) -> float | None:
+    a, b, r = s.a, s.b, s.r
     span = math.sqrt(dot(sub(b, a), sub(b, a)))
     if span == 0.0:
         return sphere(o, d, a, r)
-    n = tuple(x / span for x in sub(b, a))
+    n = over(sub(b, a), span)
     oa = sub(o, a)
     no = dot(n, oa)
     q = min(span, max(0.0, no))
-    near = sub(oa, tuple(x * q for x in n))
+    near = sub(oa, times(n, q))
     if dot(near, near) <= r * r:
         return 0.0
     nd = dot(n, d)
@@ -93,10 +86,10 @@ def capsule(o: Vec3, d: Vec3, a: Vec3, b: Vec3, r: float) -> float | None:
     return sphere(o, d, a if y <= 0.0 else b, r)
 
 
-def box(o: Vec3, d: Vec3, c: Vec3, axes: list[Vec3], halves: Vec3) -> float | None:
-    lv = sub(c, o)
+def box(o: Vec3, d: Vec3, s: Box) -> float | None:
+    lv = sub(s.c, o)
     lo, hi = -math.inf, math.inf
-    for u, h in zip(axes, halves):
+    for u, h in zip(s.u, s.h, strict=True):
         e = dot(u, lv)
         f = dot(u, d)
         if abs(f) > PARALLEL:
@@ -109,12 +102,12 @@ def box(o: Vec3, d: Vec3, c: Vec3, axes: list[Vec3], halves: Vec3) -> float | No
     return max(lo, 0.0)
 
 
-def shape(o: Vec3, d: Vec3, s: dict) -> float | None:
-    if s["k"] == "sphere":
-        return sphere(o, d, tuple(s["c"]), s["r"])
-    if s["k"] == "capsule":
-        return capsule(o, d, tuple(s["a"]), tuple(s["b"]), s["r"])
-    return box(o, d, tuple(s["c"]), [tuple(u) for u in s["u"]], tuple(s["h"]))
+def shape(o: Vec3, d: Vec3, s: Shape) -> float | None:
+    if isinstance(s, Sphere):
+        return sphere(o, d, s.c, s.r)
+    if isinstance(s, Capsule):
+        return capsule(o, d, s)
+    return box(o, d, s)
 
 
 def to_model(v: Vec3, facing: float) -> Vec3:
@@ -141,5 +134,4 @@ def unit_hit(shapes: list[Shape], at: Vec3, facing: float, o: Vec3, d: Vec3) -> 
 def aim(o: Vec3, p: Vec3) -> Vec3:
     """The unit ray from o through p."""
     v = sub(p, o)
-    n = math.sqrt(dot(v, v))
-    return (v[0] / n, v[1] / n, v[2] / n)
+    return over(v, math.sqrt(dot(v, v)))

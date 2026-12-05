@@ -11,3 +11,6 @@ done
 if [ "${1:-}" = --device ]; then
     paths_check_device
 fi
+if [ "${1:-}" = --venv ]; then
+    printf 'VIRTUAL_ENV=%s\n' "${VIRTUAL_ENV-unset}"
+fi

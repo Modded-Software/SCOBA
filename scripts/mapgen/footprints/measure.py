@@ -21,20 +21,22 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 import workpaths
+from hdtex.sc2.casc import Casc
+from hitvolumes.resolve import GameData, stock_entries
 from project_root import project_root
+from vendor.m3addon import m3
+
+from .config import HALL_UNITS
+from .slices import Segment, Slices, SliceSet
 
 ROOT = project_root()
-# The vendored m3addon is not a package; it is imported from its folder.
-sys.path.insert(0, str(ROOT / "scripts" / "vendor" / "m3addon"))
-
-import m3
-
 STORMEX = ROOT / "tools" / "stormex"
 
 
-def sc2_path():
+def sc2_path() -> Path:
     return workpaths.path("SC2_INSTALL")
 
 
@@ -64,16 +66,73 @@ HALL_FILES = {"CommandCenter": "commandcenter_remastered.m3"}
 SLICE_STEP = 0.0025
 SLICE_COUNT = 80
 DECIMALS = 4
+TRIANGLE = 3  # vertices of a face
+CROSSED_EDGES = 2  # a plane that cuts a triangle crosses two of its edges
+PLANE_NUDGE = 1e-7  # keeps a slice plane off the vertices
 
-Triangle = tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]
+type Point3 = tuple[float, float, float]
+type Triangle = tuple[Point3, Point3, Point3]
 
 
-def dominant_bone(model, region, vertex) -> str:
+@runtime_checkable
+class SkinnedVertex(Protocol):
+    """What this module reads of a vertex (every VertexFormat of the m3 structures has it)."""
+
+    position: m3.VEC3
+    boneWeight0: int
+    boneWeight1: int
+    boneWeight2: int
+    boneWeight3: int
+    boneLookupIndex0: int
+    boneLookupIndex1: int
+    boneLookupIndex2: int
+    boneLookupIndex3: int
+
+
+class NoVertexFormat(ValueError):
+    def __init__(self, flags: int) -> None:
+        super().__init__(f"the m3 reader has no version 0 of VertexFormat{hex(flags)}")
+
+
+class NotVertices(ValueError):
+    def __init__(self, flags: int) -> None:
+        super().__init__(f"VertexFormat{hex(flags)} gives no skinned vertices")
+
+
+class UnnamedBone(ValueError):
+    def __init__(self, index: int) -> None:
+        super().__init__(f"bone {index} has no name")
+
+
+class NoBoneTriangle(SystemExit):
+    def __init__(self, path: Path, bone: str) -> None:
+        super().__init__(f"{path.name}: no triangle skinned to a bone named *{bone}*")
+
+
+class StormexFailed(SystemExit):
+    def __init__(self, error: subprocess.CalledProcessError) -> None:
+        super().__init__(f"stormex failed ({error.returncode}): {error.stderr.strip()}")
+
+
+class NoDataModel(SystemExit):
+    def __init__(self, unit: str) -> None:
+        super().__init__(f"{unit}: no actor or model in the data stack")
+
+
+class NotSliced(SystemExit):
+    def __init__(self, unit: str, m3_path: str, group: str) -> None:
+        super().__init__(f"{unit}: data stack model {m3_path} is not the sliced {MODELS[group]}")
+
+
+def dominant_bone(model: m3.MODL, region: m3.REGN, vertex: SkinnedVertex) -> str:
     """Name of the bone with the largest skin weight of one vertex."""
     weights = (vertex.boneWeight0, vertex.boneWeight1, vertex.boneWeight2, vertex.boneWeight3)
     lookups = (vertex.boneLookupIndex0, vertex.boneLookupIndex1, vertex.boneLookupIndex2, vertex.boneLookupIndex3)
     lookup = region.firstBoneLookupIndex + lookups[weights.index(max(weights))]
-    return model.bones[model.boneLookup[lookup]].name
+    name = model.bones[model.boneLookup[lookup]].name
+    if name is None:
+        raise UnnamedBone(model.boneLookup[lookup])
+    return name
 
 
 def triangles(path: Path, bone: str | None = None) -> list[Triangle]:
@@ -81,20 +140,31 @@ def triangles(path: Path, bone: str | None = None) -> list[Triangle]:
     return [t for tris in bone_triangles(path, bone).values() for t in tris]
 
 
+def _vertices(model: m3.MODL) -> list[SkinnedVertex]:
+    description = m3.structures["VertexFormat" + hex(model.vFlags)].getVersion(0)
+    if description is None:
+        raise NoVertexFormat(model.vFlags)
+    read = description.createInstances(buffer=model.vertices, count=len(model.vertices) // description.size)
+    if not isinstance(read, list):
+        raise NotVertices(model.vFlags)
+    vertices: list[SkinnedVertex] = [item for item in read if isinstance(item, SkinnedVertex)]
+    if len(vertices) != len(read):
+        raise NotVertices(model.vFlags)
+    return vertices
+
+
 def bone_triangles(path: Path, bone: str | None) -> dict[str, list[Triangle]]:
     """Triangles by owning bone name ("0": every triangle when bone is None)."""
     model = m3.loadModel(str(path))
-    description = m3.structures["VertexFormat" + hex(model.vFlags)].getVersion(0)
-    count = len(model.vertices) // description.size
-    vertices = description.createInstances(buffer=model.vertices, count=count)
+    vertices = _vertices(model)
     points = [(v.position.x, v.position.y, v.position.z) for v in vertices]
     result: dict[str, list[Triangle]] = {}
     for division in model.divisions:
         faces = division.faces
         for region in division.regions:
             start = region.firstFaceVertexIndexIndex
-            for k in range(start, start + region.numberOfFaceVertexIndices, 3):
-                a, b, c = (region.firstVertexIndex + faces[k + i] for i in range(3))
+            for k in range(start, start + region.numberOfFaceVertexIndices, TRIANGLE):
+                a, b, c = (region.firstVertexIndex + faces[k + i] for i in range(TRIANGLE))
                 key = "0"
                 if bone is not None:
                     # One matching bone for all three vertices.
@@ -103,31 +173,30 @@ def bone_triangles(path: Path, bone: str | None) -> dict[str, list[Triangle]]:
                         continue
                 result.setdefault(key, []).append((points[a], points[b], points[c]))
     if bone is not None and not result:
-        raise SystemExit(f"{path.name}: no triangle skinned to a bone named *{bone}*")
+        raise NoBoneTriangle(path, bone)
     return result
 
 
-def cut(triangle: Triangle, z: float) -> tuple[float, float, float, float] | None:
+def cut(triangle: Triangle, z: float) -> Segment | None:
     """Segment where the plane at height z crosses the triangle, or None."""
     hits = []
-    for i in range(3):
-        p, q = triangle[i], triangle[(i + 1) % 3]
+    for i in range(TRIANGLE):
+        p, q = triangle[i], triangle[(i + 1) % TRIANGLE]
         if (p[2] - z) * (q[2] - z) < 0:
             t = (z - p[2]) / (q[2] - p[2])
             hits.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
-    if len(hits) != 2:
+    if len(hits) != CROSSED_EDGES:
         return None
     (x1, y1), (x2, y2) = hits
-    return (round(x1, DECIMALS), round(y1, DECIMALS), round(x2, DECIMALS), round(y2, DECIMALS))
+    return [round(x1, DECIMALS), round(y1, DECIMALS), round(x2, DECIMALS), round(y2, DECIMALS)]
 
 
-def slices(tris: list[Triangle]) -> list[list[list[float]]]:
+def slices(tris: list[Triangle]) -> SliceSet:
     out = []
     for k in range(SLICE_COUNT):
         # Offset by a tiny amount so a plane never passes exactly through a vertex.
-        z = (k + 1) * SLICE_STEP + 1e-7
-        segments = [list(s) for t in tris if (s := cut(t, z)) is not None]
-        out.append(segments)
+        z = (k + 1) * SLICE_STEP + PLANE_NUDGE
+        out.append([s for t in tris if (s := cut(t, z)) is not None])
     return out
 
 
@@ -137,12 +206,13 @@ def extract(pattern: str, out: Path) -> list[Path]:
     try:
         subprocess.run(cmd, capture_output=True, text=True, check=True)
     except subprocess.CalledProcessError as error:
-        raise SystemExit(f"stormex failed ({error.returncode}): {error.stderr.strip()}") from error
+        raise StormexFailed(error) from error
     return sorted(out.rglob("*.m3"), key=lambda p: p.name)
 
 
 def variation_of(path: Path) -> int:
     match = re.search(r"_(\d+)\.m3$", path.name)
+    # A model file without a number is the only variation, 0.
     return int(match.group(1)) if match else 0
 
 
@@ -153,11 +223,6 @@ def model_scales(scratch: Path) -> dict[str, list[float]]:
     (liberty CommandCenterBase), so cells at actor scale alone sat 25% too far
     out (operator 2026-11-19). The resolved m3 must be the sliced one.
     """
-    from hdtex.sc2.casc import Casc
-    from hitvolumes.resolve import GameData, stock_entries
-
-    from .config import HALL_UNITS
-
     casc = Casc()
     stock = scratch / "stock"
     wanted = set(stock_entries())
@@ -167,42 +232,48 @@ def model_scales(scratch: Path) -> dict[str, list[float]]:
     for unit, group in sorted(HALL_UNITS.items()):
         res = game.resolve(unit)
         if res is None:
-            raise SystemExit(f"{unit}: no actor or model in the data stack")
+            raise NoDataModel(unit)
         # The data stack is read without the copies of the HD step (hdtex.sc2.packaged).
         name = res.m3.replace("\\", "/").lower().rsplit("/", 1)[-1]
         if name != HALL_FILES[group]:
-            raise SystemExit(f"{unit}: data stack model {res.m3} is not the sliced {MODELS[group]}")
+            raise NotSliced(unit, res.m3, group)
         out[group] = [round(s, 4) for s in res.model_scale]
     return out
+
+
+def _group_slices(group: str, files: list[Path], show: bool) -> dict[str, SliceSet]:
+    """Slices of one model group: by variation number, or by bone for a bone group."""
+    variations = {}
+    for path in files:
+        # A bone group: one slice set per bone (each CC foot apart,
+        # so one foot's open contour cannot fill across to another).
+        for name, tris in sorted(bone_triangles(path, MODEL_BONES.get(group)).items()):
+            cuts = slices(tris)
+            variations[name if group in MODEL_BONES else str(variation_of(path))] = cuts
+            if show:
+                counts = [len(c) for c in cuts]
+                print(f"{group} {path.name} {name} triangles={len(tris)} segments min={min(counts)} max={max(counts)}")
+    return variations
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--print", action="store_true", help="print segment counts per model")
     args = parser.parse_args()
-    data: dict = {"slice_step": SLICE_STEP, "slice_count": SLICE_COUNT, "models": {}}
+    models: dict[str, dict[str, SliceSet]] = {}
     with tempfile.TemporaryDirectory(prefix="fpmeasure-", dir=workpaths.path("SC2_TMP")) as scratch:
-        data["model_scale"] = model_scales(Path(scratch))
+        model_scale = model_scales(Path(scratch))
         if args.print:
-            print(f"model_scale {data['model_scale']}")
+            print(f"model_scale {model_scale}")
         for group, pattern in MODELS.items():
             files = extract(pattern, Path(scratch) / group)
             if not files:
                 print(f"{group}: no model matched {pattern}", file=sys.stderr)
                 return 1
-            variations = {}
-            for path in files:
-                # A bone group: one slice set per bone (each CC foot apart,
-                # so one foot's open contour cannot fill across to another).
-                for name, tris in sorted(bone_triangles(path, MODEL_BONES.get(group)).items()):
-                    cuts = slices(tris)
-                    variations[name if group in MODEL_BONES else str(variation_of(path))] = cuts
-                    if args.print:
-                        counts = [len(c) for c in cuts]
-                        print(f"{group} {path.name} {name} triangles={len(tris)} segments min={min(counts)} max={max(counts)}")
-            data["models"][group] = variations
+            models[group] = _group_slices(group, files, args.print)
+    data = Slices(slice_step=SLICE_STEP, slice_count=SLICE_COUNT, models=models, model_scale=model_scale)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(data, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
+    OUT.write_text(json.dumps(data.model_dump(), separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
     print(f"{OUT} bytes={OUT.stat().st_size}")
     return 0
 

@@ -154,9 +154,70 @@ void gf_PgBountyWave () {
     UnitRemove(lv_m);
 }
 
+// Raw: every unit type of the corner players (7, 8) and the hostile
+// creeps (15) on the map now, with its engine cost and whether it is an
+// enemy of seat 1.
+string gv_pgCreepSeen;
+int gv_pgCreepN;
+
+void gf_PgCreepTypesOf (string lp_s, int lp_owner) {
+    unitgroup lv_g = UnitGroup(null, lp_owner, RegionEntireMap(), null, 0);
+    string lv_t;
+    string lv_key;
+    string lv_n;
+    int lv_i;
+
+    for (lv_i = 1; lv_i <= UnitGroupCount(lv_g, c_unitCountAll); lv_i += 1) {
+        lv_t = UnitGetType(UnitGroupUnit(lv_g, lv_i));
+        lv_key = "|" + IntToString(lp_owner) + ":" + lv_t + "|";
+        if (StringFind(gv_pgCreepSeen, lv_key, c_stringCase) == c_stringNotFound) {
+            gv_pgCreepSeen = gv_pgCreepSeen + lv_key;
+            gv_pgCreepN += 1;
+            lv_n = IntToString(gv_pgCreepN);
+            BankValueSetFromString(gv_dbgBank, lp_s, "type" + lv_n, lv_t);
+            BankValueSetFromInt(gv_dbgBank, lp_s, "owner" + lv_n, lp_owner);
+            BankValueSetFromInt(gv_dbgBank, lp_s, "m" + lv_n, UnitTypeGetCost(lv_t, c_unitCostMinerals));
+            BankValueSetFromInt(gv_dbgBank, lp_s, "g" + lv_n, UnitTypeGetCost(lv_t, c_unitCostVespene));
+            BankValueSetFromFlag(gv_dbgBank, lp_s, "enemy" + lv_n, libNtve_gf_PlayerIsEnemy(1, lp_owner, libNtve_ge_PlayerRelation_Enemy));
+        }
+    }
+}
+
+void gf_PgCreepTypes () {
+    string lv_s = "bounty_types";
+
+    gv_pgCreepSeen = "";
+    gv_pgCreepN = 0;
+    gf_PgCreepTypesOf(lv_s, 7);
+    gf_PgCreepTypesOf(lv_s, 8);
+    gf_PgCreepTypesOf(lv_s, 15);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "n", gv_pgCreepN);
+    BankSave(gv_dbgBank);
+}
+
+// R-PROG-24: the hero kills each creep type, owned as on the map.
+void gf_PgBountyCreeps () {
+    gf_PgBountyHero("bounty_c_HunterKiller", "HunterKiller", 8);
+    gf_PgBountyHero("bounty_c_HunterKillerBurrowed", "HunterKillerBurrowed", 8);
+    gf_PgBountyHero("bounty_c_LurkerMP", "LurkerMP", 8);
+    gf_PgBountyHero("bounty_c_LurkerMPBurrowed", "LurkerMPBurrowed", 8);
+    gf_PgBountyHero("bounty_c_Brakk", "Brakk", 15);
+    gf_PgBountyHero("bounty_c_InfestedTerran", "InfestedTerran", 15);
+    gf_PgBountyHero("bounty_c_InfestedTerranCampaign", "InfestedTerranCampaign", 15);
+    gf_PgBountyHero("bounty_c_InfestedTerranCampaignBurrowed", "InfestedTerranCampaignBurrowed", 15);
+    gf_PgBountyHero("bounty_c_InfestedMedic", "InfestedMedic", 15);
+    gf_PgBountyHero("bounty_c_InfestedSiegeBreaker", "InfestedSiegeBreaker", 15);
+    gf_PgBountyHero("bounty_c_InfestedSiegeBreakerSieged", "InfestedSiegeBreakerSieged", 15);
+    gf_PgBountyHero("bounty_c_InfestedAbomination", "InfestedAbomination", 15);
+    gf_PgBountyHero("bounty_c_InfestedCivilian", "InfestedCivilian", 15);
+    gf_PgBountyHero("bounty_c_InfestedColonistShip", "InfestedColonistShip", 15);
+}
+
 void gf_PgBounty () {
     gf_PgBountyShare();
+    gf_PgCreepTypes();
     gf_PgBountyHero("bounty_kill", "Thor", 4);
+    gf_PgBountyCreeps();
     gf_PgBountyHero("bounty_free", "Broodling", 4);
     gf_PgBountyAlly();
     gf_PgBountyAssist();

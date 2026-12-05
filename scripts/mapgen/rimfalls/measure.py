@@ -12,25 +12,23 @@ usage: make measure-rim-falls
 
 from __future__ import annotations
 
-import json
-
 import workpaths
-
 from mapgen.waterfeatures import measure as water_measure
+from mapgen.waterfeatures.models import FallsFile, write_json
 
 from . import config, models
 
 
-def measure() -> dict:
+def measure() -> FallsFile:
     files = water_measure.stock_files(config.ROCK_FALL, workpaths.path("SC2_TESTKIT") / "water_models")
-    return {"falls": {config.ROCK_FALL: {str(v): water_measure.fall(p) for v, p in sorted(files.items())}}}
+    return FallsFile(falls={config.ROCK_FALL: {v: water_measure.fall(p) for v, p in sorted(files.items())}})
 
 
 def main() -> int:
     data = measure()
-    for v, f in data["falls"][config.ROCK_FALL].items():
-        print(f"{config.ROCK_FALL} {v}: min={f['min']} max={f['max']} base_z={f['base_z']} splashes={len(f['splashes'])}")
-    models.DATA.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    for v, f in data.falls[config.ROCK_FALL].items():
+        print(f"{config.ROCK_FALL} {v}: min={f.min} max={f.max} base_z={f.base_z} splashes={len(f.splashes)}")
+    write_json(models.DATA, data)
     print(f"{models.DATA} bytes={models.DATA.stat().st_size}")
     return 0
 

@@ -1,0 +1,46 @@
+// Zone control harness (REQ-ZONES): the runner. Groups:
+//   rule     zones_rule    the rule, the rate, the scan
+//   income   zones_income  per-scan pay, who is paid, the timed tick
+//   chat     zones_income  announcements, the zone icons
+//   hk       zones_hk      hunter killer packs
+// zones_base holds what they share.
+trigger gt_ZonesTest;
+
+bool gt_ZonesTest_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBAZONES", 1);
+    BankValueSetFromString(gv_dbgBank, "meta", "profile", "zones");
+    BankValueSetFromString(gv_dbgBank, "meta", "group", gv_dbgGroup);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    gf_DbgProbeInit();
+    gf_ZtInit();
+    TimerPause(gv_sPAWNTIMER, true);
+    gf_ZtDump("zt_map");
+    BankValueSetFromInt(gv_dbgBank, "zones_start", "ready", 1);
+    BankSave(gv_dbgBank);
+    if (gf_DbgGroup("rule")) {
+        gf_ZtRule();
+    }
+    if (gf_DbgGroup("income")) {
+        gf_ZtIncome();
+    }
+    if (gf_DbgGroup("chat")) {
+        gf_ZtChat();
+    }
+    if (gf_DbgGroup("hk")) {
+        gf_ZtHk();
+    }
+    gf_ZtReset();
+    BankValueSetFromInt(gv_dbgBank, "zones_end", "RealClicks", gv_dbgRealClicks);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_ZonesTest_Init () {
+    gt_ZonesTest = TriggerCreate("gt_ZonesTest_Func");
+    TriggerAddEventMapInit(gt_ZonesTest);
+}

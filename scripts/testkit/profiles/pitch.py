@@ -7,12 +7,17 @@ from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
+BOTTOM_MAX = 400  # ms on the pitch clock at the bottom of the range
+TOP_MIN = 9590  # ms on the pitch clock at the top of the 10 s range
+PITCH_REST = -13  # c_ANIM_AIM_PITCH_REST, whole degrees
 
 
 def map_spec() -> TestMapSpec:
@@ -33,7 +38,7 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     time.sleep(2.0)
     ctx.frames.capture("pitch_entry")
     time.sleep(2.0)
@@ -51,39 +56,23 @@ def on_ready(ctx, data: dict) -> None:
     time.sleep(2.0)
     ctx.frames.capture("pitch_up70")
     time.sleep(2.0)
-    return None
 
 
-def check(ctx, data: dict, checks) -> None:
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     for tag in ("entry", "down", "mid", "up", "hold"):
-        print(f"pitch {tag}: camera={checks.value('pitch', '', tag + 'Camera')} rest={checks.value('pitch', '', tag + 'Rest')} time={checks.value('pitch', '', tag + 'Time')}")
+        checks.raw("pitch", tag, ("Camera", "Rest", "Time"))
     checks.eq("meta", "", "done", 1)
     checks.eq("meta", "", "profile", "pitch")
     checks.between("pitch", "", "midCamera", 25, 35)
-    down_time = checks.value("pitch", "", "downTime") or 0
-    mid_time = checks.value("pitch", "", "midTime") or 0
-    up_time = checks.value("pitch", "", "upTime") or 0
-    if down_time < mid_time < up_time:
-        print("pitch direction: PASS")
-    else:
-        print(f"pitch direction: got down={down_time} mid={mid_time} up={up_time} FAIL")
-        checks.failures += 1
-    if down_time <= 400 and up_time >= 9590:
-        print("pitch full range: PASS")
-    else:
-        print(f"pitch full range: got down={down_time} up={up_time} FAIL")
-        checks.failures += 1
-    entry70_rest = checks.value("pitch", "", "entry70Rest") or 0
-    down70_time = checks.value("pitch", "", "down70Time") or 0
-    up70_time = checks.value("pitch", "", "up70Time") or 0
-    if entry70_rest == -13 and down70_time <= 400 and up70_time >= 9590:
-        print("pitch fixed rest at entry 70: PASS")
-    else:
-        print(
-            f"pitch fixed rest at entry 70: got rest={entry70_rest} down={down70_time} up={up70_time} FAIL"
-        )
-        checks.failures += 1
-    
+    times = checks.nums("pitch", [("", "downTime"), ("", "midTime"), ("", "upTime")])
+    detail = f"down, mid, up={times}"
+    checks.report("pitch", "direction", times is not None and times[0] < times[1] < times[2], detail)
+    full = times is not None and times[0] <= BOTTOM_MAX and times[2] >= TOP_MIN
+    checks.report("pitch", "full range", full, detail)
+    # Negative case: a camera entered at 70 still rests at the fixed pitch.
+    checks.eq("pitch", "", "entry70Rest", PITCH_REST)
+    checks.at_most("pitch", "", "down70Time", BOTTOM_MAX)
+    checks.at_least("pitch", "", "up70Time", TOP_MIN)
 
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:

@@ -12,6 +12,7 @@ SWAP = [
     "t3SyncTextureInfo", "t3TextureMasks", "t3VertCol", "t3FluffDoodad",
     "t3HardTile", "t3Water", "t3Terrain.xml", "CellAttribute_Pnp",
 ]  # fmt: skip
+MIN_REF_BYTES = 100  # a smaller ref file is an empty or failed extract
 
 
 def main() -> None:
@@ -21,7 +22,7 @@ def main() -> None:
     shutil.copytree(workpaths.path("SC2_BUILT_MAP"), dst)
     for name in SWAP:
         ref = workpaths.path("SC2_TMP") / f"notd_{name}"
-        if ref.exists() and ref.stat().st_size > 100:
+        if ref.exists() and ref.stat().st_size > MIN_REF_BYTES:
             shutil.copyfile(ref, dst / name)
             print("swapped", name, ref.stat().st_size)
         else:

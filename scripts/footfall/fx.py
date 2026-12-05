@@ -34,27 +34,21 @@ import argparse
 import copy
 import re
 import shutil
-import sys
 import tempfile
 from pathlib import Path
-from typing import NamedTuple
 
 import workpaths
 from character_anim_assets import extract_model
-from project_root import project_root
-
-ROOT = project_root()
-sys.path.insert(0, str(ROOT / "scripts" / "vendor" / "m3addon"))
-
-import m3
-
 from footfall import m3_footfalls
+from records import Frozen
+from vendor.m3addon import m3
 
 MARKER = ".footfall_fx"
-MARKER_VERSION = "7\n"  # 7: one IsStatus per event (ScobaFootGround); 6: thumps; 5: ScobaFootFx gate, model/actor ids; 4: engine squibs off
+# 7: one IsStatus per event (ScobaFootGround); 6: thumps; 5: ScobaFootFx gate, model/actor ids; 4: engine squibs off
+MARKER_VERSION = "7\n"
 
 
-def extract_root():  # operator: extract into ws-fast (SPEC-PATHS)
+def extract_root() -> Path:  # operator: extract into ws-fast (SPEC-PATHS)
     return workpaths.path("SC2_TMP")
 
 
@@ -68,7 +62,7 @@ RIPPLE_SIGNAL = "ScobaRipple"
 DROP_OP = "SOpHigherOfTerrainAndWater"
 
 
-class Foot(NamedTuple):
+class Foot(Frozen):
     bone: str  # foot bone in the stock model
     tag: str  # attach point "Ref_Hardpoint <tag>": "Left", "Right" or "01".."99"
 
@@ -83,13 +77,13 @@ class Foot(NamedTuple):
         return f"ScobaAMFilter{unit}Foot{self.tag}"
 
 
-class Sound(NamedTuple):
+class Sound(Frozen):
     files: tuple[str, ...]  # wave assets (Assets\Sounds\...)
     volume: tuple[float, float]  # dB range
     pitch: tuple[float, float]  # semitone range
 
 
-class FootfallUnit(NamedTuple):
+class FootfallUnit(Frozen):
     unit: str  # name key of the generated entries (and default model/actor id)
     entry: str  # stock m3 in CASC
     target: Path  # model path inside the map
@@ -99,30 +93,63 @@ class FootfallUnit(NamedTuple):
     ripple: tuple[float, float]  # scale range of WaterRippleMedium
     sound: Sound
     clip: str = "Walk"
-    model: str = ""  # CModel id that gets the footstep events; default unit
-    actors: tuple[str, ...] = ()  # CActorUnit ids that play the effects; default (unit,)
+    model: str | None = None  # CModel id that gets the footstep events; None: the unit
+    actors: tuple[str, ...] | None = None  # CActorUnit ids that play the effects; None: (unit,)
     thumps: tuple[str, ...] = ()  # extra stock CSound ids layered on every footstep
 
     @property
     def model_id(self) -> str:
-        return self.model or self.unit
+        return self.unit if self.model is None else self.model
 
     @property
     def actor_ids(self) -> tuple[str, ...]:
-        return self.actors or (self.unit,)
+        return (self.unit,) if self.actors is None else self.actors
 
 
-HEAVY = Sound(tuple(f"Assets\\Sounds\\MonsterHuge_BaseFootstepFS0{i}.wav" for i in range(1, 9)), (0.0, 2.0), (-2.0, 0.0))
+class NoRefBone(ValueError):
+    def __init__(self) -> None:
+        super().__init__("model has no Ref_ bone to copy")
+
+
+class HasPoint(ValueError):
+    def __init__(self, point: str) -> None:
+        super().__init__(f"model already has {point}")
+
+
+class NoContact(ValueError):
+    def __init__(self, unit: str, bone: str, clip: str) -> None:
+        super().__init__(f"{unit} {bone}: no contact in {clip}")
+
+
+class NoCatalogEnd(ValueError):
+    def __init__(self) -> None:
+        super().__init__("catalog has no </Catalog>")
+
+
+class AlreadyGenerated(ValueError):
+    def __init__(self, root: Path) -> None:
+        super().__init__(f"{root} already has footfall data ({MARKER}); rebuild the map from src")
+
+
+HEAVY = Sound(
+    files=tuple(f"Assets\\Sounds\\MonsterHuge_BaseFootstepFS0{i}.wav" for i in range(1, 9)),
+    volume=(0.0, 2.0),
+    pitch=(-2.0, 0.0),
+)
 # Operator 2026-11-18: the hero Viking's thump louder than the Goliath's.
-HEAVIER = Sound(HEAVY.files, (4.0, 6.0), (-4.0, -2.0))
-LIGHT = Sound(tuple(f"Assets\\Sounds\\StoneZealot_Footstep0{i}.wav" for i in range(1, 10)), (-8.0, -5.0), (0.0, 2.0))
+HEAVIER = Sound(files=HEAVY.files, volume=(4.0, 6.0), pitch=(-4.0, -2.0))
+LIGHT = Sound(
+    files=tuple(f"Assets\\Sounds\\StoneZealot_Footstep0{i}.wav" for i in range(1, 10)),
+    volume=(-8.0, -5.0),
+    pitch=(0.0, 2.0),
+)
 
 FOOTFALL_UNITS = (
     FootfallUnit(
         unit="Goliath",
         entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\terran\goliath\goliath.m3",
         target=Path("Assets") / "Units" / "Terran" / "Goliath" / "Goliath.m3",
-        feet=(Foot("Bone Foot L", "Left"), Foot("Bone Foot R", "Right")),
+        feet=(Foot(bone="Bone Foot L", tag="Left"), Foot(bone="Bone Foot R", tag="Right")),
         dust=(1.25, 1.5),
         splash=(1.25, 1.5),
         ripple=(1.0, 1.0),
@@ -134,7 +161,7 @@ FOOTFALL_UNITS = (
         target=Path("Assets") / "Units" / "Zerg" / "Queen" / "Queen.m3",
         # Six legs: the lower segment of each pelvis leg chain.
         feet=tuple(
-            Foot(bone, f"{i:02d}")
+            Foot(bone=bone, tag=f"{i:02d}")
             for i, bone in enumerate(
                 ("Bone03", "Bone07", "Bone11", "Bone03(mirrored)", "Bone07(mirrored)", "Bone11(mirrored)"), start=1
             )
@@ -154,7 +181,7 @@ FOOTFALL_UNITS = (
         unit="VikingHero",
         entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\terran\vikingassault\vikingassault.m3",
         target=Path("Assets") / "Units" / "Terran" / "VikingAssault" / "VikingAssault.m3",
-        feet=(Foot("Bone_Box30", "01"), Foot("Bone_Box42", "02")),
+        feet=(Foot(bone="Bone_Box30", tag="01"), Foot(bone="Bone_Box42", tag="02")),
         dust=(2.5, 3.0),
         splash=(2.5, 3.0),
         ripple=(2.0, 2.0),
@@ -173,30 +200,32 @@ def event_name(index: int) -> str:
 # --- m3 --------------------------------------------------------------------
 
 
-def clone(structure):
+def clone[Structure: m3.M3Structure](structure: Structure) -> Structure:
     """Copy of an m3 structure that shares its structure descriptions."""
     # The shared structure descriptions are pre-seeded in the memo, so
     # deepcopy keeps them shared and copies only the instance data.
-    memo = {}
+    memo: dict[int, m3.M3StructureDescription] = {}
     for history in m3.structures.values():
         for description in history.versionToStructureDescriptionMap.values():
             memo[id(description)] = description
     return copy.deepcopy(structure, memo)
 
 
-def anim_ids(model) -> set[int]:
-    return {track.header.animId for bone in model.bones for track in (bone.location, bone.rotation, bone.scale, bone.ar1)}
+def anim_ids(model: m3.MODL) -> set[int]:
+    return {
+        track.header.animId for bone in model.bones for track in (bone.location, bone.rotation, bone.scale, bone.ar1)
+    }
 
 
-def template_bone(model):
+def template_bone(model: m3.MODL) -> m3.BONE:
     """A Ref_ bone to copy (any: the copy is reset to zero offset)."""
     for bone in model.bones:
-        if bone.name.lower().startswith("ref_"):
+        if bone.name is not None and bone.name.lower().startswith("ref_"):
             return bone
-    raise ValueError("model has no Ref_ bone to copy")
+    raise NoRefBone
 
 
-def add_points(model, feet: tuple[Foot, ...]) -> list[tuple[str, int]]:
+def add_points(model: m3.MODL, feet: tuple[Foot, ...]) -> list[tuple[str, int]]:
     """Each point gets its own zero-offset bone under the foot bone.
 
     Stock models attach every Ref_ point to a bone of the same name (the
@@ -207,19 +236,19 @@ def add_points(model, feet: tuple[Foot, ...]) -> list[tuple[str, int]]:
     have = {a.name for a in model.attachmentPoints} | set(bones)
     template = template_bone(model)
     next_id = max(anim_ids(model)) + 1
-    added = []
+    added: list[tuple[str, int]] = []
     for foot in feet:
         if foot.point in have:
-            raise ValueError(f"model already has {foot.point}")
+            raise HasPoint(foot.point)
         parent = bones.index(foot.bone)
         bone = clone(template)
         bone.name = foot.point
         bone.parent = parent
         for value in (bone.location.initValue, bone.location.nullValue):
             value.x = value.y = value.z = 0.0
-        for value in (bone.rotation.initValue, bone.rotation.nullValue):
-            value.x = value.y = value.z = 0.0
-            value.w = 1.0
+        for quat in (bone.rotation.initValue, bone.rotation.nullValue):
+            quat.x = quat.y = quat.z = 0.0
+            quat.w = 1.0
         for track in (bone.location, bone.rotation, bone.scale, bone.ar1):
             track.header.animId = next_id
             next_id += 1
@@ -239,9 +268,9 @@ def contacts(source: Path, spec: FootfallUnit) -> list[list[float]]:
     """Per foot: contact times (seconds) in the walk clip, measured."""
     measured = m3_footfalls.footfalls(source, spec.clip, [f.bone for f in spec.feet])
     out = [[round(ms / 1000.0, 3) for ms in measured[f.bone]] for f in spec.feet]
-    for foot, times in zip(spec.feet, out):
+    for foot, times in zip(spec.feet, out, strict=True):
         if not times:
-            raise ValueError(f"{spec.unit} {foot.bone}: no contact in {spec.clip}")
+            raise NoContact(spec.unit, foot.bone, spec.clip)
     return out
 
 
@@ -249,7 +278,10 @@ def contacts(source: Path, spec: FootfallUnit) -> list[list[float]]:
 
 
 def scale_xml(lo: float, hi: float) -> str:
-    return f'        <ScaleMax value="{hi:.6f},{hi:.6f},{hi:.6f}"/>\n        <ScaleMin value="{lo:.6f},{lo:.6f},{lo:.6f}"/>\n'
+    return (
+        f'        <ScaleMax value="{hi:.6f},{hi:.6f},{hi:.6f}"/>\n'
+        f'        <ScaleMin value="{lo:.6f},{lo:.6f},{lo:.6f}"/>\n'
+    )
 
 
 def model_events_xml(spec: FootfallUnit, times: list[list[float]]) -> str:
@@ -289,9 +321,7 @@ def sound_xml(spec: FootfallUnit) -> str:
     s = spec.sound
     assets = "".join(f'        <AssetArray File="{f}" FacialGroup=""/>\n' for f in s.files)
     return (
-        f'    <CSound id="{spec.unit}Footstep" parent="Spell">\n'
-        + assets
-        + '        <Category value="Combat"/>\n'
+        f'    <CSound id="{spec.unit}Footstep" parent="Spell">\n' + assets + '        <Category value="Combat"/>\n'
         f'        <Pitch value="{s.pitch[0]:.6f},{s.pitch[1]:.6f}"/>\n'
         f'        <Volume value="{s.volume[0]:.6f},{s.volume[1]:.6f}"/>\n'
         "    </CSound>\n"
@@ -360,7 +390,7 @@ def unit_on_xml(spec: FootfallUnit, actor: str) -> str:
     out += f'        <On Terms="ActorCreation" Send="StatusSet {FX_STATUS} 0"/>\n'
     # Engine ripples off (stock Queen activates them on birth): the script's
     # ripples, which check water above the ground, are the only ones.
-    out += f'        <On Terms="ActorCreation" Send="TerrainSquibDeactivate"/>\n'
+    out += '        <On Terms="ActorCreation" Send="TerrainSquibDeactivate"/>\n'
     out += f'        <On Terms="UnitBirth.{actor}" Send="TerrainSquibDeactivate"/>\n'
     # One IsStatus per event: the engine dropped events with two at map load
     # ("Has event without a triggering message", every run since 2026-11-18
@@ -380,13 +410,12 @@ def unit_on_xml(spec: FootfallUnit, actor: str) -> str:
     return out
 
 
-def merge_block(text: str, tag: str, ident: str, inner: str, opening: str | None = None) -> str:
+def merge_block(text: str, tag: str, ident: str, inner: str) -> str:
     """Add inner to the <tag id="ident"> block, or append a new block."""
-    pattern = re.compile(r'(<' + tag + r' id="' + re.escape(ident) + r'"[^>]*?)(/>|>(.*?)</' + tag + r'>)', re.S)
+    pattern = re.compile(r"(<" + tag + r' id="' + re.escape(ident) + r'"[^>]*?)(/>|>(.*?)</' + tag + r">)", re.DOTALL)
     match = pattern.search(text)
     if match is None:
-        head = opening or f'<{tag} id="{ident}">'
-        return text.replace("</Catalog>", f"    {head}\n{inner}    </{tag}>\n</Catalog>", 1)
+        return text.replace("</Catalog>", f'    <{tag} id="{ident}">\n{inner}    </{tag}>\n</Catalog>', 1)
     if match.group(2) == "/>":
         block = f"{match.group(1)}>\n{inner}    </{tag}>"
     else:
@@ -402,7 +431,7 @@ def catalog(path: Path) -> str:
 
 def append(text: str, entries: str) -> str:
     if "</Catalog>" not in text:
-        raise ValueError("catalog has no </Catalog>")
+        raise NoCatalogEnd
     return text.replace("</Catalog>", entries + "</Catalog>", 1)
 
 
@@ -444,7 +473,7 @@ def generate(root: Path, force: bool) -> None:
     if marker.exists() and not force and marker.read_text() == MARKER_VERSION:
         return
     if marker.exists():
-        raise ValueError(f"{root} already has footfall data ({MARKER}); rebuild the map from src")
+        raise AlreadyGenerated(root)
     extract_root().mkdir(parents=True, exist_ok=True)
     temp_root = Path(tempfile.mkdtemp(prefix="footfall-", dir=extract_root()))
     try:

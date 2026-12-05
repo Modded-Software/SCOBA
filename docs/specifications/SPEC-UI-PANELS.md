@@ -69,8 +69,9 @@ gives no line.
 Run `ui` 20261130-202523 (failures 0): all 24 skills have a button and a
 text key; 21 have a cost line (`heal`, `Siphon` and `SummonCompanion` have
 no cost entry); no skill costs more than the hero's 100 energy (the highest
-is `BlindingCloud`, 100). Known oddity: the stock button of
-`SummonCompanion` is `Salvage2`, so its description is the Salvage text.
+is `BlindingCloud`, 100). Since 2026-12-02 `SummonCompanion` has its own
+button `SCOBASummonCompanion` (R-PROG-87), no longer the stock `Salvage2`,
+and every skill costs energy (R-PROG-80), so all 24 have a cost line.
 What the hover draws is O-UI-1.
 
 Since 2026-12-02 slot 2 is `MindBlast` (50 energy) and slot 6 is
@@ -209,3 +210,49 @@ Operator 2026-12-02. Module `ui/tooltips.galaxy`, included right after
   key from `StringExternalHotkey` and its cooldown icon; the Upgrades icon.
   Negative: no hover is plain text; the old Predator icon is gone.
 - State: verified as text, `ui` 20261202-172318. How it looks is O-UI-4.
+
+## 8. Chat and error text (R-UI-11, R-UI-12)
+
+Operator 2026-12-03. Layout `UI/Layout/Custom/ScobaMessages.SC2Layout`,
+included in `DescIndex.SC2Layout`. It overrides two stock frames of
+`GameUI/UIContainer/FullscreenUpperContainer`.
+
+Facts, stock `core.sc2mod` (`ui/layout/ui/gameui.sc2layout`,
+`ui/fontstyles.sc2style`, extracted with `make game-res`):
+
+| Frame | Type | Stock place | Size | Style |
+| --- | --- | --- | --- | --- |
+| `ChatDisplay` | `GameMessageDisplay`, area `Chat` | bottom at `Max -380`, centred | 720 x 300 | `ChatDisplay`: height 22, `vjustify` Bottom |
+| `ErrorDisplay` | `GameMessageDisplay`, area `Error` | left 10, top under `AlertPanel` | 550 x 106 | `ErrorDisplay`: height 24, red |
+
+Design:
+
+- `ChatDisplay`: all four sides anchored to the parent's top left. Left 14,
+  top 120 (the energy bar dialog ends at 10 + 60 + 52 = 112 in
+  `ui/player_bars.galaxy`, plus 8). Size 475 x 198 (66 % of 720 x 300,
+  rounded). Style `SCOBAChat`: template `ChatDisplay`, height 15 (66 % of
+  22, rounded), `vjustify` Top, so lines start under the bars.
+- `ErrorDisplay`: left and right at the parent's middle, -275 and +275;
+  bottom 80 above the parent's bottom edge, top 106 above that. 80 clears
+  the intro prompt (bottom 24, height 48, gap 8). Style unchanged.
+- Both keep `AcceptsMouse` false. The chat input bar is not touched.
+- The intro's hide (`gf_IntroChatHide`) hooks the same path; unchanged.
+
+Checks:
+
+- Build: `scripts/mapgen/checks/messages_layout.py` fails the build if an
+  anchor, size or style differs from the numbers above, if the chat top no
+  longer matches the bar numbers in `ui/player_bars.galaxy`, or if a frame
+  accepts the mouse. Host test: `scripts/testkit/tests/test_messages_layout.py`.
+- In game: `ui` scenario `msg_frames`: both frames hook by path (valid
+  ids), the intro's hide flag is off outside the intro (negative), a chat
+  line and an error line are sent, and the run has no script error.
+  `DialogControlIsVisible` on a hooked frame whose visibility was never set
+  is a script error (run 2026-12-03 13.06.19), so the test skips it. A
+  hooked layout frame gives no size back (`DialogControlGetHeight` errors,
+  see `testkit/galaxy/cinematic.galaxy`): the place and size are proven by
+  the build check alone.
+- Limits: no stock frame override has yet been seen to fail without a
+  message; if the
+  engine ignored it the build check would still pass. Where the text shows
+  is O-UI-6.

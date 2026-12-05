@@ -21,9 +21,10 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import NamedTuple
 
-from ..core.interfaces import ACTOR, UNIT, OwnerBake
+from hdtex.core.doc import Arrays, Frozen
+from hdtex.core.interfaces import ACTOR, UNIT, OwnerBake
+
 from . import m3tex, modelindex, packaged, shown
 from .catalog import CatalogError
 from .owners import model_key
@@ -34,11 +35,45 @@ from .storage import Storage
 LOG = logging.getLogger(__name__)
 SUFFIX = "_hd_"
 
+type Key = tuple[str, str]  # (asset, variant)
 
-class Made(NamedTuple):
+
+class Packaging(Arrays):
+    """What a package of a dataset is made from and into. Arrays: it holds the dataset's storage."""
+
+    storage: Storage
+    index: Path  # the folder of the game's caches
+    alone: dict[str, str]  # asset -> variant of each texture baked on its own (terrain)
+    target: Path  # the map folder
+    uses: dict[str, modelindex.Use]  # the dataset's model textures by asset, with the files that read each
+
+
+class Baked(Frozen):
+    """Where the baked variants go and what the model files' bakes name."""
+
+    paths: dict[Key, str]  # (asset, variant) -> its path in the map
+    models: dict[str, dict[str, str]]  # model owner id -> asset -> variant
+
+
+class Made(Frozen):
     values: dict[tuple[str, str], str]  # (new CModel id, "Model") -> the copy
     lines: packaged.Lines  # the actors' Model lines
     entries: packaged.Made  # the entries made, each with its parent
+
+
+class NoModelEntry(SourceError):
+    def __init__(self, actor: str, error: Exception) -> None:
+        super().__init__(f"actor {actor} has no model entry to copy: {error}")
+
+
+class NoModelFile(SourceError):
+    def __init__(self, actor: str, entry: str | None) -> None:
+        super().__init__(f"actor {actor} shows {entry!r}, which names no model file of the dataset")
+
+
+class CopyUnread(m3tex.ModelError):
+    def __init__(self, actor: str, name: str) -> None:
+        super().__init__(f"{actor}: the copy of {name} does not read back with the new texture paths")
 
 
 def _wanted(owners: list[OwnerBake]) -> dict[str, dict[str, str]]:
@@ -47,9 +82,7 @@ def _wanted(owners: list[OwnerBake]) -> dict[str, dict[str, str]]:
     for layer in (ACTOR, UNIT):
         for bake in owners:
             if bake.owner.layer == layer:
-                found.setdefault(bake.owner.id.split(":", 1)[1], {}).update(
-                    bake.textures
-                )
+                found.setdefault(bake.owner.id.split(":", 1)[1], {}).update(bake.textures)
     return found
 
 
@@ -74,78 +107,69 @@ def _shows(
     return found
 
 
-def package(
-    storage: Storage,
-    index: Path,
-    owners: list[OwnerBake],
-    paths: dict[tuple[str, str], str],
-    models: dict[str, dict[str, str]],
-    alone: dict[str, str],
-    target: Path,
-    uses: dict[str, modelindex.Use],
-) -> Made:
+def copy_model(storage: Storage, origin: str, copy: Path, wanted: dict[str, str], layers: list[m3tex.Layer]) -> bool:
+    """Write one model file copy that names `wanted` (asset -> packaged path), and read it back.
+
+    The copy must name the new textures, and its layers must be the same
+    otherwise. False: it does not; it is removed.
+    """
+    m3tex.rewrite(storage.file(origin), copy, wanted)
+    expected = [layer.model_copy(update={"path": wanted.get(stored_name(layer.path), layer.path)}) for layer in layers]
+    if m3tex.layers(m3tex.load(copy)) == expected:
+        return True
+    copy.unlink()
+    return False
+
+
+def _actor_copy(target: Path, actor: str, name: str) -> Path:
+    return target.joinpath(*f"{HD_MODEL_DIR}\\{actor}\\{name}".split("\\"))
+
+
+def package(packing: Packaging, baked: Baked, owners: list[OwnerBake]) -> Made:
     """Copies and entries for every unit and actor bake. Nothing is made for an actor whose bake changes nothing."""
-    made = Made({}, {}, {})
+    made = Made(values={}, lines={}, entries={})
     wanted = _wanted(owners)
     if not wanted:
         return made
+    storage = packing.storage
     actors = storage.catalog(shown.ACTORS)
     files = modelindex.model_files(storage)
-    layers = modelindex.layers(storage, files, index)
+    layers = modelindex.layers(storage, files, packing.index)
     by_entry: dict[str, list[modelindex.ModelFile]] = {}
     for file in files:
         by_entry.setdefault(file.entry, []).append(file)
-    apart = {(file.origin, asset) for asset, use in uses.items() for file in use.others}
+    apart = {(file.origin, asset) for asset, use in packing.uses.items() for file in use.others}
     for actor, textures in sorted(wanted.items()):
         try:
             entry = actors.field(actor, "Model")
             cls = actors.entries[actor].cls
         except (CatalogError, KeyError) as error:
-            raise SourceError(
-                f"actor {actor} has no model entry to copy: {error}"
-            ) from error
+            raise NoModelEntry(actor, error) from error
         if not entry or entry not in by_entry:
-            raise SourceError(
-                f"actor {actor} shows {entry!r}, which names no model file of the dataset"
-            )
-        below = models.get(model_key(by_entry[entry][0].base), {})
+            raise NoModelFile(actor, entry)
+        # A model file without a bake of its own shows what its textures' own bakes show.
+        below = baked.models.get(model_key(by_entry[entry][0].base), {})
         changed = False
         for file in by_entry[entry]:
             assets = sorted({stored_name(layer.path) for layer in layers[file.origin]})
-            shows = _shows(file.origin, assets, [textures, below, alone], paths, apart)
+            shows = _shows(file.origin, assets, [textures, below, packing.alone], baked.paths, apart)
             # What the model layer shows, over every texture of the file: a
             # bake that names `original` where the model shows a variant
             # changes the file too.
-            plain = _shows(file.origin, assets, [below, alone], paths, apart)
+            plain = _shows(file.origin, assets, [below, packing.alone], baked.paths, apart)
             changed = changed or shows != plain
-            copy = target.joinpath(*f"{HD_MODEL_DIR}\\{actor}\\{file.name}".split("\\"))
+            copy = _actor_copy(packing.target, actor, file.name)
             copy.parent.mkdir(parents=True, exist_ok=True)
-            m3tex.rewrite(storage.file(file.origin), copy, shows)
-            expected = [
-                layer._replace(path=shows.get(stored_name(layer.path), layer.path))
-                for layer in layers[file.origin]
-            ]
-            if m3tex.layers(m3tex.load(copy)) != expected:
-                copy.unlink()
-                raise m3tex.ModelError(
-                    f"{actor}: the copy of {file.name} does not read back with the new texture paths"
-                )
+            if not copy_model(storage, file.origin, copy, shows, layers[file.origin]):
+                raise CopyUnread(actor, file.name)
         if not changed:
             for file in by_entry[entry]:
-                target.joinpath(
-                    *f"{HD_MODEL_DIR}\\{actor}\\{file.name}".split("\\")
-                ).unlink()
-            LOG.info(
-                "%s: the bake of %s shows what its model shows; nothing is copied for it",
-                storage.name,
-                actor,
-            )
+                _actor_copy(packing.target, actor, file.name).unlink()
+            LOG.info("%s: the bake of %s shows what its model shows; nothing is copied for it", storage.name, actor)
             continue
         new = f"{entry}{SUFFIX}{actor}"
         made.entries.setdefault((modelindex.CATALOG, "CModel"), {})[new] = entry
-        made.values[new, "Model"] = (
-            f"{HD_MODEL_DIR}\\{actor}\\{file_name(by_entry[entry][0].base)}"
-        )
+        made.values[new, "Model"] = f"{HD_MODEL_DIR}\\{actor}\\{file_name(by_entry[entry][0].base)}"
         made.lines.setdefault((shown.ACTORS, cls), {})[actor, "Model"] = new
         LOG.info("%s: actor %s shows the new model entry %s", storage.name, actor, new)
     return made

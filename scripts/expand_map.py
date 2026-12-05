@@ -20,7 +20,11 @@ from cinematic_expansion import grass as cine_grass
 from doodad_occlusion import disable_doodad_occlusion, disable_unit_silhouettes
 from expand_helpers import (
     clone_cells,
+    expand_fluff,
     expand_texture_masks,
+    expand_vertcol,
+    expand_water,
+    expect,
     import_audio,
     read,
     upsample_grid,
@@ -44,6 +48,7 @@ from mapgen.spore_scale import (
     slow_psi_destroyer_animations,
 )
 from mapgen.waterfeatures.build import apply_water_features
+from mapgen.zone_flag import apply as apply_zone_flag
 from project_root import project_root
 from props_expand import expand_props
 from skybox_flip import generate as generate_skybox_flip
@@ -57,12 +62,21 @@ OLD_CELLS = 128
 NEW_CELLS = 256
 OLD_VERTS = 129
 NEW_VERTS = 257
+TEXTURE_WIDE_VERSION = 101  # t3SyncTextureInfo cells are 8 bytes from this version
+TGA_TRUECOLOR = 2
+TGA_DEPTH = 24
+
+
+class SourceNotFound(SystemExit):
+    def __init__(self, src: Path) -> None:
+        super().__init__(f"source not found: {src}")
 
 
 def expand_heightmap(src: Path, dst: Path) -> None:
     data = read(src)
     magic, version, sx, sy = struct.unpack_from("<4sIII", data, 0)
-    assert magic == b"HMAP" and sx == OLD_VERTS and sy == OLD_VERTS
+    expect(magic == b"HMAP", src, "magic")
+    expect(sx == OLD_VERTS and sy == OLD_VERTS, src, "size")
     records = [struct.unpack_from("<HHH", data, 32 + i * 6) for i in range(sx * sy)]
     base = upsample_grid([r[0] for r in records], sx, NEW_VERTS)
     adj = upsample_grid([r[1] for r in records], sy, NEW_VERTS)
@@ -71,7 +85,7 @@ def expand_heightmap(src: Path, dst: Path) -> None:
     for y in range(NEW_VERTS):
         for x in range(NEW_VERTS):
             i = y * NEW_VERTS + x
-            old = (min(y // 2, OLD_VERTS - 1) * OLD_VERTS + min(x // 2, OLD_VERTS - 1))
+            old = min(y // 2, OLD_VERTS - 1) * OLD_VERTS + min(x // 2, OLD_VERTS - 1)
             struct.pack_into(
                 "<HHH",
                 out,
@@ -86,13 +100,14 @@ def expand_heightmap(src: Path, dst: Path) -> None:
 def expand_sync_heightmap(src: Path, dst: Path) -> None:
     data = read(src)
     magic, version, sx, sy = struct.unpack_from("<4sIII", data, 0)
-    assert magic == b"SMAP" and sx == OLD_VERTS and sy == OLD_VERTS
+    expect(magic == b"SMAP", src, "magic")
+    expect(sx == OLD_VERTS and sy == OLD_VERTS, src, "size")
     count = sx * sy
     primary = list(struct.unpack_from("<" + "H" * count, data, 64))
     off = 64 + count * 2
     secondary = data[off : off + count]
     tertiary = data[off + count : off + count * 2]
-    assert len(tertiary) == count, (len(secondary), len(tertiary))
+    expect(len(tertiary) == count, src, f"layer sizes {len(secondary)}, {len(tertiary)}")
     new_primary = upsample_grid(primary, sx, NEW_VERTS)
     out = bytearray(64 + NEW_VERTS * NEW_VERTS * 4)
     out[:64] = data[:64]
@@ -122,7 +137,8 @@ def expand_cell_flags(src: Path, dst: Path) -> None:
     data = read(src)
     magic, version = struct.unpack_from("<4sI", data, 0)
     w, h = struct.unpack_from("<II", data, 24)
-    assert magic == b"LFCT" and w == OLD_CELLS and h == OLD_CELLS
+    expect(magic == b"LFCT", src, "magic")
+    expect(w == OLD_CELLS and h == OLD_CELLS, src, "size")
     grid = data[32 : 32 + w * h]
     out = bytearray(32 + NEW_CELLS * NEW_CELLS)
     struct.pack_into("<4sI", out, 0, magic, version)
@@ -133,9 +149,9 @@ def expand_cell_flags(src: Path, dst: Path) -> None:
 
 def expand_cell_attributes(src: Path, dst: Path) -> None:
     data = read(src)
-    assert len(data) == 4 + OLD_CELLS * OLD_CELLS
+    expect(len(data) == 4 + OLD_CELLS * OLD_CELLS, src, "size")
     bit_count = struct.unpack_from("<I", data, 0)[0]
-    assert bit_count == OLD_CELLS * OLD_CELLS * 8
+    expect(bit_count == OLD_CELLS * OLD_CELLS * 8, src, "bit count")
     out = bytearray(4 + NEW_CELLS * NEW_CELLS)
     struct.pack_into("<I", out, 0, NEW_CELLS * NEW_CELLS * 8)
     out[4:] = clone_cells(data[4:], OLD_CELLS, OLD_CELLS, 1)
@@ -145,7 +161,7 @@ def expand_cell_attributes(src: Path, dst: Path) -> None:
 def expand_cliff_level(src: Path, dst: Path) -> None:
     data = read(src)
     w, h = struct.unpack_from("<II", data, 8)
-    assert w == OLD_CELLS and h == OLD_CELLS
+    expect(w == OLD_CELLS and h == OLD_CELLS, src, "size")
     out = bytearray(32 + NEW_CELLS * NEW_CELLS * 2)
     out[:32] = data[:32]
     struct.pack_into("<II", out, 8, NEW_CELLS, NEW_CELLS)
@@ -156,14 +172,15 @@ def expand_cliff_level(src: Path, dst: Path) -> None:
 def expand_sync_texture_info(src: Path, dst: Path) -> None:
     data = read(src)
     magic, version, w, h, sets = struct.unpack_from("<4sIIII", data, 0)
-    assert magic == b"RTXT" and w == OLD_CELLS and h == OLD_CELLS
+    expect(magic == b"RTXT", src, "magic")
+    expect(w == OLD_CELLS and h == OLD_CELLS, src, "size")
     pos = 20
     for _ in range(sets * 8):
         pos = data.index(0, pos) + 1
     names = data[20:pos]
-    cell_size = 8 if version >= 101 else 4
+    cell_size = 8 if version >= TEXTURE_WIDE_VERSION else 4
     body = data[pos:]
-    assert len(body) == w * h * cell_size
+    expect(len(body) == w * h * cell_size, src, "body size")
     out = bytearray(20 + len(names) + NEW_CELLS * NEW_CELLS * cell_size)
     struct.pack_into("<4sIIII", out, 0, magic, version, NEW_CELLS, NEW_CELLS, sets)
     out[20 : 20 + len(names)] = names
@@ -171,87 +188,19 @@ def expand_sync_texture_info(src: Path, dst: Path) -> None:
     write(dst, bytes(out))
 
 
-def expand_vertcol(src: Path, dst: Path) -> None:
-    data = read(src)
-    magic, version, count = struct.unpack_from("<4sII", data, 0)
-    assert magic == b"VTCL" and version == 104
-    out = bytearray(32)
-    out[:32] = data[:32]
-    pos = 32
-    for _ in range(count):
-        entry = data[pos : pos + 36]
-        tex, layer, x1, y1, x2, y2, enabled, blend = struct.unpack_from("<ii4fii", entry, 0)
-        size = struct.unpack_from("<I", data, pos + 32)[0]
-        sub = data[pos + 36 : pos + 36 + size]
-        assert size == 25
-        old_grid = list(sub)
-        new_n = int((x2 - x1) * SCALE) + 1
-        new_sub = bytearray(new_n * new_n)
-        for y in range(new_n):
-            for x in range(new_n):
-                sx = min(int(x / SCALE), 4)
-                sy = min(int(y / SCALE), 4)
-                new_sub[y * new_n + x] = old_grid[sy * 5 + sx]
-        out += struct.pack(
-            "<ii4fiiI",
-            tex,
-            layer,
-            x1 * SCALE,
-            y1 * SCALE,
-            x2 * SCALE,
-            y2 * SCALE,
-            enabled,
-            blend,
-            len(new_sub),
-        )
-        out += new_sub
-        pos += 36 + size
-    assert pos == len(data)
-    write(dst, bytes(out))
-
-
-def expand_fluff(src: Path, dst: Path) -> None:
-    data = read(src)
-    magic, version = struct.unpack_from("<4sI", data, 0)
-    count = struct.unpack_from("<I", data, 24)[0]
-    assert magic == b"DLFT" and version == 103
-    assert len(data) == 28 + count * 9
-    out = bytearray(28)
-    out[:28] = data[:28]
-    for i in range(count):
-        off = 28 + i * 9
-        x, y = struct.unpack_from("<2f", data, off)
-        out += struct.pack("<2fB", x * SCALE, y * SCALE, data[off + 8])
-    write(dst, bytes(out))
-
-
-def expand_water(src: Path, dst: Path) -> None:
-    data = read(src)
-    magic, _version, amount = struct.unpack_from("<4sII", data, 0)
-    assert magic == b"WATR"
-    assert len(data) == 32 + amount * 56
-    out = bytearray(data[:32])
-    for i in range(amount):
-        off = 32 + i * 56
-        out += data[off : off + 40]
-        start_x, start_y, end_x, end_y = struct.unpack_from("<4f", data, off + 40)
-        out += struct.pack("<4f", start_x * SCALE, start_y * SCALE, end_x * SCALE, end_y * SCALE)
-    write(dst, bytes(out))
-
-
 def expand_mapinfo(src: Path, dst: Path) -> None:
     data = bytearray(read(src))
     at = loading_screen.header(bytes(data))
     width, height = struct.unpack_from("<II", data, loading_screen.SIZE_OFF)
-    assert width == OLD_CELLS and height == OLD_CELLS
+    expect(width == OLD_CELLS and height == OLD_CELLS, src, "size")
     struct.pack_into("<II", data, loading_screen.SIZE_OFF, NEW_CELLS, NEW_CELLS)
     struct.pack_into("<4i", data, at.bounds_off, 2, 3, 254, 254)
     # The built map waits for a key on its loading screen (REQ-LOADING-SCREEN
     # R-LOAD-5, operator 2026-11-26; the build cleared the flag before). The
     # check value is redone with the flag.
-    data = loading_screen.set_wait_for_key(bytes(data), True)
+    waited = loading_screen.set_wait_for_key(bytes(data), True)
     # The text in two columns: the custom loading layout (R-LOAD-8).
-    write(dst, loading_screen.set_layout(data, loading_screen.LAYOUT))
+    write(dst, loading_screen.set_layout(waited, loading_screen.LAYOUT))
 
 
 def expand_document_header(map_dir: Path) -> None:
@@ -265,11 +214,13 @@ def expand_document_header(map_dir: Path) -> None:
 def scale_xml_objects(src: Path, dst: Path) -> None:
     text = src.read_text(encoding="utf-8")
     pattern = re.compile(r'Position="([^"]+)"')
+
     def repl(match: re.Match[str]) -> str:
         parts = match.group(1).split(",")
         parts[0] = format(float(parts[0]) * SCALE, ".10g")
         parts[1] = format(float(parts[1]) * SCALE, ".10g")
         return 'Position="' + ",".join(parts) + '"'
+
     dst.write_text(pattern.sub(repl, text), encoding="utf-8")
 
 
@@ -277,14 +228,17 @@ def scale_xml_regions(src: Path, dst: Path) -> None:
     text = src.read_text(encoding="utf-8")
     center = re.compile(r'<center value="([^"]+)"/>')
     radius = re.compile(r'<radius value="([^"]+)"/>')
+
     def center_repl(match: re.Match[str]) -> str:
         x, y = match.group(1).split(",")
         return '<center value="{},{}"/>'.format(
             format(float(x) * SCALE, ".10g"),
             format(float(y) * SCALE, ".10g"),
         )
+
     def radius_repl(match: re.Match[str]) -> str:
         return '<radius value="{}"/>'.format(format(float(match.group(1)) * SCALE, ".10g"))
+
     text = center.sub(center_repl, text)
     text = radius.sub(radius_repl, text)
     dst.write_text(text, encoding="utf-8")
@@ -346,10 +300,11 @@ def cliff_cells(src: Path) -> str:
 def expand_minimap(src: Path, dst: Path) -> None:
     data = read(src)
     id_len, cmap, image_type = data[0], data[1], data[2]
-    assert image_type == 2
+    expect(image_type == TGA_TRUECOLOR, src, "image type")
     width, height = struct.unpack_from("<HH", data, 12)
     depth = data[16]
-    assert width == OLD_CELLS and height == OLD_CELLS and depth == 24
+    expect(width == OLD_CELLS and height == OLD_CELLS, src, "size")
+    expect(depth == TGA_DEPTH, src, "depth")
     offset = 18 + id_len + cmap
     pixel_size = 3
     old = data[offset : offset + width * height * pixel_size]
@@ -368,21 +323,13 @@ def expand_minimap(src: Path, dst: Path) -> None:
     write(dst, bytes(out))
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, help="Build into this folder without swapping")
-    args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
-    root = project_root()
-    src = root / "src" / "SCOBA.SC2Map"
-    final = workpaths.path("SC2_BUILT_MAP")
-    dst = args.out if args.out is not None else workpaths.path("SC2_OUT") / ".build-tmp"
-    if not src.is_dir():
-        raise SystemExit(f"source not found: {src}")
-    if dst.exists():
-        shutil.rmtree(dst)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dst)
+def switched_on(name: str) -> bool:
+    """A build step runs unless SC2_NO_<name> is "1"."""
+    return os.environ.get(f"SC2_NO_{name}") != "1"
+
+
+def expand_terrain(src: Path, dst: Path) -> None:
+    """The 128 map's components, doubled to 256."""
     (dst / "t3SyncHeightMap").unlink(missing_ok=True)
     expand_mapinfo(src / "MapInfo", dst / "MapInfo")
     expand_document_header(dst)
@@ -401,24 +348,41 @@ def main() -> int:
     expand_water(src / "t3Water", dst / "t3Water")
     scale_xml_objects(src / "Objects", dst / "Objects")
     scale_xml_regions(src / "Regions", dst / "Regions")
+
+
+def add_content(src: Path, dst: Path) -> None:
+    """Scripts, minimap, markers and the generated models and sounds."""
     apply_melee_map(dst)
     strip_triggers(dst)
     write_bootstrap(dst)
     expand_minimap(src / "Minimap.tga", dst / "Minimap.tga")
     # R-CINE-12: the disc texture of the cinematic crosshair's dots.
     apply_cine_dot(dst)
-    if os.environ.get("SC2_NO_WATER_SPLASHES") != "1":
+    # R-ZONE-10: the flag of the zone markers on the minimap.
+    apply_zone_flag(dst)
+    if switched_on("WATER_SPLASHES"):
         apply_water_splashes(dst)
     apply_attack_cooldown_link(dst)
-    for generate in (generate_character_anim, generate_slow_deaths, generate_skybox_flip, generate_footfall_fx, generate_back_faces, import_audio):
+    for generate in (
+        generate_character_anim,
+        generate_slow_deaths,
+        generate_skybox_flip,
+        generate_footfall_fx,
+        generate_back_faces,
+        import_audio,
+    ):
         generate(dst, False)
-    if os.environ.get("SC2_NO_PROPS") != "1":
+
+
+def place(dst: Path) -> None:
+    """Props, water features, spores, resources, rim falls, footprints, flora."""
+    if switched_on("PROPS"):
         expand_props(dst)
     # REQ-WATER-FEATURES: positions are in 256-map units by now. Before
     # resources, footprints and flora: the step carves the ground they read.
-    if os.environ.get("SC2_NO_WATER_FEATURES") != "1":
+    if switched_on("WATER_FEATURES"):
         apply_water_features(dst)
-    if os.environ.get("SC2_NO_SPORES") != "1":
+    if switched_on("SPORES"):
         scale_spores(dst)
     # R-BASE-31: resource lines first (all trees and units are in place by
     # now), then tree blockers at the fitted tree spots, then flora.
@@ -426,7 +390,7 @@ def main() -> int:
     # REQ-RIM-FALLS: after the water features (their pools are kept clear)
     # and the resources (geysers are kept clear, operator 2026-11-20), before
     # footprints and flora: the step cuts the ground they read.
-    if os.environ.get("SC2_NO_RIM_FALLS") != "1":
+    if switched_on("RIM_FALLS"):
         apply_rim_falls(dst)
     # R-INTRO-17: before footprints and flora. Flora plans from the trees
     # and its validator re-plans from the built map, so both see the same
@@ -434,30 +398,70 @@ def main() -> int:
     # The cinematic set (tree clearing + jungle grass) is optional, default
     # on, and runs on its own too: make cinematic-expansion. The clearing
     # goes before footprints, the grass after them (the scene reads them).
-    if os.environ.get("SC2_NO_CINEMATIC_EXPANSION") != "1":
+    if switched_on("CINEMATIC_EXPANSION"):
         cine_clear(dst)
     apply_scaled_footprints(dst)
-    if os.environ.get("SC2_NO_CINEMATIC_EXPANSION") != "1":
+    if switched_on("CINEMATIC_EXPANSION"):
         cine_grass(dst)
-    if os.environ.get("SC2_NO_FLORA") != "1":
+    if switched_on("FLORA"):
         apply_flora(dst)
-    # Occlusion is disabled after every step that places doodads: a doodad model added later would fade when it hides a unit.
-    # The texture store's bakes go in after every step that makes or changes a model or a catalog (R-HD-101).
-    for step in (lift_doodads, sink_trees, disable_doodad_occlusion, disable_unit_silhouettes, scale_psi_destroyer, slow_psi_destroyer_animations, package_hd_textures):
+
+
+def finish(src: Path, dst: Path) -> None:
+    """Occlusion off, the late model steps, the texture bakes, the ground."""
+    # Occlusion is disabled after every step that places doodads: a doodad
+    # model added later would fade when it hides a unit. The texture store's
+    # bakes go in after every step that makes or changes a model or a
+    # catalog (R-HD-101).
+    for step in (
+        lift_doodads,
+        sink_trees,
+        disable_doodad_occlusion,
+        disable_unit_silhouettes,
+        scale_psi_destroyer,
+        slow_psi_destroyer_animations,
+        package_hd_textures,
+    ):
         step(dst)
     # Engine ground from the render mesh (terrain/sync_height.py), last:
     # the ground calibration reads the final trees and lift markers.
     if sync_height.enabled():
         sync_height.bake(src, dst)
+
+
+def swap_in(dst: Path, final: Path) -> None:
+    """Replace the built map with the fresh build."""
+    old = workpaths.path("SC2_OUT") / ".build-old"
+    if old.exists():
+        shutil.rmtree(old)
+    if final.exists():
+        final.rename(old)
+    dst.rename(final)
+    if old.exists():
+        shutil.rmtree(old)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, help="Build into this folder without swapping")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
+    root = project_root()
+    src = root / "src" / "SCOBA.SC2Map"
+    final = workpaths.path("SC2_BUILT_MAP")
+    dst = args.out if args.out is not None else workpaths.path("SC2_OUT") / ".build-tmp"
+    if not src.is_dir():
+        raise SourceNotFound(src)
+    if dst.exists():
+        shutil.rmtree(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(src, dst)
+    expand_terrain(src, dst)
+    add_content(src, dst)
+    place(dst)
+    finish(src, dst)
     if args.out is None:
-        old = workpaths.path("SC2_OUT") / ".build-old"
-        if old.exists():
-            shutil.rmtree(old)
-        if final.exists():
-            final.rename(old)
-        dst.rename(final)
-        if old.exists():
-            shutil.rmtree(old)
+        swap_in(dst, final)
         dst = final
     print(dst)
     return 0

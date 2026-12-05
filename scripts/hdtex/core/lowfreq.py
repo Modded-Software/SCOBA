@@ -30,9 +30,7 @@ def cell_means(image: np.ndarray, rows: int, columns: int) -> np.ndarray:
     return cells.mean(axis=(1, 3))
 
 
-def _weights(
-    cells: int, length: int, wrap: bool
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _weights(cells: int, length: int, wrap: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """For each pixel: the two nearest cell centres and the share of the second."""
     position = (np.arange(length, dtype=np.float32) + 0.5) * (cells / length) - 0.5
     low = np.floor(position).astype(np.int64)
@@ -46,14 +44,10 @@ def _weights(
 def spread(field: np.ndarray, height: int, width: int, wrap: bool) -> np.ndarray:
     """Enlarge a grid of cell values to (height, width) with bilinear weights."""
     low, high, share = _weights(field.shape[0], height, wrap)
-    rows = (
-        field[low] * (1.0 - share)[:, None, None] + field[high] * share[:, None, None]
-    )
+    rows = field[low] * (1.0 - share)[:, None, None] + field[high] * share[:, None, None]
     low, high, share = _weights(field.shape[1], width, wrap)
-    return (
-        rows[:, low] * (1.0 - share)[None, :, None]
-        + rows[:, high] * share[None, :, None]
-    )
+    out: np.ndarray = rows[:, low] * (1.0 - share)[None, :, None] + rows[:, high] * share[None, :, None]
+    return out
 
 
 def match(result: np.ndarray, source: np.ndarray, wrap: bool) -> np.ndarray:

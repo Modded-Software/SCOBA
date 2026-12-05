@@ -8,6 +8,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import workpaths
 
 
+class UnknownMode(SystemExit):
+    def __init__(self) -> None:
+        super().__init__("mode: primary|secondary|both")
+
+
 def main() -> None:
     mode = sys.argv[1] if len(sys.argv) > 1 else "primary"
     base = workpaths.path("SC2_BUILT_MAP")
@@ -25,7 +30,7 @@ def main() -> None:
     elif mode == "both":
         ours = bytearray(ref)
     else:
-        raise SystemExit("mode: primary|secondary|both")
+        raise UnknownMode
 
     if dst.exists():
         shutil.rmtree(dst)

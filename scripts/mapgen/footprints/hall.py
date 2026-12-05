@@ -8,9 +8,10 @@ from __future__ import annotations
 import hashlib
 import math
 import re
-from typing import NamedTuple
 
 import numpy as np
+
+from records import Frozen
 
 from . import config
 from .raster import (
@@ -22,10 +23,13 @@ from .raster import (
     mesh_samples,
     trace,
 )
-from .slices import feet_slices, segments_world
+from .slices import Slices, feet_slices, segments_world
+
+EVEN = 1e-6  # x and y scales closer than this are one scale
+FOOTPRINT_LAYERS = 2  # Check and Place both carry the rows
 
 
-class Hall(NamedTuple):
+class Hall(Frozen):
     """cells: whole-cell rows (placement). sub: 0.5 sub-cell rows (the Shape,
     unit pathing). Both top (+y) first, on a square centred on the origin."""
 
@@ -33,29 +37,65 @@ class Hall(NamedTuple):
     sub: tuple[str, ...]
 
 
+class ManyActors(ValueError):
+    def __init__(self, count: int, actor: str) -> None:
+        super().__init__(f"ActorData.xml has {count} CActorUnit {actor} entries")
+
+
+class UnevenScale(ValueError):
+    def __init__(self, actor: str, scale: str) -> None:
+        super().__init__(f"{actor} has an uneven xy Scale {scale}")
+
+
+class NoModelScale(ValueError):
+    def __init__(self, model: str) -> None:
+        super().__init__(f"{model}: no model_scale in the slices; re-run footprints.measure")
+
+
+class UnevenModelScale(ValueError):
+    def __init__(self, model: str, scale: list[float]) -> None:
+        super().__init__(f"{model} has an uneven xy model scale {scale}")
+
+
+class NoFeetMesh(ValueError):
+    def __init__(self, model: str, scale: float) -> None:
+        super().__init__(f"{model}: no mesh at feet height at scale {scale}")
+
+
+class NoCellBlocks(ValueError):
+    def __init__(self, model: str, scale: float) -> None:
+        super().__init__(f"{model}: no cell blocks at scale {scale}")
+
+
+class NoSubcellBlocks(ValueError):
+    def __init__(self, model: str, scale: float) -> None:
+        super().__init__(f"{model}: no sub-cell blocks at scale {scale}")
+
+
 def actor_scale(actor_text: str, actor: str) -> float:
     """x of the CActorUnit Scale in the map's ActorData; 1 without one."""
     entry = re.compile(r'<CActorUnit\b[^>]*\bid="' + re.escape(actor) + r'"[^>]*>(.*?)</CActorUnit>', re.DOTALL)
     found = entry.findall(actor_text)
     if len(found) > 1:
-        raise ValueError(f"ActorData.xml has {len(found)} CActorUnit {actor} entries")
+        raise ManyActors(len(found), actor)
     # `\s*`: the HD pack step writes the catalog again with ElementTree, which spells `" />`.
     scale = re.search(r'<Scale\s+value="([^"]+)"\s*/>', found[0]) if found else None
     if scale is None:
+        # The editor leaves out a Scale of 1.
         return 1.0
     parts = [float(v) for v in scale.group(1).split(",")]
-    if len(parts) > 1 and abs(parts[0] - parts[1]) > 1e-6:
-        raise ValueError(f"{actor} has an uneven xy Scale {scale.group(1)}")
+    if len(parts) > 1 and abs(parts[0] - parts[1]) > EVEN:
+        raise UnevenScale(actor, scale.group(1))
     return parts[0]
 
 
-def hall_scale(data: dict, actor_text: str, unit: str, model: str) -> float:
+def hall_scale(data: Slices, actor_text: str, unit: str, model: str) -> float:
     """Drawn xy scale: actor Scale x the model's ModelData ScaleMax (measure)."""
-    model_scale = data.get("model_scale", {}).get(model)
+    model_scale = data.model_scale.get(model)
     if model_scale is None:
-        raise ValueError(f"{model}: no model_scale in the slices; re-run footprints.measure")
-    if abs(model_scale[0] - model_scale[1]) > 1e-6:
-        raise ValueError(f"{model} has an uneven xy model scale {model_scale}")
+        raise NoModelScale(model)
+    if abs(model_scale[0] - model_scale[1]) > EVEN:
+        raise UnevenModelScale(model, model_scale)
     return actor_scale(actor_text, unit) * model_scale[0]
 
 
@@ -64,7 +104,9 @@ def hall_angle(model: str) -> float:
     return math.radians(config.HALL_FACING[model] - config.MODEL_FORWARD)
 
 
-def hall_subcells(data: dict, model: str, scale: float, angle: float | None = None) -> tuple[np.ndarray, float, float]:
+def hall_subcells(
+    data: Slices, model: str, scale: float, angle: float | None = None
+) -> tuple[np.ndarray, float, float]:
     """Blocked 0.5 sub-cells of the eroded feet slices, and the grid origin.
 
     Each part (a foot bone, measure.MODEL_BONES) is filled apart, clipped
@@ -72,17 +114,18 @@ def hall_subcells(data: dict, model: str, scale: float, angle: float | None = No
     bars (operator 2026-11-19: "weird flying strip patterns"). angle: the
     model's turn in radians; None: hall_angle(model).
     """
-    parts = data["models"][model]
+    parts = data.models[model]
     turn = hall_angle(model) if angle is None else angle
     outlines = [segments_world(parts[name][i], scale, turn) for name in sorted(parts) for i in feet_slices(data, scale)]
     raw, x0, y0, rows, cols = mesh_samples(outlines, clip=True)
     if raw.size == 0:
-        raise ValueError(f"{model}: no mesh at feet height at scale {scale}")
+        raise NoFeetMesh(model, scale)
     samples = erode(raw, config.ERODE)
-    return fill_subcells(samples, rows, cols) >= config.COVERAGE, x0, y0
+    blocked: np.ndarray = fill_subcells(samples, rows, cols) >= config.COVERAGE
+    return blocked, x0, y0
 
 
-def hall_cells(data: dict, model: str, scale: float, angle: float | None = None) -> tuple[str, ...]:
+def hall_cells(data: Slices, model: str, scale: float, angle: float | None = None) -> tuple[str, ...]:
     """Engine cell rows, top (+y) first, on an odd square centred on the origin.
 
     Cell (i, j) covers [i - 0.5, i + 0.5] x [j - 0.5, j + 0.5]; it blocks when
@@ -96,7 +139,7 @@ def hall_cells(data: dict, model: str, scale: float, angle: float | None = None)
         counts[(i, j)] = counts.get((i, j), 0) + 1
     cells = {k for k, n in counts.items() if n >= config.HALL_SUBCELLS}
     if not cells:
-        raise ValueError(f"{model}: no cell blocks at scale {scale}")
+        raise NoCellBlocks(model, scale)
     half = max(max(abs(i), abs(j)) for i, j in cells)
     size = 2 * half + 1
     # Bottom row first, as the raster helpers; a corner pinch gets one cell,
@@ -106,14 +149,17 @@ def hall_cells(data: dict, model: str, scale: float, angle: float | None = None)
     return tuple("".join("x" if mask[r, c] else "." for c in range(size)) for r in range(size - 1, -1, -1))
 
 
-def hall_sub_rows(data: dict, model: str, scale: float, angle: float | None = None) -> tuple[str, ...]:
+def hall_sub_rows(data: Slices, model: str, scale: float, angle: float | None = None) -> tuple[str, ...]:
     """Blocked 0.5 sub-cell rows, top (+y) first, on an even square centred on
     the origin. Each piece has its holes filled and pinches closed, so it
     traces to one simple outline (as a tree's largest component)."""
     sub, x0, y0 = hall_subcells(data, model, scale, angle)
-    at = [(round(x0 / config.SUB) + int(c), round(y0 / config.SUB) + int(r)) for r, c in zip(*np.nonzero(sub), strict=True)]
+    at = [
+        (round(x0 / config.SUB) + int(c), round(y0 / config.SUB) + int(r))
+        for r, c in zip(*np.nonzero(sub), strict=True)
+    ]
     if not at:
-        raise ValueError(f"{model}: no sub-cell blocks at scale {scale}")
+        raise NoSubcellBlocks(model, scale)
     half = max(max(-x, x + 1, -y, y + 1) for x, y in at)
     mask = np.zeros((2 * half, 2 * half), dtype=bool)
     for x, y in at:
@@ -124,8 +170,8 @@ def hall_sub_rows(data: dict, model: str, scale: float, angle: float | None = No
     return tuple("".join("x" if v else "." for v in row) for row in solid[::-1])
 
 
-def hall_shape(data: dict, model: str, scale: float, angle: float | None = None) -> Hall:
-    return Hall(hall_cells(data, model, scale, angle), hall_sub_rows(data, model, scale, angle))
+def hall_shape(data: Slices, model: str, scale: float, angle: float | None = None) -> Hall:
+    return Hall(cells=hall_cells(data, model, scale, angle), sub=hall_sub_rows(data, model, scale, angle))
 
 
 def pieces(mask: np.ndarray) -> list[np.ndarray]:
@@ -161,7 +207,8 @@ def hall_polygons(sub: tuple[str, ...]) -> list[Polygon]:
 
 
 def hall_footprint_id(hall: Hall) -> str:
-    digest = hashlib.sha1(repr(tuple(hall)).encode("ascii")).hexdigest()[:10]
+    # The hash of the (cells, sub) pair: the id the map has carried since Hall was a tuple.
+    digest = hashlib.sha1(repr((hall.cells, hall.sub)).encode("ascii")).hexdigest()[:10]
     return f"{config.FOOTPRINT_PREFIX}Hall{digest}"
 
 
@@ -171,7 +218,10 @@ def hall_footprint_xml(hall: Hall) -> str:
     cells = hall.cells
     h = len(cells) // 2
     rows = "".join(f'            <Rows value="{row}"/>\n' for row in cells)
-    layers = "".join(f'        <Layers index="{name}" Area="{-h},{-h},{h + 1},{h + 1}">\n{rows}        </Layers>\n' for name in ("Check", "Place"))
+    layers = "".join(
+        f'        <Layers index="{name}" Area="{-h},{-h},{h + 1},{h + 1}">\n{rows}        </Layers>\n'
+        for name in ("Check", "Place")
+    )
     points: list[tuple[float, float]] = []
     borders: list[str] = []
     for polygon in hall_polygons(hall.sub):
@@ -189,15 +239,17 @@ def hall_footprint_xml(hall: Hall) -> str:
     return f'    <CFootprint id="{hall_footprint_id(hall)}">\n' + layers + shape + "    </CFootprint>\n"
 
 
-def hall_footprints(data: dict, actor_text: str) -> dict[str, Hall]:
+def hall_footprints(data: Slices, actor_text: str) -> dict[str, Hall]:
     """Unit -> its rows, at the unit's drawn scale (hall_scale)."""
     if not config.HALL_FOOTPRINTS_ON:
         return {}
-    return {unit: hall_shape(data, model, hall_scale(data, actor_text, unit, model))
-            for unit, model in sorted(config.HALL_UNITS.items())}
+    return {
+        unit: hall_shape(data, model, hall_scale(data, actor_text, unit, model))
+        for unit, model in sorted(config.HALL_UNITS.items())
+    }
 
 
-def check_halls(footprints: dict[str, str], units: dict[str, str], data: dict, actor_text: str) -> list[str]:
+def check_halls(footprints: dict[str, str], units: dict[str, str], data: Slices, actor_text: str) -> list[str]:
     """Every hall unit links its measured footprint, with the measured rows."""
     problems = []
     if config.HALL_FOOTPRINTS_ON:
@@ -206,9 +258,10 @@ def check_halls(footprints: dict[str, str], units: dict[str, str], data: dict, a
             return [f"town halls are drawn at different actor scales: {scales}"]
     for unit, hall in hall_footprints(data, actor_text).items():
         want = hall_footprint_id(hall)
-        fp = re.search(r'<Footprint value="([^"]+)"/>', units.get(unit, ""))
+        body = units.get(unit)
+        fp = None if body is None else re.search(r'<Footprint value="([^"]+)"/>', body)
         if fp is None or fp.group(1) != want or want not in footprints:
             problems.append(f"{unit} has no measured hall footprint")
-        elif footprints[want].count(f'<Rows value="{hall.cells[0]}"/>') < 2:
+        elif footprints[want].count(f'<Rows value="{hall.cells[0]}"/>') < FOOTPRINT_LAYERS:
             problems.append(f"{unit} hall footprint rows differ from the measured model")
     return problems

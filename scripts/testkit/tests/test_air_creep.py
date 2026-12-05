@@ -10,8 +10,8 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from project_root import project_root
-
-from testkit.profiles.registry import PROFILE_BANKS, profile_module, profile_output
+from testkit.profiles.profile_modules import profile_module
+from testkit.profiles.registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
 DATA = ROOT / "src" / "SCOBA.SC2Map" / "Base.SC2Data" / "GameData"
@@ -32,16 +32,36 @@ SPEED_FACTOR = {"SCOBAMutalisk": 3.0, "SCOBAWraith": 6.0}
 WEAPON_RANGE = {"SCOBAAirGlaive": (60.0, 100.0), "SCOBAWraithA": (60.0, 60.0)}
 
 
+class NoId(AssertionError):
+    def __init__(self, catalog: str, tag: str) -> None:
+        super().__init__(f"{catalog}: a {tag} has no id")
+
+
+class NoValue(AssertionError):
+    def __init__(self, el: ET.Element, tag: str, attrs: dict[str, str]) -> None:
+        super().__init__(f"{el.get('id')}: no {tag} {attrs} with a value")
+
+
 def entries(catalog: str, tag: str) -> dict[str, ET.Element]:
     root = ET.parse(DATA / catalog).getroot()
-    return {el.get("id"): el for el in root.iter(tag)}
+    found: dict[str, ET.Element] = {}
+    for el in root.iter(tag):
+        eid = el.get("id")
+        if eid is None:
+            raise NoId(catalog, tag)
+        found[eid] = el
+    return found
 
 
-def value(el: ET.Element, tag: str, **attrs: str) -> str | None:
+def value(el: ET.Element, tag: str, **attrs: str) -> str:
+    """The value of the first `tag` child with these attributes; none, or one without a value, fails."""
     for child in el.iter(tag):
         if all(child.get(k) == v for k, v in attrs.items()):
-            return child.get("value")
-    return None
+            found = child.get("value")
+            if found is None:
+                break
+            return found
+    raise NoValue(el, tag, attrs)
 
 
 class AirCreepDataTest(unittest.TestCase):
@@ -97,7 +117,7 @@ class AirCreepDataTest(unittest.TestCase):
 
     def test_actors_scale_5(self) -> None:
         actors = entries("ActorData.xml", "CActorUnit")
-        for name, (model, _weapon) in UNITS.items():
+        for name in UNITS:
             actor = actors[name]
             self.assertEqual(actor.get("unitName"), name)
             self.assertEqual(float(value(actor, "Scale")), 5.0)
@@ -108,7 +128,7 @@ class AirCreepDataTest(unittest.TestCase):
 
     def test_weapons_hit_air_creeps_only(self) -> None:
         weapons = entries("WeaponData.xml", "CWeaponLegacy")
-        for _name, (_parent, weapon) in UNITS.items():
+        for _parent, weapon in UNITS.values():
             filters = value(weapons[weapon], "TargetFilters")
             self.assertTrue(filters.startswith(AIR_ONLY), filters)
             # Negative: no ground target.
@@ -134,7 +154,7 @@ class AirCreepDataTest(unittest.TestCase):
         # Formation slots fit inside an X region (radius 16 on the built map).
         self.assertLessEqual(float(consts["c_AIR_CREEP_X_INNER"]) + float(consts["c_AIR_CREEP_SPACING"]), 16.0)
         self.assertEqual(consts["c_AIR_CREEP_FIRST_LEAD"], "1.0")
-        tick = text[text.index("bool gt_AirCreepTick_Func"):]
+        tick = text[text.index("bool gt_AirCreepTick_Func") :]
         self.assertIn("TimerStart(gv_airCreepTimer, c_AIR_CREEP_PHASE, true, c_timeReal)", tick)
 
     def test_balance_read_before_spawn(self) -> None:
@@ -143,10 +163,10 @@ class AirCreepDataTest(unittest.TestCase):
         text = MODULE.read_text(encoding="utf-8")
         consts = dict(re.findall(r"const \w+ (c_AIR_CREEP_\w+) = ([^;]+);", text))
         self.assertEqual(consts["c_AIR_CREEP_BALANCE_STEP"], "1")
-        wave = text[text.index("int gf_AirCreepWave (int lp_side)"):text.index("bool gt_AirCreepStart_Func")]
+        wave = text[text.index("int gf_AirCreepWave (int lp_side)") : text.index("bool gt_AirCreepStart_Func")]
         self.assertEqual(wave.count("gf_AirCreepBalance(lp_side)"), 1)
         self.assertLess(wave.index("gf_AirCreepBalance(lp_side)"), wave.index("gf_AirCreepFormation("))
-        bal = text[text.index("int gf_AirCreepBalance (int lp_side)"):text.index("int gf_AirCreepBalanced")]
+        bal = text[text.index("int gf_AirCreepBalance (int lp_side)") : text.index("int gf_AirCreepBalanced")]
         self.assertIn("gf_AirCreepAlive(lp_side)", bal)
         self.assertIn("gf_AirCreepAlive(1 - lp_side)", bal)
         # Every balanced formation size stays inside 1..slot count, so the
@@ -164,9 +184,11 @@ class AirCreepDataTest(unittest.TestCase):
         # side (operator 2026-11-20): Zerg after 5 s, Terran at 10 s; none
         # at 0 s.
         text = MODULE.read_text(encoding="utf-8")
-        start = text[text.index("bool gt_AirCreepStart_Func"):text.index("bool gt_AirCreepTick_Func")]
+        start = text[text.index("bool gt_AirCreepStart_Func") : text.index("bool gt_AirCreepTick_Func")]
         self.assertIn("gv_airCreepNextSide = c_AIR_CREEP_ZERG;", start)
-        self.assertIn("TimerStart(gv_airCreepTimer, c_INTRO_S7_START + c_AIR_CREEP_FIRST_LEAD, false, c_timeReal)", start)
+        self.assertIn(
+            "TimerStart(gv_airCreepTimer, c_INTRO_S7_START + c_AIR_CREEP_FIRST_LEAD, false, c_timeReal)", start
+        )
         # Negative: map start does not start the 10 s period.
         self.assertNotIn("c_AIR_CREEP_PHASE", start)
         self.assertEqual(start.count("gf_AirCreepWave("), 2)
@@ -176,9 +198,16 @@ class AirCreepDataTest(unittest.TestCase):
         consts = dict(re.findall(r"const \w+ (c_AIR_CREEP_\w+) = ([^;]+);", text))
         self.assertEqual(consts["c_AIR_CREEP_EARLY"], "5.0")
         # Negative: no wave before the first wait.
-        self.assertLess(start.index("Wait(c_AIR_CREEP_EARLY, c_timeReal);"), start.index("gf_AirCreepWave(c_AIR_CREEP_ZERG);"))
-        self.assertLess(start.index("gf_AirCreepWave(c_AIR_CREEP_ZERG);"), start.index("Wait(2.0 * c_AIR_CREEP_EARLY - TimerGetElapsed(lv_clock), c_timeReal);"))
-        self.assertLess(start.index("Wait(2.0 * c_AIR_CREEP_EARLY"), start.index("gf_AirCreepWave(c_AIR_CREEP_TERRAN);"))
+        self.assertLess(
+            start.index("Wait(c_AIR_CREEP_EARLY, c_timeReal);"), start.index("gf_AirCreepWave(c_AIR_CREEP_ZERG);")
+        )
+        self.assertLess(
+            start.index("gf_AirCreepWave(c_AIR_CREEP_ZERG);"),
+            start.index("Wait(2.0 * c_AIR_CREEP_EARLY - TimerGetElapsed(lv_clock), c_timeReal);"),
+        )
+        self.assertLess(
+            start.index("Wait(2.0 * c_AIR_CREEP_EARLY"), start.index("gf_AirCreepWave(c_AIR_CREEP_TERRAN);")
+        )
 
 
 class AirCreepProfileTest(unittest.TestCase):

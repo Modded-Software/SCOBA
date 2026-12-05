@@ -19,9 +19,19 @@ from __future__ import annotations
 
 import math
 
-from character_anim_m3 import clone, make_pitch_group, quat_multiply
+from character_anim_m3 import (
+    Bake,
+    ClipJob,
+    PitchSteps,
+    Quat,
+    Vec3,
+    clone_stc,
+    quat_multiply,
+)
+from heroanim.pitch import PitchSpec, PitchTurn, make_pitch_group
 from heroanim.rig import HeroRig
-from jumpanim.kin import bone_world, clip_pose, conj, rotate
+from jumpanim.kin import L, R, RigModel, bone_world, clip_pose, conj, rotate
+from vendor.m3addon import m3
 
 POSE_GROUP = "Ready Throw"
 # A turn about it by a positive angle lifts the model's front (-Y) up.
@@ -37,75 +47,117 @@ POSE_MS = 300
 POSE_PRIORITY = 13
 # Above the pose and the head look (14): the throw moves the head too.
 THROW_PRIORITY = 15
+POSE_SAMPLES = 2  # a held pose: two equal keys
+
+
+class NoThrowSource(KeyError):
+    def __init__(self, rig: HeroRig) -> None:
+        super().__init__(f"{rig.model_id} has no clip {rig.throw_source!r} to bake the grenade throw from")
+
+
+class PoseOutsideSource(ValueError):
+    def __init__(self, source: str, length: int) -> None:
+        super().__init__(f"{source} is {length} ms long; the throw pose frame {POSE_MS} ms is not inside it")
+
+
+class NoSequence(KeyError):
+    def __init__(self, source: str) -> None:
+        super().__init__(source)
 
 
 def pose_clip(step: int) -> str:
     return f"{POSE_GROUP} {step:02d}"
 
 
-def source_length_ms(model, source: str) -> int:
+def source_length_ms(model: RigModel[L, R], source: str) -> int:
     for sequence in model.sequences:
         if sequence.name == source:
             return sequence.animEndInMS - sequence.animStartInMS
-    raise KeyError(source)
+    raise NoSequence(source)
 
 
-def make_throw_groups(model, groups, clips, make_clip, rig: HeroRig, upper_ids: set[int], arm_ids: set[int], nod_axis: str, nod_sign: float, pitch_angles: list[float], frame_ms: int) -> str:
-    """Adds the throw clip and one pose clip per angle of `pitch_angles`.
+def upper_pose_source(full: m3.STC_, upper_ids: set[int]) -> m3.STC_:
+    """The source clip on the upper body only: the pose clips start from it."""
+    pose_source = clone_stc(full)
+    pairs = [
+        (anim_id, anim_ref)
+        for anim_id, anim_ref in zip(full.animIds, full.animRefs, strict=True)
+        if anim_id in upper_ids
+    ]
+    pose_source.animIds = [pair[0] for pair in pairs]
+    pose_source.animRefs = [pair[1] for pair in pairs]
+    return pose_source
+
+
+def make_throw_groups(bake: Bake, rig: HeroRig, upper_ids: set[int], arm_ids: set[int], steps: PitchSteps) -> str:
+    """Adds the throw clip and one pose clip per angle of `steps`.
     `arm_ids`: the arms and the head without the pitch bones. Returns a
     line for the build log."""
     source = rig.throw_source
     if not source:
         return "throw: none"
-    if source not in groups or source not in clips:
-        raise KeyError(f"{rig.model_id} has no clip {source!r} to bake the grenade throw from")
+    model = bake.model
+    if source not in bake.groups or source not in bake.clips:
+        raise NoThrowSource(rig)
     length = source_length_ms(model, source)
     if not 0 < POSE_MS < length:
-        raise ValueError(f"{source} is {length} ms long; the throw pose frame {POSE_MS} ms is not inside it")
-    group = clone(groups[source])
-    group.name = THROW_CLIP
-    model.sequenceTransformationGroups.append(group)
-    groups[THROW_CLIP] = group
-    index = make_clip(model, group, clips[source], arm_ids, THROW_CLIP, "upper_aim", rig.unit_speed)
+        raise PoseOutsideSource(source, length)
+    index = bake.split(source, arm_ids, ClipJob(name=THROW_CLIP, bone_group="upper_aim"))
     model.sequenceTransformationCollections[index].priority = THROW_PRIORITY
     # The pose: the whole upper body at one frame of the source.
-    full = model.sequenceTransformationCollections[groups[source].stcIndices[0]]
-    pose_source = clone(full)
-    pairs = [(anim_id, anim_ref) for anim_id, anim_ref in zip(full.animIds, full.animRefs) if anim_id in upper_ids]
-    pose_source.animIds = [pair[0] for pair in pairs]
-    pose_source.animRefs = [pair[1] for pair in pairs]
+    full = model.sequenceTransformationCollections[bake.groups[source].stcIndices[0]]
+    pose_source = upper_pose_source(full, upper_ids)
     # The pose bends the spine, so the bone's own pitch axis is tilted in
     # it (28 degrees up for Tosh): a turn about it swung the torso to the
     # side (operator 2026-12-02). The pose turns about the model's side
     # axis, through the parent as the legs under the pose hold it.
     turn = model_nod(parent_rotations(model, rig.pitch_bones, AIM_LEGS))
-    for step, angle in enumerate(pitch_angles, start=1):
-        make_pitch_group(model, groups, pose_clip(step), THROW_CLIP, pose_source, POSE_MS, rig.pitch_bones, rig.pitch_weights, nod_axis, nod_sign, angle, angle, frame_ms, 2, POSE_PRIORITY, turn)
-    return f"throw: {source} ({length} ms), pose at {POSE_MS} ms, {len(pitch_angles)} pitch steps, turned about the model's side axis"
+    for step, angle in enumerate(steps.angles, start=1):
+        spec = PitchSpec(
+            name=pose_clip(step),
+            upper_name=THROW_CLIP,
+            source_ms=POSE_MS,
+            bones=rig.pitch_bones,
+            weights=rig.pitch_weights,
+            axis=steps.axis,
+            sign=steps.sign,
+            min_degrees=angle,
+            max_degrees=angle,
+            duration_ms=steps.frame_ms,
+            samples=POSE_SAMPLES,
+            priority=POSE_PRIORITY,
+        )
+        make_pitch_group(model, bake.groups, pose_source, spec, turn)
+    return (
+        f"throw: {source} ({length} ms), pose at {POSE_MS} ms, {len(steps.angles)} pitch steps, "
+        "turned about the model's side axis"
+    )
 
 
-def parent_rotations(model, bones, legs: str) -> dict[str, tuple]:
+def parent_rotations(model: m3.MODL, bones: tuple[str, ...], legs: str) -> dict[str, Quat]:
     """bone name -> the model-space rotation of its parent under the leg
     clip `legs` (the parents of the pitch bones are lower body)."""
-    parent_of = {bone.name: model.bones[bone.parent].name for bone in model.bones if bone.parent >= 0}
+    parent_of = {bone.name: str(model.bones[bone.parent].name) for bone in model.bones if bone.parent >= 0}
     names = tuple(parent_of[bone] for bone in bones)
     world = bone_world(model, clip_pose(model, legs, 0), names)
     return {bone: world[parent_of[bone]][1] for bone in bones}
 
 
-def vector_quaternion(axis, degrees: float) -> tuple:
+def vector_quaternion(axis: Vec3, degrees: float) -> Quat:
     """A turn by `degrees` about a unit vector."""
     half = math.radians(degrees) / 2.0
     sin = math.sin(half)
     return (axis[0] * sin, axis[1] * sin, axis[2] * sin, math.cos(half))
 
 
-def model_nod(parents: dict[str, tuple]):
+def model_nod(parents: dict[str, Quat]) -> PitchTurn:
     """A turn for make_pitch_group: each bone turns about the model's side
     axis (+ lifts the front, model -Y, up), carried into its parent's frame,
     before its own key. So the axis is the body's side axis whatever the key
     does to the bone's own axes."""
-    def turn(bone: str, key: tuple, degrees: float) -> tuple:
+
+    def turn(bone: str, key: Quat, degrees: float) -> Quat:
         side = rotate(conj(parents[bone]), MODEL_NOD_AXIS)
         return quat_multiply(vector_quaternion(side, degrees), key)
+
     return turn

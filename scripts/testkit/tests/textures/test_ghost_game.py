@@ -9,10 +9,9 @@ from pathlib import Path
 from unittest import mock
 
 from hdtex.core import registry
-from hdtex.core.interfaces import GameError
+from hdtex.core.interfaces import GameError, Texture
 from hdtex.ghost import export, game
 from hdtex.ghost.build import BuildError, settings
-
 from testkit.tests.textures import ghost_fixtures as gf
 
 
@@ -26,10 +25,10 @@ class GhostGameTest(unittest.TestCase):
     def tearDown(self) -> None:
         self._dir.cleanup()
 
-    def texture(self, asset: str):
+    def texture(self, asset: str) -> Texture:
         return {one.asset: one for one in self.game.textures("build")}[asset]
 
-    def judged(self, asset: str):
+    def judged(self, asset: str) -> Texture:
         return self.game.judge("build", self.texture(asset))
 
     def test_registered(self) -> None:
@@ -58,7 +57,9 @@ class GhostGameTest(unittest.TestCase):
         self.assertFalse(self.texture(gf.DXT3).tiles)
 
     def test_repeating_refuses_a_binary_of_another_size(self) -> None:
-        answer = {"vertexStride": 52, "indexCount": 3, "indexOffset": 156, "groups": [], "materials": []}
+        answer = export.NodAnswer.model_validate(
+            {"vertexStride": 52, "indexCount": 3, "indexOffset": 156, "groups": [], "materials": []}
+        )
         with self.assertRaisesRegex(BuildError, "binary is 10 bytes"):
             export.repeating(answer, b"\x00" * 10, "3D/Models/x.nod")
 
@@ -129,8 +130,13 @@ class GhostGameTest(unittest.TestCase):
 
     def test_build_is_not_written(self) -> None:
         """R-HD-150: listing, judging and reading originals change no file of the build and add none."""
+
         def snapshot() -> dict[str, tuple[int, int]]:
-            return {str(p.relative_to(self.build.root)): (p.stat().st_size, p.stat().st_mtime_ns) for p in sorted(self.build.root.rglob("*"))}
+            return {
+                str(p.relative_to(self.build.root)): (p.stat().st_size, p.stat().st_mtime_ns)
+                for p in sorted(self.build.root.rglob("*"))
+            }
+
         before = snapshot()
         for texture in self.game.textures("build"):
             if not texture.reason:
@@ -153,15 +159,19 @@ class GhostGameTest(unittest.TestCase):
             self.game.use("build", self.root)
 
     def test_settings_read_at_call(self) -> None:
-        with mock.patch.dict(os.environ, {"GHOST_PATH": ""}):
-            with self.assertRaisesRegex(BuildError, "GHOST_PATH is not set"):
-                settings()
+        with (
+            mock.patch.dict(os.environ, {"GHOST_PATH": ""}),
+            self.assertRaisesRegex(BuildError, "GHOST_PATH is not set"),
+        ):
+            settings()
         env = {"GHOST_PATH": str(self.build.root), "NODSDK_EXPORT": str(self.build.exporter)}
         with mock.patch.dict(os.environ, env):
             self.assertEqual(settings(), self.build)
-        with mock.patch.dict(os.environ, {**env, "NODSDK_EXPORT": str(self.root / "none")}):
-            with self.assertRaisesRegex(BuildError, "not built"):
-                settings()
+        with (
+            mock.patch.dict(os.environ, {**env, "NODSDK_EXPORT": str(self.root / "none")}),
+            self.assertRaisesRegex(BuildError, "not built"),
+        ):
+            settings()
 
 
 if __name__ == "__main__":

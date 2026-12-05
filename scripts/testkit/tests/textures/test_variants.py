@@ -8,20 +8,16 @@ from hdtex.core import variants
 from hdtex.core.interfaces import Plane
 from hdtex.core.variants import MODELS, VariantError
 
-COLOUR = Plane("color", colour=True)
-DATA = Plane("alpha")
+COLOUR = Plane(name="color", colour=True)
+DATA = Plane(name="alpha")
 
 
 class IdTest(unittest.TestCase):
     def test_a_variant_is_its_recipe_and_its_size(self) -> None:
         self.assertEqual(variants.split("pbrify@2048"), ("pbrify", 2048))
-        self.assertEqual(
-            variants.split("pbrify@4096+seedvr2@4096"), ("pbrify@4096+seedvr2", 4096)
-        )
+        self.assertEqual(variants.split("pbrify@4096+seedvr2@4096"), ("pbrify@4096+seedvr2", 4096))
         self.assertEqual(variants.split(variants.ORIGINAL), ("", 0))
-        self.assertEqual(
-            variants.variant_id("pbrify@4096+seedvr2", 2048), "pbrify@4096+seedvr2@2048"
-        )
+        self.assertEqual(variants.variant_id("pbrify@4096+seedvr2", 2048), "pbrify@4096+seedvr2@2048")
 
     def test_what_is_no_variant_is_refused(self) -> None:
         for text in (
@@ -56,12 +52,8 @@ class IdTest(unittest.TestCase):
                 variants.parse_recipe(text)
 
     def test_a_request_joins_its_input_and_its_model(self) -> None:
-        self.assertEqual(
-            variants.join(variants.ORIGINAL, "pbrify", 2048), "pbrify@2048"
-        )
-        self.assertEqual(
-            variants.join("pbrify@2048", "seedvr2", 4096), "pbrify@2048+seedvr2@4096"
-        )
+        self.assertEqual(variants.join(variants.ORIGINAL, "pbrify", 2048), "pbrify@2048")
+        self.assertEqual(variants.join("pbrify@2048", "seedvr2", 4096), "pbrify@2048+seedvr2@4096")
         self.assertEqual(variants.input_of("pbrify@2048+seedvr2@4096"), "pbrify@2048")
         self.assertEqual(variants.input_of("pbrify@2048"), variants.ORIGINAL)
         with self.assertRaises(VariantError):
@@ -70,15 +62,11 @@ class IdTest(unittest.TestCase):
             variants.join("pbrify", "fast", 2048)
 
     def test_prefixes_are_the_recipes_after_each_step(self) -> None:
-        self.assertEqual(
-            variants.prefixes("pbrify@2048+seedvr2"), ("pbrify", "pbrify@2048+seedvr2")
-        )
+        self.assertEqual(variants.prefixes("pbrify@2048+seedvr2"), ("pbrify", "pbrify@2048+seedvr2"))
         self.assertEqual(variants.prefixes("fast"), ("fast",))
 
     def test_a_title_names_each_model_and_the_size(self) -> None:
-        self.assertEqual(
-            variants.title("pbrify@2048+seedvr2@4096"), "PBRify, then SeedVR2 at 4096"
-        )
+        self.assertEqual(variants.title("pbrify@2048+seedvr2@4096"), "PBRify, then SeedVR2 at 4096")
         self.assertEqual(variants.title(variants.ORIGINAL), "Original")
 
 
@@ -88,17 +76,13 @@ class RevisionTest(unittest.TestCase):
     def test_a_step_may_carry_a_revision_and_keeps_its_model(self) -> None:
         self.assertEqual(variants.split("pbrify~2@512"), ("pbrify~2", 512))
         self.assertEqual(variants.variant_id("pbrify~2", 512), "pbrify~2@512")
-        self.assertEqual(
-            variants.split("pbrify~2@256+seedvr2~3@1024"), ("pbrify~2@256+seedvr2~3", 1024)
-        )
+        self.assertEqual(variants.split("pbrify~2@256+seedvr2~3@1024"), ("pbrify~2@256+seedvr2~3", 1024))
         steps = variants.parse_recipe("pbrify~2@256+seedvr2")
         self.assertEqual(
             [(step.model.id, step.revision, step.size) for step in steps],
             [("pbrify", 2, 256), ("seedvr2", 1, None)],
         )
-        self.assertEqual(
-            variants.prefixes("pbrify~2@256+seedvr2"), ("pbrify~2", "pbrify~2@256+seedvr2")
-        )
+        self.assertEqual(variants.prefixes("pbrify~2@256+seedvr2"), ("pbrify~2", "pbrify~2@256+seedvr2"))
         self.assertEqual(variants.input_of("pbrify~2@256+seedvr2@1024"), "pbrify~2@256")
         self.assertEqual(variants.join("pbrify~2@256", "seedvr2", 1024), "pbrify~2@256+seedvr2@1024")
         self.assertEqual(variants.title("pbrify~2@512"), "PBRify #2 at 512")
@@ -153,24 +137,16 @@ class ModelTest(unittest.TestCase):
             {model.id: model.model_for(COLOUR) for model in MODELS.values()},
             {"pbrify": "pbrify", "fast": "fast", "seedvr2": "seedvr2"},
         )
-        self.assertEqual(
-            [model.id for model in MODELS.values() if model.invents], ["seedvr2"]
-        )
+        self.assertEqual([model.id for model in MODELS.values() if model.invents], ["seedvr2"])
 
 
 class SizeTest(unittest.TestCase):
     def test_the_own_size_is_four_times_the_input_at_most_4096(self) -> None:
         self.assertEqual(variants.own_size(variants.parse_recipe("pbrify"), 256), 1024)
         self.assertEqual(variants.own_size(variants.parse_recipe("pbrify"), 1024), 4096)
-        self.assertEqual(
-            variants.own_size(variants.parse_recipe("seedvr2"), 4096), 4096
-        )
-        self.assertEqual(
-            variants.own_size(variants.parse_recipe("pbrify@1024+seedvr2"), 1024), 4096
-        )
-        self.assertEqual(
-            variants.own_size(variants.parse_recipe("pbrify@1024+seedvr2"), 64), 1024
-        )
+        self.assertEqual(variants.own_size(variants.parse_recipe("seedvr2"), 4096), 4096)
+        self.assertEqual(variants.own_size(variants.parse_recipe("pbrify@1024+seedvr2"), 1024), 4096)
+        self.assertEqual(variants.own_size(variants.parse_recipe("pbrify@1024+seedvr2"), 64), 1024)
 
     def test_a_variant_can_be_had_at_its_own_size_and_the_kept_levels_below(
         self,
@@ -185,15 +161,11 @@ class RefusalTest(unittest.TestCase):
     def test_a_model_that_adds_nothing_to_a_full_size_input_is_refused(self) -> None:
         self.assertIn("can add nothing", variants.refusal("pbrify", 4096, True))
         self.assertIn("can add nothing", variants.refusal("fast", 4096, True))
-        self.assertIn(
-            "can add nothing", variants.refusal("pbrify@4096+pbrify", 1024, True)
-        )
+        self.assertIn("can add nothing", variants.refusal("pbrify@4096+pbrify", 1024, True))
         self.assertEqual(variants.refusal("seedvr2", 4096, True), "")
 
     def test_a_step_size_the_input_does_not_have_is_refused(self) -> None:
-        self.assertIn(
-            "not at 8192", variants.refusal("pbrify@8192+seedvr2", 1024, True)
-        )
+        self.assertIn("not at 8192", variants.refusal("pbrify@8192+seedvr2", 1024, True))
         self.assertIn("not at 2048", variants.refusal("pbrify@2048+seedvr2", 256, True))
 
     def test_a_texture_without_colour_takes_fast_only(self) -> None:
@@ -242,10 +214,19 @@ class EditStepTest(unittest.TestCase):
         self.assertEqual(variants.prefixes(f"{EDIT}@512+fast"), (EDIT, f"{EDIT}@512+fast"))
         [step] = variants.parse_recipe(EDIT)
         self.assertEqual((step.edit, step.model.id), (True, EDIT))
-        self.assertEqual([step.edit for step in variants.parse_recipe(f"pbrify@2048+{EDIT}@2048+fast")], [False, True, False])
+        self.assertEqual(
+            [step.edit for step in variants.parse_recipe(f"pbrify@2048+{EDIT}@2048+fast")], [False, True, False]
+        )
 
     def test_what_is_no_edit_step_is_no_model_either(self) -> None:
-        for name in ("edit", "edit3fa9c1d2aa1", "edit3fa9c1d2aa100", "edit3FA9C1D2AA10", "edit3fa9c1d2aa1g", "xedit3fa9c1d2aa10"):
+        for name in (
+            "edit",
+            "edit3fa9c1d2aa1",
+            "edit3fa9c1d2aa100",
+            "edit3FA9C1D2AA10",
+            "edit3fa9c1d2aa1g",
+            "xedit3fa9c1d2aa10",
+        ):
             self.assertFalse(variants.is_edit(name), name)
             with self.assertRaises(VariantError, msg=name):
                 variants.parse_recipe(name)

@@ -2,30 +2,40 @@
 
 from __future__ import annotations
 
+import itertools
 import math
-import re
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import ClassVar
+
+from pydantic import BaseModel, ConfigDict
 
 import workpaths
 from flora import terrain as terrain_mod
+from hitvolumes import intro_camera as cam
 from hitvolumes import intro_shots as S
 from hitvolumes import intro_trees as T
 from project_root import project_root
+from testkit.map_builder import INTRO_FILE, INTRO_OFF, INTRO_ON, patch_intro
+from testkit.tests.built_map import BuiltMapCase
+from testkit.tests.textmatch import must_search
 
-from testkit.tests.built_map import needs_built
 
-
-def built_path():
+def built_path() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
+
+
+def eye_at(x: float, y: float, z: float, arm: cam.Arm) -> tuple[float, float, float]:
+    return cam.eye((x, y, z), arm)
 
 
 SAMPLES = 41
 CLEARANCE = 0.5
+MAP_SIZE = 256.0  # the map's playable edge, cells
 # Largest slope of each easing, d(eased)/du.
-SLOPE = {"E": 1.5, "Z": 1.5, "L": 1.0, "S": 0.0, "A": 1 / (1 - S.ARC_RAMP), "O": 3.0}
+SLOPE = {"E": 1.5, "Z": 1.5, "L": 1.0, "S": 0.0, "A": 1 / (1 - cam.ARC_RAMP), "O": 3.0}
 
 
 def us() -> list[float]:
@@ -39,9 +49,6 @@ class TableTest(unittest.TestCase):
 
     def test_check_reports_a_stale_table(self) -> None:
         # Negative case: a hand edit is caught.
-        import tempfile
-        from pathlib import Path
-
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / S.DATA_FILE
             path.parent.mkdir(parents=True)
@@ -52,24 +59,24 @@ class TableTest(unittest.TestCase):
 
     def test_lengths(self) -> None:
         # Whole beats of the 102 bpm theme (operator 2026-11-28): 122 beats.
-        self.assertAlmostEqual(S.LOOP_LENGTH, 122 * S.BEAT, places=6)
+        self.assertAlmostEqual(S.LOOP_LENGTH, 122 * cam.BEAT, places=6)
         for shot in S.SHOTS:
             self.assertGreaterEqual(shot.length, 3.0, shot.name)
-            self.assertAlmostEqual(shot.length / S.BEAT, round(shot.length / S.BEAT), places=6, msg=shot.name)
+            self.assertAlmostEqual(shot.length / cam.BEAT, round(shot.length / cam.BEAT), places=6, msg=shot.name)
         # Negative case: the old seconds table was off the beat grid.
-        self.assertGreater(abs(12.0 / S.BEAT - round(12.0 / S.BEAT)), 0.01)
+        self.assertGreater(abs(12.0 / cam.BEAT - round(12.0 / cam.BEAT)), 0.01)
 
     def test_cut_lands_mid_motion(self) -> None:
         # R-INTRO-21: the clip shows CUT_U of the move, and the eased speed
         # there is still a fair share of the move's peak speed.
         for shot in S.SHOTS:
             self.assertGreater(shot.move, shot.length, shot.name)
-            self.assertAlmostEqual(shot.length / shot.move, S.CUT_U, places=9, msg=shot.name)
-            speeds = [abs(S.ease(shot.ease, min(u + 0.001, 1.0)) - S.ease(shot.ease, u)) / 0.001 for u in us()]
-            at_cut = abs(S.ease(shot.ease, S.CUT_U + 0.001) - S.ease(shot.ease, S.CUT_U)) / 0.001
+            self.assertAlmostEqual(shot.length / shot.move, cam.CUT_U, places=9, msg=shot.name)
+            speeds = [abs(cam.ease(shot.ease, min(u + 0.001, 1.0)) - cam.ease(shot.ease, u)) / 0.001 for u in us()]
+            at_cut = abs(cam.ease(shot.ease, cam.CUT_U + 0.001) - cam.ease(shot.ease, cam.CUT_U)) / 0.001
             self.assertGreaterEqual(at_cut, 0.4 * max(speeds), f"{shot.name} ease {shot.ease}")
         # Negative case: out-cubic is nearly stopped at the cut.
-        stopped = abs(S.ease("O", S.CUT_U + 0.001) - S.ease("O", S.CUT_U)) / 0.001
+        stopped = abs(cam.ease("O", cam.CUT_U + 0.001) - cam.ease("O", cam.CUT_U)) / 0.001
         self.assertLess(stopped, 0.4 * 3.0)
 
     def test_s8_in_the_right_terran_jungle(self) -> None:
@@ -95,65 +102,68 @@ class TableTest(unittest.TestCase):
 
     def test_dolly_zoom_keeps_the_subject_size(self) -> None:
         s8 = next(s for s in S.SHOTS if s.ease == "Z")
-        k = S.dolly_k()
+        k = cam.dolly_k()
         for u in us():
-            p = S.sample(s8, u)
+            p = cam.sample(s8, u)
             self.assertAlmostEqual(p.dist * math.tan(math.radians(p.fov / 2)), k, delta=k * 0.001)
-        self.assertAlmostEqual(S.sample(s8, 0).dist, 42.0, places=3)  # 3x (operator 2026-11-17)
-        self.assertAlmostEqual(S.sample(s8, 1).dist, 138.3, delta=0.15)
+        self.assertAlmostEqual(cam.sample(s8, 0).dist, 42.0, places=3)  # 3x (operator 2026-11-17)
+        self.assertAlmostEqual(cam.sample(s8, 1).dist, 138.3, delta=0.15)
         # Negative case: a plain distance lerp breaks the invariant.
         lerped = s8.dist0 + (s8.dist1 - s8.dist0) * 0.5
-        self.assertGreater(abs(lerped * math.tan(math.radians(S.sample(s8, 0.5).fov / 2)) - k), 0.01 * k)
+        self.assertGreater(abs(lerped * math.tan(math.radians(cam.sample(s8, 0.5).fov / 2)) - k), 0.01 * k)
 
     def test_easings_run_from_0_to_1(self) -> None:
         for code in ("E", "L", "A", "O", "Z"):
-            self.assertAlmostEqual(S.ease(code, 0.0), 0.0, places=9, msg=code)
-            self.assertAlmostEqual(S.ease(code, 1.0), 1.0, places=9, msg=code)
+            self.assertAlmostEqual(cam.ease(code, 0.0), 0.0, places=9, msg=code)
+            self.assertAlmostEqual(cam.ease(code, 1.0), 1.0, places=9, msg=code)
             prev = 0.0
             for u in us():
-                e = S.ease(code, u)
+                e = cam.ease(code, u)
                 self.assertGreaterEqual(e, prev - 1e-12, code)  # monotonic
                 prev = e
-        self.assertEqual(S.ease("S", 0.7), 0.0)
+        self.assertEqual(cam.ease("S", 0.7), 0.0)
         # Negative case: the crash easing left the table (core/hero_drop).
         with self.assertRaises(ValueError):
-            S.ease("C", 0.5)
+            cam.ease("C", 0.5)
 
     def test_arc_is_continuous(self) -> None:
-        r = S.ARC_RAMP
+        r = cam.ARC_RAMP
         for edge in (r, 1 - r):
-            self.assertAlmostEqual(S.ease("A", edge - 1e-9), S.ease("A", edge + 1e-9), places=6)
+            self.assertAlmostEqual(cam.ease("A", edge - 1e-9), cam.ease("A", edge + 1e-9), places=6)
 
     def test_no_jump_inside_a_shot(self) -> None:
         # SCRIPT-INTRO P14: one sample step never exceeds the eased step.
         for shot in S.SHOTS:
             for odd in (False, True):
-                ps = [S.sample(shot, u, odd) for u in us()]
+                ps = [cam.sample(shot, u, odd=odd) for u in us()]
                 for name in ("yaw", "pitch", "dist", "fov"):
                     span = abs(getattr(ps[-1], name) - getattr(ps[0], name))
                     if shot.ease == "Z" and name == "dist":
                         span = abs(ps[-1].dist - ps[0].dist) * 2.0  # 1/tan is steeper at the long end
                     bound = SLOPE[shot.ease] * span / (SAMPLES - 1) + 1e-6
-                    for a, b in zip(ps, ps[1:]):
+                    for a, b in itertools.pairwise(ps):
                         self.assertLessEqual(abs(getattr(b, name) - getattr(a, name)), bound, f"{shot.name} {name}")
 
     def test_targets_and_eyes_in_bounds(self) -> None:
         for shot in S.SHOTS:
             for odd in (False, True):
                 for u in us():
-                    p = S.sample(shot, u, odd)
+                    p = cam.sample(shot, u, odd=odd)
                     self.assertTrue(0 <= p.x <= S.BOUNDS and 0 <= p.y <= S.BOUNDS, f"{shot.name} target")
-                    ex, ey, _ = S.eye(p.x, p.y, 0.0, p.yaw, p.pitch, p.dist)
-                    self.assertTrue(0 <= ex <= 256 and 0 <= ey <= 256, f"{shot.name} eye ({ex:.1f}, {ey:.1f})")
+                    ex, ey, _ = eye_at(p.x, p.y, 0.0, p.arm)
+                    self.assertTrue(
+                        0 <= ex <= MAP_SIZE and 0 <= ey <= MAP_SIZE, f"{shot.name} eye ({ex:.1f}, {ey:.1f})"
+                    )
 
     def test_variants(self) -> None:
-        s2 = next(s for s in S.SHOTS if s.variant == S.VAR_TARGET)
-        self.assertEqual(S.sample(s2, 0, True)[:2], S.sample(s2, 1, False)[:2])
-        s6 = next(s for s in S.SHOTS if s.variant == S.VAR_YAW)
-        self.assertEqual(S.sample(s6, 0, True).yaw, s6.yaw1)
+        s2 = next(s for s in S.SHOTS if s.variant == cam.VAR_TARGET)
+        odd_start, even_end = cam.sample(s2, 0, odd=True), cam.sample(s2, 1, odd=False)
+        self.assertEqual((odd_start.x, odd_start.y), (even_end.x, even_end.y))
+        s6 = next(s for s in S.SHOTS if s.variant == cam.VAR_YAW)
+        self.assertEqual(cam.sample(s6, 0, odd=True).yaw, s6.yaw1)
         # Negative case: a shot without variant plays the same on odd passes.
         s1 = S.SHOTS[0]
-        self.assertEqual(S.sample(s1, 0.3, True), S.sample(s1, 0.3, False))
+        self.assertEqual(cam.sample(s1, 0.3, odd=True), cam.sample(s1, 0.3, odd=False))
 
     def test_galaxy_rows(self) -> None:
         text = S.galaxy()
@@ -162,7 +172,7 @@ class TableTest(unittest.TestCase):
         self.assertIn("gv_introRow_dof[1] = true;", text)
         self.assertIn("gv_introRow_ease[8] = c_INTRO_EASE_Z;", text)
         # The beat grid and the move spans reach the map (R-INTRO-20, 21).
-        self.assertIn(f"const fixed c_INTRO_BEAT = {S.BEAT:.4f};", text)
+        self.assertIn(f"const fixed c_INTRO_BEAT = {cam.BEAT:.4f};", text)
         for i, shot in enumerate(S.SHOTS):
             self.assertIn(f"gv_introRow_length[{i}] = {shot.length:.4f};", text)
             self.assertIn(f"gv_introRow_move[{i}] = {shot.move:.4f};", text)
@@ -179,7 +189,7 @@ class TableTest(unittest.TestCase):
         # as level at the target. Inside half the field of view: the nearest
         # pod lands at the lower edge (operator 2026-11-20: closer).
         for yaw in ((s6.yaw0 + s6.yaw1) / 2.0,):
-            ex, ey, ez = S.eye(s6.x0, s6.y0, s6.z0, yaw, s6.pitch0, s6.dist0)
+            ex, ey, ez = cam.start_eye(s6, yaw)
             for px, py in pods:
                 flat = math.hypot(px - ex, py - ey)
                 side = abs((math.degrees(math.atan2(py - ey, px - ex)) - yaw + 180) % 360 - 180)
@@ -189,27 +199,27 @@ class TableTest(unittest.TestCase):
                 # Near: closer to the eye than the Overmind.
                 self.assertLess(flat, math.hypot(s6.x0 - ex, s6.y0 - ey) - 10.0)
         # Negative case: the target (the Overmind, at its height) is on the axis, not below it.
-        ex, ey, ez = S.eye(s6.x0, s6.y0, s6.z0, s6.yaw0, s6.pitch0, s6.dist0)
+        ex, ey, ez = cam.start_eye(s6)
         self.assertLess(abs(math.degrees(math.atan2(ez - s6.z0, math.hypot(s6.x0 - ex, s6.y0 - ey))) - s6.pitch0), 0.5)
         # Apart: at least 8 cells between any two.
         for i in range(3):
             for j in range(i + 1, 3):
                 self.assertGreater(math.hypot(pods[i][0] - pods[j][0], pods[i][1] - pods[j][1]), 8.0)
         text = S.galaxy()
-        self.assertIn(f"const fixed c_INTRO_S7_START = {sum(s.length for s in S.SHOTS[:S.s7_row()]):.4f};", text)
+        self.assertIn(f"const fixed c_INTRO_S7_START = {sum(s.length for s in S.SHOTS[: S.s7_row()]):.4f};", text)
         self.assertIn(f"const int c_INTRO_S6_ROW = {S.s6_row()};", text)
         self.assertIn(f"gv_introS6PodX[2] = {pods[2][0]:.4f};", text)
 
     def test_s2_tree_half_cell_behind_the_start_eye(self) -> None:
         # Operator 2026-11-21: closer to the camera path, 0.5 cells (was 1, 2).
         s2 = next(s for s in S.SHOTS if s.name.startswith("S2"))
-        ex, ey, _ = S.eye(s2.x0, s2.y0, s2.z0, s2.yaw0, s2.pitch0, s2.dist0)
+        ex, ey, _ = cam.start_eye(s2)
         tx, ty = S.s2_tree()
         self.assertAlmostEqual(math.hypot(tx - ex, ty - ey), 0.5, delta=0.02)
         # Behind: farther from the start target than the eye.
         self.assertGreater(math.hypot(tx - s2.x0, ty - s2.y0), math.hypot(ex - s2.x0, ey - s2.y0))
         # Negative case: not behind the odd-pass start eye (the swapped target).
-        ox, oy, _ = S.eye(s2.x1, s2.y1, s2.z0, s2.yaw0, s2.pitch0, s2.dist0)
+        ox, oy, _ = eye_at(s2.x1, s2.y1, s2.z0, cam.Arm(yaw=s2.yaw0, pitch=s2.pitch0, dist=s2.dist0))
         self.assertGreater(math.hypot(tx - ox, ty - oy), 5.0)
         text = S.galaxy()
         self.assertIn(f"const fixed c_INTRO_TREE_X = {tx:.4f};", text)
@@ -225,7 +235,7 @@ class TableTest(unittest.TestCase):
         s6, s7 = S.SHOTS[S.s6_row()], S.SHOTS[S.s7_row()]
         self.assertEqual(S.s7_row(), S.s6_row() + 1)
         self.assertEqual((s7.x0, s7.y0, s7.yaw0, s7.dist0), (s7.x1, s7.y1, s7.yaw1, s7.dist1))
-        ex, ey, _ = S.eye(s7.x0, s7.y0, s7.z0, s7.yaw0, s7.pitch0, s7.dist0)
+        ex, ey, _ = cam.start_eye(s7)
         self.assertEqual(S.s7_eye(), (round(ex, 2), round(ey, 2)))
         # Negative: the eye is not the shot's target.
         self.assertGreater(math.hypot(ex - s7.x0, ey - s7.y0), 5.0)
@@ -234,8 +244,7 @@ class TableTest(unittest.TestCase):
         self.assertIn(f"const fixed c_INTRO_S7_EYE_Y = {S.s7_eye()[1]:.4f};", text)
         # The pod falls c_POD_DELAY_ZERG; it must start inside S6.
         pod = project_root() / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "systems" / "podimpact.galaxy"
-        found = re.search(r"const fixed c_POD_DELAY_ZERG = ([0-9.]+);", pod.read_text(encoding="utf-8"))
-        self.assertIsNotNone(found)
+        found = must_search(r"const fixed c_POD_DELAY_ZERG = ([0-9.]+);", pod.read_text(encoding="utf-8"))
         delay = float(found.group(1))
         self.assertLess(delay, s6.length)
 
@@ -255,15 +264,15 @@ class TableTest(unittest.TestCase):
         self.assertGreater(n, 8.0)
         # Behind the camera over the whole first pass: behind the view
         # plane of the eye at the start, the middle and the end.
-        a = math.radians(s2.yaw0)
+        start_arm = cam.Arm(yaw=s2.yaw0, pitch=s2.pitch0, dist=s2.dist0)
         for u in (0.0, 0.5, 1.0):
-            ex, ey, _ = S.eye(s2.x0 + (s2.x1 - s2.x0) * u, s2.y0 + (s2.y1 - s2.y0) * u, s2.z0, s2.yaw0, s2.pitch0, s2.dist0)
             tgx, tgy = s2.x0 + (s2.x1 - s2.x0) * u, s2.y0 + (s2.y1 - s2.y0) * u
+            ex, ey, _ = eye_at(tgx, tgy, s2.z0, start_arm)
             fn = math.hypot(tgx - ex, tgy - ey)
             ahead = ((ux - ex) * (tgx - ex) + (uy - ey) * (tgy - ey)) / fn
             self.assertLess(ahead, -0.4, f"u={u}")
         # Operator 2026-11-21: further from the camera path than the first.
-        ex0, ey0, _ = S.eye(s2.x0, s2.y0, s2.z0, s2.yaw0, s2.pitch0, s2.dist0)
+        ex0, ey0, _ = cam.start_eye(s2)
         dx, dy = (s2.x1 - s2.x0) / n, (s2.y1 - s2.y0) / n
         side1 = abs((tx - ex0) * dy - (ty - ey0) * dx)
         side2 = abs((ux - ex0) * dy - (uy - ey0) * dx)
@@ -282,29 +291,25 @@ class TableTest(unittest.TestCase):
         # Operator 2026-11-21: its own variation, not the first tree's.
         self.assertIn("const int c_INTRO_TREE2_VARIATION = 7;", text)
         self.assertNotEqual(S.TREE2_VARIATION % 12, S.TREE_VARIATION % 12)
-        tuning = (project_root() / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "systems" / "visual_tuning.galaxy").read_text(encoding="utf-8")
-        self.assertIn('ActorSend(gv_introTree2, "ModelSwap ZerusTree " + IntToString(c_INTRO_TREE2_VARIATION));', tuning)
+        tuning = (
+            project_root() / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "systems" / "visual_tuning.galaxy"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            'ActorSend(gv_introTree2, "ModelSwap ZerusTree " + IntToString(c_INTRO_TREE2_VARIATION));', tuning
+        )
         self.assertNotEqual(S.TREE2_FACING % 360.0, 0.0)
 
 
 class IntroPatchTest(unittest.TestCase):
     """SPEC-INTRO 3.11: the intro is off in every profile map but intro."""
 
-    def _root(self, tmp: str, text: str):
-        from pathlib import Path
-
-        from testkit.map_builder import INTRO_FILE
-
+    def _root(self, tmp: str, text: str) -> tuple[Path, Path]:
         root = Path(tmp)
         (root / INTRO_FILE).parent.mkdir(parents=True)
         (root / INTRO_FILE).write_text(text, encoding="utf-8")
         return root, root / INTRO_FILE
 
     def test_off_for_other_profiles_on_for_intro(self) -> None:
-        import tempfile
-
-        from testkit.map_builder import INTRO_OFF, INTRO_ON, patch_intro
-
         for profile, want in (("herodrop", INTRO_OFF), ("combat", INTRO_OFF), ("intro", INTRO_ON)):
             with tempfile.TemporaryDirectory() as tmp:
                 root, path = self._root(tmp, f"// x\n{INTRO_ON}\n")
@@ -313,26 +318,23 @@ class IntroPatchTest(unittest.TestCase):
 
     def test_missing_switch_fails(self) -> None:
         # Negative case: a renamed constant must not pass silently.
-        import tempfile
-
-        from testkit.map_builder import patch_intro
-
         with tempfile.TemporaryDirectory() as tmp:
             root, _ = self._root(tmp, "const bool c_INTRO_ON = true;\n")
             with self.assertRaises(SystemExit):
                 patch_intro(root, "combat")
 
     def test_src_map_has_the_switch_on(self) -> None:
-        from testkit.map_builder import INTRO_FILE, INTRO_ON
-
         text = (project_root() / "src" / "SCOBA.SC2Map" / INTRO_FILE).read_text(encoding="utf-8")
         self.assertEqual(text.count(INTRO_ON), 1)
 
 
-@needs_built("t3HeightMap")
-class TerrainTest(unittest.TestCase):
+class TerrainTest(BuiltMapCase):
+    BUILT = (("t3HeightMap",),)
+    t: ClassVar[terrain_mod.Terrain]
+
     @classmethod
     def setUpClass(cls) -> None:
+        super().setUpClass()
         cls.t = terrain_mod.load(built_path())
 
     def ground(self, x: float, y: float) -> float:
@@ -343,13 +345,13 @@ class TerrainTest(unittest.TestCase):
         i, j = int(min(max(y, 0), 255)), int(min(max(x, 0), 255))
         return max(g, self.t.water_level) if self.t.depth[i, j] > 0 else g
 
-    def clearance(self, shot: S.Shot, odd: bool, at: tuple[float, float] | None = None) -> float:
+    def clearance(self, shot: cam.Shot, *, odd: bool, at: tuple[float, float] | None = None) -> float:
         worst = 1e9
         for u in us():
-            p = S.sample(shot, u, odd)
-            x, y = at if at else (p.x, p.y)
+            p = cam.sample(shot, u, odd=odd)
+            x, y = at or (p.x, p.y)
             z = self.ground(x, y) + p.z
-            ex, ey, ez = S.eye(x, y, z, p.yaw, p.pitch, p.dist)
+            ex, ey, ez = eye_at(x, y, z, p.arm)
             worst = min(worst, ez - self.surface(ex, ey))
         return worst
 
@@ -372,15 +374,20 @@ class TerrainTest(unittest.TestCase):
 
     def test_s1_eye_at_the_brakk_looking_at_the_bc(self) -> None:
         s1 = next(s for s in S.SHOTS if s.name.startswith("S1"))
-        for x, y, z, yaw, pitch, d in ((s1.x0, s1.y0, s1.z0, s1.yaw0, s1.pitch0, s1.dist0), (s1.x1, s1.y1, s1.z1, s1.yaw1, s1.pitch1, s1.dist1)):
-            ex, ey, _ = S.eye(x, y, z, yaw, pitch, d)
+        for x, y, z, arm in (
+            (s1.x0, s1.y0, s1.z0, cam.Arm(yaw=s1.yaw0, pitch=s1.pitch0, dist=s1.dist0)),
+            (s1.x1, s1.y1, s1.z1, cam.Arm(yaw=s1.yaw1, pitch=s1.pitch1, dist=s1.dist1)),
+        ):
+            ex, ey, _ = eye_at(x, y, z, arm)
             # The eye is 1.0 left of the Brakk facing (2026-11-20; was 0.5).
             self.assertLess(math.hypot(ex - S.S1_EYE[0], ey - S.S1_EYE[1]), 0.05)
             left = math.radians(S.BRAKK_YAW + 90)
-            self.assertAlmostEqual((ex - S.BRAKK[0]) * math.cos(left) + (ey - S.BRAKK[1]) * math.sin(left), 1.0, delta=0.05)
+            self.assertAlmostEqual(
+                (ex - S.BRAKK[0]) * math.cos(left) + (ey - S.BRAKK[1]) * math.sin(left), 1.0, delta=0.05
+            )
             # Still aimed at the BC from the new eye.
             to_bc = math.degrees(math.atan2(S.BC[1] - ey, S.BC[0] - ex))
-            self.assertLess(abs((yaw - to_bc + 180) % 360 - 180), 0.1)
+            self.assertLess(abs((arm.yaw - to_bc + 180) % 360 - 180), 0.1)
 
     def test_water_level(self) -> None:
         self.assertAlmostEqual(self.t.water_level, S.WATER, places=2)
@@ -388,13 +395,13 @@ class TerrainTest(unittest.TestCase):
     def test_eye_clears_ground_and_water(self) -> None:
         for shot in S.SHOTS:
             for odd in (False, True):
-                self.assertGreaterEqual(self.clearance(shot, odd), CLEARANCE, f"{shot.name} odd={odd}")
+                self.assertGreaterEqual(self.clearance(shot, odd=odd), CLEARANCE, f"{shot.name} odd={odd}")
 
     def test_clearance_catches_a_shot_in_the_ground(self) -> None:
         # Negative case: S7 looking up steeply from far away puts the eye under the ground.
         s7 = next(s for s in S.SHOTS if s.name.startswith("S7"))
-        bad = s7._replace(pitch0=-60, pitch1=-60, z0=0.5, z1=0.5, dist0=30, dist1=30)
-        self.assertLess(self.clearance(bad, False), CLEARANCE)
+        bad = s7.model_copy(update={"pitch0": -60, "pitch1": -60, "z0": 0.5, "z1": 0.5, "dist0": 30, "dist1": 30})
+        self.assertLess(self.clearance(bad, odd=False), CLEARANCE)
 
     def test_s4_eye_at_the_operator_point(self) -> None:
         # Eye exactly at (193.5, 164.5, 10.2), looking at the Hybrid (2026-11-18).
@@ -410,9 +417,25 @@ class TerrainTest(unittest.TestCase):
         self.assertAlmostEqual(s4.dist0, math.hypot(flat, ez - tz), delta=0.5)
 
 
-def _tree(ident: int, x: float, y: float, scale: float, kind: str = "ZerusTree", indent: str = "    ") -> str:
-    head = f'{indent}<ObjectDoodad Id="{ident}" Variation="3" Position="{x:.4f},{y:.4f},5.0" Rotation="1.0" Scale="{scale},{scale},{scale}" Type="{kind}">\n'
-    return head + '        <Flag Index="HeightAbsolute" Value="1"/>\n    </ObjectDoodad>\n'
+class Tree(BaseModel):
+    """One placed doodad line of the test PlacedObjects."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ident: int
+    x: float
+    y: float
+    scale: float
+    kind: str = "ZerusTree"
+    indent: str = "    "
+
+    def xml(self) -> str:
+        s = self.scale
+        head = (
+            f'{self.indent}<ObjectDoodad Id="{self.ident}" Variation="3" Position="{self.x:.4f},{self.y:.4f},5.0" '
+            f'Rotation="1.0" Scale="{s},{s},{s}" Type="{self.kind}">\n'
+        )
+        return head + '        <Flag Index="HeightAbsolute" Value="1"/>\n    </ObjectDoodad>\n'
 
 
 class IntroTreeClearingTest(unittest.TestCase):
@@ -424,14 +447,22 @@ class IntroTreeClearingTest(unittest.TestCase):
         self.limit = self.one.canopy + 2.0
         self.text = (
             "<PlacedObjects>\n"
-            + _tree(1, self.one.x + 0.5, self.one.y, 4)
+            + Tree(ident=1, x=self.one.x + 0.5, y=self.one.y, scale=4).xml()
             # A clone line without indent, as props_expand writes it.
-            + _tree(2, self.one.x, self.one.y + self.limit - 0.05, 4, "ZerusTreeFp0123456789", "")
-            + f'    <ObjectDoodad Id="3" Position="{self.two.x},{self.two.y},5.0" Scale="2,2,2" Type="ZerusTreeScobaBorder"/>\n'
+            + Tree(
+                ident=2,
+                x=self.one.x,
+                y=self.one.y + self.limit - 0.05,
+                scale=4,
+                kind="ZerusTreeFp0123456789",
+                indent="",
+            ).xml()
+            + f'    <ObjectDoodad Id="3" Position="{self.two.x},{self.two.y},5.0" Scale="2,2,2" '
+            'Type="ZerusTreeScobaBorder"/>\n'
             # Negative: just outside the limit, a tree far away, a plant on the spot.
-            + _tree(4, self.one.x - self.limit - 0.05, self.one.y, 4)
-            + _tree(5, 20.0, 20.0, 8)
-            + _tree(6, self.one.x, self.one.y, 4, "ZerusWaterPlant")
+            + Tree(ident=4, x=self.one.x - self.limit - 0.05, y=self.one.y, scale=4).xml()
+            + Tree(ident=5, x=20.0, y=20.0, scale=8).xml()
+            + Tree(ident=6, x=self.one.x, y=self.one.y, scale=4, kind="ZerusWaterPlant").xml()
             + '    <ObjectUnit Id="7" Position="1,1,0" UnitType="SCV"/>\n'
             + "</PlacedObjects>\n"
         )

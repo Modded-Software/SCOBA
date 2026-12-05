@@ -11,9 +11,12 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import NamedTuple
+
+from pydantic import BaseModel, ConfigDict
 
 from hdtex.sc2.packaged import own_catalog
+
+from .records import Vec3
 
 # Void Story data stack, lowest first. The map comes last.
 STACK = (
@@ -37,10 +40,23 @@ SKIP_ATTRS = {"id", "parent", "default"}
 ACTOR_TAGS = ("CActorUnit", "CActorMissile")
 BIRTH_RE = re.compile(r"\s*UnitBirth\.([A-Za-z0-9_]+)\s*(?:;|$)")
 MORPH_RE = re.compile(r"MorphTo ([A-Za-z0-9_]+)")
-Vec3 = tuple[float, float, float]
+SCALE_PARTS = 3
 
 
-class Resolution(NamedTuple):
+class BadScale(ValueError):
+    def __init__(self, text: str) -> None:
+        super().__init__(f"scale is not one or three values: {text!r}")
+
+
+def is_instruction(el: ET.Element) -> bool:
+    """A processing instruction: ElementTree gives it the PI factory as tag."""
+    tag: object = el.tag
+    return tag is ET.ProcessingInstruction
+
+
+class Resolution(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     unit: str
     actor: str
     model: str
@@ -83,8 +99,9 @@ class Catalog:
             roots.append(ET.fromstring(own, self._parser()))
         for root in roots:
             for el in root:
-                if el.tag in tags and el.get("id"):
-                    self.entries.setdefault(el.get("id"), []).append(el)
+                ident = el.get("id")
+                if el.tag in tags and ident:
+                    self.entries.setdefault(ident, []).append(el)
 
     @staticmethod
     def _parser() -> ET.XMLParser:
@@ -126,7 +143,7 @@ class Catalog:
         for cur in chain:
             for el in reversed(self.entries[cur]):
                 for child in el:
-                    if child.tag is ET.ProcessingInstruction:
+                    if is_instruction(child):
                         match = TOKEN_RE.search(child.text or "")
                         if match:
                             found.setdefault(match.group(1), match.group(2))
@@ -157,8 +174,8 @@ def vec3(text: str | None) -> Vec3:
     parts = [float(p) for p in text.split(",")]
     if len(parts) == 1:
         return (parts[0], parts[0], parts[0])
-    if len(parts) != 3:
-        raise ValueError(f"scale is not one or three values: {text!r}")
+    if len(parts) != SCALE_PARTS:
+        raise BadScale(text)
     return (parts[0], parts[1], parts[2])
 
 
@@ -197,8 +214,9 @@ class GameData:
 
     def unit_name(self, actor: str) -> str:
         for el in reversed(self.actors.entries[actor]):
-            if el.get("unitName"):
-                return el.get("unitName").split(",")[0]
+            names = el.get("unitName")
+            if names:
+                return names.split(",")[0]
         return actor
 
     def resolve(self, unit: str) -> Resolution | None:
@@ -217,7 +235,15 @@ class GameData:
         # actor. A script cannot read which, so the volume uses the maximum.
         model_scale = vec3(self.models.field(model, "ScaleMax"))
         scale = (actor_scale[0] * model_scale[0], actor_scale[1] * model_scale[1], actor_scale[2] * model_scale[2])
-        actors = tuple(self.actors.chain(actor))
-        models = tuple(self.models.chain(model))
-        variations = int(self.models.field(model, "VariationCount") or 0)
-        return Resolution(unit, actor, model, path, scale, actor_scale, model_scale, actors, models, variations)
+        return Resolution(
+            unit=unit,
+            actor=actor,
+            model=model,
+            m3=path,
+            scale=scale,
+            actor_scale=actor_scale,
+            model_scale=model_scale,
+            actors=tuple(self.actors.chain(actor)),
+            models=tuple(self.models.chain(model)),
+            variations=int(self.models.field(model, "VariationCount") or 0),
+        )

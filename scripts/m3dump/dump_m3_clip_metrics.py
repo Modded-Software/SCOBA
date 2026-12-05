@@ -9,14 +9,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import workpaths
-from project_root import project_root
-
-ROOT = project_root()
-M3_VENDOR = ROOT / "scripts" / "vendor" / "m3addon"
-sys.path.insert(0, str(M3_VENDOR))
-
-import m3
-from m3dump.dump_m3_anim import animation_blocks
+from m3dump.dump_m3_anim import Nameless, animation_blocks
+from vendor.m3addon import m3
 
 BANK_NAME = "SCOBACLIPMETRICS"
 DEFAULT_FRAME_MS = 33
@@ -24,8 +18,7 @@ DEFAULT_FRAME_MS = 33
 
 def model_type(path: Path) -> str:
     stem = path.stem
-    if stem.endswith("SCOBA"):
-        stem = stem[: -len("SCOBA")]
+    stem = stem.removesuffix("SCOBA")
     if stem:
         return stem
     return path.parent.name
@@ -34,24 +27,26 @@ def model_type(path: Path) -> str:
 def frame_rows(path: Path) -> dict[str, dict[str, int]]:
     model = m3.loadModel(str(path))
     max_frames: dict[str, int] = {}
-    for stc in model.sequenceTransformationCollections:
+    for index, stc in enumerate(model.sequenceTransformationCollections):
         largest = -1
         for block in animation_blocks(stc):
-            largest = max(largest, int(block["max"]), int(block["fend"]))
+            largest = max(largest, block.max, block.fend)
         if largest < 0:
             continue
+        if stc.name is None:
+            raise Nameless("clip", index)
         clip_name = stc.name.replace("_full", "")
         max_frames[clip_name] = max(max_frames.get(clip_name, -1), largest)
     rows: dict[str, dict[str, int]] = {}
-    for sequence in model.sequences:
+    for index, sequence in enumerate(model.sequences):
         duration = int(sequence.animEndInMS) - int(sequence.animStartInMS)
         if duration <= 0:
             continue
+        if sequence.name is None:
+            raise Nameless("sequence", index)
+        # A sequence without keyed frames is timed at the default frame length.
         largest = max_frames.get(sequence.name, -1)
-        if largest >= 0:
-            frames = largest + 1
-        else:
-            frames = max(1, round(duration / DEFAULT_FRAME_MS))
+        frames = largest + 1 if largest >= 0 else max(1, round(duration / DEFAULT_FRAME_MS))
         frame_ms = max(1, round(duration / frames))
         rows[sequence.name] = {
             "fms": frame_ms,
@@ -94,12 +89,7 @@ def print_rows(models: list[Path]) -> None:
         print(f"model: {path}")
         print(f"type: {model_type(path)}")
         for clip, values in sorted(frame_rows(path).items()):
-            print(
-                f"  {clip}:"
-                f" frames={values['fc']}"
-                f" frame_ms={values['fms']}"
-                f" duration_ms={values['dur']}"
-            )
+            print(f"  {clip}: frames={values['fc']} frame_ms={values['fms']} duration_ms={values['dur']}")
 
 
 def main() -> int:

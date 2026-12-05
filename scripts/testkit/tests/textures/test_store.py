@@ -10,12 +10,36 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
-import workpaths
-from hdtex.core import store
-from hdtex.core.store import Store, StoreError
 from PIL import Image
 
+import workpaths
+from hdtex.core import store
+from hdtex.core.limits import Numbers
+from hdtex.core.store import Store, StoreError
+from hdtex.core.storerecords import Entry, EntryBody, OriginalMark
+
 ORIGIN = "storage\\mods\\one\\assets\\textures\\rock.dds"
+NUMBERS = Numbers(encode_psnr=[], fidelity_psnr=[], fidelity_corr=[], coarse_rmse=0.0, seam_source=None, seam=None)
+# What a step made, as a store test needs it: the store reads none of it but the acceptance mark.
+BODY = EntryBody(
+    role="diffuse",
+    codec="DXT5",
+    grid=[1, 1],
+    original=OriginalMark(sha256="0" * 64, size=[64, 64]),
+    size=[256, 256],
+    mips=9,
+    planes={},
+    models={},
+    runner=None,
+    encoder=1,
+    numbers=NUMBERS,
+    tiles=True,
+)
+
+
+def by(writer: str) -> EntryBody:
+    """The body, marked with the program that wrote it."""
+    return BODY.model_copy(update={"runner": writer})
 
 
 class StoreCase(unittest.TestCase):
@@ -108,9 +132,7 @@ class PlaneTest(StoreCase):
 
     def test_half_an_image_is_refused(self) -> None:
         source = Path(self.temp.name) / "out.png"
-        Image.fromarray(
-            np.random.default_rng(2).integers(0, 256, (64, 64, 3), dtype=np.uint8)
-        ).save(source)
+        Image.fromarray(np.random.default_rng(2).integers(0, 256, (64, 64, 3), dtype=np.uint8)).save(source)
         source.write_bytes(source.read_bytes()[:400])
         with self.assertRaises(StoreError):
             store.read_plane(source)
@@ -125,9 +147,7 @@ class UpscaleFolderTest(StoreCase):
             self.game.upscale_dir("in", "fast", "v1", True),
             self.game.upscale_dir("in", "fast", "v1", True),
         )
-        self.assertEqual(
-            self.game.upscale_dir("in", "fast", "v1", True).parent, self.game.upscaled
-        )
+        self.assertEqual(self.game.upscale_dir("in", "fast", "v1", True).parent, self.game.upscaled)
 
     def test_another_input_model_version_or_edge_rule_is_another_folder(self) -> None:
         folders = {
@@ -151,97 +171,96 @@ class SizeTest(unittest.TestCase):
 
 
 class RecipeTest(StoreCase):
+    def entry(self) -> Entry:
+        found = self.game.entry(ORIGIN, "pbrify")
+        if found is None:
+            self.fail("pbrify has no entry")
+        return found
+
+    def mark_by_hand(self) -> None:
+        """A person's mark: no program writes it (R-HD-161)."""
+        path = self.game.recipe_dir(ORIGIN, "pbrify") / store.ENTRY
+        store.write_json(path, {**self.entry().written(), "accepted": "a person looked"})
+
     def test_a_recipe_is_its_files_and_its_entry(self) -> None:
         self.assertIsNone(self.game.entry(ORIGIN, "pbrify"))
-        written = self.game.write_recipe(
-            ORIGIN, "pbrify", {"role": "diffuse"}, {256: b"large", 128: b"small"}
-        )
+        written = self.game.write_recipe(ORIGIN, "pbrify", BODY, {256: b"large", 128: b"small"})
         self.assertEqual(self.game.entry(ORIGIN, "pbrify"), written)
         self.assertEqual(
-            (written["origin"], written["recipe"], written["format"]),
+            (written.origin, written.recipe, written.format),
             (ORIGIN, "pbrify", store.FORMAT),
         )
-        self.assertEqual(sorted(written["files"]), ["128", "256"])
+        self.assertEqual(sorted(written.files), ["128", "256"])
+        self.assertEqual(self.game.variant_file(ORIGIN, "pbrify", 256).read_bytes(), b"large")
         self.assertEqual(
-            self.game.variant_file(ORIGIN, "pbrify", 256).read_bytes(), b"large"
-        )
-        self.assertEqual(
-            written["files"]["128"],
+            written.files["128"].model_dump(),
             {
-                "sha256": store.file_sha256(
-                    self.game.variant_file(ORIGIN, "pbrify", 128)
-                ),
+                "sha256": store.file_sha256(self.game.variant_file(ORIGIN, "pbrify", 128)),
                 "bytes": 5,
             },
         )
-        self.assertEqual(
-            self.game.recipe_dir(ORIGIN, "pbrify").parents[1], self.game.variants
-        )
+        self.assertEqual(self.game.recipe_dir(ORIGIN, "pbrify").parents[1], self.game.variants)
 
     def test_recipes_of_one_origin_stand_side_by_side(self) -> None:
-        self.game.write_recipe(ORIGIN, "pbrify", {}, {256: b"first"})
+        self.game.write_recipe(ORIGIN, "pbrify", BODY, {256: b"first"})
         before = self.game.entry(ORIGIN, "pbrify")
-        self.game.write_recipe(ORIGIN, "pbrify@4096+seedvr2", {}, {256: b"second"})
+        self.game.write_recipe(ORIGIN, "pbrify@4096+seedvr2", BODY, {256: b"second"})
         self.assertEqual(self.game.recipes(ORIGIN), ["pbrify", "pbrify@4096+seedvr2"])
         self.assertEqual(self.game.entry(ORIGIN, "pbrify"), before)
-        self.assertEqual(
-            self.game.variant_file(ORIGIN, "pbrify", 256).read_bytes(), b"first"
-        )
+        self.assertEqual(self.game.variant_file(ORIGIN, "pbrify", 256).read_bytes(), b"first")
 
     def test_two_origins_with_one_file_name_do_not_share(self) -> None:
         other = "dataset\\mine\\assets\\textures\\rock.dds"
         self.assertNotEqual(store.origin_folder(ORIGIN), store.origin_folder(other))
         self.assertTrue(store.origin_folder(ORIGIN).startswith("rock.dds-"))
-        self.game.write_recipe(ORIGIN, "pbrify", {}, {256: b"x"})
+        self.game.write_recipe(ORIGIN, "pbrify", BODY, {256: b"x"})
         self.assertIsNone(self.game.entry(other, "pbrify"))
         self.assertEqual(self.game.recipes(other), [])
 
     def test_a_recipe_that_cannot_be_written_leaves_nothing(self) -> None:
+        endless = BODY.model_copy(update={"numbers": NUMBERS.model_copy(update={"seam": float("inf")})})
         with self.assertRaises(ValueError):
-            self.game.write_recipe(
-                ORIGIN, "pbrify", {"seam": float("inf")}, {256: b"x"}
-            )
+            self.game.write_recipe(ORIGIN, "pbrify", endless, {256: b"x"})
         self.assertIsNone(self.game.entry(ORIGIN, "pbrify"))
         self.assertEqual(list(self.game.recipe_dir(ORIGIN, "pbrify").iterdir()), [])
 
     def test_a_kept_recipe_is_never_written_again(self) -> None:
         """R-HD-158: what a skin or a bake names stays as it was made."""
-        self.game.write_recipe(ORIGIN, "pbrify", {}, {256: b"old", 128: b"old"})
+        self.game.write_recipe(ORIGIN, "pbrify", BODY, {256: b"old", 128: b"old"})
         folder = self.game.recipe_dir(ORIGIN, "pbrify")
-        # A person's mark, by hand: no program writes it (R-HD-161).
-        store.write_json(folder / store.ENTRY, {**store.read_json(folder / store.ENTRY), "accepted": "a person looked"})
+        self.mark_by_hand()
         before = {path.name: path.read_bytes() for path in sorted(folder.iterdir())}
         with self.assertRaisesRegex(StoreError, "pbrify.*is kept"):
-            self.game.write_recipe(ORIGIN, "pbrify", {}, {256: b"new", 64: b"new"})
+            self.game.write_recipe(ORIGIN, "pbrify", BODY, {256: b"new", 64: b"new"})
         # Negative: no file changed, none came, none went.
         self.assertEqual({path.name: path.read_bytes() for path in sorted(folder.iterdir())}, before)
         self.assertEqual(sorted(before), ["128.dds", "256.dds", "entry.json"])
         # A revision is another recipe: it is written beside it.
-        self.game.write_recipe(ORIGIN, "pbrify~2", {}, {64: b"new"})
+        self.game.write_recipe(ORIGIN, "pbrify~2", BODY, {64: b"new"})
         self.assertEqual(self.game.recipes(ORIGIN), ["pbrify", "pbrify~2"])
         self.assertEqual({path.name: path.read_bytes() for path in sorted(folder.iterdir())}, before)
 
     def test_a_size_is_added_to_a_kept_recipe_and_nothing_else_changes(self) -> None:
         """R-HD-123, R-HD-6: a size asked for later stands beside the first. R-HD-158: no kept file changes."""
-        self.game.write_recipe(ORIGIN, "pbrify", {"role": "diffuse"}, {128: b"small"})
+        self.game.write_recipe(ORIGIN, "pbrify", BODY, {128: b"small"})
         folder = self.game.recipe_dir(ORIGIN, "pbrify")
-        store.write_json(folder / store.ENTRY, {**store.read_json(folder / store.ENTRY), "accepted": "a person looked"})
-        before = self.game.entry(ORIGIN, "pbrify")
+        self.mark_by_hand()
+        before = self.entry()
         written = self.game.add_size(ORIGIN, "pbrify", 256, b"large")
         self.assertEqual(self.game.entry(ORIGIN, "pbrify"), written)
         self.assertEqual(self.game.variant_file(ORIGIN, "pbrify", 256).read_bytes(), b"large")
         self.assertEqual(
-            written["files"]["256"],
+            written.files["256"].model_dump(),
             {"sha256": store.file_sha256(self.game.variant_file(ORIGIN, "pbrify", 256)), "bytes": 5},
         )
         # Negative: the first file, its hash, the mark and every other key are as they were.
         self.assertEqual(self.game.variant_file(ORIGIN, "pbrify", 128).read_bytes(), b"small")
-        self.assertEqual({**written, "files": before["files"]}, before)
-        self.assertEqual(written["files"]["128"], before["files"]["128"])
+        self.assertEqual(written.model_copy(update={"files": before.files}), before)
+        self.assertEqual(written.files["128"], before.files["128"])
         self.assertEqual(sorted(path.name for path in folder.iterdir()), ["128.dds", "256.dds", "entry.json"])
 
     def test_a_size_that_is_kept_is_never_written_again(self) -> None:
-        self.game.write_recipe(ORIGIN, "pbrify", {}, {128: b"small"})
+        self.game.write_recipe(ORIGIN, "pbrify", BODY, {128: b"small"})
         folder = self.game.recipe_dir(ORIGIN, "pbrify")
         before = {path.name: path.read_bytes() for path in sorted(folder.iterdir())}
         with self.assertRaisesRegex(StoreError, "pbrify.*is kept at 128"):
@@ -259,7 +278,7 @@ class RecipeTest(StoreCase):
         self.assertFalse(self.game.variant_file(ORIGIN, "pbrify", 256).exists())
 
     def test_a_size_whose_entry_cannot_be_written_leaves_no_file(self) -> None:
-        self.game.write_recipe(ORIGIN, "pbrify", {}, {128: b"small"})
+        self.game.write_recipe(ORIGIN, "pbrify", BODY, {128: b"small"})
         folder = self.game.recipe_dir(ORIGIN, "pbrify")
         before = {path.name: path.read_bytes() for path in sorted(folder.iterdir())}
         with mock.patch.object(store, "write_json", side_effect=OSError("disk full")), self.assertRaises(OSError):
@@ -269,16 +288,17 @@ class RecipeTest(StoreCase):
     def test_no_program_writes_the_accepted_mark(self) -> None:
         """R-HD-161: only a person marks a variant accepted."""
         with self.assertRaisesRegex(StoreError, "only a person marks a variant accepted"):
-            self.game.write_recipe(ORIGIN, "pbrify", {"accepted": "a program says so"}, {256: b"x"})
+            self.game.write_recipe(
+                ORIGIN, "pbrify", BODY.model_copy(update={"accepted": "a program says so"}), {256: b"x"}
+            )
         # Negative: nothing is kept of it, no entry and no file.
         self.assertIsNone(self.game.entry(ORIGIN, "pbrify"))
         self.assertEqual(self.game.recipes(ORIGIN), [])
         self.assertEqual(list(self.game.recipe_dir(ORIGIN, "pbrify").glob("*")), [])
         # The same entry without the mark is kept; a mark set by hand is read.
-        self.game.write_recipe(ORIGIN, "pbrify", {}, {256: b"x"})
-        path = self.game.recipe_dir(ORIGIN, "pbrify") / store.ENTRY
-        store.write_json(path, {**store.read_json(path), "accepted": "a person looked"})
-        self.assertEqual(self.game.entry(ORIGIN, "pbrify")["accepted"], "a person looked")
+        self.game.write_recipe(ORIGIN, "pbrify", BODY, {256: b"x"})
+        self.mark_by_hand()
+        self.assertEqual(self.entry().accepted, "a person looked")
 
     def test_of_two_writers_of_one_recipe_the_second_is_refused_and_removes_nothing(self) -> None:
         """R-HD-158: the check and the write are one step. The first writer is held between its files and its entry."""
@@ -291,11 +311,11 @@ class RecipeTest(StoreCase):
                 release.wait(10)
             real(path, value)
 
-        ended: dict[str, object] = {}
+        ended: dict[str, Entry | StoreError] = {}
 
         def write(name: str, data: bytes) -> None:
             try:
-                ended[name] = self.game.write_recipe(ORIGIN, "pbrify", {"by": name}, {256: data})
+                ended[name] = self.game.write_recipe(ORIGIN, "pbrify", by(name), {256: data})
             except StoreError as error:
                 ended[name] = error
 
@@ -315,8 +335,8 @@ class RecipeTest(StoreCase):
         self.assertIsInstance(ended["second"], StoreError)
         self.assertIn("is kept", str(ended["second"]))
         # Negative: the first one's variant is whole and its own.
-        self.assertEqual(self.game.entry(ORIGIN, "pbrify")["by"], "first")
-        self.assertEqual(self.game.entry(ORIGIN, "pbrify"), ended["first"])
+        self.assertEqual(self.entry().runner, "first")
+        self.assertEqual(self.entry(), ended["first"])
         self.assertEqual(self.game.variant_file(ORIGIN, "pbrify", 256).read_bytes(), b"first")
 
     def test_files_left_without_an_entry_are_replaced(self) -> None:
@@ -324,11 +344,11 @@ class RecipeTest(StoreCase):
         folder = self.game.recipe_dir(ORIGIN, "pbrify")
         folder.mkdir(parents=True)
         (folder / "256.dds").write_bytes(b"half")
-        self.game.write_recipe(ORIGIN, "pbrify", {}, {64: b"new"})
+        self.game.write_recipe(ORIGIN, "pbrify", BODY, {64: b"new"})
         self.assertEqual(sorted(path.name for path in folder.iterdir()), ["64.dds", "entry.json"])
 
     def test_a_dropped_recipe_is_gone_and_its_request_stays(self) -> None:
-        self.game.write_recipe(ORIGIN, "pbrify", {}, {256: b"x"})
+        self.game.write_recipe(ORIGIN, "pbrify", BODY, {256: b"x"})
         note = self.game.recipe_dir(ORIGIN, "pbrify") / "request.json"
         note.write_text("{}")
         self.game.drop_recipe(ORIGIN, "pbrify")
@@ -337,7 +357,7 @@ class RecipeTest(StoreCase):
         self.assertEqual(list(self.game.recipe_dir(ORIGIN, "pbrify").iterdir()), [note])
 
     def test_an_entry_of_another_origin_or_format_is_refused(self) -> None:
-        self.game.write_recipe(ORIGIN, "pbrify", {}, {256: b"x"})
+        self.game.write_recipe(ORIGIN, "pbrify", BODY, {256: b"x"})
         path = self.game.recipe_dir(ORIGIN, "pbrify") / store.ENTRY
         text = path.read_text()
         path.write_text(text.replace("rock", "sand"))

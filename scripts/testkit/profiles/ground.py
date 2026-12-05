@@ -14,27 +14,31 @@ wrong encoding shows its scale and offset.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
+
 import workpaths
 from flora import terrain as terrain_mod
 from project_root import project_root
 from terrain import sync_height
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .bank_checks import _report
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
 
 
-def built_path():
+def built_path() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
 
 
-def points_galaxy_path():
+def points_galaxy_path() -> Path:
     return workpaths.path("SC2_TESTKIT") / "ground" / "ground_points.galaxy"
 
 
@@ -46,10 +50,18 @@ GRID_TOL = 0.15  # bilinear vs the engine's triangles on a slope
 GRID_MAX = 0.5
 SPOT_TOL = 0.25
 VIKING_TOL = 0.3
+STAND_TOL = 0.01  # a standing unit, or the flight part equal to the height
+FIT_MIN = 2  # samples for the linear fit
+SPAN_SHARE = 0.9  # engine range at least this share of the render range
+SPAN_MIN = 1.0  # the render ground is not flat over the grid
+RISE_MIN = 5.0  # engine ground rise from the valley to the hill spot
+VIKING_KEYS = ("vH", "vGround", "vAir", "vFlight", "vCamApplied", "vCamTargetZ")
+MAP_END = 257  # cell edges 0..256
 
 
 def grid_points() -> list[tuple[float, float]]:
-    return [(float(x), float(y)) for y in range(EDGE, 257 - EDGE, STEP) for x in range(EDGE, 257 - EDGE, STEP)]
+    span = range(EDGE, MAP_END - EDGE, STEP)
+    return [(float(x), float(y)) for y in span for x in span]
 
 
 def spots() -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
@@ -63,17 +75,18 @@ def spots() -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
         if t.pathable[y, x] and not t.wet[y, x]
     ]
     cells.sort()
+    return _pick(reversed(cells)), _pick(cells)
 
-    def pick(seq):
-        out: list[tuple[float, float]] = []
-        for _z, x, y in seq:
-            if all((x - a) ** 2 + (y - b) ** 2 >= SPOT_GAP**2 for a, b in out):
-                out.append((x, y))
-            if len(out) == SPOTS:
-                break
-        return out
 
-    return pick(reversed(cells)), pick(cells)
+def _pick(seq: Iterable[tuple[float, float, float]]) -> list[tuple[float, float]]:
+    """The first SPOTS cells of seq at least SPOT_GAP apart."""
+    out: list[tuple[float, float]] = []
+    for _z, x, y in seq:
+        if all((x - a) ** 2 + (y - b) ** 2 >= SPOT_GAP**2 for a, b in out):
+            out.append((x, y))
+        if len(out) == SPOTS:
+            break
+    return out
 
 
 def points_galaxy() -> str:
@@ -104,82 +117,121 @@ def map_spec() -> TestMapSpec:
         output=profile_output("ground"),
         bank_names=PROFILE_BANKS["ground"],
         galaxy_files=(galaxy / "common.galaxy", galaxy / "ground.galaxy", points_galaxy_path()),
-        galaxy_includes=("scripts/test/ground/common", "scripts/test/ground/ground", "scripts/test/ground/ground_points"),
+        galaxy_includes=(
+            "scripts/test/ground/common",
+            "scripts/test/ground/ground",
+            "scripts/test/ground/ground_points",
+        ),
         init_calls=("gt_GroundTest_Init();",),
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def _f(data: dict, section: str, key: str) -> float | None:
-    v = data.get(section, {}).get(key)
-    return None if v is None else float(v)
-
-
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.eq("meta", "", "realClicks", 0)
     vz = sync_height.vertex_z(built_path())
     sync = (built_path() / "t3SyncHeightMap").exists()
     _report(checks, "built map has t3SyncHeightMap", sync, f"exists={sync}")
+    _check_grid(checks, vz)
+    for name in [f"high{i}" for i in range(SPOTS)] + [f"low{i}" for i in range(SPOTS)]:
+        _check_spot(checks, vz, name)
+    _check_viking(checks)
 
-    host, eng, air = [], [], []
+
+def _check_grid(checks: Checks, vz: np.ndarray) -> None:
+    host: list[float] = []
+    eng: list[float] = []
+    air: list[float] = []
     for k, (x, y) in enumerate(grid_points()):
-        g = _f(data, "grid", f"s{k}Ground")
-        if g is None:
+        g = checks.num("grid", "", f"s{k}Ground")
+        a = checks.need_num("grid", "", f"s{k}Air")
+        if g is None or a is None:
             continue
         host.append(sync_height.ground_at(vz, x, y))
         eng.append(g)
-        air.append(_f(data, "grid", f"s{k}Air") or 0.0)
+        air.append(a)
     host_a, eng_a = np.array(host), np.array(eng)
     _report(checks, "grid samples read", len(eng) == len(grid_points()), f"got={len(eng)} want={len(grid_points())}")
-    if len(eng) >= 2:
-        k, c = np.linalg.lstsq(np.vstack([host_a, np.ones(len(host_a))]).T, eng_a, rcond=None)[0]
-        diff = np.abs(eng_a - host_a)
-        print(f"grid raw: render {host_a.min():.2f}..{host_a.max():.2f} engine {eng_a.min():.2f}..{eng_a.max():.2f} air {min(air):.2f}..{max(air):.2f} fit engine = {k:.4f} * render + {c:.3f}")
-        p95 = float(np.percentile(diff, 95))
-        _report(checks, "grid engine ground = render ground", p95 <= GRID_TOL and diff.max() <= GRID_MAX, f"p95={p95:.3f} max={diff.max():.3f}")
-        # Negative: the engine ground is not flat.
-        span_h, span_e = float(np.ptp(host_a)), float(np.ptp(eng_a))
-        _report(checks, "grid engine ground not flat", span_e >= 0.9 * span_h and span_h > 1.0, f"render span={span_h:.2f} engine span={span_e:.2f}")
+    if len(eng) < FIT_MIN:
+        return
+    k, c = np.linalg.lstsq(np.vstack([host_a, np.ones(len(host_a))]).T, eng_a, rcond=None)[0]
+    diff = np.abs(eng_a - host_a)
+    print(
+        f"grid raw: render {host_a.min():.2f}..{host_a.max():.2f} engine {eng_a.min():.2f}..{eng_a.max():.2f}"
+        f" air {min(air):.2f}..{max(air):.2f} fit engine = {k:.4f} * render + {c:.3f}"
+    )
+    p95 = float(np.percentile(diff, 95))
+    _report(
+        checks,
+        "grid engine ground = render ground",
+        p95 <= GRID_TOL and diff.max() <= GRID_MAX,
+        f"p95={p95:.3f} max={diff.max():.3f}",
+    )
+    # Negative: the engine ground is not flat.
+    span_h, span_e = float(np.ptp(host_a)), float(np.ptp(eng_a))
+    _report(
+        checks,
+        "grid engine ground not flat",
+        span_e >= SPAN_SHARE * span_h and span_h > SPAN_MIN,
+        f"render span={span_h:.2f} engine span={span_e:.2f}",
+    )
 
-    for name in [f"high{i}" for i in range(SPOTS)] + [f"low{i}" for i in range(SPOTS)]:
-        x, y, h = _f(data, name, "x"), _f(data, name, "y"), _f(data, name, "marineH")
-        if x is None or h is None:
-            _report(checks, f"{name} marine read", False, "missing")
-            continue
-        want = sync_height.ground_at(vz, x, y)
-        g = _f(data, name, "ground")
-        print(f"{name} raw: x={x:.2f} y={y:.2f} marineH={h:.3f} posZ={_f(data, name, 'marinePosZ')} ground={g} render={want:.3f}")
-        # UnitGetHeight is above the engine ground: a standing Marine reads 0.
-        _report(checks, f"{name} marine stands on the engine ground", abs(h) <= 0.01, f"marineH={h:.3f}")
-        _report(checks, f"{name} engine ground under the marine = render", g is not None and abs(g - want) <= SPOT_TOL, f"ground={g} render={want:.3f}")
 
-    rows = {}
+def _check_spot(checks: Checks, vz: np.ndarray, name: str) -> None:
+    checks.raw(name, "", ("x", "y", "marineH", "marinePosZ", "ground"))
+    read = checks.nums(name, [("", "x"), ("", "y"), ("", "marineH")])
+    if read is None:
+        _report(checks, f"{name} marine read", False, "missing")
+        return
+    x, y, h = read
+    want = sync_height.ground_at(vz, x, y)
+    g = checks.need_num(name, "", "ground")
+    print(f"{name} render={want:.3f}")
+    # UnitGetHeight is above the engine ground: a standing Marine reads 0.
+    _report(checks, f"{name} marine stands on the engine ground", abs(h) <= STAND_TOL, f"marineH={h:.3f}")
+    _report(
+        checks,
+        f"{name} engine ground under the marine = render",
+        g is not None and abs(g - want) <= SPOT_TOL,
+        f"ground={g} render={want:.3f}",
+    )
+
+
+def _check_viking(checks: Checks) -> None:
     for s in ("vlow", "vhigh", "vlow2"):
-        rows[s] = {k: _f(data, s, k) for k in ("vH", "vGround", "vAir", "vFlight", "vCamApplied", "vCamTargetZ")}
-        print(f"{s} raw: type={data.get(s, {}).get('vType')} {rows[s]}")
-    lo, hi = rows["vlow"], rows["vhigh"]
-    if None in (lo["vH"], hi["vH"], lo["vGround"], hi["vGround"]):
+        checks.raw(s, "", ("vType", *VIKING_KEYS))
+    read = checks.nums("vlow", [("", "vH"), ("", "vGround")])
+    high = checks.nums("vhigh", [("", "vH"), ("", "vGround")])
+    if read is None or high is None:
         _report(checks, "viking read", False, "missing")
         return
+    (lo_h, lo_ground), (hi_h, hi_ground) = read, high
     # UnitGetHeight is above the engine ground: equal over valley and hill
     # means the absolute height follows the terrain.
-    _report(checks, "viking same height above ground on valley and hill", abs(lo["vH"] - hi["vH"]) <= VIKING_TOL, f"low={lo['vH']:.3f} high={hi['vH']:.3f}")
-    rise_ground = hi["vGround"] - lo["vGround"]
+    _report(
+        checks,
+        "viking same height above ground on valley and hill",
+        abs(lo_h - hi_h) <= VIKING_TOL,
+        f"low={lo_h:.3f} high={hi_h:.3f}",
+    )
+    rise_ground = hi_ground - lo_ground
     # Negative: the engine ground under the flyer is not flat between the spots.
-    _report(checks, "engine ground rises under the viking", rise_ground > 5.0, f"ground rise={rise_ground:.3f}")
-    for s in ("vlow", "vhigh"):
-        fl, cam = rows[s]["vFlight"], rows[s]["vCamApplied"]
-        ok = fl is not None and cam is not None and abs(fl - rows[s]["vH"]) <= 0.01
-        _report(checks, f"{s} flight part = height above ground", ok, f"flight={fl} vH={rows[s]['vH']} cam={cam}")
-    back = rows["vlow2"]["vH"]
-    _report(checks, "viking back in the valley", back is not None and abs(back - lo["vH"]) <= VIKING_TOL, f"vlow={lo['vH']:.3f} vlow2={back}")
+    _report(checks, "engine ground rises under the viking", rise_ground > RISE_MIN, f"ground rise={rise_ground:.3f}")
+    for s, height in (("vlow", lo_h), ("vhigh", hi_h)):
+        fl, cam = checks.num(s, "", "vFlight"), checks.num(s, "", "vCamApplied")
+        ok = fl is not None and cam is not None and abs(fl - height) <= STAND_TOL
+        _report(checks, f"{s} flight part = height above ground", ok, f"flight={fl} vH={height} cam={cam}")
+    back = checks.num("vlow2", "", "vH")
+    _report(
+        checks,
+        "viking back in the valley",
+        back is not None and abs(back - lo_h) <= VIKING_TOL,
+        f"vlow={lo_h:.3f} vlow2={back}",
+    )
 
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:

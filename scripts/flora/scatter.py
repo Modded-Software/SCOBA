@@ -11,24 +11,19 @@ from __future__ import annotations
 import math
 import random
 from collections import defaultdict
-from typing import NamedTuple
+from collections.abc import Sequence
 
 import numpy as np
 
 from . import config
-from .rules import RULES, Context
+from .plant import Plant
+from .pools import garden
+from .rules import RULES, Candidate, Context
 from .scene import FINE
 
+__all__ = ["BUCKET", "Field", "Plant", "ordered", "scatter"]
+
 BUCKET = 4.0
-
-
-class Plant(NamedTuple):
-    kind: str
-    x: float
-    y: float
-    rotation: float
-    scale: float
-    variation: int
 
 
 class Field:
@@ -39,15 +34,12 @@ class Field:
 
     def clear(self, kind: str, x: float, y: float) -> bool:
         own = config.FAMILIES[kind].spacing
-        reach = int(math.ceil(max(f.spacing for f in config.FAMILIES.values()) / BUCKET))
+        reach = math.ceil(max(f.spacing for f in config.FAMILIES.values()) / BUCKET)
         bx, by = int(x // BUCKET), int(y // BUCKET)
         for gy in range(by - reach, by + reach + 1):
             for gx in range(bx - reach, bx + reach + 1):
                 for p in self.buckets.get((gx, gy), ()):
-                    if p.kind == kind:
-                        limit = own
-                    else:
-                        limit = config.MIX_SPACING * (own + config.FAMILIES[p.kind].spacing) / 2
+                    limit = own if p.kind == kind else config.MIX_SPACING * (own + config.FAMILIES[p.kind].spacing) / 2
                     if math.hypot(p.x - x, p.y - y) < limit:
                         return False
         return True
@@ -56,7 +48,7 @@ class Field:
         self.buckets[(int(plant.x // BUCKET), int(plant.y // BUCKET))].append(plant)
 
 
-def ordered(candidates: list, rng: random.Random) -> list:
+def ordered(candidates: Sequence[Candidate], rng: random.Random) -> list[Candidate]:
     """Weighted random order (Efraimidis-Spirakis keys)."""
     keyed = [(rng.random() ** (1.0 / max(c.weight, 1e-6)), i) for i, c in enumerate(candidates)]
     keyed.sort(reverse=True)
@@ -68,8 +60,6 @@ def scatter(ctx: Context, hazards: np.ndarray, seed: int) -> list[Plant]:
     field = Field()
     taken: list[Plant] = []
     # Pool gardens first (flora/pools.py): the families below keep clear of them.
-    from .pools import garden
-
     for plant in garden(ctx, hazards, seed):
         field.add(plant)
         taken.append(plant)
@@ -90,13 +80,14 @@ def scatter(ctx: Context, hazards: np.ndarray, seed: int) -> list[Plant]:
             if not field.clear(kind, x, y):
                 continue
             rotation = cand.rotation if cand.rotation is not None else rng.uniform(0.0, 2 * math.pi)
+            # Keyword arguments run in order: the scale draws before the variation.
             plant = Plant(
-                kind,
-                x,
-                y,
-                round(rotation % (2 * math.pi), 4),
-                round(rng.uniform(*family.scale), 4),
-                rng.randrange(family.variations),
+                kind=kind,
+                x=x,
+                y=y,
+                rotation=round(rotation % (2 * math.pi), 4),
+                scale=round(rng.uniform(*family.scale), 4),
+                variation=rng.randrange(family.variations),
             )
             field.add(plant)
             taken.append(plant)

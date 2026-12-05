@@ -14,12 +14,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+
 from hdtex.core import bc3, dds
 
 TEXTURE = Path("Ico") / "ScobaCineDot.dds"
-ASSET = "Ico\\ScobaCineDot.dds"     # the name the layout uses
-SIZE = 4                            # texels a side: one block
-SAMPLES = 8                         # samples a side per texel, for the edge
+ASSET = "Ico\\ScobaCineDot.dds"  # the name the layout uses
+SIZE = 4  # texels a side: one block
+SAMPLES = 8  # samples a side per texel, for the edge
 
 
 def alpha() -> np.ndarray:

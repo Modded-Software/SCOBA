@@ -18,27 +18,82 @@ import json
 import logging
 import os
 import time
+from pathlib import Path
 
 import numpy as np
 
 from . import edits, encode, results, variants
 from .dataset import Dataset
-from .edits import BASE_DIR, RENDERED_DIR, SESSION, EditError
+from .doc import Frozen
+from .editerrors import EditError
+from .editrecords import ScratchRecord, SessionRecord, SessionState, Transfer
+from .edits import BASE_DIR, RENDERED_DIR, SESSION
 from .interfaces import Planes, Texture
-from .progress import ENCODING, FILE, started
-from .roles import ROLES  # loading it registers the roles
+from .progress import ENCODING, FILE, NoteWriter, RequestNote, started
+from .roles import role_of
 from .store import plane_key, write_json
+from .storerecords import EditMark, Entry, EntryBody, FileMark, OriginalMark
 
 LOG = logging.getLogger(__name__)
+RGB = 3  # channels of a plane the role keeps in colour
 
 
-def planes_digest(record: dict, said: dict) -> str:
+class Edit(Frozen):
+    """One edit to transfer: its session's record and check, and what changed."""
+
+    record: SessionRecord
+    said: ScratchRecord
+    changed: list[str]  # the planes the person changed
+    digest: str  # planes_digest
+
+
+class MadeVariant(Frozen):
+    asset: str
+    variant: str
+    recipe: str
+    files: dict[str, FileMark]
+
+
+class Transferred(Frozen):
+    """What a transfer answers: the variant it made, none failed, and the session's state."""
+
+    made: list[MadeVariant]
+    failed: list[str]
+    session: SessionState
+
+
+class NotRecorded(EditError):
+    def __init__(self, source: Path) -> None:
+        super().__init__(f"{source} is not the picture the session recorded; check the session again")
+
+
+class InputGone(EditError):
+    def __init__(self, variant: str, asset: str) -> None:
+        super().__init__(f"{variant} of {asset} is gone")
+
+
+class NotTransferable(EditError):
+    def __init__(self, asset: str, reason: str) -> None:
+        super().__init__(f"the edit of {asset} cannot be transferred: {reason}")
+
+
+class NothingChanged(EditError):
+    def __init__(self, asset: str) -> None:
+        super().__init__(f"the edit of {asset} changes no plane: there is nothing to transfer")
+
+
+class TransferFailed(EditError):
+    def __init__(self, asset: str, recipe: str, reason: str) -> None:
+        super().__init__(f"{asset}, {recipe}: {reason}")
+
+
+def planes_digest(record: SessionRecord, said: ScratchRecord) -> str:
     """The hash that names an edit: every plane's name and rendered pixel hash, in the session's order."""
-    listed = [[name, said["planes"][name]] for name in record["planes"]]
+    listed = [[name, said.planes[name]] for name in record.planes]
     return hashlib.sha256(json.dumps(listed).encode()).hexdigest()
 
 
-def _planes(dataset: Dataset, record: dict, said: dict, changed: list[str]) -> Planes:
+def _planes(dataset: Dataset, edit: Edit) -> Planes:
     """The planes of the edited variant: a changed one as rendered, the others as the input has them (R-PC-52).
 
     Each is read from the session's files and checked against its
@@ -46,65 +101,62 @@ def _planes(dataset: Dataset, record: dict, said: dict, changed: list[str]) -> P
     of its three: a one-channel plane painted in colour has no other
     meaning there.
     """
-    folder = edits.session_dir(dataset.game, record["session"])
+    record = edit.record
+    folder = edits.session_dir(dataset.game, record.session)
     planes: Planes = {}
-    for name in record["planes"]:
-        source = folder / (RENDERED_DIR if name in changed else BASE_DIR) / f"{name}.png"
-        want = said["planes"][name] if name in changed else record["bases"][name]
+    for name in record.planes:
+        source = folder / (RENDERED_DIR if name in edit.changed else BASE_DIR) / f"{name}.png"
+        want = edit.said.planes[name] if name in edit.changed else record.bases[name]
         rgb = edits.read_rgb(source, name)
         if plane_key(rgb) != want:
-            raise EditError(f"{source} is not the picture the session recorded; check the session again")
-        planes[name] = rgb if record["channels"][name] == 3 else np.rint(rgb.mean(axis=2)).astype(np.uint8)
+            raise NotRecorded(source)
+        planes[name] = rgb if record.channels[name] == RGB else np.rint(rgb.mean(axis=2)).astype(np.uint8)
     return planes
 
 
-def _input_models(dataset: Dataset, texture: Texture, record: dict) -> dict:
+def _input_models(dataset: Dataset, texture: Texture, record: SessionRecord) -> dict[str, str | None]:
     """The model of each plane of the input variant. The original's planes have none."""
-    if record["variant"] == variants.ORIGINAL:
-        return dict.fromkeys(record["planes"])
-    recipe, _size = variants.split(record["variant"])
+    if record.variant == variants.ORIGINAL:
+        return dict.fromkeys(record.planes)
+    recipe, _size = variants.split(record.variant)
     entry = dataset.game.entry(texture.origin, recipe)
     if entry is None:
-        raise EditError(f"{record['variant']} of {texture.asset} is gone")
-    return {name: entry["models"].get(name) for name in record["planes"]}
+        raise InputGone(record.variant, texture.asset)
+    return {name: entry.models.get(name) for name in record.planes}
 
 
-def _encode(
-    dataset: Dataset, texture: Texture, record: dict, said: dict, recipe: str, original: bytes, changed: list[str], digest: str
-) -> dict:  # fmt: skip
+def _encode(dataset: Dataset, texture: Texture, edit: Edit, recipe: str, original: bytes) -> Entry:
     """Join, encode and keep the edited variant, at its one size. Returns its entry."""
     game = dataset.game
-    role = ROLES.get(texture.role or "")
-    planes = _planes(dataset, record, said, changed)
+    record = edit.record
+    role = role_of(texture)
+    planes = _planes(dataset, edit)
     # No source: the result is not matched to the original's coarse content. That would take a part of the edit back.
     # Joined across the border only for a texture that tiles (R-HD-91).
-    encoded = encode.encode(original, role, planes, matched=False, tiles=texture.tiles)
+    matching = encode.Matching(reference=None, matched=False, tiles=texture.tiles)
+    encoded = encode.encode(original, role, planes, matching)
     own = max(encoded.size)
     models = _input_models(dataset, texture, record)
-    return game.write_recipe(
-        texture.origin,
-        recipe,
-        {
-            "role": role.name,
-            "codec": encoded.format,
-            "grid": list(texture.grid),
-            "original": {"sha256": hashlib.sha256(original).hexdigest(), "size": list(encoded.source_size)},
-            "size": list(encoded.size),
-            "mips": encoded.mips,
-            "planes": {name: game.put_plane(plane) for name, plane in planes.items()},
-            "models": {name: variants.EDIT if name in changed else models[name] for name in record["planes"]},
-            "runner": None,  # no upscaler made it
-            "encoder": encode.ENCODER_VERSION,
-            "numbers": encoded.numbers,
-            results.TILES: texture.tiles,
-            # A variant whose entry names a changed plane is user-made (R-PC-80).
-            "edit": {"input": record["variant"], "changed": changed, "hash": digest, "session": record["session"]},
-        },
-        {own: encoded.file(own)},
+    body = EntryBody(
+        role=role.name,
+        codec=encoded.format,
+        grid=list(texture.grid),
+        original=OriginalMark(sha256=hashlib.sha256(original).hexdigest(), size=list(encoded.source_size)),
+        size=list(encoded.size),
+        mips=encoded.mips,
+        planes={name: game.put_plane(plane) for name, plane in planes.items()},
+        models={name: variants.EDIT if name in edit.changed else models[name] for name in record.planes},
+        runner=None,  # no upscaler made it
+        encoder=encode.ENCODER_VERSION,
+        numbers=encoded.numbers,
+        tiles=texture.tiles,
+        # A variant whose entry names a changed plane is user-made (R-PC-80).
+        edit=EditMark(input=record.variant, changed=edit.changed, hash=edit.digest, session=record.session),
     )
+    return game.write_recipe(texture.origin, recipe, body, {own: encoded.file(own)})
 
 
-def transfer(dataset: Dataset, session: str) -> dict:
+def transfer(dataset: Dataset, session: str) -> Transferred:
     """Make the edited variant of a session. Returns its id, its entry's files and the session's state.
 
     Refused, with nothing made: a stale session (R-PC-35), a scratch that
@@ -116,52 +168,58 @@ def transfer(dataset: Dataset, session: str) -> dict:
     record = edits.read_record(game, session)
     texture = edits.texture_of(dataset, record)
     if reason := edits.stale_reason(dataset, texture, record):
-        raise EditError(f"the edit of {texture.asset} cannot be transferred: {reason}")
+        raise NotTransferable(texture.asset, reason)
     said = edits.read_said(folder)
     if not edits.checked(folder, said):
         said = edits.check_folder(folder, record)
-    if said["refused"]:
-        raise EditError(f"the edit of {texture.asset} cannot be transferred: {said['refused']}")
+    if said.refused:
+        raise NotTransferable(texture.asset, said.refused)
     changed = edits.changed_planes(record, said)
     if not changed:
-        raise EditError(f"the edit of {texture.asset} changes no plane: there is nothing to transfer")
-    digest = planes_digest(record, said)
+        raise NothingChanged(texture.asset)
+    edit = Edit(record=record, said=said, changed=changed, digest=planes_digest(record, said))
     original = dataset.original(texture)
     # An edit kept for another original stays as it is; this one gets a revision beside it (R-HD-158).
     variant = results.served(
-        dataset.made(texture), variants.edited(record["variant"], digest, max(record["width"], record["height"]))
+        dataset.made(texture), variants.edited(record.variant, edit.digest, max(record.width, record.height))
     )
     recipe, _size = variants.split(variant)
     kept = game.entry(texture.origin, recipe)
     if kept is None:
-        kept = _noted(dataset, texture, record, said, recipe, original, changed, digest)
-    if not record["transfers"] or record["transfers"][-1] != {"variant": variant, "planes": said["planes"]}:
-        record["transfers"].append({"variant": variant, "planes": said["planes"]})
-        write_json(folder / SESSION, record)
+        kept = _noted(dataset, texture, edit, recipe, original)
+    this = Transfer(variant=variant, planes=said.planes)
+    if not record.transfers or record.transfers[-1] != this:
+        record = record.model_copy(update={"transfers": [*record.transfers, this]})
+        write_json(folder / SESSION, record.model_dump())
     dataset.changed(texture)
-    return {
-        "made": [{"asset": texture.asset, "variant": variant, "recipe": recipe, "files": kept["files"]}],
-        "failed": [],
-        "session": edits.state(dataset, session),
-    }
+    return Transferred(
+        made=[MadeVariant(asset=texture.asset, variant=variant, recipe=recipe, files=kept.files)],
+        failed=[],
+        session=edits.state(dataset, session),
+    )
 
 
-def _noted(
-    dataset: Dataset, texture: Texture, record: dict, said: dict, recipe: str, original: bytes, changed: list[str], digest: str
-) -> dict:  # fmt: skip
-    """`_encode`, shown as a request while it runs: request.json in the recipe's folder, and the index written at each change."""
+def _noted(dataset: Dataset, texture: Texture, edit: Edit, recipe: str, original: bytes) -> Entry:
+    """`_encode`, shown as a request while it runs.
+
+    request.json is in the recipe's folder, and the index is written at each change.
+    """
     folder = dataset.game.recipe_dir(texture.origin, recipe)
     steps = len(variants.parse_recipe(recipe))
-    note = {"pid": os.getpid(), "started": started(os.getpid()), "since": time.time(), "step": steps, "steps": steps, "phase": ENCODING, "jobs": [], "failed": ""}
-
-    def write(**fields: object) -> None:
-        note.update(fields)
-        write_json(folder / FILE, note)
-        dataset.changed(texture)
-
+    note = RequestNote(
+        pid=os.getpid(),
+        started=started(os.getpid()),
+        since=time.time(),
+        step=steps,
+        steps=steps,
+        phase=ENCODING,
+        jobs=[],
+        failed="",
+    )
+    write = NoteWriter(folder / FILE, note, lambda: dataset.changed(texture))
     write()
     try:
-        entry = _encode(dataset, texture, record, said, recipe, original, changed, digest)
+        entry = _encode(dataset, texture, edit, recipe, original)
     except BaseException as error:
         # Whatever stops the transfer is written down where the next reader looks.
         reason = str(error) if isinstance(error, EditError) else f"{type(error).__name__}: {error}"
@@ -169,6 +227,6 @@ def _noted(
         write(failed=reason)
         if isinstance(error, EditError) or not isinstance(error, Exception):
             raise  # refused as said, or the program is being stopped
-        raise EditError(f"{texture.asset}, {recipe}: {reason}") from error
+        raise TransferFailed(texture.asset, recipe, reason) from error
     (folder / FILE).unlink()
     return entry

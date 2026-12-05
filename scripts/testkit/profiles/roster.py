@@ -13,24 +13,27 @@ from pathlib import Path
 import workpaths
 from mapgen import player_slots
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Change, Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
-PLAYER_TYPE_USER = 1      # c_playerTypeUser
+PLAYER_TYPE_USER = 1  # c_playerTypeUser
 PLAYER_TYPE_COMPUTER = 2  # c_playerTypeComputer
 PLAYER_STATUS_ACTIVE = 1  # c_playerStatusActive
 RACE = {"Terr": "Terr", "Zerg": "Zerg"}
+PLAYERS = 16  # Galaxy player slots 0 to 15
+MARINE_WAVE = 4  # Marines per Terran wave
+ZERGLING_WAVE = 8  # Zerglings per Zerg wave
 
 
-def check_table(checks) -> None:
+def check_table(checks: Checks) -> None:
     s = "rs_table"
-    for p in range(16):
-        k = f"p{p}"
-        print(f"{s} raw {k}: type={checks.value(s, k, 'Type')} race={checks.value(s, k, 'Race')} "
-              f"status={checks.value(s, k, 'Status')} lane={checks.value(s, k, 'Lane')} owner={checks.value(s, k, 'Owner')}")
+    for p in range(PLAYERS):
+        checks.raw(s, f"p{p}", ("Type", "Race", "Status", "Lane", "Owner"))
     # R-ROSTER-2: base owners, computer, active, with race; the script table agrees.
     for lane, (seat, owner, race) in player_slots.LANES.items():
         checks.eq(s, f"p{owner}", "Type", PLAYER_TYPE_COMPUTER)
@@ -48,21 +51,36 @@ def check_table(checks) -> None:
         checks.eq(s, f"p{p}", "Lane", 0)
         checks.false(s, f"p{p}", "Owner")
     # R-ROSTER-4: allies inside a team, none across.
-    print(f"{s} raw inBadPairs={checks.value(s, '', 'inBadPairs')!r} crossBadPairs={checks.value(s, '', 'crossBadPairs')!r}")
+    checks.raw(s, "", ("inBadPairs", "crossBadPairs"))
     checks.eq(s, "", "inBad", 0)
     checks.eq(s, "", "crossBad", 0)
 
 
-def check_seats(checks) -> None:
+def check_seats(checks: Checks) -> None:
     s = "rs_seats"
     print(f"{s} raw waveMs={checks.value(s, '', 'waveMs')}")
     checks.lt(s, "", "waveMs", 60000)
     for tag in ("t0", "t1"):
         for p in range(1, 7):
             k = f"{tag}p{p}"
-            print(f"{s} raw {k}: " + " ".join(f"{key}={checks.value(s, k, key)}" for key in (
-                "Played", "SeatHero", "Tps", "Toshes", "Wallet", "Pods", "Marines", "MarinesOrdered",
-                "Zerglings", "ZerglingsOrdered")))
+            print(
+                f"{s} raw {k}: "
+                + " ".join(
+                    f"{key}={checks.value(s, k, key)}"
+                    for key in (
+                        "Played",
+                        "SeatHero",
+                        "Tps",
+                        "Toshes",
+                        "Wallet",
+                        "Pods",
+                        "Marines",
+                        "MarinesOrdered",
+                        "Zerglings",
+                        "ZerglingsOrdered",
+                    )
+                )
+            )
     # R-ROSTER-5: seat 1 played, with its hero and wallet.
     checks.true(s, "t0p1", "Played")
     checks.true(s, "t0p1", "SeatHero")
@@ -80,25 +98,25 @@ def check_seats(checks) -> None:
     # Every lane's wave on a reinforcement, with its gate order, for played
     # and unplayed seats alike. Marines: 4 per Terran wave; Zerglings: 8.
     for p in (1, 2, 3):
-        before = checks.value(s, f"t0p{p}", "Marines") or 0
-        checks.gt(s, f"t1p{p}", "Marines", before + 3)
-        checks.gt(s, f"t1p{p}", "MarinesOrdered", 3)
+        checks.rose(s, Change(key="Marines", before=f"t0p{p}", after=f"t1p{p}"), MARINE_WAVE - 1)
+        checks.gt(s, f"t1p{p}", "MarinesOrdered", MARINE_WAVE - 1)
     for p in (4, 5, 6):
-        before = checks.value(s, f"t0p{p}", "Zerglings") or 0
-        checks.gt(s, f"t1p{p}", "Zerglings", before + 7)
-        checks.gt(s, f"t1p{p}", "ZerglingsOrdered", 7)
+        checks.rose(s, Change(key="Zerglings", before=f"t0p{p}", after=f"t1p{p}"), ZERGLING_WAVE - 1)
+        checks.gt(s, f"t1p{p}", "ZerglingsOrdered", ZERGLING_WAVE - 1)
     # Negative: the living seat 1 hero gets no pod.
     checks.eq(s, "t1p1", "Pods", checks.value(s, "t0p1", "Pods"))
 
 
-def check_gate(checks) -> None:
+def check_gate(checks: Checks) -> None:
     """R-ROSTER-9: past the X, every seat's unit heads for the enemy spawn."""
     s = "rs_gate"
     print(f"{s} raw waitMs={checks.value(s, '', 'waitMs')}")
     for i in range(4):
         k = f"c{i}"
-        print(f"{s} raw {k}: " + " ".join(f"{key}={checks.value(s, k, key)!r}" for key in (
-            "Seat", "Race", "Dest", "Orders", "At100")))
+        print(
+            f"{s} raw {k}: "
+            + " ".join(f"{key}={checks.value(s, k, key)!r}" for key in ("Seat", "Race", "Dest", "Orders", "At100"))
+        )
     for i in range(4):
         # 1: enemy spawn. -1 (own spawn, the retreat) and 0 (no order past
         # the X) both fail.
@@ -123,14 +141,11 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.eq("rs_end", "", "RealClicks", 0)
     check_table(checks)

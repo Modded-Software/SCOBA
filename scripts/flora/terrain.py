@@ -12,14 +12,28 @@ from __future__ import annotations
 import re
 import struct
 from pathlib import Path
-from typing import NamedTuple
 
 import numpy as np
 
+from records import Arrays
+
 from . import config
+from .lift import tree_sink
+
+HMAP_HEADER = 32  # bytes before the t3HeightMap records
+WATR_HEADER = 32  # bytes before the t3Water records
+WATR_RECORD = 56  # bytes of one t3Water record
+WATR_NAME = 8  # bytes of a t3Water record's name
+WATR_RECT = 40  # offset of a t3Water record's rectangle
+# A placed tree that calibrates the ground. Border trees (flora/border.py) are
+# placed from this calibration; they never feed it.
+CALIBRATION_TREE = (
+    r'<ObjectDoodad\b[^>]*\bPosition="([^"]+)"[^>]*\bScale="([^",]+)[^>]*'
+    r'\bType="ZerusTree(?!ScobaBorder)[^"]*"[^>]*>'
+)
 
 
-class Terrain(NamedTuple):
+class Terrain(Arrays):
     height: np.ndarray  # cell centre ground z
     slope: np.ndarray  # height change per unit
     downhill: np.ndarray  # angle (radians) of steepest descent
@@ -31,23 +45,45 @@ class Terrain(NamedTuple):
 
     @property
     def wet(self) -> np.ndarray:
-        return self.depth > 0
+        wet: np.ndarray = self.depth > 0
+        return wet
+
+
+class NotHeightMap(ValueError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} is not HMAP")
+
+
+class NoQuantizeScale(ValueError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} has no quantizeScale")
+
+
+class NoCalibrationTree(ValueError):
+    def __init__(self) -> None:
+        super().__init__("no placed ZerusTree to calibrate ground height")
+
+
+class NotWaterFile(ValueError):
+    def __init__(self, path: Path, amount: int) -> None:
+        super().__init__(f"{path} is not a WATR file of {amount} records")
 
 
 def _vertices(map_dir: Path) -> np.ndarray:
     data = (map_dir / "t3HeightMap").read_bytes()
     magic, _version, sx, sy = struct.unpack_from("<4sIII", data, 0)
     if magic != b"HMAP":
-        raise ValueError(f"{map_dir / 't3HeightMap'} is not HMAP")
-    records = np.frombuffer(data, dtype="<u2", offset=32, count=sx * sy * 3).reshape(sy, sx, 3)
-    return records[..., 0].astype(float) + records[..., 1].astype(float)
+        raise NotHeightMap(map_dir / "t3HeightMap")
+    records = np.frombuffer(data, dtype="<u2", offset=HMAP_HEADER, count=sx * sy * 3).reshape(sy, sx, 3)
+    vertices: np.ndarray = records[..., 0].astype(float) + records[..., 1].astype(float)
+    return vertices
 
 
 def _scale(map_dir: Path) -> float:
     xml = (map_dir / "t3Terrain.xml").read_text(encoding="utf-8")
     match = re.search(r'quantizeScale="([^"]+)"', xml)
     if match is None:
-        raise ValueError(f"{map_dir / 't3Terrain.xml'} has no quantizeScale")
+        raise NoQuantizeScale(map_dir / "t3Terrain.xml")
     return float(match.group(1))
 
 
@@ -55,18 +91,14 @@ def _offset(raw: np.ndarray, scale: float, objects: str, sunk: bool = False) -> 
     """Median of placed-tree z minus raw ground at the tree.
 
     sunk: the trees were lowered by flora.lift.sink_trees; add the sink back."""
-    from .lift import tree_sink
-
     rests = []
-    pattern = r'<ObjectDoodad\b[^>]*\bPosition="([^"]+)"[^>]*\bScale="([^",]+)[^>]*\bType="ZerusTree(?!ScobaBorder)[^"]*"[^>]*>'
-    for match in re.finditer(pattern, objects):
-        # Border trees (flora/border.py) are placed from this calibration; they never feed it.
+    for match in re.finditer(CALIBRATION_TREE, objects):
         x, y, z = (float(v) for v in match.group(1).split(","))
         if sunk:
             z += tree_sink(float(match.group(2)))
         rests.append(z - bilinear(raw, x, y) * scale)
     if not rests:
-        raise ValueError("no placed ZerusTree to calibrate ground height")
+        raise NoCalibrationTree
     return float(np.median(rests))
 
 
@@ -81,7 +113,7 @@ def bilinear(grid: np.ndarray, x: float, y: float) -> float:
     return float(top * (1 - fy) + bottom * fy)
 
 
-def ground_z(t: "Terrain", x: float, y: float) -> float:
+def ground_z(t: Terrain, x: float, y: float) -> float:
     """Ground height at a world point: bilinear over cell centres."""
     return bilinear(t.height, x - 0.5, y - 0.5)
 
@@ -91,11 +123,13 @@ def water_levels(map_dir: Path) -> dict[str, float]:
     if not path.exists():
         return {}
     text = path.read_text(encoding="utf-8")
-    levels = {}
-    for match in re.finditer(r'<CWater id="([^"]+)">(.*?)</CWater>', text, re.S):
+    levels: dict[str, float] = {}
+    for match in re.finditer(r'<CWater id="([^"]+)">(.*?)</CWater>', text, re.DOTALL):
         # The editor writes the State height as a child element or, since
         # 2026-11-20, as an attribute: <State index="0" Height="7.15" .../>.
-        height = re.search(r'<Height value="([^"]+)"/>', match.group(2)) or re.search(r'<State\b[^>]*\bHeight="([^"]+)"', match.group(2))
+        height = re.search(r'<Height value="([^"]+)"/>', match.group(2)) or re.search(
+            r'<State\b[^>]*\bHeight="([^"]+)"', match.group(2)
+        )
         if height:
             levels[match.group(1)] = float(height.group(1))
     return levels
@@ -104,13 +138,14 @@ def water_levels(map_dir: Path) -> dict[str, float]:
 def water_rects(map_dir: Path) -> list[tuple[str, tuple[float, float, float, float]]]:
     data = (map_dir / "t3Water").read_bytes()
     magic, _version, amount = struct.unpack_from("<4sII", data, 0)
-    if magic != b"WATR" or len(data) != 32 + amount * 56:
-        raise ValueError(f"{map_dir / 't3Water'} is not a WATR file of {amount} records")
-    rects = []
+    if magic != b"WATR" or len(data) != WATR_HEADER + amount * WATR_RECORD:
+        raise NotWaterFile(map_dir / "t3Water", amount)
+    rects: list[tuple[str, tuple[float, float, float, float]]] = []
     for i in range(amount):
-        off = 32 + i * 56
-        name = data[off : off + 8].split(b"\0", 1)[0].decode("ascii")
-        rects.append((name, struct.unpack_from("<4f", data, off + 40)))
+        off = WATR_HEADER + i * WATR_RECORD
+        name = data[off : off + WATR_NAME].split(b"\0", 1)[0].decode("ascii")
+        x0, y0, x1, y1 = struct.unpack_from("<4f", data, off + WATR_RECT)
+        rects.append((name, (x0, y0, x1, y1)))
     return rects
 
 
@@ -144,11 +179,23 @@ def load(map_dir: Path) -> Terrain:
     level = 0.0
     for name, (x0, y0, x1, y1) in water_rects(map_dir):
         level = levels.get(name, 0.0)
-        sl = (slice(max(0, int(y0)), min(n, int(np.ceil(y1)))), slice(max(0, int(x0)), min(n, int(np.ceil(x1)))))
+        sl = (
+            slice(max(0, int(y0)), min(n, int(np.ceil(y1)))),
+            slice(max(0, int(x0)), min(n, int(np.ceil(x1)))),
+        )
         surface[sl] = np.maximum(surface[sl], level)
         if name in config.POOL_WATER and name in levels:
             # The water height is in doodad space, GROUND_LIFT over this ground
             # (mapgen/waterfeatures): the drawn water is where the ground is below it.
             pool[sl] |= height[sl] < level - config.GROUND_LIFT
     depth = np.where(np.isfinite(surface), surface - height, -np.inf)
-    return Terrain(height, slope, downhill, hi - lo, pathable, depth, level, pool)
+    return Terrain(
+        height=height,
+        slope=slope,
+        downhill=downhill,
+        relief=hi - lo,
+        pathable=pathable,
+        depth=depth,
+        water_level=level,
+        pool=pool,
+    )

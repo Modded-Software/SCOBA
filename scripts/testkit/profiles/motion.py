@@ -2,19 +2,29 @@
 
 from __future__ import annotations
 
+import itertools
 import time
 from math import hypot
 from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit import input_driver
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.framelog import ProbeFrame, parse_section, probe_frames
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..framelog import parse_section
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
+MOVE_MIN = 10  # x + y the hero walks per held key
+LOWER_LATERAL = 2  # lower state: strafe
+WALK_MS = (5000, 15000)  # W held, after the start
+LATERAL_MS = (16000, 21000)  # D held
+IDLE_ORDERS_MAX = 1
+BROKEN_SHOWN = 5
 
 
 def map_spec() -> TestMapSpec:
@@ -35,9 +45,7 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
-    from .. import input_driver
-
+def on_ready(ctx: TestContext, data: BankData) -> None:
     input_driver.focus()
     time.sleep(0.2)
     input_driver.key_down("w")
@@ -59,107 +67,59 @@ def on_ready(ctx, data: dict) -> None:
         input_driver.key_up("d")
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def _moved(checks: Checks, name: str, before: tuple[str, str], after: tuple[str, str]) -> None:
+    """The hero moved at least MOVE_MIN (x + y) from one snapshot to the next. A missing position fails."""
+    a = (checks.num(*before, "HeroX"), checks.num(*before, "HeroY"))
+    b = (checks.num(*after, "HeroX"), checks.num(*after, "HeroY"))
+    ax, ay = a
+    bx, by = b
+    d = None if ax is None or ay is None or bx is None or by is None else abs(bx - ax) + abs(by - ay)
+    checks.report(name, "displacement", d is not None and d >= MOVE_MIN, f"from={a} to={b} d={d} want>={MOVE_MIN}")
 
+
+def _frame_ids(checks: Checks, name: str, rows: list[ProbeFrame]) -> None:
+    """The lower clip advanced: more than one queried frame id, each inside the clip's frame count."""
+    ids = [f.lfid for f in rows if f.lfid >= 0]
+    spans = [f.lframes for f in rows if f.lframes > 0]
+    in_range = bool(spans) and all(frame < max(spans) for frame in ids)
+    ok = bool(rows) and len(set(ids)) > 1 and in_range
+    checks.report(name, "frame ids", ok, f"count={len(ids)} unique={len(set(ids))} in_range={in_range}")
+
+
+def _walk(checks: Checks, walking: list[ProbeFrame]) -> None:
+    dips = sum(hypot(b.xf - a.xf, b.yf - a.yf) == 0 for a, b in itertools.pairwise(walking))
+    checks.report("motion_walk", "zero dips", bool(walking) and dips == 0, f"got={dips} want=0 rows={len(walking)}")
+    idle_orders = sum(f.orders == 0 for f in walking)
+    checks.report("motion_walk", "idle orders", idle_orders <= IDLE_ORDERS_MAX, f"got={idle_orders} want<=1")
+
+
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.eq("meta", "", "profile", "motion")
     checks.eq("motion_start", "t0000", "TpsMode", 1)
     checks.eq("motion_move", "t15000", "TpsMode", 1)
     checks.eq("motion_start", "t0000", "AimActive", 1)
     checks.eq("motion_move", "t15000", "AimActive", 1)
-    move_dx = (checks.value("motion_move", "t15000", "HeroX") or 0) - (checks.value("motion_start", "t0000", "HeroX") or 0)
-    move_dy = (checks.value("motion_move", "t15000", "HeroY") or 0) - (checks.value("motion_start", "t0000", "HeroY") or 0)
-    if abs(move_dx) + abs(move_dy) >= 10:
-        print("motion_move displacement: PASS")
-    else:
-        print("motion_move displacement: FAIL")
-        checks.failures += 1
+    _moved(checks, "motion_move", ("motion_start", "t0000"), ("motion_move", "t15000"))
     checks.eq("motion_lateral", "t20000", "AimActive", 1)
-    checks.eq("motion_lateral", "t20000", "LowerState", 2)
-    lateral_dx = (checks.value("motion_lateral", "t20000", "HeroX") or 0) - (checks.value("motion_move", "t15000", "HeroX") or 0)
-    lateral_dy = (checks.value("motion_lateral", "t20000", "HeroY") or 0) - (checks.value("motion_move", "t15000", "HeroY") or 0)
-    if abs(lateral_dx) + abs(lateral_dy) >= 10:
-        print("motion_lateral displacement: PASS")
-    else:
-        print("motion_lateral displacement: FAIL")
-        checks.failures += 1
-    frames = parse_section(ctx.frame_data.get("frames", {}))
-    print(f"motion_frames: {len(frames)}")
-    print(f"motion_lower_start: {checks.value('motion_start', 't0000', 'LowerState')}")
-    print(f"motion_lower_end: {checks.value('motion_move', 't15000', 'LowerState')}")
-    other = [record for record in frames if int(record["player"]) != 1]
-    if other:
-        print("motion_other_model_frames: PASS")
-    else:
-        print("motion_other_model_frames: FAIL")
-        checks.failures += 1
-    walking = [
-        record
-        for record in frames
-        if int(record["player"]) == 1
-        and int(record.get("action", 0)) == 1
-        and int(record.get("aim", 0)) == 1
-        and int(record.get("fwd", 0)) == 1
-        and 5000 <= int(record.get("ms", 0)) <= 15000
-    ]
-    lower_frames = [int(record.get("lframe", -1)) for record in walking]
-    lower_frames = [frame for frame in lower_frames if frame >= 0]
+    checks.eq("motion_lateral", "t20000", "LowerState", LOWER_LATERAL)
+    _moved(checks, "motion_lateral", ("motion_move", "t15000"), ("motion_lateral", "t20000"))
+    section = ctx.frame_data.get("frames", {})
+    others = [r for r in parse_section(section) if r["player"] != 1]
+    hero, broken = probe_frames(section, 1)
+    print(f"motion_frames: hero={len(hero)} other={len(others)}")
+    checks.raw("motion_start", "t0000", ("LowerState",))
+    checks.raw("motion_move", "t15000", ("LowerState",))
+    checks.report("motion_frames", "rows have every probe field", not broken, f"broken={broken[:BROKEN_SHOWN]}")
+    checks.report("motion_other_model_frames", "present", bool(others), f"rows={len(others)}")
+    aiming = [f for f in hero if f.action == 1 and f.aim == 1]
+    walking = [f for f in aiming if f.fwd == 1 and WALK_MS[0] <= f.ms <= WALK_MS[1]]
+    lower_frames = [f.lframe for f in walking if f.lframe >= 0]
     print(f"motion_lower_frames: count={len(lower_frames)} unique={len(set(lower_frames))}")
-    lower_ids = [
-        int(record.get("lfid", -1))
-        for record in walking
-        if int(record.get("lfid", -1)) >= 0
-    ]
-    lower_span = {int(record.get("lframes", 0)) for record in walking if int(record.get("lframes", 0)) > 0}
-    in_range = all(frame < max(lower_span) for frame in lower_ids) if lower_span else False
-    if len(set(lower_ids)) > 1 and in_range:
-        print(f"motion_lower_frame_ids: count={len(lower_ids)} unique={len(set(lower_ids))} PASS")
-    else:
-        print(f"motion_lower_frame_ids: count={len(lower_ids)} unique={len(set(lower_ids))} in_range={in_range} FAIL")
-        checks.failures += 1
-    lateral = [
-        record
-        for record in frames
-        if int(record["player"]) == 1
-        and int(record.get("action", 0)) == 1
-        and int(record.get("aim", 0)) == 1
-        and int(record.get("lo", 0)) == 2
-        and 16000 <= int(record.get("ms", 0)) <= 21000
-    ]
-    lateral_ids = [
-        int(record.get("lfid", -1))
-        for record in lateral
-        if int(record.get("lfid", -1)) >= 0
-    ]
-    lateral_span = {int(record.get("lframes", 0)) for record in lateral if int(record.get("lframes", 0)) > 0}
-    lateral_in_range = all(frame < max(lateral_span) for frame in lateral_ids) if lateral_span else False
-    if lateral and len(set(lateral_ids)) > 1 and lateral_in_range:
-        print(f"motion_lateral_frame_ids: count={len(lateral_ids)} unique={len(set(lateral_ids))} PASS")
-    else:
-        print(f"motion_lateral_frame_ids: count={len(lateral_ids)} unique={len(set(lateral_ids))} in_range={lateral_in_range} FAIL")
-        checks.failures += 1
-    dips = 0
-    for first, second in zip(walking, walking[1:]):
-        distance = hypot(
-            int(second.get("xf", 0)) - int(first.get("xf", 0)),
-            int(second.get("yf", 0)) - int(first.get("yf", 0)),
-        )
-        if distance == 0:
-            dips += 1
-    if dips == 0 and walking:
-        print("motion_walk zero dips: PASS")
-    else:
-        print(f"motion_walk zero dips: got={dips} want=0 FAIL")
-        checks.failures += 1
-    idle_orders = sum(1 for record in walking if int(record.get("orders", 0)) == 0)
-    if idle_orders <= 1:
-        print("motion_walk idle orders: PASS")
-    else:
-        print(f"motion_walk idle orders: got={idle_orders} want<=1 FAIL")
-        checks.failures += 1
+    _frame_ids(checks, "motion_lower", walking)
+    lateral = [f for f in aiming if f.lo == LOWER_LATERAL and LATERAL_MS[0] <= f.ms <= LATERAL_MS[1]]
+    _frame_ids(checks, "motion_lateral", lateral)
+    _walk(checks, walking)
 
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:

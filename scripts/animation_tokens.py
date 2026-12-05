@@ -183,12 +183,22 @@ def invalid_animation_tokens(text: str) -> list[str]:
     return [token for token in animation_tokens(text) if token not in ALLOWED_ANIMATION_TOKENS]
 
 
+class EmptyAnimationName(ValueError):
+    def __init__(self) -> None:
+        super().__init__("animation name is empty")
+
+
+class UnknownAnimationTokens(ValueError):
+    def __init__(self, invalid: list[str], text: str) -> None:
+        super().__init__(f"unknown animation tokens {invalid} in {text!r}")
+
+
 def validate_animation_name(text: str) -> str:
     if not animation_tokens(text):
-        raise ValueError("animation name is empty")
+        raise EmptyAnimationName
     invalid = invalid_animation_tokens(text)
     if invalid:
-        raise ValueError(f"unknown animation tokens {invalid} in {text!r}")
+        raise UnknownAnimationTokens(invalid, text)
     return text
 
 

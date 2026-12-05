@@ -1,8 +1,10 @@
-from pathlib import Path
 import sys
+from pathlib import Path
+
+LIMIT_ARG = 2  # argv index of the optional last line to read
 
 path = Path(sys.argv[1])
-limit = int(sys.argv[2]) if len(sys.argv) > 2 else 10**9
+limit = int(sys.argv[LIMIT_ARG]) if len(sys.argv) > LIMIT_ARG else 10**9
 depth = 0
 for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
     if number > limit:

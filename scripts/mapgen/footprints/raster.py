@@ -7,12 +7,14 @@ config.SAMPLES_PER_SUB samples per sub-cell side.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 import numpy as np
 
 from . import config
 
-Polygon = tuple[tuple[float, float], ...]
+type Polygon = tuple[tuple[float, float], ...]
+type Cell = tuple[int, int]
 
 
 def inside(points: np.ndarray, seg: np.ndarray) -> np.ndarray:
@@ -26,10 +28,11 @@ def inside(points: np.ndarray, seg: np.ndarray) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         cross_x = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
     hits = straddle & (px < cross_x)
-    return (hits.sum(axis=1) % 2) == 1
+    odd: np.ndarray = (hits.sum(axis=1) % 2) == 1
+    return odd
 
 
-def mesh_samples(outlines: list[np.ndarray], clip: bool = False) -> tuple[np.ndarray, float, float, int, int]:
+def mesh_samples(outlines: Sequence[np.ndarray], clip: bool = False) -> tuple[np.ndarray, float, float, int, int]:
     """Fine samples of the union of outlines on a grid aligned to the sub-cells.
 
     clip: a sample counts for an outline only inside that outline's box, so
@@ -45,8 +48,8 @@ def mesh_samples(outlines: list[np.ndarray], clip: bool = False) -> tuple[np.nda
     ys = np.concatenate([every[:, 1], every[:, 3]])
     x0 = math.floor(xs.min() / sub) * sub - sub
     y0 = math.floor(ys.min() / sub) * sub - sub
-    cols = int(math.ceil((xs.max() - x0) / sub)) + 1
-    rows = int(math.ceil((ys.max() - y0) / sub)) + 1
+    cols = math.ceil((xs.max() - x0) / sub) + 1
+    rows = math.ceil((ys.max() - y0) / sub) + 1
     fine = sub / per
     gx = x0 + (np.arange(cols * per) + 0.5) * fine
     gy = y0 + (np.arange(rows * per) + 0.5) * fine
@@ -67,7 +70,7 @@ def mesh_samples(outlines: list[np.ndarray], clip: bool = False) -> tuple[np.nda
 
 def erode(samples: np.ndarray, radius: float) -> np.ndarray:
     """Keep the samples whose whole disk of `radius` is mesh."""
-    reach = int(round(radius / (config.SUB / config.SAMPLES_PER_SUB)))
+    reach = round(radius / (config.SUB / config.SAMPLES_PER_SUB))
     if reach <= 0 or samples.size == 0:
         return samples
     padded = np.pad(samples, reach, constant_values=False)
@@ -86,41 +89,54 @@ def fill_subcells(samples: np.ndarray, rows: int, cols: int) -> np.ndarray:
     return samples.reshape(rows, per, cols, per).mean(axis=(1, 3))
 
 
+def _component(mask: np.ndarray, seen: np.ndarray, start: Cell) -> list[Cell]:
+    """The 4-connected cells of mask reached from start; marks them seen."""
+    rows, cols = mask.shape
+    stack = [start]
+    seen[start] = True
+    cells = []
+    while stack:
+        y, x = stack.pop()
+        cells.append((y, x))
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < rows and 0 <= nx < cols and mask[ny, nx] and not seen[ny, nx]:
+                seen[ny, nx] = True
+                stack.append((ny, nx))
+    return cells
+
+
+def _outside(region: np.ndarray) -> np.ndarray:
+    """Open cells reachable from the border."""
+    rows, cols = region.shape
+    outside = np.zeros_like(region)
+    stack = [(y, x) for y in range(rows) for x in (0, cols - 1)] + [(y, x) for x in range(cols) for y in (0, rows - 1)]
+    while stack:
+        y, x = stack.pop()
+        if not (0 <= y < rows and 0 <= x < cols) or outside[y, x] or region[y, x]:
+            continue
+        outside[y, x] = True
+        stack.extend(((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)))
+    return outside
+
+
 def largest_component(mask: np.ndarray) -> np.ndarray:
     """Largest 4-connected component of mask, holes filled, pinches closed."""
     rows, cols = mask.shape
     seen = np.zeros_like(mask)
-    best: list[tuple[int, int]] = []
+    best: list[Cell] = []
     for r in range(rows):
         for c in range(cols):
             if not mask[r, c] or seen[r, c]:
                 continue
-            stack = [(r, c)]
-            seen[r, c] = True
-            cells = []
-            while stack:
-                y, x = stack.pop()
-                cells.append((y, x))
-                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    ny, nx = y + dy, x + dx
-                    if 0 <= ny < rows and 0 <= nx < cols and mask[ny, nx] and not seen[ny, nx]:
-                        seen[ny, nx] = True
-                        stack.append((ny, nx))
+            cells = _component(mask, seen, (r, c))
             if len(cells) > len(best):
                 best = cells
     out = np.zeros_like(mask)
     for y, x in best:
         out[y, x] = True
     # Fill holes: open cells not reachable from the border.
-    outside = np.zeros_like(mask)
-    stack = [(y, x) for y in range(rows) for x in (0, cols - 1)] + [(y, x) for x in range(cols) for y in (0, rows - 1)]
-    while stack:
-        y, x = stack.pop()
-        if not (0 <= y < rows and 0 <= x < cols) or outside[y, x] or out[y, x]:
-            continue
-        outside[y, x] = True
-        stack.extend(((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)))
-    return close_pinches(~outside)
+    return close_pinches(~_outside(out))
 
 
 def close_pinches(mask: np.ndarray) -> np.ndarray:
@@ -145,12 +161,11 @@ def close_pinches(mask: np.ndarray) -> np.ndarray:
     return mask
 
 
-def trace(mask: np.ndarray, x0: float, y0: float) -> Polygon:
-    """Clockwise outline of one simply connected region of sub-cells, collinear points removed."""
+def _boundary(mask: np.ndarray) -> dict[Cell, Cell]:
+    """Directed boundary edges with the region on the right (clockwise outline),
+    in grid corner coordinates (x = column, y = row)."""
     rows, cols = mask.shape
-    edges: dict[tuple[int, int], tuple[int, int]] = {}
-    # Directed boundary edges with the region on the right (clockwise outline),
-    # in grid corner coordinates (x = column, y = row).
+    edges: dict[Cell, Cell] = {}
     for r in range(rows):
         for c in range(cols):
             if not mask[r, c]:
@@ -163,6 +178,12 @@ def trace(mask: np.ndarray, x0: float, y0: float) -> Polygon:
                 edges[(c, r)] = (c, r + 1)  # left edge, upward
             if c == cols - 1 or not mask[r, c + 1]:
                 edges[(c + 1, r + 1)] = (c + 1, r)  # right edge, downward
+    return edges
+
+
+def trace(mask: np.ndarray, x0: float, y0: float) -> Polygon:
+    """Clockwise outline of one simply connected region of sub-cells, collinear points removed."""
+    edges = _boundary(mask)
     if not edges:
         return ()
     start = min(edges)
@@ -174,7 +195,7 @@ def trace(mask: np.ndarray, x0: float, y0: float) -> Polygon:
     corners = []
     count = len(loop)
     for i in range(count):
-        a, b, c = loop[i - 1], loop[i], loop[(i + 1) % count]
-        if (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) != 0:
+        a, b, n = loop[i - 1], loop[i], loop[(i + 1) % count]
+        if (b[0] - a[0]) * (n[1] - b[1]) - (b[1] - a[1]) * (n[0] - b[0]) != 0:
             corners.append((round(x0 + b[0] * config.SUB, 4), round(y0 + b[1] * config.SUB, 4)))
     return tuple(corners)

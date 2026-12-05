@@ -11,20 +11,23 @@ from __future__ import annotations
 
 import argparse
 import shutil
-import sys
 import tempfile
+from collections.abc import Sequence
+from itertools import pairwise
 from pathlib import Path
 
 from character_anim_assets import extract_model
-from project_root import project_root
+from vendor.m3addon import m3
 
-ROOT = project_root()
-sys.path.insert(0, str(ROOT / "scripts" / "vendor" / "m3addon"))
-
-import m3
+# Every keyframe block kind of a clip, in BLOCK_KINDS order.
+type Block = m3.SDEV | m3.SD2V | m3.SD3V | m3.SD4Q | m3.SDCC | m3.SDR3 | m3.SDS6 | m3.SDU6 | m3.SDU3 | m3.SDFG | m3.SDMB
 
 MARKER = ".slow_death_assets"
-MARKER_VERSION = "11\n"  # 11: Zerus tree 09, 10 particles 4x slower; 10: Leviathan Stand 3x faster; 9: Leviathan tentacle simulation 40x slower; 8: Leviathan death like the BC; 7: Goliath death 2x slower; 6: Goliath 3x; 5: BC child stretch 12.5 (children 2x faster)
+# 11: Zerus tree 09, 10 particles 4x slower; 10: Leviathan Stand 3x faster;
+# 9: Leviathan tentacle simulation 40x slower; 8: Leviathan death like the BC;
+# 7: Goliath death 2x slower; 6: Goliath 3x; 5: BC child stretch 12.5
+# (children 2x faster).
+MARKER_VERSION = "11\n"
 
 # (CASC entry, target in the map, time stretch, child stretch). Stretch 100
 # is twice the earlier 50 (the old CModel AnimSpeed 0.02): every death runs
@@ -67,17 +70,18 @@ SLOW_SIMULATIONS = (
         Path("Assets") / "Effects" / "Zerg" / "LeviathanTentacle" / "LeviathanTentacleSlow.m3",
         40,
     ),
-) + tuple(
     # Zerus tree variations 09 and 10, the only ones with particles: the
     # rising vapour 4x slower, as the tree actor's 0.25 (REQ-SCENERY R-SCN-5,
     # operator 2026-11-21). Same path as the stock file: the map copy
     # replaces the variation, ModelData stays.
-    (
-        rf"mods\liberty.sc2mod\base.sc2assets\assets\doodads\zerustree\zerustree_{index:02d}.m3",
-        Path("Assets") / "Doodads" / "ZerusTree" / f"ZerusTree_{index:02d}.m3",
-        4,
-    )
-    for index in (9, 10)
+    *(
+        (
+            rf"mods\liberty.sc2mod\base.sc2assets\assets\doodads\zerustree\zerustree_{index:02d}.m3",
+            Path("Assets") / "Doodads" / "ZerusTree" / f"ZerusTree_{index:02d}.m3",
+            4,
+        )
+        for index in (9, 10)
+    ),
 )
 
 # (CASC entry, target in the map, sequence names, speed-up). The named clips
@@ -126,17 +130,57 @@ RIBBON_PLAIN = {
 KEYED: dict[str, int] = {}
 
 
+class SpeedUpTooSmall(ValueError):
+    def __init__(self) -> None:
+        super().__init__("speed-up must be at least 1")
+
+
+class LateStart(ValueError):
+    def __init__(self, name: str | None) -> None:
+        super().__init__(f"{name} does not start at 0 ms")
+
+
+class MissingSequences(ValueError):
+    def __init__(self, missing: set[str]) -> None:
+        super().__init__(f"model lacks sequences {sorted(missing)}")
+
+
+class KeysMerge(ValueError):
+    def __init__(self, clip: str, factor: int) -> None:
+        super().__init__(f"{clip}: keys merge at speed-up {factor}")
+
+
+class NoClipBlocks(ValueError):
+    def __init__(self, names: tuple[str, ...]) -> None:
+        super().__init__(f"no clip blocks for {sorted(names)}")
+
+
+class NotSdr3(ValueError):
+    def __init__(self, anim_id: int, kind: int) -> None:
+        super().__init__(f"animated float {anim_id:#x} has block kind {kind}, not sdr3")
+
+
+class StretchTooSmall(ValueError):
+    def __init__(self) -> None:
+        super().__init__("stretch must be at least 1")
+
+
+class MissingRetimeField(ValueError):
+    def __init__(self, error: AttributeError) -> None:
+        super().__init__(f"model lacks a retime field: {error}")
+
+
 def scaled(value: float, power: int, stretch: float) -> float:
     return float(value) * (float(stretch) ** power)
 
 
-def stretch_sequences(model, stretch: int) -> None:
+def stretch_sequences(model: m3.MODL, stretch: int) -> None:
     for sequence in model.sequences:
         sequence.animStartInMS = int(sequence.animStartInMS) * stretch
         sequence.animEndInMS = int(sequence.animEndInMS) * stretch
 
 
-def keyframe_blocks(stc) -> list:
+def keyframe_blocks(stc: m3.STC_) -> list[Sequence[Block]]:
     """The keyframe block lists of one clip, in BLOCK_KINDS order."""
     return [
         stc.sdev,
@@ -153,7 +197,7 @@ def keyframe_blocks(stc) -> list:
     ]
 
 
-def stretch_blocks(model, stretch: int) -> int:
+def stretch_blocks(model: m3.MODL, stretch: int) -> int:
     count = 0
     for stc in model.sequenceTransformationCollections:
         for blocks in keyframe_blocks(stc):
@@ -164,20 +208,24 @@ def stretch_blocks(model, stretch: int) -> int:
     return count
 
 
-def speed_up_clips(model, names: tuple[str, ...], factor: int) -> int:
-    """Shrink the named sequences and their clips' key times by factor."""
-    if factor < 1:
-        raise ValueError("speed-up must be at least 1")
-    found = set()
+def _shrink_sequences(model: m3.MODL, names: tuple[str, ...], factor: int) -> None:
+    found: set[str] = set()
     for sequence in model.sequences:
         if str(sequence.name) in names:
             if int(sequence.animStartInMS) != 0:
-                raise ValueError(f"{sequence.name} does not start at 0 ms")
+                raise LateStart(sequence.name)
             sequence.animEndInMS = round(int(sequence.animEndInMS) / factor)
             found.add(str(sequence.name))
     missing = set(names) - found
     if missing:
-        raise ValueError(f"model lacks sequences {sorted(missing)}")
+        raise MissingSequences(missing)
+
+
+def speed_up_clips(model: m3.MODL, names: tuple[str, ...], factor: int) -> int:
+    """Shrink the named sequences and their clips' key times by factor."""
+    if factor < 1:
+        raise SpeedUpTooSmall
+    _shrink_sequences(model, names, factor)
     count = 0
     for stc in model.sequenceTransformationCollections:
         clip = str(stc.name)
@@ -186,47 +234,40 @@ def speed_up_clips(model, names: tuple[str, ...], factor: int) -> int:
         for blocks in keyframe_blocks(stc):
             for block in blocks:
                 frames = [round(int(frame) / factor) for frame in block.frames]
-                if any(b <= a for a, b in zip(frames, frames[1:])):
-                    raise ValueError(f"{clip}: keys merge at speed-up {factor}")
+                if any(b <= a for a, b in pairwise(frames)):
+                    raise KeysMerge(clip, factor)
                 block.frames = frames
                 block.fend = round(int(block.fend) / factor)
                 count += 1
     if count == 0:
-        raise ValueError(f"no clip blocks for {sorted(names)}")
+        raise NoClipBlocks(names)
     return count
 
 
-def scale_real_keys(model, anim_id: int, power: int, stretch: float) -> int:
+def scale_real_keys(model: m3.MODL, anim_id: int, power: int, stretch: float) -> int:
     """Scale the float keys every clip holds for one animated property."""
     count = 0
     for stc in model.sequenceTransformationCollections:
-        for target_id, anim_ref in zip(stc.animIds, stc.animRefs):
+        for target_id, anim_ref in zip(stc.animIds, stc.animRefs, strict=True):
             if target_id != anim_id:
                 continue
             kind = (anim_ref >> 16) & 0xFFFF
             if kind != SDR3_KIND:
-                raise ValueError(f"animated float {anim_id:#x} has block kind {kind}, not sdr3")
+                raise NotSdr3(anim_id, kind)
             block = stc.sdr3[anim_ref & 0xFFFF]
-            keys = []
-            for key in block.keys:
-                if isinstance(key, (int, float)):
-                    keys.append(scaled(key, power, stretch))
-                else:
-                    key.value = scaled(key.value, power, stretch)
-                    keys.append(key)
-            block.keys = keys
+            block.keys = [scaled(key, power, stretch) for key in block.keys]
             count += 1
     return count
 
 
-def scale_reference(model, name: str, ref, power: int, stretch: float) -> None:
+def scale_reference(model: m3.MODL, name: str, ref: m3.FloatAnimationReference, power: int, stretch: float) -> None:
     """Scale one animated property: its base values and its keyed track."""
     ref.initValue = scaled(ref.initValue, power, stretch)
     ref.nullValue = scaled(ref.nullValue, power, stretch)
     KEYED[name] = KEYED.get(name, 0) + scale_real_keys(model, ref.header.animId, power, stretch)
 
 
-def scale_particle(model, emitter, stretch: float) -> None:
+def scale_particle(model: m3.MODL, emitter: m3.PAR_, stretch: float) -> None:
     animated = PARTICLE_ANIMATED
     plain = PARTICLE_PLAIN
     scale_reference(model, "emissionSpeed1", emitter.emissionSpeed1, animated["emissionSpeed1"], stretch)
@@ -242,7 +283,7 @@ def scale_particle(model, emitter, stretch: float) -> None:
     emitter.noiseFrequency = scaled(emitter.noiseFrequency, plain["noiseFrequency"], stretch)
 
 
-def scale_ribbon(model, ribbon, stretch: float) -> None:
+def scale_ribbon(model: m3.MODL, ribbon: m3.RIB_, stretch: float) -> None:
     animated = RIBBON_ANIMATED
     plain = RIBBON_PLAIN
     scale_reference(model, "speed", ribbon.speed, animated["speed"], stretch)
@@ -252,12 +293,12 @@ def scale_ribbon(model, ribbon, stretch: float) -> None:
     ribbon.surfaceNoiseFrequency = scaled(ribbon.surfaceNoiseFrequency, plain["surfaceNoiseFrequency"], stretch)
 
 
-def retime_model(model, stretch: int, child_stretch: float | None = None) -> dict[str, int]:
+def retime_model(model: m3.MODL, stretch: int, child_stretch: float | None = None) -> dict[str, int]:
     """Stretch the keyframes by stretch and the emitter simulation by child_stretch."""
     if child_stretch is None:
         child_stretch = stretch
     if stretch < 1 or child_stretch < 1:
-        raise ValueError("stretch must be at least 1")
+        raise StretchTooSmall
     stretch_sequences(model, stretch)
     blocks = stretch_blocks(model, stretch)
     try:
@@ -266,7 +307,7 @@ def retime_model(model, stretch: int, child_stretch: float | None = None) -> dic
         for ribbon in model.ribbons:
             scale_ribbon(model, ribbon, child_stretch)
     except AttributeError as error:
-        raise ValueError(f"model lacks a retime field: {error}") from error
+        raise MissingRetimeField(error) from error
     return {
         "sequences": len(model.sequences),
         "blocks": blocks,
@@ -278,22 +319,18 @@ def retime_model(model, stretch: int, child_stretch: float | None = None) -> dic
     }
 
 
-def event_names(model) -> list[str]:
-    names = []
-    for stc in model.sequenceTransformationCollections:
-        for block in stc.sdev:
-            for key in block.keys:
-                names.append(str(key.name))
-    return names
+def event_names(model: m3.MODL) -> list[str]:
+    return [
+        str(key.name) for stc in model.sequenceTransformationCollections for block in stc.sdev for key in block.keys
+    ]
 
 
-def describe(model) -> str:
-    lines = []
-    for sequence in model.sequences:
-        lines.append(
-            f"  sequence {sequence.name}: {int(sequence.animStartInMS)}..{int(sequence.animEndInMS)} ms"
-            f" flags={int(sequence.flags)}"
-        )
+def describe(model: m3.MODL) -> str:
+    lines = [
+        f"  sequence {sequence.name}: {int(sequence.animStartInMS)}..{int(sequence.animEndInMS)} ms"
+        f" flags={int(sequence.flags)}"
+        for sequence in model.sequences
+    ]
     for index, emitter in enumerate(model.particles):
         lines.append(
             f"  particle {index}: bone={model.bones[emitter.boneIndex].name}"

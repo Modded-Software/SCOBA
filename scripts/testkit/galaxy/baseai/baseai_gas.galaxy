@@ -1,7 +1,7 @@
 // Test harness: baseai group "gas" (R-BASE-35, R-BASE-36, SPEC-BASE-AI 6).
 // 6x6 geysers and gas buildings. Core: the shared constants and state, the
 // lookups, the AI snapshot and the base facts. The modules, in include
-// order (scripts/testkit/profiles/baseai.py):
+// order (scripts/testkit/profiles/baseai/spec.py):
 //   baseai_gas_build  direct builds by a script worker, lanes 1 and 4,
 //                     no base, no AI (R-BASE-35)
 //   baseai_gas_probe  stock-AI probes: watch, town, extra, scan, ring,
@@ -9,7 +9,7 @@
 //   baseai_gas_help   the help probe (SC2_BA_GAS_HELP)
 //   baseai_gas_map    the map's gas orders: read-out and cases (R-BASE-36)
 //   baseai_gas_main   the sequence, gf_BgGas
-// Raw engine values only; scripts/testkit/profiles/baseai_gas.py decides.
+// Raw engine values only; scripts/testkit/profiles/baseai/baseai_gas.py decides.
 
 const int c_BG_COLLECTOR = 0x10008800;  // buildai.galaxy c_makeCollector: c_onVespeneGas | c_nearCloseDropoff | c_nearFarDropoff
 const fixed c_BG_NEAR = 1.5;          // a gas building stands on its geyser

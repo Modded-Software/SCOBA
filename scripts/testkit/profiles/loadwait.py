@@ -18,15 +18,18 @@ from pathlib import Path
 import workpaths
 from mapgen import loading_screen
 from project_root import project_root
+from testkit import input_driver
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
-HOLD_S = 90.0     # no input this long after the launch
-RETRY_S = 10.0    # a key again, should the first one meet no window focus
-ENTER_S = 30.0    # the bank must show this soon after the first key
+HOLD_S = 90.0  # no input this long after the launch
+RETRY_S = 10.0  # a key again, should the first one meet no window focus
+ENTER_S = 30.0  # the bank must show this soon after the first key
 KEY = "space"
 
 
@@ -36,10 +39,15 @@ MARKER_STYLE = "ScobaLoadWaitNoSuchStyle"
 MARKER = (
     f'        <Frame type="Label" name="ScobaLoadWaitMarker">\n'
     f'            <Style val="{MARKER_STYLE}"/>\n'
-    f'        </Frame>\n'
-    f'    </Frame>\n</Desc>'
+    f"        </Frame>\n"
+    f"    </Frame>\n</Desc>"
 )
 COLUMNS = ("UI/ScobaLoading/Controls", "UI/ScobaLoading/Hero")
+
+
+class LayoutEnd(SystemExit):
+    def __init__(self, layout: Path) -> None:
+        super().__init__(f"loadwait: {layout} does not end with its root frame")
 
 
 def patch(map_dir: Path) -> None:
@@ -52,13 +60,17 @@ def patch(map_dir: Path) -> None:
     text = layout.read_text(encoding="utf-8")
     end = "    </Frame>\n</Desc>"
     if not text.rstrip().endswith(end):
-        raise SystemExit(f"loadwait: {layout} does not end with its root frame")
+        raise LayoutEnd(layout)
     layout.write_text(text.rstrip()[: -len(end)] + MARKER + "\n", encoding="utf-8")
     enus = loading_screen.read_strings(map_dir, "enUS")
     header = map_dir / "DocumentHeader"
     prefix, entries = loading_screen.read_document_header(header.read_bytes())
     entries = [e for e in entries if e.key not in COLUMNS]
-    entries += [loading_screen.HeaderEntry(key, locale, enus[key]) for locale in loading_screen.LOCALES for key in COLUMNS]
+    entries += [
+        loading_screen.HeaderEntry(key=key, locale=locale, value=enus[key])
+        for locale in loading_screen.LOCALES
+        for key in COLUMNS
+    ]
     header.write_bytes(loading_screen.write_document_header(prefix, entries))
 
 
@@ -86,12 +98,11 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_wait(ctx, elapsed_s: float) -> None:
+def on_wait(ctx: TestContext, elapsed_s: float) -> None:
     """No bank yet. Nothing before HOLD_S; then the key."""
     keys = ctx.wait_keys
     if elapsed_s < HOLD_S or (keys and elapsed_s - keys[-1] < RETRY_S):
         return
-    from .. import input_driver  # opens the X display: only when a key is due
 
     input_driver.focus()
     input_driver.key(KEY, 150)
@@ -99,14 +110,11 @@ def on_wait(ctx, elapsed_s: float) -> None:
     print(f"loadwait: key {KEY} at {elapsed_s:.1f} s, no bank before it", flush=True)
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     keys = ctx.wait_keys
     seen = ctx.bank_seen_s
     # The host's measurements, as a section of their own in the summary.
@@ -117,8 +125,11 @@ def check(ctx, data: dict, checks) -> None:
         "bankSeenS": round(seen, 1) if seen is not None else -1.0,
         "afterKeyS": round(seen - keys[0], 1) if keys and seen is not None else -1.0,
     }
-    print("lw_host raw " + " ".join(f"{k}={v}" for k, v in data["lw_host"].items())
-          + f" keyTimes={[round(k, 1) for k in keys]} gameTimeMs={checks.value('lw_game', '', 'timeMs')}")
+    print(
+        "lw_host raw "
+        + " ".join(f"{k}={v}" for k, v in data["lw_host"].items())
+        + f" keyTimes={[round(k, 1) for k in keys]} gameTimeMs={checks.value('lw_game', '', 'timeMs')}"
+    )
     checks.eq("meta", "", "done", 1)
     # Negative: with no key the game was not entered in HOLD_S seconds. A
     # bank before the first key leaves keys at 0 and bankSeenS below HOLD_S.

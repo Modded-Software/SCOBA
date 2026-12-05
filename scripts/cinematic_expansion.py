@@ -22,11 +22,14 @@ import random
 import re
 from pathlib import Path
 
+from pydantic import BaseModel, ConfigDict
+
 import workpaths
 from flora import config as flora_config
 from flora import terrain as terrain_mod
-from flora.build import cine_grass_rows, doodad_xml, lift_of, placed_doodads
+from flora.build import cine_grass_rows, lift_of, placed_doodads
 from flora.lanes import find_lanes
+from flora.plant import Doodad, doodad_xml
 from flora.scene import load as scene_load
 from hitvolumes.intro_shots import JUNGLE_END, JUNGLE_START
 from hitvolumes.intro_trees import apply_intro_tree_clearing
@@ -37,29 +40,100 @@ REPORT = "cinematic_expansion_report.txt"
 GRASS = "ZerusTallGrassCluster"
 JUNGLES = ("Terran Jungle Left", "Terran Jungle Right")
 HALL_PREFIX = "TerranJungle"
-PATCH_R = 13.0      # bare expansion area around each jungle hall
+PATCH_R = 13.0  # bare expansion area around each jungle hall
 # Sparse (operator 2026-11-30: "severely reduce" the tall grass there). 1.5
 # gave 215 clusters, 43 to 70 in a patch. 3.5 is the flora plan's own grass
 # spacing and leaves about a fifth.
 SPACING = 3.5
-JITTER = 0.3        # of the spacing, each way: no visible rows (0.4 of 1.5 before)
-PATCH_MAX = 20      # build check: all tall grass in one patch, the flora plan's too
-PATH_CLEAR = 3.0    # off the S8 camera path
+JITTER = 0.3  # of the spacing, each way: no visible rows (0.4 of 1.5 before)
+PATCH_MAX = 20  # build check: all tall grass in one patch, the flora plan's too
+PATH_CLEAR = 3.0  # off the S8 camera path
 SCALE = (0.8, 1.3)
+LIFT_TOL = 0.25  # build check: a cluster's height against its ground lift
+HALL_FIELDS = 4  # resource report row: line <name> <kind> <x,y>
 
 
-def jungle_halls(map_dir: Path) -> list[tuple[str, float, float]]:
+class NoResourceReport(ValueError):
+    """The resource step has not written its report."""
+
+    def __init__(self) -> None:
+        super().__init__(f"no {res_config.REPORT}: run the resource step first")
+
+
+class NoJungleHall(ValueError):
+    """The resource report names no Terran jungle hall."""
+
+    def __init__(self) -> None:
+        super().__init__(f"{res_config.REPORT} names no {HALL_PREFIX} hall")
+
+
+class NoPlacedObjectsEnd(ValueError):
+    """The Objects file lacks its closing tag."""
+
+    def __init__(self, objects: Path) -> None:
+        super().__init__(f"{objects} has no </PlacedObjects>")
+
+
+class Hall(BaseModel):
+    """A jungle hall from the resource report."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str
+    x: float
+    y: float
+
+
+class Cluster(BaseModel):
+    """One planned tall grass cluster, around one jungle hall."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    hall: str
+    x: float
+    y: float
+    rotation: float
+    scale: float
+    variation: int
+
+
+class Ground:
+    """What a grass spot is tested against: terrain, scene and lane points of one map."""
+
+    def __init__(self, map_dir: Path) -> None:
+        self.terrain = terrain_mod.load(map_dir)
+        self.scene = scene_load(map_dir)
+        lanes = find_lanes(self.terrain, self.scene)
+        self.lane_pts = [pt for lane in lanes for pt in lane.points]
+
+    def on_lane(self, x: float, y: float) -> bool:
+        return any(math.hypot(x - lx, y - ly) <= flora_config.GRASS_LANE_CLEAR for lx, ly in self.lane_pts)
+
+    def free(self, x: float, y: float) -> bool:
+        """Dry pathable ground, no keepout or tree, off the lanes and the S8 path."""
+        n = self.terrain.height.shape[0]
+        cx, cy = int(x), int(y)
+        if not (0 <= cx < n and 0 <= cy < n):
+            return False
+        if not self.terrain.pathable[cy, cx] or self.terrain.wet[cy, cx]:
+            return False
+        if self.scene.keepout[cy, cx] or self.scene.tree_block[cy, cx]:
+            return False
+        return not self.on_lane(x, y) and _path_dist(x, y) > PATH_CLEAR
+
+
+def jungle_halls(map_dir: Path) -> list[Hall]:
     path = Path(map_dir) / res_config.REPORT
     if not path.exists():
-        raise ValueError(f"no {res_config.REPORT}: run the resource step first")
+        raise NoResourceReport
     out = []
     for row in path.read_text(encoding="utf-8").splitlines():
         parts = row.split()
-        if len(parts) == 4 and parts[0] == "line" and parts[1].startswith(HALL_PREFIX):
+        if len(parts) == HALL_FIELDS and parts[0] == "line" and parts[1].startswith(HALL_PREFIX):
             x, y = parts[3].split(",")
-            out.append((parts[1], float(x), float(y)))
+            out.append(Hall(name=parts[1], x=float(x), y=float(y)))
     if not out:
-        raise ValueError(f"{res_config.REPORT} names no {HALL_PREFIX} hall")
+        raise NoJungleHall
     return out
 
 
@@ -71,43 +145,46 @@ def _path_dist(x: float, y: float) -> float:
     return math.hypot(x - (ax + t * dx), y - (ay + t * dy))
 
 
-def grass_plan(map_dir: Path) -> list[tuple[str, float, float, float, float, int]]:
-    """(hall, x, y, rotation, scale, variation) per cluster, deterministic."""
-    terrain = terrain_mod.load(map_dir)
-    scene = scene_load(map_dir)
-    lanes = find_lanes(terrain, scene)
-    lane_pts = [pt for lane in lanes for pt in lane.points]
-    n = terrain.height.shape[0]
+def grass_plan(map_dir: Path) -> list[Cluster]:
+    """One cluster per free jittered grid spot around each jungle hall, deterministic."""
+    ground = Ground(map_dir)
+    out: list[Cluster] = []
+    for hall in jungle_halls(map_dir):
+        out.extend(_hall_plan(ground, hall))
+    return out
+
+
+def _hall_plan(ground: Ground, hall: Hall) -> list[Cluster]:
+    rng = random.Random(f"{flora_config.SEED}:jungle:{hall.name}")
+    region = next(
+        r
+        for r in ground.scene.regions.values()
+        if r.name in JUNGLES and math.hypot(hall.x - r.x, hall.y - r.y) <= r.radius
+    )
+    shake = SPACING * JITTER
     out = []
-    for name, hx, hy in jungle_halls(map_dir):
-        rng = random.Random(f"{flora_config.SEED}:jungle:{name}")
-        region = next(r for r in scene.regions.values() if r.name in JUNGLES and math.hypot(hx - r.x, hy - r.y) <= r.radius)
-        step = SPACING
-        shake = SPACING * JITTER
-        gy = hy - PATCH_R
-        while gy <= hy + PATCH_R:
-            gx = hx - PATCH_R
-            while gx <= hx + PATCH_R:
-                x = gx + rng.uniform(-shake, shake)
-                y = gy + rng.uniform(-shake, shake)
-                gx += step
-                if math.hypot(x - hx, y - hy) > PATCH_R:
-                    continue
-                if math.hypot(x - region.x, y - region.y) > region.radius:
-                    continue
-                cx, cy = int(x), int(y)
-                if not (0 <= cx < n and 0 <= cy < n):
-                    continue
-                if not terrain.pathable[cy, cx] or terrain.wet[cy, cx]:
-                    continue
-                if scene.keepout[cy, cx] or scene.tree_block[cy, cx]:
-                    continue
-                if any(math.hypot(x - lx, y - ly) <= flora_config.GRASS_LANE_CLEAR for lx, ly in lane_pts):
-                    continue
-                if _path_dist(x, y) <= PATH_CLEAR:
-                    continue
-                out.append((name, x, y, rng.uniform(0.0, 360.0), rng.uniform(*SCALE), rng.randrange(flora_config.FAMILIES[GRASS].variations)))
-            gy += step
+    gy = hall.y - PATCH_R
+    while gy <= hall.y + PATCH_R:
+        gx = hall.x - PATCH_R
+        while gx <= hall.x + PATCH_R:
+            x = gx + rng.uniform(-shake, shake)
+            y = gy + rng.uniform(-shake, shake)
+            gx += SPACING
+            if math.hypot(x - hall.x, y - hall.y) > PATCH_R or math.hypot(x - region.x, y - region.y) > region.radius:
+                continue
+            if not ground.free(x, y):
+                continue
+            out.append(
+                Cluster(
+                    hall=hall.name,
+                    x=x,
+                    y=y,
+                    rotation=rng.uniform(0.0, 360.0),
+                    scale=rng.uniform(*SCALE),
+                    variation=rng.randrange(flora_config.FAMILIES[GRASS].variations),
+                )
+            )
+        gy += SPACING
     return out
 
 
@@ -120,10 +197,10 @@ def patch_counts(map_dir: Path) -> dict[str, tuple[int, int]]:
     own = {(f"{x:g}", f"{y:g}") for _i, x, y, _z, _s in cine_grass_rows(map_dir)}
     placed = [(x, y) for kind, x, y, _z, _a in placed_doodads(map_dir) if kind == GRASS]
     out = {}
-    for name, hx, hy in jungle_halls(map_dir):
-        inside = [(x, y) for x, y in placed if math.hypot(x - hx, y - hy) <= PATCH_R]
+    for hall in jungle_halls(map_dir):
+        inside = [(x, y) for x, y in placed if math.hypot(x - hall.x, y - hall.y) <= PATCH_R]
         mine = sum(1 for x, y in inside if (f"{x:g}", f"{y:g}") in own)
-        out[name] = (mine, len(inside) - mine)
+        out[hall.name] = (mine, len(inside) - mine)
     return out
 
 
@@ -158,15 +235,16 @@ def grass(map_dir: Path) -> bool:
     entries = []
     lines = [f"grass {len(plan)}"]
     ident = scene.next_id
-    for name, x, y, rot, scale, var in plan:
-        z = terrain_mod.ground_z(terrain, x, y) + lift_of(GRASS, scale)
-        entries.append(doodad_xml(ident, GRASS, x, y, z, rot, scale, var))
-        lines.append(f"grass {ident} {x:g} {y:g} {z:.4f} {scale:g} {name}")
+    for c in plan:
+        z = terrain_mod.ground_z(terrain, c.x, c.y) + lift_of(GRASS, c.scale)
+        doodad = Doodad(kind=GRASS, variation=c.variation, x=c.x, y=c.y, z=z, rotation=c.rotation, scale=c.scale)
+        entries.append(doodad_xml(ident, doodad))
+        lines.append(f"grass {ident} {c.x:g} {c.y:g} {z:.4f} {c.scale:g} {c.hall}")
         ident += 1
     objects = map_dir / "Objects"
     text = objects.read_text(encoding="utf-8")
     if "</PlacedObjects>" not in text:
-        raise ValueError(f"{objects} has no </PlacedObjects>")
+        raise NoPlacedObjectsEnd(objects)
     objects.write_text(text.replace("</PlacedObjects>", "".join(entries) + "</PlacedObjects>", 1), encoding="utf-8")
     (map_dir / REPORT).write_text("\n".join(lines) + "\n", encoding="utf-8")
     (map_dir / MARKER).write_text(f"grass={len(plan)}\n", encoding="utf-8")
@@ -185,30 +263,38 @@ def check(map_dir: Path) -> list[str]:
     if not (map_dir / MARKER).exists():
         return []
     rows = cine_grass_rows(map_dir)
-    problems = []
     objects = (map_dir / "Objects").read_text(encoding="utf-8")
-    terrain = terrain_mod.load(map_dir)
-    scene = scene_load(map_dir)
-    lanes = find_lanes(terrain, scene)
-    lane_pts = [pt for lane in lanes for pt in lane.points]
-    for ident, x, y, z, scale in rows:
-        if f'Id="{ident}"' not in objects:
-            problems.append(f"grass {ident} at ({x:g},{y:g}) is not placed")
-            continue
-        if abs(z - terrain_mod.ground_z(terrain, x, y) - lift_of(GRASS, scale)) > 0.25:
-            problems.append(f"grass {ident} at ({x:g},{y:g}) is off its ground lift")
-        if any(math.hypot(x - lx, y - ly) <= flora_config.GRASS_LANE_CLEAR for lx, ly in lane_pts):
-            problems.append(f"grass {ident} at ({x:g},{y:g}) is on a lane")
-        if _path_dist(x, y) <= PATH_CLEAR:
-            problems.append(f"grass {ident} at ({x:g},{y:g}) is on the S8 path")
-        if not any(r.name in JUNGLES and math.hypot(x - r.x, y - r.y) <= r.radius for r in scene.regions.values()):
-            problems.append(f"grass {ident} at ({x:g},{y:g}) is outside the jungles")
+    ground = Ground(map_dir)
+    problems = [
+        p for ident, x, y, z, scale in rows for p in _cluster_problems(ground, objects, (ident, x, y, z, scale))
+    ]
     want = grass_plan(map_dir)
     if len(want) != len(rows):
         problems.append(f"grass {len(rows)} placed, {len(want)} planned")
     for name, (own, other) in patch_counts(map_dir).items():
         if own + other > PATCH_MAX:
-            problems.append(f"jungle patch {name} holds {own + other} tall grass ({own} of the set, {other} other), at most {PATCH_MAX}")
+            problems.append(
+                f"jungle patch {name} holds {own + other} tall grass ({own} of the set, {other} other), "
+                f"at most {PATCH_MAX}"
+            )
+    return problems
+
+
+def _cluster_problems(ground: Ground, objects: str, row: tuple[int, float, float, float, float]) -> list[str]:
+    """What is wrong with one placed cluster (report row: id, x, y, z, scale)."""
+    ident, x, y, z, scale = row
+    at = f"grass {ident} at ({x:g},{y:g})"
+    if f'Id="{ident}"' not in objects:
+        return [f"{at} is not placed"]
+    problems = []
+    if abs(z - terrain_mod.ground_z(ground.terrain, x, y) - lift_of(GRASS, scale)) > LIFT_TOL:
+        problems.append(f"{at} is off its ground lift")
+    if ground.on_lane(x, y):
+        problems.append(f"{at} is on a lane")
+    if _path_dist(x, y) <= PATH_CLEAR:
+        problems.append(f"{at} is on the S8 path")
+    if not any(r.name in JUNGLES and math.hypot(x - r.x, y - r.y) <= r.radius for r in ground.scene.regions.values()):
+        problems.append(f"{at} is outside the jungles")
     return problems
 
 

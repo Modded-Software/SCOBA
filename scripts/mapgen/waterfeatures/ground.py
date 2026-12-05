@@ -17,6 +17,33 @@ from flora.terrain import _scale, bilinear
 from terrain import sync_height
 
 NO_PATH = 255
+HMAP_HEADER = 32  # bytes before the vertex records
+PNP_HEADER = 4  # bytes before the cell bytes
+U16_MAX = 65535
+
+
+class MapFileError(ValueError):
+    """A built map file is not what the water features expect."""
+
+
+class NotHeightMap(MapFileError):
+    def __init__(self, path: Path, shape: tuple[int, ...]) -> None:
+        super().__init__(f"{path} is not an HMAP of {shape}")
+
+
+class OutOfRange(MapFileError):
+    def __init__(self) -> None:
+        super().__init__("carved ground does not fit the height map range")
+
+
+class NotCellBytes(MapFileError):
+    def __init__(self, path: Path, shape: tuple[int, ...]) -> None:
+        super().__init__(f"{path} is not one byte per cell of {shape}")
+
+
+class NoCatalogEnd(MapFileError):
+    def __init__(self) -> None:
+        super().__init__("WaterData.xml has no </Catalog>")
 
 
 def vertex_z(map_dir: Path) -> np.ndarray:
@@ -34,15 +61,15 @@ def write_vertex_z(map_dir: Path, old: np.ndarray, new: np.ndarray) -> int:
     data = bytearray(path.read_bytes())
     magic, _version, sx, sy = struct.unpack_from("<4sIII", data, 0)
     if magic != b"HMAP" or (sy, sx) != new.shape or new.shape != old.shape:
-        raise ValueError(f"{path} is not an HMAP of {new.shape}")
-    records = np.frombuffer(data, dtype="<u2", offset=32, count=sx * sy * 3).reshape(sy, sx, 3).copy()
+        raise NotHeightMap(path, new.shape)
+    records = np.frombuffer(data, dtype="<u2", offset=HMAP_HEADER, count=sx * sy * 3).reshape(sy, sx, 3).copy()
     steps = np.rint((new - old) / _scale(Path(map_dir))).astype(int)
     changed = steps != 0
     value = records[..., 0].astype(int) + steps
-    if value[changed].size and (value[changed].min() < 0 or value[changed].max() > 65535):
-        raise ValueError("carved ground does not fit the height map range")
+    if value[changed].size and (value[changed].min() < 0 or value[changed].max() > U16_MAX):
+        raise OutOfRange
     records[..., 0] = np.where(changed, value, records[..., 0]).astype("<u2")
-    data[32 : 32 + sx * sy * 6] = records.tobytes()
+    data[HMAP_HEADER : HMAP_HEADER + sx * sy * 6] = records.tobytes()
     path.write_bytes(bytes(data))
     return int(changed.sum())
 
@@ -52,12 +79,12 @@ def paint_no_path(map_dir: Path, cells: np.ndarray) -> int:
     path = Path(map_dir) / "CellAttribute_Pnp"
     data = bytearray(path.read_bytes())
     n = cells.shape[0]
-    if len(data) != 4 + n * n or cells.shape != (n, n):
-        raise ValueError(f"{path} is not one byte per cell of {cells.shape}")
-    grid = np.frombuffer(data, dtype=np.uint8, offset=4).reshape(n, n).copy()
+    if len(data) != PNP_HEADER + n * n or cells.shape != (n, n):
+        raise NotCellBytes(path, cells.shape)
+    grid = np.frombuffer(data, dtype=np.uint8, offset=PNP_HEADER).reshape(n, n).copy()
     changed = cells & (grid != NO_PATH)
     grid[cells] = NO_PATH
-    data[4:] = grid.tobytes()
+    data[PNP_HEADER:] = grid.tobytes()
     path.write_bytes(bytes(data))
     return int(changed.sum())
 
@@ -66,11 +93,11 @@ def set_water_height(text: str, name: str, height: float) -> str:
     """WaterData.xml with the first state of one water type at this height."""
     newline = "\r\n" if "\r\n" in text else "\n"
     state = f'<State index="0" Height="{height:.6f}"/>'
-    entry = re.search(rf'<CWater id="{re.escape(name)}"\s*(/>|>(.*?)</CWater>)', text, re.S)
+    entry = re.search(rf'<CWater id="{re.escape(name)}"\s*(/>|>(.*?)</CWater>)', text, re.DOTALL)
     if entry is None:
         close = text.rfind("</Catalog>")
         if close < 0:
-            raise ValueError("WaterData.xml has no </Catalog>")
+            raise NoCatalogEnd
         block = f'    <CWater id="{name}">{newline}        {state}{newline}    </CWater>{newline}'
         return text[:close] + block + text[close:]
     body = entry.group(2)
@@ -82,7 +109,9 @@ def set_water_height(text: str, name: str, height: float) -> str:
     if as_attr:
         body = body[: as_attr.start()] + as_attr.group(1) + f"{height:.6f}" + as_attr.group(2) + body[as_attr.end() :]
     elif as_child:
-        body = body[: as_child.start()] + as_child.group(1) + f"{height:.6f}" + as_child.group(2) + body[as_child.end() :]
+        body = (
+            body[: as_child.start()] + as_child.group(1) + f"{height:.6f}" + as_child.group(2) + body[as_child.end() :]
+        )
     elif re.search(r"<State\b", body):
         body = re.sub(r"<State\b", f'<State Height="{height:.6f}"', body, count=1)
     else:

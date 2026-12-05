@@ -6,9 +6,11 @@ import re
 import unittest
 
 from project_root import project_root
+from testkit.bank import BankSection, BankValue
 from testkit.checks import Checks
 from testkit.profiles.progress import progress_tree as tree
 from testkit.profiles.progress import spec as progress
+from testkit.tests.textmatch import must_search
 
 MAP = project_root() / "src" / "SCOBA.SC2Map"
 HARNESS = project_root() / "scripts" / "testkit" / "galaxy" / "progress" / "progress_tree.galaxy"
@@ -21,8 +23,8 @@ HOTKEYS = MAP / "enUS.SC2Data" / "LocalizedData" / "GameHotkeys.txt"
 UNITS = MAP / "Base.SC2Data" / "GameData" / "UnitData.xml"
 
 
-def order_section(**changes) -> dict:
-    out = {f"off{row}": name for row, name in enumerate(tree.OFFENSIVE)}
+def order_section(**changes: BankValue) -> BankSection:
+    out: BankSection = {f"off{row}": name for row, name in enumerate(tree.OFFENSIVE)}
     out.update({f"{key}Abil": name for key, name in tree.ABILS.items()})
     out.update({f"{key}Icon": icon for key, icon in tree.ICONS.items()})
     out.update({f"{key}Card": icon for key, icon in tree.ICONS.items()})
@@ -40,18 +42,37 @@ def order_section(**changes) -> dict:
     return out
 
 
-def berserk_section(**changes) -> dict:
-    out = {"made": 5, "heroAbil": True, "castIssued": True, "energy0": 100000, "energy1": 75400, "buff1": 1,
-           "buff2": 0, "left1000": 13500, "buffEnd1": 1, "buffEnd2": 0, "t1StartLife1000": 400000,
-           "t1EndLife1000": 337000, "t2StartLife1000": 400000, "t2EndLife1000": 364000,
-           "hit1Count": 7, "hit1First1000": 9000, "hit1Sum1000": 63000,
-           "hit2Count": 6, "hit2First1000": 6000, "hit2Sum1000": 36000}
+def berserk_section(**changes: BankValue) -> BankSection:
+    out: BankSection = {
+        "made": 5,
+        "heroAbil": True,
+        "castIssued": True,
+        "energy0": 100000,
+        "energy1": 45400,
+        "buff1": 1,
+        "buff2": 0,
+        "left1000": 8500,
+        "buffEnd1": 1,
+        "buffEnd2": 0,
+        "t1StartLife1000": 400000,
+        "t1EndLife1000": 337000,
+        "t2StartLife1000": 400000,
+        "t2EndLife1000": 364000,
+        "hit1Count": 7,
+        "hit1First1000": 9000,
+        "hit1Sum1000": 63000,
+        "hit2Count": 6,
+        "hit2First1000": 6000,
+        "hit2Sum1000": 36000,
+    }
     out.update(changes)
     return out
 
 
-def run(order=None, berserk=None) -> int:
-    checks = Checks({tree.S_ORDER: order_section(**(order or {})), tree.S_BERSERK: berserk_section(**(berserk or {}))})
+def run(order: BankSection | None = None, berserk: BankSection | None = None) -> int:
+    order_changes: BankSection = {} if order is None else order
+    berserk_changes: BankSection = {} if berserk is None else berserk
+    checks = Checks({tree.S_ORDER: order_section(**order_changes), tree.S_BERSERK: berserk_section(**berserk_changes)})
     tree.check_tree(checks)
     return checks.failures
 
@@ -140,7 +161,7 @@ class TreeData(unittest.TestCase):
             galaxy = icon.replace("\\", "\\\\")
             self.assertIn(f'c_SKILL_ICON_{key.upper()} = "{galaxy}";', core)
         for key in tree.CARD_OVERRIDES:
-            block = re.search(rf'<CButton id="{tree.ABILS[key]}">(.*?)</CButton>', buttons, re.S).group(1)
+            block = must_search(rf'<CButton id="{tree.ABILS[key]}">(.*?)</CButton>', buttons, re.DOTALL).group(1)
             self.assertIn(f'<Icon value="{tree.ICONS[key]}"/>', block)
         self.assertNotIn('<CButton id="Irradiate">', buttons)
         self.assertIn("c_SKILL_ICON_IRRADIATE, c_SKILL_ICON_IRRADIATE", SKILLS.read_text(encoding="utf-8"))
@@ -150,11 +171,11 @@ class TreeData(unittest.TestCase):
         keys = dict(line.split("=", 1) for line in HOTKEYS.read_text(encoding="utf-8").splitlines() if "=" in line)
         faces = ("HydraliskFrenzy", "Irradiate", "MindBlast", "PsiStorm", "Implosion")
         for hero in ("Kerrigan", "Tosh"):
-            block = re.search(rf'<CUnit id="{hero}">(.*?)</CUnit>', units, re.S).group(1)
-            for abil, col in zip(tree.OFFENSIVE, tree.OFFENSIVE_COLUMNS):
+            block = must_search(rf'<CUnit id="{hero}">(.*?)</CUnit>', units, re.DOTALL).group(1)
+            for abil, col in zip(tree.OFFENSIVE, tree.OFFENSIVE_COLUMNS, strict=True):
                 found = re.findall(rf'AbilCmd="{abil},Execute" Row="(\d)" Column="(\d)"', block)
                 self.assertEqual(found, [(str(tree.CARD_ROW), str(col))], f"{hero} {abil}")
-        for face, key in zip(faces, tree.OFFENSIVE_KEYS):
+        for face, key in zip(faces, tree.OFFENSIVE_KEYS, strict=True):
             self.assertEqual(keys[f"Button/Hotkey/{face}"], key)
 
     def test_berserk_name_and_buff(self) -> None:
@@ -162,13 +183,15 @@ class TreeData(unittest.TestCase):
         self.assertIn("Button/Name/Frenzy=Berserk", strings)
         self.assertIn("Param/Value/6DFD3775=Berserk Ability", strings)
         self.assertFalse([line for line in strings if line.startswith("Param/Value/6DFD3775=Frenzy")])
-        block = re.search(r'<CBehaviorBuff id="Frenzy">(.*?)</CBehaviorBuff>', BEHAVIORS.read_text(encoding="utf-8"), re.S)
+        block = must_search(
+            r'<CBehaviorBuff id="Frenzy">(.*?)</CBehaviorBuff>', BEHAVIORS.read_text(encoding="utf-8"), re.DOTALL
+        )
         fractions = re.findall(r'<DamageDealtFraction index="(\w+)" value="([\d.]+)"/>', block.group(1))
         self.assertEqual(dict(fractions), {"Spell": "0.5", "Melee": "0.5", "Ranged": "0.5", "Splash": "0.5"})
         self.assertIn(f'<Duration value="{int(tree.BUFF_SECONDS)}"/>', block.group(1))
 
     def test_target_life_matches(self) -> None:
-        life = float(re.search(r"c_PGT_LIFE = ([\d.]+);", HARNESS.read_text(encoding="utf-8")).group(1))
+        life = float(must_search(r"c_PGT_LIFE = ([\d.]+);", HARNESS.read_text(encoding="utf-8")).group(1))
         self.assertEqual(life, tree.TARGET_LIFE)
 
 

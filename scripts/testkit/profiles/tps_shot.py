@@ -7,8 +7,10 @@ the shot effect. Used by the tps and combat profiles.
 
 from __future__ import annotations
 
+from testkit.checks import Checks
 
-def shot_clocks(checks, section: str, again: bool, tag: str = "tshot", bounded: bool = True) -> None:
+
+def shot_clocks(checks: Checks, section: str, again: bool, tag: str = "tshot", bounded: bool = True) -> None:
     """One loop after the shot, the hero cooldown and the button clock run.
 
     They are read inside one weapon period: above 0 and, when `bounded`, at
@@ -16,10 +18,10 @@ def shot_clocks(checks, section: str, again: bool, tag: str = "tshot", bounded: 
     (1.5 s) is not that weapon's: her cases are not bounded. With `again`,
     the second click came while the cooldown ran.
     """
-    period = checks.value(section, tag, "CdTimeMs")
+    period = checks.num(section, tag, "CdTimeMs")
     keys = ("ShotSeen", "EarlyCdMs", "EarlyBtnMs", "AgainCdMs", "CooldownMs", "ButtonCdMs")
-    raw = {key: checks.value(section, tag, key) for key in keys}
-    print(f"{section} raw clocks period={period} {raw}")
+    print(f"{section} raw clocks period={period}")
+    checks.raw(section, tag, keys)
     checks.true(section, tag, "ShotSeen")
     checks.gt(section, tag, "CdTimeMs", 0)
     if bounded:
@@ -30,8 +32,10 @@ def shot_clocks(checks, section: str, again: bool, tag: str = "tshot", bounded: 
         # At 0.1 s it was over (-25) in the loop that saw the effect
         # (combat/20261127-105141). Started within that loop: above -62.5.
         # The button clock below is set by the effect itself.
-        checks.between(section, tag, "EarlyCdMs", -62, period or 0)
-        checks.between(section, tag, "EarlyBtnMs", 1, period or 0)
+        # A missing period failed the CdTimeMs checks above; the windows need it.
+        if period is not None:
+            checks.between(section, tag, "EarlyCdMs", -62, period)
+            checks.between(section, tag, "EarlyBtnMs", 1, period)
     else:
         checks.gt(section, tag, "EarlyCdMs", 0)
         checks.gt(section, tag, "EarlyBtnMs", 0)

@@ -6,12 +6,15 @@ from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
+RING_LIMIT_MS = 150  # the Tosh weapon cooldown
 
 
 def map_spec() -> TestMapSpec:
@@ -32,32 +35,20 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
-
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    print(f"rungun Tosh AllowedMovement: {checks.value('rungun_start', '', 'ToshAllowedMovement')}")
+    checks.raw("rungun_start", "", ("ToshAllowedMovement",))
     checks.eq("rungun", "t1000", "Root", 0)
     checks.displacement("rungun", "t0000", "t3000", minimum=1)
-    shots = checks.value("rungun", "t3000", "AimShots")
-    if shots is None or shots <= 0:
-        print(f"rungun t3000 AimShots: got={shots} want>0 FAIL")
-        checks.failures += 1
-    period = checks.value("rungun", "shot", "WeaponPeriodMs")
-    print(f"rungun shot WeaponPeriodMs: {period}")
-    ring = checks.value("rungun", "shot", "CooldownRingMs")
+    checks.gt("rungun", "t3000", "AimShots", 0)
+    checks.raw("rungun", "shot", ("WeaponPeriodMs",))
     # One loop (62.5 ms) after the press: inside the Tosh cooldown
     # (0.15 s, operator 2026-11-27).
-    limit = 150
-    if ring is None or ring <= 0 or ring > limit:
-        print(f"rungun shot CooldownRingMs: got={ring} want1..{limit} FAIL")
-        checks.failures += 1
+    checks.between("rungun", "shot", "CooldownRingMs", 1, RING_LIMIT_MS)
     checks.eq("rungun", "t0000", "CooldownRingMs", 0)
     checks.eq("rungun", "shot", "HeroAttackOrder", 0)
     checks.eq("rungun", "shot", "HeroMoveOrder", 1)

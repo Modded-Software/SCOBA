@@ -28,34 +28,65 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from pydantic import ValidationError
 
 from . import dds, encode, photocraft, variants
 from .dataset import Dataset
+from .editerrors import (
+    EditError,
+    EmptyGroup,
+    GroupCount,
+    GroupSize,
+    NeverChecked,
+    NoPlanes,
+    NoReadBack,
+    NoSession,
+    NotEditable,
+    NotOpaque,
+    NotPlane,
+    NotRecord,
+    NotSessionName,
+    NotWholeImage,
+    NoVariant,
+    OtherOrigin,
+    OtherPlanes,
+    RendererChanged,
+    ScratchMode,
+    ScratchRefused,
+    ScratchSize,
+    SizeNotKept,
+    StaleInput,
+)
+from .editrecords import (
+    DEPTH,
+    FORMAT,
+    MODE,
+    PLANE_ORDER,
+    SCRATCH_RECORD,
+    Discarded,
+    InputMark,
+    ScratchRecord,
+    SessionRecord,
+    SessionState,
+)
 from .interfaces import GameError, Planes, Texture
-from .roles import ROLES, RoleError  # loading it registers the roles
+from .roles import RoleError, role_of
 from .store import GameStore, file_sha256, plane_key, read_json, write_json
 
 EDITS = "edits"
 SESSION = "session.json"
 SCRATCH = "scratch.psd"
-SCRATCH_RECORD = "scratch.json"
 BASE_DIR = "base"
 RENDERED_DIR = "rendered"
-FORMAT = 1  # of session.json and scratch.json
 SESSION_ID = re.compile(r"[0-9a-f]{16}")
-# The groups of a scratch, top first: the editor opens showing the colour.
-PLANE_ORDER = ("color", "normal", "data", "alpha")
-MODE, DEPTH = "Rgb", 8  # what `info` says of a scratch as it is built
 
 STALE, UNCHANGED, TRANSFERRED, EDITED = "stale", "unchanged", "transferred", "edited"
 
 
-class EditError(RuntimeError):
-    """Why an edit session cannot be opened, read, transferred or discarded."""
-
-
-class ScratchRefused(EditError):
-    """Why a scratch cannot give every plane (R-PC-75)."""
+OPAQUE = 255  # the alpha of a pixel that covers what is below it
+RGB_NDIM = 3  # axes of an RGB plane: rows, columns, channels
+GREY_NDIM = 2  # axes of a one-channel plane
+GREY_CHANNELS, RGB_CHANNELS = 1, 3  # what session.json records of a plane
 
 
 def session_id(origin: str, variant: str) -> str:
@@ -65,39 +96,43 @@ def session_id(origin: str, variant: str) -> str:
 
 def session_dir(game: GameStore, session: object) -> Path:
     if not isinstance(session, str) or not SESSION_ID.fullmatch(session):
-        raise EditError(f"a session is named by 16 hex digits, not {session!r}")
+        raise NotSessionName(session)
     return game.root / EDITS / session
 
 
-def read_record(game: GameStore, session: str) -> dict:
+def read_record(game: GameStore, session: str) -> SessionRecord:
     """session.json of a session that is there."""
     path = session_dir(game, session) / SESSION
     if not path.is_file():
-        raise EditError(f"there is no edit session {session}")
-    record = read_json(path)
-    if not isinstance(record, dict) or record.get("format") != FORMAT:
-        raise EditError(f"{path} is not a session record in format {FORMAT}")
+        raise NoSession(session)
+    try:
+        record = SessionRecord.model_validate(read_json(path))
+    except ValidationError as error:
+        raise NotRecord(path, "session", error) from error
+    if record.format != FORMAT:
+        raise NotRecord(path, "session")
     return record
 
 
-def read_said(folder: Path) -> dict:
+def read_said(folder: Path) -> ScratchRecord:
     """scratch.json: what the last check read."""
     path = folder / SCRATCH_RECORD
     if not path.is_file():
-        raise EditError(f"{folder} has no {SCRATCH_RECORD}: its scratch was never checked")
-    said = read_json(path)
-    if not isinstance(said, dict) or said.get("format") != FORMAT:
-        raise EditError(f"{path} is not a scratch record in format {FORMAT}")
+        raise NeverChecked(folder)
+    try:
+        said = ScratchRecord.model_validate(read_json(path))
+    except ValidationError as error:
+        raise NotRecord(path, "scratch", error) from error
+    if said.format != FORMAT:
+        raise NotRecord(path, "scratch")
     return said
 
 
-def texture_of(dataset: Dataset, record: dict) -> Texture:
+def texture_of(dataset: Dataset, record: SessionRecord) -> Texture:
     """The session's texture in this dataset. Datasets that share the origin share the session."""
-    texture = dataset.texture(record["asset"])
-    if texture.origin != record["origin"]:
-        raise EditError(
-            f"session {record['session']} is of {record['origin']}; {record['asset']} of {dataset.name} lies at {texture.origin}"
-        )
+    texture = dataset.texture(record.asset)
+    if texture.origin != record.origin:
+        raise OtherOrigin(record, dataset.name, texture.origin)
     return texture
 
 
@@ -108,43 +143,44 @@ def input_file(dataset: Dataset, texture: Texture, variant: str) -> Path:
     recipe, size = variants.split(variant)
     made = dataset.made(texture).get(recipe)
     if made is None:
-        raise EditError(f"{texture.asset} has no variant {variant}")
+        raise NoVariant(texture.asset, variant)
     if made.stale:
-        raise EditError(f"{variant} is stale: the original changed since it was made")
-    if str(size) not in made.entry["files"]:
-        raise EditError(
-            f"{variant} is not kept; its recipe is kept at {', '.join(map(str, made.sizes()))}"
-        )
+        raise StaleInput(variant)
+    if not made.holds(size):
+        raise SizeNotKept(variant, made.sizes())
     return dataset.game.variant_file(texture.origin, recipe, size)
 
 
-def stale_reason(dataset: Dataset, texture: Texture, record: dict) -> str:
+def stale_reason(dataset: Dataset, texture: Texture, record: SessionRecord) -> str:
     """Why the session's input is not the file that was opened (R-PC-35). Empty: it is."""
     try:
-        path = input_file(dataset, texture, record["variant"])
+        path = input_file(dataset, texture, record.variant)
         found = file_sha256(path)
     except (EditError, GameError, OSError, variants.VariantError) as error:
         return f"its input is gone: {error}"
-    if found != record["input"]["sha256"]:
-        return f"{record['variant']} is another file now than the one that was opened"
+    if found != record.input.sha256:
+        return f"{record.variant} is another file now than the one that was opened"
     return ""
 
 
 def _split(texture: Texture, data: bytes) -> Planes:
     """The planes of a texture file, as its role splits them."""
-    role = ROLES.get(texture.role or "")
+    role = role_of(texture)
     try:
         _header, rgba = encode.read_texture(data)
         return role.split(rgba)
     except (dds.DdsError, RoleError) as error:
-        raise EditError(f"{texture.asset} cannot be split into planes: {error}") from error
+        raise NoPlanes(texture.asset, error) from error
 
 
 def as_rgb(plane: np.ndarray) -> np.ndarray:
     """A plane as 8-bit RGB (SPEC-PHOTOCRAFT D11): a one-channel plane is that channel three times."""
     if plane.dtype != np.uint8 or (plane.ndim, plane.shape[2:]) not in ((2, ()), (3, (3,))):
-        raise EditError(f"a plane is 8-bit grey or RGB, got {plane.dtype} {plane.shape}")
-    return plane if plane.ndim == 3 else np.repeat(plane[:, :, None], 3, axis=2)
+        raise NotPlane(plane)
+    if plane.ndim == RGB_NDIM:
+        return plane
+    out: np.ndarray = np.repeat(plane[:, :, None], 3, axis=2)
+    return out
 
 
 def read_rgb(path: Path, plane: str) -> np.ndarray:
@@ -153,46 +189,36 @@ def read_rgb(path: Path, plane: str) -> np.ndarray:
         with Image.open(path) as image:
             if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
                 rgba = np.asarray(image.convert("RGBA"))
-                clear = int((rgba[:, :, 3] < 255).sum())
+                clear = int((rgba[:, :, 3] < OPAQUE).sum())
                 if clear:
-                    raise ScratchRefused(
-                        f"the group {plane} has {clear} pixels that are not opaque; a plane covers the whole picture"
-                    )
+                    raise NotOpaque(plane, clear)
                 return rgba[:, :, :3].copy()
             return np.asarray(image.convert("RGB")).copy()
     except (OSError, SyntaxError) as error:
-        raise ScratchRefused(f"the picture of {plane} at {path} is not a whole image: {error}") from error
+        raise NotWholeImage(plane, path, error) from error
 
 
-def _places(info: photocraft.Info, record: dict) -> dict[str, int]:
+def _places(info: photocraft.Info, record: SessionRecord) -> dict[str, int]:
     """Where each plane's group lies among the top-level layers. A scratch that is not laid out as built is refused."""
-    if (info.width, info.height) != (record["width"], record["height"]):
-        raise ScratchRefused(
-            f"the scratch is {info.width}x{info.height}; the texture is {record['width']}x{record['height']}"
-        )
+    if (info.width, info.height) != (record.width, record.height):
+        raise ScratchSize(info, record)
     if (info.mode, info.depth) != (MODE, DEPTH):
-        raise ScratchRefused(
-            f"the scratch is {info.mode} with {info.depth} bits a channel; a scratch is {MODE} with {DEPTH}"
-        )
-    places = {}
-    for name in record["planes"]:
+        raise ScratchMode(info)
+    places: dict[str, int] = {}
+    for name in record.planes:
         found = [
-            place
-            for place, layer in enumerate(info.layers)
-            if layer.kind == photocraft.GROUP and layer.name == name
+            place for place, layer in enumerate(info.layers) if layer.kind == photocraft.GROUP and layer.name == name
         ]
         if len(found) != 1:
-            count = "missing" if not found else f"there {len(found)} times"
-            raise ScratchRefused(
-                f"the group {name} is {count}; a scratch has one top-level group for each of {', '.join(record['planes'])}"
-            )
+            raise GroupCount(name, len(found), record.planes)
         places[name] = found[0]
     return places
 
 
-def _render(folder: Path, record: dict) -> tuple[dict[str, str], list[str]]:
-    """Render the scratch's plane groups into rendered/. Returns each plane's pixel hash and the names of the layers left out.
+def _render(folder: Path, record: SessionRecord) -> tuple[dict[str, str], list[str]]:
+    """Render the scratch's plane groups into rendered/.
 
+    Returns each plane's pixel hash and the names of the layers left out.
     A top-level layer that is no plane's group belongs to no plane: it is
     left out and named (R-PC-76). A group is composed alone, so such a
     layer changes no plane.
@@ -207,15 +233,13 @@ def _render(folder: Path, record: dict) -> tuple[dict[str, str], list[str]]:
         shutil.rmtree(fresh)
     try:
         files = photocraft.render(scratch, fresh)
-        hashes = {}
+        hashes: dict[str, str] = {}
         for name, place in places.items():
             if place not in files:
-                raise ScratchRefused(f"the group {name} holds no pixels")
+                raise EmptyGroup(name)
             pixels = read_rgb(files[place], name)
-            if pixels.shape[:2] != (record["height"], record["width"]):
-                raise ScratchRefused(
-                    f"the group {name} renders at {pixels.shape[1]}x{pixels.shape[0]}; the texture is {record['width']}x{record['height']}"
-                )
+            if pixels.shape[:2] != (record.height, record.width):
+                raise GroupSize(name, pixels.shape, record)
             hashes[name] = plane_key(pixels)
             files[place].replace(fresh / f"{name}.png")
         for place, path in files.items():
@@ -231,7 +255,7 @@ def _render(folder: Path, record: dict) -> tuple[dict[str, str], list[str]]:
     return hashes, left_out
 
 
-def check_folder(folder: Path, record: dict) -> dict:
+def check_folder(folder: Path, record: SessionRecord) -> ScratchRecord:
     """Read the scratch of a session folder and write scratch.json. Returns what was written.
 
     The scratch's size and time are taken before it is read: a scratch
@@ -241,70 +265,77 @@ def check_folder(folder: Path, record: dict) -> dict:
     """
     photocraft.program()  # a missing renderer is no fact of the scratch
     scratch = folder / SCRATCH
-    said: dict = {"format": FORMAT, "bytes": 0, "changed": "", "planes": {}, "left_out": [], "refused": ""}
+    said = ScratchRecord(format=FORMAT, bytes=0, changed="", planes={}, left_out=[], refused="")
     if not scratch.is_file():
-        said["refused"] = f"the scratch is not there: {scratch}"
+        said = said.model_copy(update={"refused": f"the scratch is not there: {scratch}"})
     else:
         stat = scratch.stat()
-        said |= {"bytes": stat.st_size, "changed": str(stat.st_mtime_ns)}
+        said = said.model_copy(update={"bytes": stat.st_size, "changed": str(stat.st_mtime_ns)})
         try:
-            said["planes"], said["left_out"] = _render(folder, record)
+            planes, left_out = _render(folder, record)
+            said = said.model_copy(update={"planes": planes, "left_out": left_out})
         except (ScratchRefused, photocraft.RendererError) as error:
-            said["refused"] = str(error)
-    write_json(folder / SCRATCH_RECORD, said)
+            said = said.model_copy(update={"refused": str(error)})
+    write_json(folder / SCRATCH_RECORD, said.model_dump())
     return said
 
 
-def checked(folder: Path, said: dict) -> bool:
+def checked(folder: Path, said: ScratchRecord) -> bool:
     """Whether the scratch is the file the last check read: by its size and time."""
     scratch = folder / SCRATCH
     if not scratch.is_file():
-        return (said["bytes"], said["changed"]) == (0, "")
+        return (said.bytes, said.changed) == (0, "")
     stat = scratch.stat()
-    return (said["bytes"], said["changed"]) == (stat.st_size, str(stat.st_mtime_ns))
+    return (said.bytes, said.changed) == (stat.st_size, str(stat.st_mtime_ns))
 
 
-def verdict(record: dict, said: dict) -> str:
+def verdict(record: SessionRecord, said: ScratchRecord) -> str:
     """UNCHANGED, TRANSFERRED or EDITED, from the recorded hashes. Stale is judged before it (`state`)."""
-    if said["refused"]:
+    if said.refused:
         return EDITED
-    if said["planes"] == record["bases"]:
+    if said.planes == record.bases:
         return UNCHANGED
-    transfers = record["transfers"]
-    if transfers and said["planes"] == transfers[-1]["planes"]:
+    transfers = record.transfers
+    if transfers and said.planes == transfers[-1].planes:
         return TRANSFERRED
     return EDITED
 
 
-def changed_planes(record: dict, said: dict) -> list[str]:
-    """The planes whose rendered pixels are not their base's, in the session's order. Empty when the scratch is refused."""
-    return [name for name in record["planes"] if name in said["planes"] and said["planes"][name] != record["bases"][name]]
+def changed_planes(record: SessionRecord, said: ScratchRecord) -> list[str]:
+    """The planes whose rendered pixels are not their base's, in the session's order.
+
+    Empty when the scratch is refused.
+    """
+    return [name for name in record.planes if name in said.planes and said.planes[name] != record.bases[name]]
 
 
-def state(dataset: Dataset, session: str) -> dict:
-    """One session as a reader shows it. It runs no check: `checked` false says the scratch changed since the last one."""
+def state(dataset: Dataset, session: str) -> SessionState:
+    """One session as a reader shows it.
+
+    It runs no check: `checked` false says the scratch changed since the last one.
+    """
     folder = session_dir(dataset.game, session)
     record = read_record(dataset.game, session)
     said = read_said(folder)
     stale = stale_reason(dataset, texture_of(dataset, record), record)
-    return {
-        "session": session,
-        "asset": record["asset"],
-        "origin": record["origin"],
-        "variant": record["variant"],
-        "size": [record["width"], record["height"]],
-        "planes": record["planes"],
-        "state": STALE if stale else verdict(record, said),
-        "reason": stale or said["refused"],
-        "changed": changed_planes(record, said),
-        "left_out": said["left_out"],
-        "checked": checked(folder, said),
-        "transfers": [one["variant"] for one in record["transfers"]],
-        "scratch": str(folder / SCRATCH),
-    }
+    return SessionState(
+        session=session,
+        asset=record.asset,
+        origin=record.origin,
+        variant=record.variant,
+        size=[record.width, record.height],
+        planes=record.planes,
+        state=STALE if stale else verdict(record, said),
+        reason=stale or said.refused,
+        changed=changed_planes(record, said),
+        left_out=said.left_out,
+        checked=checked(folder, said),
+        transfers=[one.variant for one in record.transfers],
+        scratch=str(folder / SCRATCH),
+    )
 
 
-def check(dataset: Dataset, session: str) -> dict:
+def check(dataset: Dataset, session: str) -> SessionState:
     """Render the session's scratch, record it, and answer the session's state."""
     check_folder(session_dir(dataset.game, session), read_record(dataset.game, session))
     return state(dataset, session)
@@ -315,7 +346,7 @@ def _differing(folder: Path, name: str, base: np.ndarray) -> int:
     return int((rendered != base).any(axis=2).sum())
 
 
-def _make(dataset: Dataset, texture: Texture, variant: str, folder: Path) -> None:
+def _make(dataset: Dataset, texture: Texture, role: str, variant: str, folder: Path) -> None:
     """Build a session folder under another name, then rename it: a failed open leaves no session."""
     photocraft.program()
     path = input_file(dataset, texture, variant)
@@ -323,9 +354,7 @@ def _make(dataset: Dataset, texture: Texture, variant: str, folder: Path) -> Non
     planes = _split(texture, data)
     names = [name for name in PLANE_ORDER if name in planes]
     if set(names) != set(planes):
-        raise EditError(
-            f"the role {texture.role} has the planes {', '.join(sorted(planes))}; a scratch lays out {', '.join(PLANE_ORDER)}"
-        )
+        raise OtherPlanes(texture.role, planes)
     height, width = planes[names[0]].shape[:2]
     fresh = folder.with_name(f".{folder.name}.{os.getpid()}")
     if fresh.exists():
@@ -336,33 +365,30 @@ def _make(dataset: Dataset, texture: Texture, variant: str, folder: Path) -> Non
         for name, rgb in bases.items():
             Image.fromarray(rgb).save(fresh / BASE_DIR / f"{name}.png", format="PNG")
         photocraft.build([(name, fresh / BASE_DIR / f"{name}.png") for name in names], fresh / SCRATCH)
-        record = {
-            "format": FORMAT,
-            "session": folder.name,
-            "origin": texture.origin,
-            "asset": texture.asset,
-            "dataset": dataset.name,
-            "variant": variant,
-            "input": {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)},
-            "role": texture.role,
-            "planes": names,
-            "channels": {name: 1 if planes[name].ndim == 2 else 3 for name in names},
-            "width": width,
-            "height": height,
-            "bases": {name: plane_key(rgb) for name, rgb in bases.items()},
-            "transfers": [],
-        }
+        record = SessionRecord(
+            format=FORMAT,
+            session=folder.name,
+            origin=texture.origin,
+            asset=texture.asset,
+            dataset=dataset.name,
+            variant=variant,
+            input=InputMark(sha256=hashlib.sha256(data).hexdigest(), bytes=len(data)),
+            role=role,
+            planes=names,
+            channels={name: GREY_CHANNELS if planes[name].ndim == GREY_NDIM else RGB_CHANNELS for name in names},
+            width=width,
+            height=height,
+            bases={name: plane_key(rgb) for name, rgb in bases.items()},
+            transfers=[],
+        )
         said = check_folder(fresh, record)
-        if said["refused"]:
-            raise EditError(f"the fresh scratch of {texture.asset} cannot be read back: {said['refused']}")
+        if said.refused:
+            raise NoReadBack(texture.asset, said.refused)
         # No tolerance (R-PC-42): a renderer that changes a pixel on the way would show every session as edited.
         for name in names:
-            if said["planes"][name] != record["bases"][name]:
-                raise EditError(
-                    f"the renderer does not give the plane {name} of {texture.asset} back as it was built: "
-                    f"{_differing(fresh, name, bases[name])} pixels differ; no session is made"
-                )
-        write_json(fresh / SESSION, record)
+            if said.planes[name] != record.bases[name]:
+                raise RendererChanged(name, texture.asset, _differing(fresh, name, bases[name]))
+        write_json(fresh / SESSION, record.model_dump())
         folder.parent.mkdir(parents=True, exist_ok=True)
         try:
             fresh.rename(folder)
@@ -375,21 +401,24 @@ def _make(dataset: Dataset, texture: Texture, variant: str, folder: Path) -> Non
             shutil.rmtree(fresh)
 
 
-def open_session(dataset: Dataset, texture: Texture, variant: str) -> dict:
-    """The session of a texture and one of its variants: made when it is not there, else left as it is. Returns its state."""
+def open_session(dataset: Dataset, texture: Texture, variant: str) -> SessionState:
+    """The session of a texture and one of its variants. Returns its state.
+
+    Made when it is not there, else left as it is.
+    """
     if texture.role is None:
-        raise EditError(f"{texture.asset} cannot be edited: {texture.reason}")
+        raise NotEditable(texture)
     session = session_id(texture.origin, variant)
     folder = session_dir(dataset.game, session)
     if not (folder / SESSION).is_file():
-        _make(dataset, texture, variant, folder)
+        _make(dataset, texture, texture.role, variant, folder)
     return state(dataset, session)
 
 
-def discard(game: GameStore, session: str) -> dict:
+def discard(game: GameStore, session: str) -> Discarded:
     """Remove a session's folder. The variants its transfers made stay (R-PC-32)."""
     folder = session_dir(game, session)
     if not (folder / SESSION).is_file():
-        raise EditError(f"there is no edit session {session}")
+        raise NoSession(session)
     shutil.rmtree(folder)
-    return {"session": session, "discarded": True}
+    return Discarded(session=session, discarded=True)

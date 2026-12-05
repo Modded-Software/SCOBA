@@ -186,6 +186,8 @@ void gf_PgtBerserk () {
     lv_m1 = UnitLastCreated();
     UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, 1, PointWithOffset(lv_at, 0.0, -3.0), 0.0);
     lv_m2 = UnitLastCreated();
+    // Frenzy has a cooldown (R-PROG-82): no earlier cast blocks this one.
+    UnitClearCooldowns(lv_h, false);
     UnitSetPropertyFixed(lv_h, c_unitPropEnergy, 100.0);
     BankValueSetFromInt(gv_dbgBank, lv_s, "energy0", gf_Pg1000(UnitGetPropertyFixed(lv_h, c_unitPropEnergy, c_unitPropCurrent)));
     BankValueSetFromFlag(gv_dbgBank, lv_s, "castIssued", UnitIssueOrder(lv_h, OrderTargetingUnit(AbilityCommand("Frenzy", 0), lv_m1), c_orderQueueReplace));

@@ -15,7 +15,7 @@ fixed gf_IntroSmooth (fixed lp_u) {
     return lp_u * lp_u * (3.0 - 2.0 * lp_u);
 }
 
-// Eased progress, as ease() in scripts/hitvolumes/intro_shots.py.
+// Eased progress, as ease() in scripts/hitvolumes/intro_camera.py.
 fixed gf_IntroEase (int lp_ease, fixed lp_u, fixed lp_length) {
     fixed lv_u = MinF(MaxF(lp_u, 0.0), 1.0);
     fixed lv_r = c_INTRO_ARC_RAMP;

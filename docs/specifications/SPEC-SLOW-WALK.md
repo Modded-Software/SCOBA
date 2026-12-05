@@ -144,7 +144,7 @@ test backs it; `[operator]` = only a person can judge it.
   / walk planted-foot speed), `c_ANIM_SLOW_GAIT_OFFSET` within 0.02 of the
   measured foot phase offset.
 
-### 3.6 Harness (`scripts/testkit/galaxy/slowwalk.galaxy`, `profiles/slowwalk.py`)
+### 3.6 Harness (`scripts/testkit/galaxy/slowwalk.galaxy`, `profiles/slowwalk.py`, `profiles/slowwalk_spec.py`)
 
 - Groups: `walk` (`slow_free`, `slow_pnc`), `mode` (`slow_strafe`,
   `slow_back`, `slow_aim`), `hero` (`slow_kerrigan`, `slow_switch`,
@@ -167,9 +167,9 @@ test backs it; `[operator]` = only a person can judge it.
 | `systems/jump.galaxy` | `gf_SlowWalkJumpPress` call |
 | `systems/scene.galaxy`, `core/scene.galaxy` | Shift press gated |
 | `Base.SC2Data/GameData/BehaviorData.xml` | `SCOBASlowWalk` |
-| `scripts/walkanim/` (new), `character_anim_assets.py`, `jumpanim/validate.py` | bake and build check |
-| `scripts/testkit/galaxy/slowwalk.galaxy`, `profiles/slowwalk.py`, `profiles/registry.py`, `scripts/playtest.sh` | in-game tests |
-| `scripts/testkit/tests/test_character_anim.py` | `SlowWalkTest` |
+| `scripts/walkanim/` (new), `character_anim_assets.py`, `jumpanim/validate.py`, `jumpanim/walkcheck.py` | bake and build check |
+| `scripts/testkit/galaxy/slowwalk.galaxy`, `profiles/slowwalk.py`, `profiles/slowwalk_spec.py`, `profiles/registry.py`, `scripts/playtest.sh` | in-game tests |
+| `scripts/testkit/tests/anim/test_character_anim.py` | `SlowWalkTest` |
 
 ## 5. Known limits
 

@@ -4,18 +4,12 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
 import character_anim_assets as assets
 import workpaths
 from heroanim.rig import HEROES
-from project_root import project_root
-
-ROOT = project_root()
-sys.path.insert(0, str(ROOT / "scripts" / "vendor" / "m3addon"))
-
-import m3
+from vendor.m3addon import m3
 
 
 def main() -> int:
@@ -40,7 +34,7 @@ def main() -> int:
             continue
         for group_name, ids in (("upper", upper), ("lower", lower)):
             names = sorted(
-                bone.name
+                str(bone.name)  # a nameless bone prints as None
                 for bone in model.bones
                 if assets.bone_anim_ids(bone) and set(assets.bone_anim_ids(bone)).issubset(ids)
             )

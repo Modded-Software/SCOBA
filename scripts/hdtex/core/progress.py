@@ -13,11 +13,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
+
+from pydantic import ValidationError
 
 from . import variants
+from .doc import Frozen
 from .interfaces import DONE, FAILED, RUNNING, Runner, Texture
 from .roles import ROLES  # loading it registers the roles
-from .store import GameStore, origin_folder, read_json
+from .store import GameStore, StoreError, origin_folder, read_json, write_json
 
 FILE = "request.json"
 LOG_FILE = "request.log"
@@ -26,10 +30,102 @@ JOB_FILE = "job.json"
 QUEUED = "queued"
 UPSCALING = "upscaling"
 ENCODING = "encoding"
+STAT_START = 19  # the field of /proc/<pid>/stat after the command that holds the start time
 
 
 class RequestError(RuntimeError):
     """Why a request failed."""
+
+
+class RequestNote(Frozen):
+    """request.json of a recipe's folder while a request makes it (requests.make, edittransfer.py)."""
+
+    pid: int
+    started: int | None  # progress.started of the program
+    since: float | None = None  # its start in seconds since 1970; absent in a note written before it was kept
+    variant: str = ""  # the id it was asked as; absent for the transfer of an edit
+    step: int
+    steps: int
+    phase: str  # UPSCALING or ENCODING
+    jobs: list[str]  # the upscale folders it waits for
+    failed: str  # why it failed; empty: it has not
+
+
+class JobNote(Frozen):
+    """job.json of an upscale folder: the job that was asked to fill it."""
+
+    job: str
+
+
+class RequestState(Frozen):
+    """What a state says of an open request (TextureRequest in shared/textures.ts)."""
+
+    state: str
+    reason: str
+    step: int
+    steps: int
+    planes: int
+    done: int
+    variant: str
+    since: float | None
+    log: str
+    pid: int | None = None  # with `started`, names its program while it has not failed
+    started: int | None = None
+
+
+class NotNote(StoreError):
+    def __init__(self, path: Path, error: ValidationError) -> None:
+        super().__init__(f"{path} is not a request note: {error}")
+
+
+def read_note(path: Path) -> RequestNote:
+    try:
+        return RequestNote.model_validate(read_json(path))
+    except ValidationError as error:
+        raise NotNote(path, error) from error
+
+
+class Refused(RequestError):
+    """A request refused or failed: why, and where it was (the asset, then the recipe or variant, ...)."""
+
+    def __init__(self, reason: object, *where: str) -> None:
+        super().__init__(f"{', '.join(where)}: {reason}")
+
+
+class NoteWriter:
+    """request.json of one request: each change is written, and `changed` is told (the state index)."""
+
+    def __init__(self, path: Path, note: RequestNote, changed: Callable[[], None]) -> None:
+        self.path = path
+        self.note = note
+        self.changed = changed
+
+    def __call__(
+        self,
+        *,
+        step: int | None = None,
+        phase: str | None = None,
+        jobs: list[str] | None = None,
+        failed: str | None = None,
+    ) -> None:
+        given = {"step": step, "phase": phase, "jobs": jobs, "failed": failed}
+        self.note = self.note.model_copy(update={key: value for key, value in given.items() if value is not None})
+        write_json(self.path, self.note.model_dump(exclude_unset=True))
+        self.changed()
+
+    def at_step(self, step: int) -> StepNote:
+        """The writer with its step fixed: what one step of a request reports through."""
+
+        def write(*, phase: str | None = None, jobs: list[str] | None = None) -> None:
+            self(step=step, phase=phase, jobs=jobs)
+
+        return write
+
+
+class StepNote(Protocol):
+    """What one step of a request reports through (NoteWriter.at_step)."""
+
+    def __call__(self, *, phase: str | None = None, jobs: list[str] | None = None) -> None: ...
 
 
 def started(pid: int) -> int | None:
@@ -40,26 +136,31 @@ def started(pid: int) -> int | None:
     path = Path(f"/proc/{pid}/stat")
     if not path.exists():
         return None
-    return int(path.read_text().rsplit(")", 1)[1].split()[19])
+    return int(path.read_text().rsplit(")", 1)[1].split()[STAT_START])
+
+
+class NotJobNote(StoreError):
+    def __init__(self, path: Path, error: ValidationError) -> None:
+        super().__init__(f"{path} is not a job note: {error}")
 
 
 def job_of(folder: Path) -> str | None:
     """The job that was last asked to fill an upscale folder. None: nobody asked."""
     path = folder / JOB_FILE
-    return str(read_json(path)["job"]) if path.is_file() else None
+    if not path.is_file():
+        return None
+    try:
+        return JobNote.model_validate(read_json(path)).job
+    except ValidationError as error:
+        raise NotJobNote(path, error) from error
 
 
 def asked(game: GameStore, origin: str) -> list[str]:
     """The recipes of an origin that somebody makes, or failed to make."""
-    return sorted(
-        path.parent.name
-        for path in (game.variants / origin_folder(origin)).glob(f"*/{FILE}")
-    )
+    return sorted(path.parent.name for path in (game.variants / origin_folder(origin)).glob(f"*/{FILE}"))
 
 
-def read(
-    game: GameStore, runner: Callable[[], Runner], origin: str, recipe: str
-) -> dict | None:
+def read(game: GameStore, runner: Callable[[], Runner], origin: str, recipe: str) -> RequestState | None:
     """The state of the request for one recipe. None: nobody makes it and nobody failed at it.
 
     A request that has not failed names its program by `pid` and `started`:
@@ -68,34 +169,33 @@ def read(
     folder = game.recipe_dir(origin, recipe)
     if not (folder / FILE).is_file():
         return None
-    note = read_json(folder / FILE)
-    where = {
-        "step": note["step"],
-        "steps": note["steps"],
-        "planes": len(note["jobs"]),
-        "done": 0,
+    note = read_note(folder / FILE)
+    where = RequestState(
+        state=FAILED,
+        reason=note.failed,
+        step=note.step,
+        steps=note.steps,
+        planes=len(note.jobs),
+        done=0,
         # The id it was asked as, for asking again; empty for the transfer of an edit.
-        "variant": str(note.get("variant", "")),
+        variant=note.variant,
         # Its start in seconds since 1970; None: a note written before it was kept.
-        "since": note.get("since"),
-        "log": str(folder / LOG_FILE),
-    }
-    if note["failed"]:
-        return {"state": FAILED, "reason": note["failed"], **where}
-    if started(note["pid"]) != note["started"]:
-        return {"state": FAILED, "reason": gone(note["pid"]), **where}
-    where |= {"pid": note["pid"], "started": note["started"]}
-    if note["phase"] == ENCODING:
-        return {"state": ENCODING, "reason": "", **where}
-    jobs = [job for job in map(job_of, map(Path, note["jobs"])) if job is not None]
+        since=note.since,
+        log=str(folder / LOG_FILE),
+    )
+    if note.failed:
+        return where
+    if started(note.pid) != note.started:
+        return where.model_copy(update={"reason": gone(note.pid)})
+    held = {"pid": note.pid, "started": note.started, "reason": ""}
+    if note.phase == ENCODING:
+        return where.model_copy(update={**held, "state": ENCODING})
+    jobs = [job for job in map(job_of, map(Path, note.jobs)) if job is not None]
     found = [runner().state(job).state for job in jobs]
     states = set(found)
-    return {
-        "state": UPSCALING if states & {RUNNING, DONE} else QUEUED,
-        "reason": "",
-        **where,
-        "done": found.count(DONE),
-    }
+    return where.model_copy(
+        update={**held, "state": UPSCALING if states & {RUNNING, DONE} else QUEUED, "done": found.count(DONE)}
+    )
 
 
 def gone(pid: int) -> str:
@@ -105,9 +205,7 @@ def gone(pid: int) -> str:
 
 def has_colour(texture: Texture) -> bool:
     """Whether the texture has a colour plane. A texture without a role has none."""
-    return texture.role is not None and any(
-        plane.colour for plane in ROLES.get(texture.role).planes
-    )
+    return texture.role is not None and any(plane.colour for plane in ROLES.get(texture.role).planes)
 
 
 def model_refusal(texture: Texture, recipe: str) -> str:

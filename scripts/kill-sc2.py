@@ -28,7 +28,7 @@ def find_targets() -> list[int]:
         try:
             with open(f"/proc/{pid}/cmdline", "rb") as handle:
                 cmd = handle.read().replace(b"\x00", b" ").decode("utf-8", "replace")
-            with open(f"/proc/{pid}/comm", "r", encoding="utf-8", errors="replace") as handle:
+            with open(f"/proc/{pid}/comm", encoding="utf-8", errors="replace") as handle:
                 comm = handle.read().strip()
         except OSError as exc:
             print(f"WARNING: cannot read /proc/{pid}: {exc}", file=sys.stderr)
@@ -39,20 +39,22 @@ def find_targets() -> list[int]:
     return found
 
 
+def send(pid: int, sig: signal.Signals, verb: str) -> None:
+    """Signal one process; a process that is gone or not ours is reported."""
+    try:
+        os.kill(pid, sig)
+    except OSError as exc:
+        sys.stderr.write(f"WARNING: cannot {verb} pid {pid}: {exc}\n")
+
+
 def main() -> int:
     pids = find_targets()
     for pid in pids:
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except OSError as exc:
-            sys.stderr.write(f"WARNING: cannot terminate pid {pid}: {exc}\n")
+        send(pid, signal.SIGTERM, "terminate")
     if pids:
         time.sleep(3)
     for pid in find_targets():
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except OSError as exc:
-            sys.stderr.write(f"WARNING: cannot kill pid {pid}: {exc}\n")
+        send(pid, signal.SIGKILL, "kill")
     print(f"stopped {len(pids)} StarCraft process(es)")
     return 0
 

@@ -11,81 +11,29 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
-from typing import NamedTuple
+
+from project_root import project_root
+
+from .intro_camera import (
+    ARC_RAMP,
+    BEAT,
+    DOLLY_DIST,
+    EASES,
+    ROW_FIELDS,
+    VAR_NONE,
+    VAR_TARGET,
+    VAR_YAW,
+    Shot,
+    dolly_dist,
+    dolly_k,
+    start_eye,
+)
 
 DATA_FILE = Path("scripts") / "app" / "data" / "intro_shots.galaxy"
 
 WATER = 7.15
 BOUNDS = 254.0
 TICK = 0.0625
-
-# Soundtrack grid (operator 2026-11-28): cuts land on whole beats of the
-# intro theme, 102 bpm. A clip shows only CUT_U of its camera move, so every
-# cut lands mid-motion, before the row's final state.
-BPM = 102.0
-BEAT = 60.0 / BPM
-CUT_U = 0.85
-
-# Easing codes, shared with core/intro.galaxy.
-EASES = {"E": 0, "L": 1, "S": 2, "A": 3, "O": 4, "Z": 5}
-ARC_RAMP = 0.1  # A: smoothstep share at each end
-DOLLY_DIST = 42.0  # Z: distance at the start FOV (3x: the Psi Destroyer is huge)
-DOLLY_FOV = 70.0
-# z is the camera height offset: above the ground under the target. The
-# engine has no usable ground getter (SPEC-INTRO F13: WorldHeight Ground
-# reads 0, Air reads the cliff level), so shots meant at an absolute height
-# (over the river) take their offset from the survey ground, and the host
-# test pins the absolute height (ABSOLUTE).
-# Variants on odd passes.
-VAR_NONE, VAR_TARGET, VAR_YAW = 0, 1, 2
-
-
-class Shot(NamedTuple):
-    name: str
-    beats: int
-    ease: str
-    x0: float
-    y0: float
-    x1: float
-    y1: float
-    z0: float
-    z1: float
-    yaw0: float
-    yaw1: float
-    pitch0: float
-    pitch1: float
-    dist0: float
-    dist1: float
-    fov0: float
-    fov1: float
-    dof: bool
-    variant: int
-    # Per-shot DOF (operator 2026-11-17). near: near-blur strength (1 =
-    # default, lower = weaker). far: 0 = no far blur, else far blur from
-    # far x arm past the focus, full at 3 x that (lower = stronger).
-    near: float = 1.0
-    far: float = 0.0
-    # Focal distance; 0 = the shot's arm (dist0). Near falloffs scale with it.
-    focus: float = 0.0
-
-    @property
-    def length(self) -> float:
-        """On-screen clip: whole beats of the theme (operator 2026-11-28)."""
-        return self.beats * BEAT
-
-    @property
-    def move(self) -> float:
-        """The camera move's full span; the cut lands at CUT_U of it."""
-        return self.length / CUT_U
-
-
-def dolly_k() -> float:
-    return DOLLY_DIST * math.tan(math.radians(DOLLY_FOV / 2))
-
-
-def dolly_dist(fov: float) -> float:
-    return dolly_k() / math.tan(math.radians(fov / 2))
-
 
 BC = (103.8, 153.2)
 X = (125.3, 118.8)
@@ -142,7 +90,10 @@ S1_YAW = round(math.degrees(math.atan2(BC[1] - S1_EYE[1], BC[0] - S1_EYE[0])), 2
 
 def _ahead(d: float, pitch: float) -> tuple[float, float]:
     h = d * math.cos(math.radians(pitch))
-    return (round(S1_EYE[0] + h * math.cos(math.radians(S1_YAW)), 2), round(S1_EYE[1] + h * math.sin(math.radians(S1_YAW)), 2))
+    return (
+        round(S1_EYE[0] + h * math.cos(math.radians(S1_YAW)), 2),
+        round(S1_EYE[1] + h * math.sin(math.radians(S1_YAW)), 2),
+    )
 
 
 # Pitched far up to show the battlecruiser overhead (operator 2026-11-17).
@@ -160,82 +111,216 @@ ABSOLUTE = {"S2 Line": (WATER + 1.2, WATER + 1.2)}
 # Lengths in whole beats of the 102 bpm theme (operator 2026-11-28):
 # 20/20/17/10/7/10/12/12/14 = 122 beats, about 71.76 s (was 72 s of seconds).
 SHOTS: tuple[Shot, ...] = (
-    Shot("S1 Pride", 20, "E", *S1_T0, *S1_T1, S1_Z, S1_Z, S1_YAW, S1_YAW, S1_P0, S1_P1, S1_D0, S1_D1, 50, 40, False, VAR_NONE, 2.0, 0.0, S1_FOCUS),  # more near DOF (operator 2026-11-18)
-    Shot("S2 Line", 20, "L", 119.6, 113.1, 131.0, 124.5, round(WATER + 1.2 - S2_GROUND[0], 2), round(WATER + 1.2 - S2_GROUND[1], 2), 135, 135, 6, 6, 16, 16, 50, 50, True, VAR_TARGET),
+    Shot(
+        name="S1 Pride",
+        beats=20,
+        ease="E",
+        x0=S1_T0[0],
+        y0=S1_T0[1],
+        x1=S1_T1[0],
+        y1=S1_T1[1],
+        z0=S1_Z,
+        z1=S1_Z,
+        yaw0=S1_YAW,
+        yaw1=S1_YAW,
+        pitch0=S1_P0,
+        pitch1=S1_P1,
+        dist0=S1_D0,
+        dist1=S1_D1,
+        fov0=50,
+        fov1=40,
+        dof=False,
+        variant=VAR_NONE,
+        near=2.0,  # more near DOF (operator 2026-11-18)
+        far=0.0,
+        focus=S1_FOCUS,
+    ),
+    Shot(
+        name="S2 Line",
+        beats=20,
+        ease="L",
+        x0=119.6,
+        y0=113.1,
+        x1=131.0,
+        y1=124.5,
+        z0=round(WATER + 1.2 - S2_GROUND[0], 2),
+        z1=round(WATER + 1.2 - S2_GROUND[1], 2),
+        yaw0=135,
+        yaw1=135,
+        pitch0=6,
+        pitch1=6,
+        dist0=16,
+        dist1=16,
+        fov0=50,
+        fov1=50,
+        dof=True,
+        variant=VAR_TARGET,
+    ),
     # S3 and S6: 1.5x the arm, FOV narrowed to keep the framing (operator
     # 2026-11-18: farther, tighter lens). S3 was 150 / 22, S6 66 / 55.
-    Shot("S3 Map", 17, "E", *X, *X, 0, 0, 45, 75, 80, 80, 225, 225, 14.8, 14.8, False, VAR_NONE, 1.3),
-    Shot("S4 Brambles", 10, "E", *HYBRID, *HYBRID, S4_TZ, S4_TZ, S4_YAW, S4_YAW, S4_PITCH, S4_PITCH, S4_DIST, S4_DIST, 70, 45, False, VAR_NONE),
-    Shot("S5 Shackled", 7, "E", *HYBRID, *HYBRID, 4, 4, 90.8, 90.8, 8, 8, 18, 12, 48, 44, False, VAR_NONE, 0.3, 0.15),
+    Shot(
+        name="S3 Map",
+        beats=17,
+        ease="E",
+        x0=X[0],
+        y0=X[1],
+        x1=X[0],
+        y1=X[1],
+        z0=0,
+        z1=0,
+        yaw0=45,
+        yaw1=75,
+        pitch0=80,
+        pitch1=80,
+        dist0=225,
+        dist1=225,
+        fov0=14.8,
+        fov1=14.8,
+        dof=False,
+        variant=VAR_NONE,
+        near=1.3,
+    ),
+    Shot(
+        name="S4 Brambles",
+        beats=10,
+        ease="E",
+        x0=HYBRID[0],
+        y0=HYBRID[1],
+        x1=HYBRID[0],
+        y1=HYBRID[1],
+        z0=S4_TZ,
+        z1=S4_TZ,
+        yaw0=S4_YAW,
+        yaw1=S4_YAW,
+        pitch0=S4_PITCH,
+        pitch1=S4_PITCH,
+        dist0=S4_DIST,
+        dist1=S4_DIST,
+        fov0=70,
+        fov1=45,
+        dof=False,
+        variant=VAR_NONE,
+    ),
+    Shot(
+        name="S5 Shackled",
+        beats=7,
+        ease="E",
+        x0=HYBRID[0],
+        y0=HYBRID[1],
+        x1=HYBRID[0],
+        y1=HYBRID[1],
+        z0=4,
+        z1=4,
+        yaw0=90.8,
+        yaw1=90.8,
+        pitch0=8,
+        pitch1=8,
+        dist0=18,
+        dist1=12,
+        fov0=48,
+        fov1=44,
+        dof=False,
+        variant=VAR_NONE,
+        near=0.3,
+        far=0.15,
+    ),
     # S6 orbit at half the rate (operator 2026-11-18): 20 degrees, was 40.
-    Shot("S6 Overmind", 10, "A", *HIVE, *HIVE, 3, 3, 215, 235, 18, 18, 99, 99, 38.3, 38.3, False, VAR_YAW, 1.5, 0.3),  # near DOF: 4.0 was too much (operator 2026-11-18)
+    Shot(
+        name="S6 Overmind",
+        beats=10,
+        ease="A",
+        x0=HIVE[0],
+        y0=HIVE[1],
+        x1=HIVE[0],
+        y1=HIVE[1],
+        z0=3,
+        z1=3,
+        yaw0=215,
+        yaw1=235,
+        pitch0=18,
+        pitch1=18,
+        dist0=99,
+        dist1=99,
+        fov0=38.3,
+        fov1=38.3,
+        dof=False,
+        variant=VAR_YAW,
+        near=1.5,  # near DOF: 4.0 was too much (operator 2026-11-18)
+        far=0.3,
+    ),
     # S7: smoothstep since 2026-11-28, so the cut at CUT_U lands mid-motion
     # (out-cubic was nearly stopped there). The pitch up, was 3 s then 7.
-    Shot("S7 Worm", 12, "E", *NYDUS, *NYDUS, 6, 12, 225, 225, -20, -35, 9, 9, 80, 80, False, VAR_NONE, 6.0),  # near DOF up (operator 2026-11-18: 2.0, 4.0, then 6.0)
-    Shot("S8 Jungle", 12, "L", *JUNGLE_START, *JUNGLE_END, 2, 2, 90, 90, 12, 12, 6, 6, 60, 60, False, VAR_NONE, 2.0, 1.5),
-    Shot("S9 Decimator", 14, "Z", *PSI, *PSI, 4, 4, 45, 45, 10, 10, DOLLY_DIST, round(dolly_dist(24), 1), 70, 24, False, VAR_NONE, 2.0),
+    Shot(
+        name="S7 Worm",
+        beats=12,
+        ease="E",
+        x0=NYDUS[0],
+        y0=NYDUS[1],
+        x1=NYDUS[0],
+        y1=NYDUS[1],
+        z0=6,
+        z1=12,
+        yaw0=225,
+        yaw1=225,
+        pitch0=-20,
+        pitch1=-35,
+        dist0=9,
+        dist1=9,
+        fov0=80,
+        fov1=80,
+        dof=False,
+        variant=VAR_NONE,
+        near=6.0,  # near DOF up (operator 2026-11-18: 2.0, 4.0, then 6.0)
+    ),
+    Shot(
+        name="S8 Jungle",
+        beats=12,
+        ease="L",
+        x0=JUNGLE_START[0],
+        y0=JUNGLE_START[1],
+        x1=JUNGLE_END[0],
+        y1=JUNGLE_END[1],
+        z0=2,
+        z1=2,
+        yaw0=90,
+        yaw1=90,
+        pitch0=12,
+        pitch1=12,
+        dist0=6,
+        dist1=6,
+        fov0=60,
+        fov1=60,
+        dof=False,
+        variant=VAR_NONE,
+        near=2.0,
+        far=1.5,
+    ),
+    Shot(
+        name="S9 Decimator",
+        beats=14,
+        ease="Z",
+        x0=PSI[0],
+        y0=PSI[1],
+        x1=PSI[0],
+        y1=PSI[1],
+        z0=4,
+        z1=4,
+        yaw0=45,
+        yaw1=45,
+        pitch0=10,
+        pitch1=10,
+        dist0=DOLLY_DIST,
+        dist1=round(dolly_dist(24), 1),
+        fov0=70,
+        fov1=24,
+        dof=False,
+        variant=VAR_NONE,
+        near=2.0,
+    ),
 )
 # The crash zoom after SPACE is the hero drop's (core/hero_drop.galaxy,
 # SPEC-HERO-DROP 3a), not a row here.
 LOOP_LENGTH = sum(s.length for s in SHOTS)
-
-
-def smooth(u: float) -> float:
-    return u * u * (3 - 2 * u)
-
-
-def ease(code: str, u: float) -> float:
-    """Eased progress at u = time in shot / move, in [0, 1]."""
-    u = min(max(u, 0.0), 1.0)
-    if code in ("E", "Z"):
-        return smooth(u)
-    if code == "L":
-        return u
-    if code == "S":
-        return 0.0
-    if code == "A":
-        r = ARC_RAMP
-        v = 1 / (1 - r)
-        if u < r:
-            return v * u * u / (2 * r)
-        if u > 1 - r:
-            return 1 - v * (1 - u) * (1 - u) / (2 * r)
-        return v * (u - r / 2)
-    if code == "O":
-        return 1 - (1 - u) ** 3
-    raise ValueError(code)
-
-
-class Sample(NamedTuple):
-    x: float
-    y: float
-    z: float  # height offset above the ground under the target
-    yaw: float
-    pitch: float
-    dist: float
-    fov: float
-
-
-def sample(shot: Shot, u: float, odd: bool = False) -> Sample:
-    e = ease(shot.ease, u)
-    x0, y0, x1, y1 = shot.x0, shot.y0, shot.x1, shot.y1
-    yaw0, yaw1 = shot.yaw0, shot.yaw1
-    if odd and shot.variant == VAR_TARGET:
-        x0, y0, x1, y1 = x1, y1, x0, y0
-    if odd and shot.variant == VAR_YAW:
-        yaw0, yaw1 = yaw1, yaw0
-
-    def lerp(a: float, b: float) -> float:
-        return a + (b - a) * e
-
-    fov = lerp(shot.fov0, shot.fov1)
-    dist = dolly_dist(fov) if shot.ease == "Z" else lerp(shot.dist0, shot.dist1)
-    return Sample(lerp(x0, x1), lerp(y0, y1), lerp(shot.z0, shot.z1), lerp(yaw0, yaw1), lerp(shot.pitch0, shot.pitch1), dist, fov)
-
-
-def eye(tx: float, ty: float, tz: float, yaw: float, pitch: float, dist: float) -> tuple[float, float, float]:
-    c = dist * math.cos(math.radians(pitch))
-    return (tx - c * math.cos(math.radians(yaw)), ty - c * math.sin(math.radians(yaw)), tz + dist * math.sin(math.radians(pitch)))
 
 
 def _f(v: float) -> str:
@@ -262,19 +347,18 @@ def s7_row() -> int:
 
 
 def s7_eye() -> tuple[float, float]:
-    s7 = SHOTS[s7_row()]
-    ex, ey, _ = eye(s7.x0, s7.y0, s7.z0, s7.yaw0, s7.pitch0, s7.dist0)
+    ex, ey, _ = start_eye(SHOTS[s7_row()])
     return (round(ex, 2), round(ey, 2))
 
 
 def s6_pods() -> tuple[tuple[float, float], ...]:
     s6 = SHOTS[s6_row()]
     yaw = (s6.yaw0 + s6.yaw1) / 2.0
-    ex, ey, _ = eye(s6.x0, s6.y0, s6.z0, yaw, s6.pitch0, s6.dist0)
+    ex, ey, _ = start_eye(s6, yaw)
     a, left = math.radians(yaw), math.radians(yaw + 90.0)
     return tuple(
         (round(ex + d * math.cos(a) + side * math.cos(left), 2), round(ey + d * math.sin(a) + side * math.sin(left), 2))
-        for d, side in zip(S6_POD_AHEAD, S6_POD_SIDE)
+        for d, side in zip(S6_POD_AHEAD, S6_POD_SIDE, strict=True)
     )
 
 
@@ -300,7 +384,7 @@ TREE2_BACK = 1.25  # operator 2026-11-21: further from the camera path than the 
 
 def s2_tree() -> tuple[float, float]:
     s2 = next(s for s in SHOTS if s.name.startswith("S2"))
-    ex, ey, _ = eye(s2.x0, s2.y0, s2.z0, s2.yaw0, s2.pitch0, s2.dist0)
+    ex, ey, _ = start_eye(s2)
     back = math.radians(s2.yaw0 + 180.0)
     return (round(ex + TREE_BACK * math.cos(back), 2), round(ey + TREE_BACK * math.sin(back), 2))
 
@@ -357,7 +441,7 @@ def galaxy() -> str:
         "// The S6 foreground pods (s6_pods).",
         f"const int c_INTRO_S6_ROW = {s6_row()};",
         "// S7 looks up at the Overmind: the first Mutalisk wave (systems/air_creep).",
-        f"const fixed c_INTRO_S7_START = {_f(sum(s.length for s in SHOTS[:s7_row()]))};",
+        f"const fixed c_INTRO_S7_START = {_f(sum(s.length for s in SHOTS[: s7_row()]))};",
         "// The S7 eye on the ground plane: one pod lands on it at the cut into S7 (systems/scenery).",
         f"const fixed c_INTRO_S7_EYE_X = {_f(s7_eye()[0])};",
         f"const fixed c_INTRO_S7_EYE_Y = {_f(s7_eye()[1])};",
@@ -365,8 +449,7 @@ def galaxy() -> str:
         f"fixed[{len(s6_pods())}] gv_introS6PodX;",
         f"fixed[{len(s6_pods())}] gv_introS6PodY;",
     ]
-    fields = ("x0", "y0", "x1", "y1", "z0", "z1", "yaw0", "yaw1", "pitch0", "pitch1", "dist0", "dist1", "fov0", "fov1", "near", "far")
-    for name in ("length", "move", "at") + fields + ("focus",):
+    for name in ("length", "move", "at", *ROW_FIELDS, "focus"):
         lines.append(f"fixed[{n}] gv_introRow_{name};")
     for name in ("ease", "variant"):
         lines.append(f"int[{n}] gv_introRow_{name};")
@@ -379,8 +462,8 @@ def galaxy() -> str:
         lines.append(f"    gv_introRow_move[{i}] = {_f(s.move)};")
         lines.append(f"    gv_introRow_at[{i}] = {_f(lv_at)};")
         lv_at += s.length
-        for name in fields:
-            lines.append(f"    gv_introRow_{name}[{i}] = {_f(s._asdict()[name])};")
+        values = s.model_dump()
+        lines += [f"    gv_introRow_{name}[{i}] = {_f(values[name])};" for name in ROW_FIELDS]
         lines.append(f"    gv_introRow_focus[{i}] = {_f(s.focus or s.dist0)};")
         lines.append(f"    gv_introRow_ease[{i}] = c_INTRO_EASE_{s.ease};")
         lines.append(f"    gv_introRow_variant[{i}] = {s.variant};")
@@ -393,8 +476,6 @@ def galaxy() -> str:
 
 
 def src_path() -> Path:
-    from project_root import project_root
-
     return project_root() / "src" / "SCOBA.SC2Map" / DATA_FILE
 
 
@@ -405,8 +486,6 @@ def check(map_dir: Path) -> list[str]:
 
 
 def map_root() -> Path:
-    from project_root import project_root
-
     return project_root() / "src" / "SCOBA.SC2Map"
 
 

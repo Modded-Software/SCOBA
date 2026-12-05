@@ -1,20 +1,43 @@
-"""The skin files and the bake file: names, round trips, refusals with the place of the fault (R-HD-130 to 136, R-HD-140)."""
+"""The skin files and the bake file: names, round trips, refusals with the place of the fault.
+
+R-HD-130 to 136, R-HD-140.
+"""
 
 from __future__ import annotations
 
 import json
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 from hdtex import core
 from hdtex.core import bakes, skins
 from hdtex.core.bakes import Bake, BakeError, Bakes
-from hdtex.core.skins import Skin, SkinError
+from hdtex.core.doc import Frozen
+from hdtex.core.skins import Allowed, Skin, SkinError
 from hdtex.core.store import StoreError
 
 ROCK = "assets\\textures\\rock.dds"
 OWNER = "model:Assets\\Models\\Rock\\Rock.m3"
+ROCK_ONLY = frozenset({ROCK})
+
+
+class NameRow(Frozen):
+    name: str
+    ok: bool
+
+
+class NamesTable(Frozen):
+    """skin_names.json of hdtex.core: names and whether a skin may have each."""
+
+    about: str
+    pattern: str
+    names: list[NameRow]
+
+
+def skin(name: str, textures: dict[str, str]) -> Skin:
+    return Skin(name=name, textures=textures)
 
 
 class FolderCase(unittest.TestCase):
@@ -29,14 +52,12 @@ class SkinFileTest(FolderCase):
         path = skins.file_of(self.folder, OWNER)
         self.assertEqual(path.parent, self.folder / skins.FOLDER)
         self.assertRegex(path.name, r"^model-rock\.m3-[0-9a-f]{16}\.json$")
-        self.assertNotEqual(
-            path, skins.file_of(self.folder, "model:Assets\\Other\\Rock.m3")
-        )
+        self.assertNotEqual(path, skins.file_of(self.folder, "model:Assets\\Other\\Rock.m3"))
 
     def test_skins_come_back_as_they_were_saved_and_none_leave_no_file(self) -> None:
         found = {
-            "hd": Skin("hd", {ROCK: "pbrify@2048"}),
-            "seed": Skin("seed", {ROCK: "pbrify@2048+seedvr2@4096"}),
+            "hd": skin("hd", {ROCK: "pbrify@2048"}),
+            "seed": skin("seed", {ROCK: "pbrify@2048+seedvr2@4096"}),
         }
         skins.save(self.folder, OWNER, found)
         self.assertEqual(skins.load(self.folder, OWNER), found)
@@ -96,25 +117,30 @@ class SkinFileTest(FolderCase):
             with self.assertRaises(SkinError, msg=owner):
                 skins.check_owner(owner)
         # The names table of hdtex.core; the viewer's check is tested against it too.
-        table = json.loads(Path(core.__file__).with_name("skin_names.json").read_text(encoding="utf-8"))["names"]
-        self.assertTrue(any(row["ok"] for row in table) and any(not row["ok"] for row in table))
+        text = Path(core.__file__).with_name("skin_names.json").read_text(encoding="utf-8")
+        table = NamesTable.model_validate_json(text).names
+        self.assertTrue(any(row.ok for row in table) and any(not row.ok for row in table))
         for row in table:
-            if row["ok"]:
-                self.assertEqual(skins.check_name(row["name"]), row["name"])
+            if row.ok:
+                self.assertEqual(skins.check_name(row.name), row.name)
             else:
-                with self.assertRaises(SkinError, msg=row["name"]):
-                    skins.check_name(row["name"])
+                with self.assertRaises(SkinError, msg=row.name):
+                    skins.check_name(row.name)
 
     def test_a_stored_skin_named_new_is_read_as_it_is(self) -> None:
         # Data from before New Skin N: a skin called "new" is an ordinary skin; nothing renames it.
         path = skins.file_of(self.folder, OWNER)
         path.parent.mkdir(parents=True)
-        value = {"format": skins.FORMAT, "owner": OWNER, "skins": {"new": {"textures": {ROCK: "pbrify@2048"}}, "New Skin 2": {"textures": {}}}}
+        value = {
+            "format": skins.FORMAT,
+            "owner": OWNER,
+            "skins": {"new": {"textures": {ROCK: "pbrify@2048"}}, "New Skin 2": {"textures": {}}},
+        }
         path.write_text(json.dumps(value))
         before = path.read_bytes()
         self.assertEqual(
             skins.load(self.folder, OWNER),
-            {"new": Skin("new", {ROCK: "pbrify@2048"}), "New Skin 2": Skin("New Skin 2", {})},
+            {"new": skin("new", {ROCK: "pbrify@2048"}), "New Skin 2": skin("New Skin 2", {})},
         )
         # Negative: reading writes nothing.
         self.assertEqual(path.read_bytes(), before)
@@ -131,7 +157,7 @@ class SkinFileTest(FolderCase):
 
 def named(*names: str) -> dict[str, Skin]:
     """Empty skins of these names."""
-    return {name: Skin(name, {}) for name in names}
+    return {name: skin(name, {}) for name in names}
 
 
 class NextNewTest(unittest.TestCase):
@@ -160,38 +186,39 @@ class SkinChangeTest(unittest.TestCase):
         self,
     ) -> None:
         found = skins.copied({}, skins.ORIGINAL_SKIN, "hd")
-        self.assertEqual(found, {"hd": Skin("hd", {})})
-        found = {"hd": Skin("hd", {ROCK: "pbrify@2048"})}
+        self.assertEqual(found, {"hd": skin("hd", {})})
+        found = {"hd": skin("hd", {ROCK: "pbrify@2048"})}
         self.assertEqual(
             skins.copied(found, "hd", "two")["two"],
-            Skin("two", {ROCK: "pbrify@2048"}),
+            skin("two", {ROCK: "pbrify@2048"}),
         )
 
     def test_a_rename_changes_one_skin_and_leaves_the_others(self) -> None:
         found = {
-            "hd": Skin("hd", {ROCK: "pbrify@2048"}),
-            "two": Skin("two", {}),
+            "hd": skin("hd", {ROCK: "pbrify@2048"}),
+            "two": skin("two", {}),
         }
         self.assertEqual(
             skins.renamed(found, "hd", "sharp"),
             {
-                "sharp": Skin("sharp", {ROCK: "pbrify@2048"}),
-                "two": Skin("two", {}),
+                "sharp": skin("sharp", {ROCK: "pbrify@2048"}),
+                "two": skin("two", {}),
             },
         )
 
     def test_skin_names_are_unique_ignoring_case(self) -> None:
-        found = {"hd": Skin("hd", {})}
-        for change in (
+        found = {"hd": skin("hd", {})}
+        changes: tuple[Callable[[], dict[str, Skin]], ...] = (
             lambda: skins.copied(found, skins.ORIGINAL_SKIN, "HD"),
             lambda: skins.made(found, "Hd", {}),
-            lambda: skins.renamed({**found, "two": Skin("two", {})}, "two", "hD"),
-        ):
+            lambda: skins.renamed({**found, "two": skin("two", {})}, "two", "hD"),
+        )
+        for change in changes:
             with self.assertRaises(SkinError) as refused:
                 change()
             self.assertIn("there is a skin 'hd' already", str(refused.exception))
         # Negative: a case change of the same skin is no clash.
-        self.assertEqual(skins.renamed(found, "hd", "HD"), {"HD": Skin("HD", {})})
+        self.assertEqual(skins.renamed(found, "hd", "HD"), {"HD": skin("HD", {})})
         for reserved in ("Original", "ORIGINAL"):
             with self.assertRaises(SkinError, msg=reserved):
                 skins.check_name(reserved)
@@ -203,27 +230,25 @@ class SkinChangeTest(unittest.TestCase):
             skins.deleted({}, "hd")
         with self.assertRaises(SkinError):
             skins.renamed(
-                {"hd": Skin("hd", {}), "two": Skin("two", {})},
+                {"hd": skin("hd", {}), "two": skin("two", {})},
                 "hd",
                 "two",
             )
         with self.assertRaises(SkinError):
             skins.with_texture(
-                {"hd": Skin("hd", {})},
+                {"hd": skin("hd", {})},
                 "hd",
                 "other.dds",
                 "fast@1024",
-                {ROCK},
-                lambda *_: "",
+                Allowed(assets=ROCK_ONLY, refusal=lambda *_: ""),
             )
         with self.assertRaises(SkinError) as refused:
             skins.with_texture(
-                {"hd": Skin("hd", {})},
+                {"hd": skin("hd", {})},
                 "hd",
                 ROCK,
                 "pbrify@1024",
-                {ROCK},
-                lambda *_: "no colour",
+                Allowed(assets=ROCK_ONLY, refusal=lambda *_: "no colour"),
             )
         self.assertIn("no colour", str(refused.exception))
 
@@ -231,14 +256,14 @@ class SkinChangeTest(unittest.TestCase):
 class BakeFileTest(FolderCase):
     def test_bakes_come_back_as_they_were_saved_and_none_leave_no_file(self) -> None:
         found = Bakes(
-            {OWNER: Bake("hd", {ROCK: "pbrify@2048"})},
-            {"assets\\textures\\ground.dds": "pbrify@4096"},
+            owners={OWNER: Bake(skin="hd", textures={ROCK: "pbrify@2048"})},
+            textures={"assets\\textures\\ground.dds": "pbrify@4096"},
         )
         bakes.save(self.folder, found)
         self.assertEqual(bakes.load(self.folder), found)
-        bakes.save(self.folder, Bakes({}, {}))
+        bakes.save(self.folder, bakes.NO_BAKES)
         self.assertFalse((self.folder / bakes.FILE).exists())
-        self.assertEqual(bakes.load(self.folder), Bakes({}, {}))
+        self.assertEqual(bakes.load(self.folder), bakes.NO_BAKES)
 
     def test_a_faulty_bake_file_is_refused_with_the_place_of_the_fault(self) -> None:
         good = {
@@ -281,7 +306,7 @@ class BakeFileTest(FolderCase):
             self.assertIn(f"{missing}: missing", str(refused.exception))
 
     def test_a_texture_bake_of_its_original_is_removed(self) -> None:
-        found = bakes.with_texture(Bakes({}, {"x": "pbrify@1024"}), "x", "original")
+        found = bakes.with_texture(Bakes(owners={}, textures={"x": "pbrify@1024"}), "x", "original")
         self.assertEqual(found.textures, {})
         with self.assertRaises(BakeError):
-            bakes.with_texture(Bakes({}, {}), "x", "pbrify")
+            bakes.with_texture(bakes.NO_BAKES, "x", "pbrify")

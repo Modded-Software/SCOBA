@@ -3,7 +3,7 @@
 // Raw per 0.125 s through the morph: height above the ground under the
 // unit, the height property, the ground height. Operator report 2026-11-18:
 // the landed model floats; the descent fights the morph animation.
-// scripts/testkit/profiles/baseai_viking.py asserts.
+// scripts/testkit/profiles/baseai/baseai_viking.py asserts.
 
 const int c_BL_SAMPLES = 32;          // 4 s at 0.125 s
 const fixed c_BL_SAMPLE = 0.125;

@@ -12,10 +12,14 @@ from pathlib import Path
 import numpy as np
 
 from flora.terrain import bilinear
-from mapgen.rimfalls import build, carve, compose, config, models as models_mod, sites as site_finder
+from mapgen.rimfalls import build, carve, compose, config
+from mapgen.rimfalls import models as models_mod
+from mapgen.rimfalls import sites as site_finder
 from mapgen.waterfeatures import build as water_build
 from mapgen.waterfeatures import ground
+from mapgen.waterfeatures.compose import Placement
 from mapgen.waterfeatures.models import rotation_facing, turned
+from testkit.tests.water.water_fixtures import attr, child, floats
 
 MODELS = models_mod.load()
 N = 257  # vertices per side of the synthetic map
@@ -32,7 +36,8 @@ def bowl() -> np.ndarray:
     """A flat floor at z 5 and a wall rising STEEP per unit over the last WALL units to the edge."""
     ys, xs = np.mgrid[0:N, 0:N]
     edge = np.minimum(np.minimum(xs, N - 1 - xs), np.minimum(ys, N - 1 - ys))
-    return 5.0 + STEEP * np.maximum(0.0, WALL - edge)
+    out: np.ndarray = 5.0 + STEEP * np.maximum(0.0, WALL - edge)
+    return out
 
 
 def inward(x: float, y: float) -> tuple[float, float]:
@@ -56,7 +61,10 @@ def gap(a: float, b: float) -> float:
 
 
 def tree(oid: int, x: float, y: float, z: float) -> str:
-    return f'    <ObjectDoodad Id="{oid}" Position="{x},{y},{z}" Rotation="1" Scale="2,2,2" Type="ZerusTree">\r\n{ABSOLUTE}    </ObjectDoodad>\r\n'
+    return (
+        f'    <ObjectDoodad Id="{oid}" Position="{x},{y},{z}" Rotation="1" Scale="2,2,2" Type="ZerusTree">\r\n'
+        f"{ABSOLUTE}    </ObjectDoodad>\r\n"
+    )
 
 
 def write_map(folder: Path, vz: np.ndarray, extra: str = "") -> Path:
@@ -66,16 +74,23 @@ def write_map(folder: Path, vz: np.ndarray, extra: str = "") -> Path:
     records[..., 0] = np.rint(vz / SCALE).astype("<u2")
     (folder / "t3HeightMap").write_bytes(struct.pack("<4sIII", b"HMAP", 101, N, N) + bytes(16) + records.tobytes())
     (folder / "t3Terrain.xml").write_text(
-        f'<terrain><vertData quantizeBias="1" quantizeScale="{SCALE}" standardHeight="8" name="t3HeightMap"/></terrain>\n', encoding="utf-8"
+        f'<terrain><vertData quantizeBias="1" quantizeScale="{SCALE}" standardHeight="8"'
+        ' name="t3HeightMap"/></terrain>\n',
+        encoding="utf-8",
     )
     (folder / "t3Water").write_bytes(b"WATR" + struct.pack("<II", 110, 0) + bytes(20))
     game = folder / "Base.SC2Data" / "GameData"
     game.mkdir(parents=True)
-    (game / "ActorData.xml").write_text('<?xml version="1.0" encoding="us-ascii"?>\n<Catalog>\n</Catalog>\n', encoding="utf-8")
+    (game / "ActorData.xml").write_text(
+        '<?xml version="1.0" encoding="us-ascii"?>\n<Catalog>\n</Catalog>\n', encoding="utf-8"
+    )
     (folder / "Preload.xml").write_bytes(b"<Preload>\r\n</Preload>\r\n")
     (folder / "CellAttribute_Pnp").write_bytes(struct.pack("<I", (N - 1) * (N - 1) * 8) + bytes((N - 1) * (N - 1)))
     # Trees on the floor calibrate the height offset (flora/terrain.py).
-    trees = "".join(tree(10 + k, x, y, round(float(vz[y, x]), 4)) for k, (x, y) in enumerate([(100, 100), (150, 120), (128, 160), (90, 140)]))
+    trees = "".join(
+        tree(10 + k, x, y, round(float(vz[y, x]), 4))
+        for k, (x, y) in enumerate([(100, 100), (150, 120), (128, 160), (90, 140)])
+    )
     (folder / "Objects").write_bytes((HEAD + trees + extra + TAIL).encode("utf-8"))
     return folder
 
@@ -93,7 +108,9 @@ class SitesTest(unittest.TestCase):
             edge = min(s.x, s.y, n - s.x, n - s.y)
             self.assertTrue(config.EDGE_MIN <= edge <= WALL, (s, edge))  # on the wall, not on the floor
             # Raised terrain behind, lower ground ahead.
-            self.assertGreater(bilinear(self.vz, s.x - s.dir[0] * 4, s.y - s.dir[1] * 4), self.vz[int(s.y), int(s.x)] + 1.0)
+            self.assertGreater(
+                bilinear(self.vz, s.x - s.dir[0] * 4, s.y - s.dir[1] * 4), self.vz[int(s.y), int(s.x)] + 1.0
+            )
             self.assertLess(bilinear(self.vz, s.x + s.dir[0] * 4, s.y + s.dir[1] * 4), self.vz[int(s.y), int(s.x)])
 
     def test_the_site_direction_is_the_wall_normal(self) -> None:
@@ -147,12 +164,24 @@ class SitesTest(unittest.TestCase):
         target = self.sites[0]
         rect = (target.x - 2, target.y - 2, target.x + 2, target.y + 2)
         for s in site_finder.find(self.vz, NONE, [rect]):
-            self.assertGreaterEqual(math.hypot(max(rect[0] - s.x, 0, s.x - rect[2]), max(rect[1] - s.y, 0, s.y - rect[3])), config.WATER_MARGIN)
+            self.assertGreaterEqual(
+                math.hypot(max(rect[0] - s.x, 0, s.x - rect[2]), max(rect[1] - s.y, 0, s.y - rect[3])),
+                config.WATER_MARGIN,
+            )
 
     def test_placed_points_reads_doodads_units_and_points(self) -> None:
-        text = HEAD + tree(1, 3, 4, 5) + '    <ObjectUnit Id="2" Position="7.5,8,0" UnitType="X"/>\r\n    <ObjectPoint Id="3" Position="9,10,0" Type="Normal"/>\r\n' + TAIL
+        text = (
+            HEAD
+            + tree(1, 3, 4, 5)
+            + '    <ObjectUnit Id="2" Position="7.5,8,0" UnitType="X"/>\r\n'
+            + '    <ObjectPoint Id="3" Position="9,10,0" Type="Normal"/>\r\n'
+            + TAIL
+        )
         # The tree (scale 2) reaches TREE_REACH per unit of scale; the others are points.
-        self.assertEqual(site_finder.placed_points(text).tolist(), [[3.0, 4.0, 2 * config.TREE_REACH], [7.5, 8.0, 0.0], [9.0, 10.0, 0.0]])
+        self.assertEqual(
+            site_finder.placed_points(text).tolist(),
+            [[3.0, 4.0, 2 * config.TREE_REACH], [7.5, 8.0, 0.0], [9.0, 10.0, 0.0]],
+        )
 
     def test_sites_keep_away_from_geysers(self) -> None:  # operator 2026-11-20: never near geysers
         target = self.sites[0]
@@ -161,7 +190,7 @@ class SitesTest(unittest.TestCase):
         placed = site_finder.placed_points(HEAD + geyser + TAIL)
         self.assertEqual(placed.tolist(), [[target.x, target.y, config.GEYSER_REACH]])
 
-        def near(found) -> float:
+        def near(found: list[site_finder.Site]) -> float:
             return min(math.hypot(s.x - target.x, s.y - target.y) for s in found)
 
         self.assertGreaterEqual(near(site_finder.find(self.vz, placed, [])), config.CLEAR + config.GEYSER_REACH)
@@ -219,7 +248,7 @@ class ComposeTest(unittest.TestCase):
         self.plan = build.make(self.vz, self.sites, MODELS)
 
     def test_the_plan_has_no_problem(self) -> None:
-        self.assertEqual(build.problems(self.vz, self.plan), [])
+        self.assertEqual(build.problems(self.vz, self.plan, MODELS), [])
 
     def test_every_group_layers_rock_and_normal_waterfalls(self) -> None:
         for g in self.plan.groups:
@@ -242,9 +271,14 @@ class ComposeTest(unittest.TestCase):
                 self.assertLessEqual(gap(p.rotation, rotation_facing(g.site.dir)), config.TURN_JITTER + 1e-9)
                 # The model's front (-y), turned, points downhill: away from the raised terrain.
                 front = turned((0.0, -1.0), p.rotation)
-                self.assertGreater(front[0] * g.site.dir[0] + front[1] * g.site.dir[1], math.cos(config.TURN_JITTER) - 1e-9)
+                self.assertGreater(
+                    front[0] * g.site.dir[0] + front[1] * g.site.dir[1], math.cos(config.TURN_JITTER) - 1e-9
+                )
                 step = 3.0
-                self.assertGreater(bilinear(self.vz, g.site.x - front[0] * step, g.site.y - front[1] * step), bilinear(self.vz, g.site.x + front[0] * step, g.site.y + front[1] * step))
+                self.assertGreater(
+                    bilinear(self.vz, g.site.x - front[0] * step, g.site.y - front[1] * step),
+                    bilinear(self.vz, g.site.x + front[0] * step, g.site.y + front[1] * step),
+                )
 
     def test_rock_waterfalls_are_embedded_in_the_wall(self) -> None:  # operator 2026-11-20: not floating in front of it
         for g in self.plan.groups:
@@ -254,21 +288,28 @@ class ComposeTest(unittest.TestCase):
                 share = compose.embedded(self.plan.ground, MODELS, p, g.surface)
                 self.assertGreaterEqual(share, config.EMBED[0] - 0.02, (g.site, p))
                 # The wall behind it is higher still, and it stands uphill of the basin.
-                self.assertGreater(bilinear(self.plan.ground, p.x - g.site.dir[0], p.y - g.site.dir[1]), bilinear(self.plan.ground, p.x, p.y))
+                self.assertGreater(
+                    bilinear(self.plan.ground, p.x - g.site.dir[0], p.y - g.site.dir[1]),
+                    bilinear(self.plan.ground, p.x, p.y),
+                )
                 self.assertLess((p.x - g.basin[0]) * g.site.dir[0] + (p.y - g.basin[1]) * g.site.dir[1], 0.0)
 
     def test_a_floating_rock_waterfall_is_a_problem(self) -> None:  # negative
         g = self.plan.groups[0]
-        out = g.falls[0]._replace(x=g.basin[0], y=g.basin[1])  # in the basin: nothing covers it
-        bad = build.Plan(self.plan.ground, (g._replace(falls=(out,) + g.falls[1:]),) + self.plan.groups[1:])
+        out = g.falls[0].model_copy(update={"x": g.basin[0], "y": g.basin[1]})  # in the basin: nothing covers it
+        bad = self.with_first(g.model_copy(update={"falls": (out, *g.falls[1:])}))
         self.assertTrue(any("is embedded" in line for line in build.problems(self.vz, bad, MODELS)))
         self.assertEqual(build.problems(self.vz, self.plan, MODELS), [])
 
     def test_a_fall_turned_off_the_normal_is_a_problem(self) -> None:  # negative
         g = self.plan.groups[0]
-        wrong = g.falls[0]._replace(rotation=(g.falls[0].rotation + 1.0) % math.tau)
-        bad = build.Plan(self.plan.ground, (g._replace(falls=(wrong,) + g.falls[1:]),) + self.plan.groups[1:])
-        self.assertTrue(any("off the wall normal" in line for line in build.problems(self.vz, bad)))
+        wrong = g.falls[0].model_copy(update={"rotation": (g.falls[0].rotation + 1.0) % math.tau})
+        bad = self.with_first(g.model_copy(update={"falls": (wrong, *g.falls[1:])}))
+        self.assertTrue(any("off the wall normal" in line for line in build.problems(self.vz, bad, MODELS)))
+
+    def with_first(self, group: compose.Group) -> build.Plan:
+        """The plan with its first group replaced."""
+        return build.Plan(ground=self.plan.ground, groups=(group, *self.plan.groups[1:]))
 
     def test_sizes_and_turns_vary(self) -> None:
         rock = [p for g in self.plan.groups for p in g.falls if p.kind == config.ROCK_FALL]
@@ -287,7 +328,9 @@ class ComposeTest(unittest.TestCase):
             wet = [q for p in g.falls if p.kind == config.ROCK_FALL for q in compose.landings(MODELS, p)]
             for r in g.rocks:
                 self.assertEqual(r.kind, config.ROCK)
-                self.assertLessEqual(math.hypot(r.x - g.basin[0], r.y - g.basin[1]), config.ROCK_SPREAD * config.BASIN_RADIUS + 1e-9)
+                self.assertLessEqual(
+                    math.hypot(r.x - g.basin[0], r.y - g.basin[1]), config.ROCK_SPREAD * config.BASIN_RADIUS + 1e-9
+                )
                 self.assertAlmostEqual(r.z, bilinear(self.plan.ground, r.x, r.y) - config.ROCK_SINK, places=6)
                 self.assertLessEqual(r.z, g.edge)  # in the basin, not on the wall
                 for q in wet:
@@ -306,11 +349,11 @@ class ComposeTest(unittest.TestCase):
     def test_a_group_does_not_depend_on_the_other_sites(self) -> None:
         alone = build.make(self.vz, [self.sites[3]], MODELS).groups[0]
         held = self.plan.groups[3]
-        self.assertEqual([p._replace(site=0) for p in held.falls], list(alone.falls))
-        self.assertEqual([r._replace(site=0) for r in held.rocks], list(alone.rocks))
+        self.assertEqual([p.model_copy(update={"site": 0}) for p in held.falls], list(alone.falls))
+        self.assertEqual([r.model_copy(update={"site": 0}) for r in held.rocks], list(alone.rocks))
 
 
-def compose_top(p) -> float:
+def compose_top(p: Placement) -> float:
     return p.z + MODELS.falls[p.kind][p.variation].hi[2] * p.scale
 
 
@@ -347,8 +390,12 @@ class ApplyTest(unittest.TestCase):
         ids = [el.get("Id") for el in placed]
         self.assertEqual(len(ids), len(set(ids)))
         kinds = [el.get("Type") for el in placed]
-        self.assertEqual(kinds.count(config.ROCK_FALL), sum(1 for g in plan.groups for p in g.falls if p.kind == config.ROCK_FALL))
-        self.assertEqual(kinds.count(config.FALL), sum(1 for g in plan.groups for p in g.falls if p.kind == config.FALL))
+        self.assertEqual(
+            kinds.count(config.ROCK_FALL), sum(1 for g in plan.groups for p in g.falls if p.kind == config.ROCK_FALL)
+        )
+        self.assertEqual(
+            kinds.count(config.FALL), sum(1 for g in plan.groups for p in g.falls if p.kind == config.FALL)
+        )
         self.assertEqual(kinds.count(config.ROCK), sum(len(g.rocks) for g in plan.groups))
         self.assertNotIn(config.ROCK_SOURCE, kinds)  # negative: no rock with the stock footprint
         rise = water_build.doodad_rise(self.map)
@@ -361,20 +408,26 @@ class ApplyTest(unittest.TestCase):
         for el in ET.fromstring((self.map / "Objects").read_bytes()):
             if el.get("Type") not in (config.ROCK_FALL, config.FALL):
                 continue
-            x, y, _z = (float(v) for v in el.get("Position").split(","))
-            front = turned((0.0, -1.0), float(el.get("Rotation")))
+            x, y, _z = floats(el, "Position")
+            front = turned((0.0, -1.0), float(attr(el, "Rotation")))
             # Behind the fall the ground is higher than in front of it (the uncut bowl).
-            self.assertGreater(bilinear(self.vz, x - front[0] * 5, y - front[1] * 5), bilinear(self.vz, x + front[0] * 5, y + front[1] * 5))
+            self.assertGreater(
+                bilinear(self.vz, x - front[0] * 5, y - front[1] * 5),
+                bilinear(self.vz, x + front[0] * 5, y + front[1] * 5),
+            )
             self.assertEqual({f.get("Index") for f in el.findall("Flag")}, {"HeightAbsolute", "ForcePlacement"})
 
     def test_the_rim_stays_walkable(self) -> None:
         self.assertEqual((self.map / "CellAttribute_Pnp").read_bytes(), self.pathing)  # negative: no pathing painted
         actors = (self.map / "Base.SC2Data" / "GameData" / "ActorData.xml").read_text(encoding="utf-8")
-        entry = ET.fromstring(actors).find(f"CActorDoodad[@id='{config.ROCK}']")
+        entry = child(ET.fromstring(actors), f"CActorDoodad[@id='{config.ROCK}']")
         self.assertEqual(entry.get("parent"), config.ROCK_SOURCE)
-        self.assertEqual(entry.find("Footprint").get("value"), config.NONE_FOOTPRINT)
-        self.assertEqual(entry.find("Model").get("value"), config.ROCK_SOURCE)
-        footprint = ET.fromstring((self.map / "Base.SC2Data" / "GameData" / "FootprintData.xml").read_text(encoding="utf-8")).find(f"CFootprint[@id='{config.NONE_FOOTPRINT}']")
+        self.assertEqual(attr(child(entry, "Footprint"), "value"), config.NONE_FOOTPRINT)
+        self.assertEqual(attr(child(entry, "Model"), "value"), config.ROCK_SOURCE)
+        footprint = child(
+            ET.fromstring((self.map / "Base.SC2Data" / "GameData" / "FootprintData.xml").read_text(encoding="utf-8")),
+            f"CFootprint[@id='{config.NONE_FOOTPRINT}']",
+        )
         self.assertEqual({row.get("value") for row in footprint.iter("Rows")}, {"."})  # no blocked cell
 
     def test_preload_lists_what_was_placed(self) -> None:

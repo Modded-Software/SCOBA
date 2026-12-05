@@ -7,7 +7,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import workpaths
+from hdtex.sc2.casc import Casc
+from hdtex.sc2.sources import DEPENDENCY_ARCHIVES
 from project_root import project_root
+
+WORK_ARG = 2  # argv index of the --refresh work folder
 
 # Models whose Occlusion resolves to Show, or to nothing (the engine
 # default; Kerrigan sets none and shows a silhouette), in the map's
@@ -102,16 +106,15 @@ def catalog_entries(paths: list[Path]) -> list[tuple[str, str | None, str | None
 
 def refresh(work: Path) -> list[str]:
     """Read every dependency ModelData.xml from the game storage; write the JSON."""
-    from hdtex.sc2.casc import Casc
-    from hdtex.sc2.sources import DEPENDENCY_ARCHIVES
-
     casc = Casc()
     names = [a + "\\base.sc2data\\gamedata\\modeldata.xml" for a in DEPENDENCY_ARCHIVES[DEPENDENCY]]
     present = set(casc.find(["modeldata.xml"]))
     stored = [n for n in names if n in present]
     files = casc.extract(stored, work)
     ids = resolve_show(catalog_entries([files[n] for n in stored]))
-    (project_root() / SILHOUETTE_JSON).write_text(json.dumps({"archives": stored, "models": ids}, indent=1) + "\n", encoding="utf-8")
+    (project_root() / SILHOUETTE_JSON).write_text(
+        json.dumps({"archives": stored, "models": ids}, indent=1) + "\n", encoding="utf-8"
+    )
     return ids
 
 
@@ -131,7 +134,7 @@ def disable_unit_silhouettes(map_dir: Path) -> list[str]:
 
 def main(argv: list[str]) -> int:
     if len(argv) > 1 and argv[1] == "--refresh":
-        ids = refresh(Path(argv[2]) if len(argv) > 2 else workpaths.path("SC2_TMP") / "modeldata")
+        ids = refresh(Path(argv[WORK_ARG]) if len(argv) > WORK_ARG else workpaths.path("SC2_TMP") / "modeldata")
         print(f"{len(ids)} silhouette models written to {SILHOUETTE_JSON}")
         return 0
     map_dir = Path(argv[1]) if len(argv) > 1 else workpaths.path("SC2_BUILT_MAP")

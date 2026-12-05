@@ -11,21 +11,35 @@ from __future__ import annotations
 import hashlib
 import re
 import shutil
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 from project_root import project_root
+from testkit.tests.procs import Exited, Run, exited
 
 SCRIPT = project_root() / "scripts" / "setup" / "deps.sh"
 # The pins as deps.sh names them: PHOTOCRAFT_<name>="<value>".
-PINS = dict(re.findall(r'^PHOTOCRAFT_(\w+)="([^"$]*)"$', SCRIPT.read_text(encoding="utf-8"), re.M))
+PINS = dict(re.findall(r'^PHOTOCRAFT_(\w+)="([^"$]*)"$', SCRIPT.read_text(encoding="utf-8"), re.MULTILINE))
 LICENCES = ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE", "ATTRIBUTION.md")
 # The system commands the script and the stubs may use.
 SYSTEM_COMMANDS = (
-    "bash", "dirname", "mkdir", "install", "nproc", "cat", "chmod", "rm", "basename", "sha256sum", "cut",
-    "mv", "cp", "stat", "env", "truncate",
+    "bash",
+    "dirname",
+    "mkdir",
+    "install",
+    "nproc",
+    "cat",
+    "chmod",
+    "rm",
+    "basename",
+    "sha256sum",
+    "cut",
+    "mv",
+    "cp",
+    "stat",
+    "env",
+    "truncate",
 )
 # The renderer as the build leaves it: it writes each file it is asked for, and one picture per group.
 RENDERER = """#!/bin/sh
@@ -33,7 +47,8 @@ previous=
 for word in "$@"; do
   if [ "$previous" = "--out" ]; then : > "$word"; fi
   case "$word" in
-    *'"dir":"'*) folder=${word#*\\"dir\\":\\"}; folder=${folder%%\\"*}; : > "$folder/plane_0000_b.png"; : > "$folder/plane_0001_a.png" ;;
+    *'"dir":"'*) folder=${word#*\\"dir\\":\\"}; folder=${folder%%\\"*}
+      : > "$folder/plane_0000_b.png"; : > "$folder/plane_0001_a.png" ;;
   esac
   previous=$word
 done
@@ -62,7 +77,8 @@ class PhotocraftDepsTest(unittest.TestCase):
         self.calls.touch()
         for name in SYSTEM_COMMANDS:
             found = shutil.which(name)
-            self.assertIsNotNone(found, name)
+            if found is None:
+                self.fail(f"the host has no {name}")
             (self.system / name).symlink_to(found)
         # deps.sh sources its PhotoCraft steps from the repo root it is given.
         (self.root / "scripts/setup/photocraft.sh").symlink_to(SCRIPT.with_name("photocraft.sh"))
@@ -78,7 +94,9 @@ class PhotocraftDepsTest(unittest.TestCase):
         path.write_text(f'#!/bin/sh\necho "{path.name} $*" >> "{self.calls}"\n{body}', encoding="utf-8")
         path.chmod(0o755)
 
-    def machine(self, *, archive_as_pinned: bool = True, patches_fit: bool = True, module_bytes: int = 2 * 1024 * 1024) -> None:
+    def machine(
+        self, *, archive_as_pinned: bool = True, patches_fit: bool = True, module_bytes: int = 2 * 1024 * 1024
+    ) -> None:
         """The build's tools as stubs. Each leaves what the next step reads."""
         licences = " ".join(LICENCES)
         self.stub(
@@ -99,18 +117,19 @@ class PhotocraftDepsTest(unittest.TestCase):
             path = self.stubs / "sha256sum"
             path.write_text(
                 "#!/bin/sh\n"
-                f'case "$1" in *.tar.gz) echo "{PINS["TRUNK_SHA256"]}  $1" ;; *) exec "{self.system}/sha256sum" "$@" ;; esac\n',
+                f'case "$1" in *.tar.gz) echo "{PINS["TRUNK_SHA256"]}  $1" ;;'
+                f' *) exec "{self.system}/sha256sum" "$@" ;; esac\n',
                 encoding="utf-8",
             )
             path.chmod(0o755)
         self.stub(
             self.tools / "bin/trunk",
             "mkdir -p ../../dist/web\n"
-            "echo '<script type=\"module\" src=\"./editor.js\"></script>' > ../../dist/web/index.html\n"
+            'echo \'<script type="module" src="./editor.js"></script>\' > ../../dist/web/index.html\n'
             "echo built > ../../dist/web/editor.js\n"
             f"truncate -s {module_bytes} ../../dist/web/editor_bg.wasm\n",
         )
-        toolchain = self.tools / f'rustup/toolchains/{PINS["RUST"]}-{PINS["HOST"]}/bin'
+        toolchain = self.tools / f"rustup/toolchains/{PINS['RUST']}-{PINS['HOST']}/bin"
         self.stub(
             toolchain / "cargo",
             'mkdir -p "$CARGO_TARGET_DIR/release"\n'
@@ -126,14 +145,16 @@ class PhotocraftDepsTest(unittest.TestCase):
     def pins(self) -> str:
         """The pins record deps.sh writes for the current pins and patches."""
         lines = [
-            f'photocraft {PINS["TAG"]} {PINS["COMMIT"]}',
-            f'rust {PINS["RUST"]} {PINS["HOST"]} wasm32-unknown-unknown',
-            f'trunk {PINS["TRUNK"]} {PINS["TRUNK_SHA256"]}',
-            f'renderer {PINS["CLI_BUILD"]}',
+            f"photocraft {PINS['TAG']} {PINS['COMMIT']}",
+            f"rust {PINS['RUST']} {PINS['HOST']} wasm32-unknown-unknown",
+            f"trunk {PINS['TRUNK']} {PINS['TRUNK_SHA256']}",
+            f"renderer {PINS['CLI_BUILD']}",
             "fonts none",
         ]
-        for patch in sorted(self.patches.glob("*.patch")):
-            lines.append(f"patch {patch.name} {hashlib.sha256(patch.read_bytes()).hexdigest()}")
+        lines.extend(
+            f"patch {patch.name} {hashlib.sha256(patch.read_bytes()).hexdigest()}"
+            for patch in sorted(self.patches.glob("*.patch"))
+        )
         return "\n".join(lines) + "\n"
 
     def installed(self, pins: str, mark: str = "the old site") -> None:
@@ -146,7 +167,7 @@ class PhotocraftDepsTest(unittest.TestCase):
         cli.chmod(0o755)
         (self.home / "photocraft.pins").write_text(pins, encoding="utf-8")
 
-    def run_deps(self, command: str, status: int) -> subprocess.CompletedProcess[str]:
+    def run_deps(self, command: str, status: int) -> Exited:
         """Run deps.sh; it must end with `status`. Another status fails the test with all it printed."""
         env = {
             "HOME": str(self.root.parent / "home"),
@@ -159,9 +180,7 @@ class PhotocraftDepsTest(unittest.TestCase):
             "SC2_INSTALL": str(self.root.parent / "sc2"),
             "PHOTOCRAFT_HOME": str(self.home),
         }
-        result = subprocess.run(
-            [str(self.system / "bash"), str(SCRIPT), command], env=env, text=True, capture_output=True
-        )
+        result = exited([str(self.system / "bash"), str(SCRIPT), command], Run(env=env))
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         return result
 
@@ -188,7 +207,7 @@ class PhotocraftDepsTest(unittest.TestCase):
         self.machine()
         patch = self.add_patch()
         result = self.run_deps("photocraft", 0)
-        self.assertIn(f'installed photocraft {PINS["TAG"]}: {self.home}', result.stdout)
+        self.assertIn(f"installed photocraft {PINS['TAG']}: {self.home}", result.stdout)
         # The site, the renderer and the record of what they were built from.
         self.assertIn("./editor.js", (self.home / "site/index.html").read_text(encoding="utf-8"))
         self.assertEqual((self.home / "site/editor_bg.wasm").stat().st_size, 2 * 1024 * 1024)
@@ -209,12 +228,15 @@ class PhotocraftDepsTest(unittest.TestCase):
         self.assertFalse(self.home.with_name("photocraft.old").exists())
 
         calls = self.calls_made()
-        clone = f'git -c advice.detachedHead=false clone --depth 1 --branch {PINS["TAG"]} {PINS["REPO"]} {self.src}'
-        tree = f'git -c advice.detachedHead=false clone --depth 1 --branch {PINS["TAG"]} file://{self.src} {self.tree}'
+        clone = f"git -c advice.detachedHead=false clone --depth 1 --branch {PINS['TAG']} {PINS['REPO']} {self.src}"
+        tree = f"git -c advice.detachedHead=false clone --depth 1 --branch {PINS['TAG']} file://{self.src} {self.tree}"
         apply = f"git -C {self.tree} apply {patch}"
         site = "trunk build --release --locked"
-        renderer = f'cargo build {PINS["CLI_BUILD"]}'
-        toolchain = f'rustup toolchain install {PINS["RUST"]} --profile minimal --target wasm32-unknown-unknown --no-self-update'
+        renderer = f"cargo build {PINS['CLI_BUILD']}"
+        toolchain = (
+            f"rustup toolchain install {PINS['RUST']} --profile minimal --target wasm32-unknown-unknown"
+            " --no-self-update"
+        )
         for call in (toolchain, clone, tree, apply, site, renderer):
             self.assertIn(call, calls)
         # The order: the toolchain, the clone, the fresh tree, its patches, then the two builds.
@@ -223,7 +245,17 @@ class PhotocraftDepsTest(unittest.TestCase):
         # Negative: the patch goes to the build tree, never to the first clone.
         self.assertFalse(any(call.startswith(f"git -C {self.src} apply") for call in calls), calls)
         # One log per step.
-        for step in ("toolchain", "trunk", "clone", "tree", "build-site", "build-renderer", "check-site", "check-renderer", "install"):
+        for step in (
+            "toolchain",
+            "trunk",
+            "clone",
+            "tree",
+            "build-site",
+            "build-renderer",
+            "check-site",
+            "check-renderer",
+            "install",
+        ):
             self.assertTrue((self.logs / f"{step}.log").is_file(), step)
 
     def test_a_present_install_at_the_pins_does_no_work(self) -> None:
@@ -231,7 +263,7 @@ class PhotocraftDepsTest(unittest.TestCase):
         self.add_patch()
         self.installed(self.pins())
         result = self.run_deps("photocraft", 0)
-        self.assertIn(f'photocraft present: {self.home} ({PINS["TAG"]})', result.stdout)
+        self.assertIn(f"photocraft present: {self.home} ({PINS['TAG']})", result.stdout)
         self.assertEqual(self.calls_made(), [])  # negative: no clone, no toolchain, no build
         self.assertEqual((self.home / "site/index.html").read_text(encoding="utf-8"), "the old site")
         self.assertFalse(self.logs.exists())
@@ -241,14 +273,19 @@ class PhotocraftDepsTest(unittest.TestCase):
     def test_check_names_no_install_as_optional_with_the_command(self) -> None:
         # The machine of the test lacks the required tools of the project: the check ends with 1.
         result = self.run_deps("check", 1)
-        self.assertRegex(result.stdout, r"(?m)^OPTIONAL +photocraft +not installed; only texture editing needs it \(make install-photocraft\)$")
+        self.assertRegex(
+            result.stdout,
+            r"(?m)^OPTIONAL +photocraft +not installed; only texture editing needs it \(make install-photocraft\)$",
+        )
         self.assertNotRegex(result.stdout, r"(?m)^MISSING +photocraft ")
 
     def test_check_names_a_pinned_install(self) -> None:
         self.installed(self.pins())
         # The machine of the test lacks the required tools of the project: the check ends with 1.
         result = self.run_deps("check", 1)
-        self.assertRegex(result.stdout, rf'(?m)^OK +photocraft +{re.escape(str(self.home))} \({re.escape(PINS["TAG"])}\)$')
+        self.assertRegex(
+            result.stdout, rf"(?m)^OK +photocraft +{re.escape(str(self.home))} \({re.escape(PINS['TAG'])}\)$"
+        )
 
     def test_check_names_the_pin_a_stale_install_was_built_without(self) -> None:
         self.installed(self.pins())
@@ -256,14 +293,21 @@ class PhotocraftDepsTest(unittest.TestCase):
         # The machine of the test lacks the required tools of the project: the check ends with 1.
         result = self.run_deps("check", 1)
         pin = f"patch {patch.name} {hashlib.sha256(patch.read_bytes()).hexdigest()}"
-        self.assertRegex(result.stdout, rf'(?m)^OPTIONAL +photocraft +stale: built without the pin "{re.escape(pin)}"; run: make install-photocraft$')
+        self.assertRegex(
+            result.stdout,
+            rf'(?m)^OPTIONAL +photocraft +stale: built without the pin "{re.escape(pin)}";'
+            r" run: make install-photocraft$",
+        )
         self.assertNotRegex(result.stdout, r"(?m)^OK +photocraft ")
 
     def test_check_names_an_install_built_with_a_pin_that_is_gone(self) -> None:
         self.installed(self.pins() + "patch 0009-gone.patch 00\n")
         # The machine of the test lacks the required tools of the project: the check ends with 1.
         result = self.run_deps("check", 1)
-        self.assertRegex(result.stdout, r"(?m)^OPTIONAL +photocraft +stale: built with a pin that is gone; run: make install-photocraft$")
+        self.assertRegex(
+            result.stdout,
+            r"(?m)^OPTIONAL +photocraft +stale: built with a pin that is gone; run: make install-photocraft$",
+        )
 
     def test_a_stale_install_is_built_again(self) -> None:
         self.machine()
@@ -282,7 +326,7 @@ class PhotocraftDepsTest(unittest.TestCase):
         result = self.run_deps("photocraft", 1)
         log = self.logs / "trunk.log"
         self.assertIn(f"photocraft: step 'trunk' failed; log: {log}", result.stderr)
-        self.assertIn(f'not {PINS["TRUNK_SHA256"]}', log.read_text(encoding="utf-8"))
+        self.assertIn(f"not {PINS['TRUNK_SHA256']}", log.read_text(encoding="utf-8"))
         calls = self.calls_made()
         # Negative: nothing is unpacked, cloned or built after the failed step.
         self.assertFalse(any(call.startswith(("tar ", "git ", "trunk ", "cargo ")) for call in calls), calls)
@@ -295,7 +339,7 @@ class PhotocraftDepsTest(unittest.TestCase):
         result = self.run_deps("photocraft", 1)
         log = self.logs / "tree.log"
         self.assertIn(f"photocraft: step 'tree' failed; log: {log}", result.stderr)
-        self.assertIn(f'patch 0001-host-bridge.patch does not apply to {PINS["TAG"]}', log.read_text(encoding="utf-8"))
+        self.assertIn(f"patch 0001-host-bridge.patch does not apply to {PINS['TAG']}", log.read_text(encoding="utf-8"))
         self.assertFalse(any(call.startswith(("trunk ", "cargo ")) for call in self.calls_made()))
         self.old_install_is_kept()
 
@@ -313,12 +357,12 @@ class PhotocraftDepsTest(unittest.TestCase):
 
     def test_a_first_clone_at_another_commit_stops_the_steps(self) -> None:
         self.machine()
-        git = (self.stubs / "git").read_text(encoding="utf-8").replace(f'echo {PINS["COMMIT"]}', f'echo {"1" * 40}')
+        git = (self.stubs / "git").read_text(encoding="utf-8").replace(f"echo {PINS['COMMIT']}", f"echo {'1' * 40}")
         (self.stubs / "git").write_text(git, encoding="utf-8")
         result = self.run_deps("photocraft", 1)
         log = self.logs / "tree.log"
         self.assertIn(f"photocraft: step 'tree' failed; log: {log}", result.stderr)
-        self.assertIn(f'names {"1" * 40}, not {PINS["COMMIT"]}', log.read_text(encoding="utf-8"))
+        self.assertIn(f"names {'1' * 40}, not {PINS['COMMIT']}", log.read_text(encoding="utf-8"))
         self.assertFalse(any(call.startswith(("trunk ", "cargo ")) for call in self.calls_made()))
         self.assertFalse(self.home.exists())  # negative: no install is made
 

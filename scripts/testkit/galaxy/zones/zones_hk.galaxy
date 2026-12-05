@@ -1,0 +1,178 @@
+// Zone control harness, group hk (R-HK-1..8): the pack timer, its size, its
+// point, the burrowed spawn, the unburrow after 1 s, the attack orders.
+
+const int c_ZT_HK_SAMPLES = 50;
+
+// Random points: how many break the spawn rule, how many are null.
+void gf_ZtHkPoints (string lp_s) {
+    int lv_i;
+    int lv_bad = 0;
+    int lv_none = 0;
+    int lv_tries = 0;
+    point lv_p;
+
+    for (lv_i = 0; lv_i < c_ZT_HK_SAMPLES; lv_i += 1) {
+        lv_p = gf_HkPoint();
+        lv_tries += gv_hkLastTries;
+        if (lv_p == null) {
+            lv_none += 1;
+            continue;
+        }
+        if (PathingType(lv_p) != c_pathingGround || !PointPathingPassable(lv_p) || gf_HkStructuresNear(lv_p, c_HK_CLEAR) > 0) {
+            lv_bad += 1;
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ptBad", lv_bad);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ptNone", lv_none);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ptTries", lv_tries);
+}
+
+// The pack's engine state at one moment.
+void gf_ZtHkSnap (string lp_s, string lp_k) {
+    int lv_n = 0;
+    int lv_burrowed = 0;
+    int lv_up = 0;
+    int lv_owner8 = 0;
+    int lv_attack = 0;
+    int lv_targetOk = 0;
+    int lv_nearest = 0;
+    int lv_invuln = 0;
+    unitgroup lv_enemy = gf_HkEnemyStructures();
+    unit lv_u;
+    unit lv_t;
+    unit lv_c;
+    string lv_raw = "";
+    string lv_order = "";
+    string lv_one;
+    order lv_o;
+
+    UnitGroupLoopBegin(gv_hkPack);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        lv_u = UnitGroupLoopCurrent();
+        if (!UnitIsAlive(lv_u)) {
+            continue;
+        }
+        lv_n += 1;
+        if (UnitGetType(lv_u) == c_HK_BURROWED) { lv_burrowed += 1; }
+        if (UnitGetType(lv_u) == c_HK_UP) { lv_up += 1; }
+        if (UnitGetOwner(lv_u) == c_HK_PLAYER) { lv_owner8 += 1; }
+        if (UnitTestState(lv_u, c_unitStateInvulnerable)) { lv_invuln += 1; }
+        // Raw: every unit's first order: ability, target type, distance, and
+        // the target unit's type; "idle" for none (run 20261204-003854: one
+        // of two had no attack at t40).
+        if (UnitOrderCount(lv_u) == 0) {
+            lv_one = "idle";
+        }
+        else {
+            lv_o = UnitOrder(lv_u, 0);
+            lv_one = AbilityCommandGetAbility(OrderGetAbilityCommand(lv_o)) + "/" + IntToString(OrderGetTargetType(lv_o)) + "/"
+                + IntToString(FixedToInt(DistanceBetweenPoints(UnitGetPosition(lv_u), OrderGetTargetPosition(lv_o))));
+            if (OrderGetTargetUnit(lv_o) != null) {
+                lv_one = lv_one + "/" + UnitGetType(OrderGetTargetUnit(lv_o)) + "/" + IntToString(UnitGetOwner(OrderGetTargetUnit(lv_o)));
+            }
+        }
+        lv_order = lv_order + IntToString(lv_n) + ":" + lv_one + " ";
+        if (UnitOrderCount(lv_u) > 0 && UnitOrderHasAbil(lv_u, "attack")) {
+            lv_attack += 1;
+            // The engine keeps a unit target, or (target out of sight, run
+            // 20261203-065818) the target's position: the structure at it.
+            lv_t = OrderGetTargetUnit(UnitOrder(lv_u, 0));
+            if (lv_t == null) {
+                lv_t = UnitGroupClosestToPoint(lv_enemy, OrderGetTargetPosition(UnitOrder(lv_u, 0)));
+                if (lv_t != null && DistanceBetweenPoints(UnitGetPosition(lv_t), OrderGetTargetPosition(UnitOrder(lv_u, 0))) > 1.0) {
+                    lv_t = null;
+                }
+            }
+            if (lv_t != null && UnitGroupHasUnit(lv_enemy, lv_t)) {
+                lv_targetOk += 1;
+            }
+            lv_c = UnitGroupClosestToPoint(lv_enemy, UnitGetPosition(lv_u));
+            if (lv_t != null && lv_c != null && DistanceBetweenPoints(UnitGetPosition(lv_u), UnitGetPosition(lv_t)) <= DistanceBetweenPoints(UnitGetPosition(lv_u), UnitGetPosition(lv_c)) + 2.0) {
+                lv_nearest += 1;
+            }
+            if (lv_t != null && lv_raw == "") {
+                lv_raw = UnitGetType(lv_t) + "/" + IntToString(UnitGetOwner(lv_t)) + "/" + IntToString(FixedToInt(DistanceBetweenPoints(UnitGetPosition(lv_u), UnitGetPosition(lv_t))));
+            }
+        }
+    }
+    UnitGroupLoopEnd();
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "N", lv_n);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Burrowed", lv_burrowed);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Up", lv_up);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Owner8", lv_owner8);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Invuln", lv_invuln);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Attack", lv_attack);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "TargetOk", lv_targetOk);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Nearest", lv_nearest);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Unburrows", gv_hkUnburrowOrders);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Enemies", UnitGroupCount(lv_enemy, c_unitCountAlive));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "TargetRaw", lv_raw);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "OrderRaw", lv_order);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "ScriptAttacks", gv_hkAttackOrders);
+}
+
+void gf_ZtHk () {
+    string lv_s = "zt_hk";
+    int lv_l1 = gv_lEVEL[1];
+    int lv_l2 = gv_lEVEL[2];
+    int lv_l4 = gv_lEVEL[4];
+    bool lv_p2 = gf_RosterPlayed(2);
+    int lv_packs;
+    int lv_n;
+    unit lv_d;
+
+    gf_ZtReset();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "periodMs", FixedToInt(TimerGetDuration(gv_hkTimer) * 1000.0));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "periodic", TimerGetRemaining(gv_hkTimer) > 0.0);
+
+    // Size: one per 3 levels of the played Terran seats, rounded; Zerg ignored.
+    for (lv_n = 0; lv_n <= 62; lv_n += 1) {
+        BankValueSetFromInt(gv_dbgBank, lv_s, "of" + IntToString(lv_n), gf_HkSizeOfLevels(lv_n));
+    }
+    gv_lEVEL[1] = 7;
+    gv_lEVEL[2] = 5;
+    gv_lEVEL[4] = 7;
+    gf_RosterPlay(2, true);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "size75", gf_HkPackSize());
+    gf_RosterPlay(2, false);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "size7", gf_HkPackSize());
+
+    // Points.
+    gf_ZtHkPoints(lv_s);
+    lv_d = gf_ZtPut(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, c_ZT_X_CENTER, 0.0, false);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "okAtDepot", gf_HkPointOk(UnitGetPosition(lv_d)));
+    gf_ZtReset();
+
+    // A timed pack, run as the timer runs it, on its own thread.
+    lv_packs = gv_hkPacks;
+    gv_hkUnburrowOrders = 0;
+    gv_hkOn = true;
+    TriggerExecute(gt_HkPack, true, false);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "packs", gv_hkPacks - lv_packs);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "count", gv_hkLastCount);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "atOk", gf_HkPointOk(gv_hkLastAt));
+    gf_ZtHkSnap(lv_s, "t05");
+    Wait(1.5, c_timeGame);
+    gf_ZtHkSnap(lv_s, "t20");
+    Wait(2.0, c_timeGame);
+    gf_ZtHkSnap(lv_s, "t40");
+    gv_hkOn = false;
+    gf_ZtReset();
+
+    // No played Terran seat: no pack (negative).
+    lv_packs = gv_hkPacks;
+    gf_RosterPlay(1, false);
+    gv_hkOn = true;
+    gf_HkPackRun();
+    gv_hkOn = false;
+    gf_RosterPlay(1, true);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "noSeatPacks", gv_hkPacks - lv_packs);
+
+    gv_lEVEL[1] = lv_l1;
+    gv_lEVEL[2] = lv_l2;
+    gv_lEVEL[4] = lv_l4;
+    gf_RosterPlay(2, lv_p2);
+    gf_ZtReset();
+    BankSave(gv_dbgBank);
+}

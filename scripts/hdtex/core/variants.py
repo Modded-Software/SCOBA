@@ -22,8 +22,8 @@ from __future__ import annotations
 
 import os
 import re
-from typing import NamedTuple
 
+from .doc import Frozen
 from .interfaces import Plane
 from .store import offered_sizes
 
@@ -40,6 +40,7 @@ SCALE = 4
 MAX_INPUT = 2048  # per side, of what the upscaler takes
 MAX_OUTPUT = 4096  # per side, of what a step keeps
 REVISION = "~"  # parts a step's model from its revision: pbrify~2 (R-HD-158)
+FIRST_REVISED = 2  # the first revision a step names; the first make has none
 # A step: its model, its revision from 2 (the first make has none), its size.
 STEP = re.compile(r"([a-z0-9]+)(?:~([1-9][0-9]*))?(?:@([0-9]+))?")
 EDIT = "edit"  # the model of a plane a person changed
@@ -51,7 +52,62 @@ class VariantError(ValueError):
     """The text names no variant or recipe, or the texture cannot have it."""
 
 
-class Model(NamedTuple):
+class NotRecipe(VariantError):
+    def __init__(self, recipe: object) -> None:
+        super().__init__(f"a recipe is model@size steps joined by {JOIN}, the last without a size; got {recipe!r}")
+
+
+class NotStep(VariantError):
+    def __init__(self, number: int, recipe: str, part: str) -> None:
+        super().__init__(f"step {number} of {recipe!r} is {part!r}; a step is model@size, the last one model alone")
+
+
+class UnknownModel(VariantError):
+    def __init__(self, name: str, text: str) -> None:
+        super().__init__(f"unknown model {name!r} in {text!r}; models: {', '.join(MODELS)}")
+
+
+class NotSize(VariantError):
+    def __init__(self, text: str) -> None:
+        super().__init__(f"a size in {text!r} is a whole number of pixels")
+
+
+class NotRevision(VariantError):
+    def __init__(self, text: str) -> None:
+        super().__init__(f"a revision in {text!r} is a number from 2; the first make has none")
+
+
+class RevisionBelowOne(VariantError):
+    def __init__(self, revision: int) -> None:
+        super().__init__(f"a revision is a number from 1; got {revision}")
+
+
+class NotVariant(VariantError):
+    def __init__(self, variant: object) -> None:
+        super().__init__(f"a variant is {ORIGINAL!r} or model@size steps joined by {JOIN}; got {variant!r}")
+
+
+class NoSizeEnd(VariantError):
+    def __init__(self, variant: str) -> None:
+        super().__init__(f"a variant ends in @size; got {variant!r}")
+
+
+class NotMaxSide(VariantError):
+    def __init__(self, named: str) -> None:
+        super().__init__(f"{MAX_SIDE_ENV} is {named!r}; it is one of {', '.join(map(str, MAX_SIDES))}")
+
+
+class NotLongest(VariantError):
+    def __init__(self, longest: int) -> None:
+        super().__init__(f"a longest side is a positive number; got {longest}")
+
+
+class LastStepSize(VariantError):
+    def __init__(self, model: str) -> None:
+        super().__init__(f"{model} is the last step of its recipe: it names no size the next step takes")
+
+
+class Model(Frozen):
     id: str
     title: str
     colour_model: str  # the runner's model for colour planes
@@ -68,21 +124,23 @@ class Model(NamedTuple):
 # (O-HD-10). `seedvr2` invents detail, so it gets colour only (R-HD-122).
 MODELS = {
     "pbrify": Model(
-        "pbrify",
-        "PBRify",
-        "pbrify",
-        "fast",
-        False,
-        "sharp on colour; data planes get fast",
+        id="pbrify",
+        title="PBRify",
+        colour_model="pbrify",
+        data_model="fast",
+        invents=False,
+        note="sharp on colour; data planes get fast",
     ),
-    "fast": Model("fast", "Fast", "fast", "fast", False, "soft; every plane"),
+    "fast": Model(
+        id="fast", title="Fast", colour_model="fast", data_model="fast", invents=False, note="soft; every plane"
+    ),
     "seedvr2": Model(
-        "seedvr2",
-        "SeedVR2",
-        "seedvr2",
-        "fast",
-        True,
-        "invents detail; colour only, data planes get fast",
+        id="seedvr2",
+        title="SeedVR2",
+        colour_model="seedvr2",
+        data_model="fast",
+        invents=True,
+        note="invents detail; colour only, data planes get fast",
     ),
 }
 DATA_MODEL = "fast"  # the one model of a texture without a colour plane
@@ -93,54 +151,54 @@ def is_edit(name: str) -> bool:
     return EDIT_STEP.fullmatch(name) is not None
 
 
-class Step(NamedTuple):
+class Step(Frozen):
     model: Model
     size: int | None  # the size the next step takes; None for the last step of a recipe
-    revision: int = 1  # which make of the step it is; the first has no mark in the id
+    revision: int  # which make of the step it is; the first (1) has no mark in the id
 
     @property
     def edit(self) -> bool:
         return is_edit(self.model.id)
 
+    def given(self) -> int:
+        """The size the next step takes. The last step of a recipe has none."""
+        if self.size is None:
+            raise LastStepSize(self.model.id)
+        return self.size
+
 
 def _model(name: str, text: str) -> Model:
     if is_edit(name):
         # No runner knows it: nothing hands a plane to the model of an edit step.
-        return Model(name, "Edit", EDIT, EDIT, True, "a person's edit")
+        return Model(id=name, title="Edit", colour_model=EDIT, data_model=EDIT, invents=True, note="a person's edit")
     if name not in MODELS:
-        raise VariantError(
-            f"unknown model {name!r} in {text!r}; models: {', '.join(MODELS)}"
-        )
+        raise UnknownModel(name, text)
     return MODELS[name]
 
 
 def _size(value: str, text: str) -> int:
     size = int(value)
     if size < 1:
-        raise VariantError(f"a size in {text!r} is a whole number of pixels")
+        raise NotSize(text)
     return size
 
 
 def parse_recipe(recipe: object) -> tuple[Step, ...]:
     """The steps of a recipe: every step but the last has its size."""
-    parts = recipe.split(JOIN) if isinstance(recipe, str) and recipe else []
-    if not parts:
-        raise VariantError(
-            f"a recipe is model@size steps joined by {JOIN}, the last without a size; got {recipe!r}"
-        )
+    if not isinstance(recipe, str) or not recipe:
+        raise NotRecipe(recipe)
+    parts = recipe.split(JOIN)
     found = []
     for number, part in enumerate(parts, 1):
         match = STEP.fullmatch(part)
         last = number == len(parts)
         if match is None or (match.group(3) is None) != last:
-            raise VariantError(
-                f"step {number} of {recipe!r} is {part!r}; a step is model@size, the last one model alone"
-            )
+            raise NotStep(number, recipe, part)
         found.append(
             Step(
-                _model(match.group(1), recipe),
-                None if last else _size(match.group(3), recipe),
-                _revision(match.group(2), recipe),
+                model=_model(match.group(1), recipe),
+                size=None if last else _size(match.group(3), recipe),
+                revision=_revision(match.group(2), recipe),
             )
         )
     return tuple(found)
@@ -150,8 +208,8 @@ def _revision(value: str | None, text: str) -> int:
     """The revision a step names; without one, the first. `~1` names nothing: one variant has one id."""
     if value is None:
         return 1
-    if int(value) < 2:
-        raise VariantError(f"a revision in {text!r} is a number from 2; the first make has none")
+    if int(value) < FIRST_REVISED:
+        raise NotRevision(text)
     return int(value)
 
 
@@ -164,7 +222,7 @@ def revision_of(recipe: str) -> tuple[str, int]:
 def revised(recipe: str, revision: int) -> str:
     """The recipe with its last step at `revision`."""
     if revision < 1:
-        raise VariantError(f"a revision is a number from 1; got {revision}")
+        raise RevisionBelowOne(revision)
     plain, _now = revision_of(recipe)
     return plain if revision == 1 else f"{plain}{REVISION}{revision}"
 
@@ -174,12 +232,10 @@ def split(variant: object) -> tuple[str, int]:
     if variant == ORIGINAL:
         return "", 0
     if not isinstance(variant, str) or AT not in variant:
-        raise VariantError(
-            f"a variant is {ORIGINAL!r} or model@size steps joined by {JOIN}; got {variant!r}"
-        )
+        raise NotVariant(variant)
     recipe, _, size = variant.rpartition(AT)
     if not size.isdigit():
-        raise VariantError(f"a variant ends in @size; got {variant!r}")
+        raise NoSizeEnd(variant)
     parse_recipe(recipe)
     return recipe, _size(size, variant)
 
@@ -216,10 +272,7 @@ def prefixes(recipe: str) -> tuple[str, ...]:
     """The recipe after each of its steps: `a@1+b` gives `a`, `a@1+b`."""
     parts = recipe.split(JOIN)
     parse_recipe(recipe)
-    return tuple(
-        JOIN.join(parts[:count] + [parts[count].split(AT)[0]])
-        for count in range(len(parts))
-    )
+    return tuple(JOIN.join([*parts[:count], parts[count].split(AT)[0]]) for count in range(len(parts)))
 
 
 def fitted(longest: int, limit: int) -> int:
@@ -244,7 +297,7 @@ def after(longest: int, colour: bool) -> int:
 def input_side(steps: tuple[Step, ...], longest: int) -> int:
     """The longest side the last step of a recipe takes, made from an original with that longest side."""
     for step in steps[:-1]:
-        longest = longest if step.edit else min(after(longest, True), step.size or 0)
+        longest = longest if step.edit else min(after(longest, True), step.given())
     return longest
 
 
@@ -256,19 +309,18 @@ def own_size(steps: tuple[Step, ...], longest: int) -> int:
 
 def max_side() -> int:
     """The largest side a request may ask for: the setting TEXTURE_MAX_SIDE, read now; unset, MAX_OUTPUT."""
-    named = os.environ.get(MAX_SIDE_ENV, "")
-    if not named:
+    named = os.environ.get(MAX_SIDE_ENV)
+    if not named:  # unset or empty: the server reads both as unset (webviewer/src/server/core/textures.ts)
         return MAX_OUTPUT
     if not named.isdigit() or int(named) not in MAX_SIDES:
-        raise VariantError(
-            f"{MAX_SIDE_ENV} is {named!r}; it is one of {', '.join(map(str, MAX_SIDES))}"
-        )
+        raise NotMaxSide(named)
     return int(named)
 
 
 def factor_side(recipe: str, factor: int, longest: int, cap: int) -> tuple[int, str]:
-    """The side `factor` times the input of the recipe's last step gives, at most `cap`; and why it cannot be had (empty: it can).
+    """The side `factor` times the input of the recipe's last step gives, at most `cap`.
 
+    And why it cannot be had (empty: it can).
     `longest`: the original's longest side. The side is also at most what
     the recipe makes (`own_size`).
     """
@@ -279,8 +331,7 @@ def factor_side(recipe: str, factor: int, longest: int, cap: int) -> tuple[int, 
     side = min(given * factor, cap, own_size(steps, longest))
     if side <= given:
         return side, (
-            f"{factor}x of a side of {given} gives {side} here (the largest side is {cap}); "
-            "that adds nothing"
+            f"{factor}x of a side of {given} gives {side} here (the largest side is {cap}); that adds nothing"
         )
     return side, size_refusal(recipe, side, longest)
 
@@ -314,7 +365,7 @@ def refusal(recipe: str, longest: int, colour: bool) -> str:
     `longest` is a read side; an unread size is model_refusal's case.
     """
     if longest <= 0:
-        raise VariantError(f"a longest side is a positive number; got {longest}")
+        raise NotLongest(longest)
     if reason := model_refusal(recipe, colour):
         return reason
     steps = parse_recipe(recipe)
@@ -322,7 +373,7 @@ def refusal(recipe: str, longest: int, colour: bool) -> str:
         kept = sizes_of(step, longest if step.edit else after(longest, True))
         if step.size not in kept:
             return f"step {number} ({step.model.id}) is kept at {', '.join(map(str, kept))}, not at {step.size}"
-        longest = step.size or 0
+        longest = step.given()
     if steps[-1].edit:
         return f"{steps[-1].model.id} is a person's edit; a transfer of the edit makes it, a request cannot"
     last = steps[-1].model
@@ -347,8 +398,7 @@ def title(variant: str) -> str:
     recipe, size = split(variant)
     return (
         ", then ".join(
-            step.model.title + (f" #{step.revision}" if step.revision > 1 else "")
-            for step in parse_recipe(recipe)
+            step.model.title + (f" #{step.revision}" if step.revision > 1 else "") for step in parse_recipe(recipe)
         )
         + f" at {size}"
     )

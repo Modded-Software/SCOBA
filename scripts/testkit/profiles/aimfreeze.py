@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import itertools
 import time
 from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.framelog import ProbeFrame, probe_frames
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..framelog import parse_section
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
@@ -20,17 +23,21 @@ STATIC_FRAME_MS = 100
 PITCH_MIN = -95.0
 PITCH_MAX = 50.0
 PITCH_REST = -13.0
+STEP_TOL = 1  # clip steps off by one pass
+LEN_TOL_MS = 2
+SHOW = 5  # mismatches printed per check
+CLIP_PARTS = 2  # "Ready,<step>"
 
 
 def expected_step(camera_deg: float) -> int:
     aim = PITCH_REST - camera_deg
     ratio = max(0.0, min(1.0, (aim - PITCH_MIN) / (PITCH_MAX - PITCH_MIN)))
-    return max(1, min(PITCH_STEPS, int(round(ratio * (PITCH_STEPS - 1))) + 1))
+    return max(1, min(PITCH_STEPS, round(ratio * (PITCH_STEPS - 1)) + 1))
 
 
 def clip_step(text: str) -> int | None:
     parts = text.split(",")
-    if len(parts) != 2 or parts[0] != "Ready":
+    if len(parts) != CLIP_PARTS or parts[0] != "Ready":
         return None
     if not parts[1].isdigit():
         return None
@@ -55,7 +62,7 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     time.sleep(1.5)
     ctx.frames.capture("aimfreeze_hold1")
     time.sleep(1.0)
@@ -64,65 +71,43 @@ def on_ready(ctx, data: dict) -> None:
     ctx.frames.capture("aimfreeze_move1")
 
 
-def expected_frame(time_ms: int) -> int:
-    return int(round(time_ms / READY_FRAME_MS))
+def _frames(ctx: TestContext, checks: Checks) -> list[ProbeFrame]:
+    """Player-1 frame rows; a row without a needed field is a FAIL, not a zero."""
+    frames, broken = probe_frames(ctx.frame_data.get("frames", {}), 1)
+    checks.report("frames", "rows have every probe field", not broken, f"broken={broken[:SHOW]}")
+    return frames
 
 
-def check(ctx, data: dict, checks) -> None:
+def _steps(frames: list[ProbeFrame]) -> list[int]:
+    return sorted({step for step in (clip_step(f.uclip) for f in frames) if step is not None})
+
+
+def _animation(checks: Checks, rows: list[ProbeFrame]) -> None:
+    bad_clip = [(f.ms, clip_step(f.uclip), expected_step(f.pitch)) for f in rows]
+    bad_clip = [bad for bad in bad_clip if bad[1] is None or abs(bad[1] - bad[2]) > STEP_TOL]
+    bad_len = [(f.ms, f.ulen) for f in rows if abs(f.ulen - STATIC_FRAME_MS) > LEN_TOL_MS]
+    detail = f"bad_clip={len(bad_clip)} {bad_clip[:SHOW]} bad_len={len(bad_len)} {bad_len[:SHOW]}"
+    checks.report("freeze", "correct animation", bool(rows) and not bad_clip and not bad_len, detail)
+
+
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.eq("meta", "", "profile", "aimfreeze")
-    hold1_at = checks.value("freeze", "", "hold1At") or 0
-    hold2_at = checks.value("freeze", "", "hold2At") or 0
-    move1_at = checks.value("freeze", "", "move1At") or 0
-    move2_at = checks.value("freeze", "", "move2At") or 0
-    frames = parse_section(ctx.frame_data.get("frames", {}))
-    rows = [
-        record
-        for record in frames
-        if int(record["player"]) == 1
-        and hold1_at <= int(record["ms"]) <= move2_at
-    ]
-    hold_rows = [record for record in rows if int(record["ms"]) <= hold2_at]
-    move_rows = [record for record in rows if int(record["ms"]) >= move1_at]
-    bad_clip = []
-    bad_len = []
-    for record in rows:
-        step = clip_step(str(record.get("uclip", "")))
-        want = expected_step(int(record.get("pitch", 0)))
-        if step is None or abs(step - want) > 1:
-            bad_clip.append((int(record["ms"]), step, want))
-        length = int(record.get("ulen", -1))
-        if abs(length - STATIC_FRAME_MS) > 2:
-            bad_len.append((int(record["ms"]), length))
-    hold_steps = sorted({clip_step(str(record.get("uclip", ""))) for record in hold_rows})
-    move_steps = sorted({clip_step(str(record.get("uclip", ""))) for record in move_rows})
-    print(
-        f"freeze animation: hold={hold_steps} move={move_steps} "
-        f"bad_clip={len(bad_clip)} bad_len={len(bad_len)}"
-    )
-    if bad_clip:
-        print(f"freeze clip mismatches: {bad_clip[:5]}")
-    if bad_len:
-        print(f"freeze length mismatches: {bad_len[:5]}")
-    playing = not bad_clip and not bad_len
-    if playing:
-        print("freeze correct animation: PASS")
-    else:
-        print("freeze correct animation: FAIL")
-        checks.failures += 1
-    stable = True
-    for before, after in zip(rows, rows[1:]):
-        if int(before.get("pitch", 0)) != int(after.get("pitch", 0)):
-            continue
-        if before.get("uclip") != after.get("uclip"):
-            stable = False
-            break
+    window = checks.nums("freeze", [("", "hold1At"), ("", "hold2At"), ("", "move1At"), ("", "move2At")])
+    frames = _frames(ctx, checks)
+    if window is None:
+        checks.report("freeze", "window times banked", ok=False, detail="hold1At, hold2At, move1At, move2At")
+        return
+    hold1_at, hold2_at, move1_at, move2_at = window
+    rows = [f for f in frames if hold1_at <= f.ms <= move2_at]
+    hold_steps = _steps([f for f in rows if f.ms <= hold2_at])
+    move_steps = _steps([f for f in rows if f.ms >= move1_at])
+    print(f"freeze animation: hold={hold_steps} move={move_steps} rows={len(rows)}")
+    _animation(checks, rows)
+    # Same pitch on two neighbouring frames must keep the same clip.
+    stable = all(a.uclip == b.uclip for a, b in itertools.pairwise(rows) if a.pitch == b.pitch)
     changed = bool(move_steps) and bool(hold_steps) and move_steps != hold_steps
-    if stable and changed:
-        print("freeze camera frame held and changed: PASS")
-    else:
-        print("freeze camera frame held and changed: FAIL")
-        checks.failures += 1
+    checks.report("freeze", "camera frame held and changed", stable and changed, f"stable={stable} changed={changed}")
 
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:

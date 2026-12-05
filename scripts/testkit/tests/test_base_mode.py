@@ -10,8 +10,8 @@ from pathlib import Path
 from unittest import mock
 
 from mapgen import base_mode as M
-
-from testkit.profiles import baseai_env
+from testkit.profiles.baseai import baseai_env
+from testkit.tests.textmatch import must_search
 
 ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "src" / "SCOBA.SC2Map"
@@ -38,7 +38,7 @@ class BaseModeTest(unittest.TestCase):
 
     def test_roster_middle_lanes_match(self) -> None:
         roster = (SRC / "scripts" / "app" / "core" / "roster.galaxy").read_text(encoding="utf-8")
-        body = re.search(r"bool gf_RosterIsMiddle \(int lp_lane\) \{\n(.*?)\n\}", roster, re.DOTALL).group(1)
+        body = must_search(r"bool gf_RosterIsMiddle \(int lp_lane\) \{\n(.*?)\n\}", roster, re.DOTALL).group(1)
         self.assertEqual(tuple(int(n) for n in re.findall(r"lp_lane == (\d+)", body)), M.MIDDLE_LANES)
 
     def test_lanes_with_base(self) -> None:

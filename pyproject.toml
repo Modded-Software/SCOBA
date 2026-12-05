@@ -12,4 +12,8 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = []
+# Pinned to the versions WORKSPACE-CI uses (/opt/workspace-ci/pyproject.toml).
+dev = [
+    "mypy==2.3.1",
+    "ruff==0.16.8",
+]

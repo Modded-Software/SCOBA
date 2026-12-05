@@ -21,7 +21,7 @@ CREATE_RE = re.compile(
     r'(?:CreateUnits\w*|UnitCreateFacingPoint|UnitCreate|gf_CreateSpawnGroup|gf_DbgTpsPick|gf_ProbeHoverInit)\s*\(\s*[^,()]*,\s*"([A-Za-z0-9_]+)"'
 )
 CONST_RE = re.compile(r'const string (c_\w+_UNIT) = "([A-Za-z0-9_]+)";')
-CONST_USE_RE = re.compile(r'(?:CreateUnits\w*|UnitCreateFacingPoint|UnitCreate)\s*\(\s*[^,()]*,\s*(c_\w+_UNIT)\b')
+CONST_USE_RE = re.compile(r"(?:CreateUnits\w*|UnitCreateFacingPoint|UnitCreate)\s*\(\s*[^,()]*,\s*(c_\w+_UNIT)\b")
 
 
 def script_types(paths: list[Path]) -> set[str]:

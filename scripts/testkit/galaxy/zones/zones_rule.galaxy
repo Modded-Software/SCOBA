@@ -1,0 +1,100 @@
+// Zone control harness, group rule (R-ZONE-1..5): the rule as a function,
+// the rate, then the state the scan gives for structures in a zone.
+
+void gf_ZtRuleUnit () {
+    string lv_s = "zt_rule_fn";
+    int lv_n;
+
+    // (terran, zerg, building) -> state
+    BankValueSetFromInt(gv_dbgBank, lv_s, "r000", gf_ZoneRule(0, 0, 0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "r100", gf_ZoneRule(1, 0, 0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "r300", gf_ZoneRule(3, 0, 0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "r020", gf_ZoneRule(0, 2, 0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "r110", gf_ZoneRule(1, 1, 0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "r101", gf_ZoneRule(1, 0, 1));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "r011", gf_ZoneRule(0, 1, 1));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "r001", gf_ZoneRule(0, 0, 1));
+    for (lv_n = 0; lv_n <= 9; lv_n += 1) {
+        BankValueSetFromInt(gv_dbgBank, lv_s, "rate" + IntToString(lv_n), FixedToInt(gf_ZoneRate(lv_n) * 1000.0 + 0.5));
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "zones", gv_zoneCount);
+    BankSave(gv_dbgBank);
+}
+
+void gf_ZtRuleScan () {
+    string lv_s = "zt_rule";
+    unit lv_t;
+    unit lv_z;
+    point lv_out;
+
+    gf_ZtReset();
+    gf_ZtSnapZone(lv_s, "empty", c_ZT_X_CENTER);
+
+    // A unit is no structure (negative).
+    gf_ZtPut(c_ZT_TERRAN_OWNER, "Marine", c_ZT_X_CENTER, 0.0, false);
+    gf_ZtSnapZone(lv_s, "marine", c_ZT_X_CENTER);
+    gf_ZtReset();
+
+    // A neutral structure holds nothing (negative).
+    gf_ZtPut(15, c_ZT_TERRAN_BUILDING, c_ZT_X_CENTER, 0.0, false);
+    gf_ZtSnapZone(lv_s, "neutral", c_ZT_X_CENTER);
+    gf_ZtReset();
+
+    // A corner player's structure holds nothing (negative), and does not
+    // contest an enemy one.
+    gf_ZtPut(7, c_ZT_TERRAN_BUILDING, c_ZT_X_CENTER, 0.0, false);
+    gf_ZtSnapZone(lv_s, "corner7", c_ZT_X_CENTER);
+    gf_ZtPut(8, c_ZT_ZERG_BUILDING, c_ZT_X_TOP, 6.0, false);
+    gf_ZtPut(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, c_ZT_X_TOP, 0.0, false);
+    gf_ZtSnapZone(lv_s, "corner8", c_ZT_X_TOP);
+    gf_ZtReset();
+
+    // One Terran structure: Terran.
+    lv_t = gf_ZtPut(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, c_ZT_X_CENTER, 0.0, false);
+    gf_ZtSnapZone(lv_s, "terran", c_ZT_X_CENTER);
+    gf_ZtUnitRaw(lv_s, "terranU", lv_t);
+    // Negative: the other zones stay nobody's.
+    BankValueSetFromInt(gv_dbgBank, lv_s, "terranTop", gv_zoneState[c_ZT_X_TOP]);
+
+    // An enemy structure too: contested.
+    lv_z = gf_ZtPut(c_ZT_ZERG_OWNER, c_ZT_ZERG_BUILDING, c_ZT_X_CENTER, 6.0, false);
+    gf_ZtSnapZone(lv_s, "both", c_ZT_X_CENTER);
+
+    // The enemy gone: Terran again. The Terran one killed: nobody.
+    UnitRemove(lv_z);
+    Wait(0.125, c_timeGame);
+    gf_ZtSnapZone(lv_s, "back", c_ZT_X_CENTER);
+    UnitKill(lv_t);
+    Wait(0.5, c_timeGame);
+    gf_ZtSnapZone(lv_s, "killed", c_ZT_X_CENTER);
+    gf_ZtUnitRaw(lv_s, "killedU", lv_t);
+    gf_ZtReset();
+
+    // Under construction alone: contested.
+    lv_t = gf_ZtPut(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, c_ZT_X_CENTER, 0.0, true);
+    gf_ZtSnapZone(lv_s, "constr", c_ZT_X_CENTER);
+    gf_ZtUnitRaw(lv_s, "constrU", lv_t);
+    // A finished one beside it: still contested.
+    gf_ZtPut(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, c_ZT_X_CENTER, 6.0, false);
+    gf_ZtSnapZone(lv_s, "constr2", c_ZT_X_CENTER);
+    gf_ZtReset();
+
+    // Zerg alone holds a zone.
+    gf_ZtPut(c_ZT_ZERG_OWNER, c_ZT_ZERG_BUILDING, c_ZT_X_TOP, 0.0, false);
+    gf_ZtSnapZone(lv_s, "zerg", c_ZT_X_TOP);
+    gf_ZtReset();
+
+    // A generated zone: inside its radius counts, outside does not.
+    lv_out = PointWithOffsetPolar(gv_zoneGenAt[0], c_ZONE_GEN_RADIUS + 3.0, 0.0);
+    gf_ZtPutAt(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, lv_out, false);
+    gf_ZtSnapZone(lv_s, "jungleOut", c_ZT_JUNGLE);
+    gf_ZtPutAt(c_ZT_TERRAN_OWNER, c_ZT_TERRAN_BUILDING, gv_zoneGenAt[0], false);
+    gf_ZtSnapZone(lv_s, "jungleIn", c_ZT_JUNGLE);
+    gf_ZtReset();
+    BankSave(gv_dbgBank);
+}
+
+void gf_ZtRule () {
+    gf_ZtRuleUnit();
+    gf_ZtRuleScan();
+}

@@ -6,7 +6,6 @@ from hdtex.core.interfaces import GameError, Texture
 from hdtex.sc2 import game, modelindex
 from hdtex.sc2.packaged import HD_MODEL_DIR, name_files
 from hdtex.sc2.sources import stored_name
-
 from testkit.tests.textures.fixtures import colour_rgba, texture_file
 from testkit.tests.textures.sc2_fixtures import (
     ASSETS,
@@ -69,14 +68,14 @@ class TerrainTest(GameCase):
         self.assertEqual(
             grass,
             Texture(
-                T + "grass.dds",
-                STORED + "grass.dds",
-                "terrain",
-                "diffuse",
-                "",
-                True,
-                (1, 1),
-                ("Meadow",),
+                asset=T + "grass.dds",
+                origin=STORED + "grass.dds",
+                kind="terrain",
+                role="diffuse",
+                reason="",
+                tiles=True,
+                grid=(1, 1),
+                users=("Meadow",),
                 entries=("Grass",),
             ),
         )
@@ -114,9 +113,7 @@ class TerrainTest(GameCase):
 
     def test_listing_takes_no_texture_out_of_the_storage(self) -> None:
         self.textures()
-        self.assertEqual(
-            [path for path in self.casc.taken if path.endswith(".dds")], []
-        )
+        self.assertEqual([path for path in self.casc.taken if path.endswith(".dds")], [])
 
 
 class ModelTest(GameCase):
@@ -155,19 +152,13 @@ class ModelTest(GameCase):
             (found[T + "nowhere.dds"].judged, found[T + "nowhere.dds"].reason),
             (True, "not in the game storage"),
         )
-        self.assertIn(
-            "flip book: its cells are not known", found[T + "boom.dds"].reason
-        )
+        self.assertIn("flip book: its cells are not known", found[T + "boom.dds"].reason)
 
     def test_the_cells_most_model_files_read_a_flip_book_with_hold(self) -> None:
         cells = layer("Assets\\Textures\\cells.dds", flipbook=True, grid=(2, 2))
         other = layer("Assets\\Textures\\cells.dds", flipbook=True, grid=(4, 2))
-        self.casc.files[ASSETS + "assets\\doodads\\rock\\rock.m3"] = model_bytes(
-            [cells]
-        )
-        self.casc.files[ASSETS + "assets\\doodads\\tree\\tree_00.m3"] = model_bytes(
-            [other]
-        )
+        self.casc.files[ASSETS + "assets\\doodads\\rock\\rock.m3"] = model_bytes([cells])
+        self.casc.files[ASSETS + "assets\\doodads\\tree\\tree_00.m3"] = model_bytes([other])
         use = self.game.model_uses(game.STOCK)[T + "cells.dds"]
         self.assertEqual(
             (
@@ -210,9 +201,7 @@ class ModelTest(GameCase):
         self.assertEqual(self.judged(T + "rock_normal.dds"), ("normal_red", ""))
         self.assertEqual(self.judged(T + "rock_spec.dds"), ("data", ""))
         self.assertEqual(self.judged(T + "cells.dds"), ("diffuse", ""))
-        self.assertEqual(
-            self.judged(T + "waves.dds"), (None, "normal slot of displacementMaterials")
-        )
+        self.assertEqual(self.judged(T + "waves.dds"), (None, "normal slot of displacementMaterials"))
         self.assertEqual(
             sorted(path for path in self.casc.taken if path.endswith(".dds")),
             sorted(
@@ -229,16 +218,10 @@ class ModelTest(GameCase):
 
     def test_a_file_that_is_no_texture_or_too_small_has_no_role(self) -> None:
         self.casc.files[STORED + "tree_normal.dds"] = b"no texture"
-        self.casc.files[STORED + "rock_spec.dds"] = texture_file(
-            "diffuse", colour_rgba(1, 16, 16)
-        )
-        self.casc.files[STORED + "cells.dds"] = texture_file(
-            "diffuse", colour_rgba(1, 32, 32)
-        )
+        self.casc.files[STORED + "rock_spec.dds"] = texture_file("diffuse", colour_rgba(1, 16, 16))
+        self.casc.files[STORED + "cells.dds"] = texture_file("diffuse", colour_rgba(1, 32, 32))
         self.assertIsNone(self.judged(T + "tree_normal.dds")[0])
-        self.assertEqual(
-            self.judged(T + "rock_spec.dds"), (None, "smaller than 32 pixels")
-        )
+        self.assertEqual(self.judged(T + "rock_spec.dds"), (None, "smaller than 32 pixels"))
         self.assertEqual(
             self.judged(T + "cells.dds"),
             (None, "flip book: its cells are smaller than 32 pixels"),
@@ -246,18 +229,14 @@ class ModelTest(GameCase):
 
     def test_entries_without_a_file_are_passed_over(self) -> None:
         files = modelindex.model_files(self.game.storage(game.STOCK))
-        self.assertEqual(
-            sorted({file.entry for file in files}), ["Mist", "Rock", "Tree"]
-        )
+        self.assertEqual(sorted({file.entry for file in files}), ["Mist", "Rock", "Tree"])
         self.assertEqual(len(files), 4, "both variations of Tree")
 
 
 class IndexTest(GameCase):
     def test_a_model_file_is_read_once(self) -> None:
         self.textures()
-        self.assertEqual(
-            sorted(FakeModels.read), ["mist.m3", "rock.m3", "tree_00.m3", "tree_01.m3"]
-        )
+        self.assertEqual(sorted(FakeModels.read), ["mist.m3", "rock.m3", "tree_00.m3", "tree_01.m3"])
         FakeModels.read.clear()
         again = game.Sc2Game(self.casc, self.game.index)
         self.assertEqual(len(again.textures(game.STOCK)), len(self.textures()))
@@ -324,17 +303,13 @@ class ShownTest(GameCase):
         (self.map_dir / "Objects").write_text(objects())
 
     def catalog(self, name: str, body: str) -> None:
-        self.map_file(
-            f"Base.SC2Data\\GameData\\{name}", f"<Catalog>{body}</Catalog>".encode()
-        )
+        self.map_file(f"Base.SC2Data\\GameData\\{name}", f"<Catalog>{body}</Catalog>".encode())
 
     def shown(self) -> set[str]:
         storage = self.game.storage(SCOBA)
         files = modelindex.model_files(storage, shown_only=True)
         layers = modelindex.layers(storage, files, self.game.index)
-        named = {
-            stored_name(layer.path) for file in files for layer in layers[file.origin]
-        }
+        named = {stored_name(layer.path) for file in files for layer in layers[file.origin]}
         return {self.TREE, self.ROCK, self.MIST}.intersection(named)
 
     def test_a_map_that_places_and_names_nothing_shows_no_model_and_stock_shows_all(
@@ -346,9 +321,7 @@ class ShownTest(GameCase):
     def test_the_dataset_lists_every_model_of_its_catalogs_shown_or_not(self) -> None:
         # Unplaced units and doodads can get skins (operator 2026-11-25).
         self.assertEqual(self.shown(), set(), "the map shows none of them")
-        self.assertLessEqual(
-            {self.TREE, self.ROCK, self.MIST}, set(self.textures(SCOBA))
-        )
+        self.assertLessEqual({self.TREE, self.ROCK, self.MIST}, set(self.textures(SCOBA)))
 
     def test_the_doodads_and_units_a_map_places_are_shown(self) -> None:
         (self.map_dir / "Objects").write_text(objects(("Tree",), ("Guard",)))
@@ -367,14 +340,16 @@ class ShownTest(GameCase):
     ) -> None:
         self.catalog(
             "ActorData.xml",
-            '<CActorUnit id="Scout"><Model value="Mist"/><DeathArray index="Normal" ModelLink="Tree" SoundLink=""/></CActorUnit>',
+            '<CActorUnit id="Scout"><Model value="Mist"/>'
+            '<DeathArray index="Normal" ModelLink="Tree" SoundLink=""/></CActorUnit>',
         )
         self.assertEqual(self.shown(), {self.MIST, self.TREE})
 
     def test_a_model_entry_the_maps_own_catalog_gives_a_file_is_shown(self) -> None:
         self.catalog(
             "ModelData.xml",
-            '<CModel id="Rock"><Model value="Assets\\Doodads\\Rock\\Rock.m3"/></CModel><CModel id="Mist"><Radius value="1"/></CModel>',
+            '<CModel id="Rock"><Model value="Assets\\Doodads\\Rock\\Rock.m3"/></CModel>'
+            '<CModel id="Mist"><Radius value="1"/></CModel>',
         )
         self.assertEqual(self.shown(), {self.ROCK}, "Mist gets a radius, no file")
 

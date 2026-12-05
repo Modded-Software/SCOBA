@@ -293,7 +293,7 @@ from `Burrow 01` on her lower bones (F18). Same clip names and phases as
 | `src/.../Base.SC2Data/GameData/CameraData.xml` | Follow target and height offset smoothing 0. |
 | `src/.../Base.SC2Data/GameData/BehaviorData.xml` | `SCOBAJumpBurst`: takeoff speed x1.4 for 0.2 s. `c_JUMP_BURST_SPEED` in `core/jump.galaxy` carries the same value for the Start clip rate. |
 | `scripts/testkit/galaxy/jump.galaxy`, `profiles/jump.py`, `profiles/jump_rates.py` | In-game test. `jump_rates.py`: burst, clip rates, landing (R-JUMP-22). |
-| `scripts/testkit/tests/test_character_anim_jump.py`, `test_character_anim_jump_ik.py`, `models/test_jump_donor.py` | Host tests. |
+| `scripts/testkit/tests/anim/test_character_anim_jump.py`, `anim/test_character_anim_jump_ik.py`, `models/test_jump_donor.py` | Host tests. |
 
 ## 5. Tests
 

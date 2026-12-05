@@ -84,7 +84,7 @@ Right hold - aim. Left click while aiming - shoot
 Middle click - show or hide the cursor
 
 HERO
-3 stat points per level. A new ability at levels 3, 6, 9, 12 and 15. At level 20, one ultimate from a skill tree with 3 points in it.
+9 stat points per level. A new ability at levels 3, 6, 9, 12 and 15. At level 20, one ultimate from a skill tree with 3 points in it.
 ```
 
 The second mode is `ACTIONS (TPS)`: its button reads `Controls: Actions`.

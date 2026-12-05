@@ -48,14 +48,14 @@ Requirements: [REQ-CINEMATIC](../requirements/REQ-CINEMATIC.md).
 - The disc texture: `scripts/mapgen/cine_dot.py` makes it in the build
   (`expand_map.py`): 4 x 4 texels, one DXT5 block, white, the disc in the
   alpha. The game data lists no plain disc texture.
-  `validate_tps_overlay.check_cine_texture` holds the built map to it.
+  `mapgen.checks.tps_overlay.check_cine_texture` holds the built map to it.
 - `gf_CineReticleHookup` hooks the frame and the arms (`systems/aim`).
   `gt_AimCursorTick`: with TPS on, middle mouse up and the mode on,
   `gf_CineReticleShow` shows it; `gf_CineReticleTint` sets the arms to
   `gf_ReticleColor(gf_ReticleKind)` when the kind changes. The centre is
   never tinted. An input hold (a scene) hides it. No status bar over the
   unit under it. The build checks the layout and the constants
-  (`validate_tps_overlay.check_cine_crosshair`, `check_cine_script`).
+  (`mapgen.checks.tps_overlay.check_cine_crosshair`, `check_cine_script`).
   1 UI unit is one pixel only on a screen 1200 high (F2), and the script
   cannot read the screen size (F3): a dot is 2 units on every screen, so it
   is 1 or 2 pixels wide at 1080 and 2 or 3 at 1440.

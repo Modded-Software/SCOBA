@@ -17,19 +17,21 @@ import sys
 from pathlib import Path
 
 import numpy as np
+
 import workpaths
+from mapgen.footprints.blocker import build_blocker
+from mapgen.footprints.catalog import attr
+from mapgen.footprints.config import SAMPLES_PER_SUB, SUB
+from mapgen.footprints.placement import placed_id, placed_scale, tree_outlines
+from mapgen.footprints.raster import mesh_samples
+from mapgen.footprints.slices import Slices, feet_slices, load_slices, segments_world
 from project_root import project_root
 
-from mapgen.footprints.blocker import build_blocker
-from mapgen.footprints.config import SAMPLES_PER_SUB, SUB
-from mapgen.footprints.placement import tree_outlines
-from mapgen.footprints.raster import mesh_samples
-from mapgen.footprints.slices import feet_slices, load_slices, segments_world
-
 ROOT = project_root()
+MESH_SHARE = 0.5  # a 0.25 square shows mesh when this share of its samples is mesh
 
 
-def default_objects():
+def default_objects() -> Path:
     return workpaths.path("SC2_BUILT_MAP") / "Objects"
 
 
@@ -38,34 +40,33 @@ TREE_BLOCK = re.compile(r'<ObjectDoodad\b[^>]*\bType="ZerusTree[^"]*"[^>]*>')
 
 def blocks(path: Path) -> dict[str, str]:
     text = path.read_text(encoding="utf-8")
-    found = {}
-    for match in TREE_BLOCK.finditer(text):
-        ident = re.search(r'\bId="(\d+)"', match.group(0))
-        if ident:
-            found[ident.group(1)] = match.group(0)
-    return found
+    return {placed_id(match.group(0)): match.group(0) for match in TREE_BLOCK.finditer(text)}
 
 
-def spore_outlines(data: dict, objects: Path, unit: str) -> list:
+def spore_outlines(data: Slices, objects: Path, unit: str) -> list[np.ndarray]:
     text = objects.read_text(encoding="utf-8")
     picked = re.sub(r'<ObjectUnit\b(?![^>]*UnitType="' + unit + r'")[^>]*>', "", text)
-    outlines = []
+    outlines: list[np.ndarray] = []
     for match in re.finditer(r'<ObjectUnit\b[^>]*UnitType="' + unit + r'"[^>]*>', picked):
         block = match.group(0)
-        scale = float(re.search(r'Scale="([^,]+)', block).group(1))
-        angle = float(re.search(r'Rotation="([^"]+)"', block).group(1))
-        for index in feet_slices(data, scale):
-            outlines.append(segments_world(data["models"][unit]["0"][index], scale, angle))
+        scale = placed_scale(block)
+        # The editor leaves out a Rotation of 0.
+        rotation = attr(block, "Rotation")
+        angle = 0.0 if rotation is None else float(rotation)
+        outlines.extend(
+            segments_world(data.models[unit]["0"][index], scale, angle) for index in feet_slices(data, scale)
+        )
     return outlines
 
 
-def render(block: str, data: dict, outlines: list | None = None) -> str:
-    outlines = outlines if outlines is not None else tree_outlines(data, block)
-    blocker = build_blocker("preview", outlines)
-    samples, x0, y0, rows, cols = mesh_samples(outlines)
+def render(block: str, data: Slices, outlines: list[np.ndarray] | None = None) -> str:
+    """The view of one tree; outlines: drawn instead of the tree's (a spore union)."""
+    shown = tree_outlines(data, block) if outlines is None else outlines
+    blocker = build_blocker("preview", shown)
+    samples, x0, y0, rows, cols = mesh_samples(shown)
     # Downsample samples to 0.25 squares (2x2 samples each).
     half = SAMPLES_PER_SUB // 2
-    mesh = samples.reshape(rows * 2, half, cols * 2, half).mean(axis=(1, 3)) >= 0.5
+    mesh = samples.reshape(rows * 2, half, cols * 2, half).mean(axis=(1, 3)) >= MESH_SHARE
     blocked = np.zeros_like(mesh)
     poly = np.asarray(blocker.polygon)
     step = SUB / 2
@@ -140,8 +141,8 @@ def main() -> int:
             print(f"tree {ident}: not in {args.objects}", file=sys.stderr)
             return 1
         block = every[ident]
-        print(f"== tree {ident} {re.search(r'Variation=\"(\d+)\"', block) and re.search(r'Variation=\"(\d+)\"', block).group(1)}"
-              f" scale={re.search(r'Scale=\"([^,]+)', block).group(1)} rot={re.search(r'Rotation=\"([^\"]+)', block).group(1)}")
+        # A left-out attribute shows as None: the editor default.
+        print(f"== tree {ident} {attr(block, 'Variation')} scale={attr(block, 'Scale')} rot={attr(block, 'Rotation')}")
         print(render(block, data))
     return 0
 

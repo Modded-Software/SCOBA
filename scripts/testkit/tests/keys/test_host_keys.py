@@ -6,6 +6,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from typing import NoReturn
 from unittest import mock
 
 from testkit import host_keys
@@ -16,6 +17,10 @@ OTHER = 0x5200003
 
 def down(*names: str) -> frozenset[str]:
     return frozenset(names)
+
+
+def no_sleep(_seconds: float) -> None:
+    """The host tests read without waiting."""
 
 
 class FakeReader:
@@ -64,7 +69,18 @@ class KeyLogTests(unittest.TestCase):
         self.assertEqual(log.step(116, GAME, True, down()), ["116 u d"])
 
     def test_counts(self) -> None:
-        lines = ["1 start hz=250", "2 focus id=0x1 game=1", "2 state down=", "3 d w", "4 d B1", "5 u w", "6 d w", "7 u B1", "8 u w", "9 end reason=stop"]
+        lines = [
+            "1 start hz=250",
+            "2 focus id=0x1 game=1",
+            "2 state down=",
+            "3 d w",
+            "4 d B1",
+            "5 u w",
+            "6 d w",
+            "7 u B1",
+            "8 u w",
+            "9 end reason=stop",
+        ]
         self.assertEqual(host_keys.counts(lines), {"w": [2, 2], "B1": [1, 1]})
         self.assertEqual(host_keys.counts([]), {})
 
@@ -103,11 +119,18 @@ class RecordTests(unittest.TestCase):
         ticks = iter(range(1000, 100000, 4))
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "keys.log"
-            host_keys.record(path, stop, reader=FakeReader(readings, stop), clock=lambda: next(ticks) / 1000.0, sleep=lambda seconds: None)
+            host_keys.record(
+                path,
+                stop,
+                reader=FakeReader(readings, stop),
+                pace=host_keys.Pace(clock=lambda: next(ticks) / 1000.0, sleep=no_sleep),
+            )
             return path.read_text(encoding="utf-8").splitlines()
 
     def test_file_holds_the_edges(self) -> None:
-        lines = self.record([(GAME, True, down()), (GAME, True, down("a")), (GAME, True, down("a", "w")), (GAME, True, down())])
+        lines = self.record(
+            [(GAME, True, down()), (GAME, True, down("a")), (GAME, True, down("a", "w")), (GAME, True, down())]
+        )
         self.assertTrue(lines[0].endswith("start hz=250"))
         self.assertTrue(lines[-1].endswith("end reason=stop"))
         self.assertEqual(host_keys.counts(lines), {"a": [1, 1], "w": [1, 1]})
@@ -118,7 +141,7 @@ class RecordTests(unittest.TestCase):
         reader.errors = ["xerror code=3"]
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "keys.log"
-            host_keys.record(path, stop, reader=reader, clock=lambda: 5.0, sleep=lambda seconds: None)
+            host_keys.record(path, stop, reader=reader, pace=host_keys.Pace(clock=lambda: 5.0, sleep=no_sleep))
             lines = path.read_text(encoding="utf-8").splitlines()
         self.assertIn("5000 xerror code=3", lines)
 
@@ -134,7 +157,7 @@ class RecordTests(unittest.TestCase):
 
     def test_recording_does_not_hide_an_early_end(self) -> None:
         class Odd:
-            def read(self):
+            def read(self) -> NoReturn:
                 raise ValueError("odd")
 
             def take_errors(self) -> list[str]:
@@ -150,8 +173,8 @@ class RecordTests(unittest.TestCase):
 
     def test_recording_does_not_hide_a_failure(self) -> None:
         class Broken:
-            def read(self):
-                raise RuntimeError("no display")
+            def read(self) -> NoReturn:
+                raise host_keys.NoDisplay
 
             def take_errors(self) -> list[str]:
                 return []
@@ -161,7 +184,7 @@ class RecordTests(unittest.TestCase):
             recording.start()
             # The first read fails and ends the thread.
             recording.thread.join(5.0)
-            with self.assertRaisesRegex(RuntimeError, "no display"):
+            with self.assertRaises(host_keys.NoDisplay):
                 recording.stop()
 
 

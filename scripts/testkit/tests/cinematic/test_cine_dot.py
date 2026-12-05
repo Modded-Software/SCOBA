@@ -9,11 +9,13 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+
 from hdtex.core import bc3, dds
 from mapgen import cine_dot
 
 ROOT = Path(__file__).resolve().parents[4]
 LAYOUT = ROOT / "src" / "SCOBA.SC2Map" / "Base.SC2Data" / "UI" / "Layout" / "Custom" / "ScobaTps.SC2Layout"
+WHITE = 255  # a full 8-bit channel
 
 
 class DiscTest(unittest.TestCase):
@@ -44,7 +46,7 @@ class DiscTest(unittest.TestCase):
 
     def test_colour_is_white_everywhere(self) -> None:
         # The tint is the colour: a dark edge texel would darken a blended edge.
-        self.assertTrue((cine_dot.pixels()[:, :, :3] == 255).all())
+        self.assertTrue((cine_dot.pixels()[:, :, :3] == WHITE).all())
 
 
 class TextureTest(unittest.TestCase):

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import workpaths
 from hdtex.core import dds, package
-from hdtex.core.store import Store, file_sha256, read_json
+from hdtex.core.store import Store, file_sha256
 from hdtex.sc2 import check, game, m3tex
 from hdtex.sc2.packaged import GAMEDATA, HD_MODEL_DIR, PRIOR
 from hdtex.sc2.sources import (
@@ -21,14 +21,13 @@ from hdtex.sc2.sources import (
     terrain_texture_ids,
 )
 from project_root import project_root
-
-from testkit.tests.built_map import needs_built
+from testkit.tests.built_map import BuiltMapCase
 from testkit.tests.textures.sc2_fixtures import MAGIC, TEXTURES, PackCase
 
 SOURCE_MAP = project_root() / "src" / "SCOBA.SC2Map"
 
 
-def built_map():
+def built_map() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
 
 
@@ -73,20 +72,14 @@ class CheckTest(PackCase):
         self.fails("the file is not in the map")
 
     def test_a_file_no_catalog_points_at_fails(self) -> None:
-        self.map_file(
-            f"{HD_DIR}\\stray{HD_MARK}.dds", self.map_file(NORMAL).read_bytes()
-        )
+        self.map_file(f"{HD_DIR}\\stray{HD_MARK}.dds", self.map_file(NORMAL).read_bytes())
         self.fails("no catalog points at it")
 
     def test_a_file_named_like_the_original_fails(self) -> None:
         # The game sizes a texture by its file name, so the original's name must not be used again.
         self.map_file(NORMAL).rename(self.map_file(f"{HD_DIR}\\grass_normal.dds"))
         catalog = self.map_dir / TERRAIN_CATALOG
-        catalog.write_text(
-            catalog.read_text().replace(
-                f"grass_normal{HD_MARK}.dds", "grass_normal.dds"
-            )
-        )
+        catalog.write_text(catalog.read_text().replace(f"grass_normal{HD_MARK}.dds", "grass_normal.dds"))
         self.fails("must end with")
 
     def test_a_file_with_the_mark_in_front_fails(self) -> None:
@@ -94,21 +87,12 @@ class CheckTest(PackCase):
         front = f"{HD_DIR}\\scoba_hd_grass_normal.dds"
         self.map_file(NORMAL).rename(self.map_file(front))
         catalog = self.map_dir / TERRAIN_CATALOG
-        catalog.write_text(
-            catalog.read_text().replace(
-                f"grass_normal{HD_MARK}.dds", "scoba_hd_grass_normal.dds"
-            )
-        )
+        catalog.write_text(catalog.read_text().replace(f"grass_normal{HD_MARK}.dds", "scoba_hd_grass_normal.dds"))
         self.fails("must end with")
 
     def test_a_partly_upscaled_terrain_fails(self) -> None:
-        rows = "".join(
-            f'<texture i="{index}" name="{name}"/>'
-            for index, name in enumerate(("Grass", "Dirt", "Lost"))
-        )
-        (self.map_dir / TERRAIN_FILE).write_text(
-            f'<terrain><textureList num="64">{rows}</textureList></terrain>'
-        )
+        rows = "".join(f'<texture i="{index}" name="{name}"/>' for index, name in enumerate(("Grass", "Dirt", "Lost")))
+        (self.map_dir / TERRAIN_FILE).write_text(f'<terrain><textureList num="64">{rows}</textureList></terrain>')
         self.fails("terrain texture Lost has no upscaled")
 
     def test_a_short_mip_chain_fails(self) -> None:
@@ -122,9 +106,7 @@ class CheckTest(PackCase):
         blobs = [texture.level_bytes(index) for index in range(len(texture.levels))]
         self.map_file(
             NORMAL,
-            dds.build(
-                texture.width, texture.height, blobs, bytes(check.MAX_TRAILER + 1)
-            ),
+            dds.build(texture.width, texture.height, blobs, bytes(check.MAX_TRAILER + 1)),
         )
         self.fails("stray bytes")
 
@@ -189,39 +171,37 @@ class MapSourceTest(unittest.TestCase):
         self.assertEqual(check.hd_references(SOURCE_MAP), set())
 
 
-@needs_built(*HD_FOLDER.parts)
-class BuiltMapTest(unittest.TestCase):
+class BuiltMapTest(BuiltMapCase):
     """The real model reader and the real files, on the built map."""
+
+    BUILT = (HD_FOLDER.parts,)
 
     def test_the_built_map_passes_the_check_and_replaces_every_terrain_texture(
         self,
     ) -> None:
         check.check(built_map())
         root = ET.parse(built_map() / TERRAIN_CATALOG).getroot()
-        values = {
-            (node.get("id"), child.tag): child.get("value")
-            for node in root
-            for child in node
-        }
+        values = {(node.get("id"), child.tag): child.get("value") for node in root for child in node}
         for entry in terrain_texture_ids(built_map()):
             for field in ("Texture", "Normalmap"):
                 value = values[entry, field]
-                self.assertTrue(
-                    value.startswith(f"{HD_DIR}\\") and is_marked(value), value
-                )
+                if value is None:
+                    self.fail(f"{entry}.{field} has no value")
+                self.assertTrue(value.startswith(f"{HD_DIR}\\") and is_marked(value), value)
                 self.assertTrue((built_map() / Path(*value.split("\\"))).is_file(), value)
 
     def test_the_built_map_holds_the_files_the_package_record_lists(self) -> None:
-        record = Store().game(game.ID).dataset_dir(game.MAP_DATASET) / package.FILE
-        if not record.is_file():
-            self.skipTest(f"the texture store has no package record: {record}")
-        files = read_json(record)["files"]
+        held = Store().game(game.ID)
+        record = held.package_record(game.MAP_DATASET)
+        if record is None:
+            self.skipTest(f"the texture store has no package record: {held.dataset_dir(game.MAP_DATASET)}")
+        files = record.files
         self.assertGreater(len(files), 0)
         for entry in files:
-            path = built_map() / Path(*entry["path"].split("\\"))
-            where = f"{entry['asset']} {entry['variant']}"
+            path = built_map() / Path(*entry.path.split("\\"))
+            where = f"{entry.asset} {entry.variant}"
             self.assertTrue(path.is_file(), where)
-            self.assertEqual(file_sha256(path), entry["sha256"], where)
+            self.assertEqual(file_sha256(path), entry.sha256, where)
         self.assertEqual(
             len(list((built_map() / HD_FOLDER).iterdir())),
             len(files),
@@ -235,9 +215,7 @@ class BuiltMapTest(unittest.TestCase):
         for path in files.values():
             for item in m3tex.layers(m3tex.load(path)):
                 if item.path.lower().startswith(HD_DIR.lower() + "\\"):
-                    self.assertIn(
-                        item.path.rsplit("\\", 1)[-1].lower(), present, path.name
-                    )
+                    self.assertIn(item.path.rsplit("\\", 1)[-1].lower(), present, path.name)
                     named += 1
         self.assertGreater(named, 0)
 

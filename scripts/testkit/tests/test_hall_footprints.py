@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import math
-import re
 import tempfile
 import unittest
+from collections.abc import Sequence
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 from mapgen.footprints import config
 from mapgen.footprints.build import apply_scaled_footprints, check_scaled_footprints
 from mapgen.footprints.hall import (
+    NoModelScale,
+    UnevenModelScale,
+    UnevenScale,
     actor_scale,
     check_halls,
     hall_angle,
@@ -24,14 +28,24 @@ from mapgen.footprints.hall import (
     hall_shape,
     hall_sub_rows,
 )
-from mapgen.footprints.slices import load_slices
-
+from mapgen.footprints.raster import Polygon
+from mapgen.footprints.slices import Slices, load_slices
+from records import replaced
 from testkit.tests.test_scaled_footprints import DATA, make_map
+from testkit.tests.textmatch import must_search
+
+LEG_SIDE = 2.5  # a round leg's loop is at least this wide and deep
+NEAREST = 2.5  # no Shape point is nearer the origin than this (the open middle)
+FARTHEST = 7.5  # nor farther than this
 
 
 def blocked(cells: tuple[str, ...]) -> set[tuple[int, int]]:
     h = len(cells) // 2
     return {(i - h, h - k) for k, row in enumerate(cells) for i, c in enumerate(row) if c == "x"}
+
+
+def with_model_scale(model_scale: dict[str, list[float]]) -> Slices:
+    return replaced(DATA, model_scale=model_scale)
 
 
 class ActorScaleTests(unittest.TestCase):
@@ -50,7 +64,7 @@ class ActorScaleTests(unittest.TestCase):
         self.assertEqual(actor_scale('<CActorUnit id="CommandCenter"><On/></CActorUnit>', "CommandCenter"), 1.0)
 
     def test_uneven_xy_scale_fails(self) -> None:
-        with self.assertRaises(ValueError):
+        with self.assertRaises(UnevenScale):
             actor_scale('<CActorUnit id="CommandCenter"><Scale value="3,2,1"/></CActorUnit>', "CommandCenter")
 
 
@@ -60,17 +74,17 @@ class HallScaleTests(unittest.TestCase):
     ACTOR = '<CActorUnit id="CommandCenter"><Scale value="3.6,3.6,4.2"/></CActorUnit>'
 
     def test_actor_times_model(self) -> None:
-        data = {"model_scale": {"CommandCenter": [0.8, 0.8, 0.8]}}
+        data = with_model_scale({"CommandCenter": [0.8, 0.8, 0.8]})
         self.assertAlmostEqual(hall_scale(data, self.ACTOR, "CommandCenter", "CommandCenter"), 2.88)
 
     def test_committed_model_scale_is_the_stock_0_8(self) -> None:
-        self.assertEqual(load_slices()["model_scale"]["CommandCenter"], [0.8, 0.8, 0.8])
+        self.assertEqual(load_slices().model_scale["CommandCenter"], [0.8, 0.8, 0.8])
 
     def test_missing_or_uneven_model_scale_fails(self) -> None:
-        with self.assertRaises(ValueError):
-            hall_scale({}, self.ACTOR, "CommandCenter", "CommandCenter")
-        with self.assertRaises(ValueError):
-            hall_scale({"model_scale": {"CommandCenter": [1, 2, 1]}}, self.ACTOR, "CommandCenter", "CommandCenter")
+        with self.assertRaises(NoModelScale):
+            hall_scale(with_model_scale({}), self.ACTOR, "CommandCenter", "CommandCenter")
+        with self.assertRaises(UnevenModelScale):
+            hall_scale(with_model_scale({"CommandCenter": [1, 2, 1]}), self.ACTOR, "CommandCenter", "CommandCenter")
 
 
 class SyntheticHallTests(unittest.TestCase):
@@ -100,8 +114,8 @@ class SyntheticHallTests(unittest.TestCase):
         # loop per leg, every point an edge start.
         polygons = hall_polygons(hall.sub)
         self.assertEqual(len(polygons), 4)
-        offsets = re.search(r'<Offsets value="([^"]+)"/>', xml).group(1).split(";")
-        borders = re.search(r'<Borders value="([^"]+)"/>', xml).group(1).split(";")
+        offsets = must_search(r'<Offsets value="([^"]+)"/>', xml).group(1).split(";")
+        borders = must_search(r'<Borders value="([^"]+)"/>', xml).group(1).split(";")
         self.assertEqual(len(offsets), sum(len(p) for p in polygons))
         self.assertEqual(sorted(int(b.split(",")[0]) for b in borders), list(range(len(offsets))))
 
@@ -130,7 +144,9 @@ class SyntheticHallTests(unittest.TestCase):
             self.assertEqual(check_scaled_footprints(root, DATA), [])
             # Negative: the link back to the 1x1 is flagged.
             (game / "UnitData.xml").write_text(units.replace(want, "FootprintSCOBAHall1x1"), encoding="utf-8")
-            self.assertTrue(any("CommandCenter has no measured hall footprint" in p for p in check_scaled_footprints(root, DATA)))
+            self.assertTrue(
+                any("CommandCenter has no measured hall footprint" in p for p in check_scaled_footprints(root, DATA))
+            )
 
 
 class MeasuredHallTests(unittest.TestCase):
@@ -139,17 +155,33 @@ class MeasuredHallTests(unittest.TestCase):
     and two side plates (LegPlate, LegPlate2).
     """
 
-    LEGS = [(-4, -4), (0, 6), (3, -4)]  # unturned leg centres, world units
+    LEGS: ClassVar[list[tuple[int, int]]] = [(-4, -4), (0, 6), (3, -4)]  # unturned leg centres, world units
+    SLICES: ClassVar[Slices]
 
-    def legs(self, polygons) -> list:
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.SLICES = load_slices()
+
+    def legs(self, polygons: Sequence[Polygon]) -> list[Polygon]:
         """The loops of the round legs: 3 world units wide and deep."""
-        return [q for q in polygons if max(x for x, _ in q) - min(x for x, _ in q) >= 2.5 and max(y for _, y in q) - min(y for _, y in q) >= 2.5]
+        return [
+            q
+            for q in polygons
+            if max(x for x, _ in q) - min(x for x, _ in q) >= LEG_SIDE
+            and max(y for _, y in q) - min(y for _, y in q) >= LEG_SIDE
+        ]
 
-    def centres(self, polygons) -> list[tuple[int, int]]:
-        return sorted((round((min(x for x, _ in q) + max(x for x, _ in q)) / 2), round((min(y for _, y in q) + max(y for _, y in q)) / 2)) for q in polygons)
+    def centres(self, polygons: Sequence[Polygon]) -> list[tuple[int, int]]:
+        return sorted(
+            (
+                round((min(x for x, _ in q) + max(x for x, _ in q)) / 2),
+                round((min(y for _, y in q) + max(y for _, y in q)) / 2),
+            )
+            for q in polygons
+        )
 
     def test_unturned_legs_and_the_middle_open(self) -> None:
-        got = blocked(hall_cells(load_slices(), "CommandCenter", 2.88, 0.0))
+        got = blocked(hall_cells(self.SLICES, "CommandCenter", 2.88, 0.0))
         for cell in self.LEGS:
             self.assertIn(cell, got)
         # Negative: the middle is open, and no bar joins two legs.
@@ -162,13 +194,13 @@ class MeasuredHallTests(unittest.TestCase):
     def test_shape_follows_the_half_grid_not_whole_cells(self) -> None:
         # As trees: the Shape is the 0.5 outline. Three legs, the plates in
         # smaller loops, none in the middle.
-        sub = hall_sub_rows(load_slices(), "CommandCenter", 2.88, 0.0)
+        sub = hall_sub_rows(self.SLICES, "CommandCenter", 2.88, 0.0)
         self.assertEqual(len(sub) % 2, 0)
         polygons = hall_polygons(sub)
         self.assertEqual(self.centres(self.legs(polygons)), self.LEGS)
         for polygon in polygons:
             for x, y in polygon:
-                self.assertTrue(max(abs(x), abs(y)) >= 2.5 and max(abs(x), abs(y)) <= 7.5, (x, y))
+                self.assertTrue(NEAREST <= max(abs(x), abs(y)) <= FARTHEST, (x, y))
         # Negative: a point off the whole-cell grid exists (not 1x1 squares).
         self.assertTrue(any(x % 1 or y % 1 for polygon in polygons for x, y in polygon))
 
@@ -176,14 +208,14 @@ class MeasuredHallTests(unittest.TestCase):
         # CC facing 225 in game, model drawn as authored at 270: turned -45 degrees
         # (operator 2026-11-19: the unturned feet sat 45 degrees off).
         self.assertAlmostEqual(math.degrees(hall_angle("CommandCenter")), -45.0)
-        polygons = hall_polygons(hall_sub_rows(load_slices(), "CommandCenter", 2.88))
+        polygons = hall_polygons(hall_sub_rows(self.SLICES, "CommandCenter", 2.88))
         want = sorted((round((x + y) * math.sqrt(0.5)), round((y - x) * math.sqrt(0.5))) for x, y in self.LEGS)
         got = self.centres(self.legs(polygons))
         self.assertEqual(len(got), 3)
-        for (gx, gy), (wx, wy) in zip(got, want):
+        for (gx, gy), (wx, wy) in zip(got, want, strict=True):
             self.assertTrue(abs(gx - wx) <= 1 and abs(gy - wy) <= 1, (got, want))
         # Negative: nothing at the unturned leg centres or in the middle.
-        cells = blocked(hall_cells(load_slices(), "CommandCenter", 2.88))
+        cells = blocked(hall_cells(self.SLICES, "CommandCenter", 2.88))
         for cell in self.LEGS[:1] + self.LEGS[2:]:
             self.assertNotIn(cell, cells)
         for i in range(-3, 4):
@@ -194,20 +226,25 @@ class MeasuredHallTests(unittest.TestCase):
         # R-FP-10 (operator 2026-11-20): CC, Orbital Command, Planetary Fortress.
         self.assertEqual(sorted(config.HALL_UNITS), ["CommandCenter", "OrbitalCommand", "PlanetaryFortress"])
         actors = "".join(f'<CActorUnit id="{u}"><Scale value="3.6,3.6,4.2"/></CActorUnit>' for u in config.HALL_UNITS)
-        halls = hall_footprints(load_slices(), actors)
+        halls = hall_footprints(self.SLICES, actors)
         self.assertEqual(len({hall_footprint_id(h) for h in halls.values()}), 1)
         self.assertEqual(sorted(halls), sorted(config.HALL_UNITS))
         units = {u: f'<Footprint value="{hall_footprint_id(h)}"/>' for u, h in halls.items()}
         prints = {hall_footprint_id(h): hall_footprint_xml(h) for h in halls.values()}
-        self.assertEqual(check_halls(prints, units, load_slices(), actors), [])
+        self.assertEqual(check_halls(prints, units, self.SLICES, actors), [])
         # Negative: an Orbital Command left at scale 1 or on the 1x1 is flagged.
         small = actors.replace('id="OrbitalCommand"><Scale value="3.6,3.6,4.2"/>', 'id="OrbitalCommand">')
-        self.assertTrue(any("different actor scales" in p for p in check_halls(prints, units, load_slices(), small)))
+        self.assertTrue(any("different actor scales" in p for p in check_halls(prints, units, self.SLICES, small)))
         units["OrbitalCommand"] = '<Footprint value="FootprintSCOBAHall1x1"/>'
-        self.assertIn("OrbitalCommand has no measured hall footprint", check_halls(prints, units, load_slices(), actors))
+        self.assertIn("OrbitalCommand has no measured hall footprint", check_halls(prints, units, self.SLICES, actors))
+        # Negative: a hall unit with no UnitData entry is flagged too.
+        del units["PlanetaryFortress"]
+        self.assertIn(
+            "PlanetaryFortress has no measured hall footprint", check_halls(prints, units, self.SLICES, actors)
+        )
 
     def test_slices_are_per_leg_bone(self) -> None:
-        parts = load_slices()["models"]["CommandCenter"]
+        parts = self.SLICES.models["CommandCenter"]
         self.assertEqual(sorted(parts), ["Leg1", "Leg2", "Leg3", "LegPlate", "LegPlate2"])
 
 

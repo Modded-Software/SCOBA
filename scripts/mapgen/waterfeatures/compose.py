@@ -14,16 +14,22 @@ from __future__ import annotations
 
 import math
 import random
-from typing import NamedTuple
+
+import numpy as np
+from pydantic import BaseModel, ConfigDict
 
 from flora.terrain import bilinear
 
 from . import config
-from .models import Fall, Models, Point, footprint, rotation_facing, to_world, turned
+from .models import Fall, Frozen, Models, Point, Rock, footprint, rotation_facing, to_world, turned
 from .sites import Mouth, Site
 
+EPS = 1e-9
+FACING_CANCEL = 1e-6  # a mean direction shorter than this has no direction
+EDGE_PULLS = (1.0, 0.6, 0.3, 0.0)  # how much of its sideways shift a fall at the edge keeps
 
-class Placement(NamedTuple):
+
+class Placement(Frozen):
     kind: str
     variation: int
     x: float
@@ -76,7 +82,7 @@ def common_facing(sites: list[Site]) -> Point | None:
     x = sum(m.dx for site in sites for m in site.mouths)
     y = sum(m.dy for site in sites for m in site.mouths)
     size = math.hypot(x, y)
-    return (x / size, y / size) if size > 1e-6 else None
+    return (x / size, y / size) if size > FACING_CANCEL else None
 
 
 def fall_facing(mouth: Mouth, common: Point | None) -> Point:
@@ -89,7 +95,78 @@ def fall_facing(mouth: Mouth, common: Point | None) -> Point:
     return (math.cos(angle), math.sin(angle))
 
 
-def pipe_falls(index: int, site: Site, level: float, models: Models, rng: random.Random, common: Point | None = None) -> list[Placement]:
+class Draw(BaseModel):
+    """The models and the chance a plan draws from (a model: it holds the random generator)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, arbitrary_types_allowed=True)
+
+    models: Models
+    rng: random.Random
+    common: Point | None = None  # the mean pipe direction the falls turn toward (fall_facing)
+
+
+def _landing_spot(site: Site, mouth: Mouth, reach: float, shift: float) -> Point | None:
+    """Where a fall's water lands, pulled toward the middle of its pipe until it is well inside the rectangle.
+
+    None: not even the middle of the pipe is inside it.
+    """
+    x0, y0, x1, y1 = site.rect
+    edge = config.RECT_INSET
+    side = (-mouth.dy, mouth.dx)
+    for pull in EDGE_PULLS:
+        px = mouth.x + site.shift[0] + mouth.dx * reach + side[0] * shift * pull
+        py = mouth.y + site.shift[1] + mouth.dy * reach + side[1] * shift * pull
+        if x0 + edge <= px <= x1 - edge and y0 + edge <= py <= y1 - edge:
+            return (px, py)
+    return None
+
+
+def _mouth_falls(where: tuple[int, int], site: Site, level: float, draw: Draw) -> list[Placement]:
+    """The falls of one pipe mouth; `where` is (site index, mouth index)."""
+    index, m_index = where
+    fall = draw.models.falls[config.FALL_TYPE][0]
+    rng = draw.rng
+    mouth = site.mouths[m_index]
+    width = config.FALL_WIDTH * 2 * mouth.radius
+    # Centres stay inside the opening by half the widest fall.
+    room = max(mouth.radius - width * (1 + config.FALL_WIDTH_JITTER) / 2, 0.0)
+    count = config.FALL_COUNT
+    out: list[Placement] = []
+    for k in range(count):
+        shift = (2 * k / (count - 1) - 1) * room if count > 1 else 0.0
+        # Neighbours differ in size, turn and depth, so they do not read as copies.
+        top = config.FALL_TOP + rng.uniform(-config.FALL_TOP_JITTER, config.FALL_TOP_JITTER)
+        s = min(max(fall_scale(mouth, level, fall, top), config.FALL_SCALE[0]), config.FALL_SCALE[1])
+        flat = width * (1 + rng.uniform(-config.FALL_WIDTH_JITTER, config.FALL_WIDTH_JITTER)) / fall.width
+        rotation = (
+            rotation_facing(fall_facing(mouth, draw.common))
+            + rng.uniform(-config.FALL_TURN_JITTER, config.FALL_TURN_JITTER)
+        ) % math.tau
+        reach = config.FALL_GAP + rng.uniform(-config.FALL_GAP_JITTER, config.FALL_GAP_JITTER) + fall.depth * flat / 2
+        cx, cy = turned((fall.centre[0] * flat, fall.centre[1] * flat), rotation)
+        # Water can only stand well inside the rectangle: a fall that would
+        # land at its edge moves toward the middle of its pipe.
+        spot = _landing_spot(site, mouth, reach, shift)
+        if spot is None:
+            continue
+        out.append(
+            Placement(
+                kind=config.FALL_TYPE,
+                variation=0,
+                x=spot[0] - cx,
+                y=spot[1] - cy,
+                z=level - fall.base_z * s + config.FALL_RAISE,
+                rotation=rotation,
+                scale=s,
+                site=index,
+                mouth=m_index,
+                wide=flat / s,
+            )
+        )
+    return out
+
+
+def pipe_falls(index: int, site: Site, level: float, draw: Draw) -> list[Placement]:
     """Falls from every pipe mouth of a site: top just over the lip, base just over the water.
 
     Operator, 2026-11-20, in rounds:
@@ -105,40 +182,10 @@ def pipe_falls(index: int, site: Site, level: float, models: Models, rng: random
       facing". The falls face the mean direction of all pipes (fall_facing).
       Where they stand does not change.
     """
-    fall = models.falls[config.FALL_TYPE][0]
-    out = []
-    for m_index, mouth in enumerate(site.mouths):
-        opening = 2 * mouth.radius
-        width = config.FALL_WIDTH * opening
-        # Centres stay inside the opening by half the widest fall.
-        room = max(mouth.radius - width * (1 + config.FALL_WIDTH_JITTER) / 2, 0.0)
-        count = config.FALL_COUNT
-        side = (-mouth.dy, mouth.dx)
-        for k in range(count):
-            shift = (2 * k / (count - 1) - 1) * room if count > 1 else 0.0
-            # Neighbours differ in size, turn and depth, so they do not read as copies.
-            top = config.FALL_TOP + rng.uniform(-config.FALL_TOP_JITTER, config.FALL_TOP_JITTER)
-            s = min(max(fall_scale(mouth, level, fall, top), config.FALL_SCALE[0]), config.FALL_SCALE[1])
-            flat = width * (1 + rng.uniform(-config.FALL_WIDTH_JITTER, config.FALL_WIDTH_JITTER)) / fall.width
-            rotation = (rotation_facing(fall_facing(mouth, common)) + rng.uniform(-config.FALL_TURN_JITTER, config.FALL_TURN_JITTER)) % math.tau
-            reach = config.FALL_GAP + rng.uniform(-config.FALL_GAP_JITTER, config.FALL_GAP_JITTER) + fall.depth * flat / 2
-            cx, cy = turned((fall.centre[0] * flat, fall.centre[1] * flat), rotation)
-            # Water can only stand well inside the rectangle: a fall that would
-            # land at its edge moves toward the middle of its pipe.
-            x0, y0, x1, y1 = site.rect
-            edge = config.RECT_INSET
-            for pull in (1.0, 0.6, 0.3, 0.0):
-                px = mouth.x + site.shift[0] + mouth.dx * reach + side[0] * shift * pull
-                py = mouth.y + site.shift[1] + mouth.dy * reach + side[1] * shift * pull
-                if x0 + edge <= px <= x1 - edge and y0 + edge <= py <= y1 - edge:
-                    break
-            else:
-                continue
-            out.append(Placement(config.FALL_TYPE, 0, px - cx, py - cy, level - fall.base_z * s + config.FALL_RAISE, rotation, s, index, m_index, flat / s))
-    return out
+    return [p for m_index in range(len(site.mouths)) for p in _mouth_falls((index, m_index), site, level, draw)]
 
 
-class RockPlacement(NamedTuple):
+class RockPlacement(Frozen):
     kind: str
     variation: int
     x: float
@@ -149,7 +196,34 @@ class RockPlacement(NamedTuple):
     site: int
 
 
-def pool_rocks(index: int, vz, pool, level: float, landings: list[Point], models: Models, rng: random.Random) -> list[RockPlacement]:
+class Pool(BaseModel):
+    """One planned pool: the ground under it, its wet vertices, its water level, where its falls land."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, arbitrary_types_allowed=True)
+
+    ground: np.ndarray  # vertex z
+    wet: np.ndarray  # bool per vertex
+    level: float
+    landings: tuple[Point, ...]
+
+
+def _inner_spots(wet: np.ndarray) -> list[tuple[int, int]]:
+    """Pool vertices with every neighbour in the pool, row by row."""
+    h, w = wet.shape
+    return [(x, y) for y in range(1, h - 1) for x in range(1, w - 1) if wet[y - 1 : y + 2, x - 1 : x + 2].all()]
+
+
+def _rock_room(pool: Pool, at: Point, floor: float, placed: list[RockPlacement]) -> bool:
+    """Deep enough, clear of where the falls land, apart from the rocks placed so far."""
+    if pool.level - floor < config.ROCK_MIN_DEPTH:
+        return False
+    px, py = at
+    if any(math.hypot(px - q[0], py - q[1]) < config.ROCK_FALL_CLEAR for q in pool.landings):
+        return False
+    return not any(math.hypot(px - r.x, py - r.y) < config.ROCK_SPACING for r in placed)
+
+
+def pool_rocks(index: int, pool: Pool, draw: Draw) -> list[RockPlacement]:
     """Rocks standing in the pool (operator 2026-11-20: "some rocks inside").
 
     A spot is a pool vertex with every neighbour in the pool, in water at
@@ -157,15 +231,11 @@ def pool_rocks(index: int, vz, pool, level: float, landings: list[Point], models
     among the spots, the variation (none twice in a pool), the turn and the
     size.
     """
-    shapes = models.rocks.get(config.ROCK_TYPE, {})
+    shapes = draw.models.rocks.get(config.ROCK_TYPE)
     if not shapes:
         return []
-    h, w = pool.shape
-    spots = []
-    for y in range(1, h - 1):
-        for x in range(1, w - 1):
-            if pool[y - 1 : y + 2, x - 1 : x + 2].all():
-                spots.append((x, y))
+    rng = draw.rng
+    spots = _inner_spots(pool.wet)
     rng.shuffle(spots)
     variations = sorted(shapes)
     rng.shuffle(variations)
@@ -175,21 +245,29 @@ def pool_rocks(index: int, vz, pool, level: float, landings: list[Point], models
             break
         px = x + rng.uniform(-config.ROCK_JITTER, config.ROCK_JITTER)
         py = y + rng.uniform(-config.ROCK_JITTER, config.ROCK_JITTER)
-        floor = bilinear(vz, px, py)
-        if level - floor < config.ROCK_MIN_DEPTH:
+        floor = bilinear(pool.ground, px, py)
+        if not _rock_room(pool, (px, py), floor, out):
             continue
-        if any(math.hypot(px - q[0], py - q[1]) < config.ROCK_FALL_CLEAR for q in landings):
-            continue
-        if any(math.hypot(px - r.x, py - r.y) < config.ROCK_SPACING for r in out):
-            continue
-        fit = rock_fit(shapes[variations[len(out)]], floor, level, rng.uniform(*config.ROCK_ABOVE))
+        variation = variations[len(out)]
+        fit = rock_fit(shapes[variation], floor, pool.level, rng.uniform(*config.ROCK_ABOVE))
         if fit is None:
             continue
-        out.append(RockPlacement(config.ROCK_TYPE, variations[len(out)], px, py, fit[0], rng.uniform(0.0, math.tau), fit[1], index))
+        out.append(
+            RockPlacement(
+                kind=config.ROCK_TYPE,
+                variation=variation,
+                x=px,
+                y=py,
+                z=fit[0],
+                rotation=rng.uniform(0.0, math.tau),
+                scale=fit[1],
+                site=index,
+            )
+        )
     return out
 
 
-def rock_fit(shape, floor: float, level: float, above: float) -> tuple[float, float] | None:
+def rock_fit(shape: Rock, floor: float, level: float, above: float) -> tuple[float, float] | None:
     """(origin z, scale) of a rock whose top stands `above` over the water, or None.
 
     The origin is on the pool floor and the scale follows the depth. Where
@@ -199,7 +277,7 @@ def rock_fit(shape, floor: float, level: float, above: float) -> tuple[float, fl
     low, high = config.ROCK_SCALE
     scale = min(max((level + above - floor) / shape.hi[2], low), high)
     z = max(floor, level + above - shape.hi[2] * scale)
-    if z - floor > config.ROCK_LIFT * -shape.lo[2] * scale + 1e-9:
+    if z - floor > config.ROCK_LIFT * -shape.lo[2] * scale + EPS:
         return None
     # A shallow spot with the smallest scale: the top stands higher than asked.
     return z, scale

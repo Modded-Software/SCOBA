@@ -113,7 +113,8 @@ void gf_PgsWrite () {
     Wait(c_HERO_SAVE_PERIOD + 1.5, c_timeGame);
     gf_PgsRow(lv_s, "period");
     gf_PgsFileRow(lv_s, "period");
-    // Level 1 ends at 300 XP: level 2 with 5 XP and 3 stat points.
+    // Level 1 ends at 300 XP: level 2 with 5 XP and 9 stat points
+    // (c_STAT_POINTS_PER_LEVEL).
     gf_AwardExperience(1, 300);
     gf_PgsRow(lv_s, "level");
     gf_PgsFileRow(lv_s, "level");

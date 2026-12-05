@@ -2,16 +2,32 @@
 
 from __future__ import annotations
 
+from testkit.bank import BankData
+
 ATTACH_UNITS = ("u0", "u1", "u2", "u3", "hero")
 ATTACH_FIELDS = (
-    "Pos", "Ground", "UnitHeight", "PropHeight", "RadiusCurrent", "RadiusNormal", "Facing",
-    "Ref_Origin", "Ref_Center", "Ref_Overhead", "Ref_Head", "Ref_Target",
-    "Origin", "Center", "Overhead", "Head", "Target",
+    "Pos",
+    "Ground",
+    "UnitHeight",
+    "PropHeight",
+    "RadiusCurrent",
+    "RadiusNormal",
+    "Facing",
+    "Ref_Origin",
+    "Ref_Center",
+    "Ref_Overhead",
+    "Ref_Head",
+    "Ref_Target",
+    "Origin",
+    "Center",
+    "Overhead",
+    "Head",
+    "Target",
 )
 ATTACH_CAMERA = ("CamTarget", "CamYaw", "CamPitch", "CamDist", "HeroPos", "HeroHeight")
 
 
-def print_attach(data: dict) -> None:
+def print_attach(data: BankData) -> None:
     """Raw live-unit geometry at 100% and 200% scale, and the camera values."""
     raw = data.get("attach", {})
     print(f"attach: done={raw.get('attachDone')}")

@@ -1,7 +1,8 @@
-"""The StarCraft: Ghost build on disk (SPEC-HD-TEXTURES 6.1): where it is, its NODExport, and the files the listing reads.
+"""The StarCraft: Ghost build on disk (SPEC-HD-TEXTURES 6.1).
 
-`GHOST_PATH` and `NODSDK_EXPORT` are the viewer's settings (SPEC-VIEWER-GHOST 3).
-They are read when asked for, never at import.
+Where it is, its NODExport, and the files the listing reads. `GHOST_PATH`
+and `NODSDK_EXPORT` are the viewer's settings (SPEC-VIEWER-GHOST 3). They
+are read when asked for, never at import.
 """
 
 from __future__ import annotations
@@ -9,11 +10,10 @@ from __future__ import annotations
 import hashlib
 import os
 from pathlib import Path
-from typing import NamedTuple
 
 import workpaths
-
-from ..core.interfaces import GameError
+from hdtex.core.doc import Frozen
+from hdtex.core.interfaces import GameError
 
 MODELS = "3D/Models"
 # The folders whose texture files a material may name (SPEC-VIEWER-GHOST 4.4).
@@ -27,23 +27,39 @@ class BuildError(GameError):
     """The build or NODExport is not there, or NODExport refused."""
 
 
-class Build(NamedTuple):
+class NoGhostPath(BuildError):
+    def __init__(self) -> None:
+        super().__init__("GHOST_PATH is not set: name the extracted StarCraft: Ghost build in webviewer/local.env")
+
+
+class NoModels(BuildError):
+    def __init__(self, root: str) -> None:
+        super().__init__(f"GHOST_PATH ({root}) has no {MODELS}")
+
+
+class NoExporter(BuildError):
+    def __init__(self, exporter: Path) -> None:
+        super().__init__(f"NODExport is not built ({exporter}): run make install-deps")
+
+
+class Build(Frozen):
     root: Path
     exporter: Path
 
 
 def settings() -> Build:
     """The build and NODExport, or the reason the game cannot answer."""
-    root = os.environ.get("GHOST_PATH", "")
+    root = os.environ.get("GHOST_PATH")
     if not root:
-        raise BuildError("GHOST_PATH is not set: name the extracted StarCraft: Ghost build in webviewer/local.env")
+        raise NoGhostPath
     if not (Path(root) / MODELS).is_dir():
-        raise BuildError(f"GHOST_PATH ({root}) has no {MODELS}")
-    named = os.environ.get("NODSDK_EXPORT", "")
+        raise NoModels(root)
+    # NODSDK_EXPORT unset or empty: the NODExport make install-deps builds.
+    named = os.environ.get("NODSDK_EXPORT")
     exporter = Path(named) if named else workpaths.path("WEBVIEWER_WORK") / "build" / "nodsdk" / "cmake" / "NODExport"
     if not os.access(exporter, os.X_OK):
-        raise BuildError(f"NODExport is not built ({exporter}): run make install-deps")
-    return Build(Path(root), exporter)
+        raise NoExporter(exporter)
+    return Build(root=Path(root), exporter=exporter)
 
 
 def files(root: Path) -> list[str]:

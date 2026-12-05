@@ -1,64 +1,78 @@
 """Host tests for scripts/mapgen/waterfeatures (REQ-WATER-FEATURES)."""
 
 from __future__ import annotations
+
 import math
 import unittest
+from typing import ClassVar
 from unittest import mock
+
 import numpy as np
+
 from flora.terrain import bilinear
-from mapgen.waterfeatures import carve, compose, config, ground, models as models_mod, plan as planner, sites as site_finder
+from mapgen.waterfeatures import carve, compose, config, measure
+from mapgen.waterfeatures import models as models_mod
+from mapgen.waterfeatures import plan as planner
+from mapgen.waterfeatures import sites as site_finder
+from mapgen.waterfeatures.models import FallsFile, ModelsFile
 from mapgen.waterfeatures.sites import Mouth
 from testkit.tests.water.water_fixtures import (
     MODELS,
-    UNIT_AT,
     RECTS,
+    UNIT_AT,
+    cylinder,
     hills,
-    unit_xml,
     mouths_of,
     planned,
-    cylinder,
+    unit_xml,
 )
+
+ROCK_RADIUS = (0.8, 1.4)  # the plain Zerus rock: about 2 wide
+EPS = 1e-9
+MIN_FALL_HEIGHT = 4.0
 
 
 class MeasureTest(unittest.TestCase):
     def test_tube_mouth_is_the_outer_end(self) -> None:
-        from mapgen.waterfeatures import measure
-
         # From near the model origin outward and slightly down, like a drain pipe.
         found = measure.tube(cylinder((-1.0, -3.0, 1.0), (-3.0, -7.0, 0.7), 0.3))
-        self.assertIsNotNone(found)
-        self.assertAlmostEqual(found["mouth"][0], -3.0, delta=0.05)
-        self.assertAlmostEqual(found["mouth"][1], -7.0, delta=0.05)
-        self.assertAlmostEqual(found["lip_z"], 0.7 - 0.3, delta=0.06)  # lowest point of the opening
-        self.assertAlmostEqual(found["top_z"], 0.7 + 0.3, delta=0.06)
-        self.assertAlmostEqual(found["radius"], 0.3, delta=0.05)
-        self.assertLess(found["dir"][0], 0.0)  # outward: away from the origin
-        self.assertLess(found["dir"][1], 0.0)
-        self.assertAlmostEqual(math.hypot(*found["dir"]), 1.0, places=3)
+        if found is None:
+            self.fail("no tube measured")
+        self.assertAlmostEqual(found.mouth[0], -3.0, delta=0.05)
+        self.assertAlmostEqual(found.mouth[1], -7.0, delta=0.05)
+        self.assertAlmostEqual(found.lip_z, 0.7 - 0.3, delta=0.06)  # lowest point of the opening
+        self.assertAlmostEqual(found.top_z, 0.7 + 0.3, delta=0.06)
+        self.assertAlmostEqual(found.radius, 0.3, delta=0.05)
+        self.assertLess(found.dir[0], 0.0)  # outward: away from the origin
+        self.assertLess(found.dir[1], 0.0)
+        self.assertAlmostEqual(math.hypot(*found.dir), 1.0, places=3)
 
     def test_other_shapes_are_no_tubes(self) -> None:  # negative cases
-        from mapgen.waterfeatures import measure
-
         self.assertIsNone(measure.tube(cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 6.0), 0.3)))  # a mast: upright
         self.assertIsNone(measure.tube(cylinder((0.0, 0.0, 1.0), (2.0, 0.0, 1.0), 0.3)))  # a stub: short
         self.assertIsNone(measure.tube(cylinder((0.0, 0.0, 1.0), (6.0, 0.0, 1.0), 1.5)))  # a hull: fat
 
     def test_parts_split_unconnected_meshes(self) -> None:
-        from mapgen.waterfeatures import measure
-
         a = [((0, 0, 0), (1, 0, 0), (0, 1, 0)), ((1, 0, 0), (1, 1, 0), (0, 1, 0))]  # two triangles sharing an edge
         b = [((5, 5, 5), (6, 5, 5), (5, 6, 5))]
         found = measure.parts(np.array(a + b, dtype=float))
         self.assertEqual(sorted(len(p) for p in found), [3, 4])
 
+    def test_models_files_round_trip(self) -> None:
+        """The committed files read into the models and write back byte for byte (measure.py writes them)."""
+        water = models_mod.DATA.read_text(encoding="utf-8")
+        self.assertEqual(models_mod.dumped(ModelsFile.model_validate_json(water)), water)
+        rim = (models_mod.DATA.parent / "rim_models.json").read_text(encoding="utf-8")
+        self.assertEqual(models_mod.dumped(FallsFile.model_validate_json(rim)), rim)
+
     def test_committed_data_has_what_the_build_needs(self) -> None:
         self.assertEqual(sorted(MODELS.falls), [config.FALL_TYPE])  # negative: no rock waterfall is measured any more
-        self.assertGreater(MODELS.falls[config.FALL_TYPE][0].height, 4.0)
+        self.assertGreater(MODELS.falls[config.FALL_TYPE][0].height, MIN_FALL_HEIGHT)
         # Rocks for the pools: the plain Zerus rock, every variation, about 2 wide, part of it under its origin.
         self.assertEqual(sorted(MODELS.rocks), [config.ROCK_TYPE])
         self.assertEqual(sorted(MODELS.rocks[config.ROCK_TYPE]), list(range(8)))
         for shape in MODELS.rocks[config.ROCK_TYPE].values():
-            self.assertTrue(0.8 < shape.radius < 1.4)
+            self.assertTrue(ROCK_RADIUS[0] < shape.radius < ROCK_RADIUS[1])
             self.assertLess(shape.lo[2], -0.5)
             self.assertGreater(shape.hi[2], 0.8)
         for unit in config.PIPE_UNITS.values():
@@ -131,7 +145,7 @@ class CarveTest(unittest.TestCase):
         out = carve.rim(vz, self.RECT, wet, 8.0)
         self.assertTrue((out[14:19, 22:25] == 8.0 + config.RIM).all())  # the puddle is filled
         self.assertTrue((out[10, 14:19] == 8.0 + config.RIM).all())
-        self.assertTrue((out[14:19, 14:19] == 5.0).all())  # the pool is kept
+        self.assertTrue(np.array_equal(out[14:19, 14:19], vz[14:19, 14:19]))  # the pool is kept
         self.assertEqual(out[35, 35], 10.0)
 
     def test_rim_fills_low_ground_close_outside(self) -> None:
@@ -140,11 +154,11 @@ class CarveTest(unittest.TestCase):
         vz[36, 12:20] = 3.0  # far outside: not this step's ground
         out = carve.rim(vz, self.RECT, np.zeros(vz.shape, dtype=bool), 8.0)
         self.assertTrue((out[27:29, 12:20] == 8.0 + config.RIM).all())
-        self.assertTrue((out[36, 12:20] == 3.0).all())  # negative case
+        self.assertTrue(np.array_equal(out[36, 12:20], vz[36, 12:20]))  # negative case
 
     def test_mouth_is_freed(self) -> None:
         vz = np.full((40, 40), 12.0)
-        mouth = Mouth(20.0, 20.0, 9.0, 13.0, 1.0, 0.0, 2.0, 12.0)
+        mouth = Mouth(x=20.0, y=20.0, lip_z=9.0, top_z=13.0, dx=1.0, dy=0.0, radius=2.0, length=12.0)
         out = carve.free_mouths(vz, (mouth,))
         self.assertAlmostEqual(out[20, 20], 9.0 - config.PIPE_CLEAR)
         self.assertAlmostEqual(out[21, 19], 9.0 - config.PIPE_CLEAR)
@@ -169,6 +183,9 @@ class CarveTest(unittest.TestCase):
 
 
 class PlanTest(unittest.TestCase):
+    old: ClassVar[np.ndarray]
+    plan: ClassVar[planner.Plan]
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.old, cls.plan = planned()
@@ -194,23 +211,27 @@ class PlanTest(unittest.TestCase):
             for k, r in enumerate(rocks):
                 self.assertEqual(r.kind, config.ROCK_TYPE)
                 shape = MODELS.rocks[r.kind][r.variation]
-                self.assertTrue(self.plan.pools[i][int(round(r.y)), int(round(r.x))])  # in the pool
+                self.assertTrue(self.plan.pools[i][round(r.y), round(r.x)])  # in the pool
                 floor = bilinear(self.plan.ground, r.x, r.y)
                 self.assertGreaterEqual(level - floor, config.ROCK_MIN_DEPTH)  # in water
-                self.assertGreaterEqual(r.z, floor - 1e-9)
-                self.assertLess(r.z + shape.lo[2] * r.scale, floor)  # negative: it does not float, its underside is in the floor
-                self.assertGreaterEqual(r.z + shape.hi[2] * r.scale, level + config.ROCK_ABOVE[0] - 1e-9)  # negative: not drowned
+                self.assertGreaterEqual(r.z, floor - EPS)
+                # Negative: it does not float, its underside is in the floor.
+                self.assertLess(r.z + shape.lo[2] * r.scale, floor)
+                # Negative: not drowned.
+                self.assertGreaterEqual(r.z + shape.hi[2] * r.scale, level + config.ROCK_ABOVE[0] - EPS)
                 self.assertTrue(config.ROCK_SCALE[0] <= r.scale <= config.ROCK_SCALE[1])
                 for q in landings:
-                    self.assertGreaterEqual(math.dist((r.x, r.y), q), config.ROCK_FALL_CLEAR)  # negative: not under a fall
+                    # Negative: not under a fall.
+                    self.assertGreaterEqual(math.dist((r.x, r.y), q), config.ROCK_FALL_CLEAR)
                 for other in rocks[k + 1 :]:
                     self.assertGreaterEqual(math.dist((r.x, r.y), (other.x, other.y)), config.ROCK_SPACING)
 
     def test_rocks_do_not_change_the_falls(self) -> None:  # negative: the rocks have their own chance
-        bare = planner.make(self.old, self.plan.sites, MODELS._replace(rocks={}))
+        no_rocks = MODELS.model_copy(update={"rocks": {}})
+        bare = planner.make(self.old, self.plan.sites, no_rocks)
         self.assertEqual(bare.placements, self.plan.placements)
         self.assertEqual(bare.rocks, ())
-        self.assertEqual(planner.problems(self.old, bare, MODELS._replace(rocks={})), [])
+        self.assertEqual(planner.problems(self.old, bare, no_rocks), [])
 
     def test_falls_hang_from_the_lip_onto_the_water(self) -> None:
         falls = self.plan.placements
@@ -251,18 +272,22 @@ class PlanTest(unittest.TestCase):
             self.assertGreater(along, 0.0)  # toward the big pipe, not away from it
             # The falls of each mouth are centred on the shifted point, not on the measured mouth.
             for m_index, mouth in enumerate(site.mouths):
-                points = [compose.landing(MODELS, p) for p in self.plan.placements if p.site == i and p.mouth == m_index]
+                points = [
+                    compose.landing(MODELS, p) for p in self.plan.placements if p.site == i and p.mouth == m_index
+                ]
                 mid = (sum(q[0] for q in points) / len(points), sum(q[1] for q in points) / len(points))
                 moved = (mouth.x + site.shift[0], mouth.y + site.shift[1])
                 self.assertLess(math.dist(mid, moved), math.dist(mid, mouth.at))
 
     def test_falls_face_the_mean_direction_of_the_pipes(self) -> None:  # operator 2026-11-20: "need a southwest facing"
         common = compose.common_facing(self.plan.sites)
+        if common is None:
+            self.fail("the pipes of the test map cancel out")
         want = models_mod.rotation_facing(common)
         own = []
         for p in self.plan.placements:
             off = (p.rotation - want + math.pi) % math.tau - math.pi
-            self.assertLessEqual(abs(off), config.FALL_TURN_JITTER + 1e-9)  # every group faces the same way
+            self.assertLessEqual(abs(off), config.FALL_TURN_JITTER + EPS)  # every group faces the same way
             mouth = self.plan.sites[p.site].mouths[p.mouth]
             pipe = (p.rotation - models_mod.rotation_facing(mouth.out) + math.pi) % math.tau - math.pi
             own.append(abs(pipe))
@@ -275,17 +300,20 @@ class PlanTest(unittest.TestCase):
         with mock.patch.object(config, "FALL_FACE_COMMON", 0.0):
             _old, along = planned()
         self.assertEqual(len(along.placements), len(self.plan.placements))
-        for a, b in zip(along.placements, self.plan.placements):
+        for a, b in zip(along.placements, self.plan.placements, strict=True):
             qa, qb = compose.landing(MODELS, a), compose.landing(MODELS, b)
             self.assertLess(math.dist(qa, qb), 1e-6)
             mouth = along.sites[a.site].mouths[a.mouth]
             pipe = (a.rotation - models_mod.rotation_facing(mouth.out) + math.pi) % math.tau - math.pi
-            self.assertLessEqual(abs(pipe), config.FALL_TURN_JITTER + 1e-9)  # negative: share 0 keeps the pipe's direction
+            # Negative: share 0 keeps the pipe's direction.
+            self.assertLessEqual(abs(pipe), config.FALL_TURN_JITTER + EPS)
 
     def test_fall_facing_turns_by_the_share(self) -> None:
         mouth = self.plan.sites[0].mouths[0]
         self.assertEqual(compose.fall_facing(mouth, None), mouth.out)
         common = compose.common_facing(self.plan.sites)
+        if common is None:
+            self.fail("the pipes of the test map cancel out")
         full = compose.fall_facing(mouth, common)
         self.assertAlmostEqual(full[0], common[0], places=6)
         self.assertAlmostEqual(full[1], common[1], places=6)
@@ -301,15 +329,22 @@ class PlanTest(unittest.TestCase):
             for m_index, mouth in enumerate(site.mouths):
                 falls = [p for p in mine if p.mouth == m_index]
                 self.assertGreaterEqual(len(falls), 2)
-                self.assertEqual(len({(round(p.scale, 3), round(p.flat, 3)) for p in falls}), len(falls))  # no two copies
+                self.assertEqual(
+                    len({(round(p.scale, 3), round(p.flat, 3)) for p in falls}), len(falls)
+                )  # no two copies
                 # Together they are as wide as the opening: not a thin thread.
                 self.assertGreaterEqual(sum(MODELS.falls[p.kind][0].width * p.flat for p in falls), 2 * mouth.radius)
                 # Width and height scales stay inside their jitter.
                 for p in falls:
                     share = MODELS.falls[p.kind][0].width * p.flat / (2 * mouth.radius)
-                    self.assertLessEqual(abs(share - config.FALL_WIDTH), config.FALL_WIDTH * config.FALL_WIDTH_JITTER + 1e-9)
+                    self.assertLessEqual(
+                        abs(share - config.FALL_WIDTH), config.FALL_WIDTH * config.FALL_WIDTH_JITTER + 1e-9
+                    )
         # Over the map the widths differ by more than the first jitter of 8 % allowed.
-        shares = [MODELS.falls[p.kind][0].width * p.flat / (2 * self.plan.sites[p.site].mouths[p.mouth].radius) for p in self.plan.placements]
+        shares = [
+            MODELS.falls[p.kind][0].width * p.flat / (2 * self.plan.sites[p.site].mouths[p.mouth].radius)
+            for p in self.plan.placements
+        ]
         self.assertGreater((max(shares) - min(shares)) / config.FALL_WIDTH, 0.16)
 
     def test_bigger_pipe_has_the_bigger_fall(self) -> None:  # operator 2026-11-20

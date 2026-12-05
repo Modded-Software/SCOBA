@@ -17,6 +17,33 @@ SCALE = 2
 AUDIO_SRC = Path("res") / "audio"
 AUDIO_DST = Path("Assets") / "Sounds"
 AUDIO_CACHE = "audio"
+MASK_VERSION = 102
+OLD_MASK_SIZE = 1024
+NEW_MASK_SIZE = 2048
+VERTCOL_VERSION = 104
+VERTCOL_SUB = 25  # 5x5 vertex colours per t3VertCol entry
+FLUFF_VERSION = 103
+
+
+class UnexpectedLayout(ValueError):
+    def __init__(self, path: Path, what: str) -> None:
+        super().__init__(f"{path}: unexpected {what}")
+
+
+class EncodeFailed(SystemExit):
+    def __init__(self, wav: Path, stderr: str) -> None:
+        super().__init__(f"ffmpeg failed on {wav}: {stderr}")
+
+
+class NoAudio(SystemExit):
+    def __init__(self, folder: Path) -> None:
+        super().__init__(f"no audio in {folder}")
+
+
+def expect(ok: bool, path: Path, what: str) -> None:
+    """Raise on a file that is not laid out as expected (an assert would not run under -O)."""
+    if not ok:
+        raise UnexpectedLayout(path, what)
 
 
 def read(path: Path) -> bytes:
@@ -85,14 +112,16 @@ def pack_tile(cells: list[int]) -> bytes:
 def expand_texture_masks(src: Path, dst: Path) -> None:
     data = read(src)
     magic, version, reserved, w, h = struct.unpack_from("<4sIIII", data, 0)
-    assert magic == b"MASK" and version == 102 and w == 1024 and h == 1024
+    expect(magic == b"MASK", src, "magic")
+    expect(version == MASK_VERSION, src, "version")
+    expect(w == OLD_MASK_SIZE and h == OLD_MASK_SIZE, src, "size")
     old_tiles = 16
     new_tiles = 32
     tile_size = 2048
     layer_size = old_tiles * old_tiles * tile_size
     out = bytearray(64 + 8 * new_tiles * new_tiles * tile_size)
     out[:64] = data[:64]
-    struct.pack_into("<4sIIII", out, 0, magic, version, reserved, 2048, 2048)
+    struct.pack_into("<4sIIII", out, 0, magic, version, reserved, NEW_MASK_SIZE, NEW_MASK_SIZE)
     write_pos = 64
     for layer in range(8):
         base = 64 + layer * layer_size
@@ -101,9 +130,7 @@ def expand_texture_masks(src: Path, dst: Path) -> None:
                 old_tx = tx // 2
                 old_ty = ty // 2
                 old_tile = data[
-                    base
-                    + (old_ty * old_tiles + old_tx) * tile_size :
-                    base
+                    base + (old_ty * old_tiles + old_tx) * tile_size : base
                     + (old_ty * old_tiles + old_tx + 1) * tile_size
                 ]
                 cells = unpack_tile(old_tile)
@@ -120,12 +147,99 @@ def expand_texture_masks(src: Path, dst: Path) -> None:
     write(dst, bytes(out))
 
 
+def expand_vertcol(src: Path, dst: Path) -> None:
+    data = read(src)
+    magic, version, count = struct.unpack_from("<4sII", data, 0)
+    expect(magic == b"VTCL", src, "magic")
+    expect(version == VERTCOL_VERSION, src, "version")
+    out = bytearray(32)
+    out[:32] = data[:32]
+    pos = 32
+    for _ in range(count):
+        entry = data[pos : pos + 36]
+        tex, layer, x1, y1, x2, y2, enabled, blend = struct.unpack_from("<ii4fii", entry, 0)
+        size = struct.unpack_from("<I", data, pos + 32)[0]
+        sub = data[pos + 36 : pos + 36 + size]
+        expect(size == VERTCOL_SUB, src, "entry size")
+        old_grid = list(sub)
+        new_n = int((x2 - x1) * SCALE) + 1
+        new_sub = bytearray(new_n * new_n)
+        for y in range(new_n):
+            for x in range(new_n):
+                sx = min(int(x / SCALE), 4)
+                sy = min(int(y / SCALE), 4)
+                new_sub[y * new_n + x] = old_grid[sy * 5 + sx]
+        out += struct.pack(
+            "<ii4fiiI",
+            tex,
+            layer,
+            x1 * SCALE,
+            y1 * SCALE,
+            x2 * SCALE,
+            y2 * SCALE,
+            enabled,
+            blend,
+            len(new_sub),
+        )
+        out += new_sub
+        pos += 36 + size
+    expect(pos == len(data), src, "trailing bytes")
+    write(dst, bytes(out))
+
+
+def expand_fluff(src: Path, dst: Path) -> None:
+    data = read(src)
+    magic, version = struct.unpack_from("<4sI", data, 0)
+    count = struct.unpack_from("<I", data, 24)[0]
+    expect(magic == b"DLFT", src, "magic")
+    expect(version == FLUFF_VERSION, src, "version")
+    expect(len(data) == 28 + count * 9, src, "size")
+    out = bytearray(28)
+    out[:28] = data[:28]
+    for i in range(count):
+        off = 28 + i * 9
+        x, y = struct.unpack_from("<2f", data, off)
+        out += struct.pack("<2fB", x * SCALE, y * SCALE, data[off + 8])
+    write(dst, bytes(out))
+
+
+def expand_water(src: Path, dst: Path) -> None:
+    data = read(src)
+    magic, _version, amount = struct.unpack_from("<4sII", data, 0)
+    expect(magic == b"WATR", src, "magic")
+    expect(len(data) == 32 + amount * 56, src, "size")
+    out = bytearray(data[:32])
+    for i in range(amount):
+        off = 32 + i * 56
+        out += data[off : off + 40]
+        start_x, start_y, end_x, end_y = struct.unpack_from("<4f", data, off + 40)
+        out += struct.pack("<4f", start_x * SCALE, start_y * SCALE, end_x * SCALE, end_y * SCALE)
+    write(dst, bytes(out))
+
+
 def encode_ogg(wav: Path, ogg: Path) -> None:
     ogg.parent.mkdir(parents=True, exist_ok=True)
-    command = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "6", "-ar", "44100", str(ogg)]
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise SystemExit(f"ffmpeg failed on {wav}: {result.stderr.strip()}")
+    command = [
+        "ffmpeg",
+        "-y",
+        "-loglevel",
+        "error",
+        "-i",
+        str(wav),
+        "-map_metadata",
+        "-1",
+        "-c:a",
+        "libvorbis",
+        "-q:a",
+        "6",
+        "-ar",
+        "44100",
+        str(ogg),
+    ]
+    try:
+        subprocess.run(command, capture_output=True, text=True, check=True)
+    except subprocess.CalledProcessError as error:
+        raise EncodeFailed(wav, error.stderr.strip()) from error
 
 
 def import_audio(dst: Path, force: bool) -> None:
@@ -133,7 +247,7 @@ def import_audio(dst: Path, force: bool) -> None:
     root = project_root()
     files = sorted((root / AUDIO_SRC).glob("*.wav"))
     if not files:
-        raise SystemExit(f"no audio in {root / AUDIO_SRC}")
+        raise NoAudio(root / AUDIO_SRC)
     (dst / AUDIO_DST).mkdir(parents=True, exist_ok=True)
     cache = workpaths.path("SC2_OUT") / AUDIO_CACHE
     for wav in files:

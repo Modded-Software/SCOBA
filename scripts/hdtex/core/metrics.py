@@ -36,9 +36,7 @@ def channel_correlation(a: np.ndarray, b: np.ndarray) -> list[float | None]:
 
 def rmse(a: np.ndarray, b: np.ndarray) -> float:
     """Root mean square difference of two uint8 arrays, in levels."""
-    return round(
-        float(np.sqrt(((a.astype(np.float64) - b.astype(np.float64)) ** 2).mean())), 3
-    )
+    return round(float(np.sqrt(((a.astype(np.float64) - b.astype(np.float64)) ** 2).mean())), 3)
 
 
 def shrink(image: np.ndarray, factor: int) -> np.ndarray:
@@ -55,11 +53,6 @@ def seam_ratio(image: np.ndarray) -> float:
     Well above 1 means a visible seam where two tiles meet.
     """
     pixels = image.astype(np.float64)
-    inner = (
-        np.abs(np.diff(pixels, axis=0)).mean() + np.abs(np.diff(pixels, axis=1)).mean()
-    ) / 2
-    edge = (
-        np.abs(pixels[0] - pixels[-1]).mean()
-        + np.abs(pixels[:, 0] - pixels[:, -1]).mean()
-    ) / 2
+    inner = (np.abs(np.diff(pixels, axis=0)).mean() + np.abs(np.diff(pixels, axis=1)).mean()) / 2
+    edge = (np.abs(pixels[0] - pixels[-1]).mean() + np.abs(pixels[:, 0] - pixels[:, -1]).mean()) / 2
     return round(edge / inner, 3) if inner > 0 else (1.0 if edge == 0 else float("inf"))

@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 
 import numpy as np
+
 from hdtex.core import bc1, bc3, dds, flipbook, lowfreq, metrics, registry, roles
 
 
@@ -13,10 +14,7 @@ def smooth_rgba(size: int, seed: int = 1, contrast: int = 90) -> np.ndarray:
     rng = np.random.default_rng(seed)
     angle = np.arange(size) * (2 * np.pi / size)
     wave = np.sin(angle)[:, None] * np.cos(angle * 2)[None, :]
-    planes = [
-        128 + contrast * np.roll(wave, shift, axis=1)
-        for shift in (0, size // 4, size // 2, size // 8)
-    ]
+    planes = [128 + contrast * np.roll(wave, shift, axis=1) for shift in (0, size // 4, size // 2, size // 8)]
     image = np.stack(planes, axis=2) + rng.normal(0, 2, (size, size, 4))
     return np.clip(np.rint(image), 0, 255).astype(np.uint8)
 
@@ -77,9 +75,7 @@ class Bc3Test(unittest.TestCase):
 
 class Bc1Test(unittest.TestCase):
     def test_a_block_is_eight_bytes(self) -> None:
-        self.assertEqual(
-            len(bc1.encode(smooth_rgba(64))), (64 // 4) ** 2 * bc1.BLOCK_BYTES
-        )
+        self.assertEqual(len(bc1.encode(smooth_rgba(64))), (64 // 4) ** 2 * bc1.BLOCK_BYTES)
 
     def test_flat_colours_come_back_exact_and_opaque(self) -> None:
         image = np.zeros((8, 8, 4), dtype=np.uint8)
@@ -92,9 +88,7 @@ class Bc1Test(unittest.TestCase):
     def test_a_smooth_picture_survives(self) -> None:
         image = smooth_rgba(64, seed=4)
         decoded = bc1.decode(bc1.encode(image), 64, 64)
-        error = np.abs(
-            decoded[:, :, :3].astype(int) - image[:, :, :3].astype(int)
-        ).mean()
+        error = np.abs(decoded[:, :, :3].astype(int) - image[:, :, :3].astype(int)).mean()
         self.assertLess(error, 3.0)
         self.assertEqual(int(decoded[:, :, 3].min()), 255)
 
@@ -106,9 +100,7 @@ class Bc1Test(unittest.TestCase):
         self.assertEqual(decoded[0, 1].tolist(), [0, 0, 0, 255])
 
     def test_the_container_reads_and_writes_dxt1(self) -> None:
-        levels = registry.ROLES.get("data").join(
-            roles.split_data(smooth_rgba(64)), None, True
-        )
+        levels = registry.ROLES.get("data").join(roles.split_data(smooth_rgba(64)), None, True)
         data = dds.build(64, 64, [bc1.encode(level) for level in levels], b"", "DXT1")
         parsed = dds.parse(data)
         self.assertEqual(
@@ -177,9 +169,7 @@ class DiffuseRoleTest(unittest.TestCase):
         levels = roles.join_diffuse(roles.split_diffuse(image))
         self.assertEqual(len(levels), 6)
         self.assertEqual(levels[-1].shape, (1, 1, 4))
-        self.assertLessEqual(
-            int(np.abs(levels[0].astype(int) - image.astype(int)).max()), 1
-        )
+        self.assertLessEqual(int(np.abs(levels[0].astype(int) - image.astype(int)).max()), 1)
 
     def test_colour_mips_average_in_linear_light(self) -> None:
         image = np.zeros((2, 2, 4), dtype=np.uint8)
@@ -205,13 +195,8 @@ class DiffuseRoleTest(unittest.TestCase):
             return float(((color.astype(np.float64) / 255.0) ** roles.GAMMA).mean())
 
         source = roles.split_diffuse(smooth_rgba(64, contrast=40))
-        enlarged = {
-            name: np.repeat(np.repeat(plane, 4, axis=0), 4, axis=1)
-            for name, plane in source.items()
-        }
-        drifted = dict(
-            enlarged, color=(enlarged["color"].astype(int) + 12).astype(np.uint8)
-        )
+        enlarged = {name: np.repeat(np.repeat(plane, 4, axis=0), 4, axis=1) for name, plane in source.items()}
+        drifted = dict(enlarged, color=(enlarged["color"].astype(int) + 12).astype(np.uint8))
         wanted = light(source["color"])
         plain = light(roles.join_diffuse(drifted)[0][:, :, :3])
         matched = light(roles.join_diffuse(drifted, source)[0][:, :, :3])
@@ -281,9 +266,7 @@ class NormalLayoutTest(unittest.TestCase):
 
     def test_another_filler_is_rejected(self) -> None:
         rgba = swizzled_normal(16)
-        rgba[:, :, 0] = (
-            np.arange(16, dtype=np.uint8)[None, :] * 7
-        )  # red is neither 255 nor a copy of green
+        rgba[:, :, 0] = np.arange(16, dtype=np.uint8)[None, :] * 7  # red is neither 255 nor a copy of green
         with self.assertRaises(roles.RoleError):
             roles.normal_layout(rgba)
 
@@ -320,12 +303,7 @@ class DataRoleTest(unittest.TestCase):
         self.assertEqual(int(level[:, :, 2].max()), 0)
         for channel in (1, 3):
             self.assertLessEqual(
-                int(
-                    np.abs(
-                        level[:, :, channel].astype(int)
-                        - rgba[:, :, channel].astype(int)
-                    ).max()
-                ),
+                int(np.abs(level[:, :, channel].astype(int) - rgba[:, :, channel].astype(int)).max()),
                 1,
             )
 
@@ -392,19 +370,12 @@ class LowFrequencyTest(unittest.TestCase):
         source = self.source()
         result = self.enlarged(source) + 0.05
         self.assertGreater(self.cell_error(result, source), 0.04)
-        self.assertLess(
-            self.cell_error(lowfreq.match(result, source, True), source), 1e-4
-        )
+        self.assertLess(self.cell_error(lowfreq.match(result, source, True), source), 1e-4)
 
     def test_a_slow_drift_is_removed(self) -> None:
         # One wave over the whole texture, as a model that drifts by region gives.
         source = smooth_rgba(256).astype(np.float32) / 255.0
-        wave = (
-            0.1
-            * np.sin(np.arange(1024, dtype=np.float32) * (2 * np.pi / 1024))[
-                None, :, None
-            ]
-        )
+        wave = 0.1 * np.sin(np.arange(1024, dtype=np.float32) * (2 * np.pi / 1024))[None, :, None]
         result = self.enlarged(source) + wave
         before = self.cell_error(result, source)
         after = self.cell_error(lowfreq.match(result, source, True), source)
@@ -414,9 +385,7 @@ class LowFrequencyTest(unittest.TestCase):
     def test_a_matching_result_is_left_alone(self) -> None:
         source = self.source()
         result = self.enlarged(source)
-        self.assertLess(
-            float(np.abs(lowfreq.match(result, source, True) - result).max()), 1e-5
-        )
+        self.assertLess(float(np.abs(lowfreq.match(result, source, True) - result).max()), 1e-5)
 
     def test_detail_inside_a_cell_is_kept(self) -> None:
         source = self.source()
@@ -426,12 +395,8 @@ class LowFrequencyTest(unittest.TestCase):
         detail[1::2, 1::2] = -0.04
         matched = lowfreq.match(result + detail + 0.05, source, True)
         # The checker pattern has no cell average, so it must come through whole.
-        self.assertAlmostEqual(
-            float((matched - result)[::2, ::2].mean()), 0.04, delta=0.005
-        )
-        self.assertAlmostEqual(
-            float((matched - result)[1::2, 1::2].mean()), -0.04, delta=0.005
-        )
+        self.assertAlmostEqual(float((matched - result)[::2, ::2].mean()), 0.04, delta=0.005)
+        self.assertAlmostEqual(float((matched - result)[1::2, 1::2].mean()), -0.04, delta=0.005)
 
     def test_a_side_that_does_not_divide_uses_one_cell(self) -> None:
         source = np.full((48, 48, 1), 0.5, dtype=np.float32)
@@ -453,16 +418,17 @@ class MetricsTest(unittest.TestCase):
         other[:, :, 0] = 255 - other[:, :, 0]
         other[:, :, 1] = 7
         correlation = metrics.channel_correlation(image, other)
-        self.assertLess(correlation[0], -0.9)
+        red = correlation[0]
+        if red is None:
+            self.fail("the inverted channel has no correlation")
+        self.assertLess(red, -0.9)
         self.assertIsNone(correlation[1])
 
     def test_shrink_averages_blocks(self) -> None:
         image = np.zeros((4, 4, 1), dtype=np.uint8)
         image[:2, :2] = 200
         image[0, 2] = 100
-        self.assertEqual(
-            metrics.shrink(image, 2)[:, :, 0].tolist(), [[200, 25], [0, 0]]
-        )
+        self.assertEqual(metrics.shrink(image, 2)[:, :, 0].tolist(), [[200, 25], [0, 0]])
 
     def test_seam_ratio_tells_a_tiling_picture_from_a_ramp(self) -> None:
         self.assertLess(metrics.seam_ratio(smooth_rgba(64)), 2.0)

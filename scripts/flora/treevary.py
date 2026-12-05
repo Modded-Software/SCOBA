@@ -18,7 +18,9 @@ import math
 import random
 import re
 from collections import defaultdict
-from typing import NamedTuple
+from collections.abc import Sequence
+
+from records import Frozen
 
 TREE_TYPE = "ZerusTree"
 VARIATIONS = 12  # map ModelData VariationCount
@@ -28,9 +30,10 @@ SCALE_DELTA = 0.35  # relative
 ROTATION_DELTA = math.radians(45)
 ROTATION_TRIES = 16
 SEED = 20261115
+SCALE_STEP = 1.0 + SCALE_DELTA + 0.05  # a new scale just outside SCALE_DELTA
 
 
-class T(NamedTuple):
+class T(Frozen):
     x: float
     y: float
     scale: float
@@ -40,6 +43,27 @@ class T(NamedTuple):
     @property
     def canopy(self) -> float:
         return CANOPY_PER_SCALE * self.scale
+
+    def changed(self, *, rotation: float | None = None, variation: int | None = None, scale: float | None = None) -> T:
+        """This tree with the given fields set, checked as a new tree."""
+        fields = self.model_dump()
+        if rotation is not None:
+            fields["rotation"] = rotation
+        if variation is not None:
+            fields["variation"] = variation
+        if scale is not None:
+            fields["scale"] = scale
+        return T.model_validate(fields)
+
+
+class NoDistinctOption(ValueError):
+    def __init__(self, tree: T) -> None:
+        super().__init__(f"tree at ({tree.x:.1f},{tree.y:.1f}) has no distinct option")
+
+
+class NoPosition(ValueError):
+    def __init__(self, tag: str) -> None:
+        super().__init__(f"placed tree has no Position: {tag}")
 
 
 def angle_gap(a: float, b: float) -> float:
@@ -55,7 +79,7 @@ def too_similar(a: T, b: T) -> bool:
     )
 
 
-def neighbours(trees: list[T]) -> list[list[int]]:
+def neighbours(trees: Sequence[T]) -> list[list[int]]:
     cell = max((2 * NEIGHBOUR_FACTOR * t.canopy for t in trees), default=1.0)
     grid: dict[tuple[int, int], list[int]] = defaultdict(list)
     for i, t in enumerate(trees):
@@ -72,55 +96,56 @@ def neighbours(trees: list[T]) -> list[list[int]]:
     return out
 
 
-def conflicts(trees: list[T], near: list[list[int]] | None = None) -> list[tuple[int, int]]:
+def conflicts(trees: Sequence[T], near: list[list[int]] | None = None) -> list[tuple[int, int]]:
     near = near if near is not None else neighbours(trees)
     return [(i, j) for i, js in enumerate(near) for j in js if i < j and too_similar(trees[i], trees[j])]
 
 
-def _ok(t: T, others: list[T]) -> bool:
+def _ok(t: T, others: Sequence[T]) -> bool:
     return not any(too_similar(t, o) for o in others)
 
 
-def repair(trees: list[T], seed: int = SEED) -> tuple[list[T], int]:
+def _distinct(t: T, others: Sequence[T], rng: random.Random) -> T | None:
+    """A rotation, else a variation, else a scale that sets t apart from others; None when none does."""
+    for _ in range(ROTATION_TRIES):
+        c = t.changed(rotation=round(rng.uniform(0.0, 2 * math.pi), 4))
+        if _ok(c, others):
+            return c
+    used = {o.variation % VARIATIONS for o in others}
+    free = [v for v in range(VARIATIONS) if v not in used]
+    if free:
+        return t.changed(variation=rng.choice(free))
+    for factor in (SCALE_STEP, 1.0 / SCALE_STEP):
+        c = t.changed(scale=round(t.scale * factor, 4))
+        if _ok(c, others):
+            return c
+    return None
+
+
+def repair(trees: Sequence[T], seed: int = SEED) -> tuple[list[T], int]:
     """Returns the repaired trees and the number changed. Positions never move."""
-    trees = list(trees)
-    near = neighbours(trees)
+    out = list(trees)
+    near = neighbours(out)
     rng = random.Random(seed)
     changed = 0
-    for i in range(len(trees)):
-        others = [trees[j] for j in near[i]]
-        t = trees[i]
+    for i in range(len(out)):
+        others = [out[j] for j in near[i]]
+        t = out[i]
         if _ok(t, others):
             continue
-        fixed = None
-        for _ in range(ROTATION_TRIES):
-            c = t._replace(rotation=round(rng.uniform(0.0, 2 * math.pi), 4))
-            if _ok(c, others):
-                fixed = c
-                break
+        fixed = _distinct(t, others, rng)
         if fixed is None:
-            used = {o.variation % VARIATIONS for o in others}
-            free = [v for v in range(VARIATIONS) if v not in used]
-            if free:
-                fixed = t._replace(variation=rng.choice(free))
-        if fixed is None:
-            for factor in (1.0 + SCALE_DELTA + 0.05, 1.0 / (1.0 + SCALE_DELTA + 0.05)):
-                c = t._replace(scale=round(t.scale * factor, 4))
-                if _ok(c, others):
-                    fixed = c
-                    break
-        if fixed is None:
-            raise ValueError(f"tree at ({t.x:.1f},{t.y:.1f}) has no distinct option")
-        trees[i] = fixed
+            raise NoDistinctOption(t)
+        out[i] = fixed
         changed += 1
-    return trees, changed
+    return out, changed
 
 
-_BLOCK = re.compile(r'<ObjectDoodad\b(?=[^>]*\bType="' + TREE_TYPE + r'")[^>]*>', re.S)
+_BLOCK = re.compile(r'<ObjectDoodad\b(?=[^>]*\bType="' + TREE_TYPE + r'")[^>]*>', re.DOTALL)
 
 
 def _attr(tag: str, name: str) -> str | None:
-    m = re.search(r'\b' + name + r'="([^"]+)"', tag)
+    m = re.search(r"\b" + name + r'="([^"]+)"', tag)
     return m.group(1) if m else None
 
 
@@ -128,15 +153,28 @@ def parse(text: str) -> list[tuple[re.Match[str], T]]:
     out = []
     for m in _BLOCK.finditer(text):
         tag = m.group(0)
-        x, y = (float(v) for v in (_attr(tag, "Position") or "0,0").split(",")[:2])
-        scale = float((_attr(tag, "Scale") or "1").split(",")[0])
-        out.append((m, T(x, y, scale, float(_attr(tag, "Rotation") or 0.0), int(_attr(tag, "Variation") or 0))))
+        position = _attr(tag, "Position")
+        if position is None:
+            raise NoPosition(tag)
+        x, y = (float(v) for v in position.split(",")[:2])
+        # The editor leaves out a Scale of 1, a Rotation of 0 and a Variation of 0.
+        scale = _attr(tag, "Scale")
+        rotation = _attr(tag, "Rotation")
+        variation = _attr(tag, "Variation")
+        tree = T(
+            x=x,
+            y=y,
+            scale=1.0 if scale is None else float(scale.split(",")[0]),
+            rotation=0.0 if rotation is None else float(rotation),
+            variation=0 if variation is None else int(variation),
+        )
+        out.append((m, tree))
     return out
 
 
 def _set(tag: str, name: str, value: str) -> str:
-    if re.search(r'\b' + name + r'="', tag):
-        return re.sub(r'\b' + name + r'="[^"]*"', f'{name}="{value}"', tag, count=1)
+    if re.search(r"\b" + name + r'="', tag):
+        return re.sub(r"\b" + name + r'="[^"]*"', f'{name}="{value}"', tag, count=1)
     return tag.replace("<ObjectDoodad", f'<ObjectDoodad {name}="{value}"', 1)
 
 
@@ -148,7 +186,7 @@ def vary_objects(text: str, seed: int = SEED) -> tuple[str, int, int, int]:
     fixed, changed = repair(trees, seed)
     after = len(conflicts(fixed))
     pieces, last = [], 0
-    for (m, old), new in zip(parsed, fixed):
+    for (m, old), new in zip(parsed, fixed, strict=True):
         tag = m.group(0)
         if new.rotation != old.rotation:
             tag = _set(tag, "Rotation", f"{new.rotation:.4f}")

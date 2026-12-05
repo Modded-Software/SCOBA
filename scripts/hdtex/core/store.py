@@ -26,15 +26,22 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
-import workpaths
 from PIL import Image
+from pydantic import ValidationError
+
+import workpaths
+
+from .doc import Json
+from .storerecords import Entry, EntryBody, FileMark, PackageRecord
 
 ENV = "TEXTURE_STORE"
-# Of the layout, and of an entry. 3: every entry names `tiles` (results.TILES); storemigrate.py brings a store of 2 to 3.
+# Of the layout, and of an entry. 3: every entry names `tiles` (results.TILES);
+# storemigrate.py brings a store of 2 to 3.
 FORMAT = 3
 FORMAT_FILE = "format"
 ENTRY = "entry.json"
-# Key of an entry: why its problems do not refuse a bake. A person writes it by hand; `write_recipe` refuses it (R-HD-161).
+# Key of an entry: why its problems do not refuse a bake. A person writes it by hand;
+# `write_recipe` refuses it (R-HD-161).
 ACCEPTED = "accepted"
 PACKAGE_RECORD = "package.json"
 # A request may also ask for each level below a recipe's own, down to the first one of this side or less,
@@ -50,13 +57,100 @@ class StoreError(RuntimeError):
 class RecipeKept(StoreError):
     """A write of a recipe that is kept (R-HD-158)."""
 
+    def __init__(self, origin: str, recipe: str, folder: Path) -> None:
+        super().__init__(
+            f"{recipe} of {origin} is kept at {folder}; a kept variant is not written again, a new one gets a revision"
+        )
+
 
 class SizeKept(StoreError):
     """A write of a size its recipe is kept at (R-HD-158)."""
 
+    def __init__(self, origin: str, recipe: str, size: int) -> None:
+        super().__init__(f"{recipe} of {origin} is kept at {size}; a kept file is not written again")
+
+
+class NotKept(StoreError):
+    def __init__(self, origin: str, recipe: str) -> None:
+        super().__init__(f"{recipe} of {origin} is not kept; a size is added to a kept recipe only")
+
+
+class AcceptedByProgram(StoreError):
+    def __init__(self, origin: str, recipe: str) -> None:
+        super().__init__(
+            f"{recipe} of {origin}: its entry holds {ACCEPTED!r}; only a person marks a variant accepted,"
+            " no program writes the mark"
+        )
+
+
+class KeyTwice(StoreError):
+    def __init__(self, key: str) -> None:
+        super().__init__(f"the key {key!r} is given twice")
+
+
+class NotJson(StoreError):
+    def __init__(self, path: Path, why: object) -> None:
+        super().__init__(f"{path} is not JSON: {why}")
+
+
+class InFile(StoreError):
+    def __init__(self, path: Path, error: StoreError) -> None:
+        super().__init__(f"{path}: {error}")
+
+
+class NotPlane(StoreError):
+    def __init__(self, dtype: object, shape: tuple[int, ...]) -> None:
+        super().__init__(f"a plane is 8-bit grey or RGB, got {dtype} {shape}")
+
+
+class NotImage(StoreError):
+    def __init__(self, path: Path, error: Exception) -> None:
+        super().__init__(f"{path} is not a whole image: {error}")
+
+
+class BadName(StoreError):
+    def __init__(self, word: str, value: object) -> None:
+        super().__init__(f"{word} {value!r} cannot name a folder: use lower-case letters, digits, '_', '.', '-'")
+
+
+class PlaneMissing(StoreError):
+    def __init__(self, key: str, path: Path) -> None:
+        super().__init__(f"plane {key} is not in the store at {path}")
+
+
+class PlaneChanged(StoreError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} does not hold the pixels its name says")
+
+
+class NotPackageRecord(StoreError):
+    def __init__(self, path: Path, error: ValidationError) -> None:
+        super().__init__(f"{path} is not a package record: {error}")
+
+
+class NotStore(StoreError):
+    def __init__(self, root: Path) -> None:
+        super().__init__(f"{root} is not empty and has no {FORMAT_FILE} file; it is not a texture store")
+
+
+class OtherLayout(StoreError):
+    def __init__(self, root: Path, found: str) -> None:
+        hint = "; bring it up with: make texture-store-migrate" if found == str(FORMAT - 1) else ""
+        super().__init__(f"{root} has layout {found!r}; this tooling reads layout {FORMAT}{hint}")
+
+
+class NotEntry(StoreError):
+    def __init__(self, path: Path, origin: str, error: ValidationError | None = None) -> None:
+        why = "" if error is None else f": {error}"
+        super().__init__(f"{path} is not an entry of {origin} in format {FORMAT}{why}")
+
 
 def store_root() -> Path:
     return workpaths.path(ENV)
+
+
+def _mark(data: bytes) -> FileMark:
+    return FileMark(sha256=hashlib.sha256(data).hexdigest(), bytes=len(data))
 
 
 def file_sha256(path: Path) -> str:
@@ -82,16 +176,12 @@ def write_json(path: Path, value: object) -> None:
     )
 
 
-Json = str | int | float | bool | None | list["Json"] | dict[str, "Json"]
-"""A value json.loads gives."""
-
-
 def _unique_keys(pairs: list[tuple[str, Json]]) -> dict[str, Json]:
     """An object whose keys are each given once; a key given twice is refused, not overwritten."""
     found: dict[str, Json] = {}
     for key, value in pairs:
         if key in found:
-            raise StoreError(f"the key {key!r} is given twice")
+            raise KeyTwice(key)
         found[key] = value
     return found
 
@@ -100,17 +190,15 @@ def read_json(path: Path) -> object:
     try:
         return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_keys)
     except json.JSONDecodeError as error:
-        raise StoreError(f"{path} is not JSON: {error}") from error
+        raise NotJson(path, error) from error
     except StoreError as error:
-        raise StoreError(f"{path}: {error}") from error
+        raise InFile(path, error) from error
 
 
 def plane_key(image: np.ndarray) -> str:
     """The name of a plane: a hash of its size and pixels."""
     if image.dtype != np.uint8 or image.ndim not in (2, 3):
-        raise StoreError(
-            f"a plane is 8-bit grey or RGB, got {image.dtype} {image.shape}"
-        )
+        raise NotPlane(image.dtype, image.shape)
     digest = hashlib.sha256(repr(image.shape).encode())
     digest.update(np.ascontiguousarray(image).tobytes())
     return digest.hexdigest()
@@ -120,11 +208,9 @@ def read_plane(path: Path) -> np.ndarray:
     """An image file as 8-bit grey or RGB. A file that is not a whole image is refused."""
     try:
         with Image.open(path) as image:
-            return np.asarray(
-                image if image.mode in ("L", "RGB") else image.convert("RGB")
-            ).copy()
+            return np.asarray(image if image.mode in ("L", "RGB") else image.convert("RGB")).copy()
     except (OSError, SyntaxError) as error:
-        raise StoreError(f"{path} is not a whole image: {error}") from error
+        raise NotImage(path, error) from error
 
 
 def upscale_recipe(plane: str, model: str, runner: str, tiles: bool) -> str:
@@ -140,10 +226,7 @@ def upscale_recipe(plane: str, model: str, runner: str, tiles: bool) -> str:
 def origin_folder(origin: str) -> str:
     """A folder name for an origin: the end of it, readable, and a hash of all of it."""
     tail = (
-        re.sub(
-            r"[^a-z0-9_.-]+", "_", origin.lower().replace("/", "\\").rsplit("\\", 1)[-1]
-        ).strip("._-")
-        or "texture"
+        re.sub(r"[^a-z0-9_.-]+", "_", origin.lower().replace("/", "\\").rsplit("\\", 1)[-1]).strip("._-") or "texture"
     )
     return f"{tail[:80]}-{hashlib.sha256(origin.encode()).hexdigest()[:16]}"
 
@@ -163,9 +246,7 @@ def offered_sizes(longest: int) -> tuple[int, ...]:
 
 def checked_name(value: str, word: str) -> str:
     if not isinstance(value, str) or not NAME.fullmatch(value):
-        raise StoreError(
-            f"{word} {value!r} cannot name a folder: use lower-case letters, digits, '_', '.', '-'"
-        )
+        raise BadName(word, value)
     return value
 
 
@@ -198,10 +279,10 @@ class GameStore:
     def get_plane(self, key: str) -> np.ndarray:
         path = self.plane_path(key)
         if not path.is_file():
-            raise StoreError(f"plane {key} is not in the store at {path}")
+            raise PlaneMissing(key, path)
         pixels = read_plane(path)
         if plane_key(pixels) != key:
-            raise StoreError(f"{path} does not hold the pixels its name says")
+            raise PlaneChanged(path)
         return pixels
 
     def upscale_dir(self, plane: str, model: str, runner: str, tiles: bool) -> Path:
@@ -213,27 +294,22 @@ class GameStore:
     def recipe_dir(self, origin: str, recipe: str) -> Path:
         return self.variants / origin_folder(origin) / recipe
 
-    def entry(self, origin: str, recipe: str) -> dict | None:
+    def entry(self, origin: str, recipe: str) -> Entry | None:
         path = self.recipe_dir(origin, recipe) / ENTRY
         if not path.is_file():
             return None
-        entry = read_json(path)
-        if (
-            not isinstance(entry, dict)
-            or entry.get("format") != FORMAT
-            or entry.get("origin") != origin
-        ):
-            raise StoreError(f"{path} is not an entry of {origin} in format {FORMAT}")
+        try:
+            entry = Entry.model_validate(read_json(path))
+        except ValidationError as error:
+            raise NotEntry(path, origin, error) from error
+        if entry.format != FORMAT or entry.origin != origin:
+            raise NotEntry(path, origin)
         return entry
 
     def recipes(self, origin: str) -> list[str]:
         """The recipes this origin has variants of."""
         folder = self.variants / origin_folder(origin)
-        return (
-            sorted(path.parent.name for path in folder.glob(f"*/{ENTRY}"))
-            if folder.is_dir()
-            else []
-        )
+        return sorted(path.parent.name for path in folder.glob(f"*/{ENTRY}")) if folder.is_dir() else []
 
     def variant_file(self, origin: str, recipe: str, size: int) -> Path:
         return self.recipe_dir(origin, recipe) / f"{size}.dds"
@@ -245,9 +321,7 @@ class GameStore:
         for path in folder.glob("*.dds"):
             path.unlink()
 
-    def write_recipe(
-        self, origin: str, recipe: str, entry: dict, files: dict[int, bytes]
-    ) -> dict:
+    def write_recipe(self, origin: str, recipe: str, entry: EntryBody, files: dict[int, bytes]) -> Entry:
         """Keep the variants of a recipe: its files, then its entry. Returns the entry as written.
 
         A kept recipe is never written again (R-HD-158): what names it keeps
@@ -255,41 +329,33 @@ class GameStore:
         they go first.
         """
         folder = self.recipe_dir(origin, recipe)
-        if ACCEPTED in entry:
-            raise StoreError(
-                f"{recipe} of {origin}: its entry holds {ACCEPTED!r}; only a person marks a variant accepted, no program writes the mark"
-            )
+        if ACCEPTED in entry.model_fields_set:
+            raise AcceptedByProgram(origin, recipe)
         # The check and the write are one step: of two programs that make one recipe, the second finds it kept.
         with self._writing(origin, recipe):
             if (folder / ENTRY).is_file():
-                raise RecipeKept(
-                    f"{recipe} of {origin} is kept at {folder}; a kept variant is not written again, a new one gets a revision"
-                )
+                raise RecipeKept(origin, recipe, folder)
             self.drop_recipe(origin, recipe)
             try:
                 for size, data in sorted(files.items()):
                     write_atomic(folder / f"{size}.dds", data)
-                written = {
-                    **entry,
-                    "format": FORMAT,
-                    "origin": origin,
-                    "recipe": recipe,
-                    "files": {
-                        str(size): {
-                            "sha256": hashlib.sha256(data).hexdigest(),
-                            "bytes": len(data),
-                        }
-                        for size, data in sorted(files.items())
-                    },
-                }
-                write_json(folder / ENTRY, written)
+                written = Entry.model_validate(
+                    {
+                        **entry.model_dump(exclude_unset=True),
+                        "format": FORMAT,
+                        "origin": origin,
+                        "recipe": recipe,
+                        "files": {str(size): _mark(data) for size, data in sorted(files.items())},
+                    }
+                )
+                write_json(folder / ENTRY, written.written())
             except BaseException:
                 # Its own half only: the recipe had no entry when the lock was taken.
                 self.drop_recipe(origin, recipe)
                 raise
         return written
 
-    def add_size(self, origin: str, recipe: str, size: int, data: bytes) -> dict:
+    def add_size(self, origin: str, recipe: str, size: int, data: bytes) -> Entry:
         """Keep one more size of a kept recipe: its file, then its hash in the entry. Returns the entry as written.
 
         A request keeps the size it asks for (R-HD-123); one asked for later
@@ -300,20 +366,14 @@ class GameStore:
         with self._writing(origin, recipe):
             entry = self.entry(origin, recipe)
             if entry is None:
-                raise StoreError(f"{recipe} of {origin} is not kept; a size is added to a kept recipe only")
-            if str(size) in entry["files"]:
-                raise SizeKept(f"{recipe} of {origin} is kept at {size}; a kept file is not written again")
+                raise NotKept(origin, recipe)
+            if str(size) in entry.files:
+                raise SizeKept(origin, recipe, size)
             path = folder / f"{size}.dds"
             try:
                 write_atomic(path, data)
-                written = {
-                    **entry,
-                    "files": {
-                        **entry["files"],
-                        str(size): {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)},
-                    },
-                }
-                write_json(folder / ENTRY, written)
+                written = entry.model_copy(update={"files": {**entry.files, str(size): _mark(data)}})
+                write_json(folder / ENTRY, written.written())
             except BaseException:
                 # Its own file only: the entry did not name the size when the lock was taken.
                 path.unlink(missing_ok=True)
@@ -337,15 +397,15 @@ class GameStore:
     def dataset_dir(self, dataset: str) -> Path:
         return self.root / "datasets" / checked_name(dataset, "dataset")
 
-    def package_record(self, dataset: str) -> dict | None:
+    def package_record(self, dataset: str) -> PackageRecord | None:
         """What the last package of a dataset held. None: it was never packaged."""
         path = self.dataset_dir(dataset) / PACKAGE_RECORD
         if not path.is_file():
             return None
-        record = read_json(path)
-        if not isinstance(record, dict) or not isinstance(record.get("textures"), dict):
-            raise StoreError(f"{path} is not a package record")
-        return record
+        try:
+            return PackageRecord.model_validate(read_json(path))
+        except ValidationError as error:
+            raise NotPackageRecord(path, error) from error
 
 
 class Store:
@@ -354,15 +414,10 @@ class Store:
         marker = self.root / FORMAT_FILE
         if not marker.is_file():
             if self.root.is_dir() and any(self.root.iterdir()):
-                raise StoreError(
-                    f"{self.root} is not empty and has no {FORMAT_FILE} file; it is not a texture store"
-                )
+                raise NotStore(self.root)
             write_atomic(marker, f"{FORMAT}\n".encode())
         elif (found := marker.read_text().strip()) != str(FORMAT):
-            raise StoreError(
-                f"{self.root} has layout {found!r}; this tooling reads layout {FORMAT}"
-                + ("; bring it up with: make texture-store-migrate" if found == str(FORMAT - 1) else "")
-            )
+            raise OtherLayout(self.root, found)
 
     def game(self, game: str) -> GameStore:
         return GameStore(self.root / checked_name(game, "game"))

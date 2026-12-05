@@ -12,12 +12,30 @@ import numpy as np
 
 BLOCK_BYTES = 16
 CHUNK_BLOCKS = 1 << 16  # blocks encoded per pass, bounds peak memory
+RGBA_NDIM, RGBA_CHANNELS = 3, 4  # an (H, W, 4) image
+SOLVABLE_DET = 1e-4  # a refit whose system has a smaller determinant keeps its endpoints
+AXIS_EPSILON = 1e-6  # a colour axis shorter than this has no direction
+
+
+class NotRgbaImage(ValueError):
+    def __init__(self, image: np.ndarray) -> None:
+        super().__init__(f"encode needs an (H, W, 4) uint8 image, got {image.shape} {image.dtype}")
+
+
+class BlockBytes(ValueError):
+    def __init__(self, width: int, height: int, codec: str, needed: int, data: bytes) -> None:
+        super().__init__(f"{width}x{height} {codec} needs {needed} bytes, got {len(data)}")
+
+
+def check_rgba(image: np.ndarray) -> None:
+    """Refuse an image that is no (H, W, 4) uint8 RGBA image."""
+    if image.ndim != RGBA_NDIM or image.shape[2] != RGBA_CHANNELS or image.dtype != np.uint8:
+        raise NotRgbaImage(image)
+
 
 # Share of endpoint 0 in each palette entry, by index.
 COLOR_WEIGHTS = np.array([1.0, 0.0, 2.0 / 3.0, 1.0 / 3.0], dtype=np.float32)
-ALPHA_WEIGHTS = np.array(
-    [1.0, 0.0, 6 / 7, 5 / 7, 4 / 7, 3 / 7, 2 / 7, 1 / 7], dtype=np.float32
-)
+ALPHA_WEIGHTS = np.array([1.0, 0.0, 6 / 7, 5 / 7, 4 / 7, 3 / 7, 2 / 7, 1 / 7], dtype=np.float32)
 
 
 def padded_size(length: int) -> int:
@@ -59,9 +77,7 @@ def _expand_565(packed: np.ndarray) -> np.ndarray:
     r = (packed >> 11) & 31
     g = (packed >> 5) & 63
     b = packed & 31
-    wide = np.stack(
-        [(r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)], axis=-1
-    )
+    wide = np.stack([(r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)], axis=-1)
     return wide.astype(np.float32)
 
 
@@ -75,14 +91,17 @@ def _nearest(pixels: np.ndarray, palette: np.ndarray) -> tuple[np.ndarray, np.nd
 
 def _refit(
     pixels: np.ndarray, weight: np.ndarray, current0: np.ndarray, current1: np.ndarray
-):
-    """Least-squares endpoints for fixed indices. `weight` is the share of endpoint 0. A block whose system is singular keeps `current0`, `current1`: there is no better pair to step to."""
+) -> tuple[np.ndarray, np.ndarray]:
+    """Least-squares endpoints for fixed indices. `weight` is the share of endpoint 0.
+
+    A block whose system is singular keeps `current0`, `current1`: there is no better pair to step to.
+    """
     other = 1.0 - weight
     aa = (weight * weight).sum(axis=1)
     bb = (other * other).sum(axis=1)
     ab = (weight * other).sum(axis=1)
     det = aa * bb - ab * ab
-    solvable = det > 1e-4
+    solvable = det > SOLVABLE_DET
     safe = np.where(solvable, det, 1.0)
     pa = (weight[:, :, None] * pixels).sum(axis=1)
     pb = (other[:, :, None] * pixels).sum(axis=1)
@@ -93,12 +112,14 @@ def _refit(
     return end0, end1
 
 
-def _color_fit(pixels: np.ndarray, end0: np.ndarray, end1: np.ndarray):
+def _color_fit(
+    pixels: np.ndarray, end0: np.ndarray, end1: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """The packed endpoints, the nearest palette index of each pixel and each block's error."""
     packed0, wide0 = _quantize_565(end0)
     packed1, wide1 = _quantize_565(end1)
     palette = (
-        wide0[:, None, :] * COLOR_WEIGHTS[None, :, None]
-        + wide1[:, None, :] * (1.0 - COLOR_WEIGHTS)[None, :, None]
+        wide0[:, None, :] * COLOR_WEIGHTS[None, :, None] + wide1[:, None, :] * (1.0 - COLOR_WEIGHTS)[None, :, None]
     )
     index, error = _nearest(pixels, palette)
     return packed0, packed1, index, error
@@ -113,7 +134,7 @@ def _encode_color(pixels: np.ndarray) -> np.ndarray:
     for _ in range(4):
         axis = np.einsum("njk,nk->nj", covariance, axis)
         norm = np.linalg.norm(axis, axis=1, keepdims=True)
-        axis = np.where(norm > 1e-6, axis / np.maximum(norm, 1e-6), 0.0)
+        axis = np.where(norm > AXIS_EPSILON, axis / np.maximum(norm, AXIS_EPSILON), 0.0)
     along = np.einsum("nij,nj->ni", centred, axis)
     end0 = mean + axis * along.max(axis=1, keepdims=True)
     end1 = mean + axis * along.min(axis=1, keepdims=True)
@@ -145,14 +166,14 @@ def _encode_color(pixels: np.ndarray) -> np.ndarray:
     return out
 
 
-def _alpha_fit(values: np.ndarray, high: np.ndarray, low: np.ndarray):
+def _alpha_fit(
+    values: np.ndarray, high: np.ndarray, low: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """The rounded endpoints, the nearest palette index of each value and each block's error."""
     high = np.clip(np.rint(high), 0, 255)
     low = np.clip(np.rint(low), 0, 255)
     high, low = np.maximum(high, low), np.minimum(high, low)
-    palette = (
-        high[:, None] * ALPHA_WEIGHTS[None, :]
-        + low[:, None] * (1.0 - ALPHA_WEIGHTS)[None, :]
-    )
+    palette = high[:, None] * ALPHA_WEIGHTS[None, :] + low[:, None] * (1.0 - ALPHA_WEIGHTS)[None, :]
     index, error = _nearest(values[:, :, None], palette[:, :, None])
     return high, low, index, error
 
@@ -160,12 +181,8 @@ def _alpha_fit(values: np.ndarray, high: np.ndarray, low: np.ndarray):
 def _encode_alpha(values: np.ndarray) -> np.ndarray:
     """(N, 16) float32 to (N, 8) uint8 alpha blocks in eight-value mode."""
     high, low, index, error = _alpha_fit(values, values.max(axis=1), values.min(axis=1))
-    refit_high, refit_low = _refit(
-        values[:, :, None], ALPHA_WEIGHTS[index], high[:, None], low[:, None]
-    )
-    again_high, again_low, again_index, again_error = _alpha_fit(
-        values, refit_high[:, 0], refit_low[:, 0]
-    )
+    refit_high, refit_low = _refit(values[:, :, None], ALPHA_WEIGHTS[index], high[:, None], low[:, None])
+    again_high, again_low, again_index, again_error = _alpha_fit(values, refit_high[:, 0], refit_low[:, 0])
     better = again_error < error
     high = np.where(better, again_high, high)
     low = np.where(better, again_low, low)
@@ -184,10 +201,7 @@ def _encode_alpha(values: np.ndarray) -> np.ndarray:
 
 def encode(image: np.ndarray) -> bytes:
     """Encode an (H, W, 4) uint8 RGBA image as BC3 blocks, row by row."""
-    if image.ndim != 3 or image.shape[2] != 4 or image.dtype != np.uint8:
-        raise ValueError(
-            f"encode needs an (H, W, 4) uint8 image, got {image.shape} {image.dtype}"
-        )
+    check_rgba(image)
     blocks = _to_blocks(image)
     out = np.empty((blocks.shape[0], BLOCK_BYTES), dtype=np.uint8)
     for start in range(0, blocks.shape[0], CHUNK_BLOCKS):
@@ -203,9 +217,7 @@ def _decode_alpha(blocks: np.ndarray) -> np.ndarray:
     steps = np.arange(1, 7, dtype=np.int32)[None, :]
     eight = ((7 - steps) * high[:, None] + steps * low[:, None] + 3) // 7
     four = ((5 - steps[:, :4]) * high[:, None] + steps[:, :4] * low[:, None] + 2) // 5
-    six = np.concatenate(
-        [four, np.zeros_like(four[:, :1]), np.full_like(four[:, :1], 255)], axis=1
-    )
+    six = np.concatenate([four, np.zeros_like(four[:, :1]), np.full_like(four[:, :1], 255)], axis=1)
     middle = np.where((high > low)[:, None], eight, six)
     palette = np.concatenate([high[:, None], low[:, None], middle], axis=1)
     packed = np.zeros((blocks.shape[0], 8), dtype=np.uint8)
@@ -235,9 +247,7 @@ def decode(data: bytes, width: int, height: int) -> np.ndarray:
     """Decode BC3 blocks to an (H, W, 4) uint8 RGBA image."""
     count = block_count(width, height)
     if len(data) != count * BLOCK_BYTES:
-        raise ValueError(
-            f"{width}x{height} BC3 needs {count * BLOCK_BYTES} bytes, got {len(data)}"
-        )
+        raise BlockBytes(width, height, "BC3", count * BLOCK_BYTES, data)
     blocks = np.frombuffer(data, dtype=np.uint8).reshape(count, BLOCK_BYTES)
     pixels = np.empty((count, 16, 4), dtype=np.uint8)
     pixels[:, :, 3] = _decode_alpha(blocks[:, 0:8])

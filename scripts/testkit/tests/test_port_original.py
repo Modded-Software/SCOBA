@@ -7,18 +7,25 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from pathlib import Path
 from unittest import mock
 
 from mapgen import port_original_objects as objs
 from mapgen import port_original_terrain as terr
+from records import Frozen
+from testkit.tests.xmlread import attr, child
 
 HEAD = '<?xml version="1.0" encoding="utf-8"?>\r\n<PlacedObjects Version="27">\r\n'
 TAIL = "</PlacedObjects>\r\n"
 UNIT_A = '    <ObjectUnit Id="1" Position="1,1,0" UnitType="SporeCannon" Player="8"/>\r\n'
 TREE_B = '    <ObjectDoodad Id="2" Position="2,2,5" Type="ZerusTree"/>\r\n'
 RAIN_C = '    <ObjectDoodad Id="3" Position="3,3,7" Type="RainEmitterLarge"/>\r\n'
-NEW_D = '    <ObjectDoodad Id="4" Position="4,4,1" Type="Waterfall">\r\n        <Flag Index="HeightOffset" Value="1" />\r\n    </ObjectDoodad>\r\n'
+NEW_D = (
+    '    <ObjectDoodad Id="4" Position="4,4,1" Type="Waterfall">\r\n'
+    '        <Flag Index="HeightOffset" Value="1" />\r\n'
+    "    </ObjectDoodad>\r\n"
+)
 GROUP_E = '    <Group Type="ObjectDoodad" Name="G" Id="5">\r\n        <GroupObject Id="4" />\r\n    </Group>\r\n'
 SRC_ONLY = '    <ObjectDoodad Id="9" Position="9,9,0" Type="Waterfall"/>\r\n'
 
@@ -30,7 +37,7 @@ def write_map(folder: Path, objects: str) -> Path:
 
 
 def ids(path: Path) -> dict[str, ET.Element]:
-    return {el.get("Id"): el for el in ET.parse(path).getroot()}
+    return {attr(el, "Id"): el for el in ET.parse(path).getroot()}
 
 
 class PortObjectsTest(unittest.TestCase):
@@ -54,12 +61,15 @@ class PortObjectsTest(unittest.TestCase):
         self.assertEqual(result["2"].get("Position"), "2,2,6")  # moved
         self.assertEqual(result["3"].get("Position"), "3,3,7")  # skipped: not moved
         self.assertIn("9", result)  # src-only object kept
-        self.assertEqual(result["4"].find("Flag").get("Index"), "HeightOffset")  # added with children
+        self.assertEqual(attr(child(result["4"], "Flag"), "Index"), "HeightOffset")  # added with children
         self.assertEqual(result["5"].tag, "Group")
         self.assertNotIn(b"\n    <", self.src.read_bytes().replace(b"\r\n", b""))  # CRLF kept
 
     def test_flag_change_replaces_element(self) -> None:
-        flagged = TREE_B.replace('5" Type="ZerusTree"/>', '7" Type="ZerusTree">\r\n        <Flag Index="HeightAbsolute" Value="1"/>\r\n    </ObjectDoodad>')
+        flagged = TREE_B.replace(
+            '5" Type="ZerusTree"/>',
+            '7" Type="ZerusTree">\r\n        <Flag Index="HeightAbsolute" Value="1"/>\r\n    </ObjectDoodad>',
+        )
         self.assertEqual(self.run_port(HEAD + UNIT_A + flagged + RAIN_C + TAIL), 0)
         tree = ids(self.src)["2"]
         self.assertEqual(tree.get("Position"), "2,2,7")
@@ -97,11 +107,44 @@ class PortObjectsTest(unittest.TestCase):
             self.run_port(HEAD + UNIT_A + TREE_B + RAIN_C + SRC_ONLY.replace("9,9,0", "8,8,0") + TAIL)
         self.assertEqual(self.src.read_bytes(), before)
 
+    def test_refuses_a_removed_position(self) -> None:
+        # Negative case: a dropped Position is not written as Position="None".
+        before = self.src.read_bytes()
+        with self.assertRaises(SystemExit) as caught:
+            self.run_port(HEAD + UNIT_A + TREE_B.replace(' Position="2,2,5"', "") + RAIN_C + TAIL)
+        self.assertEqual(str(caught.exception), "Id 2: Position removed, refusing to port")
+        self.assertEqual(self.src.read_bytes(), before)
 
-TERRAIN_XML = '<terrain>\n        <vertData quantizeBias="{b}" quantizeScale="1" standardHeight="8" name="t3HeightMap"/>\n        <texture i="7" name="{t}"/>\n</terrain>\n'
+    def test_refuses_an_object_without_an_id(self) -> None:
+        before = self.src.read_bytes()
+        with self.assertRaises(SystemExit) as caught:
+            self.run_port(HEAD + UNIT_A + TREE_B + RAIN_C.replace(' Id="3"', "") + TAIL)
+        self.assertEqual(str(caught.exception), "ObjectDoodad without an Id")
+        self.assertEqual(self.src.read_bytes(), before)
 
 
-def water(rects: list[tuple[float, float, float, float]], junk: int = 0) -> bytes:
+TERRAIN_XML = (
+    "<terrain>\n"
+    '        <vertData quantizeBias="{b}" quantizeScale="1" standardHeight="8" name="t3HeightMap"/>\n'
+    '        <texture i="7" name="{t}"/>\n'
+    "</terrain>\n"
+)
+
+type Rect = tuple[float, float, float, float]
+
+
+class Terrain(Frozen):
+    """One test map's terrain files: heights, vertData bias, texture, water rects and pointer bytes."""
+
+    height: bytes
+    bias: str
+    texture: str = "Zerus5"
+    rects: tuple[Rect, ...] = ((0, 0, 8, 8),)
+    junk: int = 0
+    xil: bool = False
+
+
+def water(rects: Sequence[Rect], junk: int = 0) -> bytes:
     """A t3Water file; `junk` fills the pointer bytes the editor rewrites."""
     out = bytearray(b"WATR" + struct.pack("<II", 110, len(rects)) + bytes(20))
     for r in rects:
@@ -109,25 +152,30 @@ def water(rects: list[tuple[float, float, float, float]], junk: int = 0) -> byte
     return bytes(out)
 
 
-def write_terrain(folder: Path, height: bytes, bias: str, texture: str = "Zerus5", rects=((0, 0, 8, 8),), junk: int = 0, xil: bool = False) -> Path:
+def write_terrain(folder: Path, terrain: Terrain) -> Path:
     folder.mkdir(parents=True)
     for name in terr.HEIGHT_FILES:
-        (folder / name).write_bytes(height + name.encode())
-    (folder / "t3Water").write_bytes(water(list(rects), junk))
+        (folder / name).write_bytes(terrain.height + name.encode())
+    (folder / "t3Water").write_bytes(water(terrain.rects, terrain.junk))
     game = folder / "Base.SC2Data" / "GameData"
     game.mkdir(parents=True)
-    (game / "WaterData.xml").write_text('<Catalog>\n' + ('    <CWater id="Xil"/>\n' if xil else "") + "</Catalog>\n", encoding="utf-8")
-    (folder / "t3Terrain.xml").write_text(TERRAIN_XML.format(b=bias, t=texture), encoding="utf-8")
+    (game / "WaterData.xml").write_text(
+        "<Catalog>\n" + ('    <CWater id="Xil"/>\n' if terrain.xil else "") + "</Catalog>\n", encoding="utf-8"
+    )
+    (folder / "t3Terrain.xml").write_text(TERRAIN_XML.format(b=terrain.bias, t=terrain.texture), encoding="utf-8")
     return folder
 
 
 class PortTerrainTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
-        self.base = write_terrain(self.tmp / "base", b"old", "1.0")
-        self.edited = write_terrain(self.tmp / "edited", b"new", "2.0", rects=((1, 1, 4, 4), (4, 4, 8, 8)), junk=7, xil=True)
+        self.base = write_terrain(self.tmp / "base", Terrain(height=b"old", bias="1.0"))
+        self.edited = write_terrain(
+            self.tmp / "edited",
+            Terrain(height=b"new", bias="2.0", rects=((1, 1, 4, 4), (4, 4, 8, 8)), junk=7, xil=True),
+        )
         # src keeps the pointer bytes of an older editor save: same water.
-        self.src = write_terrain(self.tmp / "src", b"old", "1.0", texture="CharLavaCracks", junk=3)
+        self.src = write_terrain(self.tmp / "src", Terrain(height=b"old", bias="1.0", texture="CharLavaCracks", junk=3))
 
     def run_port(self, *extra: str) -> int:
         argv = ["port", "--base", str(self.base), "--edited", str(self.edited), *extra]
@@ -146,7 +194,9 @@ class PortTerrainTest(unittest.TestCase):
     def test_copies_water(self) -> None:
         self.assertEqual(self.run_port(), 0)
         self.assertEqual((self.src / "t3Water").read_bytes(), (self.edited / "t3Water").read_bytes())
-        self.assertIn('<CWater id="Xil"/>', (self.src / "Base.SC2Data" / "GameData" / "WaterData.xml").read_text(encoding="utf-8"))
+        self.assertIn(
+            '<CWater id="Xil"/>', (self.src / "Base.SC2Data" / "GameData" / "WaterData.xml").read_text(encoding="utf-8")
+        )
 
     def test_refuses_when_src_water_rects_differ(self) -> None:
         # Negative case: a real water change in src/ (not pointer bytes) is not overwritten.

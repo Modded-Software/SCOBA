@@ -15,6 +15,11 @@ if TYPE_CHECKING:
     from .dataset import Dataset
 
 
+class SkinBaked(skins.SkinError):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"skin {name!r} is baked; unbake it or bake another skin first")
+
+
 def _baked_as(dataset: Dataset, owner: str, name: str) -> bakes.Bake | None:
     """The owner's bake when it names skin `name`; else None."""
     bake = dataset.baked.owners.get(owner)
@@ -32,7 +37,7 @@ def rename(dataset: Dataset, owner: str, name: str, new: str) -> dict[str, skins
     if bake is not None:
         bakes.save(
             dataset.folder,
-            bakes.with_owner(dataset.baked, owner, bake._replace(skin=new)),
+            bakes.with_owner(dataset.baked, owner, bake.model_copy(update={"skin": new})),
         )
     found = dataset.change_skin(owner, lambda now: skins.renamed(now, name, new))
     if bake is not None:
@@ -45,7 +50,5 @@ def rename(dataset: Dataset, owner: str, name: str, new: str) -> dict[str, skins
 def delete(dataset: Dataset, owner: str, name: str) -> dict[str, skins.Skin]:
     """Delete a skin. A baked skin is refused, and nothing changes."""
     if _baked_as(dataset, owner, name) is not None:
-        raise skins.SkinError(
-            f"skin {name!r} is baked; unbake it or bake another skin first"
-        )
+        raise SkinBaked(name)
     return dataset.change_skin(owner, lambda now: skins.deleted(now, name))

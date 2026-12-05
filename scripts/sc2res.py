@@ -10,22 +10,34 @@ import sys
 import tempfile
 from pathlib import Path
 
+from PIL import Image
+
 import workpaths
 from project_root import project_root
 
 ROOT = project_root()
 DEFAULT_STORMEX = ROOT / "tools" / "stormex"
+PREVIEW_EXTS = ".dds,.tga"  # what preview converts when --ext is not given
+GALLERY_STYLE = (
+    "body{background:#111;color:#ddd;font:14px sans-serif}"
+    "figure{display:inline-block;margin:8px;text-align:center}"
+    "img{max-width:96px;max-height:96px;image-rendering:pixelated}"
+)
+GALLERY_HEAD = (
+    f'<!doctype html><meta charset="utf-8"><title>SC2 resources</title><style>{GALLERY_STYLE}</style>'
+    "<h1>SC2 resources</h1>"
+)
 
 
-def default_sc2():
+def default_sc2() -> Path:
     return workpaths.path("SC2_INSTALL")
 
 
-def default_out():
+def default_out() -> Path:
     return workpaths.path("SC2RES")
 
 
-def find_stormex():
+def find_stormex() -> Path:
     value = os.environ.get("STORMEX")
     if value:
         return Path(value)
@@ -37,64 +49,59 @@ def find_stormex():
     sys.exit("stormex not found. Set STORMEX or place it at tools/stormex.")
 
 
-def find_sc2():
+def find_sc2() -> Path:
     value = os.environ.get("SC2_PATH")
     if value:
         return Path(value)
-    if default_sc2().exists():
-        return default_sc2()
+    install = default_sc2()
+    if install.exists():
+        return install
     sys.exit("SC2 install not found. Set SC2_PATH.")
 
 
-def exts_from(value):
+def exts_from(value: str | None) -> tuple[str, ...] | None:
+    """The extensions a comma list names, lower case with a dot. None: the list is empty or not given."""
     if not value:
         return None
     return tuple("." + part.strip().lower().lstrip(".") for part in value.split(",") if part.strip())
 
 
-def run_stormex(args):
-    cmd = [str(find_stormex()), "-S", str(find_sc2())] + args
-    proc = subprocess.run(cmd, text=True, capture_output=True)
-    if proc.returncode != 0 and proc.stderr:
-        sys.stderr.write(proc.stderr)
-    return proc
+def run_stormex(args: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run stormex on the game's storage. A failure ends the program with stormex's exit status and its errors."""
+    cmd = [str(find_stormex()), "-S", str(find_sc2()), *args]
+    try:
+        return subprocess.run(cmd, text=True, capture_output=True, check=True)
+    except subprocess.CalledProcessError as error:
+        sys.stderr.write(error.stderr)
+        sys.exit(error.returncode)
 
 
-def parse_paths(text, exts=None):
+def parse_paths(text: str, exts: tuple[str, ...] | None = None) -> list[str]:
     result = []
     for line in text.splitlines():
-        line = line.strip()
-        if not line:
+        path = line.strip()
+        if not path:
             continue
-        if exts and not line.lower().endswith(exts):
+        if exts and not path.lower().endswith(exts):
             continue
-        result.append(line)
+        result.append(path)
     return result
 
 
-def stormex_failure(proc):
-    if proc.returncode == 0:
-        return
-    if proc.stderr:
-        sys.stderr.write(proc.stderr)
-    sys.exit(proc.returncode)
-
-
-def output_dir(args, name):
+def output_dir(args: argparse.Namespace, name: str) -> Path:
     root = Path(args.out).expanduser() if args.out else default_out() / name
     root = root.resolve()
     root.mkdir(parents=True, exist_ok=True)
     return root
 
 
-def list_command(args):
+def list_command(args: argparse.Namespace) -> None:
     search = []
     if args.regex:
         search = ["-i", args.regex]
     elif args.pattern:
         search = ["-s", args.pattern]
-    proc = run_stormex(search + ["-l"])
-    stormex_failure(proc)
+    proc = run_stormex([*search, "-l"])
     paths = parse_paths(proc.stdout, exts_from(args.ext))
     if args.limit:
         paths = paths[: args.limit]
@@ -105,37 +112,30 @@ def list_command(args):
             print(path)
 
 
-def extract_command(args):
+def extract_command(args: argparse.Namespace) -> None:
     out = output_dir(args, "extract")
-    if args.exact:
-        search = ["-s", Path(args.pattern.replace("\\", "/")).name]
-    else:
-        search = ["-s", args.pattern]
-    proc = run_stormex(search + ["-x", "-o", str(out)])
-    stormex_failure(proc)
+    search = ["-s", Path(args.pattern.replace("\\", "/")).name] if args.exact else ["-s", args.pattern]
+    run_stormex([*search, "-x", "-o", str(out)])
     print(out)
 
 
-def convert_file(source, target):
-    try:
-        from PIL import Image
-    except ImportError:
-        sys.exit("Pillow is required for preview. Install project dependencies.")
-    with Image.open(source) as image:
-        image = image.convert("RGBA")
+def convert_file(source: Path, target: Path) -> None:
+    with Image.open(source) as opened:
+        image = opened.convert("RGBA")
         Image.alpha_composite(Image.new("RGBA", image.size, "#202020"), image).convert("RGB").save(target)
 
 
-def preview_command(args):
+def preview_command(args: argparse.Namespace) -> None:
     out = output_dir(args, "preview")
     tmp_root = default_out() / "tmp"
     tmp_root.mkdir(parents=True, exist_ok=True)
     converted = []
     with tempfile.TemporaryDirectory(prefix="sc2res-", dir=str(tmp_root)) as tmp:
         raw = Path(tmp)
-        proc = run_stormex(["-s", args.pattern, "-x", "-o", str(raw)])
-        stormex_failure(proc)
-        wanted = exts_from(".dds,.tga") if not args.ext else exts_from(args.ext)
+        run_stormex(["-s", args.pattern, "-x", "-o", str(raw)])
+        wanted = exts_from(args.ext or PREVIEW_EXTS)
+        if wanted is None:
+            sys.exit(f"preview: no extension in {args.ext!r}")
         files = sorted(p for p in raw.rglob("*") if p.is_file() and p.name.lower().endswith(wanted))
         if args.limit:
             files = files[: args.limit]
@@ -144,8 +144,8 @@ def preview_command(args):
             target = out / name
             try:
                 convert_file(source, target)
-            except Exception as exc:
-                sys.stderr.write("skip %s: %s\n" % (source, exc))
+            except Exception as exc:  # a file Pillow cannot read is named and left; the others are converted
+                sys.stderr.write(f"skip {source}: {exc}\n")
                 continue
             converted.append(target)
             print(target)
@@ -154,21 +154,21 @@ def preview_command(args):
         print(out / "index.html")
 
 
-def write_gallery(paths, target):
-    items = []
-    for path in paths:
-        items.append("<figure><img src=\"%s\"><figcaption>%s</figcaption></figure>" % (html.escape(path.name), html.escape(path.name)))
-    document = "<!doctype html><meta charset=\"utf-8\"><title>SC2 resources</title><style>body{background:#111;color:#ddd;font:14px sans-serif}figure{display:inline-block;margin:8px;text-align:center}img{max-width:96px;max-height:96px;image-rendering:pixelated}</style><h1>SC2 resources</h1>%s" % "\n".join(items)
-    target.write_text(document, encoding="utf-8")
+def write_gallery(paths: list[Path], target: Path) -> None:
+    items = [
+        f'<figure><img src="{html.escape(path.name)}"><figcaption>{html.escape(path.name)}</figcaption></figure>'
+        for path in paths
+    ]
+    target.write_text(GALLERY_HEAD + "\n".join(items), encoding="utf-8")
 
 
-def paths_command(args):
+def paths_command(_args: argparse.Namespace) -> None:
     print("sc2:", find_sc2())
     print("stormex:", find_stormex())
     print("output:", default_out())
 
 
-def build_parser():
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Search, filter, extract, preview, and browse SC2 CASC resources.")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -199,7 +199,7 @@ def build_parser():
     return parser
 
 
-def main():
+def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
     args.func(args)

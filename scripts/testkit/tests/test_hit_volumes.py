@@ -9,19 +9,36 @@ import unittest
 from pathlib import Path
 
 from hitvolumes import galaxy, ray
+from hitvolumes.records import Axes, Box, Capsule, HitVolumes, Shape, Sphere, UnitRecord, Vec3
 from hitvolumes.resolve import vec3
 from hitvolumes.units import CREATE_RE
 
-AXES = [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)]
+AXES: Axes = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 EAST = (1.0, 0.0, 0.0)
+ORIGIN = (0.0, 0.0, 0.0)
+UNIT = (1.0, 1.0, 1.0)
+# The pick range of the in-game cases.
+PICK_RANGE = 20.0
+
+
+class Missed(AssertionError):
+    def __init__(self) -> None:
+        super().__init__("the ray missed")
+
+
+def entry(t: float | None) -> float:
+    """The entry distance of a ray that must hit."""
+    if t is None:
+        raise Missed
+    return t
 
 
 class SphereTests(unittest.TestCase):
     def test_entry_distance(self) -> None:
-        self.assertAlmostEqual(ray.sphere((0, 0, 0), EAST, (5, 0, 0), 1.0), 4.0)
+        self.assertAlmostEqual(entry(ray.sphere(ORIGIN, EAST, (5, 0, 0), 1.0)), 4.0)
 
     def test_grazing_offset(self) -> None:
-        t = ray.sphere((0, 0, 0), EAST, (5, 0.6, 0), 1.0)
+        t = entry(ray.sphere(ORIGIN, EAST, (5, 0.6, 0), 1.0))
         self.assertAlmostEqual(t, 5.0 - 0.8)
 
     def test_inside_is_zero(self) -> None:
@@ -29,50 +46,52 @@ class SphereTests(unittest.TestCase):
 
     def test_misses(self) -> None:
         # Negative cases: beside, and behind the origin.
-        self.assertIsNone(ray.sphere((0, 0, 0), EAST, (5, 1.01, 0), 1.0))
-        self.assertIsNone(ray.sphere((0, 0, 0), EAST, (-5, 0, 0), 1.0))
+        self.assertIsNone(ray.sphere(ORIGIN, EAST, (5, 1.01, 0), 1.0))
+        self.assertIsNone(ray.sphere(ORIGIN, EAST, (-5, 0, 0), 1.0))
 
 
 class CapsuleTests(unittest.TestCase):
-    A, B = (5.0, 0.0, -1.0), (5.0, 0.0, 1.0)
+    CAP = Capsule(a=(5.0, 0.0, -1.0), b=(5.0, 0.0, 1.0), r=0.5)
 
     def test_side_entry(self) -> None:
-        self.assertAlmostEqual(ray.capsule((0, 0, 0.5), EAST, self.A, self.B, 0.5), 4.5)
+        self.assertAlmostEqual(entry(ray.capsule((0, 0, 0.5), EAST, self.CAP)), 4.5)
 
     def test_cap_entry_above_segment(self) -> None:
         # Past the top end: the end sphere at B decides.
-        t = ray.capsule((0, 0, 1.3), EAST, self.A, self.B, 0.5)
+        t = entry(ray.capsule((0, 0, 1.3), EAST, self.CAP))
         self.assertAlmostEqual(t, 5.0 - math.sqrt(0.25 - 0.09))
 
     def test_along_axis(self) -> None:
         down = (0.0, 0.0, -1.0)
-        self.assertAlmostEqual(ray.capsule((5, 0, 4), down, self.A, self.B, 0.5), 2.5)
+        self.assertAlmostEqual(entry(ray.capsule((5, 0, 4), down, self.CAP)), 2.5)
 
     def test_inside_is_zero(self) -> None:
-        self.assertEqual(ray.capsule((5, 0.2, 0), EAST, self.A, self.B, 0.5), 0.0)
+        self.assertEqual(ray.capsule((5, 0.2, 0), EAST, self.CAP), 0.0)
 
     def test_misses(self) -> None:
-        self.assertIsNone(ray.capsule((0, 0, 1.6), EAST, self.A, self.B, 0.5))
-        self.assertIsNone(ray.capsule((0, 0.6, 0), EAST, self.A, self.B, 0.5))
-        self.assertIsNone(ray.capsule((10, 0, 0), EAST, self.A, self.B, 0.5))
+        self.assertIsNone(ray.capsule((0, 0, 1.6), EAST, self.CAP))
+        self.assertIsNone(ray.capsule((0, 0.6, 0), EAST, self.CAP))
+        self.assertIsNone(ray.capsule((10, 0, 0), EAST, self.CAP))
 
 
 class BoxTests(unittest.TestCase):
+    CUBE = Box(c=(5, 0, 0), u=AXES, h=UNIT)
+
     def test_entry_distance(self) -> None:
-        self.assertAlmostEqual(ray.box((0, 0, 0), EAST, (5, 0, 0), AXES, (1, 1, 1)), 4.0)
+        self.assertAlmostEqual(entry(ray.box(ORIGIN, EAST, self.CUBE)), 4.0)
 
     def test_turned_box(self) -> None:
         s = math.sqrt(0.5)
-        axes = [(s, s, 0.0), (-s, s, 0.0), (0.0, 0.0, 1.0)]
+        turned = Box(c=(5, 0, 0), u=((s, s, 0.0), (-s, s, 0.0), (0.0, 0.0, 1.0)), h=UNIT)
         # A cube turned 45 degrees: its corner points at the origin.
-        self.assertAlmostEqual(ray.box((0, 0, 0), EAST, (5, 0, 0), axes, (1, 1, 1)), 5.0 - math.sqrt(2.0))
+        self.assertAlmostEqual(entry(ray.box(ORIGIN, EAST, turned)), 5.0 - math.sqrt(2.0))
 
     def test_inside_is_zero(self) -> None:
-        self.assertEqual(ray.box((5, 0, 0), EAST, (5, 0, 0), AXES, (1, 1, 1)), 0.0)
+        self.assertEqual(ray.box((5, 0, 0), EAST, self.CUBE), 0.0)
 
     def test_misses(self) -> None:
-        self.assertIsNone(ray.box((0, 1.5, 0), EAST, (5, 0, 0), AXES, (1, 1, 1)))
-        self.assertIsNone(ray.box((0, 0, 0), (-1.0, 0.0, 0.0), (5, 0, 0), AXES, (1, 1, 1)))
+        self.assertIsNone(ray.box((0, 1.5, 0), EAST, self.CUBE))
+        self.assertIsNone(ray.box(ORIGIN, (-1.0, 0.0, 0.0), self.CUBE))
 
 
 class FrameTests(unittest.TestCase):
@@ -85,15 +104,15 @@ class FrameTests(unittest.TestCase):
     def test_round_trip(self) -> None:
         v = (1.5, -2.0, 0.7)
         back = ray.to_model(ray.to_world(v, 37.0), 37.0)
-        for a, b in zip(v, back):
+        for a, b in zip(v, back, strict=True):
             self.assertAlmostEqual(a, b)
 
     def test_unit_hit_turns_with_facing(self) -> None:
-        shapes = [{"k": "sphere", "c": [0.0, -3.0, 0.0], "r": 0.5}]
+        shapes: list[Shape] = [Sphere(c=(0.0, -3.0, 0.0), r=0.5)]
         # Facing east, the sphere is 3 east of the unit.
-        self.assertIsNotNone(ray.unit_hit(shapes, (10, 0, 0), 0.0, (0, 0, 0), EAST))
+        self.assertIsNotNone(ray.unit_hit(shapes, (10, 0, 0), 0.0, ORIGIN, EAST))
         # Facing north, it is 3 north: the eastward ray misses it.
-        self.assertIsNone(ray.unit_hit(shapes, (10, 0, 0), 90.0, (0, 0, 0), EAST))
+        self.assertIsNone(ray.unit_hit(shapes, (10, 0, 0), 90.0, ORIGIN, EAST))
 
 
 class ScaleTests(unittest.TestCase):
@@ -106,12 +125,20 @@ class ScaleTests(unittest.TestCase):
 
     def test_committed_scale_is_actor_times_model(self) -> None:
         # Actor x model scale: Ultralisk 2.0 x 0.85 = 1.7, Hive 3 x 3 = 9 (from the data; not measured in game).
-        units = galaxy.load_json()["units"]
+        units = galaxy.load_json().units
         for name in ("Ultralisk", "Hive", "Marine"):
             rec = units[name]
-            for s, a, m in zip(rec["scale"], rec["actorScale"], rec["modelScale"]):
+            self.assertIsNotNone(rec.scale, name)
+            self.assertIsNotNone(rec.actor_scale, name)
+            self.assertIsNotNone(rec.model_scale, name)
+            assert rec.scale is not None
+            assert rec.actor_scale is not None
+            assert rec.model_scale is not None
+            for s, a, m in zip(rec.scale, rec.actor_scale, rec.model_scale, strict=True):
                 self.assertAlmostEqual(s, a * m, places=4)
-        self.assertAlmostEqual(units["Hive"]["scale"][0], 9.0)
+        hive = units["Hive"].scale
+        assert hive is not None
+        self.assertAlmostEqual(hive[0], 9.0)
 
 
 class UnitsTests(unittest.TestCase):
@@ -121,9 +148,11 @@ class UnitsTests(unittest.TestCase):
         self.assertEqual(CREATE_RE.findall('gf_DbgTpsPickAt(lp_section, "tbase", lv_unit, 0.0);'), [])
 
 
-def fake(units: int, shapes: int) -> dict:
-    sphere = {"k": "sphere", "c": [0.0, 0.0, 1.0], "r": 0.5}
-    return {"units": {f"U{i:03d}": {"reach": 0.5 + i, "shapes": [sphere] * shapes} for i in range(units)}}
+def fake(units: int, shapes: int) -> HitVolumes:
+    sphere = Sphere(c=(0.0, 0.0, 1.0), r=0.5)
+    return HitVolumes(
+        units={f"U{i:03d}": UnitRecord(source="fuzzy", reach=0.5 + i, shapes=[sphere] * shapes) for i in range(units)}
+    )
 
 
 class GalaxyTests(unittest.TestCase):
@@ -133,10 +162,10 @@ class GalaxyTests(unittest.TestCase):
         self.assertEqual(galaxy.num(-2.0), "-2.0000")
 
     def test_capsule_record(self) -> None:
-        line = galaxy.shape_call({"k": "capsule", "a": [0, 0, 0], "b": [0, 0, 2], "r": 0.5})
+        line = galaxy.shape_call(Capsule(a=(0, 0, 0), b=(0, 0, 2), r=0.5))
         self.assertEqual(line, "    gf_HvCapsule(0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 1.0000, 2.0000, 0.5000);")
         # A capsule without length is its end sphere.
-        self.assertIn("gf_HvSphere(", galaxy.shape_call({"k": "capsule", "a": [1, 0, 0], "b": [1, 0, 0], "r": 0.5}))
+        self.assertIn("gf_HvSphere(", galaxy.shape_call(Capsule(a=(1, 0, 0), b=(1, 0, 0), r=0.5)))
 
     def test_chunks_stay_under_the_line_cap(self) -> None:
         files = galaxy.render(fake(60, 12), far=20.0, f=1.0)
@@ -171,16 +200,19 @@ class GalaxyTests(unittest.TestCase):
 
     def test_inflate_about_origin(self) -> None:
         self.assertEqual(galaxy.HV_INFLATE, 1.15)
-        box = {"k": "box", "c": [0, 0, 2], "u": AXES, "h": [1, 2, 4]}
+        box = Box(c=(0, 0, 2), u=AXES, h=(1, 2, 4))
         got = galaxy.inflate(box, 1.25)
-        self.assertEqual(got["c"], [0, 0, 2.5])
-        self.assertEqual(got["h"], [1.25, 2.5, 5.0])
-        self.assertEqual(got["u"], AXES)
-        cap = galaxy.inflate({"k": "capsule", "a": [0, 0, 0], "b": [0, 0, 2], "r": 0.4}, 1.25)
-        self.assertEqual(cap["b"], [0, 0, 2.5])
-        self.assertAlmostEqual(cap["r"], 0.5)
+        self.assertIsInstance(got, Box)
+        assert isinstance(got, Box)
+        self.assertEqual(got.c, (0, 0, 2.5))
+        self.assertEqual(got.h, (1.25, 2.5, 5.0))
+        self.assertEqual(got.u, AXES)
+        cap = galaxy.inflate(Capsule(a=(0, 0, 0), b=(0, 0, 2), r=0.4), 1.25)
+        assert isinstance(cap, Capsule)
+        self.assertEqual(cap.b, (0, 0, 2.5))
+        self.assertAlmostEqual(cap.r, 0.5)
         # The measured shape is not changed.
-        self.assertEqual(box["h"], [1, 2, 4])
+        self.assertEqual(box.h, (1, 2, 4))
 
     def test_render_applies_the_factor(self) -> None:
         text = "".join(galaxy.render(fake(30, 1), far=20.0).values())
@@ -191,7 +223,7 @@ class GalaxyTests(unittest.TestCase):
         self.assertIn('gf_HvType("U016", 1.7250, false);', text)
 
     def test_inflated_ray_hits_and_misses(self) -> None:
-        sphere = [{"k": "sphere", "c": [0.0, 0.0, 1.0], "r": 0.5}]
+        sphere: list[Shape] = [Sphere(c=(0.0, 0.0, 1.0), r=0.5)]
         big = [galaxy.inflate(s, galaxy.HV_INFLATE) for s in sphere]
         # z 1.6: above the measured sphere (top 1.5), inside the pick one (top 1.725).
         self.assertIsNone(ray.unit_hit(sphere, (5, 0, 0), 0.0, (0, 0, 1.6), EAST))
@@ -215,26 +247,26 @@ class MidZTests(unittest.TestCase):
     """The z middle of a volume: where a damage number starts (R-PROG-41)."""
 
     def test_sphere_and_capsule_extent(self) -> None:
-        self.assertEqual(galaxy.z_extent({"k": "sphere", "c": [3, 4, 1.0], "r": 0.5}), (0.5, 1.5))
+        self.assertEqual(galaxy.z_extent(Sphere(c=(3, 4, 1.0), r=0.5)), (0.5, 1.5))
         # A leaning capsule: the lower end less the radius, the upper end plus it.
-        cap = {"k": "capsule", "a": [0, 0, 2.0], "b": [5, 0, 0.5], "r": 0.25}
+        cap = Capsule(a=(0, 0, 2.0), b=(5, 0, 0.5), r=0.25)
         self.assertEqual(galaxy.z_extent(cap), (0.25, 2.25))
 
     def test_box_extent_is_exact(self) -> None:
-        upright = {"k": "box", "c": [0, 0, 2], "u": AXES, "h": [1, 2, 4]}
+        upright = Box(c=(0, 0, 2), u=AXES, h=(1, 2, 4))
         self.assertEqual(galaxy.z_extent(upright), (-2, 6))
         # Turned 90 degrees about x: the half size 2 now stands in z.
-        turned = {"k": "box", "c": [0, 0, 2], "u": [[1, 0, 0], [0, 0, 1], [0, -1, 0]], "h": [1, 2, 4]}
+        turned = Box(c=(0, 0, 2), u=((1, 0, 0), (0, 0, 1), (0, -1, 0)), h=(1, 2, 4))
         self.assertEqual(galaxy.z_extent(turned), (0, 4))
         # Tilted 45 degrees about x: both of the last two half sizes count.
         d = math.sqrt(0.5)
-        tilted = {"k": "box", "c": [0, 0, 0], "u": [[1, 0, 0], [0, d, d], [0, -d, d]], "h": [1, 2, 4]}
+        tilted = Box(c=(0, 0, 0), u=((1, 0, 0), (0, d, d), (0, -d, d)), h=(1, 2, 4))
         lo, hi = galaxy.z_extent(tilted)
         self.assertAlmostEqual(hi, 6 * d)
         self.assertAlmostEqual(lo, -6 * d)
 
     def test_middle_spans_all_shapes(self) -> None:
-        shapes = [{"k": "sphere", "c": [0, 0, 0.5], "r": 0.5}, {"k": "capsule", "a": [0, 0, 1], "b": [0, 0, 3], "r": 1.0}]
+        shapes: list[Shape] = [Sphere(c=(0, 0, 0.5), r=0.5), Capsule(a=(0, 0, 1), b=(0, 0, 3), r=1.0)]
         # Lowest 0, highest 4.
         self.assertAlmostEqual(galaxy.mid_z(shapes), 2.0)
         # Negative: it is not the mean of the shape centres (0.5 and 2 give 1.25).
@@ -243,26 +275,28 @@ class MidZTests(unittest.TestCase):
     def test_the_map_divides_the_pick_factor_out(self) -> None:
         # The map holds the enlarged shapes: their middle, divided by the
         # factor, is the measured middle.
-        shapes = [{"k": "sphere", "c": [0, 0, 0.5], "r": 0.5}, {"k": "box", "c": [0, 0, 2], "u": AXES, "h": [1, 2, 1]}]
+        shapes: list[Shape] = [Sphere(c=(0, 0, 0.5), r=0.5), Box(c=(0, 0, 2), u=AXES, h=(1, 2, 1))]
         big = [galaxy.inflate(s, galaxy.HV_INFLATE) for s in shapes]
         self.assertAlmostEqual(galaxy.mid_z(big) / galaxy.HV_INFLATE, galaxy.mid_z(shapes))
-        source = (galaxy.ROOT / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "systems" / "hit_volumes.galaxy")
+        source = galaxy.ROOT / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "systems" / "hit_volumes.galaxy"
         self.assertIn(f"const fixed c_HV_INFLATE = {galaxy.HV_INFLATE};", source.read_text(encoding="utf-8"))
 
     def test_middle_matches_the_measured_z_range(self) -> None:
         # Spheres and capsules only: the JSON z range is exact for them.
-        units = galaxy.load_json()["units"]
+        units = galaxy.load_json().units
         for name in ("Marine", "Zergling", "Thor", "ToshSCOBA"):
             rec = units[name]
-            self.assertTrue(all(s["k"] != "box" for s in rec["shapes"]), name)
-            self.assertAlmostEqual(galaxy.mid_z(rec["shapes"]), (rec["zmin"] + rec["zmax"]) / 2.0, places=3, msg=name)
+            self.assertTrue(all(not isinstance(s, Box) for s in rec.shapes), name)
+            assert rec.zmin is not None
+            assert rec.zmax is not None
+            self.assertAlmostEqual(galaxy.mid_z(rec.shapes), (rec.zmin + rec.zmax) / 2.0, places=3, msg=name)
         # The old fixed 1.6 fits neither: above a Marine's middle, below a Thor's.
-        self.assertLess(galaxy.mid_z(units["Marine"]["shapes"]), 1.6 - 0.5)
-        self.assertGreater(galaxy.mid_z(units["Thor"]["shapes"]), 1.6 + 0.5)
+        self.assertLess(galaxy.mid_z(units["Marine"].shapes), 1.6 - 0.5)
+        self.assertGreater(galaxy.mid_z(units["Thor"].shapes), 1.6 + 0.5)
 
 
 # The tpspick.galaxy cases: (type, dx, facing, model point, picks the unit).
-IN_GAME = {
+IN_GAME: dict[tuple[str, str], tuple[str, float, float, Vec3, bool]] = {
     ("tps_pick_medic", "thead"): ("Medic", 6.0, 0.0, (0.0, 0.0, 0.85), True),
     ("tps_pick_medic", "tabove"): ("Medic", 6.0, 0.0, (0.0, 0.0, 1.35), False),
     ("tps_pick_marine", "tthigh"): ("Marine", 6.0, 0.0, (0.0, 0.0, 0.35), True),
@@ -293,22 +327,22 @@ class InGameCaseTests(unittest.TestCase):
     def setUp(self) -> None:
         self.units = galaxy.pick_units()
 
-    def hit(self, kind: str, dx: float, facing: float, point, oy: float):
+    def hit(self, kind: str, dx: float, facing: float, point: Vec3, oy: float) -> float | None:
         at = (dx, 0.0, 0.0)
         w = ray.to_world(point, facing)
         o = (0.0, oy, EYE)
-        return ray.unit_hit(self.units[kind]["shapes"], at, facing, o, ray.aim(o, ray.add_scaled(at, w, 1.0)))
+        return ray.unit_hit(self.units[kind].shapes, at, facing, o, ray.aim(o, ray.add_scaled(at, w, 1.0)))
 
     def test_cases(self) -> None:
         for key, (kind, dx, facing, point, want) in IN_GAME.items():
             for oy in ORIGIN_SPREAD:
                 t = self.hit(kind, dx, facing, point, oy)
-                self.assertEqual(t is not None and t <= 20.0, want, (key, oy, t))
+                self.assertEqual(t is not None and t <= PICK_RANGE, want, (key, oy, t))
 
     def test_flyer_body_and_under(self) -> None:
         # tps_pick_flyer: the Overseer's height is read in game; these hold
         # for any height in the range a flyer takes.
-        shapes = self.units["Overseer"]["shapes"]
+        shapes = self.units["Overseer"].shapes
         # 7.0: measured, tps 20261115-213703.
         for height in (2.5, 3.0, 3.75, 4.5, 7.0):
             at = (8.0, 0.0, height)
@@ -322,21 +356,25 @@ class InGameCaseTests(unittest.TestCase):
     def test_marine_not_hit_over_its_head(self) -> None:
         self.assertIsNotNone(self.hit("Marine", 3.0, 0.0, (0.0, 0.0, 0.6), 0.0))
         o = (0.0, 0.0, EYE)
-        self.assertIsNone(ray.unit_hit(self.units["Marine"]["shapes"], (3.0, 0.0, 0.0), 0.0, o, ray.aim(o, (30.0, 0.0, 28.0))))
+        self.assertIsNone(
+            ray.unit_hit(self.units["Marine"].shapes, (3.0, 0.0, 0.0), 0.0, o, ray.aim(o, (30.0, 0.0, 28.0)))
+        )
 
 
 # Engine screen-centre pitch bands on a ground Zergling (facing 180) east of
 # the hero, yaw 0, hero hidden, Tosh, rest camera (pncprobe 20261115-224549).
 ENGINE_BANDS = {3.0: (6.9, 19.0), 5.0: (6.0, 9.8), 8.0: (3.9, 6.0), 12.0: (3.0, 3.9)}
+# The band middle may be this far (degrees) from the engine's.
+BAND_SLACK = 2.0
 
 
 class EngineRayTests(unittest.TestCase):
     """The pick ray origin (hero at EYE, no side offset) gives the engine's
     bands; the old origin (shoulder 0.5 aside, 1.5 high) does not."""
 
-    def band(self, dist: float, o) -> tuple[float, float] | None:
+    def band(self, dist: float, o: Vec3) -> tuple[float, float] | None:
         # The engine hovers the measured model shape, not the inflated pick volume.
-        shapes = galaxy.load_json()["units"]["Zergling"]["shapes"]
+        shapes = galaxy.load_json().units["Zergling"].shapes
         hits = []
         for i in range(-300, 301):
             p = i / 10
@@ -350,7 +388,8 @@ class EngineRayTests(unittest.TestCase):
         for dist, (lo, hi) in ENGINE_BANDS.items():
             got = self.band(dist, (0.0, 0.0, EYE))
             self.assertIsNotNone(got, dist)
-            self.assertLessEqual(abs((got[0] + got[1]) / 2 - (lo + hi) / 2), 2.0, (dist, got))
+            assert got is not None
+            self.assertLessEqual(abs((got[0] + got[1]) / 2 - (lo + hi) / 2), BAND_SLACK, (dist, got))
 
     def test_old_origin_misses(self) -> None:
         for dist in ENGINE_BANDS:

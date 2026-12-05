@@ -1,0 +1,20 @@
+# The shared WORKSPACE-CI ruff config, with two named relaxations
+# (operator 2026-12-04). Everything else is the CI config as it is.
+extend = "/opt/workspace-ci/ruff.toml"
+
+# The tools import each other from scripts/ (PYTHONPATH=scripts), so those
+# are first-party modules for import sorting.
+src = ["scripts"]
+
+# Vendored upstream code is not ours to restyle; WORKSPACE-CI skips vendor
+# folders too (lib/checks_core.sh _IGNORE_DIRS).
+extend-exclude = ["scripts/vendor"]
+
+# Relaxation 1: lines up to 120 columns, not 88.
+line-length = 120
+
+[lint]
+# Relaxation 2: the host tests are Python unittest (AGENTS.md), so their
+# self.assert* and assertRaises calls stay. PT009 and PT027 ask for
+# pytest-style asserts; they are off for the test folder only.
+extend-per-file-ignores = { "scripts/testkit/tests/**" = ["PT009", "PT027"] }

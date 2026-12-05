@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from mapgen.checks import upgrades as check
+from testkit.tests.textmatch import NothingToEdit
 
 ROOT = Path(__file__).resolve().parents[4]
 SRC_MAP = ROOT / "src" / "SCOBA.SC2Map"
@@ -28,7 +29,7 @@ def _copy(tmp: str) -> Path:
 def _edit(path: Path, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
     if old not in text:
-        raise AssertionError(f"{path.name}: no '{old}' to edit")
+        raise NothingToEdit(path.name, old)
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
@@ -41,7 +42,7 @@ class OldNameTest(unittest.TestCase):
         line = "UISetFrameVisible(PlayerGroupAll(), c_syncFrameTypeInventoryPanel, false);\n"
         self.assertEqual(check.old_name_lines(line), [])
         # Negative: the old name beside the engine name on one line is found.
-        self.assertEqual(check.old_name_lines(line.rstrip() + ' // Inventory\n'), [1])
+        self.assertEqual(check.old_name_lines(line.rstrip() + " // Inventory\n"), [1])
 
 
 class UpgradesCheckTest(unittest.TestCase):

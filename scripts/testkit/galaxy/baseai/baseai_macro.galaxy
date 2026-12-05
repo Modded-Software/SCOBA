@@ -1,7 +1,7 @@
 // Base AI macro group (REQ-BASE-AI). The six lane owners start as at map
 // init (gf_BaseAiCreateLane), waves and air creeps run. Every 60 s, per
 // owner: the gf_BaPlayerSnap reads plus AI internals, raw, so a stalled
-// owner shows where it stops. scripts/testkit/profiles/baseai.py decides.
+// owner shows where it stops. scripts/testkit/profiles/baseai/spec.py decides.
 
 const int c_BA_MACRO_LANES = 6;
 const int c_BA_MACRO_SNAPS = 8;          // t60 .. t480

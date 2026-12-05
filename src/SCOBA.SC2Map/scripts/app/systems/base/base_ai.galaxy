@@ -35,11 +35,15 @@ void gf_BaseAiStart (int lp_player) {
     gf_BaseGasStart(lp_player);
 }
 
+bool gf_RepairHas (unit lp_unit);  // systems/base/turret_repair
+
 // The AI plays this unit: owner has a base AI and it is no script unit.
-// A worker on gas work is an AI unit too: the engine marks it script
-// controlled only while the gas order holds (systems/base/base_gas).
+// A worker on gas or repair work is an AI unit too: the engine marks it
+// script controlled only while that order holds (systems/base/base_gas,
+// systems/base/turret_repair).
 bool gf_BaseAiUnitIsAi (unit lp_unit) {
-    return UnitIsValid(lp_unit) && gf_BaseAiIsAiPlayer(UnitGetOwner(lp_unit)) && (!AIIsScriptControlled(lp_unit) || gf_BaseGasHas(lp_unit));
+    return UnitIsValid(lp_unit) && gf_BaseAiIsAiPlayer(UnitGetOwner(lp_unit))
+        && (!AIIsScriptControlled(lp_unit) || gf_BaseGasHas(lp_unit) || gf_RepairHas(lp_unit));
 }
 
 point gf_BaseAiCentre () {

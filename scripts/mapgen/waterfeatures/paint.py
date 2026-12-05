@@ -28,7 +28,8 @@ from .sites import Site
 def slope(ground: np.ndarray) -> np.ndarray:
     """Rise per cell at every vertex."""
     gy, gx = np.gradient(ground)
-    return np.hypot(gx, gy)
+    out: np.ndarray = np.hypot(gx, gy)
+    return out
 
 
 def vertex_weights(ground: np.ndarray, sites: list[Site]) -> np.ndarray:
@@ -49,7 +50,8 @@ def mask_weights(vertex: np.ndarray, size: int) -> np.ndarray:
     f = at - i
     rows = vertex[i, :] * (1 - f)[:, None] + vertex[i + 1, :] * f[:, None]
     both = rows[:, i] * (1 - f)[None, :] + rows[:, i + 1] * f[None, :]
-    return np.rint(both * FULL).astype(np.uint8)
+    out: np.ndarray = np.rint(both * FULL).astype(np.uint8)
+    return out
 
 
 def problems(map_dir: Path) -> list[str]:
@@ -64,12 +66,26 @@ def problems(map_dir: Path) -> list[str]:
     return []
 
 
+class PaintError(ValueError):
+    """The wall paint cannot be written, or was not written as planned."""
+
+
+class PaintBlocked(PaintError):
+    def __init__(self, wrong: list[str]) -> None:
+        super().__init__("water features: " + "; ".join(wrong))
+
+
+class PaintMismatch(PaintError):
+    def __init__(self) -> None:
+        super().__init__("water features: the wall paint read back differs from the plan")
+
+
 def apply(map_dir: Path, ground: np.ndarray, sites: list[Site]) -> int:
     """Paint the walls. Returns the number of mask cells that gained dirt."""
     map_dir = Path(map_dir)
     wrong = problems(map_dir)
     if wrong:
-        raise ValueError("water features: " + "; ".join(wrong))
+        raise PaintBlocked(wrong)
     slot = texture_slot(map_dir, config.WALL_TEXTURE)
     had = layer(map_dir, slot)
     weights = mask_weights(vertex_weights(ground, sites), had.shape[0])
@@ -81,5 +97,5 @@ def apply(map_dir: Path, ground: np.ndarray, sites: list[Site]) -> int:
             write_layer(masks, other, under_lava(layer(map_dir, other), gain))
     write_layer(masks, slot, want)
     if not np.array_equal(layer(map_dir, slot), want):
-        raise ValueError("water features: the wall paint read back differs from the plan")
+        raise PaintMismatch
     return int((want > had).sum())

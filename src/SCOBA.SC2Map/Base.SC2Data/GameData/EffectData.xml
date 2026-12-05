@@ -6,6 +6,101 @@
     <CEffectCreatePersistent id="HeroNukePersistent">
         <FinalEffect value="HeroNukeDetonate"/>
     </CEffectCreatePersistent>
+    <!-- Skill balance (REQ-PROGRESSION 3.9, SPEC-PROGRESSION 11). Arrays
+         override by index 0. -->
+    <CEffectModifyUnit id="SCOBASkillHeal">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <VitalArray index="Life" Change="40"/>
+    </CEffectModifyUnit>
+    <CEffectApplyBehavior id="SCOBASpectreShieldApply">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <Behavior value="SCOBASpectreShield"/>
+    </CEffectApplyBehavior>
+    <CEffectCreatePersistent id="SCOBANanoRepairPersistent">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <WhichLocation Value="TargetUnit"/>
+        <PeriodicEffectArray value="SCOBANanoRepairSearch"/>
+        <PeriodicPeriodArray value="1"/>
+        <PeriodCount value="6"/>
+    </CEffectCreatePersistent>
+    <CEffectEnumArea id="SCOBANanoRepairSearch">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <SearchFilters value="-;Enemy,Neutral,Structure,Missile,Dead,Hidden"/>
+        <AreaArray Radius="5" Effect="SCOBANanoRepairHeal"/>
+    </CEffectEnumArea>
+    <CEffectModifyUnit id="SCOBANanoRepairHeal">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <VitalArray index="Life" Change="10"/>
+    </CEffectModifyUnit>
+    <CEffectEnumArea id="IrradiateInitialDamage">
+        <SearchFilters value="-;Structure,Dead,Hidden,Invulnerable"/>
+        <AreaArray index="0" Radius="3"/>
+    </CEffectEnumArea>
+    <CEffectDamage id="IrradiateInitialDamageApply">
+        <Amount value="20"/>
+        <SearchFilters value="-;Ally,Neutral,Structure,RawResource,HarvestableResource,Item,Dead,Hidden"/>
+    </CEffectDamage>
+    <CEffectEnumArea id="IrradiateSearchArea">
+        <SearchFilters value="-;Structure,Dead,Hidden,Invulnerable"/>
+        <AreaArray index="0" Radius="3"/>
+    </CEffectEnumArea>
+    <CEffectDamage id="IrradiatePeriodicDamage">
+        <Amount value="12"/>
+    </CEffectDamage>
+    <CEffectEnumArea id="MindBlastSearch">
+        <AreaArray index="0" Radius="3"/>
+    </CEffectEnumArea>
+    <CEffectDamage id="MindBlast">
+        <Amount value="80"/>
+    </CEffectDamage>
+    <CEffectEnumArea id="KarassPsiStormSearch">
+        <AreaArray index="0" Radius="4"/>
+    </CEffectEnumArea>
+    <CEffectDamage id="KarassPsiStormDamageInitial">
+        <Amount value="25"/>
+    </CEffectDamage>
+    <CEffectDamage id="KarassPsiStormDamage">
+        <Amount value="25"/>
+    </CEffectDamage>
+    <CEffectEnumArea id="StunningBlast">
+        <AreaArray index="0" Radius="5"/>
+    </CEffectEnumArea>
+    <CEffectDamage id="ZHybridGravitonPrisonDamage">
+        <Amount value="10"/>
+    </CEffectDamage>
+    <CEffectCreatePersistent id="GuardianShieldPersistent">
+        <PeriodCount value="16"/>
+    </CEffectCreatePersistent>
+    <CEffectEnumArea id="GuardianShieldSearch">
+        <AreaArray index="0" Radius="8"/>
+    </CEffectEnumArea>
+    <CEffectCreatePersistent id="BlindingCloudCP">
+        <PeriodCount value="12"/>
+    </CEffectCreatePersistent>
+    <CEffectEnumArea id="BlindingCloudSearch">
+        <AreaArray index="0" Radius="4"/>
+    </CEffectEnumArea>
+    <CEffectCreatePersistent id="TemporalFieldCreatePersistent">
+        <PeriodCount value="96"/>
+    </CEffectCreatePersistent>
+    <CEffectEnumArea id="TemporalFieldSearchArea">
+        <AreaArray index="0" Radius="5"/>
+    </CEffectEnumArea>
+    <CEffectEnumArea id="TemporalFieldSearchAreaImpactDummy">
+        <AreaArray index="0" Radius="5"/>
+    </CEffectEnumArea>
+    <CEffectCreatePersistent id="VortexCreatePersistent">
+        <PeriodCount value="80"/>
+    </CEffectCreatePersistent>
+    <CEffectEnumArea id="VortexSearchArea">
+        <AreaArray index="0" Radius="4"/>
+    </CEffectEnumArea>
+    <CEffectEnumArea id="ZHybridPsionicShockwaveSearchArea">
+        <AreaArray index="0" Radius="4"/>
+    </CEffectEnumArea>
+    <CEffectDamage id="ZHybridPsionicShockwaveSpellDamage">
+        <Amount value="100"/>
+    </CEffectDamage>
     <!-- Sunken Colony hit (operator 2026-12-01): 50, the former Spine
          Crawler damage (stock 40). Used only by the SunkenColony weapon. -->
     <CEffectDamage id="SunkenColonyDamage">

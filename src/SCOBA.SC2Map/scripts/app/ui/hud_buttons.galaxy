@@ -1,6 +1,6 @@
 // Module: ui/hud_buttons
 // The hover texts of the HUD buttons, in the stock look (ui/tooltips).
-const string c_HUD_TIP_STATS = "Spend your stat points. You get 3 every level.";
+const string c_HUD_TIP_STATS = "Spend your stat points. You get 9 every level.";
 const string c_HUD_TIP_SKILLS = "Learn a skill at levels 3, 6, 9, 12 and 15.";
 const string c_HUD_TIP_UPGRADES = "Buy hero and army upgrades.";
 const string c_HUD_TIP_SOON = "Coming soon";

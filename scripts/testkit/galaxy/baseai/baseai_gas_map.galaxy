@@ -13,7 +13,8 @@ int gf_BgStuck (int lp_player) {
     int lv_i;
 
     for (lv_i = 1; lv_i <= UnitGroupCount(lv_g, c_unitCountAll); lv_i += 1) {
-        if (AIIsScriptControlled(UnitGroupUnit(lv_g, lv_i)) && !gf_BaseGasHas(UnitGroupUnit(lv_g, lv_i))) {
+        if (AIIsScriptControlled(UnitGroupUnit(lv_g, lv_i)) && !gf_BaseGasHas(UnitGroupUnit(lv_g, lv_i))
+            && !gf_RepairHas(UnitGroupUnit(lv_g, lv_i))) {
             lv_n += 1;
         }
     }

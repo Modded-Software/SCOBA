@@ -8,11 +8,7 @@ own modules: scripts/mapgen/checks/ and the modules named below.
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
-
-SCRIPT_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(SCRIPT_DIR / "vendor" / "m3addon"))
 
 from cinematic_expansion import check as check_cinematic_expansion
 from flora.build import check_flora
@@ -39,6 +35,7 @@ from mapgen.melee_map import check as check_melee_map
 from mapgen.player_slots import check as check_player_slots
 from mapgen.player_slots import check_script as check_roster_script
 from mapgen.resources.build import check as check_resources
+from mapgen.zone_flag import check as check_zone_flag
 from validate_assets import (
     check_actor_events,
     check_control_icons,
@@ -75,6 +72,7 @@ def check_world(map_dir: Path, script: str) -> None:
     fail_all(check_player_slots(map_dir))
     fail_all(check_melee_map(map_dir))
     fail_all(check_resources(map_dir))
+    fail_all(check_zone_flag(map_dir))
     fail_all(check_roster_script(script))
     fail_all(check_base_mode(script))
     fail_all(check_input_gate(script))

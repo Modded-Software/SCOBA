@@ -9,7 +9,6 @@ import unittest
 from pathlib import Path
 
 from mapgen import hero_save as save_check
-
 from testkit.map_builder import (
     HERO_SAVE_FILE,
     HERO_SAVE_OFF,
@@ -38,10 +37,17 @@ def _copy(tmp: str) -> Path:
     return root
 
 
+class NothingToEdit(AssertionError):
+    """The copied map file lacks the text a test edits: the source changed under the test."""
+
+    def __init__(self, path: Path, old: str) -> None:
+        super().__init__(f"{path.name}: no '{old}' to edit")
+
+
 def _edit(path: Path, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
     if old not in text:
-        raise AssertionError(f"{path.name}: no '{old}' to edit")
+        raise NothingToEdit(path, old)
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 

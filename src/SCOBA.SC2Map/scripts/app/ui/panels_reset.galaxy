@@ -3,13 +3,17 @@
 // REQ-PROGRESSION R-PROG-65, 68). Holding it down for c_RESET_HOLD seconds
 // gives back every point the player put into that panel and starts its
 // tree again, as in a first game. A click only says how: "Click and hold
-// reset to refund." It costs c_RESET_MINERALS per point given back, from
+// reset to refund." It costs gf_ResetPrice per point given back, from
 // the player's wallet; its hover shows that price for the player now. A
-// player who cannot pay keeps everything. The free points, the level and
-// the XP are not touched; the reset is written to the save at once.
+// player who cannot pay keeps everything. The level and the XP are not
+// touched; the reset is written to the save at once. After a stats reset
+// the free stat points are at least c_STAT_POINTS_PER_LEVEL for every level
+// past the first (R-PROG-68), so a save from the time of 3 a level gets
+// its 9 back.
 // The button sits at the bottom centre of its panel, in its border.
 
-const int c_RESET_MINERALS = 100;   // per point given back
+const int c_RESET_MINERALS_STAT = 10;     // per stat point (operator 2026-12-02; was 100)
+const int c_RESET_MINERALS_SKILL = 100;   // per skill point
 const int c_RESET_DONE = 1;         // the points are back, the minerals paid
 const int c_RESET_NOTHING = 0;      // no point was put in: nothing to do
 const int c_RESET_POOR = -1;        // too few minerals: nothing changed
@@ -83,9 +87,23 @@ int gf_ResetPoints (int lp_player, int lp_panel) {
     return 0;
 }
 
+// The minerals one point of a panel costs to give back.
+int gf_ResetPrice (int lp_panel) {
+    if (lp_panel == c_PANEL_STATS) {
+        return c_RESET_MINERALS_STAT;
+    }
+    return c_RESET_MINERALS_SKILL;
+}
+
+// The free stat points after a stats reset: every point put in comes back,
+// and at least c_STAT_POINTS_PER_LEVEL for each level past the first.
+int gf_StatsRefundPool (int lp_player, int lp_invested) {
+    return MaxI(gv_availableStatPoints[lp_player] + lp_invested, c_STAT_POINTS_PER_LEVEL * (gv_lEVEL[lp_player] - 1));
+}
+
 // lp_points into the price; c_RESET_DONE when the player paid it.
 int gf_ResetPay (int lp_player, int lp_panel, int lp_points) {
-    int lv_cost = lp_points * c_RESET_MINERALS;
+    int lv_cost = lp_points * gf_ResetPrice(lp_panel);
 
     gv_resetCost[lp_player][lp_panel] = lv_cost;
     if (lp_points <= 0) {
@@ -116,7 +134,7 @@ int gf_StatsReset (int lp_player) {
     for (lv_stat = 0; lv_stat < c_STAT_COUNT; lv_stat += 1) {
         gv_sTATLEVEL[lp_player][lv_stat] = 0;
     }
-    gv_availableStatPoints[lp_player] += lv_points;
+    gv_availableStatPoints[lp_player] = gf_StatsRefundPool(lp_player, lv_points);
     gf_StatApplyAll(lp_player);
     gf_StatBarsUpdate(lp_player);
     gf_HeroSaveWrite(lp_player);
@@ -165,7 +183,7 @@ int gf_SkillsReset (int lp_player) {
 // to use it. Kept as sent for the tests.
 string gf_ResetTipText (int lp_player, int lp_panel) {
     int lv_points = gf_ResetPoints(lp_player, lp_panel);
-    int lv_cost = lv_points * c_RESET_MINERALS;
+    int lv_cost = lv_points * gf_ResetPrice(lp_panel);
     string lv_name = "Reset Skills";
     string lv_price = gf_TipIcon(c_TIP_ICON_MINERALS) + " " + IntToString(lv_cost);
     string lv_what = "skill";
@@ -180,7 +198,7 @@ string gf_ResetTipText (int lp_player, int lp_panel) {
     if (PlayerGetPropertyInt(lp_player, c_playerPropMinerals) < lv_cost) {
         return gf_TipTitle(lv_name, "") + gf_TipLine(lv_price) + gf_TipWarn("Not enough minerals") + gf_TipBody(c_RESET_HINT);
     }
-    return gf_TipTitle(lv_name, "") + gf_TipLine(lv_price) + gf_TipBody("Hold for " + IntToString(FixedToInt(c_RESET_HOLD)) + " seconds: gives back " + IntToString(lv_points) + " " + lv_what + " points for " + IntToString(c_RESET_MINERALS) + " minerals each.");
+    return gf_TipTitle(lv_name, "") + gf_TipLine(lv_price) + gf_TipBody("Hold for " + IntToString(FixedToInt(c_RESET_HOLD)) + " seconds: gives back " + IntToString(lv_points) + " " + lv_what + " points for " + IntToString(gf_ResetPrice(lp_panel)) + " minerals each.");
 }
 
 // A panel that has a Reset button.

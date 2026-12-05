@@ -1,36 +1,38 @@
 #!/usr/bin/env python3
-"""Add missing water terrain squibs to map unit actors."""
+"""Add missing water terrain squibs to map unit actors.
+
+The full build runs this step; SC2_NO_WATER_SPLASHES=1 make map-build
+builds the map without it.
+"""
 
 from __future__ import annotations
 
 import argparse
-import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 import workpaths
-from project_root import project_root
-
-ROOT = project_root()
 
 
-def default_map():
+def default_map() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
 
 
 ACTOR_DATA = Path("Base.SC2Data") / "GameData" / "ActorData.xml"
 PRELOAD_DB = Path("PreloadAssetDB.txt")
 MACRO = '<Macros value="TerrainSquibAnimations"/>'
-SQUIBS = """        <TerrainSquibs>
-            <MovementDistance value="0.150000,0.150000"/>
-            <IdlePeriod value="0.100000,0.250000"/>
-            <RangeUp value="0.600000"/>
-            <RangeDown value="0.600000"/>
-            <AttachQuery Methods="AMFilterCenter"/>
-            <Visuals TerrainPhysicsMaterial="Water" ActorModel="TerrainSquibHarnessContinuous" ModelLink="WaterRippleSmall"/>
-        </TerrainSquibs>"""
+SQUIBS = (
+    "        <TerrainSquibs>\n"
+    '            <MovementDistance value="0.150000,0.150000"/>\n'
+    '            <IdlePeriod value="0.100000,0.250000"/>\n'
+    '            <RangeUp value="0.600000"/>\n'
+    '            <RangeDown value="0.600000"/>\n'
+    '            <AttachQuery Methods="AMFilterCenter"/>\n'
+    '            <Visuals TerrainPhysicsMaterial="Water" ActorModel="TerrainSquibHarnessContinuous"'
+    ' ModelLink="WaterRippleSmall"/>\n'
+    "        </TerrainSquibs>"
+)
 
 # Ground units without a map actor override still need a water-squib block.
 EXTRA_GROUND_UNITS = {
@@ -86,37 +88,34 @@ NON_SPLASH_ACTORS = {
 
 ACTOR_RE = re.compile(
     r'(<CActorUnit\b[^>]*\bid="([^"]+)"[^>]*>)(.*?)(</CActorUnit>)',
-    re.S,
+    re.DOTALL,
 )
 
 
-def load_preload_units(path: Path) -> dict[str, dict[str, list[str] | str]]:
-    units: dict[str, dict[str, list[str] | str]] = {}
+def load_preload_actors(path: Path) -> dict[str, list[str]]:
+    """The actors each unit of the preload database lists (none: no Actor= line)."""
+    units: dict[str, list[str]] = {}
     text = path.read_text(encoding="utf-8")
-    for block in re.split(r"(?=^id=)", text, flags=re.M):
+    for block in re.split(r"(?=^id=)", text, flags=re.MULTILINE):
         if not block.startswith("id=") or "\npath=" not in block:
             continue
         unit_id = block.splitlines()[0][3:].strip()
-        info: dict[str, list[str] | str] = {"actor": [], "model": ""}
+        actors: list[str] = []
         for line in block.splitlines():
             if line.startswith("Actor="):
-                info["actor"] = line[6:].split(",")
-            elif line.startswith("Model="):
-                info["model"] = line[6:]
-        units[unit_id] = info
+                actors = line[6:].split(",")
+        units[unit_id] = actors
     return units
 
 
 def actor_status(map_dir: Path) -> dict[str, bool]:
-    units = load_preload_units(Path(map_dir) / PRELOAD_DB)
+    units = load_preload_actors(Path(map_dir) / PRELOAD_DB)
     status: dict[str, bool] = {}
-    for unit_id, info in units.items():
-        actors = info["actor"]
+    for unit_id, actors in units.items():
         has_squib = "TerrainSquibHarnessContinuous" in actors
         status[unit_id] = status.get(unit_id, False) or has_squib
-        for actor in actors:
-            if actor == "##id##":
-                actor = unit_id
+        for listed in actors:
+            actor = unit_id if listed == "##id##" else listed
             status[actor] = status.get(actor, False) or has_squib
     return status
 
@@ -156,11 +155,7 @@ def apply(map_dir: Path) -> int:
         nonlocal changed
         actor_id = match.group(2)
         body = match.group(3)
-        if (
-            actor_id in NON_SPLASH_ACTORS
-            or "<TerrainSquibs>" in body
-            or inherited.get(actor_id, False)
-        ):
+        if actor_id in NON_SPLASH_ACTORS or "<TerrainSquibs>" in body or inherited.get(actor_id, False):
             return match.group(0)
         body = body.rstrip()
         if "TerrainSquibAnimations" not in body:
@@ -174,12 +169,7 @@ def apply(map_dir: Path) -> int:
     for actor_id in sorted(EXTRA_GROUND_UNITS - seen):
         if inherited.get(actor_id, False):
             continue
-        block = (
-            f'\n    <CActorUnit id="{actor_id}">\n'
-            f"        {MACRO}\n"
-            f"{SQUIBS}\n"
-            f"    </CActorUnit>"
-        )
+        block = f'\n    <CActorUnit id="{actor_id}">\n        {MACRO}\n{SQUIBS}\n    </CActorUnit>'
         text = text.replace("</Catalog>", block + "\n</Catalog>", 1)
         changed += 1
     if changed:
@@ -187,18 +177,10 @@ def apply(map_dir: Path) -> int:
     return changed
 
 
-def revert() -> int:
-    env = {**os.environ, "SC2_NO_WATER_SPLASHES": "1"}
-    return subprocess.call([sys.executable, str(ROOT / "scripts" / "expand_map.py")], env=env)
-
-
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--map", type=Path, default=default_map())
-    parser.add_argument("--revert", action="store_true")
     args = parser.parse_args(argv[1:])
-    if args.revert:
-        return revert()
     changed = apply(args.map)
     print(f"patched {changed} unit actors for water splashes")
     return 0

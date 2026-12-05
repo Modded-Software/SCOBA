@@ -29,7 +29,11 @@ import ctypes
 import re
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
+
+from pydantic import BaseModel, ConfigDict
 
 import workpaths
 
@@ -123,6 +127,51 @@ def focus_changes(lines: list[str]) -> list[tuple[int, int, bool]]:
 
 
 _ERROR_HANDLER = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+_ULONG_P = ctypes.POINTER(ctypes.c_ulong)
+_INT_P = ctypes.POINTER(ctypes.c_int)
+_UINT_P = ctypes.POINTER(ctypes.c_uint)
+_KEYMAP_BYTES = 32
+_XERROR_CODE_BYTE = 32  # XErrorEvent: type, display, resourceid, serial, then error_code
+_STOP_WAIT_S = 10.0
+
+
+class NoDisplay(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("cannot open the X display")
+
+
+class NoKeycode(RuntimeError):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"no keycode for {name}")
+
+
+class KeyLogStuck(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("the host key log did not stop")
+
+
+class KeyLogEndedEarly(RuntimeError):
+    def __init__(self, last: list[str]) -> None:
+        super().__init__(f"the host key log ended early: {last}")
+
+
+class KeyReader(Protocol):
+    """What `record` reads: the X server, or a fake in the host tests."""
+
+    def read(self) -> tuple[int, bool, frozenset[str]]: ...
+
+    def take_errors(self) -> list[str]: ...
+
+
+class Pace(BaseModel):
+    """How fast and how long `record` reads; the clock and sleep are swapped in the host tests."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    hz: int = HZ
+    clock: Callable[[], float] = time.time
+    sleep: Callable[[float], None] = time.sleep
+    deadline: float | None = None  # clock seconds; None reads until `stop`
 
 
 class XReader:
@@ -140,12 +189,29 @@ class XReader:
         x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
         x11.XDefaultRootWindow.restype = ctypes.c_ulong
         x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
-        x11.XQueryKeymap.argtypes = [ctypes.c_void_p, ctypes.c_char * 32]
-        x11.XGetInputFocus.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int)]
-        pointer_args = [ctypes.POINTER(ctypes.c_ulong)] * 2 + [ctypes.POINTER(ctypes.c_int)] * 4 + [ctypes.POINTER(ctypes.c_uint)]
-        x11.XQueryPointer.argtypes = [ctypes.c_void_p, ctypes.c_ulong, *pointer_args]
-        tree_args = [ctypes.POINTER(ctypes.c_ulong)] * 2 + [ctypes.POINTER(ctypes.POINTER(ctypes.c_ulong)), ctypes.POINTER(ctypes.c_uint)]
-        x11.XQueryTree.argtypes = [ctypes.c_void_p, ctypes.c_ulong, *tree_args]
+        x11.XQueryKeymap.argtypes = [ctypes.c_void_p, ctypes.c_char * _KEYMAP_BYTES]
+        x11.XGetInputFocus.argtypes = [ctypes.c_void_p, _ULONG_P, _INT_P]
+        # root, child, root x, root y, window x, window y, mask
+        x11.XQueryPointer.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_ulong,
+            _ULONG_P,
+            _ULONG_P,
+            _INT_P,
+            _INT_P,
+            _INT_P,
+            _INT_P,
+            _UINT_P,
+        ]
+        # root, parent, children, child count
+        x11.XQueryTree.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_ulong,
+            _ULONG_P,
+            _ULONG_P,
+            ctypes.POINTER(_ULONG_P),
+            _UINT_P,
+        ]
         x11.XFree.argtypes = [ctypes.c_void_p]
         x11.XFetchName.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_void_p)]
         x11.XSetErrorHandler.argtypes = [_ERROR_HANDLER]
@@ -156,20 +222,26 @@ class XReader:
         x11.XSetErrorHandler(self._handler)
         self.display = x11.XOpenDisplay(None)
         if not self.display:
-            raise RuntimeError("cannot open the X display")
+            raise NoDisplay
         self.root = x11.XDefaultRootWindow(self.display)
-        self.codes = {}
+        self.codes: dict[str, tuple[int, ...]] = {}
         for name, syms in WATCH.items():
-            group = tuple(code for code in (x11.XKeysymToKeycode(self.display, x11.XStringToKeysym(sym.encode())) for sym in syms) if code)
+            group = tuple(
+                code
+                for code in (x11.XKeysymToKeycode(self.display, x11.XStringToKeysym(sym.encode())) for sym in syms)
+                if code
+            )
             if not group:
-                raise RuntimeError(f"no keycode for {name}")
+                raise NoKeycode(name)
             self.codes[name] = group
         self.known_at = 0.0
         self.known: dict[int, bool] = {}
 
-    def _on_error(self, _display, event) -> int:
-        # XErrorEvent: type, display, resourceid, serial, error_code.
-        code = ctypes.cast(event, ctypes.POINTER(ctypes.c_ubyte))[32]
+    def _on_error(self, _display: int | None, event: int | None) -> int:
+        if event is None:
+            self.errors.append("xerror without an event")
+            return 0
+        code = ctypes.cast(event, ctypes.POINTER(ctypes.c_ubyte))[_XERROR_CODE_BYTE]
         self.errors.append(f"xerror code={code}")
         return 0
 
@@ -203,7 +275,14 @@ class XReader:
             parent = ctypes.c_ulong(0)
             children = ctypes.POINTER(ctypes.c_ulong)()
             count = ctypes.c_uint(0)
-            if not self.x11.XQueryTree(self.display, window, ctypes.byref(root), ctypes.byref(parent), ctypes.byref(children), ctypes.byref(count)):
+            if not self.x11.XQueryTree(
+                self.display,
+                window,
+                ctypes.byref(root),
+                ctypes.byref(parent),
+                ctypes.byref(children),
+                ctypes.byref(count),
+            ):
                 break
             if children:
                 self.x11.XFree(children)
@@ -220,35 +299,44 @@ class XReader:
         focus = ctypes.c_ulong(0)
         revert = ctypes.c_int(0)
         self.x11.XGetInputFocus(self.display, ctypes.byref(focus), ctypes.byref(revert))
-        keymap = (ctypes.c_char * 32)()
+        keymap = (ctypes.c_char * _KEYMAP_BYTES)()
         self.x11.XQueryKeymap(self.display, keymap)
-        ignored = [ctypes.c_ulong(0), ctypes.c_ulong(0), ctypes.c_int(0), ctypes.c_int(0), ctypes.c_int(0), ctypes.c_int(0)]
+        ignored = [
+            ctypes.c_ulong(0),
+            ctypes.c_ulong(0),
+            ctypes.c_int(0),
+            ctypes.c_int(0),
+            ctypes.c_int(0),
+            ctypes.c_int(0),
+        ]
         mask = ctypes.c_uint(0)
         self.x11.XQueryPointer(self.display, self.root, *(ctypes.byref(item) for item in ignored), ctypes.byref(mask))
         down = keys_down(bytes(keymap), self.codes) | buttons_down(int(mask.value))
         return int(focus.value), self._in_game(int(focus.value)), frozenset(down)
 
 
-def record(path: Path, stop: threading.Event, reader=None, hz: int = HZ, clock=time.time, sleep=time.sleep, deadline: float | None = None) -> str:
-    """Writes the log until `stop` is set or `deadline` (clock seconds) passes."""
-    reader = XReader() if reader is None else reader
+def record(path: Path, stop: threading.Event, reader: KeyReader | None = None, pace: Pace | None = None) -> str:
+    """Writes the log until `stop` is set or the pace's deadline passes."""
+    source: KeyReader = XReader() if reader is None else reader
+    tempo = Pace() if pace is None else pace
+    clock = tempo.clock
     log = KeyLog()
     reason = "stop"
     with path.open("w", encoding="utf-8") as out:
-        out.write(f"{int(clock() * 1000)} start hz={hz}\n")
+        out.write(f"{int(clock() * 1000)} start hz={tempo.hz}\n")
         try:
             while not stop.is_set():
-                if deadline is not None and clock() >= deadline:
+                if tempo.deadline is not None and clock() >= tempo.deadline:
                     reason = "time"
                     break
-                focus, in_game, down = reader.read()
+                focus, in_game, down = source.read()
                 ms = int(clock() * 1000)
-                lines = [f"{ms} {error}" for error in reader.take_errors()]
+                lines = [f"{ms} {error}" for error in source.take_errors()]
                 lines.extend(log.step(ms, focus, in_game, down))
                 if lines:
                     out.write("\n".join(lines) + "\n")
                     out.flush()
-                sleep(1.0 / hz)
+                tempo.sleep(1.0 / tempo.hz)
         except BaseException as exc:
             reason = type(exc).__name__
             raise
@@ -260,7 +348,7 @@ def record(path: Path, stop: threading.Event, reader=None, hz: int = HZ, clock=t
 class Recording:
     """The log in a thread, for the time of a test's input sequence."""
 
-    def __init__(self, path: Path, reader=None) -> None:
+    def __init__(self, path: Path, reader: KeyReader | None = None) -> None:
         self.path = path
         self.reader = reader
         self.stop_event = threading.Event()
@@ -280,19 +368,21 @@ class Recording:
     def stop(self) -> list[str]:
         """Ends the log and gives its lines. Raises what the thread raised."""
         self.stop_event.set()
-        self.thread.join(10.0)
+        self.thread.join(_STOP_WAIT_S)
         if self.thread.is_alive():
-            raise RuntimeError("the host key log did not stop")
+            raise KeyLogStuck
         if self.failure:
             raise self.failure[0]
         lines = self.path.read_text(encoding="utf-8").splitlines()
         if not lines or not lines[-1].endswith(" end reason=stop"):
-            raise RuntimeError(f"the host key log ended early: {lines[-1:]}")
+            raise KeyLogEndedEarly(lines[-1:])
         return lines
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Host key log: game keys, mouse buttons and focus while the game window has the focus.")
+    parser = argparse.ArgumentParser(
+        description="Host key log: game keys, mouse buttons and focus while the game window has the focus."
+    )
     parser.add_argument("--minutes", type=float, default=120.0, help="stop after this many minutes (default 120)")
     args = parser.parse_args(argv)
     folder = workpaths.path("SC2_WORK") / "keylog"
@@ -301,7 +391,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"host key log: {path}", flush=True)
     print(f"stops after {args.minutes:g} minutes or Ctrl+C", flush=True)
     try:
-        reason = record(path, threading.Event(), deadline=time.time() + args.minutes * 60.0)
+        reason = record(path, threading.Event(), pace=Pace(deadline=time.time() + args.minutes * 60.0))
     except KeyboardInterrupt:
         reason = "KeyboardInterrupt"
     print(f"host key log ended: {reason}", flush=True)

@@ -202,7 +202,7 @@ void gf_BgExtraBuilt (string lp_s, int lp_player) {
     }
 }
 
-// The radius scan (SC2_BA_GAS_SCAN, scripts/testkit/profiles/baseai_scan.py): the
+// The radius scan (SC2_BA_GAS_SCAN, scripts/testkit/profiles/baseai/baseai_scan.py): the
 // probe map then has the probe geyser types BgGeyserA and BgGeyserB, each a
 // 6x6 geyser with its own Shape radius, and the Refinery and the Extractor
 // have theirs.

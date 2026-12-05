@@ -9,33 +9,38 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Sequence
 from pathlib import Path
-from typing import NamedTuple
 
 import numpy as np
 
 from mapgen.footprints.catalog import attr, catalog_bodies, shape_of
 from mapgen.footprints.slices import engine_quarter_turns
+from records import Arrays, Frozen
 
 from . import config
 from .grid import disk_cells
 
 FINE = 2  # tree blocker grid: cells per unit
+SHOWN = 120  # characters of a placed object a message quotes
+NEUTRAL = "0"  # the player of a placed object that names none
+
+type Point = tuple[float, float]
 
 
-class Tree(NamedTuple):
+class Tree(Frozen):
     ident: str
     x: float
     y: float
     scale: float
-    polygon: tuple[tuple[float, float], ...]  # world space
+    polygon: tuple[Point, ...]  # world space
 
     @property
     def radius(self) -> float:
         return max(math.hypot(px - self.x, py - self.y) for px, py in self.polygon)
 
 
-class Unit(NamedTuple):
+class Unit(Frozen):
     ident: str
     kind: str
     player: str
@@ -43,14 +48,14 @@ class Unit(NamedTuple):
     y: float
 
 
-class Region(NamedTuple):
+class Region(Frozen):
     name: str
     x: float
     y: float
     radius: float
 
 
-class Scene(NamedTuple):
+class Scene(Arrays):
     trees: list[Tree]
     units: list[Unit]
     keepout: np.ndarray  # bool cells: no flora, no hazards
@@ -59,36 +64,61 @@ class Scene(NamedTuple):
     regions: dict[str, Region]
 
 
+class NoAttribute(ValueError):
+    def __init__(self, name: str, block: str) -> None:
+        super().__init__(f"placed object has no {name}: {block[:SHOWN]}")
+
+
+class NoTreeFootprint(ValueError):
+    def __init__(self, ident: str) -> None:
+        super().__init__(f"tree {ident} has no generated footprint; run footprints.build first")
+
+
+class NoRegion(ValueError):
+    def __init__(self, path: Path, name: str) -> None:
+        super().__init__(f"{path} has no region {name!r}")
+
+
+def need(block: str, name: str) -> str:
+    """An attribute every placed object of this kind has."""
+    value = attr(block, name)
+    if value is None:
+        raise NoAttribute(name, block)
+    return value
+
+
 def regions_of(text: str) -> dict[str, Region]:
-    """Circle regions of a Regions file, by name."""
-    out = {}
-    for match in re.finditer(r"<region\b[^>]*>(.*?)</region>", text, re.S):
+    """Circle regions of a Regions file, by name. A region of another shape has no centre and is left out."""
+    out: dict[str, Region] = {}
+    for match in re.finditer(r"<region\b[^>]*>(.*?)</region>", text, re.DOTALL):
         body = match.group(1)
         name = re.search(r'<name value="([^"]*)"/>', body)
         centre = re.search(r'<center value="([^"]+)"/>', body)
         radius = re.search(r'<radius value="([^"]+)"/>', body)
         if name and centre and radius:
             x, y = (float(v) for v in centre.group(1).split(","))
-            out[name.group(1)] = Region(name.group(1), x, y, float(radius.group(1)))
+            out[name.group(1)] = Region(name=name.group(1), x=x, y=y, radius=float(radius.group(1)))
     return out
 
 
-def _position(block: str) -> tuple[float, float]:
-    value = attr(block, "Position")
-    if value is None:
-        raise ValueError(f"placed object has no Position: {block[:120]}")
-    x, y = (float(v) for v in value.split(",")[:2])
+def _position(block: str) -> Point:
+    x, y = (float(v) for v in need(block, "Position").split(",")[:2])
     return x, y
 
 
-def place_shape(shape: tuple[tuple[float, float], ...], x: float, y: float, rotation: float) -> tuple[tuple[float, float], ...]:
+def _turned(vx: float, vy: float, turns: int) -> Point:
+    for _ in range(turns):
+        vx, vy = -vy, vx
+    return vx, vy
+
+
+def place_shape(shape: Sequence[Point], x: float, y: float, rotation: float) -> tuple[Point, ...]:
     turns = engine_quarter_turns(rotation)
     px, py = math.floor(x * 2 + 0.5) / 2, math.floor(y * 2 + 0.5) / 2
     out = []
     for vx, vy in shape:
-        for _ in range(turns):
-            vx, vy = -vy, vx
-        out.append((px + vx, py + vy))
+        tx, ty = _turned(vx, vy, turns)
+        out.append((px + tx, py + ty))
     return tuple(out)
 
 
@@ -114,14 +144,19 @@ def trees_of(map_dir: Path, objects: str) -> list[Tree]:
         block = match.group(0)
         if match.group(1) == "ZerusTreeScobaBorder":
             continue  # border trees (flora/border.py): off the playable area, no footprint
-        body = actors.get(match.group(1), "")
-        fp = re.search(r'<Footprint value="([^"]+)"/>', body)
+        ident = need(block, "Id")
+        body = actors.get(match.group(1))
+        fp = None if body is None else re.search(r'<Footprint value="([^"]+)"/>', body)
         if fp is None or fp.group(1) not in footprints:
-            raise ValueError(f"tree {attr(block, 'Id')} has no generated footprint; run footprints.build first")
+            raise NoTreeFootprint(ident)
         x, y = _position(block)
-        scale = float((attr(block, "Scale") or "1").split(",")[0])
-        polygon = place_shape(shape_of(footprints[fp.group(1)]), x, y, float(attr(block, "Rotation") or 0.0))
-        trees.append(Tree(attr(block, "Id") or "", x, y, scale, polygon))
+        # The editor leaves out a Scale of 1 and a Rotation of 0.
+        scale_text = attr(block, "Scale")
+        scale = 1.0 if scale_text is None else float(scale_text.split(",")[0])
+        rotation_text = attr(block, "Rotation")
+        rotation = 0.0 if rotation_text is None else float(rotation_text)
+        polygon = place_shape(shape_of(footprints[fp.group(1)]), x, y, rotation)
+        trees.append(Tree(ident=ident, x=x, y=y, scale=scale, polygon=polygon))
     return trees
 
 
@@ -130,7 +165,17 @@ def units_of(objects: str) -> list[Unit]:
     for match in re.finditer(r"<ObjectUnit\b[^>]*>", objects):
         block = match.group(0)
         x, y = _position(block)
-        units.append(Unit(attr(block, "Id") or "", attr(block, "UnitType") or "", attr(block, "Player") or "", x, y))
+        # The editor leaves out the Player of a neutral (player 0) object, such as a resource pile.
+        player = attr(block, "Player")
+        units.append(
+            Unit(
+                ident=need(block, "Id"),
+                kind=need(block, "UnitType"),
+                player=NEUTRAL if player is None else player,
+                x=x,
+                y=y,
+            )
+        )
     return units
 
 
@@ -148,8 +193,8 @@ def tree_grid(trees: list[Tree], n: int) -> np.ndarray:
     for tree in trees:
         xs = [p[0] for p in tree.polygon]
         ys = [p[1] for p in tree.polygon]
-        x0, x1 = max(0, int((min(xs) - m) * FINE)), min(n * FINE, int(math.ceil((max(xs) + m) * FINE)))
-        y0, y1 = max(0, int((min(ys) - m) * FINE)), min(n * FINE, int(math.ceil((max(ys) + m) * FINE)))
+        x0, x1 = max(0, int((min(xs) - m) * FINE)), min(n * FINE, math.ceil((max(xs) + m) * FINE))
+        y0, y1 = max(0, int((min(ys) - m) * FINE)), min(n * FINE, math.ceil((max(ys) + m) * FINE))
         if x0 >= x1 or y0 >= y1:
             continue
         gy, gx = np.mgrid[y0:y1, x0:x1]
@@ -166,12 +211,12 @@ def tree_grid(trees: list[Tree], n: int) -> np.ndarray:
     return grid
 
 
-def site_halls(map_dir: Path) -> list[tuple[float, float]]:
+def site_halls(map_dir: Path) -> list[Point]:
     """Hall points of the resource lines (scripts/mapgen/resources report), if any."""
     path = Path(map_dir) / config.SITE_REPORT
     if not path.exists():
         return []
-    out = []
+    out: list[Point] = []
     for row in path.read_text(encoding="utf-8").splitlines():
         if row.startswith("line "):
             x, y = row.split()[-1].split(",")
@@ -191,7 +236,7 @@ def load(map_dir: Path, n: int = config.MAP_CELLS) -> Scene:
         keepout[rows, cols] = True
     for name in config.SPAWN_REGIONS:
         if name not in regions:
-            raise ValueError(f"{map_dir / 'Regions'} has no region {name!r}")
+            raise NoRegion(map_dir / "Regions", name)
         r = regions[name]
         rows, cols = disk_cells(r.x, r.y, r.radius + config.KEEP_SPAWN, keepout.shape)
         keepout[rows, cols] = True
@@ -199,4 +244,11 @@ def load(map_dir: Path, n: int = config.MAP_CELLS) -> Scene:
         rows, cols = disk_cells(x, y, config.KEEP_HALL, keepout.shape)
         keepout[rows, cols] = True
     ids = [int(v) for v in re.findall(r'\bId="(\d+)"', objects)]
-    return Scene(trees, units, keepout, tree_grid(trees, n), max(ids, default=0) + 1, regions)
+    return Scene(
+        trees=trees,
+        units=units,
+        keepout=keepout,
+        tree_block=tree_grid(trees, n),
+        next_id=max(ids, default=0) + 1,
+        regions=regions,
+    )

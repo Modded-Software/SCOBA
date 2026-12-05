@@ -93,9 +93,9 @@ not repeated here.
 | R-TPS-17 | [tested] script state; look [operator] | `tps` group `pose`: `tps_pose_auto`, `tps_pose_walk`, `tps_pose_single`, full suite run `tps/20261116-235526`. 5.9 |
 | R-TPS-18 | [build] every walk direction clip keeps the legs rigid and moves the feet off the forward path (`walkanim.strafe.check`); never run in game. The look [operator]. | 5.2a |
 | R-TPS-19 | [build] every pitch clip is one closed 4 s loop with moving tracks; Tosh's are still. [built] phase sync; `combat` group `kerrigan` (`breath_kerrigan`, `breath_tosh`) not run. The look [operator]. | 5.2a |
-| R-TPS-63 | [build] unit weapon slots, `MinimumRange` 0 (`validate_aim_shot.py`). [failed] `combat/20261122-144438` group `kerrigan`: the engine reports 3 weapons, the third `RazorTalons`. Changed 2026-11-23: `gf_HeroWeaponsSet` removes it; the talons auto twin is added. Not run. | 5.5a |
-| R-TPS-66 | [build] swing data, F binding, weapon removal (`validate_aim_shot.check_kerrigan_talons`). Group `talons`: not run. | 5.5b |
-| R-TPS-64 | [build] `PsiBlastLaunchMissile` overrides no `ImpactLocation`, `LaunchLocation` or `LaunchOffset` (`validate_aim_shot.check_kerrigan_psi_blast`). [tested] `combat/20261122-144438` group `psiprobe`: 25 damage on the target by effect at 2 to 8, by attack order (PNC) at 4 and 8, the aim click at the proxy keeps 1000/1000. Where the missile is drawn: [operator]. | 5.5a |
+| R-TPS-63 | [build] unit weapon slots, `MinimumRange` 0 (`mapgen/checks/aim_shot.py`). [failed] `combat/20261122-144438` group `kerrigan`: the engine reports 3 weapons, the third `RazorTalons`. Changed 2026-11-23: `gf_HeroWeaponsSet` removes it; the talons auto twin is added. Not run. | 5.5a |
+| R-TPS-66 | [build] swing data, F binding, weapon removal (`mapgen.checks.aim_shot.check_kerrigan_talons`). Group `talons`: not run. | 5.5b |
+| R-TPS-64 | [build] `PsiBlastLaunchMissile` overrides no `ImpactLocation`, `LaunchLocation` or `LaunchOffset` (`mapgen.checks.aim_shot.check_kerrigan_psi_blast`). [tested] `combat/20261122-144438` group `psiprobe`: 25 damage on the target by effect at 2 to 8, by attack order (PNC) at 4 and 8, the aim click at the proxy keeps 1000/1000. Where the missile is drawn: [operator]. | 5.5a |
 | R-TPS-65 | [build] no `PoisonNova` ability or button on `Kerrigan` and `KerriganSCOBA`. [tested] `combat/20261122-144438` `psiprobe`: `novaExists` false, no nova hit. | 5.5a |
 | R-TPS-16 | [built] Changed 2026-11-21 to hold on the camera target (was a lead); never run in game. Look, yaw direction, Kerrigan [operator]. | `tps_head_lead` |
 | R-TPS-20 | [tested] script flag. The cursor itself [operator] (T5). | `tps` group `cursor` |
@@ -105,8 +105,8 @@ not repeated here.
 | R-TPS-30 to 33 | [tested] flags | `tps` group `cursor` |
 | R-TPS-34 | [built] | The Alt triggers are removed. No key test. |
 | R-TPS-35 | [tested] no aim in the free-cursor state; the free-cursor state ends aiming | `tps` group `cursor` |
-| R-TPS-36 | [tested] the state holds after the release and ends on the switch to Point & Click. No camera lock: build check. That the real cursor is free is [operator]: the harness has no real mouse. | `tps_cursor` `tmid`, `tend`; `validate_aim_shot.py` |
-| R-TPS-37 | [built] camera data, build check. The effect on a real drag is [operator]. | `validate_aim_shot.py` |
+| R-TPS-36 | [tested] the state holds after the release and ends on the switch to Point & Click. No camera lock: build check. That the real cursor is free is [operator]: the harness has no real mouse. | `tps_cursor` `tmid`, `tend`; `mapgen/checks/aim_shot.py` |
+| R-TPS-37 | [built] camera data, build check. The effect on a real drag is [operator]. | `mapgen/checks/aim_shot.py` |
 | R-TPS-40, 41, 42, 44 | [tested] | `tps` group `aim` |
 | R-TPS-43 | [built] | Galaxy has no field-of-view getter. [operator] |
 | R-TPS-50 | [tested] standing and walking | `tps_shot_*`, `tps_shot_walk`, `rungun` |
@@ -246,8 +246,8 @@ not repeated here.
   in the engine: that `AnimSetTime` right after `AnimPlay` moves the new
   clip. The Point & Click target pitch uses the same clips, so that pose
   breathes too.
-- Tests: host `test_hero_rig.py`, `test_character_anim.py`
-  (`TorsoAxisTest`). In game: `combat` group `kerrigan`, sections
+- Tests: host `test_hero_rig.py`, `test_kerrigan_profile.py`,
+  `test_character_anim.py` (`TorsoAxisTest`). In game: `combat` group `kerrigan`, sections
   `breath_kerrigan` (one sync per pitch clip play; none with a still
   camera; the engine clip is 4 s long and stands at the game clock's place
   in the breath, raw values recorded) and `breath_tosh` (negative: pitch
@@ -366,7 +366,7 @@ not repeated here.
 - `QueenOfBladesPsiBlast` has `MinimumRange` 0 (stock 2), so she fires it
   at any distance.
 - `gf_AimWeaponIndex` returns the first enabled weapon: Psi Blast.
-- Build check: `validate_aim_shot.check_kerrigan_weapons`.
+- Build check: `mapgen.checks.aim_shot.check_kerrigan_weapons`.
 - Tests, `combat` group `kerrigan`: `psi_close_single` and `psi_close_auto`
   at distance 1.2, `psiblast_single` at 3.0. Engine state: 3 weapons,
   Psi Blast, its twin, `RazorTalonsAuto`. In `single`: shots are Psi Blast
@@ -401,7 +401,7 @@ not repeated here.
   operator 2026-11-23: 2x the first 1.5 s fit), then she is idle until the
   1 s cooldown ends (`gf_AnimAttackScale`, `gf_AnimAttackHold`). The auto
   twin `RazorTalonsAuto` plays it too.
-- Build checks: `validate_aim_shot.check_kerrigan_talons`,
+- Build checks: `mapgen.checks.aim_shot.check_kerrigan_talons`,
   `heroanim.validate.check_melee`.
 - Tests, `combat` group `talons`, each press through `gf_TpsLeftPress`
   with TPS on: one enemy at 1.45 in front, two at
@@ -430,7 +430,7 @@ not repeated here.
   button for it (T38). Tosh keeps his. Open: with Kerrigan, the Offense
   talent tree and the abilities dialog still name Poison Nova; the
   operator has not decided what they show.
-- Build check: `validate_aim_shot.check_kerrigan_psi_blast`.
+- Build check: `mapgen.checks.aim_shot.check_kerrigan_psi_blast`.
 - Tests, `combat` group `psiprobe`: one Psi Blast at an enemy at 2.0, 3.0,
   3.5, 4.0, 8.0 by effect and at 4.0, 8.0 by attack order; at the proxy in
   the air; by the real aim click. Engine state per game loop: the missile
@@ -467,7 +467,7 @@ not repeated here.
   (clickable before the first miss, dead after). The crosshair was a
   trigger dialog too and is moved with it.
 - `systems/ui_floaters.galaxy` moves a label up, fades it, and hides it.
-- `scripts/validate_tps_overlay.py` fails the build if a frame accepts the
+- `scripts/mapgen/checks/tps_overlay.py` fails the build if a frame accepts the
   mouse, or if `aim.galaxy` or `ui_floaters.galaxy` creates a dialog.
 - Font: style `SCOBAFloaterText`, height 32, in
   `Base.SC2Data/UI/FontStyles.SC2Style`. The build validator fails if the
@@ -696,7 +696,7 @@ not repeated here.
 | `scripts/heroanim/` | Hero rig records and axes (`rig.py`), aim breathing (`breath.py`), build checks (`validate.py`). |
 | `scripts/walkanim/strafe.py` | Leg root turn of the walk direction clips and its check. |
 | `scripts/attack_cooldown_link.py` | Cooldown link on the three hero weapons. |
-| `scripts/validate_aim_shot.py`, `scripts/validate-map.py` | Build checks. |
+| `scripts/mapgen/checks/aim_shot.py`, `scripts/validate-map.py` | Build checks. |
 
 ## 7. Tests
 
@@ -925,7 +925,7 @@ Close Roach out of range (operator 2026-11-27, section 5.8a):
 
 Tosh cooldown 0.15 s (operator 2026-11-27: 0.1 was too fast; before that
 0.25): `Tosh` Period and cooldown TimeUse, `SCOBAAttackCooldown01`.
-`validate_aim_shot` checks all three against `TOSH_CLOCK`. 0.15 s is 2.4
+`mapgen.checks.aim_shot` checks all three against `TOSH_CLOCK`. 0.15 s is 2.4
 game loops. Galaxy fixed point holds it as 614 / 4096, so a read in ms gives
 149 or 150. The clock checks allow one loop below 0. No run at 0.15 s yet.
 

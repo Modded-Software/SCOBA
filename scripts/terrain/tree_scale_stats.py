@@ -1,6 +1,6 @@
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 for path in sys.argv[1:]:
     text = Path(path).read_text(encoding="utf-8")

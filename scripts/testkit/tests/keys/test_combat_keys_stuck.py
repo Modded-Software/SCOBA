@@ -6,6 +6,7 @@ import contextlib
 import io
 import unittest
 
+from testkit.bank import BankSection, BankValue
 from testkit.checks import Checks
 from testkit.profiles import combat
 from testkit.profiles.combat_parts import combat_keys_stuck as stuck
@@ -38,9 +39,9 @@ COUNTS = {
 SNAPS = {"f0": (1000, 1000), "f1": (1000, 1045), "s1": (1000, 1046), "s2": (1000, 1080)}
 
 
-def stuck_section(**over) -> dict:
+def stuck_section(**over: BankValue) -> BankSection:
     """The bank section of a run in which the recorder behaves."""
-    values: dict = {"stuckText": ENTRY}
+    values: BankSection = {"stuckText": ENTRY}
     for tag, row in COUNTS.items():
         for key, value in zip(KEYS, row, strict=True):
             values[tag + key] = value
@@ -51,15 +52,15 @@ def stuck_section(**over) -> dict:
     return values
 
 
-def failed(section: dict) -> list[str]:
+def failed(section: BankSection) -> list[str]:
     checks = Checks({stuck.SECTION: section})
     with contextlib.redirect_stdout(io.StringIO()):
         stuck.check_stuck(checks)
-    return [str(r["section"]) for r in checks.results if r["status"] == "FAIL"]
+    return [str(r.section) for r in checks.results if r.status == "FAIL"]
 
 
 class StuckCheckTests(unittest.TestCase):
-    def assert_fails(self, section: dict, name: str) -> None:
+    def assert_fails(self, section: BankSection, name: str) -> None:
         got = failed(section)
         self.assertTrue(any(name in item for item in got), f"{name} not in {got}")
 

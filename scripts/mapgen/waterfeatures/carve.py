@@ -37,15 +37,15 @@ def inside(shape: tuple[int, int], rect: Rect, grow: float = 0.0) -> np.ndarray:
     return (xs >= x0 - grow) & (xs <= x1 + grow) & (ys >= y0 - grow) & (ys <= y1 + grow)
 
 
-def basin(vz: np.ndarray, rect: Rect, points: list[Point], level: float, depth: float = config.BASIN_DEPTH, radius: float = config.BASIN_RADIUS) -> np.ndarray:
-    """Lower the ground to a bowl under each point. Only strictly inside the rectangle."""
+def basin(vz: np.ndarray, rect: Rect, points: list[Point], level: float) -> np.ndarray:
+    """Lower the ground to a bowl (BASIN_DEPTH, BASIN_RADIUS) under each point. Only strictly inside the rectangle."""
     xs, ys = _axes(vz.shape)
     out = vz.copy()
     allowed = inside(vz.shape, rect, -1.0)
     for px, py in points:
         r = np.hypot(xs - px, ys - py)
-        bowl = level - depth * (1.0 - (r / radius) ** 2)
-        out = np.where(allowed & (r < radius), np.minimum(out, bowl), out)
+        bowl = level - config.BASIN_DEPTH * (1.0 - (r / config.BASIN_RADIUS) ** 2)
+        out = np.where(allowed & (r < config.BASIN_RADIUS), np.minimum(out, bowl), out)
     return out
 
 
@@ -78,7 +78,7 @@ def pool(vz: np.ndarray, rect: Rect, seeds: list[Point], level: float) -> np.nda
     out = np.zeros(vz.shape, dtype=bool)
     queue: deque[tuple[int, int]] = deque()
     for px, py in seeds:
-        y, x = int(round(py)), int(round(px))
+        y, x = round(py), round(px)
         if 0 <= y < vz.shape[0] and 0 <= x < vz.shape[1] and allowed[y, x] and not out[y, x]:
             out[y, x] = True
             queue.append((y, x))
@@ -104,9 +104,17 @@ def feather(old: np.ndarray, new: np.ndarray, keep: np.ndarray) -> np.ndarray:
     for _ in range(config.BLEND_PASSES):
         padded = np.pad(delta, 1, mode="edge")
         n = delta.shape[0]
-        around = np.stack([padded[1 + dy : 1 + dy + n, 1 + dx : 1 + dx + n] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dy, dx) != (0, 0)])
+        around = np.stack(
+            [
+                padded[1 + dy : 1 + dy + n, 1 + dx : 1 + dx + n]
+                for dy in (-1, 0, 1)
+                for dx in (-1, 0, 1)
+                if (dy, dx) != (0, 0)
+            ]
+        )
         up = around.max(axis=0) * config.BLEND_KEEP
         down = around.min(axis=0) * config.BLEND_KEEP_CUT
         spread = np.where(up > -down, np.maximum(up, 0.0), np.minimum(down, 0.0))
         delta = np.where(fixed, delta, spread)
-    return old + delta
+    out: np.ndarray = old + delta
+    return out

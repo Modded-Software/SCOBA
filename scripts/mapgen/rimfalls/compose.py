@@ -12,19 +12,23 @@ from __future__ import annotations
 
 import math
 import random
-from typing import NamedTuple
 
 import numpy as np
+from pydantic import BaseModel, ConfigDict
 
 from flora.terrain import bilinear
 from mapgen.waterfeatures.compose import Placement, RockPlacement
-from mapgen.waterfeatures.models import Models, Point, rotation_facing, to_world
+from mapgen.waterfeatures.models import Frozen, Models, Point, rotation_facing, to_world
 
 from . import carve, config
 from .sites import Site
 
+SECOND_FALL = 0.75  # the second rock waterfall's width against the first
 
-class Group(NamedTuple):
+
+class Group(Frozen):
+    """One rim group: its site, basin and doodads."""
+
     site: Site
     basin: Point
     edge: float  # level of the basin edge
@@ -70,46 +74,97 @@ def embedded(ground: np.ndarray, models: Models, p: Placement, surface: float) -
     return (bilinear(ground, p.x, p.y) - surface) / ((shape.hi[2] - shape.base_z) * p.scale)
 
 
-def make(index: int, site: Site, ground: np.ndarray, edge: float, models: Models) -> Group:
-    """The group of one site, on the cut ground."""
-    rng = group_rng(site)
-    d = site.dir
-    side = (-d[1], d[0])
-    bx, by = carve.basin_centre(site)
-    surface = edge - config.BASIN_DEPTH * config.SURFACE
-    falls: list[Placement] = []
+class Basin(BaseModel):
+    """What a group is placed from (a model: it holds the cut ground and the group's random generator)."""
 
-    # Rock waterfalls: the first in the notch behind the basin, a second beside it.
-    variations = sorted(models.falls[config.ROCK_FALL])
+    model_config = ConfigDict(extra="forbid", frozen=True, arbitrary_types_allowed=True)
+
+    index: int
+    site: Site
+    ground: np.ndarray  # the cut ground
+    centre: Point
+    surface: float
+    models: Models
+    rng: random.Random
+
+    @property
+    def side(self) -> Point:
+        return (-self.site.dir[1], self.site.dir[0])
+
+
+def _rock_falls(b: Basin) -> list[Placement]:
+    """Rock waterfalls: the first in the notch behind the basin, a second beside it."""
+    rng, d, side = b.rng, b.site.dir, b.side
+    bx, by = b.centre
+    variations = sorted(b.models.falls[config.ROCK_FALL])
     rng.shuffle(variations)
     count = rng.randint(*config.ROCK_FALLS)
     first_side = rng.choice((-1.0, 1.0))
+    falls: list[Placement] = []
     for k in range(count):
-        shape = models.falls[config.ROCK_FALL][variations[k]]
-        flat = rng.uniform(*config.ROCK_FALL_SCALE) * (1.0 if k == 0 else 0.75)
+        shape = b.models.falls[config.ROCK_FALL][variations[k]]
+        flat = rng.uniform(*config.ROCK_FALL_SCALE) * (1.0 if k == 0 else SECOND_FALL)
         tall = flat * rng.uniform(*config.ROCK_FALL_TALL)
         across = 0.0 if k == 0 else first_side * rng.uniform(*config.ROCK_FALL_SIDE)
         share = rng.uniform(*config.EMBED)
-        back = embed_back(ground, (bx + side[0] * across, by + side[1] * across), d, surface + share * (shape.hi[2] - shape.base_z) * tall)
-        x, y = bx - d[0] * back + side[0] * across, by - d[1] * back + side[1] * across
-        falls.append(Placement(config.ROCK_FALL, variations[k], x, y, surface - shape.base_z * tall, facing(site, rng), tall, index, 0, flat / tall))
+        back = embed_back(
+            b.ground,
+            (bx + side[0] * across, by + side[1] * across),
+            d,
+            b.surface + share * (shape.hi[2] - shape.base_z) * tall,
+        )
+        falls.append(
+            Placement(
+                kind=config.ROCK_FALL,
+                variation=variations[k],
+                x=bx - d[0] * back + side[0] * across,
+                y=by - d[1] * back + side[1] * across,
+                z=b.surface - shape.base_z * tall,
+                rotation=facing(b.site, rng),
+                scale=tall,
+                site=b.index,
+                mouth=0,
+                wide=flat / tall,
+            )
+        )
+    return falls
 
-    # Normal waterfalls, layered in front of the first rock waterfall.
-    back = falls[0]
-    rise = (models.falls[config.ROCK_FALL][back.variation].hi[2] - models.falls[config.ROCK_FALL][back.variation].base_z) * back.scale
-    shape = models.falls[config.FALL][0]
+
+def _front_falls(b: Basin, back: Placement) -> list[Placement]:
+    """Normal waterfalls, layered in front of the first rock waterfall."""
+    rng, d, side = b.rng, b.site.dir, b.side
+    behind = b.models.falls[config.ROCK_FALL][back.variation]
+    rise = (behind.hi[2] - behind.base_z) * back.scale
+    shape = b.models.falls[config.FALL][0]
+    falls: list[Placement] = []
     for _ in range(rng.randint(*config.FALLS)):
         tall = rng.uniform(*config.FALL_REACH) * rise / shape.height
         flat = rng.uniform(*config.FALL_WIDE)
         across = rng.uniform(-config.FALL_SIDE, config.FALL_SIDE)
         along = rng.uniform(*config.FALL_AHEAD)
-        x, y = back.x + d[0] * along + side[0] * across, back.y + d[1] * along + side[1] * across
-        falls.append(Placement(config.FALL, 0, x, y, surface - shape.base_z * tall, facing(site, rng), tall, index, 0, flat / tall))
+        falls.append(
+            Placement(
+                kind=config.FALL,
+                variation=0,
+                x=back.x + d[0] * along + side[0] * across,
+                y=back.y + d[1] * along + side[1] * across,
+                z=b.surface - shape.base_z * tall,
+                rotation=facing(b.site, rng),
+                scale=tall,
+                site=b.index,
+                mouth=0,
+                wide=flat / tall,
+            )
+        )
+    return falls
 
-    # Rocks on the basin floor, clear of where the rock waterfalls' streams land.
-    wet = [q for p in falls if p.kind == config.ROCK_FALL for q in landings(models, p)]
-    shapes = models.rocks[config.ROCK_SOURCE]
-    kinds = sorted(shapes)
+
+def _basin_rocks(b: Basin, falls: list[Placement]) -> list[RockPlacement]:
+    """Rocks on the basin floor, clear of where the rock waterfalls' streams land."""
+    rng = b.rng
+    bx, by = b.centre
+    wet = [q for p in falls if p.kind == config.ROCK_FALL for q in landings(b.models, p)]
+    kinds = sorted(b.models.rocks[config.ROCK_SOURCE])
     rng.shuffle(kinds)
     rocks: list[RockPlacement] = []
     want = min(rng.randint(*config.ROCKS), len(kinds))
@@ -125,5 +180,33 @@ def make(index: int, site: Site, ground: np.ndarray, edge: float, models: Models
             continue
         if any(math.hypot(x - o.x, y - o.y) < config.ROCK_SPACING for o in rocks):
             continue
-        rocks.append(RockPlacement(config.ROCK, kinds[len(rocks)], x, y, bilinear(ground, x, y) - config.ROCK_SINK, turn, scale, index))
-    return Group(site, (bx, by), edge, surface, tuple(falls), tuple(rocks))
+        rocks.append(
+            RockPlacement(
+                kind=config.ROCK,
+                variation=kinds[len(rocks)],
+                x=x,
+                y=y,
+                z=bilinear(b.ground, x, y) - config.ROCK_SINK,
+                rotation=turn,
+                scale=scale,
+                site=b.index,
+            )
+        )
+    return rocks
+
+
+def make(index: int, site: Site, ground: np.ndarray, edge: float, models: Models) -> Group:
+    """The group of one site, on the cut ground."""
+    b = Basin(
+        index=index,
+        site=site,
+        ground=ground,
+        centre=carve.basin_centre(site),
+        surface=edge - config.BASIN_DEPTH * config.SURFACE,
+        models=models,
+        rng=group_rng(site),
+    )
+    falls = _rock_falls(b)
+    falls += _front_falls(b, falls[0])
+    rocks = _basin_rocks(b, falls)
+    return Group(site=site, basin=b.centre, edge=edge, surface=b.surface, falls=tuple(falls), rocks=tuple(rocks))

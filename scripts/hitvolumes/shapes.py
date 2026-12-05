@@ -14,29 +14,61 @@ Model space: x is the unit's facing, z is up (checked in game by the tps
 
 from __future__ import annotations
 
-import sys
+import math
 from pathlib import Path
+from typing import Protocol
 
-from project_root import project_root
+from vendor.m3addon import m3
 
-sys.path.insert(0, str(project_root() / "scripts" / "vendor" / "m3addon"))
+from .ray import over
+from .records import Box, Capsule, Shape, Sphere, Vec3
 
-import m3
-
-from .ray import Shape
-
-Vec3 = tuple[float, float, float]
 Mat4 = list[list[float]]
-
-
-
-
-
 DECIMALS = 4
 KIND_BOX, KIND_SPHERE, KIND_CAPSULE = 0, 1, 2
+# A pivot this small leaves a bone matrix without an inverse.
+SINGULAR = 1e-12
+UNIT_AXES = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+ORIGIN = (0.0, 0.0, 0.0)
 
 
-def columns(m) -> Mat4:
+class SingularMatrix(ValueError):
+    def __init__(self) -> None:
+        super().__init__("singular bone matrix")
+
+
+class UnknownShapeKind(ValueError):
+    def __init__(self, kind: int) -> None:
+        super().__init__(f"unknown hit-test shape kind {kind}")
+
+
+class Column4(Protocol):
+    """One column of an m3 Matrix44 (a VEC4)."""
+
+    @property
+    def x(self) -> float: ...
+    @property
+    def y(self) -> float: ...
+    @property
+    def z(self) -> float: ...
+    @property
+    def w(self) -> float: ...
+
+
+class Matrix4(Protocol):
+    """An m3 Matrix44: four column vectors."""
+
+    @property
+    def x(self) -> Column4: ...
+    @property
+    def y(self) -> Column4: ...
+    @property
+    def z(self) -> Column4: ...
+    @property
+    def w(self) -> Column4: ...
+
+
+def columns(m: Matrix4) -> Mat4:
     """An m3 Matrix44 (four column vectors) as a row-major 4x4."""
     cols = [(v.x, v.y, v.z, v.w) for v in (m.x, m.y, m.z, m.w)]
     return [[cols[c][r] for c in range(4)] for r in range(4)]
@@ -52,15 +84,15 @@ def inverse(m: Mat4) -> Mat4:
     a = [row[:] + [1.0 if r == c else 0.0 for c in range(n)] for r, row in enumerate(m)]
     for col in range(n):
         pivot = max(range(col, n), key=lambda r: abs(a[r][col]))
-        if abs(a[pivot][col]) < 1e-12:
-            raise ValueError("singular bone matrix")
+        if abs(a[pivot][col]) < SINGULAR:
+            raise SingularMatrix
         a[col], a[pivot] = a[pivot], a[col]
         p = a[col][col]
         a[col] = [v / p for v in a[col]]
         for r in range(n):
             if r != col:
                 f = a[r][col]
-                a[r] = [v - f * w for v, w in zip(a[r], a[col])]
+                a[r] = [v - f * w for v, w in zip(a[r], a[col], strict=True)]
     return [row[n:] for row in a]
 
 
@@ -74,18 +106,18 @@ def axis(m: Mat4, c: int) -> Vec3:
 
 
 def norm(v: Vec3) -> float:
-    return (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) ** 0.5
+    return math.pow(v[0] * v[0] + v[1] * v[1] + v[2] * v[2], 0.5)
 
 
 def scaled(p: Vec3, s: Vec3) -> Vec3:
     return (p[0] * s[0], p[1] * s[1], p[2] * s[2])
 
 
-def rounded(v) -> list[float]:
-    return [round(x, DECIMALS) + 0.0 for x in v]
+def rounded(v: Vec3) -> Vec3:
+    return (round(v[0], DECIMALS) + 0.0, round(v[1], DECIMALS) + 0.0, round(v[2], DECIMALS) + 0.0)
 
 
-def shape_transform(model, shape) -> Mat4:
+def shape_transform(model: m3.MODL, shape: m3.SSGS) -> Mat4:
     """Model-space transform of a shape: bone rest pose, then the shape's own."""
     local = columns(shape.matrix)
     bones = model.absoluteInverseBoneRestPositions
@@ -94,7 +126,23 @@ def shape_transform(model, shape) -> Mat4:
     return local
 
 
-def shape_record(model, shape, scale: Vec3) -> Shape:
+def box_record(m: Mat4, shape: m3.SSGS, scale: Vec3) -> Box:
+    sizes = (shape.size0, shape.size1, shape.size2)
+    axes: list[Vec3] = []
+    halves: list[float] = []
+    for c in range(3):
+        v = scaled(axis(m, c), scale)
+        length = norm(v)
+        axes.append(rounded(over(v, length)))
+        halves.append(round(sizes[c] * length, DECIMALS))
+    return Box(
+        c=rounded(scaled(point(m, ORIGIN), scale)),
+        u=(axes[0], axes[1], axes[2]),
+        h=(halves[0], halves[1], halves[2]),
+    )
+
+
+def shape_record(model: m3.MODL, shape: m3.SSGS, scale: Vec3) -> Shape:
     """One shape in model space with the unit's data scale applied.
 
     A non-uniform data scale turns a sphere into an ellipsoid; the record
@@ -103,36 +151,28 @@ def shape_record(model, shape, scale: Vec3) -> Shape:
     m = shape_transform(model, shape)
     if shape.shape == KIND_SPHERE:
         radius = shape.size0 * max(norm(axis(m, c)) for c in range(3)) * max(scale)
-        return {"k": "sphere", "c": rounded(scaled(point(m, (0.0, 0.0, 0.0)), scale)), "r": round(radius, DECIMALS)}
+        return Sphere(c=rounded(scaled(point(m, ORIGIN), scale)), r=round(radius, DECIMALS))
     if shape.shape == KIND_CAPSULE:
         half = shape.size1 / 2.0
         a = scaled(point(m, (0.0, 0.0, -half)), scale)
         b = scaled(point(m, (0.0, 0.0, half)), scale)
         radius = shape.size0 * max(norm(axis(m, 0)), norm(axis(m, 1))) * max(scale)
-        return {"k": "capsule", "a": rounded(a), "b": rounded(b), "r": round(radius, DECIMALS)}
+        return Capsule(a=rounded(a), b=rounded(b), r=round(radius, DECIMALS))
     if shape.shape == KIND_BOX:
-        sizes = (shape.size0, shape.size1, shape.size2)
-        axes = []
-        halves = []
-        for c in range(3):
-            v = scaled(axis(m, c), scale)
-            length = norm(v)
-            axes.append(rounded(tuple(x / length for x in v)))
-            halves.append(round(sizes[c] * length, DECIMALS))
-        return {"k": "box", "c": rounded(scaled(point(m, (0.0, 0.0, 0.0)), scale)), "u": axes, "h": halves}
-    raise ValueError(f"unknown hit-test shape kind {shape.shape}")
+        return box_record(m, shape, scale)
+    raise UnknownShapeKind(shape.shape)
 
 
-def bounds_record(model, scale: Vec3) -> Shape:
+def bounds_record(model: m3.MODL, scale: Vec3) -> Box:
     b = model.boundings
     lo = scaled((b.minBorder.x, b.minBorder.y, b.minBorder.z), scale)
     hi = scaled((b.maxBorder.x, b.maxBorder.y, b.maxBorder.z), scale)
-    centre = tuple((x + y) / 2.0 for x, y in zip(lo, hi))
-    half = tuple(abs(y - x) / 2.0 for x, y in zip(lo, hi))
-    return {"k": "box", "c": rounded(centre), "u": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], "h": rounded(half)}
+    centre = ((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0)
+    half = (abs(hi[0] - lo[0]) / 2.0, abs(hi[1] - lo[1]) / 2.0, abs(hi[2] - lo[2]) / 2.0)
+    return Box(c=rounded(centre), u=UNIT_AXES, h=rounded(half))
 
 
-def has_tight(model) -> bool:
+def has_tight(model: m3.MODL) -> bool:
     t = model.tightHitTest
     return max(t.size0, t.size1, t.size2) > 0.0
 
@@ -158,14 +198,15 @@ def reach(shapes: list[Shape]) -> tuple[float, float, float]:
     lo = float("inf")
     hi = float("-inf")
     for s in shapes:
-        if s["k"] == "sphere":
-            pts, r = [s["c"]], s["r"]
-        elif s["k"] == "capsule":
-            pts, r = [s["a"], s["b"]], s["r"]
+        pts: list[Vec3]
+        if isinstance(s, Sphere):
+            pts, r = [s.c], s.r
+        elif isinstance(s, Capsule):
+            pts, r = [s.a, s.b], s.r
         else:
             # Any corner of a box lies within its half-diagonal of the centre.
-            r = norm(tuple(s["h"]))
-            pts = [s["c"]]
+            r = norm(s.h)
+            pts = [s.c]
         for p in pts:
             xy = max(xy, (p[0] ** 2 + p[1] ** 2) ** 0.5 + r)
             lo = min(lo, p[2] - r)

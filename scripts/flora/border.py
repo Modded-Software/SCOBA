@@ -13,11 +13,15 @@ from __future__ import annotations
 import math
 import random
 import re
+from collections.abc import Sequence
 
 from . import config
 from . import terrain as terrain_mod
+from .plant import Doodad
 
 MAP = float(config.MAP_CELLS)
+EDGES = 4  # sides of the map
+GROUND_SAMPLES = 8  # points round a plant where the ground is read
 ROWS = (1.0, -1.0)  # tree rows: cells inside (+) / outside (-) the map edge
 TREE_STEP = 9.0  # sparse: mean tree spacing along a row (operator: less dense, was 5)
 BRAMBLE_STEP = 8.0  # operator: way less dense (was 2.5)
@@ -27,18 +31,31 @@ BRAMBLE_STEP = 8.0  # operator: way less dense (was 2.5)
 KEEPOUT_UNITS = {"SCOBAOvermind": 14.0, "PsiDecimator": 18.0}
 
 
+class KeepoutUnitsMissing(ValueError):
+    def __init__(self, found: list[tuple[float, float, float]]) -> None:
+        super().__init__(f"border: keep-out units missing, found {found}")
+
+
+class NoTreeToCopy(ValueError):
+    def __init__(self) -> None:
+        super().__init__("border: no placed tree to copy")
+
+
 def keepouts(objects: str) -> list[tuple[float, float, float]]:
-    out = []
-    for m in re.finditer(r'<ObjectUnit\b[^>]*\bPosition="([^",]+),([^",]+)[^"]*"[^>]*\bUnitType="([^"]+)"', objects):
-        if m.group(3) in KEEPOUT_UNITS:
-            out.append((float(m.group(1)), float(m.group(2)), KEEPOUT_UNITS[m.group(3)]))
+    out = [
+        (float(m.group(1)), float(m.group(2)), KEEPOUT_UNITS[m.group(3)])
+        for m in re.finditer(r'<ObjectUnit\b[^>]*\bPosition="([^",]+),([^",]+)[^"]*"[^>]*\bUnitType="([^"]+)"', objects)
+        if m.group(3) in KEEPOUT_UNITS
+    ]
     if len(out) < len(KEEPOUT_UNITS):
-        raise ValueError(f"border: keep-out units missing, found {out}")
+        raise KeepoutUnitsMissing(out)
     return out
 
 
-def clear(x: float, y: float, zones: list[tuple[float, float, float]]) -> bool:
+def clear(x: float, y: float, zones: Sequence[tuple[float, float, float]]) -> bool:
     return all(math.hypot(x - zx, y - zy) > r for zx, zy, r in zones)
+
+
 BRAMBLE_BAND = (-2.0, 2.0)  # brambles across the whole strip
 JITTER = 0.4  # fraction of the step
 BORDER_SCALE = 1.5
@@ -53,13 +70,15 @@ def actor_xml(none_footprint: str) -> str:
         f'        <Footprint value="{none_footprint}"/>\n'
         "    </CActorDoodad>\n"
     )
+
+
 GROUND_REACH = 1.5  # lowest ground within this radius: no floating edge on the rim slope
 
 
 def tree_pool(objects: str) -> list[tuple[str, int, float]]:
     """(type, variation, scale) of every placed tree: the border reuses them."""
     pool = []
-    for m in re.finditer(r'<ObjectDoodad\b[^>]*>', objects):
+    for m in re.finditer(r"<ObjectDoodad\b[^>]*>", objects):
         tag = m.group(0)
         kind = re.search(r'\bType="(ZerusTree[^"]*)"', tag)
         if kind is None or kind.group(1) == BORDER_TREE:
@@ -69,9 +88,10 @@ def tree_pool(objects: str) -> list[tuple[str, int, float]]:
         # The ZerusTreeFp* actors carry footprints fitted to their placed
         # scale; border trees are rescaled and sit off the playable area,
         # so they use the stock ZerusTree (same model and variations).
+        # The editor leaves out a Variation of 0 and a Scale of 1.
         pool.append((BORDER_TREE, int(var.group(1)) if var else 0, float(scale.group(1)) if scale else 1.0))
     if not pool:
-        raise ValueError("border: no placed tree to copy")
+        raise NoTreeToCopy
     return pool
 
 
@@ -80,7 +100,7 @@ def perimeter(band: tuple[float, float], step: float, rng: random.Random) -> lis
     (cells inside the edge; negative is outside the map)."""
     n = max(1, int(MAP / step))
     pts = []
-    for edge in range(4):
+    for edge in range(EDGES):
         for i in range(n):
             t = (i + 0.5 + rng.uniform(-JITTER, JITTER)) * MAP / n
             d = rng.uniform(*band)
@@ -88,16 +108,16 @@ def perimeter(band: tuple[float, float], step: float, rng: random.Random) -> lis
     return pts
 
 
-def ground(t, x: float, y: float) -> float:
+def ground(t: terrain_mod.Terrain, x: float, y: float) -> float:
     zs = [terrain_mod.ground_z(t, x, y)]
-    for k in range(8):
+    for k in range(GROUND_SAMPLES):
         a = k * math.pi / 4
         zs.append(terrain_mod.ground_z(t, x + GROUND_REACH * math.cos(a), y + GROUND_REACH * math.sin(a)))
     return min(zs)
 
 
-def plan(t, objects: str) -> list[tuple[str, int, float, float, float, float, float]]:
-    """(type, variation, x, y, z, rotation, scale) of the border plants.
+def plan(t: terrain_mod.Terrain, objects: str) -> list[Doodad]:
+    """The border plants.
 
     Trees: z on the fitted ground (lift_doodads adds DOODAD_LIFT later, as
     for the editor trees). Brambles: z = ground + the flora lift by scale
@@ -111,7 +131,18 @@ def plan(t, objects: str) -> list[tuple[str, int, float, float, float, float, fl
             kind, var, scale = rng.choice(pool)
             if not clear(x, y, zones):
                 continue
-            out.append((kind, var, x, y, ground(t, x, y), rng.uniform(0, 2 * math.pi), scale * BORDER_SCALE))
+            # Keyword arguments run in order: the rotation draws here, as before.
+            out.append(
+                Doodad(
+                    kind=kind,
+                    variation=var,
+                    x=x,
+                    y=y,
+                    z=ground(t, x, y),
+                    rotation=rng.uniform(0, 2 * math.pi),
+                    scale=scale * BORDER_SCALE,
+                )
+            )
     low, high = config.FAMILIES[BRAMBLE].scale
     for x, y in perimeter(BRAMBLE_BAND, BRAMBLE_STEP, rng):
         var = rng.randrange(config.FAMILIES[BRAMBLE].variations)
@@ -120,5 +151,5 @@ def plan(t, objects: str) -> list[tuple[str, int, float, float, float, float, fl
         rotation = rng.uniform(0, 2 * math.pi)
         scale = rng.uniform(low, high) * BORDER_SCALE
         z = ground(t, x, y) + (config.SMALL_LIFT if scale < config.SMALL_SCALE else config.GROUND_LIFT)
-        out.append((BRAMBLE, var, x, y, z, rotation, scale))
+        out.append(Doodad(kind=BRAMBLE, variation=var, x=x, y=y, z=z, rotation=rotation, scale=scale))
     return out

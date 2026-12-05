@@ -11,12 +11,16 @@ point inside, so they do not all walk the same line.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import NamedTuple
 
 import numpy as np
 
+from project_root import project_root
+from records import Frozen
+
 from . import config, dirt
 from . import lanes as lanes_mod
+from . import scene as scene_mod
+from . import terrain as terrain_mod
 from .grid import distance_to, shortest_path
 from .scene import Scene
 from .terrain import Terrain
@@ -31,12 +35,22 @@ GALAXY_LANE = {"center": 1, "bottom": 2, "top": 3}
 SIDES = ("Zerg", "Terran")
 
 
-class Gate(NamedTuple):
+class Gate(Frozen):
     lane: str
     side: str
     x: float
     y: float
     radius: float
+
+
+class FewDirtCells(ValueError):
+    def __init__(self, lane: str, side: str, count: int) -> None:
+        super().__init__(f"lane {lane} {side}: route crosses only {count} dirt cells")
+
+
+class GatesFailed(ValueError):
+    def __init__(self, bad: list[str]) -> None:
+        super().__init__("lane gates failed:\n" + "\n".join(bad))
 
 
 def find(map_dir: Path, terrain: Terrain, scene: Scene) -> list[Gate]:
@@ -48,21 +62,22 @@ def find(map_dir: Path, terrain: Terrain, scene: Scene) -> list[Gate]:
     gates = []
     for route in config.LANE_ROUTES:
         cross = scene.regions[route.cross]
-        for side, spawn_name in zip(SIDES, (route.zerg, route.terran)):
+        for side, spawn_name in zip(SIDES, (route.zerg, route.terran), strict=True):
             spawn = scene.regions[spawn_name]
             start = lanes_mod.nearest_open(cost, spawn.x, spawn.y)
             goal = lanes_mod.nearest_open(cost, cross.x, cross.y)
             path = shortest_path(cost, start, goal)
             on = [(x, y) for x, y in path if on_dirt[y, x]]
             if len(on) < MIN_DIRT:
-                raise ValueError(f"lane {route.name} {side}: route crosses only {len(on)} dirt cells")
+                raise FewDirtCells(route.name, side, len(on))
             mx, my = on[len(on) // 2]
             ys, xs = np.mgrid[max(0, my - SNAP) : min(n, my + SNAP + 1), max(0, mx - SNAP) : min(n, mx + SNAP + 1)]
             near = (xs - mx) ** 2 + (ys - my) ** 2 <= SNAP * SNAP
             score = np.where(near, half_width[ys, xs], -1.0)
             k = np.unravel_index(int(np.argmax(score)), score.shape)
             gx, gy = int(xs[k]), int(ys[k])
-            gates.append(Gate(route.name, side, gx + 0.5, gy + 0.5, round(GATE_SHARE * float(half_width[gy, gx]), 2)))
+            radius = round(GATE_SHARE * float(half_width[gy, gx]), 2)
+            gates.append(Gate(lane=route.name, side=side, x=gx + 0.5, y=gy + 0.5, radius=radius))
     return gates
 
 
@@ -93,20 +108,19 @@ def galaxy(gates: list[Gate]) -> str:
     ]
     for g in gates:
         s, lane = SIDES.index(g.side), GALAXY_LANE[g.lane]
-        lines.append(f"    gv_gateAt[{s}][{lane}] = Point({g.x:.2f}, {g.y:.2f}); gv_gateRadius[{s}][{lane}] = {g.radius:.2f};")
+        lines.append(
+            f"    gv_gateAt[{s}][{lane}] = Point({g.x:.2f}, {g.y:.2f}); gv_gateRadius[{s}][{lane}] = {g.radius:.2f};"
+        )
     lines += ["}", ""]
     return "\n".join(lines)
 
 
 def build(map_dir: Path) -> str:
-    from . import scene as scene_mod
-    from . import terrain as terrain_mod
-
     terrain = terrain_mod.load(map_dir)
     gates = find(map_dir, terrain, scene_mod.load(map_dir))
     bad = problems(map_dir, gates, terrain.height.shape[0])
     if bad:
-        raise ValueError("lane gates failed:\n" + "\n".join(bad))
+        raise GatesFailed(bad)
     return galaxy(gates)
 
 
@@ -122,8 +136,6 @@ def check(map_dir: Path) -> list[str]:
 
 def main() -> int:
     """Write the empty table into src/ (the build writes the real one)."""
-    from project_root import project_root
-
     path = project_root() / "src" / "SCOBA.SC2Map" / DATA_FILE
     path.write_text(galaxy([]), encoding="utf-8")
     print(f"wrote empty table {path}")

@@ -37,7 +37,12 @@ done
 : "${SC2_TMP:=$SC2_WORK/tmp}"
 : "${TEXTURE_STORE:=$SC2_BUILD/texture-store}"
 : "${PHOTOCRAFT_HOME:=$SC2_BUILD/photocraft}"
-: "${UV_PROJECT_ENVIRONMENT:=$SC2_WORK/venv}"
+# Always the project's own environment, not one from the caller's shell:
+# uv sync --frozen removes every package this lock does not name, so an
+# inherited UV_PROJECT_ENVIRONMENT or VIRTUAL_ENV (a shared workspace venv)
+# would be rewritten. SC2_WORK moves it.
+UV_PROJECT_ENVIRONMENT="$SC2_WORK/venv"
+unset VIRTUAL_ENV
 : "${WEBVIEWER_WORK:=$SC2_WORK/webviewer}"
 : "${SC2_BUILT_MAP:=$SC2_OUT/$SC2_MAP_NAME}"
 : "${SC2_BUILD_STAMP:=$SC2_OUT/.last-build-stamp}"

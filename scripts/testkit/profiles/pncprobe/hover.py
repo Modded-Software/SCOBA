@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from testkit.bank import BankData, BankSection
+
 HOVER_STAGES = ("pnc", "free", "freehid", "look2hid")
 HOVER_SNAPS = ("clear", "pre", "post")
 HOVER_FIELDS = ("UnitHighlighted", "HeroHighlighted", "On", "Off", "Moves", "MouseX", "MouseY", "Cam", "TpsMode")
@@ -9,11 +11,11 @@ HOVER_PULSES = 5
 CURSOR_IDS = ("Arrow", "Arrow_Terr", "Arrow_Prot", "Arrow_Zerg")
 
 
-def _hover_snap(raw: dict, tag: str) -> str:
+def _hover_snap(raw: BankSection, tag: str) -> str:
     return " ".join(f"{field}={raw.get(tag + field)}" for field in HOVER_FIELDS)
 
 
-def print_hover(data: dict) -> None:
+def print_hover(data: BankData) -> None:
     """Raw engine hover state per mouse mode.
 
     Each stage starts with the pointer parked on the left of the window and
@@ -30,7 +32,7 @@ def print_hover(data: dict) -> None:
             print(f"hover {stage} {snap}: {_hover_snap(raw, stage + snap)}")
         print(f"hover {stage} swept={raw.get(stage + 'Swept')}")
         for key in sorted(name for name in raw if name.startswith(stage + "ev")):
-            print(f"hover {stage} event {key[len(stage) + 2:]}: {raw[key]}")
+            print(f"hover {stage} event {key[len(stage) + 2 :]}: {raw[key]}")
     print(f"hover look mid: {_hover_snap(raw, 'lookmid')}")
     print(f"hover pulse pre: {_hover_snap(raw, 'pulsepre')}")
     for index in range(HOVER_PULSES):
@@ -56,7 +58,7 @@ RECENTER_CASES = (
 )
 
 
-def print_recenter(data: dict) -> None:
+def print_recenter(data: BankData) -> None:
     """Raw engine pick state right after mouse look ends.
 
     The pointer rests on the left of the window; the target is on the camera
@@ -85,7 +87,7 @@ def print_recenter(data: dict) -> None:
 ROTATE_STAGES = ("relhid", "rot", "rothid", "free")
 
 
-def print_rotate(data: dict) -> None:
+def print_rotate(data: BankData) -> None:
     """Raw camera, cursor and pick state per mouse mode; see rotateprobe.galaxy."""
     raw = data.get("hover", {})
     print(f"rotate: dist10={raw.get('Dist10')} parkReady={raw.get('parkReady')} done={raw.get('hoverDone')}")
@@ -94,13 +96,13 @@ def print_rotate(data: dict) -> None:
             print(f"rotate {stage} {snap}: {_hover_snap(raw, stage + snap)}")
         print(f"rotate {stage} swept={raw.get(stage + 'Swept')}")
         for key in sorted(name for name in raw if name.startswith(stage + "ev1")):
-            print(f"rotate {stage} event {key[len(stage) + 2:]}: {raw[key]}")
+            print(f"rotate {stage} event {key[len(stage) + 2 :]}: {raw[key]}")
 
 
 RECENTRE_CASES = ("none", "lock", "letterbox", "console", "cinematic", "world", "cursor", "lockfree")
 
 
-def print_recentre(data: dict) -> None:
+def print_recentre(data: BankData) -> None:
     """Raw cursor position after each candidate call; see recentreprobe.galaxy."""
     raw = data.get("hover", {})
     print(f"recentre: dist10={raw.get('Dist10')} parkReady={raw.get('parkReady')} done={raw.get('hoverDone')}")
@@ -113,13 +115,16 @@ def print_recentre(data: dict) -> None:
 SCALE_UNITS = ("medic", "marine", "ultra", "hive")
 
 
-def print_scale(data: dict) -> None:
+def print_scale(data: BankData) -> None:
     """Raw engine highlight events per unit; see scaleprobe.galaxy."""
     raw = data.get("hover", {})
     print(f"scale: parkReady={raw.get('parkReady')} done={raw.get('hoverDone')}")
     for tag in SCALE_UNITS:
-        print(f"scale {tag}: dist100={raw.get(tag + 'Dist100')} z100={raw.get(tag + 'Z100')} fov100={raw.get(tag + 'Fov100')} swept={raw.get(tag + 'Swept')}")
+        print(
+            f"scale {tag}: dist100={raw.get(tag + 'Dist100')} z100={raw.get(tag + 'Z100')}"
+            f" fov100={raw.get(tag + 'Fov100')} swept={raw.get(tag + 'Swept')}"
+        )
         for snap in HOVER_SNAPS:
             print(f"  {snap}: {_hover_snap(raw, tag + snap)}")
         for key in sorted(name for name in raw if name.startswith(tag + "ev1")):
-            print(f"  event {key[len(tag) + 2:]}: {raw[key]}")
+            print(f"  event {key[len(tag) + 2 :]}: {raw[key]}")

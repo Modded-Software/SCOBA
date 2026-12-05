@@ -24,31 +24,38 @@
         <EffectArray Reference="Effect,ToshU,Amount" Value="1"/>
     </CUpgrade>
     <!-- Ability Energy Cost Reduction (R-UPG-21): 5 % of the data cost off
-         each skill's energy cost, per level. One entry per skill that
-         costs energy; its value is the data cost / 20 (the costs: ui run
-         20261202-015121; the build check holds the table,
-         scripts/mapgen/checks/upgrade_data.py ENERGY_COSTS). -->
+         each skill's energy cost, per level. One entry per skill; its value
+         is the cost / 20. The costs are in AbilData.xml by row (R-PROG-80):
+         15, 25, 35, 45, 55, ultimate 75. The build check reads them there
+         (scripts/mapgen/checks/upgrade_data.py energy_costs). -->
     <CUpgrade id="SCOBAUpgEnergy">
         <Race value="Terr"/>
         <MaxLevel value="7"/>
         <AffectedUnitArray value="ToshSCOBA"/>
-        <EffectArray Operation="Subtract" Reference="Abil,VoodooShield,Cost[0].Vital[Energy]" Value="1.5"/>
-        <EffectArray Operation="Subtract" Reference="Abil,GuardianShield,Cost[0].Vital[Energy]" Value="3.75"/>
-        <EffectArray Operation="Subtract" Reference="Abil,BlindingCloud,Cost[0].Vital[Energy]" Value="5"/>
-        <EffectArray Operation="Subtract" Reference="Abil,ForceField,Cost[0].Vital[Energy]" Value="2.5"/>
-        <EffectArray Operation="Subtract" Reference="Abil,InvulnerabilityShield,Cost[0].Vital[Energy]" Value="3.75"/>
-        <EffectArray Operation="Subtract" Reference="Abil,DisablingCloud,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,heal,Cost[0].Vital[Energy]" Value="0.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,VoodooShield,Cost[0].Vital[Energy]" Value="0.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,HydraliskFrenzy,Cost[0].Vital[Energy]" Value="0.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,ZHybridGravitonPrison,Cost[0].Vital[Energy]" Value="0.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,GuardianShield,Cost[0].Vital[Energy]" Value="1.25"/>
+        <EffectArray Operation="Subtract" Reference="Abil,BlindingCloud,Cost[0].Vital[Energy]" Value="1.25"/>
         <EffectArray Operation="Subtract" Reference="Abil,Irradiate,Cost[0].Vital[Energy]" Value="1.25"/>
-        <EffectArray Operation="Subtract" Reference="Abil,TemporalField,Cost[0].Vital[Energy]" Value="3.75"/>
-        <EffectArray Operation="Subtract" Reference="Abil,BuildingStasis,Cost[0].Vital[Energy]" Value="2.5"/>
-        <EffectArray Operation="Subtract" Reference="Abil,KarassPsiStorm,Cost[0].Vital[Energy]" Value="3.75"/>
-        <EffectArray Operation="Subtract" Reference="Abil,Frenzy,Cost[0].Vital[Energy]" Value="1.25"/>
-        <EffectArray Operation="Subtract" Reference="Abil,RogueGhostCloak,Cost[0].Vital[Energy]" Value="1.25"/>
-        <EffectArray Operation="Subtract" Reference="Abil,ArtanisVortex,Cost[0].Vital[Energy]" Value="3.75"/>
-        <EffectArray Operation="Subtract" Reference="Abil,BansheeCloak,Cost[0].Vital[Energy]" Value="1.25"/>
-        <!-- WoL MindBlast 50 and Implosion 75 (liberty.sc2campaign data). -->
-        <EffectArray Operation="Subtract" Reference="Abil,MindBlast,Cost[0].Vital[Energy]" Value="2.5"/>
-        <EffectArray Operation="Subtract" Reference="Abil,Implosion,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,ForceField,Cost[0].Vital[Energy]" Value="1.25"/>
+        <EffectArray Operation="Subtract" Reference="Abil,InvulnerabilityShield,Cost[0].Vital[Energy]" Value="1.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,SpectreShield,Cost[0].Vital[Energy]" Value="1.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,MindBlast,Cost[0].Vital[Energy]" Value="1.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,TemporalField,Cost[0].Vital[Energy]" Value="1.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,NanoRepair,Cost[0].Vital[Energy]" Value="2.25"/>
+        <EffectArray Operation="Subtract" Reference="Abil,ZeratulBlink,Cost[0].Vital[Energy]" Value="2.25"/>
+        <EffectArray Operation="Subtract" Reference="Abil,KarassPsiStorm,Cost[0].Vital[Energy]" Value="2.25"/>
+        <EffectArray Operation="Subtract" Reference="Abil,StunningBlast,Cost[0].Vital[Energy]" Value="2.25"/>
+        <EffectArray Operation="Subtract" Reference="Abil,Frenzy,Cost[0].Vital[Energy]" Value="2.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,RogueGhostCloak,Cost[0].Vital[Energy]" Value="2.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,Implosion,Cost[0].Vital[Energy]" Value="2.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,ArtanisVortex,Cost[0].Vital[Energy]" Value="2.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,SummonCompanion,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,BansheeCloak,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,HeroNuclearStrike,Cost[0].Vital[Energy]" Value="3.75"/>
+        <EffectArray Operation="Subtract" Reference="Abil,ZHybridPsionicShockwave,Cost[0].Vital[Energy]" Value="3.75"/>
     </CUpgrade>
     <!-- Grenades (R-UPG-36 to 39, SPEC-UPGRADES 8.6): 5 levels each. The
          data holds level 0, one step below rank 1. A level adds 0.25 to

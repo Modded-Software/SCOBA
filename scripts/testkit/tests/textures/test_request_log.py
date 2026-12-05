@@ -8,15 +8,15 @@ from unittest import mock
 
 from hdtex.core import encode, progress
 from hdtex.core.interfaces import FAILED
-from hdtex.core.requests import RequestError
-
+from hdtex.core.progress import RequestError
 from testkit.tests.textures.doubles import ROCK
 from testkit.tests.textures.test_requests import UP, RequestCase
 
 
 class LogTest(RequestCase):
     def log(self, variant: str = UP) -> str:
-        return self.note(variant).with_name(progress.LOG_FILE).read_text()
+        found: str = self.note(variant).with_name(progress.LOG_FILE).read_text()
+        return found
 
     def test_a_request_writes_each_step_with_its_time_and_its_process(self) -> None:
         self.add()
@@ -48,20 +48,16 @@ class LogTest(RequestCase):
     def test_an_error_nobody_expected_is_kept_with_its_kind_and_its_trace(self) -> None:
         self.add()
         with (
-            mock.patch.object(
-                encode, "encode", side_effect=ZeroDivisionError("division by zero")
-            ),
+            mock.patch.object(encode, "encode", side_effect=ZeroDivisionError("division by zero")),
             self.assertRaises(RequestError) as failed,
         ):
             self.make()
         self.assertIn("ZeroDivisionError: division by zero", str(failed.exception))
-        self.assertIn(
-            str(self.note().with_name(progress.LOG_FILE)), str(failed.exception)
-        )
+        self.assertIn(str(self.note().with_name(progress.LOG_FILE)), str(failed.exception))
         self.assertIsInstance(failed.exception.__cause__, ZeroDivisionError)
-        state = self.read()
+        state = self.state()
         self.assertEqual(
-            (state["state"], state["reason"]),
+            (state.state, state.reason),
             (FAILED, "ZeroDivisionError: division by zero"),
         )
         self.assertIn("Traceback (most recent call last)", self.log())
@@ -76,7 +72,7 @@ class LogTest(RequestCase):
 
         with self.assertRaises(KeyboardInterrupt):
             self.make(wait=stop)
-        self.assertEqual(self.read()["reason"], "KeyboardInterrupt: ")
+        self.assertEqual(self.state().reason, "KeyboardInterrupt: ")
         self.assertIn("KeyboardInterrupt", self.log())
 
     def test_a_failed_job_is_logged_with_the_upscalers_reason(self) -> None:

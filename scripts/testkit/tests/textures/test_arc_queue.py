@@ -15,11 +15,10 @@ import time
 from collections.abc import Callable
 from unittest import mock
 
-from hdtex.core import requests, runner
+from hdtex.core import progress, requests, runner
 from hdtex.core.interfaces import FAILED, LOST, WAITING, JobState
-from hdtex.core.requests import RequestError
+from hdtex.core.progress import RequestError
 from hdtex.core.runner import ArcRunner, RunnerError
-
 from testkit.tests.textures.doubles import ROCK, Case
 
 LIMIT_SECONDS = 60.0  # for the worker to start, and for it to end
@@ -30,34 +29,24 @@ class ArcQueueCase(Case):
         super().setUp()
         self.real = ArcRunner().root
         self.python = self.real / ".venv" / "bin" / "python3"
-        self.assertTrue(
-            self.python.is_file(), f"{self.python} is missing; run: make install-hdtex"
-        )
+        self.assertTrue(self.python.is_file(), f"{self.python} is missing; run: make install-hdtex")
         self.project = self.root.resolve() / "tool"
         for name in runner.PIXEL_FILES:
             link = self.project / name
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(self.real / name)
         launcher = self.project / "arc-upscale"
-        launcher.write_text(
-            f'#!/bin/bash\nexec "{self.python}" "{self.real / "upscale.py"}" "$@"\n'
-        )
+        launcher.write_text(f'#!/bin/bash\nexec "{self.python}" "{self.real / "upscale.py"}" "$@"\n')
         launcher.chmod(0o755)
-        environment = mock.patch.dict(
-            os.environ, {runner.ENV: str(launcher), runner.ROOT_ENV: str(self.project)}
-        )
+        environment = mock.patch.dict(os.environ, {runner.ENV: str(launcher), runner.ROOT_ENV: str(self.project)})
         environment.start()
         self.addCleanup(environment.stop)
         self.arc = ArcRunner()
         self.worker_log = self.project / "worker.log"
 
-    def worker(self, *words: str) -> subprocess.Popen:
+    def worker(self, *words: str) -> subprocess.Popen[bytes]:
         """The tool's worker with a stand-in model, on the test's queue."""
-        env = {
-            key: value
-            for key, value in os.environ.items()
-            if key not in runner.CALLERS_PYTHON
-        }
+        env = {key: value for key, value in os.environ.items() if key not in runner.CALLERS_PYTHON}
         env |= {
             "STALL_CASE": "quick",
             "PYTHONPATH": str(self.real),
@@ -75,24 +64,18 @@ class ArcQueueCase(Case):
         ]
         said = (self.project / "worker.out").open("ab")
         self.addCleanup(said.close)
-        process = subprocess.Popen(
-            command, env=env, stdout=said, stderr=subprocess.STDOUT
-        )
+        process = subprocess.Popen(command, env=env, stdout=said, stderr=subprocess.STDOUT)
         self.addCleanup(self.stop, process)
         return process
 
-    def stop(self, process: subprocess.Popen) -> None:
+    def stop(self, process: subprocess.Popen[bytes]) -> None:
         if process.poll() is None:
             process.terminate()
         process.wait(timeout=LIMIT_SECONDS)
 
     def said(self) -> str:
         """What the worker wrote, for the message of a failed check."""
-        return "\n".join(
-            path.read_text()
-            for path in (self.project / "worker.out", self.worker_log)
-            if path.is_file()
-        )
+        return "\n".join(path.read_text() for path in (self.project / "worker.out", self.worker_log) if path.is_file())
 
     def until(self, reached: Callable[[], bool], what: str) -> None:
         end = time.monotonic() + LIMIT_SECONDS
@@ -127,28 +110,21 @@ class RequestTest(ArcQueueCase):
         asked = self.names("pending")
         self.assertEqual(
             [self.arc.state(job) for job in asked],
-            [JobState(WAITING), JobState(WAITING)],
+            [JobState(state=WAITING), JobState(state=WAITING)],
         )
 
         worker = self.worker()
         self.until(lambda: self.arc.idle() == "", "the worker holds its lock")
         made = requests.make(found, self.arc, found.texture(ROCK), "pbrify@256")
-        self.assertEqual(
-            (made["size"], made["runner"]), ([256, 256], self.arc.version())
-        )
+        self.assertEqual((made.size, made.runner), ([256, 256], self.arc.version()))
         self.assertEqual(
             self.names("done"),
             asked,
             f"the jobs asked for first are the ones that were done\n{self.said()}",
         )
-        self.assertEqual(
-            self.names("pending") + self.names("working/*") + self.names("failed"), []
-        )
+        self.assertEqual(self.names("pending") + self.names("working/*") + self.names("failed"), [])
         log = (
-            self.store.game(self.folder_game.id).recipe_dir(
-                f"storage\\{ROCK}", "pbrify"
-            )
-            / requests.LOG_FILE
+            self.store.game(self.folder_game.id).recipe_dir(f"storage\\{ROCK}", "pbrify") / progress.LOG_FILE
         ).read_text()
         for job in asked:
             self.assertIn(f"job {job}", log)
@@ -165,13 +141,11 @@ class JobTest(ArcQueueCase):
         plane = self.root.resolve() / "plane.png"
         plane.write_bytes(b"no image")
         job = self.arc.submit(plane, self.root / "out", "fast", True)
-        self.assertEqual(self.arc.state(job), JobState(WAITING))
-        self.assertEqual(
-            self.worker("--until-empty").wait(timeout=LIMIT_SECONDS), 0, self.said()
-        )
+        self.assertEqual(self.arc.state(job), JobState(state=WAITING))
+        self.assertEqual(self.worker("--until-empty").wait(timeout=LIMIT_SECONDS), 0, self.said())
         self.assertEqual(
             self.arc.state(job),
-            JobState(FAILED, f"not a readable image: {plane}"),
+            JobState(state=FAILED, error=f"not a readable image: {plane}"),
             self.said(),
         )
         (self.arc.queue / "failed" / job).unlink()

@@ -11,14 +11,28 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import validate_tps_overlay as overlay
 from mapgen import cine_dot
-
+from mapgen.checks import tps_overlay as overlay
 from testkit import galaxy_source
+from testkit.tests.textmatch import NothingToEdit, must_search
 
 ROOT = Path(__file__).resolve().parents[4]
 SRC_MAP = ROOT / "src" / "SCOBA.SC2Map"
 APP = SRC_MAP / "scripts" / "app"
+# A yellow crosshair colour: red and green at least this bright, blue at most this.
+YELLOW_LEAST = 80.0
+YELLOW_BLUE_MOST = 30.0
+# Arm0's Top and Left anchors as the layout holds them, and the same with the Top offset 1.
+ARM0_ANCHORS = (
+    '<Anchor side="Top" relative="$parent" pos="Min" offset="0"/>\n'
+    '                <Anchor side="Left" relative="$parent" pos="Min" offset="4"/>'
+)
+ARM0_ANCHORS_NEAR = (
+    '<Anchor side="Top" relative="$parent" pos="Min" offset="1"/>\n'
+    '                <Anchor side="Left" relative="$parent" pos="Min" offset="4"/>'
+)
+
+type Colour = tuple[float, float, float]
 
 
 def _copy(tmp: str) -> Path:
@@ -32,7 +46,7 @@ def _edit(root: Path, old: str, new: str) -> None:
     path = root / overlay.LAYOUT
     text = path.read_text(encoding="utf-8")
     if text.count(old) < 1:
-        raise AssertionError(f"layout: no '{old}' to edit")
+        raise NothingToEdit("layout", old)
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
@@ -49,7 +63,7 @@ class PixelCrosshairLayoutTest(unittest.TestCase):
         # Negative: Arm0 a space of 1 from the centre dot, not 2.
         with tempfile.TemporaryDirectory() as tmp:
             root = _copy(tmp)
-            _edit(root, '<Anchor side="Top" relative="$parent" pos="Min" offset="0"/>\n                <Anchor side="Left" relative="$parent" pos="Min" offset="4"/>', '<Anchor side="Top" relative="$parent" pos="Min" offset="1"/>\n                <Anchor side="Left" relative="$parent" pos="Min" offset="4"/>')
+            _edit(root, ARM0_ANCHORS, ARM0_ANCHORS_NEAR)
             with self.assertRaises(SystemExit):
                 overlay.check_cine_crosshair(root)
 
@@ -99,14 +113,22 @@ class PixelCrosshairLayoutTest(unittest.TestCase):
     def test_pixel_that_takes_the_mouse_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _copy(tmp)
-            _edit(root, '<Color val="255,255,255"/>\n        <AcceptsMouse val="false"/>', '<Color val="255,255,255"/>\n        <AcceptsMouse val="true"/>')
+            _edit(
+                root,
+                '<Color val="255,255,255"/>\n        <AcceptsMouse val="false"/>',
+                '<Color val="255,255,255"/>\n        <AcceptsMouse val="true"/>',
+            )
             with self.assertRaises(SystemExit):
                 overlay.check_cine_crosshair(root)
 
     def test_frame_shown_from_the_start_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _copy(tmp)
-            _edit(root, '<Height val="10"/>\n            <AcceptsMouse val="false"/>\n            <Visible val="false"/>', '<Height val="10"/>\n            <AcceptsMouse val="false"/>\n            <Visible val="true"/>')
+            _edit(
+                root,
+                '<Height val="10"/>\n            <AcceptsMouse val="false"/>\n            <Visible val="false"/>',
+                '<Height val="10"/>\n            <AcceptsMouse val="false"/>\n            <Visible val="true"/>',
+            )
             with self.assertRaises(SystemExit):
                 overlay.check_cine_crosshair(root)
 
@@ -136,7 +158,9 @@ class PixelCrosshairScriptTest(unittest.TestCase):
 
     def test_regular_crosshair_is_off_in_the_mode_and_the_pixel_one_on(self) -> None:
         text = (APP / "systems" / "aim.galaxy").read_text(encoding="utf-8")
-        self.assertIn("lv_visible = gf_TpsActive(lv_player) && !gv_mOUSEMIDDLE[lv_player] && !gv_cineOn[lv_player];", text)
+        self.assertIn(
+            "lv_visible = gf_TpsActive(lv_player) && !gv_mOUSEMIDDLE[lv_player] && !gv_cineOn[lv_player];", text
+        )
         self.assertIn("lv_cine = gf_TpsActive(lv_player) && !gv_mOUSEMIDDLE[lv_player] && gv_cineOn[lv_player];", text)
         self.assertIn("gf_CineReticleShow(lv_player, lv_cine);", text)
         # A scene (input held) hides it.
@@ -150,12 +174,14 @@ class ReticleColourTest(unittest.TestCase):
         text = galaxy_source.read(APP / "systems" / "aim.galaxy")
         body = galaxy_source.body(text, "color gf_ReticleColor (int lp_kind) {")
         found = re.findall(r"lp_kind == (c_RETICLE_\w+)\) \{\s+return Color\(([0-9.]+), ([0-9.]+), ([0-9.]+)\);", body)
-        self.colours = {kind: (float(r), float(g), float(b)) for kind, r, g, b in found}
-        last = re.findall(r"return Color\(([0-9.]+), ([0-9.]+), ([0-9.]+)\);", body)[-1]
-        self.colours["c_RETICLE_NORMAL"] = tuple(float(part) for part in last)
+        self.colours: dict[str, Colour] = {kind: (float(r), float(g), float(b)) for kind, r, g, b in found}
+        red, green, blue = re.findall(r"return Color\(([0-9.]+), ([0-9.]+), ([0-9.]+)\);", body)[-1]
+        self.colours["c_RETICLE_NORMAL"] = (float(red), float(green), float(blue))
 
     def test_every_kind_has_a_colour(self) -> None:
-        self.assertEqual(set(self.colours), {"c_RETICLE_NORMAL", "c_RETICLE_ENEMY", "c_RETICLE_ENEMY_FAR", "c_RETICLE_FRIENDLY"})
+        self.assertEqual(
+            set(self.colours), {"c_RETICLE_NORMAL", "c_RETICLE_ENEMY", "c_RETICLE_ENEMY_FAR", "c_RETICLE_FRIENDLY"}
+        )
 
     def test_out_of_range_is_dark_green(self) -> None:
         red, green, blue = self.colours["c_RETICLE_ENEMY_FAR"]
@@ -173,9 +199,9 @@ class ReticleColourTest(unittest.TestCase):
         self.assertNotEqual(self.colours["c_RETICLE_ENEMY_FAR"], self.colours["c_RETICLE_FRIENDLY"])
 
     def test_only_a_friendly_unit_is_yellow(self) -> None:
-        def yellow(colour) -> bool:
+        def yellow(colour: Colour) -> bool:
             red, green, blue = colour
-            return red >= 80.0 and green >= 80.0 and blue <= 30.0
+            return red >= YELLOW_LEAST and green >= YELLOW_LEAST and blue <= YELLOW_BLUE_MOST
 
         self.assertTrue(yellow(self.colours["c_RETICLE_FRIENDLY"]))
         for kind in ("c_RETICLE_NORMAL", "c_RETICLE_ENEMY", "c_RETICLE_ENEMY_FAR"):
@@ -216,8 +242,7 @@ class CineDofTest(unittest.TestCase):
         self.constants = (APP / "core" / "constants.galaxy").read_text(encoding="utf-8")
 
     def _constant(self, name: str) -> float:
-        match = re.search(rf"const fixed {name} = ([0-9.]+);", self.constants)
-        self.assertIsNotNone(match, name)
+        match = must_search(rf"const fixed {name} = ([0-9.]+);", self.constants)
         return float(match.group(1))
 
     def test_near_strength_is_the_aim_strength(self) -> None:

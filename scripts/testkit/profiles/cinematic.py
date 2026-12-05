@@ -7,13 +7,17 @@ from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
 S = "cine"
+WALK_MIN_100 = 100  # x + y walked in the mode, x100
+HUD_RAW = ("Arm100", "DofNear100", "DofFar100", "CineKind", "CineTints", "TargetBarHides", "TargetBarFlag")
 
 
 def map_spec() -> TestMapSpec:
@@ -34,11 +38,11 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def _ui_shown(checks, tag: str, dialogs) -> None:
+def _ui_shown(checks: Checks, tag: str, dialogs: int | None) -> None:
     checks.gt(S, tag, "Dialogs", 0)
     checks.eq(S, tag, "Dialogs", dialogs)
     checks.true(S, tag, "Minimap")
@@ -47,7 +51,7 @@ def _ui_shown(checks, tag: str, dialogs) -> None:
     checks.eq(S, tag, "Bars", 0)
 
 
-def _mode_hud(checks, tag: str, target: bool) -> None:
+def _mode_hud(checks: Checks, tag: str, target: bool) -> None:
     """In the mode with TPS on: no target bar, the pixel crosshair in place
     of the regular one, the near DOF at aim strength without aiming."""
     checks.true(S, tag, "On")
@@ -60,7 +64,7 @@ def _mode_hud(checks, tag: str, target: bool) -> None:
     checks.eq(S, tag, "DofNear100", 100)
 
 
-def _regular_hud(checks, tag: str, target: bool) -> None:
+def _regular_hud(checks: Checks, tag: str, target: bool) -> None:
     """Out of the mode with TPS on: the bar with a target and only then,
     the regular crosshair, no pixel one, the regular near DOF."""
     checks.false(S, tag, "On")
@@ -72,11 +76,10 @@ def _regular_hud(checks, tag: str, target: bool) -> None:
     checks.lt(S, tag, "DofNear100", 100)
 
 
-def check_hud(checks) -> None:
+def check_hud(checks: Checks) -> None:
     """R-CINE-11 to 13. Raw beside each: the arm, the far DOF, the tints."""
     for tag in ("hud0", "hud1", "hud2", "hud3", "hud4", "hud5"):
-        raw = {key: checks.value(S, tag, key) for key in ("Arm100", "DofNear100", "DofFar100", "CineKind", "CineTints", "TargetBarHides", "TargetBarFlag")}
-        print(f"cine {tag} raw: {raw}")
+        checks.raw(S, tag, HUD_RAW)
     # The first F9 of the run had no target: the pixel crosshair alone.
     checks.true(S, "on", "CineReticleVisible")
     checks.false(S, "on", "ReticleVisible")
@@ -99,18 +102,7 @@ def check_hud(checks) -> None:
     _regular_hud(checks, "hud5", False)
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
-    checks.eq("meta", "", "done", 1)
-    for key in sorted(data.get(S, {})):
-        print(f"  {key}: {data[S][key]}")
-    base = checks.value(S, "base", "Dialogs")
-    # Before: UI shown, mode off, no hold (R-CINE-4 baseline).
-    checks.false(S, "base", "On")
-    checks.false(S, "base", "InputHeld")
-    _ui_shown(checks, "base", base)
+def _on(checks: Checks) -> None:
     # R-CINE-6: Shift+F9 with the mode off: refused, no bars.
     checks.eq(S, "boxOff", "BoxRefused", 1)
     checks.eq(S, "boxOff", "Bars", 0)
@@ -125,13 +117,22 @@ def check(ctx, data: dict, checks) -> None:
     checks.eq(S, "on", "Bars", 0)
     # R-CINE-3: no hold, the hero walked.
     checks.false(S, "on", "InputHeld")
-    ax, bx = checks.value(S, "moveA", "X100"), checks.value(S, "moveB", "X100")
-    ay, by = checks.value(S, "moveA", "Y100"), checks.value(S, "moveB", "Y100")
-    dist = None if None in (ax, bx, ay, by) else abs(bx - ax) + abs(by - ay)
-    moved = dist is not None and dist >= 100
-    print(f"cine hero moved in the mode: d100={dist} want>=100 {'PASS' if moved else 'FAIL'}")
-    if not moved:
-        checks.failures += 1
+    move = checks.nums(S, [("moveA", "X100"), ("moveB", "X100"), ("moveA", "Y100"), ("moveB", "Y100")])
+    dist = None if move is None else abs(move[1] - move[0]) + abs(move[3] - move[2])
+    moved = dist is not None and dist >= WALK_MIN_100
+    checks.report(S, "hero moved in the mode", moved, f"d100={dist} want>={WALK_MIN_100}")
+
+
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
+    checks.eq("meta", "", "done", 1)
+    for key in sorted(data.get(S, {})):
+        print(f"  {key}: {data[S][key]}")
+    base = checks.whole(S, "base", "Dialogs")
+    # Before: UI shown, mode off, no hold (R-CINE-4 baseline).
+    checks.false(S, "base", "On")
+    checks.false(S, "base", "InputHeld")
+    _ui_shown(checks, "base", base)
+    _on(checks)
     # R-CINE-5, 10: bars slide in. The 120 height (16:10 to 16:8) is a
     # host check: test_cine_bars reads the layout, no engine getter.
     checks.eq(S, "box1", "Bars", 2)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import shutil
 import sys
 import tempfile
@@ -12,8 +11,13 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
+from PIL import Image
+from pydantic import RootModel
+
 from hdtex.core import registry
-from hdtex.core.dataset import Dataset, DatasetError
+from hdtex.core.dataset import Dataset
+from hdtex.core.dataseterrors import DatasetError
+from hdtex.core.doc import Frozen
 from hdtex.core.interfaces import (
     DONE,
     FAILED,
@@ -29,19 +33,79 @@ from hdtex.core.interfaces import (
 )
 from hdtex.core.steps import SCALE
 from hdtex.core.store import Store
-from PIL import Image
-
 from testkit.tests.textures.fixtures import colour_rgba, smooth, texture_file
 
 GAME = "foldergame"
 FLOOR = "floor"  # the kind of texture the folder game bakes on its own
-ORIGINAL_WORD = (
-    "original"  # what names.json holds for a texture a bake shows as its original
-)
+ORIGINAL_WORD = "original"  # what names.json holds for a texture a bake shows as its original
 PACKED = "hd"
 NAMES = "names.json"
 ROCK = "textures\\rock.dds"
 ORIGIN = "storage\\"  # an origin in the game's storage begins with it
+
+
+class Described(Frozen):
+    """How the folder game describes a texture it lists: a texture without its asset and origin."""
+
+    kind: str = "wall"
+    role: str | None = "diffuse"
+    reason: str = ""
+    tiles: bool = True
+    grid: tuple[int, int] = (1, 1)
+    users: tuple[str, ...] = ("room",)
+    judged: bool = True
+    entries: tuple[str, ...] = ()
+
+
+PLAIN = Described()  # a judged diffuse wall texture that tiles, used by the model file "room"
+
+
+class Listed(Described):
+    """One line of `textures.json`."""
+
+    asset: str
+
+
+class Listing(RootModel[list[Listed]]):
+    """`textures.json`: what a dataset uses."""
+
+
+class Above(Frozen):
+    """One line of `owners.json`: an owner over model owners."""
+
+    id: str
+    below: tuple[str, ...]
+
+
+class Aboves(RootModel[list[Above]]):
+    """`owners.json`: the owners a test adds above the model owners."""
+
+
+class Names(RootModel[dict[str, dict[str, str]]]):
+    """`names.json`: per owner, and for `alone`, the file each asset shows."""
+
+
+class TakesNoFolder(DatasetError):
+    def __init__(self, dataset: str) -> None:
+        super().__init__(f"{GAME} keeps the files of {dataset} itself; it takes no folder")
+
+
+class NotInPackage(ValueError):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"the package names {name}, which is not in it")
+
+
+class NoRole(ValueError):
+    def __init__(self, asset: str) -> None:
+        super().__init__(f"{asset} has no role, so the test cannot make its file; add it through the folder game")
+
+
+def _listing(path: Path) -> list[Listed]:
+    return Listing.model_validate_json(path.read_text()).root if path.is_file() else []
+
+
+def _aboves(path: Path) -> list[Above]:
+    return Aboves.model_validate_json(path.read_text()).root if path.is_file() else []
 
 
 class FolderGame:
@@ -66,92 +130,56 @@ class FolderGame:
     def _own(self, dataset: str, asset: str) -> Path:
         return self.root / "datasets" / dataset / "files" / asset.replace("\\", "/")
 
+    def _listed(self, dataset: str) -> Path:
+        return self.root / "datasets" / dataset / "textures.json"
+
     def add(
         self,
         dataset: str,
         asset: str,
         data: bytes,
         own: bool = False,
-        **described: object,
+        described: Described = PLAIN,
     ) -> None:
         """Put a texture into the storage, or into the dataset's own files, and describe it."""
-        path = (
-            self._own(dataset, asset)
-            if own
-            else self.root / "storage" / asset.replace("\\", "/")
-        )
+        path = self._own(dataset, asset) if own else self.root / "storage" / asset.replace("\\", "/")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-        listing = self.root / "datasets" / dataset / "textures.json"
+        listing = self._listed(dataset)
         listing.parent.mkdir(parents=True, exist_ok=True)
-        known = json.loads(listing.read_text()) if listing.is_file() else []
-        entry = {
-            "asset": asset,
-            "kind": "wall",
-            "role": "diffuse",
-            "reason": "",
-            "tiles": True,
-            "grid": [1, 1],
-            "users": ["room"],
-            **described,
-        }
-        listing.write_text(
-            json.dumps([item for item in known if item["asset"] != asset] + [entry])
-        )
+        kept = [item for item in _listing(listing) if item.asset != asset]
+        entry = Listed(asset=asset, **described.model_dump())
+        listing.write_text(Listing([*kept, entry]).model_dump_json())
 
     def use(self, dataset: str, layer: Path) -> None:
-        raise DatasetError(
-            f"{GAME} keeps the files of {dataset} itself; it takes no folder"
-        )
+        raise TakesNoFolder(dataset)
 
     def drop(self, dataset: str, asset: str) -> None:
         """The dataset uses the texture no longer. Its file stays."""
-        listing = self.root / "datasets" / dataset / "textures.json"
-        listing.write_text(
-            json.dumps(
-                [
-                    item
-                    for item in json.loads(listing.read_text())
-                    if item["asset"] != asset
-                ]
-            )
-        )
+        listing = self._listed(dataset)
+        listing.write_text(Listing([item for item in _listing(listing) if item.asset != asset]).model_dump_json())
 
     def datasets(self) -> tuple[str, ...]:
         folder = self.root / "datasets"
-        return (
-            tuple(sorted(path.name for path in folder.iterdir()))
-            if folder.is_dir()
-            else ()
-        )
+        return tuple(sorted(path.name for path in folder.iterdir())) if folder.is_dir() else ()
 
     def textures(self, dataset: str) -> list[Texture]:
         self.textures_listed += 1
         found = []
-        for item in json.loads(
-            (self.root / "datasets" / dataset / "textures.json").read_text()
-        ):
-            own = self._own(dataset, item["asset"]).is_file()
-            origin = (
-                f"dataset\\{dataset}\\{item['asset']}"
-                if own
-                else f"storage\\{item['asset']}"
-            )
-            described = (
-                item["asset"],
-                origin,
-                item["kind"],
-                item["role"],
-                item["reason"],
-                item["tiles"],
-                tuple(item["grid"]),
-                tuple(item["users"]),
-            )
+        for item in _listing(self._listed(dataset)):
+            own = self._own(dataset, item.asset).is_file()
             found.append(
                 Texture(
-                    *described,
-                    judged=item.get("judged", True),
-                    entries=tuple(item.get("entries", ())),
+                    asset=item.asset,
+                    origin=f"dataset\\{dataset}\\{item.asset}" if own else f"storage\\{item.asset}",
+                    kind=item.kind,
+                    role=item.role,
+                    reason=item.reason,
+                    tiles=item.tiles,
+                    grid=item.grid,
+                    users=item.users,
+                    judged=item.judged,
+                    entries=item.entries,
                 )
             )
         return found
@@ -159,16 +187,12 @@ class FolderGame:
     def judge(self, dataset: str, texture: Texture) -> Texture:
         """A texture described as not judged gets the role its file name ends with: rock.diffuse.dds."""
         self.judged.append(texture.asset)
-        return texture._replace(role=texture.asset.rsplit(".", 2)[-2], judged=True)
+        return texture.model_copy(update={"role": texture.asset.rsplit(".", 2)[-2], "judged": True})
 
     def original(self, dataset: str, texture: Texture) -> Path:
         self.read.append(texture.asset)
         own = self._own(dataset, texture.asset)
-        return (
-            own
-            if own.is_file()
-            else self.root / "storage" / texture.asset.replace("\\", "/")
-        )
+        return own if own.is_file() else self.root / "storage" / texture.asset.replace("\\", "/")
 
     def origins(self, dataset: str) -> dict[str, str]:
         """Every file of the storage, and over it every file of the dataset's own."""
@@ -194,29 +218,13 @@ class FolderGame:
             for user in texture.users:
                 found.setdefault(f"{MODEL}:{user}", set()).add(texture.asset)
         owners = [
-            Owner(key, key.split(":", 1)[1], MODEL, (), tuple(sorted(assets)))
+            Owner(id=key, title=key.split(":", 1)[1], layer=MODEL, below=(), textures=tuple(sorted(assets)))
             for key, assets in sorted(found.items())
         ]
-        extra = self.root / "datasets" / dataset / "owners.json"
-        for item in json.loads(extra.read_text()) if extra.is_file() else []:
-            below = tuple(item["below"])
-            assets = sorted(
-                {
-                    asset
-                    for owner in owners
-                    if owner.id in below
-                    for asset in owner.textures
-                }
-            )
-            owners.append(
-                Owner(
-                    item["id"],
-                    item["id"].split(":", 1)[1],
-                    item["id"].split(":", 1)[0],
-                    below,
-                    tuple(assets),
-                )
-            )
+        for item in _aboves(self.root / "datasets" / dataset / "owners.json"):
+            assets = sorted({asset for owner in owners if owner.id in item.below for asset in owner.textures})
+            layer, title = item.id.split(":", 1)
+            owners.append(Owner(id=item.id, title=title, layer=layer, below=item.below, textures=tuple(assets)))
         return owners
 
     def gaps(self, dataset: str) -> dict[str, list[str]]:
@@ -226,8 +234,8 @@ class FolderGame:
     def above(self, dataset: str, owner: str, below: list[str]) -> None:
         """Add an owner of a layer above the model files `below`."""
         extra = self.root / "datasets" / dataset / "owners.json"
-        known = json.loads(extra.read_text()) if extra.is_file() else []
-        extra.write_text(json.dumps([*known, {"id": owner, "below": below}]))
+        added = Above(id=owner, below=tuple(below))
+        extra.write_text(Aboves([*_aboves(extra), added]).model_dump_json())
 
     def package(
         self,
@@ -240,35 +248,28 @@ class FolderGame:
         """Each file under its asset and variant; `names.json` holds what each owner and texture shows."""
         paths: dict[tuple[str, str], str] = {}
         for item in files:
-            name = (
-                f"{PACKED}/{item.variant}/{item.texture.asset.rsplit(chr(92), 1)[-1]}"
-            )
+            name = f"{PACKED}/{item.variant}/{item.texture.asset.rsplit(chr(92), 1)[-1]}"
             (target / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item.file, target / name)
             paths[item.texture.asset, item.variant] = name
         # `original` names no file: names.json holds the word.
         shows = {
-            bake.owner.id: {
-                asset: paths.get((asset, variant), variant)
-                for asset, variant in bake.textures.items()
-            }
+            bake.owner.id: {asset: paths.get((asset, variant), variant) for asset, variant in bake.textures.items()}
             for bake in owners
         }
-        shows["alone"] = {
-            asset: paths[asset, variant] for asset, variant in alone.items()
-        }
-        (target / NAMES).write_text(json.dumps(shows))
+        shows["alone"] = {asset: paths[asset, variant] for asset, variant in alone.items()}
+        (target / NAMES).write_text(Names(shows).model_dump_json())
         return paths
 
     def check(self, target: Path) -> None:
-        names = json.loads((target / NAMES).read_text())
+        names = Names.model_validate_json((target / NAMES).read_text()).root
         if missing := sorted(
             name
             for shown in names.values()
             for name in shown.values()
             if name != ORIGINAL_WORD and not (target / name).is_file()
         ):
-            raise ValueError(f"the package names {missing[0]}, which is not in it")
+            raise NotInPackage(missing[0])
 
 
 class StandIn:
@@ -279,9 +280,7 @@ class StandIn:
     def __init__(self, enlarge: Callable[[np.ndarray], np.ndarray] = smooth) -> None:
         self.enlarge = enlarge
         self.tool = "v1"
-        self.asked: list[
-            tuple[str, str]
-        ] = []  # (plane file name, model) of every submit
+        self.asked: list[tuple[str, str]] = []  # (plane file name, model) of every submit
         self.hold = False  # jobs wait until `advance`
         self.fail: dict[str, str] = {}  # model to the error its jobs fail with
         self.broken = False  # a job leaves half a file
@@ -289,9 +288,7 @@ class StandIn:
         self.no_worker = ""  # why no job will start; empty: a worker runs
         self.looks = 0  # how often `idle` was asked
         self.tiling: list[bool] = []  # `tiles` of each submit, in order
-        self.jobs: dict[
-            str, tuple[JobState, Path, Path]
-        ] = {}  # every job ever asked for, by name
+        self.jobs: dict[str, tuple[JobState, Path, Path]] = {}  # every job ever asked for, by name
 
     def version(self) -> str:
         return self.tool
@@ -301,7 +298,7 @@ class StandIn:
 
     def _finish(self, job: str) -> None:
         _state, plane, output = self.jobs[job]
-        self.jobs[job] = (JobState(DONE), plane, output)
+        self.jobs[job] = (JobState(state=DONE), plane, output)
         if self.empty:
             return
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -314,22 +311,16 @@ class StandIn:
         self.asked.append((plane.name, model))
         self.tiling.append(tiles)
         job = f"{len(self.asked):04d}.json"
-        state = (
-            JobState(FAILED, self.fail[model])
-            if model in self.fail
-            else JobState(WAITING)
-        )
+        state = JobState(state=FAILED, error=self.fail[model]) if model in self.fail else JobState(state=WAITING)
         self.jobs[job] = (state, plane, self.output(plane, folder))
         if state.state == WAITING and not self.hold:
             self._finish(job)
         return job
 
     def state(self, job: str) -> JobState:
-        return (
-            self.jobs[job][0]
-            if job in self.jobs
-            else JobState(LOST, f"job {job} is not in the queue")
-        )
+        if job in self.jobs:
+            return self.jobs[job][0]
+        return JobState(state=LOST, error=f"job {job} is not in the queue")
 
     def idle(self) -> str:
         self.looks += 1
@@ -354,7 +345,7 @@ class StandIn:
                 self._finish(job)
         for job, (state, plane, output) in self.jobs.items():
             if state.state == WAITING:
-                self.jobs[job] = (JobState(RUNNING), plane, output)
+                self.jobs[job] = (JobState(state=RUNNING), plane, output)
                 return
 
 
@@ -378,16 +369,16 @@ class Case(unittest.TestCase):
         dataset: str = "one",
         seed: int = 1,
         size: int = 64,
-        role: str = "diffuse",
-        **described: object,
+        described: Described = PLAIN,
     ) -> None:
         """A small colour texture in the game's storage, used by `dataset`."""
+        if described.role is None:
+            raise NoRole(asset)
         self.folder_game.add(
             dataset,
             asset,
-            texture_file(role, colour_rgba(seed, size, size)),
-            role=role,
-            **described,
+            texture_file(described.role, colour_rgba(seed, size, size)),
+            described=described,
         )
 
     def dataset(self, name: str = "one") -> Dataset:

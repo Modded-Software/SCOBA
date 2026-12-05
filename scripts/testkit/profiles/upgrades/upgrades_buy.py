@@ -9,15 +9,43 @@ script state.
 
 from __future__ import annotations
 
-from .upgrades_base import (ALL_HERO_COST, CARD_COLS, CARD_ROWS, HERO_ROWS, LEVEL, MAX, NO_PLAYER, NO_ROW, OK,
-                            POOR, ROW_AMMO, ROW_ARMOR, ROW_DASH, SLOTS, WHY_COLOR, WHY_LEVEL, WHY_MAX, WHY_POOR,
-                            hero_cost, numbers, ranks_word, same_image, state_raw)
+from collections.abc import Callable
 
-RICH = 1000000                      # c_UG_RICH
-ROOMY = 10000                       # the wallet of the buy scenarios
+from pydantic import BaseModel, ConfigDict
+
+from testkit.checks import Checks
+
+from .upgrades_base import (
+    ALL_HERO_COST,
+    CARD_COLS,
+    CARD_ROWS,
+    HERO_ROWS,
+    LEVEL,
+    MAX,
+    NO_PLAYER,
+    NO_ROW,
+    OK,
+    POOR,
+    ROW_AMMO,
+    ROW_ARMOR,
+    ROW_DASH,
+    SLOTS,
+    WHY_COLOR,
+    WHY_LEVEL,
+    WHY_MAX,
+    WHY_POOR,
+    hero_cost,
+    numbers,
+    ranks_word,
+    same_image,
+    state_raw,
+)
+
+RICH = 1000000  # c_UG_RICH
+ROOMY = 10000  # the wallet of the buy scenarios
 
 
-def check_cost_table(checks) -> None:
+def check_cost_table(checks: Checks) -> None:
     """R-UPG-10, R-UPG-12: the nine hero rows and the cost of every rank."""
     s = "cost_table"
     checks.gt(s, "", "rows", len(HERO_ROWS) - 1)
@@ -41,40 +69,90 @@ def check_cost_table(checks) -> None:
     checks.eq(s, "", "noRowCost", 0)
 
 
-def _slot(checks, s: str, tag: str, slot: int) -> list[str]:
-    text = checks.value(s, tag, f"Text{slot}")
-    return ["", "", ""] if not isinstance(text, str) or text.count("|") != 2 else text.split("|")
+SLOT_PARTS = 3  # "rank|cost|reason"
+COST_SHOWN = 2  # a cost names minerals and gas, the same number twice
 
 
-def _cell_look(checks, s: str, tag: str, row: int, closed: bool) -> None:
+class Cell(BaseModel):
+    """What one hero cell must show: its rank of `count`, the next rank's cost ("" none), the reason ("" none)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    row: int
+    have: int
+    count: int
+    cost: str
+    why_text: str
+
+
+class Refusal(BaseModel):
+    """A refused buy: the reason code and the wallet and ranks it left alone."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    check: int
+    minerals: int
+    vespene: int
+    ranks: dict[int, int]
+
+
+def _slot(checks: Checks, s: str, tag: str, slot: int) -> list[str] | None:
+    """The cell's "rank|cost|reason" text; a missing or malformed one is a FAIL and gives None."""
+    text = checks.text(s, tag, f"Text{slot}")
+    parts = None if text is None else text.split("|")
+    ok = parts is not None and len(parts) == SLOT_PARTS
+    if not ok:
+        checks.report(s, f"{tag} cell {slot} text has rank, cost and reason", ok=False, detail=f"got={text!r}")
+    return parts if ok else None
+
+
+def _cell_look(checks: Checks, s: str, tag: str, row: int, closed: bool) -> None:
     """Engine state of one cell: button, icon and number shown; the icon is the
     upgrade's own image; gray exactly when the next rank cannot be bought."""
     for key in ("Shown", "IconShown", "NumShown"):
         checks.eq(s, tag, f"{key}{row}", 1)
-    got, want = checks.value(s, tag, f"Icon{row}"), checks.value(s, tag, f"IconWant{row}")
-    checks.report(s, f"{tag} cell {row} draws its upgrade's icon",
-                  same_image(got, want) and str(want).lower().endswith(".dds"), f"got={got!r} want={want!r}")
+    got, want = checks.text(s, tag, f"Icon{row}"), checks.text(s, tag, f"IconWant{row}")
+    checks.report(
+        s,
+        f"{tag} cell {row} draws its upgrade's icon",
+        same_image(got, want) and str(want).lower().endswith(".dds"),
+        f"got={got!r} want={want!r}",
+    )
     checks.eq(s, tag, f"Gray{row}", 1 if closed else 0)
 
 
-def _cell_hover(checks, s: str, tag: str, row: int, have: int, count: int, cost: str, why_text: str) -> None:
+def _cell_hover(checks: Checks, s: str, tag: str, cell: Cell) -> None:
     """The hover's lines as sent: the ranks, the cost of the next one, the reason in red."""
-    tip = str(checks.value(s, tag, f"Tip{row}") or "")
-    checks.report(s, f"{tag} cell {row} hover ranks", f"Rank {have} of {count}" in tip, f"got={tip!r}")
-    checks.report(s, f"{tag} cell {row} hover cost", tip.count(cost) == 2 if cost else "<img" not in tip,
-                  f"got={tip!r} cost={cost!r}")
-    red = f'<c val="{WHY_COLOR}">{why_text}</c>'
-    checks.report(s, f"{tag} cell {row} hover reason", (red in tip) if why_text else ("<c val" not in tip),
-                  f"got={tip!r} reason={why_text!r}")
-    effect = checks.value(s, tag, f"Effect{row}")
+    row = cell.row
+    tip = checks.need_text(s, tag, f"Tip{row}")
+    if tip is None:
+        return
+    checks.report(s, f"{tag} cell {row} hover ranks", f"Rank {cell.have} of {cell.count}" in tip, f"got={tip!r}")
+    checks.report(
+        s,
+        f"{tag} cell {row} hover cost",
+        tip.count(cell.cost) == COST_SHOWN if cell.cost else "<img" not in tip,
+        f"got={tip!r} cost={cell.cost!r}",
+    )
+    red = f'<c val="{WHY_COLOR}">{cell.why_text}</c>'
+    checks.report(
+        s,
+        f"{tag} cell {row} hover reason",
+        (red in tip) if cell.why_text else ("<c val" not in tip),
+        f"got={tip!r} reason={cell.why_text!r}",
+    )
+    effect = checks.text(s, tag, f"Effect{row}")
     checks.report(s, f"{tag} cell {row} hover says what the rank does", bool(effect), f"got={effect!r}")
 
 
-def _rows(checks, s: str, tag: str, ranks: dict[int, int], why) -> None:
+def _rows(checks: Checks, s: str, tag: str, ranks: dict[int, int], why: Callable[[int, int], str]) -> None:
     """Each hero upgrade in its cell: its icon, its rank number, its hover."""
     for row, (_name, count, _level, _tech) in enumerate(HERO_ROWS):
         checks.eq(s, tag, f"Row{row}", row)
-        rank_text, cost_text, why_text = _slot(checks, s, tag, row)
+        parts = _slot(checks, s, tag, row)
+        if parts is None:
+            continue
+        rank_text, cost_text, why_text = parts
         have = ranks.get(row, 0)
         checks.report(s, f"{tag} cell {row} rank number", rank_text == f"{have}/{count}", f"got={rank_text!r}")
         if have >= count:
@@ -83,11 +161,11 @@ def _rows(checks, s: str, tag: str, ranks: dict[int, int], why) -> None:
             cost = ""
         else:
             cost = str(hero_cost(row, have + 1))
-            checks.report(s, f"{tag} cell {row} cost", cost_text.count(cost) == 2,
-                          f"got={cost_text!r} want 2 x {cost}")
+            ok = cost_text.count(cost) == COST_SHOWN
+            checks.report(s, f"{tag} cell {row} cost", ok, f"got={cost_text!r} want {COST_SHOWN} x {cost}")
             checks.report(s, f"{tag} cell {row} reason", why_text == why(row, have), f"got={why_text!r}")
         _cell_look(checks, s, tag, row, bool(why_text))
-        _cell_hover(checks, s, tag, row, have, count, cost, why_text)
+        _cell_hover(checks, s, tag, Cell(row=row, have=have, count=count, cost=cost, why_text=why_text))
     # Negative: a cell past the last upgrade shows nothing.
     for slot in range(len(HERO_ROWS), SLOTS):
         checks.eq(s, tag, f"Row{slot}", -1)
@@ -98,15 +176,19 @@ def _rows(checks, s: str, tag: str, ranks: dict[int, int], why) -> None:
     checks.eq(s, tag, "SlotsLost", 0)
 
 
-def check_panel_rows(checks) -> None:
+def check_panel_rows(checks: Checks) -> None:
     """R-UPG-4, R-UPG-5: the card. An upgrade is an icon button with its rank
     number; the hover says the cost and why it cannot be bought; a closed one is gray."""
     s = "panel_rows"
     for tag in ("low", "poor", "open", "bought"):
         print(f"{s} raw {tag}: " + " ; ".join(str(checks.value(s, tag, f"Text{slot}")) for slot in range(SLOTS)))
-        print(f"{s} raw {tag} look: " + " ; ".join(
-            f"{checks.value(s, tag, f'Icon{slot}')} gray={checks.value(s, tag, f'Gray{slot}')}"
-            for slot in range(len(HERO_ROWS))))
+        print(
+            f"{s} raw {tag} look: "
+            + " ; ".join(
+                f"{checks.value(s, tag, f'Icon{slot}')} gray={checks.value(s, tag, f'Gray{slot}')}"
+                for slot in range(len(HERO_ROWS))
+            )
+        )
     # The card is a command card: 5 x 3 cells.
     checks.eq(s, "", "cols", CARD_COLS)
     checks.eq(s, "", "cardRows", CARD_ROWS)
@@ -121,7 +203,7 @@ def check_panel_rows(checks) -> None:
     checks.eq(s, "", "p2Panel", 0)
 
 
-def check_buy_ok(checks) -> None:
+def check_buy_ok(checks: Checks) -> None:
     """R-UPG-6: one buy takes the cost, gives the rank, and the engine has the level."""
     s = "buy_ok"
     state_raw(checks, s, ("t0", "after", "p2"))
@@ -145,29 +227,34 @@ def check_buy_ok(checks) -> None:
     checks.eq(s, "p2", "Vespene", 100)
 
 
-def _refused(checks, s: str, tag: str, want: int, minerals: int, vespene: int, ranks: dict[int, int]) -> None:
+def _refused(checks: Checks, s: str, tag: str, want: Refusal) -> None:
     checks.false(s, tag, "Bought")
-    checks.eq(s, tag, "Check", want)
-    checks.eq(s, tag, "Minerals", minerals)
-    checks.eq(s, tag, "Vespene", vespene)
-    checks.eq(s, tag, "Ranks", ranks_word(ranks))
-    checks.eq(s, tag, "TechArmor", ranks.get(ROW_ARMOR, 0))
+    checks.eq(s, tag, "Check", want.check)
+    checks.eq(s, tag, "Minerals", want.minerals)
+    checks.eq(s, tag, "Vespene", want.vespene)
+    checks.eq(s, tag, "Ranks", ranks_word(want.ranks))
+    checks.eq(s, tag, "TechArmor", want.ranks.get(ROW_ARMOR, 0))
 
 
-def check_buy_refuse(checks) -> None:
+def _roomy(check: int) -> Refusal:
+    """A refusal that left the roomy wallet and no rank."""
+    return Refusal(check=check, minerals=ROOMY, vespene=ROOMY, ranks={})
+
+
+def check_buy_refuse(checks: Checks) -> None:
     """R-UPG-5, 6, 11: each reason alone refuses the buy and changes nothing."""
     s = "buy_refuse"
     tags = ("level", "minerals", "vespene", "noRow", "noRowLow", "noSeat", "noSeatHigh", "rank2", "max")
     state_raw(checks, s, tags)
     cost = hero_cost(ROW_ARMOR, 1)
     checks.eq(s, "", "cost", cost)
-    _refused(checks, s, "level", LEVEL, ROOMY, ROOMY, {})
-    _refused(checks, s, "minerals", POOR, cost - 1, ROOMY, {})
-    _refused(checks, s, "vespene", POOR, ROOMY, cost - 1, {})
-    _refused(checks, s, "noRow", NO_ROW, ROOMY, ROOMY, {})
-    _refused(checks, s, "noRowLow", NO_ROW, ROOMY, ROOMY, {})
-    _refused(checks, s, "noSeat", NO_PLAYER, ROOMY, ROOMY, {})
-    _refused(checks, s, "noSeatHigh", NO_PLAYER, ROOMY, ROOMY, {})
+    _refused(checks, s, "level", _roomy(LEVEL))
+    _refused(checks, s, "minerals", Refusal(check=POOR, minerals=cost - 1, vespene=ROOMY, ranks={}))
+    _refused(checks, s, "vespene", Refusal(check=POOR, minerals=ROOMY, vespene=cost - 1, ranks={}))
+    _refused(checks, s, "noRow", _roomy(NO_ROW))
+    _refused(checks, s, "noRowLow", _roomy(NO_ROW))
+    _refused(checks, s, "noSeat", _roomy(NO_PLAYER))
+    _refused(checks, s, "noSeatHigh", _roomy(NO_PLAYER))
     # Only rank 1 needs the level: rank 2 is bought at level 1.
     checks.true(s, "", "rank2Bought")
     checks.eq(s, "rank2", "Level", 1)
@@ -175,15 +262,16 @@ def check_buy_refuse(checks) -> None:
     checks.eq(s, "rank2", "TechArmor", 2)
     checks.eq(s, "rank2", "Minerals", ROOMY - hero_cost(ROW_ARMOR, 2))
     top = HERO_ROWS[ROW_ARMOR][1]
-    _refused(checks, s, "max", MAX, RICH, RICH, {ROW_ARMOR: top})
+    _refused(checks, s, "max", Refusal(check=MAX, minerals=RICH, vespene=RICH, ranks={ROW_ARMOR: top}))
 
 
-def check_buy_order(checks) -> None:
+def check_buy_order(checks: Checks) -> None:
     """R-UPG-6: seven buys are ranks 1 to 7, each cost taken once; an eighth does nothing."""
     s = "buy_order"
     top = HERO_ROWS[ROW_AMMO][1]
     state_raw(checks, s, tuple(f"b{n}" for n in range(top + 2)))
     spent = 0
+    first = checks.need_num(s, "b0", "Buys")
     for rank in range(1, top + 1):
         spent += hero_cost(ROW_AMMO, rank)
         checks.true(s, f"b{rank}", "Bought")
@@ -191,7 +279,8 @@ def check_buy_order(checks) -> None:
         checks.eq(s, f"b{rank}", "TechAmmo", rank)
         checks.eq(s, f"b{rank}", "Minerals", RICH - spent)
         checks.eq(s, f"b{rank}", "Vespene", RICH - spent)
-        checks.eq(s, f"b{rank}", "Buys", (checks.value(s, "b0", "Buys") or 0) + rank)
+        if first is not None:
+            checks.eq(s, f"b{rank}", "Buys", int(first) + rank)
     # Negative: past the last rank.
     last = f"b{top + 1}"
     checks.false(s, last, "Bought")
@@ -202,7 +291,7 @@ def check_buy_order(checks) -> None:
     checks.eq(s, last, "TechMissing", 0)
 
 
-def check_buy(checks) -> None:
+def check_buy(checks: Checks) -> None:
     check_cost_table(checks)
     check_panel_rows(checks)
     check_buy_ok(checks)

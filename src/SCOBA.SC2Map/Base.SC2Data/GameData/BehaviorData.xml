@@ -868,12 +868,56 @@
     </CBehaviorResource>
     <!-- Berserk, the support skill of row 5 (operator 2026-12-02): the stock
          Frenzy buff, which has no effect and no end in the liberty data. Here
-         it adds 50% to the damage its unit deals, for 15 s, shown on the
+         it adds 50% to the damage its unit deals, for 10 s (15 before the
+         skill balance), shown on the
          unit. The fraction is added to 1, as Zagara's Enrage (+100%: 1)
          and Rotting Bile (+25%: 0.25) in the swarm data. The progress group
          `berserk` measures the damage. -->
+    <!-- Skill balance (REQ-PROGRESSION 3.9, SPEC-PROGRESSION 11): times
+         shorter than each skill's cooldown; a hold at most 3 s. -->
+    <CBehaviorBuff id="SCOBASpectreShield">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <Alignment value="Positive"/>
+        <InfoIcon value="Assets\Textures\BTN-Ability-Protoss-HardenedShields.dds"/>
+        <DisplayDuration index="Self" value="1"/>
+        <DisplayDuration index="Ally" value="1"/>
+        <Duration value="6"/>
+        <DamageResponse Chance="1" ModifyFraction="0.5"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="VoodooShield">
+        <Duration value="5"/>
+        <Modification>
+            <VitalMaxArray index="Shields" value="60"/>
+        </Modification>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="VoodooShieldDummy">
+        <Modification>
+            <VitalMaxArray index="Shields" value="60"/>
+        </Modification>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="HydraliskFrenzy">
+        <Duration value="5"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="ZHybridGravitonPrison">
+        <Duration value="2.5"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="Irradiate">
+        <Duration value="8"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="ForceFieldFate">
+        <Duration value="8"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="InvulnerabilityShield">
+        <Duration value="4"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="MindBlastStun">
+        <Duration value="2"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="StunningBlast">
+        <Duration value="2.5"/>
+    </CBehaviorBuff>
     <CBehaviorBuff id="Frenzy">
-        <Duration value="15"/>
+        <Duration value="10"/>
         <InfoIcon value="Assets\Textures\btn-ability-kerrigan-fury.dds"/>
         <InfoFlags index="Hidden" value="0"/>
         <Modification>

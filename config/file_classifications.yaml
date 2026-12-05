@@ -142,3 +142,6 @@ files:
   src/SCOBA.SC2Map/t3Water:
     class: binary
     owner: sc2
+  assets/ui/zone-flag.png:
+    class: binary
+    owner: sc2

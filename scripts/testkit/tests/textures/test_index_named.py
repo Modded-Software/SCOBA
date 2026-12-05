@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import os
 
+from hdtex.core.doc import Json
 from hdtex.core.index import FILE
-
-from testkit.tests.textures.doubles import ROCK
+from testkit.tests.textures.doubles import ROCK, Described
 from testkit.tests.textures.test_cli import ROOM, UP
 from testkit.tests.textures.test_index import (
     HALF,
@@ -20,12 +20,13 @@ class NamedByTest(IndexCase):
 
     HALL = "model:hall"
 
-    def named(self, asset: str = ROCK) -> list[dict]:
-        return self.state(asset)["namedBy"]
+    def named(self, asset: str = ROCK) -> list[dict[str, Json]]:
+        """`namedBy` of the texture's state, as a reader gets it."""
+        return [line.shown() for line in self.state(asset).named_by]
 
     def test_each_owner_whose_bake_or_skin_names_a_variant_is_listed_and_each_change_writes_the_row(self) -> None:
-        room = {"owner": ROOM, "skin": "hd", "variant": UP}
-        self.add(ROCK, users=["room", "hall"])
+        room: dict[str, Json] = {"owner": ROOM, "skin": "hd", "variant": UP}
+        self.add(ROCK, described=Described(users=("room", "hall")))
         self.add(SAND, seed=4)
         self.ok("index")
         self.ok("request", "--asset", ROCK, "--variant", UP)
@@ -64,12 +65,13 @@ class NamedByTest(IndexCase):
         self.ok("skin", "set", "--owner", ROOM, "--name", "hd", "--asset", ROCK, "--variant", HALF)
         self.assertEqual(
             self.named(),
-            [{"owner": ROOM, "skin": "hd", "variant": UP, "baked": True}, {"owner": ROOM, "skin": "hd", "variant": HALF, "baked": False}],
+            [
+                {"owner": ROOM, "skin": "hd", "variant": UP, "baked": True},
+                {"owner": ROOM, "skin": "hd", "variant": HALF, "baked": False},
+            ],
         )
         # A full index of the dataset gives the same lines: they come from the files, not from the changes.
         before = self.named()
         os.remove(self.store.root / FILE)
         self.ok("index")
         self.assertEqual(self.named(), before)
-
-

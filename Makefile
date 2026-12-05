@@ -96,14 +96,37 @@ sync: install-deps ## Sync deps (hooks install separately, root-only: sudo make 
 # =============================================================================
 .PHONY: check lint type-check test check-push clean clean-precommit
 
+# The shared WORKSPACE-CI configs, as the sibling projects use them.
+# ruff.toml in the repo root extends the CI one with two named relaxations.
+RUFF_CONFIG := $(REPO_ROOT)/ruff.toml
+CI_MYPY := $(CI_DIR)/mypy.toml
+# Caches go to the work folder, off the repository's disk (SPEC-PATHS).
+UV_TOOL := $(PATHS) cd "$(REPO_ROOT)" && RUFF_CACHE_DIR="$$SC2_WORK/ruff-cache" \
+	MYPY_CACHE_DIR="$$SC2_WORK/mypy-cache" MYPYPATH="$(REPO_ROOT)/scripts:$(REPO_ROOT)/scripts/typings" \
+	uv --project "$(REPO_ROOT)" run
+
 check: lint type-check test ## Run all quality gates
-	echo "TODO: wire lint+type-check+test implementations."
-
-lint: ## Lint
 	:
 
-type-check: ## Type-check
-	:
+.PHONY: lint-fix
+lint: ## ruff check and ruff format --check on scripts/ (ruff.toml: the WORKSPACE-CI config, extended)
+	$(UV_TOOL) ruff check --config "$(RUFF_CONFIG)" $(PYCHECK)
+	$(UV_TOOL) ruff format --config "$(RUFF_CONFIG)" --check $(PYCHECK)
+
+.PHONY: lint-stats
+lint-stats: ## ruff check --statistics on scripts/: the count per rule
+	$(UV_TOOL) ruff check --config "$(RUFF_CONFIG)" --statistics $(PYCHECK)
+
+lint-fix: ## ruff check --fix and ruff format on scripts/
+	$(UV_TOOL) ruff format --config "$(RUFF_CONFIG)" $(PYCHECK)
+	$(UV_TOOL) ruff check --config "$(RUFF_CONFIG)" --fix $(PYCHECK)
+
+# PYCHECK narrows lint and type-check while iterating (PYCHECK=scripts/skillsheet).
+# The gate is the default: all of scripts/.
+PYCHECK ?= scripts
+
+type-check: ## mypy strict on scripts/ (shared WORKSPACE-CI mypy.toml, pydantic plugin; PYCHECK=path narrows)
+	$(UV_TOOL) mypy --config-file "$(CI_MYPY)" --exclude '^scripts/(vendor|typings)/' $(PYCHECK)
 
 test: ## Test
 	:
@@ -188,6 +211,18 @@ measure-rim-falls: ## Measure the rim fall models
 
 measure-water-features: ## Measure the water feature models (ARGS=--print)
 	$(PATHS) $(PYMOD) mapgen.waterfeatures.measure $(ARGS)
+
+.PHONY: skill-sheet
+skill-sheet: ## Write the hero skill data sheet from the stock data and the built map to $SC2_WORK/skills (ARGS=--print)
+	$(PATHS) $(PYMOD) skillsheet.sheet $(ARGS)
+
+.PHONY: tooltip-check
+tooltip-check: ## Check the 24 skill tooltips against the stock data and the built map (R-PROG-87); fails on a problem
+	$(PATHS) $(PYMOD) skillsheet.tips
+
+.PHONY: m3-types
+m3-types: ## Rewrite scripts/vendor/m3addon/m3.pyi, the type declarations of the vendored m3 module, from its structures
+	$(PATHS) $(PYMOD) m3types.generate
 
 classic-skins: ## Rewrite the classic skin data from the game storage (ARGS=--list)
 	$(PATHS) $(PYMOD) hdtex.sc2.classic_skins $(ARGS)

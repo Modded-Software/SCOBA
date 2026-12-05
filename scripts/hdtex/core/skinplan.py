@@ -12,39 +12,51 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from . import progress, skins, variants
+from .doc import Frozen
 from .interfaces import Texture
 from .results import Made, Original, made_refusal, served
 
 
-def plan(
-    shows: dict[str, str],
-    texture: Callable[[str], Texture],
-    original: Callable[[Texture], Original],
-    model: str,
-    factor: int,
-    cap: int,
-    made: Callable[[Texture, Original], dict[str, Made]],
-) -> tuple[dict[str, str], dict[str, str]]:
+class Ask(Frozen):
+    """What a skin upscale asks of each texture: one model, at `factor` times its input's side."""
+
+    model: str
+    factor: int
+
+
+class Sources(Frozen):
+    """Where a plan reads a texture, what was read of its original, and its recipes."""
+
+    texture: Callable[[str], Texture]
+    # What was read of a texture's original; one whose header cannot be read is kept.
+    original: Callable[[Texture], Original]
+    made: Callable[[Texture, Original], dict[str, Made]]
+
+
+class AsksNothing(skins.SkinError):
+    def __init__(self, owner: str, factor: int, why: str) -> None:
+        super().__init__(f"{owner}: {factor}x asks for no texture, so no skin is made ({why})")
+
+
+def plan(shows: dict[str, str], sources: Sources, ask: Ask, cap: int) -> tuple[dict[str, str], dict[str, str]]:
     """The variants to name and request, and the textures kept with the reason.
 
-    `shows`: asset -> what the source skin shows of it. `original`: what was
-    read of a texture's original; one whose header cannot be read is kept.
-    Each variant is `factor` times its input's side, at most `cap`.
-    `made`: the texture's recipes. The skin names the id that serves the
-    request (results.served): a kept variant that cannot is not made again.
-    A serving variant that is made and that a bake would refuse is kept
-    with that reason (R-HD-162).
+    `shows`: asset -> what the source skin shows of it.
+    Each variant is `ask.factor` times its input's side, at most `cap`.
+    The skin names the id that serves the request (results.served): a kept
+    variant that cannot is not made again. A serving variant that is made
+    and that a bake would refuse is kept with that reason (R-HD-162).
     """
     named: dict[str, str] = {}
     kept: dict[str, str] = {}
     for asset, given in sorted(shows.items()):
-        found = texture(asset)
+        found = sources.texture(asset)
         if found.role is None:
             kept[asset] = f"it cannot be upscaled: {found.reason}"
             continue
-        chosen = model if progress.has_colour(found) else variants.DATA_MODEL
+        chosen = ask.model if progress.has_colour(found) else variants.DATA_MODEL
         recipe = variants.extended(given, chosen)
-        read = original(found)
+        read = sources.original(found)
         if read.unreadable:
             kept[asset] = read.unreadable
             continue
@@ -52,11 +64,11 @@ def plan(
         if reason := progress.refusal(found, recipe, most):
             kept[asset] = reason
             continue
-        side, reason = variants.factor_side(recipe, factor, most, cap)
+        side, reason = variants.factor_side(recipe, ask.factor, most, cap)
         if reason:
             kept[asset] = reason
             continue
-        recipes = made(found, read)
+        recipes = sources.made(found, read)
         serving = served(recipes, variants.variant_id(recipe, side))
         # Made already, and a bake would refuse it: the skin never names it (R-HD-162).
         if reason := made_refusal(recipes, serving):
@@ -71,6 +83,4 @@ def refuse_empty(owner: str, factor: int, named: dict[str, str], kept: dict[str,
     if named:
         return
     why = "; ".join(f"{asset}: {reason}" for asset, reason in sorted(kept.items()))
-    raise skins.SkinError(
-        f"{owner}: {factor}x asks for no texture, so no skin is made ({why or 'it has no texture'})"
-    )
+    raise AsksNothing(owner, factor, why or "it has no texture")

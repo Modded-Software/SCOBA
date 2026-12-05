@@ -28,7 +28,14 @@ HOOKS = {
     APP / "ui" / "abilities_dialog_update.galaxy": ("gf_AbilityLearn(", "gf_HeroSaveMark("),
     # The hero upgrade ranks ride in the hero save (REQ-UPGRADES R-UPG-15):
     # written with it, loaded with it, and a buy writes at once.
-    APP / "systems" / "progress" / "hero_save.galaxy": ("gf_AbilityLearn(", '"minerals"', '"vespene"', "gf_UpgSaveWrite(", "gf_UpgSaveRead(", "gf_UpgHeroSync("),
+    APP / "systems" / "progress" / "hero_save.galaxy": (
+        "gf_AbilityLearn(",
+        '"minerals"',
+        '"vespene"',
+        "gf_UpgSaveWrite(",
+        "gf_UpgSaveRead(",
+        "gf_UpgHeroSync(",
+    ),
     APP / "systems" / "upgrades" / "buy.galaxy": ("gf_HeroSaveWrite(",),
     APP / "systems" / "progress" / "wallet.galaxy": ("gv_heroSaveWallet[", "gf_HeroSaveWalletKnown("),
     APP / "main.galaxy": ("gt_HeroSave_Init();", 'include "scripts/app/systems/progress/hero_save"'),
@@ -60,8 +67,6 @@ def check(map_dir: Path) -> list[str]:
         problems.append(f"hero save: BankList.xml lacks {BANK} for player {', '.join(missing)}")
     for rel, calls in HOOKS.items():
         path = map_dir / rel
-        body = _read(path) if path.is_file() else ""
-        for call in calls:
-            if call not in body:
-                problems.append(f"hero save: {rel} lacks {call}")
+        body = _read(path) if path.is_file() else ""  # a missing file lacks every call
+        problems.extend(f"hero save: {rel} lacks {call}" for call in calls if call not in body)
     return problems

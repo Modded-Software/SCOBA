@@ -10,7 +10,7 @@ from pathlib import Path
 import workpaths
 from project_root import project_root
 from testkit.map_builder import build_instrumented_map
-from testkit.profiles.registry import profile_module
+from testkit.profiles.profile_modules import profile_module
 from testkit.runner import run_test
 
 ROOT = project_root()

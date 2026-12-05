@@ -1,4 +1,6 @@
-"""SC2 owners and their bakes: model files, actors, units; copies that change one owner only (R-HD-130, R-HD-141 to 144).
+"""SC2 owners and their bakes: model files, actors, units; copies that change one owner only.
+
+R-HD-130, R-HD-141 to 144.
 
 These are host tests of what the package writes. Whether the game shows a
 made entry as it shows the stock one (E-1, E-2) needs a game run.
@@ -11,10 +13,9 @@ import xml.etree.ElementTree as ET
 
 from hdtex.core import package, requests, skins
 from hdtex.sc2 import check
-from hdtex.sc2.packaged import HD_DIR, HD_MODEL_DIR
-from hdtex.sc2.sources import HD_MARK, MODEL_MARK
+from hdtex.sc2.packaged import HD_MODEL_DIR
+from hdtex.sc2.sources import HD_DIR, HD_MARK, MODEL_MARK
 from hdtex.sc2.storage import GAP_ACTORS
-
 from testkit.tests.textures.sc2_fixtures import (
     ACTORS,
     GAMEDATA,
@@ -53,9 +54,7 @@ class OwnerCase(PackCase):
 
     def bake(self, owner: str, textures: dict[str, str]) -> None:
         found = self.dataset()
-        found.change_skin(
-            owner, lambda now: skins.copied(now, skins.ORIGINAL_SKIN, "hd")
-        )
+        found.change_skin(owner, lambda now: skins.copied(now, skins.ORIGINAL_SKIN, "hd"))
         for asset, variant in textures.items():
             found.set_texture(owner, "hd", asset, variant)
         found.bake(owner, "hd")
@@ -65,16 +64,22 @@ class OwnerCase(PackCase):
         if not path.is_file():
             return None
         return next(
-            (
-                item
-                for item in ET.parse(path).getroot().iter(element)
-                if item.get("id") == entry
-            ),
+            (item for item in ET.parse(path).getroot().iter(element) if item.get("id") == entry),
             None,
         )
 
     def paths(self, copy: str) -> list[str]:
-        return [item["path"] for item in model_layers(self.map_file(copy).read_bytes())]
+        return [item.path for item in model_layers(self.map_file(copy).read_bytes())]
+
+    def made_entry(self, entry: str) -> tuple[str | None, str | None]:
+        """The parent and the model file of a model entry the package made; the test expects the entry."""
+        found = self.node("ModelData.xml", "CModel", entry)
+        if found is None:
+            self.fail(f"the package made no model entry {entry}")
+        model = found.find("Model")
+        if model is None:
+            self.fail(f"the model entry {entry} names no model")
+        return found.get("parent"), model.get("value")
 
 
 class ListTest(OwnerCase):
@@ -104,17 +109,13 @@ class ListTest(OwnerCase):
         # skin, placed or not (operator 2026-11-25).
         (self.map_dir / "Objects").write_text(objects(("Tree",)))
         owners = self.dataset().owners
-        self.assertEqual(
-            owners["unit:Guard"].below, ("actor:Guard", ROCK_MODEL), "unplaced unit"
-        )
+        self.assertEqual(owners["unit:Guard"].below, ("actor:Guard", ROCK_MODEL), "unplaced unit")
         self.assertEqual(owners["actor:Rock"].below, (ROCK_MODEL,), "unplaced doodad")
 
     def test_an_id_in_no_catalog_or_without_a_model_file_is_no_owner(self) -> None:
         own = self.map_dir / "Base.SC2Data" / "GameData" / "ActorData.xml"
         own.parent.mkdir(parents=True, exist_ok=True)
-        own.write_text(
-            '<Catalog><CActorDoodad id="Bare"><Model value="NoSuchModel"/></CActorDoodad></Catalog>'
-        )
+        own.write_text('<Catalog><CActorDoodad id="Bare"><Model value="NoSuchModel"/></CActorDoodad></Catalog>')
         owners = self.dataset().owners
         self.assertNotIn("unit:Nobody", owners, "negative: in no catalog")
         self.assertNotIn("actor:Bare", owners, "negative: its model has no entry")
@@ -130,9 +131,7 @@ class ListTest(OwnerCase):
         # nothing, and the gaps name each with the reason.
         own = self.map_dir / "Base.SC2Data" / "GameData" / "ActorData.xml"
         own.parent.mkdir(parents=True, exist_ok=True)
-        own.write_text(
-            '<Catalog><CActorUnit id="Orphan" parent="NoSuchParent"/></Catalog>'
-        )
+        own.write_text('<Catalog><CActorUnit id="Orphan" parent="NoSuchParent"/></Catalog>')
         found = self.dataset()
         self.assertNotIn("actor:Orphan", found.owners, "negative: it owns nothing")
         gaps = found.adapter.gaps(found.name)
@@ -173,18 +172,10 @@ class ActorBakeTest(OwnerCase):
         self.bake("actor:Rock", {SPEC: FAST})
         package.package(self.dataset(), self.map_dir)
         copy = f"{HD_MODEL_DIR}\\Rock\\Rock.m3"
-        entry = self.node("ModelData.xml", "CModel", "Rock_hd_Rock")
-        self.assertIsNotNone(entry)
-        self.assertEqual(
-            (entry.get("parent"), entry.find("Model").get("value")), ("Rock", copy)
-        )
-        self.assertEqual(
-            self.value("ActorData.xml", "CActorDoodad", "Rock", "Model"), "Rock_hd_Rock"
-        )
+        self.assertEqual(self.made_entry("Rock_hd_Rock"), ("Rock", copy))
+        self.assertEqual(self.value("ActorData.xml", "CActorDoodad", "Rock", "Model"), "Rock_hd_Rock")
         layers = self.paths(copy)
-        self.assertTrue(
-            layers[0].startswith(HD_DIR + "\\") and "rock_spec" in layers[0], layers
-        )
+        self.assertTrue(layers[0].startswith(HD_DIR + "\\") and "rock_spec" in layers[0], layers)
         self.assertEqual(
             layers[1],
             "Assets\\Textures\\rock_normal.dds",
@@ -240,13 +231,8 @@ class UnitBakeTest(OwnerCase):
         self.bake("unit:Guard", {NORMAL: FAST})
         package.package(self.dataset(), self.map_dir)
         copy = f"{HD_MODEL_DIR}\\Guard\\Rock.m3"
-        entry = self.node("ModelData.xml", "CModel", "Rock_hd_Guard")
-        self.assertEqual(
-            (entry.get("parent"), entry.find("Model").get("value")), ("Rock", copy)
-        )
-        self.assertEqual(
-            self.value("ActorData.xml", "CActorUnit", "Guard", "Model"), "Rock_hd_Guard"
-        )
+        self.assertEqual(self.made_entry("Rock_hd_Guard"), ("Rock", copy))
+        self.assertEqual(self.value("ActorData.xml", "CActorUnit", "Guard", "Model"), "Rock_hd_Guard")
         self.assertIn("rock_normal", self.paths(copy)[1])
         self.assertIsNone(
             self.value("ActorData.xml", "CActorDoodad", "Rock", "Model"),
@@ -257,9 +243,7 @@ class UnitBakeTest(OwnerCase):
         # R-HD-141: a unit bake changes that unit only. Each unit links to the
         # actor of its own id (owners.py), so two units of one model have two
         # actors; the copy is keyed by that id, one per unit.
-        self.casc.files[GAMEDATA + "unitdata.xml"] = (
-            '<Catalog><CUnit id="Guard"/><CUnit id="Scout"/></Catalog>'.encode()
-        )
+        self.casc.files[GAMEDATA + "unitdata.xml"] = b'<Catalog><CUnit id="Guard"/><CUnit id="Scout"/></Catalog>'
         self.casc.files[GAMEDATA + "actordata.xml"] = ACTORS.replace(
             "</Catalog>",
             '<CActorUnit id="Scout"><Model value="Rock"/></CActorUnit></Catalog>',
@@ -267,9 +251,7 @@ class UnitBakeTest(OwnerCase):
         self.made(NORMAL)
         self.bake("unit:Guard", {NORMAL: FAST})
         package.package(self.dataset(), self.map_dir)
-        self.assertEqual(
-            self.value("ActorData.xml", "CActorUnit", "Guard", "Model"), "Rock_hd_Guard"
-        )
+        self.assertEqual(self.value("ActorData.xml", "CActorUnit", "Guard", "Model"), "Rock_hd_Guard")
         # Negative: the other unit of the same model keeps the stock entry, no copy.
         self.assertIsNone(
             self.value("ActorData.xml", "CActorUnit", "Scout", "Model"),
@@ -283,9 +265,7 @@ class UnitBakeTest(OwnerCase):
         # names the original for the rest, over the actor's variants.
         self.made(SPEC, NORMAL)
         self.bake("actor:Guard", {SPEC: FAST, NORMAL: FAST})
-        self.dataset().change_skin(
-            "unit:Guard", lambda now: skins.copied(now, skins.ORIGINAL_SKIN, "hd")
-        )
+        self.dataset().change_skin("unit:Guard", lambda now: skins.copied(now, skins.ORIGINAL_SKIN, "hd"))
         self.dataset().set_texture("unit:Guard", "hd", NORMAL, "original")
         baked = self.dataset().bake("unit:Guard", "hd")
         self.assertEqual(baked.textures[SPEC], "original", baked.textures)
@@ -307,9 +287,7 @@ class UnitBakeTest(OwnerCase):
         self.bake("unit:Guard", {SPEC: "original"})
         package.package(self.dataset(), self.map_dir)
         copy = f"{HD_MODEL_DIR}\\Guard\\Rock.m3"
-        self.assertEqual(
-            self.value("ActorData.xml", "CActorUnit", "Guard", "Model"), "Rock_hd_Guard"
-        )
+        self.assertEqual(self.value("ActorData.xml", "CActorUnit", "Guard", "Model"), "Rock_hd_Guard")
         self.assertEqual(
             self.paths(copy)[0],
             "Assets\\Textures\\rock_spec.dds",

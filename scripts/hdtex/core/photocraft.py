@@ -16,7 +16,8 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from typing import NamedTuple
+
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 import workpaths
 
@@ -31,19 +32,61 @@ RUN_SECONDS = 600.0
 SAID = 2000  # how much of the renderer's own words an error repeats
 
 
+LAYER_FILE_PARTS = 3  # plane_<place>_<layer name>.png
+
+
 class RendererError(RuntimeError):
     """The renderer is not installed, failed, or answered what cannot be read."""
 
 
-class Layer(NamedTuple):
-    """One layer of a document, as `info` tells it."""
+class NotInstalled(RendererError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"PhotoCraft's renderer is not installed: {path} is not there; run make install-photocraft")
+
+
+class TimedOut(RendererError):
+    def __init__(self, args: tuple[str, ...]) -> None:
+        super().__init__(f"the renderer did not end in {RUN_SECONDS:.0f} s: {args[0]} {args[1]}")
+
+
+class RunFailed(RendererError):
+    def __init__(self, args: tuple[str, ...], code: int, said: str) -> None:
+        super().__init__(f"the renderer failed ({code}) on {args[0]} {args[1]}: {said}")
+
+
+class SameFileNames(RendererError):
+    def __init__(self) -> None:
+        super().__init__("the pictures of a document need file names that differ")
+
+
+class NotInfo(RendererError):
+    def __init__(self, document: Path, error: ValidationError) -> None:
+        super().__init__(
+            f"the renderer's answer for {document} names no width, height, mode, depth and layers: {error}"
+        )
+
+
+class NotLayerFile(RendererError):
+    def __init__(self, path: Path, folder: Path) -> None:
+        super().__init__(f"the renderer wrote {path.name} into {folder}, which is no layer's file")
+
+
+class Layer(BaseModel):
+    """One layer of a document, as `info` tells it. Keys the renderer adds and this module does not read are left."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True, strict=True)
 
     name: str
     kind: str  # GROUP, "Pixel", "Adjustment" and others
-    children: tuple[Layer, ...]  # top first; empty for what is no group
+    # Top first. The renderer writes no `children` for what is no group: that layer has none.
+    children: tuple[Layer, ...] = ()
 
 
-class Info(NamedTuple):
+class Info(BaseModel):
+    """The size and the layers of a document, as `info` tells it."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True, strict=True)
+
     width: int
     height: int
     mode: str  # the colour mode, such as "Rgb"
@@ -54,9 +97,7 @@ class Info(NamedTuple):
 def program() -> Path:
     path = workpaths.path(ENV) / PROGRAM
     if not path.is_file():
-        raise RendererError(
-            f"PhotoCraft's renderer is not installed: {path} is not there; run make install-photocraft"
-        )
+        raise NotInstalled(path)
     return path
 
 
@@ -64,18 +105,12 @@ def _run(*args: str) -> str:
     """One call of the renderer. Returns what it printed."""
     command = [str(program()), *args]
     try:
-        done = subprocess.run(
-            command, capture_output=True, text=True, check=False, timeout=RUN_SECONDS
-        )
+        done = subprocess.run(command, capture_output=True, text=True, check=True, timeout=RUN_SECONDS)
     except subprocess.TimeoutExpired as error:
-        raise RendererError(
-            f"the renderer did not end in {RUN_SECONDS:.0f} s: {args[0]} {args[1]}"
-        ) from error
-    if done.returncode != 0:
-        said = (done.stderr.strip() or done.stdout.strip())[-SAID:]
-        raise RendererError(
-            f"the renderer failed ({done.returncode}) on {args[0]} {args[1]}: {said}"
-        )
+        raise TimedOut(args) from error
+    except subprocess.CalledProcessError as error:
+        said = (error.stderr.strip() or error.stdout.strip())[-SAID:]
+        raise RunFailed(args, error.returncode, said) from error
     return done.stdout
 
 
@@ -93,7 +128,7 @@ def build(pictures: list[tuple[str, Path]], document: Path) -> None:
     """
     lowest_first = list(reversed(pictures))
     if len({path.name for _name, path in pictures}) != len(pictures):
-        raise RendererError("the pictures of a document need file names that differ")
+        raise SameFileNames
     steps = ["run", "--new", json.dumps({"width": 1, "height": 1})]
     steps += cmd(
         "file.scripts.loadFilesIntoStack",
@@ -113,52 +148,17 @@ def build(pictures: list[tuple[str, Path]], document: Path) -> None:
         scratch.unlink(missing_ok=True)
 
 
-def _layer(node: object, document: Path) -> Layer:
-    if (
-        not isinstance(node, dict)
-        or not isinstance(node.get("name"), str)
-        or not isinstance(node.get("kind"), str)
-        or not isinstance(node.get("children", []), list)
-    ):
-        raise RendererError(f"the renderer's answer for {document} has a layer that cannot be read: {node!r}")
-    return Layer(
-        node["name"],
-        node["kind"],
-        tuple(_layer(child, document) for child in node.get("children", [])),
-    )
-
-
 def info(document: Path) -> Info:
     """The size and the layers of a document. A file the renderer cannot open is refused with its words."""
     said = _run("info", str(document), "--compact")
     try:
-        found = json.loads(said)
-    except json.JSONDecodeError as error:
-        raise RendererError(
-            f"the renderer's answer for {document} is not JSON: {error}"
-        ) from error
-    if (
-        not isinstance(found, dict)
-        or not isinstance(found.get("width"), int)
-        or not isinstance(found.get("height"), int)
-        or not isinstance(found.get("mode"), str)
-        or not isinstance(found.get("depth"), int)
-        or not isinstance(found.get("layers"), list)
-    ):
-        raise RendererError(
-            f"the renderer's answer for {document} names no width, height, mode, depth and layers"
-        )
-    return Info(
-        found["width"],
-        found["height"],
-        found["mode"],
-        found["depth"],
-        tuple(_layer(node, document) for node in found["layers"]),
-    )
+        return Info.model_validate_json(said)
+    except ValidationError as error:
+        raise NotInfo(document, error) from error
 
 
 def render(document: Path, folder: Path) -> dict[int, Path]:
-    """Each top-level layer of `document` as a PNG in the new folder `folder`, by the layer's place from the top (0 first).
+    """Each top-level layer of `document` as a PNG in the new folder `folder`, by its place from the top (0 first).
 
     A layer is composed alone, whether it is shown or hidden. A layer
     with no pixels of its own, such as an adjustment layer at the top
@@ -181,9 +181,7 @@ def render(document: Path, folder: Path) -> dict[int, Path]:
     for path in sorted(folder.iterdir()):
         # plane_<place, four digits>_<layer name>.png
         parts = path.name.split("_", 2)
-        if len(parts) != 3 or parts[0] != PREFIX or not parts[1].isdigit():
-            raise RendererError(
-                f"the renderer wrote {path.name} into {folder}, which is no layer's file"
-            )
+        if len(parts) != LAYER_FILE_PARTS or parts[0] != PREFIX or not parts[1].isdigit():
+            raise NotLayerFile(path, folder)
         found[int(parts[1])] = path
     return found

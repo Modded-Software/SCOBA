@@ -1,6 +1,6 @@
-from pathlib import Path
 import struct
 import sys
+from pathlib import Path
 
 for p in sys.argv[1:]:
     data = Path(p).read_bytes()

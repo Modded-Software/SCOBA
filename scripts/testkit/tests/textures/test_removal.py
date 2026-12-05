@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from hdtex.core import edits, progress, removal, requests, skins
+from hdtex.core.progress import RequestNote
 from hdtex.core.removal import RemovalError
-from hdtex.core.store import ENTRY, write_json
-
-from testkit.tests.textures.doubles import ROCK, Case
+from hdtex.core.store import ENTRY
+from testkit.tests.textures.doubles import ROCK, Case, Described
+from testkit.tests.textures.test_requests import write_note
 
 ORIGIN = f"storage\\{ROCK}"
 UP = "pbrify@256"  # of a 64 texture: its own size
@@ -16,6 +18,7 @@ SMALL = "pbrify@128"  # its half, the 2x size: asked for, made as a revision bes
 SMALL_KEPT = "pbrify~2@128"  # the variant that ask makes: its own entry beside pbrify
 ON_TOP = "pbrify@64+seedvr2@256"  # of a 16 texture: made from pbrify@64
 ROOM = "model:room"
+IN_ROOM = Described(users=("room",))
 
 
 class RemovalCase(Case):
@@ -27,13 +30,14 @@ class RemovalCase(Case):
         found = self.dataset(dataset)
         removal.remove(found, found.texture(ROCK), variant)
 
-    def folder(self, recipe: str = "pbrify"):
+    def folder(self, recipe: str = "pbrify") -> Path:
         return self.store.game(self.folder_game.id).recipe_dir(ORIGIN, recipe)
 
     def refused(self, variant: str, words: str) -> None:
         with self.assertRaises(RemovalError) as caught:
             self.remove(variant)
         self.assertIn(words, str(caught.exception))
+
 
 class RemoveTest(RemovalCase):
     def both(self) -> None:
@@ -62,7 +66,10 @@ class RemoveTest(RemovalCase):
 
     def test_a_failed_request_keeps_its_note(self) -> None:
         self.both()
-        write_json(self.folder() / progress.FILE, {"pid": 1, "started": 0, "step": 1, "steps": 1, "phase": "upscaling", "jobs": [], "failed": "it broke"})
+        write_note(
+            self.folder() / progress.FILE,
+            RequestNote(pid=1, started=0, step=1, steps=1, phase="upscaling", jobs=[], failed="it broke"),
+        )
         self.remove(SMALL_KEPT)
         self.remove()
         self.assertTrue((self.folder() / progress.FILE).is_file())
@@ -76,7 +83,7 @@ class RefusalTest(RemovalCase):
         self.refused(UP, "has no variant")
 
     def test_a_skin_of_this_dataset_lets_it_go_and_names_the_original_after(self) -> None:
-        self.add(users=["room"])
+        self.add(described=IN_ROOM)
         self.make()
         found = self.dataset()
         found.change_skin(ROOM, lambda now: skins.copied(now, skins.ORIGINAL_SKIN, "hd"))
@@ -93,15 +100,15 @@ class RefusalTest(RemovalCase):
         )
 
     def test_a_skin_of_another_dataset_refuses_it_too(self) -> None:
-        self.add(users=["room"])
-        self.add(dataset="two", users=["room"])
+        self.add(described=IN_ROOM)
+        self.add(dataset="two", described=IN_ROOM)
         self.make()
         self.dataset("two").change_skin(ROOM, lambda found: skins.copied(found, skins.ORIGINAL_SKIN, "hd"))
         self.dataset("two").set_texture(ROOM, "hd", ROCK, UP)
         self.refused(UP, "in two")
 
     def test_a_baked_variant_is_refused(self) -> None:
-        self.add(users=["room"])
+        self.add(described=IN_ROOM)
         self.make()
         found = self.dataset()
         found.change_skin(ROOM, lambda now: skins.copied(now, skins.ORIGINAL_SKIN, "hd"))
@@ -127,6 +134,14 @@ class RefusalTest(RemovalCase):
         self.add()
         self.make()
         # A request that runs: this process names itself in the note.
-        note = {"pid": os.getpid(), "started": progress.started(os.getpid()), "step": 1, "steps": 1, "phase": progress.ENCODING, "jobs": [], "failed": ""}
-        write_json(self.folder() / progress.FILE, note)
+        note = RequestNote(
+            pid=os.getpid(),
+            started=progress.started(os.getpid()),
+            step=1,
+            steps=1,
+            phase=progress.ENCODING,
+            jobs=[],
+            failed="",
+        )
+        write_note(self.folder() / progress.FILE, note)
         self.refused(UP, "is encoding")

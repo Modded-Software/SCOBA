@@ -1,0 +1,152 @@
+// Test harness: baseai group "repair", the lane turret repair (R-BASE-38,
+// systems/base/turret_repair). Lane 2's AI (player 11, Terran) runs as in the
+// game. A player 7 AutoTurret stands 10 from its hall. Cases: full life (no
+// repair), damaged (two of the AI's mining SCVs repair it, its life rises
+// to full, they go back to the AI and work again), a damaged non-turret
+// (SensorTower: no repair), a turret killed during repair (release).
+
+const fixed c_BR_AWAY = 10.0;             // turret distance from the hall
+const fixed c_BR_MINE_WAIT = 20.0;        // game s for the AI to start mining
+const int c_BR_FULL_WAIT = 60;            // game s at most for a full repair
+
+// Raw and engine state of the turret's repairers now.
+void gf_BrSnap (string lp_s, string lp_k, unit lp_t) {
+    int lv_i;
+    int lv_n = 0;
+    int lv_ordered = 0;
+    int lv_owner = 0;
+    int lv_script = 0;
+    unit lv_u;
+
+    for (lv_i = 0; lv_i < c_REPAIR_SLOTS; lv_i += 1) {
+        lv_u = gv_repairScv[lv_i];
+        if (lv_u == null || gv_repairTurret[lv_i] != lp_t) {
+            continue;
+        }
+        lv_n += 1;
+        if (UnitOrderHasAbil(lv_u, c_REPAIR_ABIL) && OrderGetTargetUnit(UnitOrder(lv_u, 0)) == lp_t) {
+            lv_ordered += 1;
+        }
+        if (UnitGetOwner(lv_u) == 11) {
+            lv_owner += 1;
+        }
+        if (AIIsScriptControlled(lv_u)) {
+            lv_script += 1;
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Assigned", lv_n);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Ordered", lv_ordered);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Owner11", lv_owner);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Script", lv_script);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Life100", FixedToInt(UnitGetPropertyFixed(lp_t, c_unitPropLifePercent, c_unitPropCurrent) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Orders", gv_repairOrders);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Returns", gv_repairReturns);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Refused", gv_repairRefused);
+}
+
+// The repairers of lp_t now, as a group.
+unitgroup gf_BrCrew (unit lp_t) {
+    unitgroup lv_g = UnitGroupEmpty();
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_REPAIR_SLOTS; lv_i += 1) {
+        if (gv_repairScv[lv_i] != null && gv_repairTurret[lv_i] == lp_t) {
+            UnitGroupAdd(lv_g, gv_repairScv[lv_i]);
+        }
+    }
+    return lv_g;
+}
+
+int gf_BrAiCount (unitgroup lp_g) {
+    int lv_n = 0;
+    int lv_i;
+
+    for (lv_i = 1; lv_i <= UnitGroupCount(lp_g, c_unitCountAll); lv_i += 1) {
+        if (UnitIsAlive(UnitGroupUnit(lp_g, lv_i)) && gf_BaseAiUnitIsAi(UnitGroupUnit(lp_g, lv_i))) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+unit gf_BrPlace (string lp_type, point lp_at) {
+    UnitCreate(1, lp_type, c_unitCreateIgnorePlacement, 7, lp_at, 270.0);
+    return UnitLastCreated();
+}
+
+void gf_BrRepair () {
+    string lv_s = "ba_repair";
+    int lv_p = gf_BaseAiLaneOwner(2);
+    unitgroup lv_crew;
+    point lv_at;
+    unit lv_t;
+    unit lv_k;
+    unit lv_sensor;
+    int lv_wait;
+
+    gf_BgStart(lv_s, 2);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "owner", lv_p);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "aiStarted", gf_BaFlagInt(gv_baseAiStarted[lv_p]));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "enemy7", gf_BaFlagInt(libNtve_gf_PlayerIsEnemy(lv_p, 7, libNtve_ge_PlayerRelation_Enemy)));
+    Wait(c_BR_MINE_WAIT, c_timeGame);
+    lv_at = PointWithOffset(PlayerStartLocation(lv_p), 0.0, -c_BR_AWAY);
+    lv_t = gf_BrPlace("AutoTurret", lv_at);
+    BankValueSetFromString(gv_dbgBank, lv_s, "turretType", UnitGetType(lv_t));
+
+    // Full life: nobody comes (negative).
+    Wait(3.0, c_timeGame);
+    gf_BrSnap(lv_s, "full", lv_t);
+
+    // Damaged: two SCVs repair it to full.
+    UnitSetPropertyFixed(lv_t, c_unitPropLifePercent, 30.0);
+    Wait(2.5, c_timeGame);
+    gf_BrSnap(lv_s, "sent", lv_t);
+    lv_crew = gf_BrCrew(lv_t);
+    lv_wait = 0;
+    while (UnitIsAlive(lv_t) && UnitGetPropertyFixed(lv_t, c_unitPropLifePercent, c_unitPropCurrent) < 100.0 && lv_wait < c_BR_FULL_WAIT) {
+        Wait(1.0, c_timeGame);
+        lv_wait += 1;
+        if (lv_wait == 10) {
+            gf_BrSnap(lv_s, "mid", lv_t);
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "fullWait", lv_wait);
+    gf_BrSnap(lv_s, "done", lv_t);
+    // Back to the AI, then at work again.
+    Wait(2.5, c_timeGame);
+    gf_BrSnap(lv_s, "back", lv_t);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "crew", UnitGroupCount(lv_crew, c_unitCountAlive));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "crewScript", gf_BgScriptCount(lv_crew));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "crewAi", gf_BrAiCount(lv_crew));
+    lv_wait = 0;
+    while (gf_BgBusy(lv_crew) < UnitGroupCount(lv_crew, c_unitCountAlive) && lv_wait < 30) {
+        Wait(1.0, c_timeGame);
+        lv_wait += 1;
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "crewBusy", gf_BgBusy(lv_crew));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "busyWait", lv_wait);
+    BankValueSetFromString(gv_dbgBank, lv_s, "crewOrders", gf_BgOrders(lv_crew));
+    BankSave(gv_dbgBank);
+
+    // A damaged player 7 structure that is no turret: nobody comes (negative).
+    lv_sensor = gf_BrPlace("SensorTower", PointWithOffset(lv_at, 6.0, 0.0));
+    UnitSetPropertyFixed(lv_sensor, c_unitPropLifePercent, 30.0);
+    Wait(3.0, c_timeGame);
+    gf_BrSnap(lv_s, "sensor", lv_sensor);
+    UnitRemove(lv_sensor);
+
+    // Killed during repair: its SCVs go back to the AI.
+    lv_k = gf_BrPlace("AutoTurret", PointWithOffset(lv_at, -6.0, 0.0));
+    UnitSetPropertyFixed(lv_k, c_unitPropLifePercent, 30.0);
+    Wait(2.5, c_timeGame);
+    gf_BrSnap(lv_s, "kSent", lv_k);
+    lv_crew = gf_BrCrew(lv_k);
+    UnitKill(lv_k);
+    Wait(2.5, c_timeGame);
+    gf_BrSnap(lv_s, "kBack", lv_k);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "kCrew", UnitGroupCount(lv_crew, c_unitCountAlive));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "kCrewScript", gf_BgScriptCount(lv_crew));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "kStuck", gf_BgStuck(lv_p));
+    UnitRemove(lv_t);
+    BankSave(gv_dbgBank);
+}

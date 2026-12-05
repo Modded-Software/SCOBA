@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+from testkit.checks import Checks
+
 from .bank_checks import _delta, _report
 
 
-def _sends(checks, section: str, tag_a: str, tag_b: str, want: int) -> None:
+def _sends(checks: Checks, section: str, tag_a: str, tag_b: str, want: int) -> None:
     for key in ("RelSends", "CurSends"):
         got = _delta(checks, section, tag_a, tag_b, key)
         _report(checks, f"{section} {tag_a}->{tag_b} {key}", got == want, f"got={got} want={want}")
 
 
-def check_sends(checks) -> None:
+def check_sends(checks: Checks) -> None:
     """SPEC-TPS 5.3: mouse look and cursor reach the engine once per change."""
     s = "tps_sends"
     # TPS: mouse look on, cursor hidden, as sent.

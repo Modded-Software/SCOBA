@@ -20,11 +20,16 @@ import os
 import time
 from pathlib import Path
 
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
 import workpaths
 from project_root import project_root
+from testkit import input_driver
+from testkit.bank import BankData, poll_bank
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .intro_parts.intro_deploy import check_deploy, check_seats
 from .intro_parts.intro_loop import check_boot, check_gate, check_rhythm, check_wrap
 from .intro_parts.intro_shots import check_motion, check_shots
@@ -34,6 +39,7 @@ ROOT = project_root()
 # In the order they run and are checked.
 GROUPS = ("boot", "rhythm", "shots", "motion", "wrap", "gate", "seats", "deploy")
 HOST_DEADLINE_S = 240.0
+HOST_POLL_S = 0.05
 HARNESS = ROOT / "scripts" / "testkit" / "galaxy"
 # The harness files in their include order: what the groups share, the
 # groups, then the runner that calls them.
@@ -46,6 +52,13 @@ HARNESS_FILES = (
     HARNESS / "intro" / "intro_deploy.galaxy",
     HARNESS / "intro" / "intro.galaxy",
 )
+
+
+class UnknownGroup(SystemExit):
+    def __init__(self, group: str) -> None:
+        super().__init__(f"unknown intro group: {group}; choose all or one of {', '.join(GROUPS)}")
+
+
 CHECKS = {
     "boot": check_boot,
     "rhythm": check_rhythm,
@@ -61,7 +74,7 @@ CHECKS = {
 def selected_group() -> str:
     group = os.environ.get("SC2_TEST_GROUP", "all")
     if group != "all" and group not in GROUPS:
-        raise SystemExit(f"unknown intro group: {group}; choose all or one of {', '.join(GROUPS)}")
+        raise UnknownGroup(group)
     return group
 
 
@@ -81,46 +94,51 @@ def _docs() -> Path:
     return workpaths.path("SC2_DOCUMENTS")
 
 
-def on_ready(ctx, data: dict) -> None:
-    """Inject the keys the harness asks for, until the run is done."""
-    from .. import input_driver
-    from ..bank import find_latest_bank, read_bank
+class HostRequest(BaseModel):
+    """One key request the harness banked in intro_host (gf_ItHost)."""
 
+    model_config = ConfigDict(frozen=True, extra="ignore", populate_by_name=True)
+
+    req: int
+    keys: str
+    hold_ms: int = Field(alias="holdMs")
+    gap_ms: int = Field(alias="gapMs")
+
+
+def _press(request: HostRequest) -> None:
+    keys = [k for k in request.keys.split(",") if k]
+    input_driver.focus()
+    for i, key in enumerate(keys):
+        if i:
+            time.sleep(request.gap_ms / 1000.0)
+        input_driver.key(key, request.hold_ms)
+    print(f"host keys req={request.req} keys={keys} hold={request.hold_ms} gap={request.gap_ms}", flush=True)
+
+
+def on_ready(ctx: TestContext, data: BankData) -> None:
+    """Inject the keys the harness asks for, until the run is done."""
     docs = _docs()
     seen = 0
     deadline = time.monotonic() + HOST_DEADLINE_S
     while time.monotonic() < deadline:
-        path = find_latest_bank(docs, PROFILE_BANKS["intro"][0], 0.0)
-        bank = None
-        if path is not None:
+        bank = poll_bank(docs, PROFILE_BANKS["intro"][0], "host key loop")
+        if bank is not None and bank.get("meta", {}).get("done") == 1:
+            return
+        host = {} if bank is None else bank.get("intro_host", {})
+        req = host.get("req")
+        if isinstance(req, int) and req > seen:
             try:
-                bank = read_bank(path)
-            except RuntimeError:
-                bank = None
-        if bank:
-            if bank.get("meta", {}).get("done") == 1:
+                request = HostRequest.model_validate(host)
+            except ValidationError as exc:
+                ctx.errors.append(f"host key loop: request {req} incomplete: {exc}")
                 return
-            host = bank.get("intro_host", {})
-            req = host.get("req") or 0
-            if req > seen:
-                seen = req
-                keys = [k for k in str(host.get("keys") or "").split(",") if k]
-                hold = int(host.get("holdMs") or 60)
-                gap = int(host.get("gapMs") or 0)
-                input_driver.focus()
-                for i, key in enumerate(keys):
-                    if i:
-                        time.sleep(gap / 1000.0)
-                    input_driver.key(key, hold)
-                print(f"host keys req={req} keys={keys} hold={hold} gap={gap}", flush=True)
-        time.sleep(0.05)
+            seen = request.req
+            _press(request)
+        time.sleep(HOST_POLL_S)
     ctx.errors.append("host key loop: run not done before the deadline")
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.eq("intro_end", "", "RealClicks", 0)
     # Every host key request reached the game before its snapshot.

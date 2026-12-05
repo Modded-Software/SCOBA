@@ -14,7 +14,7 @@ from project_root import project_root
 ROOT = project_root()
 
 
-def default_map():
+def default_map() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
 
 
@@ -22,6 +22,11 @@ GAMEDATA = Path("Base.SC2Data") / "GameData"
 
 COOLDOWN_LINK = "SCOBA/Attack"
 HERO_WEAPONS = ("Tosh", "RazorTalons", "QueenOfBladesPsiBlast")
+
+
+class NoEntry(SystemExit):
+    def __init__(self, tag: str, entry_id: str) -> None:
+        super().__init__(f"{tag} {entry_id} not found")
 
 
 def newline(text: str) -> str:
@@ -32,11 +37,11 @@ def add_child(text: str, tag: str, entry_id: str, marker: str, lines: tuple[str,
     """Append child lines to an existing entry unless the marker is present."""
     pattern = re.compile(
         rf'(<{tag}\b[^>]*\bid="{re.escape(entry_id)}"[^>]*>)(.*?)([ \t]*</{tag}>)',
-        re.S,
+        re.DOTALL,
     )
     match = pattern.search(text)
     if match is None:
-        raise SystemExit(f"{tag} {entry_id} not found")
+        raise NoEntry(tag, entry_id)
     if marker in match.group(2):
         return text
     eol = newline(text)

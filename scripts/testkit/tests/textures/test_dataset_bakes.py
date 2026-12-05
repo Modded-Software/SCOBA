@@ -5,8 +5,7 @@ from __future__ import annotations
 from hdtex.core import bakes, skinbakes, skins, variants
 from hdtex.core.bakes import Bake, BakeError
 from hdtex.core.skins import SkinError
-
-from testkit.tests.textures.doubles import FLOOR, ROCK, StandIn
+from testkit.tests.textures.doubles import FLOOR, ROCK, Described, StandIn
 from testkit.tests.textures.fixtures import (
     invert,
 )
@@ -20,11 +19,11 @@ class BakeTest(DatasetCase):
         self.skin()
         found = self.dataset()
         found.set_texture(ROOM, "hd", ROCK, UP)
-        self.assertEqual(found.bake(ROOM, "hd"), Bake("hd", {ROCK: UP}))
+        self.assertEqual(found.bake(ROOM, "hd"), Bake(skin="hd", textures={ROCK: UP}))
         found.set_texture(ROOM, "hd", ROCK, None)
         self.assertEqual(
             found.baked.owners[ROOM],
-            Bake("hd", {ROCK: UP}),
+            Bake(skin="hd", textures={ROCK: UP}),
             "a change of the skin leaves the bake",
         )
         found.unbake(ROOM)
@@ -41,7 +40,7 @@ class BakeTest(DatasetCase):
         found.bake(ROOM, "hd")
         found.bake(ROOM, "other")
         # A texture the skin does not name is baked as its original (R-HD-131).
-        self.assertEqual(found.baked.owners, {ROOM: Bake("other", {ROCK: "original"})})
+        self.assertEqual(found.baked.owners, {ROOM: Bake(skin="other", textures={ROCK: "original"})})
 
     def test_original_is_not_baked_and_a_new_skin_n_is(self) -> None:
         self.add(ROCK)
@@ -55,7 +54,7 @@ class BakeTest(DatasetCase):
         self.assertIn("remove the bake", str(refused.exception))
         self.assertEqual(found.baked.owners[ROOM].skin, "hd", "negative: kept after Original")
         name, _ = found.copy_skin(ROOM, "hd", None)
-        self.assertEqual(found.bake(ROOM, name), Bake("New Skin 1", {ROCK: UP}))
+        self.assertEqual(found.bake(ROOM, name), Bake(skin="New Skin 1", textures={ROCK: UP}))
 
     def test_an_owner_above_a_bake_is_offered_no_skin(self) -> None:
         self.add(ROCK)
@@ -77,10 +76,10 @@ class BakeTest(DatasetCase):
         found.set_texture(ROOM, "hd", ROCK, UP)
         found.bake(ROOM, "hd")
         skinbakes.rename(found, ROOM, "hd", "sharp")
-        self.assertEqual(found.baked.owners, {ROOM: Bake("sharp", {ROCK: UP})})
+        self.assertEqual(found.baked.owners, {ROOM: Bake(skin="sharp", textures={ROCK: UP})})
         # Negative: a rename of a skin that is not baked leaves the bake.
         skinbakes.rename(found, ROOM, "other", "two")
-        self.assertEqual(found.baked.owners, {ROOM: Bake("sharp", {ROCK: UP})})
+        self.assertEqual(found.baked.owners, {ROOM: Bake(skin="sharp", textures={ROCK: UP})})
 
     def test_a_delete_of_a_baked_skin_is_refused_and_changes_nothing(self) -> None:
         self.add(ROCK)
@@ -109,7 +108,7 @@ class BakeTest(DatasetCase):
         found.copy_skin(ROOM, skins.ORIGINAL_SKIN, "hd")
         before = found.skins_of(ROOM)
         with self.assertRaises(SkinError) as refused:
-            found.upscale_skin(ROOM, skins.ORIGINAL_SKIN, "HD", "pbrify", 4)
+            self.upscale(skins.ORIGINAL_SKIN, "HD", "pbrify", 4)
         self.assertIn("there is a skin 'hd' already", str(refused.exception))
         self.assertEqual(found.skins_of(ROOM), before, "negative: nothing changed")
 
@@ -149,29 +148,29 @@ class BakeTest(DatasetCase):
         found = self.dataset()
         found.set_texture(ROOM, "hd", ROCK, UP)
         found.bake(ROOM, "hd")
-        pin = made["files"]["256"]["sha256"]
+        pin = made.files["256"].sha256
         baked = self.dataset().baked
         self.assertEqual(baked.owners[ROOM].textures, {ROCK: UP, SAND: variants.ORIGINAL})
         # Negative: the original has no file of the store, so no pin.
-        self.assertEqual(baked.pins, bakes.Pins({ROOM: {ROCK: pin}}, {}))
+        self.assertEqual(baked.pins, bakes.Pins(owners={ROOM: {ROCK: pin}}, textures={}))
         # A rename keeps them: the bake's textures do not change.
         skinbakes.rename(self.dataset(), ROOM, "hd", "sharp")
         self.assertEqual(self.dataset().baked.pins.owners, {ROOM: {ROCK: pin}})
         # A bake of a skin that names no variant has none; an unbake leaves none.
         self.skin(name="plain")
         self.dataset().bake(ROOM, "plain")
-        self.assertEqual(self.dataset().baked.pins, bakes.Pins({}, {}))
+        self.assertEqual(self.dataset().baked.pins, bakes.NO_PINS)
         self.dataset().bake(ROOM, "sharp")
         self.dataset().unbake(ROOM)
-        self.assertEqual(self.dataset().baked.pins, bakes.Pins({}, {}))
+        self.assertEqual(self.dataset().baked.pins, bakes.NO_PINS)
 
     def test_a_texture_baked_alone_is_pinned_too(self) -> None:
-        self.add(SAND, kind=FLOOR, seed=4)
+        self.add(SAND, seed=4, described=Described(kind=FLOOR))
         made = self.make(SAND)
         self.dataset().bake_texture(SAND, UP)
-        self.assertEqual(self.dataset().baked.pins, bakes.Pins({}, {SAND: made["files"]["256"]["sha256"]}))
+        self.assertEqual(self.dataset().baked.pins, bakes.Pins(owners={}, textures={SAND: made.files["256"].sha256}))
         self.dataset().bake_texture(SAND, None)
-        self.assertEqual(self.dataset().baked.pins, bakes.Pins({}, {}))
+        self.assertEqual(self.dataset().baked.pins, bakes.NO_PINS)
 
     def test_a_size_that_is_not_kept_refuses_the_bake(self) -> None:
         self.add(ROCK)
@@ -183,7 +182,7 @@ class BakeTest(DatasetCase):
         self.assertIn("is not kept", str(refused.exception))
 
     def test_a_texture_of_its_own_kind_is_baked_alone(self) -> None:
-        self.add(SAND, kind=FLOOR)
+        self.add(SAND, described=Described(kind=FLOOR))
         self.make(SAND)
         self.dataset().bake_texture(SAND, UP)
         self.assertEqual(self.dataset().baked.textures, {SAND: UP})

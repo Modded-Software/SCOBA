@@ -7,15 +7,16 @@ SC2_MAP_SOURCE=<map>). The operator judges each labelled effect.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import workpaths
 from project_root import project_root
-
-from ..map_builder import TestMapSpec, build_instrumented_map
+from testkit.map_builder import TestMapSpec, build_instrumented_map
 
 ROOT = project_root()
 
 
-def output_path():
+def output_path() -> Path:
     return workpaths.path("SC2_OUT") / "SCOBA256_fxgallery.SC2Map"
 
 

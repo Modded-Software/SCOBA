@@ -28,6 +28,7 @@ from pathlib import Path
 
 from hdtex.sc2.packaged import is_packaged, own_catalog
 
+from .records import HitVolumes, UnitRecord
 from .resolve import ACTOR_TAGS, MAP_CATALOGS, birth_units
 from .units import unit_types
 
@@ -63,7 +64,8 @@ class MapInputs:
         if text is None:
             return out
         for el in ET.fromstring(text):
-            if el.tag in tags and el.get("id"):
+            ident = el.get("id")
+            if el.tag in tags and ident:
                 el.tail = None
                 for node in el.iter():
                     # Blank text between lines is layout: a step that writes the file again changes it.
@@ -71,26 +73,25 @@ class MapInputs:
                         node.text = None
                     if node is not el and node.tail is not None and not node.tail.strip():
                         node.tail = None
-                out.setdefault(el.get("id"), []).append(ET.tostring(el, encoding="unicode"))
+                out.setdefault(ident, []).append(ET.tostring(el, encoding="unicode"))
         return out
 
     def map_m3(self, entry: str) -> Path | None:
         return self.m3.get(entry.replace("\\", "/").lower())
 
-    def key(self, unit: str, rec: dict) -> str:
+    def key(self, unit: str, rec: UnitRecord) -> str:
         """sha256 of the map's inputs to one measured unit record."""
         h = hashlib.sha256()
-        actors = list(rec.get("actors", []))
         claimed = sorted(set(([unit] if unit in self.actors else []) + self.claims.get(unit, [])))
-        for ident in actors + ["|claims|"] + claimed:
+        for ident in [*rec.actors, "|claims|", *claimed]:
             h.update(f"A:{ident}\n".encode())
             for text in self.actors.get(ident, []):
                 h.update(text.encode())
-        for ident in rec.get("models", []):
+        for ident in rec.models:
             h.update(f"M:{ident}\n".encode())
             for text in self.models.get(ident, []):
                 h.update(text.encode())
-        for entry in rec.get("files") or ([rec["m3"]] if rec.get("m3") else []):
+        for entry in rec.files or ([rec.m3] if rec.m3 else []):
             path = self.map_m3(entry)
             if path is not None:
                 h.update(f"F:{entry.lower()}\n".encode())
@@ -103,17 +104,18 @@ class MapInputs:
         return self._digests[path]
 
 
-def problems(map_dir: Path, data: dict, harness_dir: Path) -> list[str]:
+def problems(map_dir: Path, data: HitVolumes, harness_dir: Path) -> list[str]:
     """Stale or missing unit types of the JSON against this map."""
     inputs = MapInputs(map_dir)
-    units = data["units"]
-    out = []
-    for name in unit_types(map_dir, harness_dir):
-        if name not in units:
-            out.append(f"hit volumes: unit type {name} is not measured; run hitvolumes.measure")
+    units = data.units
+    out = [
+        f"hit volumes: unit type {name} is not measured; run hitvolumes.measure"
+        for name in unit_types(map_dir, harness_dir)
+        if name not in units
+    ]
     for name, rec in sorted(units.items()):
-        if "inputs" not in rec:
+        if rec.inputs is None:
             out.append(f"hit volumes: {name} has no input key; run hitvolumes.measure")
-        elif inputs.key(name, rec) != rec["inputs"]:
+        elif inputs.key(name, rec) != rec.inputs:
             out.append(f"hit volumes: {name} changed in the map since it was measured; run hitvolumes.measure")
     return out

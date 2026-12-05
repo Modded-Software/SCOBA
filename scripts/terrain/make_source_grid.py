@@ -11,11 +11,11 @@ ROOT = project_root()
 SRC = ROOT / "src" / "SCOBA.SC2Map"
 
 
-def dst():
+def dst() -> Path:
     return workpaths.path("SC2_OUT") / "SCOBA128GRID.SC2Map"
 
 
-HARNESS = '''bool gt_DbgTest_Func (bool testConds, bool runActions) {
+HARNESS = """bool gt_DbgTest_Func (bool testConds, bool runActions) {
     int lv_i;
     int lv_x;
     int lv_y;
@@ -44,7 +44,7 @@ void gt_DbgTest_Init () {
     TriggerAddEventMapInit(gt_DbgTest);
 }
 
-'''
+"""
 
 
 def main() -> int:

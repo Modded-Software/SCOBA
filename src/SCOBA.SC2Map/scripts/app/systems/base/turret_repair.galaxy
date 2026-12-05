@@ -1,0 +1,181 @@
+// Module: systems/base/turret_repair
+// Lane turret repair (REQ-BASE-AI R-BASE-38, operator 2026-12-03). Every
+// second: each turret of player 7 (the Terran corner) below full life gets
+// up to two SCVs of the Terran base owners (9, 11, 12) whose AI runs: the
+// nearest AI-played ones that mine minerals. They repair it (stock ability
+// Repair). When it is full or dead, or the SCV lost its order, the SCV goes
+// back to the AI, as a gas worker does (systems/base/base_gas): the AI
+// puts it back to work.
+
+const fixed c_REPAIR_TICK = 1.0;          // game seconds
+const int c_REPAIR_TURRET_OWNER = 7;
+const int c_REPAIR_PER_TURRET = 2;
+const int c_REPAIR_SLOTS = 64;
+const string c_REPAIR_ABIL = "Repair";
+const string c_REPAIR_GATHER = "SCVHarvest";
+
+unit[c_REPAIR_SLOTS] gv_repairScv;
+unit[c_REPAIR_SLOTS] gv_repairTurret;
+bool gv_repairOn = true;                  // tests pause the tick
+int gv_repairOrders;                      // repair orders issued (tests)
+int gv_repairReturns;                     // SCVs given back to the AI (tests)
+int gv_repairRefused;                     // repair orders the engine refused (tests)
+trigger gt_RepairTick;
+
+bool gf_RepairIsTurret (unit lp_u) {
+    string lv_t = UnitGetType(lp_u);
+
+    return lv_t == "AutoTurret" || lv_t == "PerditionTurret" || lv_t == "PerditionTurretUnderground"
+        || lv_t == "KorhalPalaceTurret";
+}
+
+// A player 7 turret that needs repair.
+bool gf_RepairNeeds (unit lp_u) {
+    return UnitIsAlive(lp_u) && UnitGetOwner(lp_u) == c_REPAIR_TURRET_OWNER && gf_RepairIsTurret(lp_u)
+        && UnitGetPropertyFixed(lp_u, c_unitPropLifePercent, c_unitPropCurrent) < 100.0;
+}
+
+// A Terran base owner whose AI runs.
+bool gf_RepairIsHelper (int lp_player) {
+    int lv_lane = gf_RosterLaneOf(lp_player);
+
+    return lv_lane > 0 && gf_RosterTerran(lv_lane) && gf_RosterOwner(lv_lane) == lp_player
+        && gv_baseAiStarted[lp_player] && gf_BaseAiIsAiPlayer(lp_player);
+}
+
+int gf_RepairSlotOf (unit lp_scv) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_REPAIR_SLOTS; lv_i += 1) {
+        if (gv_repairScv[lv_i] == lp_scv) {
+            return lv_i;
+        }
+    }
+    return -1;
+}
+
+// The SCV repairs for this module now (systems/base/base_ai asks).
+bool gf_RepairHas (unit lp_unit) {
+    return UnitIsValid(lp_unit) && gf_RepairSlotOf(lp_unit) >= 0;
+}
+
+int gf_RepairCount (unit lp_turret) {
+    int lv_i;
+    int lv_n = 0;
+
+    for (lv_i = 0; lv_i < c_REPAIR_SLOTS; lv_i += 1) {
+        if (gv_repairScv[lv_i] != null && gv_repairTurret[lv_i] == lp_turret) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+// An SCV free to send: a helper's, alive, played by the AI (no gas work,
+// not hired, not sent), mining now.
+bool gf_RepairFree (unit lp_scv) {
+    if (!UnitIsAlive(lp_scv) || UnitGetType(lp_scv) != "SCV" || !gf_RepairIsHelper(UnitGetOwner(lp_scv))) {
+        return false;
+    }
+    if (AIIsScriptControlled(lp_scv) || gf_HireIsHired(lp_scv) || gf_BaseGasHas(lp_scv) || gf_RepairHas(lp_scv)) {
+        return false;
+    }
+    return UnitOrderHasAbil(lp_scv, c_REPAIR_GATHER);
+}
+
+unit gf_RepairNearestFree (point lp_at) {
+    unitgroup lv_g = UnitGroup("SCV", c_playerAny, RegionEntireMap(), null, 0);
+    unitgroup lv_free = UnitGroupEmpty();
+    unit lv_u;
+    int lv_i;
+
+    // Indexed: the caller loops over a unit group (no nested group loops).
+    for (lv_i = 1; lv_i <= UnitGroupCount(lv_g, c_unitCountAll); lv_i += 1) {
+        lv_u = UnitGroupUnit(lv_g, lv_i);
+        if (gf_RepairFree(lv_u)) {
+            UnitGroupAdd(lv_free, lv_u);
+        }
+    }
+    return UnitGroupClosestToPoint(lv_free, lp_at);
+}
+
+// Repair over: the SCV goes back to the AI.
+void gf_RepairRelease (int lp_slot) {
+    unit lv_scv = gv_repairScv[lp_slot];
+
+    gv_repairScv[lp_slot] = null;
+    gv_repairTurret[lp_slot] = null;
+    if (!UnitIsAlive(lv_scv)) {
+        return;
+    }
+    AISetUnitScriptControlled(lv_scv, false);
+    gv_repairReturns += 1;
+}
+
+void gf_RepairSend (unit lp_turret) {
+    unit lv_scv;
+    int lv_i;
+
+    while (gf_RepairCount(lp_turret) < c_REPAIR_PER_TURRET) {
+        lv_scv = gf_RepairNearestFree(UnitGetPosition(lp_turret));
+        if (lv_scv == null) {
+            return;
+        }
+        for (lv_i = 0; lv_i < c_REPAIR_SLOTS; lv_i += 1) {
+            if (gv_repairScv[lv_i] == null) {
+                break;
+            }
+        }
+        if (lv_i >= c_REPAIR_SLOTS) {
+            return;
+        }
+        if (!UnitIssueOrder(lv_scv, OrderTargetingUnit(AbilityCommand(c_REPAIR_ABIL, 0), lp_turret), c_orderQueueReplace)) {
+            // Refused (e.g. the turret is no repair target): stop for this turret.
+            AISetUnitScriptControlled(lv_scv, false);
+            gv_repairRefused += 1;
+            return;
+        }
+        gv_repairScv[lv_i] = lv_scv;
+        gv_repairTurret[lv_i] = lp_turret;
+        gv_repairOrders += 1;
+    }
+}
+
+// One pass: release finished SCVs, then send SCVs to damaged turrets.
+void gf_RepairStep () {
+    unitgroup lv_g;
+    unit lv_t;
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_REPAIR_SLOTS; lv_i += 1) {
+        if (gv_repairScv[lv_i] == null) {
+            continue;
+        }
+        if (!gf_RepairNeeds(gv_repairTurret[lv_i]) || !UnitIsAlive(gv_repairScv[lv_i])
+            || !UnitOrderHasAbil(gv_repairScv[lv_i], c_REPAIR_ABIL)) {
+            gf_RepairRelease(lv_i);
+        }
+    }
+    lv_g = UnitGroup(null, c_REPAIR_TURRET_OWNER, RegionEntireMap(), null, 0);
+    for (lv_i = 1; lv_i <= UnitGroupCount(lv_g, c_unitCountAll); lv_i += 1) {
+        lv_t = UnitGroupUnit(lv_g, lv_i);
+        if (gf_RepairNeeds(lv_t)) {
+            gf_RepairSend(lv_t);
+        }
+    }
+}
+
+bool gt_RepairTick_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    if (gv_repairOn) {
+        gf_RepairStep();
+    }
+    return true;
+}
+
+void gt_RepairTick_Init () {
+    gt_RepairTick = TriggerCreate("gt_RepairTick_Func");
+    TriggerAddEventTimePeriodic(gt_RepairTick, c_REPAIR_TICK, c_timeGame);
+}

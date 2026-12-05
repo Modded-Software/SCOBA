@@ -18,6 +18,16 @@ class RegistryError(KeyError):
         return str(self.args[0])
 
 
+class Twice(RegistryError):
+    def __init__(self, word: str, key: str) -> None:
+        super().__init__(f"{word} {key} is registered twice")
+
+
+class Unknown(RegistryError):
+    def __init__(self, word: str, key: str, known: list[str]) -> None:
+        super().__init__(f"unknown {word} {key}; known: {', '.join(known) if known else 'none'}")
+
+
 class Table[Item]:
     def __init__(self, word: str) -> None:
         self.word = word
@@ -25,14 +35,13 @@ class Table[Item]:
 
     def add(self, key: str, item: Item) -> Item:
         if key in self.items and self.items[key] is not item:
-            raise RegistryError(f"{self.word} {key} is registered twice")
+            raise Twice(self.word, key)
         self.items[key] = item
         return item
 
     def get(self, key: str) -> Item:
         if key not in self.items:
-            known = ", ".join(sorted(self.items)) or "none"
-            raise RegistryError(f"unknown {self.word} {key}; known: {known}")
+            raise Unknown(self.word, key, sorted(self.items))
         return self.items[key]
 
     def has(self, key: str) -> bool:

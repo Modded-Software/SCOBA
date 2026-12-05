@@ -7,9 +7,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import NamedTuple, Protocol
+from typing import Protocol
 
 import numpy as np
+
+from .doc import Frozen
 
 Planes = dict[str, np.ndarray]
 
@@ -24,13 +26,11 @@ class GameError(RuntimeError):
     """A game cannot answer: its data is missing, or not as its adapter reads it."""
 
 
-class Texture(NamedTuple):
+class Texture(Frozen):
     """One texture of a dataset, as its game describes it."""
 
     asset: str  # lower case, backslashes between folders
-    origin: (
-        str  # where the original lies; datasets with the same origin share its results
-    )
+    origin: str  # where the original lies; datasets with the same origin share its results
     kind: str  # the game's word for what it is, such as "terrain"
     role: str | None  # None: the texture cannot be upscaled
     reason: str  # why it cannot; empty when it has a role
@@ -39,11 +39,12 @@ class Texture(NamedTuple):
     users: tuple[str, ...]
     # False: the game must read the original to know the role, and has not. `judge` fills it in.
     judged: bool = True
-    # The game's data entries that name it; the files one entry names belong together (a colour file and its normal map).
+    # The game's data entries that name it; the files one entry names belong together
+    # (a colour file and its normal map).
     entries: tuple[str, ...] = ()
 
 
-class Packed(NamedTuple):
+class Packed(Frozen):
     """One baked variant file for a package."""
 
     texture: Texture
@@ -59,19 +60,17 @@ UNIT, ACTOR, MODEL = (
 )  # the layers of an owner, top first (R-HD-130)
 
 
-class Owner(NamedTuple):
+class Owner(Frozen):
     """What a skin belongs to (SPEC-HD-TEXTURES 4.1)."""
 
     id: str  # "<layer>:<key>"
     title: str
     layer: str  # UNIT, ACTOR or MODEL
-    below: tuple[
-        str, ...
-    ]  # the owners of the layer below that it shows: its model files
+    below: tuple[str, ...]  # the owners of the layer below that it shows: its model files
     textures: tuple[str, ...]  # the assets of its model files
 
 
-class OwnerBake(NamedTuple):
+class OwnerBake(Frozen):
     """One owner's bake, for a package: the variant of each texture it names."""
 
     owner: Owner
@@ -79,14 +78,16 @@ class OwnerBake(NamedTuple):
     textures: dict[str, str]
 
 
-class Plane(NamedTuple):
+class Plane(Frozen):
     name: str
-    colour: bool = (
-        False  # a picture in light; otherwise amounts, which no model may invent
-    )
+    colour: bool = False  # a picture in light; otherwise amounts, which no model may invent
 
 
-class Role(NamedTuple):
+def _as_is(levels: list[np.ndarray], _original: np.ndarray) -> list[np.ndarray]:
+    return levels
+
+
+class Role(Frozen):
     """How a texture splits into planes and joins again.
 
     `join(planes, source, wrap)` builds the mip chain, largest level first.
@@ -99,9 +100,7 @@ class Role(NamedTuple):
     planes: tuple[Plane, ...]
     split: Callable[[np.ndarray], Planes]
     join: Callable[[Planes, Planes | None, bool], list[np.ndarray]]
-    finish: Callable[[list[np.ndarray], np.ndarray], list[np.ndarray]] = (
-        lambda levels, _original: levels
-    )
+    finish: Callable[[list[np.ndarray], np.ndarray], list[np.ndarray]] = _as_is
 
 
 class Codec(Protocol):
@@ -120,7 +119,7 @@ class Codec(Protocol):
     def encode(self, rgba: np.ndarray) -> bytes: ...
 
 
-class JobState(NamedTuple):
+class JobState(Frozen):
     state: str  # WAITING, RUNNING, DONE, FAILED or LOST
     error: str = ""  # why, for FAILED and LOST
 
@@ -144,7 +143,8 @@ class Runner(Protocol):
     def submit(self, plane: Path, folder: Path, model: str, tiles: bool) -> str:
         """Ask for the image file `plane` enlarged into `folder`. Returns the job's name.
 
-        `tiles`: the texture repeats, so the upscaler makes its edges match across the border. False: they are left as they come.
+        `tiles`: the texture repeats, so the upscaler makes its edges match across the border.
+        False: they are left as they come.
         """
         ...
 
@@ -168,9 +168,7 @@ class GameAdapter(Protocol):
     """One game."""
 
     id: str
-    alone: frozenset[
-        str
-    ]  # the kinds of texture that are baked on their own, not through an owner (R-HD-145)
+    alone: frozenset[str]  # the kinds of texture that are baked on their own, not through an owner (R-HD-145)
     # Why the game bakes nothing; empty: it bakes (R-HD-115). A bake, an
     # unbake and a package of its datasets are refused with this reason.
     bakes: str
@@ -210,9 +208,9 @@ class GameAdapter(Protocol):
         ...
 
     def gaps(self, dataset: str) -> dict[str, list[str]]:
-        """What the game data leaves out, found by the listings done so far: kind -> one line per entry, with the reason.
+        """What the game data leaves out, found by the listings done so far.
 
-        A game without such gaps returns {}.
+        Kind -> one line per entry, with the reason. A game without such gaps returns {}.
         """
         ...
 

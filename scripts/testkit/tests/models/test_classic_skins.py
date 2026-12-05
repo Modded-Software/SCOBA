@@ -6,6 +6,7 @@ import re
 import unittest
 
 from hdtex.sc2 import classic_skins as C
+from testkit.tests.textmatch import must_search
 
 SKINS = """<Catalog>
 <CSkin default="1" id="Base">
@@ -50,13 +51,15 @@ MAP = """<?xml version="1.0" encoding="us-ascii"?>
 
 
 def found() -> list[C.Swap]:
-    swaps, _left, _open = C.swaps([SKINS], [MODELS], ("BugOld",), frozenset({"SplatLight"}))
-    return swaps
+    return C.swaps([SKINS], [MODELS], ("BugOld",), frozenset({"SplatLight"})).swaps
 
 
 class SwapTest(unittest.TestCase):
     def test_a_skin_gives_the_pairs_of_itself_and_its_parents(self) -> None:
-        self.assertEqual({swap.entry: swap.shows for swap in found()}, {"Bug": "Bug_Old", "BugDeath": "Bug_Old_Splat", "BugNest": "Bug_Old"})
+        self.assertEqual(
+            {swap.entry: swap.shows for swap in found()},
+            {"Bug": "Bug_Old", "BugDeath": "Bug_Old_Splat", "BugNest": "Bug_Old"},
+        )
 
     def test_the_line_of_the_skin_beats_that_of_its_parent(self) -> None:
         death = next(swap for swap in found() if swap.entry == "BugDeath")
@@ -64,7 +67,10 @@ class SwapTest(unittest.TestCase):
 
     def test_an_entry_takes_the_model_file_and_the_other_fields_that_differ(self) -> None:
         death = next(swap for swap in found() if swap.entry == "BugDeath")
-        self.assertEqual(dict(death.fields), {"Lighting": "SplatLight", "Model": "Assets\\Units\\Bug_Old_Splat\\Bug_Old_Splat.m3", "Radius": "2"})
+        self.assertEqual(
+            dict(death.fields),
+            {"Lighting": "SplatLight", "Model": "Assets\\Units\\Bug_Old_Splat\\Bug_Old_Splat.m3", "Radius": "2"},
+        )
 
     def test_a_light_the_game_does_not_have_is_not_named(self) -> None:
         bug = next(swap for swap in found() if swap.entry == "Bug")
@@ -79,9 +85,9 @@ class SwapTest(unittest.TestCase):
         self.assertNotIn("Bug_Yes", [swap.entry for swap in found()])
 
     def test_a_pair_the_game_data_lacks_is_left_out_and_reported(self) -> None:
-        swaps, left, _open = C.swaps([SKINS], [MODELS], ("TankOld",))
-        self.assertEqual(swaps, [])
-        self.assertEqual(left, ["TankOld: Tank -> Tank_Old", "TankOld: TankDeath -> Tank_Old_Death"])
+        result = C.swaps([SKINS], [MODELS], ("TankOld",))
+        self.assertEqual(result.swaps, [])
+        self.assertEqual(result.left, ["TankOld: Tank -> Tank_Old", "TankOld: TankDeath -> Tank_Old_Death"])
 
     def test_a_token_without_a_value_is_kept_as_written_and_named(self) -> None:
         # The game data has ten ragdoll models whose LowQualityModel holds ##low##, on both sides of a pair.
@@ -89,11 +95,13 @@ class SwapTest(unittest.TestCase):
             '<CModel id="BugDeath" parent="Unit"/>',
             '<CModel id="BugDeath" parent="Unit"><LowQualityModel value="##low##"/></CModel>',
         ).replace('<Radius value="2"/>', '<Radius value="2"/><LowQualityModel value="##low##"/>')
-        swaps, _left, kept_open = C.swaps([SKINS], [models], ("BugOld",), frozenset({"SplatLight"}))
-        self.assertEqual(kept_open, ["BugDeath.LowQualityModel: ##low##", "Bug_Old_Splat.LowQualityModel: ##low##"])
-        death = next(swap for swap in swaps if swap.entry == "BugDeath")
+        result = C.swaps([SKINS], [models], ("BugOld",), frozenset({"SplatLight"}))
+        self.assertEqual(
+            result.kept_open, ["BugDeath.LowQualityModel: ##low##", "Bug_Old_Splat.LowQualityModel: ##low##"]
+        )
+        death = next(swap for swap in result.swaps if swap.entry == "BugDeath")
         self.assertNotIn("LowQualityModel", dict(death.fields), "the same open field is no change")
-        _swaps, _left, none_open = C.swaps([SKINS], [MODELS], ("BugOld",), frozenset({"SplatLight"}))
+        none_open = C.swaps([SKINS], [MODELS], ("BugOld",), frozenset({"SplatLight"})).kept_open
         self.assertEqual(none_open, [], "negative: no open token, none named")
 
     def test_a_missing_parent_is_an_error_not_kept(self) -> None:
@@ -120,7 +128,7 @@ class MergeTest(unittest.TestCase):
     def test_an_entry_of_the_map_takes_the_lines_and_keeps_its_own(self) -> None:
         text = C.merged(MAP, found())
         self.assertEqual(len(re.findall(r'<CModel id="BugNest">', text)), 1)
-        body = re.search(r'<CModel id="BugNest">(.*?)</CModel>', text, re.DOTALL).group(1)
+        body = must_search(r'<CModel id="BugNest">(.*?)</CModel>', text, re.DOTALL).group(1)
         self.assertIn('<Model value="Assets\\Units\\Bug_Old\\Bug_Old.m3"/>', body)
         self.assertIn('<ScaleMax value="3"/>', body)
 
@@ -157,7 +165,18 @@ class MapDataTest(unittest.TestCase):
 
     def test_the_units_show_their_classic_models(self) -> None:
         models = self.models()
-        for unit in ("Marine", "SCV", "Battlecruiser", "Hydralisk", "Ultralisk", "Drone", "Hatchery", "Lair", "Hive", "CommandCenter"):
+        for unit in (
+            "Marine",
+            "SCV",
+            "Battlecruiser",
+            "Hydralisk",
+            "Ultralisk",
+            "Drone",
+            "Hatchery",
+            "Lair",
+            "Hive",
+            "CommandCenter",
+        ):
             self.assertIn("_Remastered", models[unit], unit)
 
     def test_the_command_center_shows_its_classic_model(self) -> None:

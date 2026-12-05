@@ -6,10 +6,12 @@ import struct
 import unittest
 
 import numpy as np
+
 from hdtex.core import dds, registry
 from hdtex.ghost import codecs
-
 from testkit.tests.textures.fixtures import colour_rgba
+
+FULL = 255  # a channel at its brightest; alpha fully opaque
 
 
 class Dxt3Test(unittest.TestCase):
@@ -27,13 +29,13 @@ class Dxt3Test(unittest.TestCase):
         block = alpha + struct.pack("<HHI", 0xFFFF, 0x0000, 0)
         pixels = codecs.DXT3.decode(block, 4, 4)
         self.assertEqual(pixels[:, :, 3].flatten().tolist(), [17 * i for i in range(16)])
-        self.assertTrue((pixels[:, :, :3] == 255).all())
+        self.assertTrue((pixels[:, :, :3] == FULL).all())
 
     def test_colour_block_is_four_colour_always(self) -> None:
         # colour0 < colour1 makes DXT1 transparent at index 3; DXT3 draws the colour.
         block = bytes([0xFF] * 8) + struct.pack("<HHI", 0x0000, 0xFFFF, 0xFFFFFFFF)
         pixels = codecs.DXT3.decode(block, 4, 4)
-        self.assertTrue((pixels[:, :, 3] == 255).all())
+        self.assertTrue((pixels[:, :, 3] == FULL).all())
         self.assertTrue((pixels[:, :, :3] > 0).all())
 
     def test_size(self) -> None:

@@ -78,12 +78,17 @@ class PlayerSlotsTest(unittest.TestCase):
 
     def test_script_agrees(self) -> None:
         self.assertEqual(player_slots.check_script(ROSTER.read_text(encoding="utf-8")), [])
-        bad = ROSTER.read_text(encoding="utf-8").replace("if (lp_lane == 2) { return 11; }", "if (lp_lane == 2) { return 2; }")
+        bad = ROSTER.read_text(encoding="utf-8").replace(
+            "if (lp_lane == 2) { return 11; }", "if (lp_lane == 2) { return 2; }"
+        )
         self.assertTrue(player_slots.check_script(bad))
 
     def test_script_owner_outside_table(self) -> None:
         good = ROSTER.read_text(encoding="utf-8")
-        extra = good.replace("    if (lp_lane == 6) { return 14; }\n", "    if (lp_lane == 6) { return 14; }\n    if (lp_lane == 7) { return 7; }\n")
+        extra = good.replace(
+            "    if (lp_lane == 6) { return 14; }\n",
+            "    if (lp_lane == 6) { return 14; }\n    if (lp_lane == 7) { return 7; }\n",
+        )
         self.assertIn("roster: owner 7 not in the table", player_slots.check_script(extra))
         fallback = good.replace("    return 0;\n}\n\n// Lane -> seat", "    return 9;\n}\n\n// Lane -> seat")
         self.assertIn("roster: gf_RosterOwner must end with one 'return 0;'", player_slots.check_script(fallback))

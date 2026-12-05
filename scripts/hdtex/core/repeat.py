@@ -34,17 +34,11 @@ class RepeatRunner:
         output = self.output(plane, folder)
         output.parent.mkdir(parents=True, exist_ok=True)
         with Image.open(plane) as image:
-            image.resize(
-                (image.width * SCALE, image.height * SCALE), Image.Resampling.NEAREST
-            ).save(output)
+            image.resize((image.width * SCALE, image.height * SCALE), Image.Resampling.NEAREST).save(output)
         return str(output)
 
     def state(self, job: str) -> JobState:
-        return (
-            JobState(DONE)
-            if Path(job).is_file()
-            else JobState(LOST, f"the output {job} is gone")
-        )
+        return JobState(state=DONE) if Path(job).is_file() else JobState(state=LOST, error=f"the output {job} is gone")
 
     def idle(self) -> str:
         return ""  # every job is done when it is asked for: nothing waits for a worker

@@ -24,9 +24,19 @@ def lanes_with_base(mode: str) -> tuple[int, ...]:
     return MIDDLE_LANES if mode == "middle" else tuple(range(1, 7))
 
 
+class UnknownMode(ValueError):
+    def __init__(self, mode: str) -> None:
+        super().__init__(f"base AI mode must be one of {', '.join(MODES)}, got {mode}")
+
+
+class BadModeLine(SystemExit):
+    def __init__(self, path: Path, problem: str) -> None:
+        super().__init__(f"{path}: {problem}")
+
+
 def mode_line(mode: str) -> str:
     if mode not in MODES:
-        raise ValueError(f"base AI mode must be one of {', '.join(MODES)}, got {mode}")
+        raise UnknownMode(mode)
     return f"const int c_BASE_AI_MODE = {MODES[mode]};"
 
 
@@ -46,5 +56,5 @@ def patch_mode(root: Path, mode: str) -> None:
     text = path.read_text(encoding="utf-8")
     problems = check_script(text)
     if problems:
-        raise SystemExit(f"{path}: {problems[0]}")
+        raise BadModeLine(path, problems[0])
     path.write_text(LINE_RE.sub(mode_line(mode), text), encoding="utf-8")

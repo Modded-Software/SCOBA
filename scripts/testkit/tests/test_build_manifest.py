@@ -8,7 +8,7 @@ import hashlib
 import unittest
 
 import workpaths
-from testkit.tests.built_map import needs_built
+from testkit.tests.built_map import BuiltMapCase
 
 NAME = "BuildManifest.txt"
 
@@ -22,8 +22,9 @@ def _entries() -> list[tuple[str, str]]:
     return entries
 
 
-@needs_built(NAME)
-class BuildManifestTest(unittest.TestCase):
+class BuildManifestTest(BuiltMapCase):
+    BUILT = ((NAME,),)
+
     def test_lines_are_in_byte_order(self) -> None:
         names = [rel for _, rel in _entries()]
         self.assertEqual(names, sorted(names, key=lambda rel: rel.encode()))
@@ -34,9 +35,7 @@ class BuildManifestTest(unittest.TestCase):
         names = [rel for _, rel in entries]
         self.assertEqual(len(names), len(set(names)))
         on_disk = {
-            path.relative_to(built).as_posix()
-            for path in built.rglob("*")
-            if path.is_file() and path.name != NAME
+            path.relative_to(built).as_posix() for path in built.rglob("*") if path.is_file() and path.name != NAME
         }
         self.assertEqual(set(names), on_disk)
         for digest, rel in entries:

@@ -1,0 +1,196 @@
+// Module: ui/zones_minimap
+// Zone markers on the minimap (REQ-ZONES R-ZONE-10, SPEC-ZONES 2.4). Nothing
+// is drawn in the world and nothing pings. One static flag image per zone
+// per viewing team: layout images ScobaZoneFlag<z><T|Z>, direct children of
+// the minimap panel (ScobaMinimap.SC2Layout), hooked up here. Operator
+// 2026-12-02: images the script created inside the panel did not draw. Texture: the build's
+// zone flag (scripts/mapgen/zone_flag.py), white cloth tinted per look:
+//   nobody: faint grey; contested: orange; own team: green; enemy: red.
+// Hover tooltip: zone name, holder, the zone's income for the viewer's team.
+// Seen by the lane seats of that team outside the scene (intro, drop).
+
+const string c_ZONE_FLAG_IMAGE = "Ico\\ScobaZoneFlag.dds";
+const string c_ZONE_MINIMAP_FRAME = "UIContainer/ConsoleUIContainer/MinimapPanel";
+const int c_ZONE_MINIMAP_SIZE = 300;      // px a side, ScobaMinimap.SC2Layout
+const int c_ZONE_FLAG_SIZE = 28;          // px a side (operator 2026-12-03: 20 too small)
+const int c_ZONE_LOOK_NONE = 0;
+const int c_ZONE_LOOK_CONTESTED = 1;
+const int c_ZONE_LOOK_OWN = 2;
+const int c_ZONE_LOOK_ENEMY = 3;
+
+int[c_ZONE_MAX][3] gv_zoneFlag;
+int[c_ZONE_MAX][3] gv_zoneFlagLook;       // last look per zone and viewing team (tests)
+string[c_ZONE_MAX][3] gv_zoneFlagTip;     // last tooltip per zone and viewing team (tests)
+int[c_ZONE_MAX] gv_zoneFlagX;             // top left in minimap px (tests)
+int[c_ZONE_MAX] gv_zoneFlagY;
+bool gv_zoneFlagsMade;
+
+// The look of a zone state for a viewing team.
+int gf_ZoneLook (int lp_state, int lp_viewer) {
+    if (lp_state == c_ZONE_CONTESTED) { return c_ZONE_LOOK_CONTESTED; }
+    if (lp_state == c_ZONE_NONE) { return c_ZONE_LOOK_NONE; }
+    if (lp_state == lp_viewer) { return c_ZONE_LOOK_OWN; }
+    return c_ZONE_LOOK_ENEMY;
+}
+
+color gf_ZoneLookColor (int lp_look) {
+    if (lp_look == c_ZONE_LOOK_CONTESTED) { return ColorWithAlpha(100.0, 60.0, 12.0, 100.0); }
+    if (lp_look == c_ZONE_LOOK_OWN) { return ColorWithAlpha(22.0, 88.0, 22.0, 100.0); }
+    if (lp_look == c_ZONE_LOOK_ENEMY) { return ColorWithAlpha(94.0, 19.0, 19.0, 100.0); }
+    return ColorWithAlpha(50.0, 50.0, 50.0, 35.0);
+}
+
+// Image alpha, 0..255: the unclaimed flag is faint.
+int gf_ZoneLookAlpha (int lp_look) {
+    if (lp_look == c_ZONE_LOOK_NONE) { return 90; }
+    return 255;
+}
+
+string gf_ZoneLookWord (int lp_look) {
+    if (lp_look == c_ZONE_LOOK_CONTESTED) { return "<c val=\"FF9A1F\">Contested</c>"; }
+    if (lp_look == c_ZONE_LOOK_OWN) { return "<c val=\"38E038\">Your team</c>"; }
+    if (lp_look == c_ZONE_LOOK_ENEMY) { return "<c val=\"F03030\">Enemy</c>"; }
+    return "<c val=\"A0A0A0\">Unclaimed</c>";
+}
+
+// One zone's share of the team's income per second: the team rate / held.
+fixed gf_ZoneShare (int lp_team) {
+    int lv_n = gv_zoneHeld[lp_team];
+
+    if (lv_n <= 0) {
+        return 0.0;
+    }
+    return gf_ZoneRate(lv_n) / IntToFixed(lv_n);
+}
+
+string gf_ZoneFlagTipText (int lp_zone, int lp_viewer) {
+    int lv_look = gf_ZoneLook(gv_zoneState[lp_zone], lp_viewer);
+    fixed lv_share = 0.0;
+    string lv_gas = c_WALLET_ICON_GAS_TERRAN;
+
+    if (lp_viewer == c_ZONE_ZERG) {
+        lv_gas = c_WALLET_ICON_GAS_ZERG;
+    }
+    if (lv_look == c_ZONE_LOOK_OWN) {
+        lv_share = gf_ZoneShare(lp_viewer);
+    }
+    return gv_zoneName[lp_zone] + "<n/>" + gf_ZoneLookWord(lv_look) + "<n/>"
+        + gf_WalletIcon(c_WALLET_ICON_MINERALS, 16) + " +" + FixedToString(lv_share * c_ZONE_MINERALS, 2) + " /s   "
+        + gf_WalletIcon(lv_gas, 16) + " +" + FixedToString(lv_share * c_ZONE_GAS, 2) + " /s";
+}
+
+// A map point in minimap px. The minimap draws the playable area, the long
+// side across the full frame, the short side centred.
+int gf_ZoneMinimapPx (fixed lp_v, fixed lp_min, fixed lp_len, fixed lp_span) {
+    fixed lv_scale = IntToFixed(c_ZONE_MINIMAP_SIZE) / lp_span;
+    fixed lv_pad = (lp_span - lp_len) * lv_scale / 2.0;
+
+    return FixedToInt(lv_pad + (lp_v - lp_min) * lv_scale);
+}
+
+void gf_ZoneFlagPlace (int lp_zone) {
+    point lv_lo = RegionGetBoundsMin(RegionPlayableMap());
+    point lv_hi = RegionGetBoundsMax(RegionPlayableMap());
+    point lv_c = RegionGetCenter(gv_zoneRegion[lp_zone]);
+    fixed lv_w = PointGetX(lv_hi) - PointGetX(lv_lo);
+    fixed lv_h = PointGetY(lv_hi) - PointGetY(lv_lo);
+    fixed lv_span = MaxF(lv_w, lv_h);
+    int lv_x = gf_ZoneMinimapPx(PointGetX(lv_c), PointGetX(lv_lo), lv_w, lv_span);
+    // Screen y grows downward, map y upward.
+    int lv_y = c_ZONE_MINIMAP_SIZE - gf_ZoneMinimapPx(PointGetY(lv_c), PointGetY(lv_lo), lv_h, lv_span);
+
+    gv_zoneFlagX[lp_zone] = lv_x - c_ZONE_FLAG_SIZE / 2;
+    gv_zoneFlagY[lp_zone] = lv_y - c_ZONE_FLAG_SIZE / 2;
+}
+
+// The layout frame of a zone and viewing team: ScobaZoneFlag<z><T|Z>.
+string gf_ZoneFlagFrame (int lp_zone, int lp_team) {
+    string lv_team = "T";
+
+    if (lp_team == c_ZONE_ZERG) {
+        lv_team = "Z";
+    }
+    return c_ZONE_MINIMAP_FRAME + "/ScobaZoneFlag" + IntToString(lp_zone) + lv_team;
+}
+
+void gf_ZoneFlagsCreate () {
+    int lv_z;
+    int lv_t;
+    int lv_c;
+
+    for (lv_z = 0; lv_z < gv_zoneCount; lv_z += 1) {
+        gf_ZoneFlagPlace(lv_z);
+        for (lv_t = c_ZONE_TERRAN; lv_t <= c_ZONE_ZERG; lv_t += 1) {
+            lv_c = DialogControlHookupStandard(c_triggerControlTypeImage, gf_ZoneFlagFrame(lv_z, lv_t));
+            DialogControlSetSize(lv_c, PlayerGroupAll(), c_ZONE_FLAG_SIZE, c_ZONE_FLAG_SIZE);
+            DialogControlSetPosition(lv_c, PlayerGroupAll(), c_anchorTopLeft, gv_zoneFlagX[lv_z], gv_zoneFlagY[lv_z]);
+            DialogControlSetPropertyAsString(lv_c, c_triggerControlPropertyImage, PlayerGroupAll(), c_ZONE_FLAG_IMAGE);
+            DialogControlSetPropertyAsInt(lv_c, c_triggerControlPropertyImageType, PlayerGroupAll(), c_triggerImageTypeNormal);
+            DialogControlSetVisible(lv_c, PlayerGroupAll(), false);
+            gv_zoneFlag[lv_z][lv_t] = lv_c;
+            gv_zoneFlagLook[lv_z][lv_t] = -1;
+            gv_zoneFlagTip[lv_z][lv_t] = "";
+        }
+    }
+    gv_zoneFlagsMade = true;
+}
+
+// Who sees a team's markers: its lane seats outside the scene.
+playergroup gf_ZoneFlagViewers (int lp_viewer) {
+    playergroup lv_g = PlayerGroupEmpty();
+    int lv_p;
+
+    for (lv_p = 1; lv_p <= 6; lv_p += 1) {
+        if (gf_ZoneTeamOf(lv_p) == lp_viewer && !gf_SceneActive(lv_p)) {
+            PlayerGroupAdd(lv_g, lv_p);
+        }
+    }
+    return lv_g;
+}
+
+// Every player not in lp_who.
+playergroup gf_ZoneFlagOthers (playergroup lp_who) {
+    playergroup lv_g = PlayerGroupEmpty();
+    int lv_p;
+
+    for (lv_p = 0; lv_p <= 15; lv_p += 1) {
+        if (!PlayerGroupHasPlayer(lp_who, lv_p)) {
+            PlayerGroupAdd(lv_g, lv_p);
+        }
+    }
+    return lv_g;
+}
+
+void gf_ZoneMinimapRefresh () {
+    int lv_z;
+    int lv_t;
+    int lv_look;
+    int lv_c;
+    string lv_tip;
+    playergroup lv_who;
+    playergroup lv_rest;
+
+    if (!gv_zoneFlagsMade) {
+        gf_ZoneFlagsCreate();
+    }
+    for (lv_t = c_ZONE_TERRAN; lv_t <= c_ZONE_ZERG; lv_t += 1) {
+        lv_who = gf_ZoneFlagViewers(lv_t);
+        lv_rest = gf_ZoneFlagOthers(lv_who);
+        for (lv_z = 0; lv_z < gv_zoneCount; lv_z += 1) {
+            lv_c = gv_zoneFlag[lv_z][lv_t];
+            lv_look = gf_ZoneLook(gv_zoneState[lv_z], lv_t);
+            if (lv_look != gv_zoneFlagLook[lv_z][lv_t]) {
+                gv_zoneFlagLook[lv_z][lv_t] = lv_look;
+                DialogControlSetPropertyAsColor(lv_c, c_triggerControlPropertyColor, PlayerGroupAll(), gf_ZoneLookColor(lv_look));
+                DialogControlSetPropertyAsInt(lv_c, c_triggerControlPropertyAlpha, PlayerGroupAll(), gf_ZoneLookAlpha(lv_look));
+            }
+            lv_tip = gf_ZoneFlagTipText(lv_z, lv_t);
+            if (lv_tip != gv_zoneFlagTip[lv_z][lv_t]) {
+                gv_zoneFlagTip[lv_z][lv_t] = lv_tip;
+                DialogControlSetPropertyAsText(lv_c, c_triggerControlPropertyTooltip, PlayerGroupAll(), StringToText(lv_tip));
+            }
+            DialogControlSetVisible(lv_c, lv_who, true);
+            DialogControlSetVisible(lv_c, lv_rest, false);
+        }
+    }
+}

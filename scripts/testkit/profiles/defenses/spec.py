@@ -30,10 +30,11 @@ from pathlib import Path
 
 import workpaths
 from project_root import project_root
-
-from ...map_builder import TestMapSpec
-from ...runner import TestRunSpec
-from ..registry import PROFILE_BANKS, profile_output
+from testkit.bank import BankData, BankValue
+from testkit.checks import CheckResult, Checks, verdict
+from testkit.map_builder import TestMapSpec
+from testkit.profiles.registry import PROFILE_BANKS, profile_output
+from testkit.runner import TestContext, TestRunSpec
 
 ROOT = project_root()
 GROUPS = ("stats", "sunken", "spore")
@@ -42,19 +43,30 @@ PLACED_CANNON = 14
 TUNED_LIFE = 2000
 SUNKEN_HIT = 50  # Marine: armor 0
 SUNKEN_PERIOD_MS = 1200
-STOCK = {
+STOCK: dict[str, dict[str, BankValue]] = {
     "Infestor": {"LifeMax": 90, "EnergyMax": 200},
     "InfestorBurrowed": {"LifeMax": 90},
-    "SpineCrawler": {"LifeMax": 300, "Weapon1": "ImpalerTentacle", "Weapon1Range100": 700, "PeriodMs": 1850},
-    "SporeCrawler": {"LifeMax": 400, "Weapon1": "AcidSpew", "Weapon1Range100": 700, "PeriodMs": 861},
+    "SpineCrawler": {"LifeMax": 300, "Weapon1": "ImpalerTentacle", "Weapon1Range100": 700},
+    "SporeCrawler": {"LifeMax": 400, "Weapon1": "AcidSpew", "Weapon1Range100": 700},
 }
+STOCK_PERIOD_MS = {"SpineCrawler": 1850, "SporeCrawler": 861}
+PERIOD_TOL = 0.1  # a stock weapon period within 10 %
 QUEEN_WEAPONS = {"AcidSpines", "Talons", "TalonsMissile"}
+SCALE_TOL = 1e-6
+SUNKEN_GAP_MS = (900, 1600)  # median gap between Sunken hits
+SPORE_HIT = (40, 45)  # SporeCrawlerU on a Mutalisk, armor 0 to 2
+SPORE_GAP_MS = (3000, 5000)  # median gap between Spore Cannon hits
+
+
+class UnknownGroup(SystemExit):
+    def __init__(self, group: str) -> None:
+        super().__init__(f"unknown defenses group: {group}; choose all or one of {', '.join(GROUPS)}")
 
 
 def selected_group() -> str:
     group = os.environ.get("SC2_TEST_GROUP", "all")
     if group != "all" and group not in GROUPS:
-        raise SystemExit(f"unknown defenses group: {group}; choose all or one of {', '.join(GROUPS)}")
+        raise UnknownGroup(group)
     return group
 
 
@@ -71,42 +83,45 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def hits(log: str | None) -> list[tuple[int, int]]:
+def hits(log: str) -> list[tuple[int, int]]:
     """The "ms:amount " log of gf_DefWatch as (ms, amount) pairs."""
-    out = []
-    for item in (log or "").split():
+    out: list[tuple[int, int]] = []
+    for item in log.split():
         ms, amount = item.split(":")
         out.append((int(ms), int(amount)))
     return out
+
+
+def _hits(checks: Checks, s: str, key: str) -> list[tuple[int, int]]:
+    """The banked hit log; a missing log is a FAIL and gives no hits."""
+    log = checks.need_text(s, "", key)
+    return [] if log is None else hits(log)
 
 
 def gaps(pairs: list[tuple[int, int]]) -> list[int]:
     return [b[0] - a[0] for a, b in itertools.pairwise(pairs)]
 
 
-def is_unit_scale(text) -> bool:
-    """An actor Scale as the catalog reads it ("1.000000", "1,1,1"), or unset."""
-    if text in (None, ""):
+def is_unit_scale(text: BankValue | None) -> bool:
+    """An actor Scale as the catalog reads it ("1.000000", "1,1,1"). Unset (None or "") is the stock scale 1."""
+    if text is None or text == "":
         return True
     try:
-        return all(abs(float(part) - 1.0) < 1e-6 for part in str(text).split(","))
+        return all(abs(float(part) - 1.0) < SCALE_TOL for part in str(text).split(","))
     except ValueError:
         return False
 
 
-def _record(checks, section: str, key: str, ok: bool, got, want: str) -> None:
-    status = "PASS" if ok else "FAIL"
-    print(f"{section} {key}: got={got} want={want} {status}")
-    checks.results.append({"section": section, "tag": "", "key": key, "got": str(got), "want": want, "status": status})
-    if not ok:
-        checks.failures += 1
+def _record(checks: Checks, result: CheckResult) -> None:
+    print(result.line())
+    checks.add(result)
 
 
-def check_placed(checks) -> None:
+def check_placed(checks: Checks) -> None:
     s = "placed"
     print(f"{s} raw: {checks.data.get(s, {})}")
     checks.eq(s, "", "SunkenColony", PLACED_SUNKEN)
@@ -116,21 +131,30 @@ def check_placed(checks) -> None:
     checks.eq(s, "", "SporeCrawler", 0)
 
 
-def check_stats(checks) -> None:
+def check_stats(checks: Checks) -> None:
     s = "stats"
     print(f"{s} raw: {checks.data.get(s, {})}")
     checks.true(s, "", "spot")
     for unit, want in STOCK.items():
         for key, value in want.items():
-            if key == "PeriodMs":
-                checks.between(s, unit, "Weapon1PeriodMs", int(value * 0.9), int(value * 1.1))
-            else:
-                checks.eq(s, unit, key, value)
-    for unit in ("SpineCrawler", "SporeCrawler"):
+            checks.eq(s, unit, key, value)
+    for unit, period in STOCK_PERIOD_MS.items():
+        low, high = int(period * (1 - PERIOD_TOL)), int(period * (1 + PERIOD_TOL))
+        checks.between(s, unit, "Weapon1PeriodMs", low, high)
         checks.eq(s, unit, "WeaponCount", 1)
-    count = checks.value(s, "Queen", "WeaponCount") or 0
-    got = {checks.value(s, "Queen", f"Weapon{i}") for i in range(1, count + 1)}
-    _record(checks, s, "QueenWeapons", got == QUEEN_WEAPONS, sorted(str(g) for g in got), str(sorted(QUEEN_WEAPONS)))
+    count = checks.whole(s, "Queen", "WeaponCount")
+    got = set() if count is None else {checks.value(s, "Queen", f"Weapon{i}") for i in range(1, count + 1)}
+    _record(
+        checks,
+        CheckResult(
+            section=s,
+            tag="",
+            key="QueenWeapons",
+            got=str(sorted(str(g) for g in got)),
+            want=str(sorted(QUEEN_WEAPONS)),
+            status=verdict(got == QUEEN_WEAPONS),
+        ),
+    )
     checks.eq(s, "SunkenColony", "LifeMax", TUNED_LIFE)
     checks.eq(s, "SunkenColony", "Weapon1", "SunkenColony")
     checks.eq(s, "SunkenColony", "Weapon1Range100", 700)
@@ -143,40 +167,90 @@ def check_stats(checks) -> None:
     checks.eq(s, "SporeCannon", "Footprint", "Footprint3x3Contour")
     # Negative case: the old 2x cannon scale is gone.
     scale = checks.value(s, "SporeCannon", "ActorScale")
-    _record(checks, s, "SporeCannonActorScale", is_unit_scale(scale), scale, "stock (unset or 1)")
+    _record(
+        checks,
+        CheckResult(
+            section=s,
+            tag="",
+            key="SporeCannonActorScale",
+            got=str(scale),
+            want="stock (unset or 1)",
+            status=verdict(is_unit_scale(scale)),
+        ),
+    )
 
 
-def check_sunken(checks) -> None:
+def check_sunken(checks: Checks) -> None:
     s = "sunken"
     print(f"{s} raw: {checks.data.get(s, {})}")
     checks.true(s, "", "spot")
-    ground = hits(checks.value(s, "", "groundLog"))
+    ground = _hits(checks, s, "groundLog")
     amounts = sorted({a for _ms, a in ground})
-    _record(checks, s, "groundAmounts", amounts == [SUNKEN_HIT], amounts, f"[{SUNKEN_HIT}]")
+    _record(
+        checks,
+        CheckResult(
+            section=s,
+            tag="",
+            key="groundAmounts",
+            got=str(amounts),
+            want=f"[{SUNKEN_HIT}]",
+            status=verdict(amounts == [SUNKEN_HIT]),
+        ),
+    )
     # 9 s at 1.2 s: about 7 shots; the stock 2.1 s gives at most 5.
     checks.between(s, "", "groundHits", 6, 9)
     step = gaps(ground)
     median = statistics.median(step) if step else None
-    _record(checks, s, "groundGapMedianMs", median is not None and 900 <= median <= 1600, median, "900..1600")
+    _record(
+        checks,
+        CheckResult(
+            section=s,
+            tag="",
+            key="groundGapMedianMs",
+            got=str(median),
+            want=f"{SUNKEN_GAP_MS[0]}..{SUNKEN_GAP_MS[1]}",
+            status=verdict(median is not None and SUNKEN_GAP_MS[0] <= median <= SUNKEN_GAP_MS[1]),
+        ),
+    )
     # Negative case: no shot at an air unit.
     checks.eq(s, "", "airHits", 0)
     checks.eq(s, "", "airLost", 0)
 
 
-def check_spore(checks) -> None:
+def check_spore(checks: Checks) -> None:
     s = "spore"
     print(f"{s} raw: {checks.data.get(s, {})}")
     checks.true(s, "", "spot")
     # Range 20, past the stock crawler 7. 14 s at period 4: 2 to 4 hits.
     checks.between(s, "", "airHits", 2, 4)
-    air = hits(checks.value(s, "", "airLog"))
+    air = _hits(checks, s, "airLog")
     amounts = sorted({a for _ms, a in air})
     # SporeCrawlerU on a Mutalisk (Biological): 15 + 30 less armor. Raw
     # amounts are printed above; the window allows armor 0 to 2.
-    _record(checks, s, "airAmounts", bool(amounts) and all(40 <= a <= 45 for a in amounts), amounts, "each 40..45")
+    _record(
+        checks,
+        CheckResult(
+            section=s,
+            tag="",
+            key="airAmounts",
+            got=str(amounts),
+            want=f"each {SPORE_HIT[0]}..{SPORE_HIT[1]}",
+            status=verdict(bool(amounts) and all(SPORE_HIT[0] <= a <= SPORE_HIT[1] for a in amounts)),
+        ),
+    )
     step = gaps(air)
     median = statistics.median(step) if step else None
-    _record(checks, s, "airGapMedianMs", median is not None and 3000 <= median <= 5000, median, "3000..5000")
+    _record(
+        checks,
+        CheckResult(
+            section=s,
+            tag="",
+            key="airGapMedianMs",
+            got=str(median),
+            want=f"{SPORE_GAP_MS[0]}..{SPORE_GAP_MS[1]}",
+            status=verdict(median is not None and SPORE_GAP_MS[0] <= median <= SPORE_GAP_MS[1]),
+        ),
+    )
     # The same cannon at 5, inside the stock crawler range: 9 s, 2 to 3 hits.
     checks.between(s, "", "airNearHits", 2, 3)
     # Negative case: no shot at a ground unit.
@@ -190,10 +264,7 @@ def check_spore(checks) -> None:
 CHECKS = {"stats": check_stats, "sunken": check_sunken, "spore": check_spore}
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.eq("meta", "", "realClicks", 0)
     check_placed(checks)

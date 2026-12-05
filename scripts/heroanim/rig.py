@@ -7,15 +7,40 @@ axis tuning (operator 2026-11-21: a copied torso axis tilted a body sideways).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict
 
-from hitvolumes.shapes import axis, columns, inverse, norm
+from character_anim_m3 import AXES, Axis, KickSpec
+from hitvolumes.shapes import Matrix4, axis, columns, inverse, norm
 
 MODEL_SIDE = 0  # model X: left-right
 MODEL_UP = 2  # model Z
 FRAME_MS = 1000.0 / 30.0  # the stock clips are keyed at 30 frames per second
+MIN_AXIS_LENGTH = 1e-9  # a rest axis shorter than this has no direction
+
+
+class NamedBone(Protocol):
+    @property
+    def name(self) -> str | None: ...
+
+
+class RestPosition(Protocol):
+    """An m3 IREF: the inverse of a bone's rest transform, model space."""
+
+    @property
+    def matrix(self) -> Matrix4: ...
+
+
+class RestModel(Protocol):
+    """What the rest-pose axis reads of an m3 model."""
+
+    @property
+    def bones(self) -> Sequence[NamedBone]: ...
+    @property
+    def absoluteInverseBoneRestPositions(self) -> Sequence[RestPosition]: ...
 
 
 class HeroRig(BaseModel):
@@ -32,11 +57,10 @@ class HeroRig(BaseModel):
     attack_roots: tuple[str, ...]
     lower_roots: tuple[str, ...]
     turn_bone: str  # the pelvis: walk direction clips turn the legs about it
-    unit_speed: float
     pitch_bones: tuple[str, ...]  # the torso bones the aim pitch turns
     pitch_weights: tuple[float, ...]
     kick_bones: tuple[str, ...]
-    kick_axis: str
+    kick_axis: Axis
     kick_sign: float
     kick_degrees: float
     head_bone: str
@@ -63,6 +87,22 @@ class HeroRig(BaseModel):
         """The upper-body copy of `aim_source` (character_anim_assets CLIP_JOBS)."""
         return self.aim_source + " Arm Alternate"
 
+    def kick(self, start_ms: int, duration_ms: int) -> KickSpec:
+        """The recoil of the aim attack clips, from start_ms for duration_ms."""
+        return KickSpec(
+            bones=self.kick_bones,
+            axis=self.kick_axis,
+            sign=self.kick_sign,
+            degrees=self.kick_degrees,
+            start_ms=start_ms,
+            duration_ms=duration_ms,
+        )
+
+
+class NodAxesDiffer(ValueError):
+    def __init__(self, bones: tuple[str, ...], found: set[tuple[Axis, float]]) -> None:
+        super().__init__(f"pitch bones {bones} have different nod axes: {sorted(found)}")
+
 
 HEROES: dict[str, HeroRig] = {
     "tosh": HeroRig(
@@ -74,7 +114,6 @@ HEROES: dict[str, HeroRig] = {
         attack_roots=("BoneShoulderL", "BoneShoulderR", "BoneHead"),
         lower_roots=("BoneWaist", "Root", "Main"),
         turn_bone="BoneWaist",
-        unit_speed=3.1015,
         pitch_bones=("BoneSpine01",),
         pitch_weights=(1.0,),
         kick_bones=("BoneShoulderR",),
@@ -95,7 +134,6 @@ HEROES: dict[str, HeroRig] = {
         attack_roots=("Box04", "Box05", "Bone29"),
         lower_roots=("Box01", "Bone34", "Bone34(mirrored)", "Root", "Bone_Link_Object"),
         turn_bone="Box01",
-        unit_speed=2.5,
         pitch_bones=("Bone07",),
         pitch_weights=(1.0,),
         kick_bones=("Box04",),
@@ -124,32 +162,32 @@ HEROES: dict[str, HeroRig] = {
 }
 
 
-def rest_axis(model, bone: str, row: int) -> tuple[str, float]:
+def rest_axis(model: RestModel, bone: str, row: int) -> tuple[Axis, float]:
     """The bone's local axis closest to model axis `row`, and the sign of
     that alignment, in the rest pose."""
     index = next(i for i, item in enumerate(model.bones) if item.name == bone)
     rest = inverse(columns(model.absoluteInverseBoneRestPositions[index].matrix))
-    dots = [rest[row][c] / max(1e-9, norm(axis(rest, c))) for c in range(3)]
+    dots = [rest[row][c] / max(MIN_AXIS_LENGTH, norm(axis(rest, c))) for c in range(3)]
     best = max(range(3), key=lambda c: abs(dots[c]))
-    return "XYZ"[best], (1.0 if dots[best] > 0.0 else -1.0)
+    return AXES[best], (1.0 if dots[best] > 0.0 else -1.0)
 
 
-def yaw_axis(model, bone: str) -> tuple[str, float]:
+def yaw_axis(model: RestModel, bone: str) -> tuple[Axis, float]:
     """Local axis and sign of a turn about model up: a positive angle turns
     counter-clockwise seen from above, as a rising camera yaw does."""
     return rest_axis(model, bone, MODEL_UP)
 
 
-def pitch_axis(model, bone: str) -> tuple[str, float]:
+def pitch_axis(model: RestModel, bone: str) -> tuple[Axis, float]:
     """Local axis and sign of a nod: a positive angle turns the front up.
     The model faces -Y, so that is a turn about model -X."""
     name, side = rest_axis(model, bone, MODEL_SIDE)
     return name, -side
 
 
-def shared_pitch_axis(model, bones: tuple[str, ...]) -> tuple[str, float]:
+def shared_pitch_axis(model: RestModel, bones: tuple[str, ...]) -> tuple[Axis, float]:
     """The nod axis of a chain of bones that pitch together."""
     found = {pitch_axis(model, bone) for bone in bones}
     if len(found) != 1:
-        raise ValueError(f"pitch bones {bones} have different nod axes: {sorted(found)}")
+        raise NodAxesDiffer(bones, found)
     return found.pop()

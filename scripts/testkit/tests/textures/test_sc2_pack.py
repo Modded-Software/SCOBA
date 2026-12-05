@@ -7,7 +7,6 @@ from hdtex.core.interfaces import GameError
 from hdtex.sc2 import check, game
 from hdtex.sc2.packaged import HD_MODEL_DIR
 from hdtex.sc2.sources import HD_DIR
-
 from testkit.tests.textures.sc2_fixtures import (
     ASSETS,
     MAP_FILES,
@@ -32,17 +31,11 @@ class PackageTest(PackCase):
         self.pick_terrain()
         record = package.package(self.dataset(), self.map_dir)
         path = f"{HD_DIR}\\grass_normal_scoba_hd.dds"
-        self.assertEqual(record["textures"][T + "grass_normal.dds"]["path"], path)
-        kept = self.store.game(game.ID).variant_file(
-            STORED + "grass_normal.dds", "fast", 256
-        )
+        self.assertEqual(record.textures[T + "grass_normal.dds"].path, path)
+        kept = self.store.game(game.ID).variant_file(STORED + "grass_normal.dds", "fast", 256)
         self.assertEqual(self.map_file(path).read_bytes(), kept.read_bytes())
-        self.assertEqual(
-            self.value("TerrainTexData.xml", "CTerrainTex", "Grass", "Normalmap"), path
-        )
-        self.assertEqual(
-            self.value("TerrainTexData.xml", "CTerrainTex", "Dirt", "Normalmap"), path
-        )
+        self.assertEqual(self.value("TerrainTexData.xml", "CTerrainTex", "Grass", "Normalmap"), path)
+        self.assertEqual(self.value("TerrainTexData.xml", "CTerrainTex", "Dirt", "Normalmap"), path)
         self.assertEqual(
             self.value("TerrainTexData.xml", "CTerrainTex", "Grass", "Texture"),
             f"{HD_DIR}\\grass_scoba_hd.dds",
@@ -59,12 +52,7 @@ class PackageTest(PackCase):
     ) -> None:
         self.pick_terrain()
         package.package(self.dataset(), self.map_dir)
-        rock = [
-            item["path"]
-            for item in model_layers(
-                self.map_file(f"{HD_MODEL_DIR}\\Rock.m3").read_bytes()
-            )
-        ]
+        rock = [item.path for item in model_layers(self.map_file(f"{HD_MODEL_DIR}\\Rock.m3").read_bytes())]
         self.assertEqual(
             rock[-1],
             f"{HD_DIR}\\grass_scoba_hd.dds",
@@ -72,10 +60,7 @@ class PackageTest(PackCase):
         )
         self.assertEqual(
             rock[:-1],
-            [
-                item["path"]
-                for item in MODEL_LAYERS["assets\\doodads\\rock\\rock.m3"][:-1]
-            ],
+            [item.path for item in MODEL_LAYERS["assets\\doodads\\rock\\rock.m3"][:-1]],
         )
         self.assertEqual(
             self.value("ModelData.xml", "CModel", "Rock", "Model"),
@@ -95,9 +80,7 @@ class PackageTest(PackCase):
             package.package(self.dataset(), self.map_dir)
         self.assertIn("but not Dirt.Texture", str(refused.exception))
         self.assertNotIn("Grass", str(refused.exception))
-        self.assertEqual(
-            sorted(path.name for path in self.map_dir.iterdir()), MAP_FILES
-        )
+        self.assertEqual(sorted(path.name for path in self.map_dir.iterdir()), MAP_FILES)
 
     def test_a_built_map_with_a_partly_upscaled_terrain_fails_the_check(self) -> None:
         self.pick_terrain()
@@ -109,18 +92,14 @@ class PackageTest(PackCase):
         self.map_file(f"{HD_DIR}\\Dirt_scoba_hd.dds").unlink()
         with self.assertRaises(GameError) as mixed:
             self.game.check(self.map_dir)
-        self.assertIn(
-            "terrain texture Dirt has no upscaled Texture", str(mixed.exception)
-        )
+        self.assertIn("terrain texture Dirt has no upscaled Texture", str(mixed.exception))
 
     def test_a_terrain_texture_the_map_does_not_paint_with_may_be_upscaled_alone(
         self,
     ) -> None:
-        self.pick(
-            T + "tree_diffuse.dds"
-        )  # the terrain entry Made names it; the map paints with Grass and Dirt
+        self.pick(T + "tree_diffuse.dds")  # the terrain entry Made names it; the map paints with Grass and Dirt
         record = package.package(self.dataset(), self.map_dir)
-        self.assertEqual(sorted(record["textures"]), [T + "tree_diffuse.dds"])
+        self.assertEqual(sorted(record.textures), [T + "tree_diffuse.dds"])
         self.assertEqual(
             self.value("TerrainTexData.xml", "CTerrainTex", "Made", "Texture"),
             f"{HD_DIR}\\tree_diffuse_scoba_hd.dds",
@@ -130,15 +109,9 @@ class PackageTest(PackCase):
         self,
     ) -> None:
         cells = layer("Assets\\Textures\\cells.dds", flipbook=True, grid=(2, 2))
-        self.casc.files[ASSETS + "assets\\doodads\\rock\\rock.m3"] = model_bytes(
-            [cells]
-        )
-        self.casc.files[ASSETS + "assets\\doodads\\tree\\tree_00.m3"] = model_bytes(
-            [cells]
-        )
-        self.casc.files[ASSETS + "assets\\doodads\\mist\\mist.m3"] = model_bytes(
-            [layer("Assets\\Textures\\cells.dds")]
-        )
+        self.casc.files[ASSETS + "assets\\doodads\\rock\\rock.m3"] = model_bytes([cells])
+        self.casc.files[ASSETS + "assets\\doodads\\tree\\tree_00.m3"] = model_bytes([cells])
+        self.casc.files[ASSETS + "assets\\doodads\\mist\\mist.m3"] = model_bytes([layer("Assets\\Textures\\cells.dds")])
         found = self.dataset().texture(T + "cells.dds")
         self.assertEqual(
             (found.grid, found.role, found.users),
@@ -152,21 +125,11 @@ class PackageTest(PackCase):
         package.package(self.dataset(), self.map_dir)
         path = f"{HD_DIR}\\cells_scoba_hd_m.dds"
         self.assertEqual(
-            [
-                item["path"]
-                for item in model_layers(
-                    self.map_file(f"{HD_MODEL_DIR}\\Rock.m3").read_bytes()
-                )
-            ],
+            [item.path for item in model_layers(self.map_file(f"{HD_MODEL_DIR}\\Rock.m3").read_bytes())],
             [path],
         )
         self.assertEqual(
-            [
-                item["path"]
-                for item in model_layers(
-                    self.map_file(f"{HD_MODEL_DIR}\\Tree_00.m3").read_bytes()
-                )
-            ],
+            [item.path for item in model_layers(self.map_file(f"{HD_MODEL_DIR}\\Tree_00.m3").read_bytes())],
             [path],
         )
         self.assertFalse(
@@ -182,12 +145,10 @@ class PackageTest(PackCase):
         record = package.package(self.dataset(), self.map_dir)
         path = f"{HD_DIR}\\tree_normal_scoba_hd_m.dds"
         self.assertEqual(
-            [(one["asset"], one["variant"], one["path"]) for one in record["files"]],
+            [(one.asset, one.variant, one.path) for one in record.files],
             [(T + "tree_normal.dds", "fast@256", path)],
         )
-        self.assertEqual(
-            record["textures"], {}, "a model texture is no bake of its own"
-        )
+        self.assertEqual(record.textures, {}, "a model texture is no bake of its own")
         # A `CModel` finds its texture slots by the start of a file name (TextureDeclares Prefix): the start stays.
         self.assertTrue(path.rsplit("\\", 1)[-1].startswith("tree_normal"), path)
         self.assertFalse(
@@ -196,7 +157,7 @@ class PackageTest(PackCase):
         )
         first = model_layers(self.map_file(f"{HD_MODEL_DIR}\\Tree_00.m3").read_bytes())
         self.assertEqual(
-            [item["path"] for item in first],
+            [item.path for item in first],
             [
                 "Assets\\Textures\\tree_diffuse.dds",
                 path,
@@ -237,20 +198,14 @@ class PackageTest(PackCase):
         package.package(self.dataset(), self.map_dir)
         again = game.Sc2Game(self.casc, self.game.index)
         again.use(SCOBA, self.map_dir)
-        self.assertEqual(
-            {texture.asset: texture for texture in again.textures(SCOBA)}, before
-        )
+        self.assertEqual({texture.asset: texture for texture in again.textures(SCOBA)}, before)
 
     def test_with_every_pick_the_original_nothing_is_written(self) -> None:
-        self.assertEqual(package.package(self.dataset(), self.map_dir)["textures"], {})
-        self.assertEqual(
-            sorted(path.name for path in self.map_dir.iterdir()), MAP_FILES
-        )
+        self.assertEqual(package.package(self.dataset(), self.map_dir).textures, {})
+        self.assertEqual(sorted(path.name for path in self.map_dir.iterdir()), MAP_FILES)
 
     def test_two_picked_textures_with_one_file_name_are_refused(self) -> None:
-        self.casc.files[ASSETS + "assets\\other\\tree_normal.dds"] = self.casc.files[
-            STORED + "tree_normal.dds"
-        ]
+        self.casc.files[ASSETS + "assets\\other\\tree_normal.dds"] = self.casc.files[STORED + "tree_normal.dds"]
         self.casc.files[ASSETS + "assets\\doodads\\mist\\mist.m3"] = model_bytes(
             [layer("Assets\\Other\\tree_normal.dds", "normalLayer")]
         )

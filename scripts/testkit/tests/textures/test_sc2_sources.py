@@ -1,9 +1,11 @@
-"""What StarCraft II's data says: a map's files, catalogs, the storage's archives, model particles, roles (R-HD-3, 4, 53, 56)."""
+"""What StarCraft II's data says: a map's files, catalogs, the storage's archives, model particles, roles.
+
+R-HD-3, 4, 53, 56.
+"""
 
 from __future__ import annotations
 
 import tempfile
-import types
 import unittest
 from pathlib import Path
 
@@ -12,7 +14,7 @@ from hdtex.sc2 import game, m3tex, modelindex, sources
 from hdtex.sc2.catalog import Catalog, CatalogError
 from hdtex.sc2.sources import DEPENDENCY_ARCHIVES, SourceError
 from hdtex.sc2.storage import Storage, asset_of
-
+from testkit.tests import m3make
 from testkit.tests.textures.fixtures import SIZE, colour_rgba, normal_rgba, texture_file
 from testkit.tests.textures.sc2_fixtures import (
     ASSETS,
@@ -21,6 +23,7 @@ from testkit.tests.textures.sc2_fixtures import (
     FakeCasc,
     free_red_normal,
 )
+from vendor.m3addon import m3
 
 ARCHIVES = DEPENDENCY_ARCHIVES["campaigns/voidstory.sc2campaign"]
 
@@ -33,7 +36,8 @@ ACTORS = """<Catalog>
 MODELS = """<Catalog>
 <CModel default="1"><Radius value="0.5"/></CModel>
 <CModel default="1" id="Doodad"><Model value="Assets\\Doodads\\##id##\\##id##.m3"/></CModel>
-<CModel default="1" id="Building"><?token id="Race" value="Neutral"?><Model value="Assets\\Buildings\\##Race##\\##id##\\##id##.m3"/></CModel>
+<CModel default="1" id="Building"><?token id="Race" value="Neutral"?>\
+<Model value="Assets\\Buildings\\##Race##\\##id##\\##id##.m3"/></CModel>
 <CModel id="Rock" parent="Doodad"/>
 <CModel id="CommandCenter" parent="Building" Race="Terran"/>
 <CModel id="PsiDecimator" parent="Building"><Model value="Assets\\Doodads\\Psi\\Psi.m3"/></CModel>
@@ -48,18 +52,14 @@ class MapFilesTest(unittest.TestCase):
         (self.map_dir / "DocumentInfo").write_text(DOCUMENT_INFO)
 
     def paint(self, *names: str) -> None:
-        rows = "".join(
-            f'<texture i="{index}" name="{name}"/>' for index, name in enumerate(names)
-        )
+        rows = "".join(f'<texture i="{index}" name="{name}"/>' for index, name in enumerate(names))
         (self.map_dir / sources.TERRAIN_FILE).write_text(
             f'<terrain><textureList num="64">{rows}<texture i="63" name=""/></textureList></terrain>'
         )
 
     def test_texture_ids_keep_order_and_drop_repeats_and_empty_slots(self) -> None:
         self.paint("Zerus7", "Zerus6", "Zerus7")
-        self.assertEqual(
-            sources.terrain_texture_ids(self.map_dir), ["Zerus7", "Zerus6"]
-        )
+        self.assertEqual(sources.terrain_texture_ids(self.map_dir), ["Zerus7", "Zerus6"])
 
     def test_a_map_without_textures_is_an_error(self) -> None:
         self.paint()
@@ -69,15 +69,11 @@ class MapFilesTest(unittest.TestCase):
     def test_archives_come_in_load_order(self) -> None:
         archives = sources.map_archives(self.map_dir)
         self.assertEqual(archives, ARCHIVES)
-        self.assertLess(
-            archives.index("mods\\liberty.sc2mod"), archives.index("mods\\swarm.sc2mod")
-        )
+        self.assertLess(archives.index("mods\\liberty.sc2mod"), archives.index("mods\\swarm.sc2mod"))
 
     def test_an_unknown_dependency_and_a_map_without_one_are_errors(self) -> None:
         (self.map_dir / "DocumentInfo").write_text(
-            DOCUMENT_INFO.replace(
-                "Campaigns/VoidStory.SC2Campaign", "Mods/Other.SC2Mod"
-            )
+            DOCUMENT_INFO.replace("Campaigns/VoidStory.SC2Campaign", "Mods/Other.SC2Mod")
         )
         with self.assertRaisesRegex(SourceError, "unknown dependency"):
             sources.map_archives(self.map_dir)
@@ -92,9 +88,7 @@ class MapFilesTest(unittest.TestCase):
             sources.stored_name("Assets/Textures\\Zerus_1.dds"),
             "assets\\textures\\zerus_1.dds",
         )
-        self.assertEqual(
-            sources.file_name("Assets/Textures\\Zerus_1.dds"), "Zerus_1.dds"
-        )
+        self.assertEqual(sources.file_name("Assets/Textures\\Zerus_1.dds"), "Zerus_1.dds")
 
 
 class ArchiveTest(unittest.TestCase):
@@ -120,11 +114,9 @@ class ArchiveTest(unittest.TestCase):
             "mods\\liberty.sc2mod\\base.sc2assets\\assets\\textures\\zerus_1.dds",
             ARCHIVES,
         )
-        last = asset_of(
-            "mods\\void.sc2mod\\base.sc2assets\\assets\\textures\\zerus_1.dds", ARCHIVES
-        )
-        self.assertIsNotNone(first)
-        self.assertIsNotNone(last)
+        last = asset_of("mods\\void.sc2mod\\base.sc2assets\\assets\\textures\\zerus_1.dds", ARCHIVES)
+        if first is None or last is None:
+            self.fail(f"an archive the dataset loads does not count: {first}, {last}")
         self.assertLess(first[0], last[0])
         self.assertEqual(first[1], last[1])
 
@@ -145,14 +137,10 @@ class ArchiveTest(unittest.TestCase):
         liberty = ASSETS + TEXTURES + "grass.dds"
         void = "mods\\void.sc2mod\\base.sc2assets\\" + TEXTURES + "grass.dds"
         root = "mods\\swarm.sc2mod\\" + TEXTURES + "only_here.dds"
-        other = (
-            "mods\\novastoryassets.sc2mod\\base.sc2assets\\" + TEXTURES + "grass.dds"
-        )
+        other = "mods\\novastoryassets.sc2mod\\base.sc2assets\\" + TEXTURES + "grass.dds"
         with tempfile.TemporaryDirectory() as keep:
             self.assertEqual(
-                Storage("stock", None, casc, Path(keep)).origin(
-                    "Assets/Textures/Grass.dds"
-                ),
+                Storage("stock", None, casc, Path(keep)).origin("Assets/Textures/Grass.dds"),
                 liberty,
             )
             casc.files.update({void: b"", root: b"", other: b""})
@@ -167,9 +155,7 @@ class ArchiveTest(unittest.TestCase):
         base = ASSETS + TEXTURES + "grass.dds"
         teen = "mods\\liberty.sc2mod\\teen.sc2assets\\" + TEXTURES + "grass.dds"
         chinese = "mods\\liberty.sc2mod\\zhcn.sc2assets\\" + TEXTURES + "grass.dds"
-        only_teen = (
-            "mods\\liberty.sc2mod\\teen.sc2assets\\" + TEXTURES + "only_teen.dds"
-        )
+        only_teen = "mods\\liberty.sc2mod\\teen.sc2assets\\" + TEXTURES + "only_teen.dds"
         later = "mods\\void.sc2mod\\teen.sc2assets\\" + TEXTURES + "grass.dds"
         casc.files.update({teen: b"", chinese: b"", only_teen: b""})
         with tempfile.TemporaryDirectory() as keep:
@@ -180,17 +166,13 @@ class ArchiveTest(unittest.TestCase):
             # Negative: a variant of an archive loaded later does not beat the base file of an earlier one.
             casc.files[later] = b""
             self.assertEqual(
-                Storage("stock", None, casc, Path(keep)).origin(
-                    "Assets/Textures/Grass.dds"
-                ),
+                Storage("stock", None, casc, Path(keep)).origin("Assets/Textures/Grass.dds"),
                 base,
             )
             # Among variants alone, the archive loaded last wins.
             casc.files[later.replace("grass", "only_teen")] = b""
             self.assertEqual(
-                Storage("stock", None, casc, Path(keep)).origin(
-                    "Assets/Textures/only_teen.dds"
-                ),
+                Storage("stock", None, casc, Path(keep)).origin("Assets/Textures/only_teen.dds"),
                 later.replace("grass", "only_teen"),
             )
 
@@ -209,17 +191,13 @@ class ArchiveTest(unittest.TestCase):
                 casc = FakeCasc()
                 casc.files.update(dict.fromkeys(order, b""))
                 self.assertEqual(
-                    Storage("stock", None, casc, Path(keep)).origin(
-                        "Assets/Textures/sign.dds"
-                    ),
+                    Storage("stock", None, casc, Path(keep)).origin("Assets/Textures/sign.dds"),
                     english,
                 )
             # Negative: another language of an archive loaded later does not beat the installed one.
             casc.files[late_german] = b""
             self.assertEqual(
-                Storage("stock", None, casc, Path(keep)).origin(
-                    "Assets/Textures/sign.dds"
-                ),
+                Storage("stock", None, casc, Path(keep)).origin("Assets/Textures/sign.dds"),
                 english,
             )
             # No installed-language file: one answer for every listing order.
@@ -227,9 +205,7 @@ class ArchiveTest(unittest.TestCase):
                 casc = FakeCasc()
                 casc.files.update(dict.fromkeys(order, b""))
                 self.assertEqual(
-                    Storage("stock", None, casc, Path(keep)).origin(
-                        "Assets/Textures/sign.dds"
-                    ),
+                    Storage("stock", None, casc, Path(keep)).origin("Assets/Textures/sign.dds"),
                     polish,
                 )
 
@@ -240,26 +216,18 @@ class CatalogResolveTest(unittest.TestCase):
         self.actors = Catalog([ACTORS])
 
     def test_a_field_comes_from_the_parent_with_the_id_filled_in(self) -> None:
-        self.assertEqual(
-            self.models.need("Rock", "Model"), "Assets\\Doodads\\Rock\\Rock.m3"
-        )
+        self.assertEqual(self.models.need("Rock", "Model"), "Assets\\Doodads\\Rock\\Rock.m3")
 
     def test_a_token_is_an_attribute_of_the_entry_or_a_declared_default(self) -> None:
         self.assertEqual(
             self.models.need("CommandCenter", "Model"),
             "Assets\\Buildings\\Terran\\CommandCenter\\CommandCenter.m3",
         )
-        both = Catalog(
-            [MODELS, '<Catalog><CModel id="Hut" parent="Building"/></Catalog>']
-        )
-        self.assertEqual(
-            both.need("Hut", "Model"), "Assets\\Buildings\\Neutral\\Hut\\Hut.m3"
-        )
+        both = Catalog([MODELS, '<Catalog><CModel id="Hut" parent="Building"/></Catalog>'])
+        self.assertEqual(both.need("Hut", "Model"), "Assets\\Buildings\\Neutral\\Hut\\Hut.m3")
 
     def test_an_own_value_beats_the_parent(self) -> None:
-        self.assertEqual(
-            self.models.need("PsiDecimator", "Model"), "Assets\\Doodads\\Psi\\Psi.m3"
-        )
+        self.assertEqual(self.models.need("PsiDecimator", "Model"), "Assets\\Doodads\\Psi\\Psi.m3")
 
     def test_an_entry_without_a_parent_takes_the_class_default_and_that_of_the_base_class(
         self,
@@ -284,38 +252,33 @@ class CatalogResolveTest(unittest.TestCase):
 
     def test_an_unknown_entry_a_missing_parent_and_a_loop_are_errors(self) -> None:
         broken = Catalog(
-            [
-                '<Catalog><CModel id="A" parent="B"/><CModel id="B" parent="A"/><CModel id="C" parent="Gone"/></Catalog>'
-            ]
+            ['<Catalog><CModel id="A" parent="B"/><CModel id="B" parent="A"/><CModel id="C" parent="Gone"/></Catalog>']
         )
         for entry in ("Nobody", "A", "C"):
             with self.assertRaises(CatalogError):
                 broken.field(entry, "Model")
 
     def test_a_token_without_a_value_is_an_error(self) -> None:
-        catalog = Catalog(
-            ['<Catalog><CModel id="A"><Model value="##Race##.m3"/></CModel></Catalog>']
-        )
+        catalog = Catalog(['<Catalog><CModel id="A"><Model value="##Race##.m3"/></CModel></Catalog>'])
         with self.assertRaises(CatalogError):
             catalog.field("A", "Model")
 
 
-def particle_model(*systems: tuple[int, int, int], references=((1, 0), (1, 1), (2, 0))):
-    """A model with particle systems (material reference, columns, rows)."""
-    return types.SimpleNamespace(
-        materialReferences=[
-            types.SimpleNamespace(materialType=kind, materialIndex=index)
-            for kind, index in references
-        ],
-        particles=[
-            types.SimpleNamespace(
-                materialReferenceIndex=reference,
-                numberOfColumns=columns,
-                numberOfRows=rows,
-            )
-            for reference, columns, rows in systems
-        ],
-    )
+REFERENCES = ((1, 0), (1, 1), (2, 0))  # (material type, index) of each material reference
+
+
+def particle_model(*systems: tuple[int, int, int]) -> m3.MODL:
+    """A model with particle systems (material reference, columns, rows) and the material references REFERENCES."""
+    made = m3make.new("MODL")
+    for kind, index in REFERENCES:
+        named = m3make.new("MATM")
+        named.materialType, named.materialIndex = kind, index
+        made.materialReferences.append(named)
+    for reference, columns, rows in systems:
+        system = m3make.new("PAR_")
+        system.materialReferenceIndex, system.numberOfColumns, system.numberOfRows = reference, columns, rows
+        made.particles.append(system)
+    return made
 
 
 class FlipGridTest(unittest.TestCase):
@@ -350,34 +313,34 @@ class RoleTest(unittest.TestCase):
     NORMAL = texture_file("normal", normal_rgba())
 
     def use(
-        self, slots=("diffuseLayer",), asset="assets\\textures\\a.dds", **changes
+        self, slots: tuple[str, ...] = ("diffuseLayer",), asset: str = "assets\\textures\\a.dds", **changes: object
     ) -> modelindex.Use:
-        return modelindex.Use(
-            asset,
-            "stored",
-            tuple(slots),
-            ("standardMaterials",),
-            (),
-            False,
-            False,
-            (1, 1),
-        )._replace(**changes)
+        """A use of `asset` by the slots, of no flip book, shown by the storage; `changes` set other fields."""
+        plain = modelindex.Use(
+            asset=asset,
+            origin="stored",
+            slots=slots,
+            materials=("standardMaterials",),
+            files=(),
+            video=False,
+            flipbook=False,
+            grid=(1, 1),
+            others=(),
+            repeats=False,
+        )
+        return modelindex.Use.model_validate({**dict(plain), **changes})
 
     def test_slots_give_the_role(self) -> None:
         self.assertEqual(
             game.role_of(self.use(("diffuseLayer", "specularLayer")), self.PICTURE),
             ("diffuse", ""),
         )
-        self.assertEqual(
-            game.role_of(self.use(("emissiveLayer",)), self.PICTURE), ("diffuse", "")
-        )
+        self.assertEqual(game.role_of(self.use(("emissiveLayer",)), self.PICTURE), ("diffuse", ""))
         self.assertEqual(
             game.role_of(self.use(("specularLayer", "alphaMaskLayer")), self.PICTURE),
             ("data", ""),
         )
-        self.assertEqual(
-            game.role_of(self.use(("normalLayer",)), self.NORMAL), ("normal", "")
-        )
+        self.assertEqual(game.role_of(self.use(("normalLayer",)), self.NORMAL), ("normal", ""))
         self.assertEqual(
             game.role_of(
                 self.use(("normalLayer",)),
@@ -430,28 +393,20 @@ class RoleTest(unittest.TestCase):
         )
         self.assertIn(
             "smaller",
-            game.role_of(self.use(flipbook=True, grid=(SIZE // 16, 1)), self.PICTURE)[
-                1
-            ],
+            game.role_of(self.use(flipbook=True, grid=(SIZE // 16, 1)), self.PICTURE)[1],
         )
 
     def test_another_format_a_small_file_and_no_texture_are_left(self) -> None:
         dxt3 = bytearray(self.PICTURE)
         dxt3[84:88] = b"DXT3"
         self.assertIn("DXT3", game.role_of(self.use(), bytes(dxt3))[1])
-        small = dds.build(
-            16, 16, [bytes(dds.level_size(size, size)) for size in (16, 8, 4, 2, 1)]
-        )
-        self.assertEqual(
-            game.role_of(self.use(), small), (None, "smaller than 32 pixels")
-        )
+        small = dds.build(16, 16, [bytes(dds.level_size(size, size)) for size in (16, 8, 4, 2, 1)])
+        self.assertEqual(game.role_of(self.use(), small), (None, "smaller than 32 pixels"))
         self.assertIsNone(game.role_of(self.use(), b"no texture")[0])
 
     def test_dxt1_with_transparent_pixels_is_left(self) -> None:
         block = bytes([0x00, 0x00, 0xFF, 0xFF]) + (0xFFFFFFFF).to_bytes(4, "little")
-        levels = [
-            block * ((max(4, size) // 4) ** 2) for size in (64, 32, 16, 8, 4, 2, 1)
-        ]
+        levels = [block * ((max(4, size) // 4) ** 2) for size in (64, 32, 16, 8, 4, 2, 1)]
         self.assertEqual(
             game.role_of(self.use(), dds.build(64, 64, levels, b"", "DXT1")),
             (None, "DXT1 with transparent pixels"),

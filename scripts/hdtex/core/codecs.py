@@ -2,20 +2,33 @@
 
 from __future__ import annotations
 
-from types import ModuleType
+from typing import Protocol
 
 import numpy as np
 
 from . import bc1, bc3
 from .registry import CODECS
 
+# CODECS is exported: importing it from here registers the codecs.
+__all__ = ["CODECS", "DXT1", "DXT5", "BlockCodec", "Blocks"]
+
+
+class Blocks(Protocol):
+    """A module that encodes and decodes one 4x4 block format (bc1, bc3)."""
+
+    BLOCK_BYTES: int
+
+    def decode(self, data: bytes, width: int, height: int) -> np.ndarray: ...
+
+    def encode(self, rgba: np.ndarray) -> bytes: ...
+
 
 class BlockCodec:
-    def __init__(self, key: str, blocks: ModuleType, opaque: bool) -> None:
+    def __init__(self, key: str, blocks: Blocks, opaque: bool) -> None:
         self.id = key
         self.opaque = opaque
         self.blocks = blocks
-        self.masks = None  # a FourCC format
+        self.masks: tuple[int, int, int, int] | None = None  # a FourCC format
 
     def level_size(self, width: int, height: int) -> int:
         return bc3.block_count(width, height) * self.blocks.BLOCK_BYTES

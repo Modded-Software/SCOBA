@@ -40,20 +40,45 @@ class PathsError(RuntimeError):
     """A path variable is unknown, unset, blank, relative, or not the folder it should be."""
 
 
+class UnknownName(PathsError):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"{name} is no path variable of SPEC-PATHS")
+
+
+class NotSet(PathsError):
+    def __init__(self, name: str) -> None:
+        super().__init__(
+            f"{name} is not set: start this through make or scripts/playtest.sh, which source scripts/paths.sh"
+        )
+
+
+class Blank(PathsError):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"{name} is blank")
+
+
+class NotAbsolute(PathsError):
+    def __init__(self, name: str, value: str) -> None:
+        super().__init__(f"{name} is not absolute: {value}")
+
+
+class NotFolder(PathsError):
+    def __init__(self, name: str, value: str) -> None:
+        super().__init__(f"{name} is not a folder: {value}")
+
+
 def path(name: str) -> Path:
     """The absolute path in variable `name`, as scripts/paths.sh exported it."""
     if name not in NAMES:
-        raise PathsError(f"{name} is no path variable of SPEC-PATHS")
+        raise UnknownName(name)
     value = os.environ.get(name)
     if value is None:
-        raise PathsError(
-            f"{name} is not set: start this through make or scripts/playtest.sh, which source scripts/paths.sh"
-        )
+        raise NotSet(name)
     if not value.strip():
-        raise PathsError(f"{name} is blank")
+        raise Blank(name)
     found = Path(value)
     if not found.is_absolute():
-        raise PathsError(f"{name} is not absolute: {value}")
+        raise NotAbsolute(name, value)
     if NAMES[name] and not found.is_dir():
-        raise PathsError(f"{name} is not a folder: {value}")
+        raise NotFolder(name, value)
     return found

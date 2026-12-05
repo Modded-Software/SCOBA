@@ -1,18 +1,20 @@
+"""Placed unit scales and speeds: spore units, the MissileDefault mover, the psi destroyer.
+
+The full build runs scale_spores (spore units and the mover);
+SC2_NO_SPORES=1 make map-build builds the map without that step.
+"""
+
 from __future__ import annotations
 
-import os
 import re
-import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import workpaths
-from project_root import project_root
-
-ROOT = project_root()
 
 
-def default_map():
+def default_map() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
 
 
@@ -35,27 +37,56 @@ PSI_DESTROYER_ANIM_MARKER = ".psi_destroyer_slowed"
 DEFAULT_ANIM_SPEED = 1.0
 
 
+class NoScale(ValueError):
+    def __init__(self, unit_type: str) -> None:
+        super().__init__(f"{unit_type} instance has no Scale attribute")
+
+
+class NoPlacedUnit(ValueError):
+    def __init__(self, unit_types: set[str], path: Path) -> None:
+        super().__init__(f"no placed unit of type {sorted(unit_types)} in {path}")
+
+
+class NotPositive(ValueError):
+    def __init__(self, slowdown: float) -> None:
+        super().__init__(f"slowdown must be positive, got {slowdown}")
+
+
+class SelfClosing(ValueError):
+    def __init__(self, model_id: str) -> None:
+        super().__init__(f"CModel {model_id} is self-closing; give it a body first")
+
+
+class NoCatalogEnd(ValueError):
+    def __init__(self) -> None:
+        super().__init__("ModelData has no </Catalog> to add a CModel to")
+
+
+def _faster(tag: str) -> Callable[[re.Match[str]], str]:
+    """The replacement of a <tag value=.../> by its value times PROJECTILE_FACTOR."""
+
+    def repl(m: re.Match[str]) -> str:
+        return f'<{tag} value="{float(m.group(1)) * PROJECTILE_FACTOR:.4f}"/>'
+
+    return repl
+
+
 def scale_projectile(map_dir: Path) -> int:
     path = Path(map_dir) / "Base.SC2Data" / "GameData" / "MoverData.xml"
     text = path.read_text(encoding="utf-8")
     pattern = re.compile(
         r'(<CMoverMissile\b[^>]*\bid="' + re.escape(MOVER_ID) + r'"[^>]*>)(.*?)(</CMoverMissile>)',
-        re.S,
+        re.DOTALL,
     )
 
     def repl(match: re.Match[str]) -> str:
         body = match.group(2)
         for tag in ("MaxSpeed", "Acceleration"):
-            body = re.sub(
-                rf'<{tag} value="([0-9.]+)"/>',
-                lambda m: f'<{tag} value="{float(m.group(1)) * PROJECTILE_FACTOR:.4f}"/>',
-                body,
-            )
+            body = re.sub(rf'<{tag} value="([0-9.]+)"/>', _faster(tag), body)
         return match.group(1) + body + match.group(3)
 
     path.write_text(pattern.sub(repl, text), encoding="utf-8")
     return 1
-
 
 
 def scale_spores(map_dir: Path) -> int:
@@ -65,7 +96,7 @@ def scale_spores(map_dir: Path) -> int:
         return 0
     path = map_dir / "Objects"
     text = path.read_text(encoding="utf-8")
-    pattern = re.compile(r'<ObjectUnit\b[^>]*\bUnitType="([^"]+)"[^>]*>', re.S)
+    pattern = re.compile(r'<ObjectUnit\b[^>]*\bUnitType="([^"]+)"[^>]*>', re.DOTALL)
     changed = 0
 
     def repl(match: re.Match[str]) -> str:
@@ -90,7 +121,7 @@ def scale_spores(map_dir: Path) -> int:
 
 def scale_unit_instances(text: str, unit_types: set[str], factor: float) -> tuple[str, int]:
     """Multiply the placed Scale of every ObjectUnit whose type is in unit_types."""
-    pattern = re.compile(r'<ObjectUnit\b[^>]*\bUnitType="([^"]+)"[^>]*>', re.S)
+    pattern = re.compile(r'<ObjectUnit\b[^>]*\bUnitType="([^"]+)"[^>]*>', re.DOTALL)
     changed = 0
 
     def repl(match: re.Match[str]) -> str:
@@ -100,7 +131,7 @@ def scale_unit_instances(text: str, unit_types: set[str], factor: float) -> tupl
             return block
         scale_match = re.search(r'\bScale="([^"]+)"', block)
         if not scale_match:
-            raise ValueError(f"{match.group(1)} instance has no Scale attribute")
+            raise NoScale(match.group(1))
         values = [float(v) * factor for v in scale_match.group(1).split(",")]
         new_scale = ",".join(f"{v:.4f}" for v in values)
         changed += 1
@@ -116,11 +147,9 @@ def scale_psi_destroyer(map_dir: Path) -> int:
     if marker.exists():
         return 0
     path = map_dir / "Objects"
-    text, changed = scale_unit_instances(
-        path.read_text(encoding="utf-8"), PSI_DESTROYER_UNITS, PSI_DESTROYER_SCALE
-    )
+    text, changed = scale_unit_instances(path.read_text(encoding="utf-8"), PSI_DESTROYER_UNITS, PSI_DESTROYER_SCALE)
     if changed == 0:
-        raise ValueError(f"no placed unit of type {sorted(PSI_DESTROYER_UNITS)} in {path}")
+        raise NoPlacedUnit(PSI_DESTROYER_UNITS, path)
     path.write_text(text, encoding="utf-8")
     marker.write_text(f"units={changed} scale={PSI_DESTROYER_SCALE}\n", encoding="utf-8")
     return changed
@@ -129,26 +158,22 @@ def scale_psi_destroyer(map_dir: Path) -> int:
 def slow_model_animations(text: str, model_ids: tuple[str, ...], slowdown: float) -> tuple[str, int]:
     """Divide the AnimSpeed of each CModel by slowdown. Missing entries are added."""
     if slowdown <= 0:
-        raise ValueError(f"slowdown must be positive, got {slowdown}")
+        raise NotPositive(slowdown)
     changed = 0
     for model_id in model_ids:
         # A self-closing entry has no body to edit and would be mistaken for the next block.
         if re.search(r'<CModel\b[^>]*\bid="' + re.escape(model_id) + r'"[^>]*/>', text):
-            raise ValueError(f"CModel {model_id} is self-closing; give it a body first")
+            raise SelfClosing(model_id)
         block_pattern = re.compile(
             r'(<CModel\b[^>]*\bid="' + re.escape(model_id) + r'"[^>]*>)(.*?)([ \t]*</CModel>)',
-            re.S,
+            re.DOTALL,
         )
         match = block_pattern.search(text)
         if match is None:
             if "</Catalog>" not in text:
-                raise ValueError("ModelData has no </Catalog> to add a CModel to")
+                raise NoCatalogEnd
             speed = DEFAULT_ANIM_SPEED / slowdown
-            entry = (
-                f'    <CModel id="{model_id}">\n'
-                f'        <AnimSpeed value="{speed:.6f}"/>\n'
-                f"    </CModel>\n"
-            )
+            entry = f'    <CModel id="{model_id}">\n        <AnimSpeed value="{speed:.6f}"/>\n    </CModel>\n'
             text = text.replace("</Catalog>", entry + "</Catalog>", 1)
             changed += 1
             continue
@@ -180,14 +205,7 @@ def slow_psi_destroyer_animations(map_dir: Path) -> int:
     return changed
 
 
-def revert() -> int:
-    env = {**os.environ, "SC2_NO_SPORES": "1"}
-    return subprocess.call([sys.executable, str(ROOT / "scripts" / "expand_map.py")], env=env)
-
-
 def main(argv: list[str]) -> int:
-    if "--revert" in argv[1:]:
-        return revert()
     map_dir = default_map()
     positional = [a for a in argv[1:] if not a.startswith("--")]
     if positional:

@@ -18,7 +18,8 @@ from __future__ import annotations
 import logging
 import xml.etree.ElementTree as ET
 
-from ..core.interfaces import ACTOR, MODEL, UNIT, Owner
+from hdtex.core.interfaces import ACTOR, MODEL, UNIT, Owner
+
 from . import modelindex, shown
 from .catalog import CatalogError
 from .packaged import GAMEDATA
@@ -41,37 +42,30 @@ def _actor_links(storage: Storage) -> dict[str, set[str]]:
         return {}
     found: dict[str, set[str]] = {}
     for node in ET.fromstring(path.read_text(encoding="utf-8-sig")):
-        if node.tag.startswith("CActor") and node.get("id"):
+        if node.tag.startswith("CActor") and (actor := node.get("id")):
             for line in node.iter():
                 if line is not node:
-                    found.setdefault(node.get("id", ""), set()).update(
-                        value for name in shown.LINKS if (value := line.get(name))
-                    )
+                    found.setdefault(actor, set()).update(value for name in shown.LINKS if (value := line.get(name)))
     return found
 
 
-def owners(
-    storage: Storage, read: modelindex.Models, uses: dict[str, modelindex.Use]
-) -> list[Owner]:
+def owners(storage: Storage, read: modelindex.Models, uses: dict[str, modelindex.Use]) -> list[Owner]:
     """Every owner the dataset shows, top layer last."""
-    files, layers = read
     by_entry: dict[str, str] = {}
     textures: dict[str, set[str]] = {}
-    for file in files:
+    for file in read.files:
         key = model_key(file.base)
         by_entry[file.entry] = key
-        textures.setdefault(key, set()).update(
-            stored_name(layer.path) for layer in layers[file.origin]
-        )
+        textures.setdefault(key, set()).update(stored_name(layer.path) for layer in read.layers[file.origin])
     models = {
         key: Owner(
-            key,
-            file_name(key.split(":", 1)[1]),
-            MODEL,
-            (),
-            tuple(sorted(assets & uses.keys())),
+            id=key,
+            title=file_name(key.split(":", 1)[1]),
+            layer=MODEL,
+            below=(),
+            textures=tuple(sorted(textures[key] & uses.keys())),
         )
-        for key, assets in sorted(textures.items())
+        for key in sorted(textures)
     }
     found = list(models.values())
     actors = storage.catalog(shown.ACTORS)
@@ -92,28 +86,22 @@ def owners(
             # It owns nothing; status lists it with the reason.
             unread.append(str(error))
             continue
-        below = sorted(
-            {
-                by_entry[entry]
-                for entry in [model, *links.get(actor, ())]
-                if entry in by_entry
-            }
-        )
+        below = sorted({by_entry[entry] for entry in [model, *links.get(actor, ())] if entry in by_entry})
         if not below:
             continue
         assets = sorted({asset for key in below for asset in models[key].textures})
         by_actor[actor] = Owner(
-            f"{ACTOR}:{actor}", actor, ACTOR, tuple(below), tuple(assets)
+            id=f"{ACTOR}:{actor}", title=actor, layer=ACTOR, below=tuple(below), textures=tuple(assets)
         )
     found += by_actor.values()
     # A unit shows the layers below it nearest first: its actor, then the actor's model files.
     found += [
         Owner(
-            f"{UNIT}:{unit}",
-            unit,
-            UNIT,
-            (by_actor[unit].id, *by_actor[unit].below),
-            by_actor[unit].textures,
+            id=f"{UNIT}:{unit}",
+            title=unit,
+            layer=UNIT,
+            below=(by_actor[unit].id, *by_actor[unit].below),
+            textures=by_actor[unit].textures,
         )
         for unit in unit_ids
         if unit in by_actor
@@ -121,6 +109,10 @@ def owners(
     storage.gaps[GAP_ACTORS] = tuple(unread)
     LOG.info(
         "%s: %d owners: %d model files, %d actors, %d units",
-        storage.name, len(found), len(textures), len(by_actor), len(found) - len(textures) - len(by_actor),
-    )  # fmt: skip
+        storage.name,
+        len(found),
+        len(textures),
+        len(by_actor),
+        len(found) - len(textures) - len(by_actor),
+    )
     return found

@@ -5,7 +5,7 @@
 // engine holds them for one player. Raw values are banked with each
 // result: these scenarios also prove the engine facts of SPEC-UPGRADES 11.
 const string c_UGP_SHOT = "ToshU";              // Tosh's shot (EffectData.xml)
-const string c_UGP_SKILL = "VoodooShield";      // a skill with no target: 30 energy
+const string c_UGP_SKILL = "VoodooShield";      // a skill with no target: 15 energy (R-PROG-80)
 const string c_UGP_COST = "Cost[0].Vital[Energy]";
 const int c_UGP_SHOTS = 40;
 
@@ -132,6 +132,8 @@ void gf_UgpCast (string lp_s, string lp_t) {
     fixed lv_before;
 
     UnitAbilityReset(lv_hero, AbilityCommand(c_UGP_SKILL, 0), c_spendLocationAll);
+    // The skill's cooldown is on the unit (Location="Unit", R-PROG-82).
+    UnitClearCooldowns(lv_hero, false);
     UnitSetPropertyFixed(lv_hero, c_unitPropEnergyPercent, 100.0);
     lv_before = UnitGetPropertyFixed(lv_hero, c_unitPropEnergy, c_unitPropCurrent);
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Ordered", UnitIssueOrder(lv_hero, Order(AbilityCommand(c_UGP_SKILL, 0)), c_orderQueueReplace));

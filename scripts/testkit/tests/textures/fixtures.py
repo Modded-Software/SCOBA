@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
+
 from hdtex.core import dds, registry
 from hdtex.core.interfaces import Planes
 from hdtex.core.steps import SCALE
@@ -17,9 +20,7 @@ def colour_rgba(seed: int = 1, width: int = SIZE, height: int = SIZE) -> np.ndar
     across = np.sin(np.arange(width) * (2 * np.pi / width))
     down = np.cos(np.arange(height) * (2 * np.pi / height))
     wave = down[:, None] * across[None, :]
-    planes = [
-        128 + 60 * np.roll(wave, shift, axis=1) for shift in (0, width // 4, width // 2)
-    ]
+    planes = [128 + 60 * np.roll(wave, shift, axis=1) for shift in (0, width // 4, width // 2)]
     planes.append(48 + 40 * np.roll(wave, width // 8, axis=1))
     image = np.stack(planes, axis=2) + rng.normal(0, 2, (height, width, 4))
     return np.clip(np.rint(image), 0, 255).astype(np.uint8)
@@ -34,20 +35,12 @@ def normal_rgba(width: int = SIZE, height: int = SIZE) -> np.ndarray:
     """A swizzled normal map: X in alpha, Y in green, red 255, blue 0."""
     rgba = np.zeros((height, width, 4), dtype=np.uint8)
     rgba[:, :, 0] = 255
-    rgba[:, :, 1] = np.rint(
-        (0.3 * np.cos(np.arange(height) * (2 * np.pi / height))[:, None] * 0.5 + 0.5)
-        * 255
-    )
-    rgba[:, :, 3] = np.rint(
-        (0.4 * np.sin(np.arange(width) * (2 * np.pi / width))[None, :] * 0.5 + 0.5)
-        * 255
-    )
+    rgba[:, :, 1] = np.rint((0.3 * np.cos(np.arange(height) * (2 * np.pi / height))[:, None] * 0.5 + 0.5) * 255)
+    rgba[:, :, 3] = np.rint((0.4 * np.sin(np.arange(width) * (2 * np.pi / width))[None, :] * 0.5 + 0.5) * 255)
     return rgba
 
 
-def texture_file(
-    role: str, rgba: np.ndarray, format: str = "DXT5", trailer: bytes = b""
-) -> bytes:
+def texture_file(role: str, rgba: np.ndarray, format: str = "DXT5", trailer: bytes = b"") -> bytes:
     """A texture as a game stores it: the picture with a full mip chain."""
     layout = registry.ROLES.get(role)
     levels = layout.finish(layout.join(layout.split(rgba), None, True), rgba)
@@ -72,12 +65,7 @@ def smooth(image: np.ndarray) -> np.ndarray:
     for axis in (0, 1):
         share = (np.arange(SCALE, dtype=np.float32) + 0.5) / SCALE - 0.5
         before, after = np.roll(values, 1, axis=axis), np.roll(values, -1, axis=axis)
-        parts = [
-            values + (values - before) * part
-            if part < 0
-            else values + (after - values) * part
-            for part in share
-        ]
+        parts = [values + (values - before) * part if part < 0 else values + (after - values) * part for part in share]
         shape = list(values.shape)
         shape[axis] *= SCALE
         values = np.stack(parts, axis=axis + 1).reshape(shape)
@@ -89,9 +77,6 @@ def invert(image: np.ndarray) -> np.ndarray:
     return 255 - smooth(image)
 
 
-def planes_of(role: str, rgba: np.ndarray, enlarge=smooth) -> Planes:
+def planes_of(role: str, rgba: np.ndarray, enlarge: Callable[[np.ndarray], np.ndarray] = smooth) -> Planes:
     """The planes of a texture after one step of a stand-in upscaler."""
-    return {
-        name: enlarge(plane)
-        for name, plane in registry.ROLES.get(role).split(rgba).items()
-    }
+    return {name: enlarge(plane) for name, plane in registry.ROLES.get(role).split(rgba).items()}

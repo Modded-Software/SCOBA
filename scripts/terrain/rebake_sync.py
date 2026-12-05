@@ -6,14 +6,25 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import workpaths
 
+QUANTIZE = r'<vertData[^>]*quantizeBias="([^"]+)"[^>]*quantizeScale="([^"]+)"[^>]*standardHeight="([^"]+)"'
+
+
+class NoVertData(ValueError):
+    def __init__(self) -> None:
+        super().__init__("t3Terrain.xml has no vertData with quantizeBias, quantizeScale and standardHeight")
+
+
+class SizeMismatch(ValueError):
+    def __init__(self, height: tuple[int, int], sync: tuple[int, int]) -> None:
+        super().__init__(f"t3HeightMap is {height}, t3SyncHeightMap is {sync}")
+
 
 def main() -> None:
     built = workpaths.path("SC2_BUILT_MAP")
     xml = (built / "t3Terrain.xml").read_text(encoding="utf-8", errors="replace")
-    m = re.search(
-        r'<vertData[^>]*quantizeBias="([^"]+)"[^>]*quantizeScale="([^"]+)"[^>]*standardHeight="([^"]+)"',
-        xml,
-    )
+    m = re.search(QUANTIZE, xml)
+    if m is None:
+        raise NoVertData
     q_bias = float(m.group(1))
     q_scale = float(m.group(2))
     std = float(m.group(3))
@@ -25,7 +36,8 @@ def main() -> None:
     shp = built / "t3SyncHeightMap"
     sh = bytearray(shp.read_bytes())
     _magic, _version, ssx, ssy = struct.unpack_from("<4sIII", sh, 0)
-    assert (sx, sy) == (ssx, ssy)
+    if (sx, sy) != (ssx, ssy):
+        raise SizeMismatch((sx, sy), (ssx, ssy))
 
     for i in range(sx * sy):
         adj, base, _mask = records[i]

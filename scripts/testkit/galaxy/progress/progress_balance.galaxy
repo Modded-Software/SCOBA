@@ -1,0 +1,249 @@
+// Skill balance (REQ-PROGRESSION 3.9, R-PROG-80..90).
+// balance_sheet: cost, cooldown and range of every skill of the table, read
+// from the game's catalog, and the heroes' energy regen.
+// balance_cooldown: Mind Blast spends its energy, a second cast inside the
+// cooldown is refused, a cast after it works again.
+// balance_spectre: Spectre Shield halves the damage of its ally; the twin
+// and the same ally after 6 s take it in full; an enemy cannot get it.
+// balance_nano: Nano Repair heals the allies within 5 of its target over
+// 6 s; an ally outside the area and an enemy inside it get nothing.
+// Engine state: energy, life, behaviors, ability cooldowns, catalog values.
+
+const string c_PGB_COST = "Cost[0].Vital[Energy]";
+const string c_PGB_CD = "Cost[0].Cooldown.TimeUse";
+const string c_PGB_RANGE = "Range[0]";
+// The skills with a target: only those have a range field.
+const string c_PGB_TARGETED = " heal ZHybridGravitonPrison BlindingCloud Irradiate ForceField InvulnerabilityShield SpectreShield MindBlast TemporalField NanoRepair ZeratulBlink KarassPsiStorm StunningBlast Frenzy ArtanisVortex HeroNuclearStrike Implosion ";
+const string c_PGB_HIT = "MindBlast";   // a damage effect: 80 to one unit
+const fixed c_PGB_CAST = 1.0;
+const fixed c_PGB_LIFE = 300.0;
+
+string gf_PgbCat (int lp_cat, string lp_id, string lp_field) {
+    return CatalogFieldValueGet(lp_cat, lp_id, lp_field, 1);
+}
+
+int gf_PgbEnergy (unit lp_h) {
+    return gf_Pg1000(UnitGetPropertyFixed(lp_h, c_unitPropEnergy, c_unitPropCurrent));
+}
+
+// The skills' cooldowns are on the unit (Location="Unit"), not the ability.
+fixed gf_PgbCdLeft (unit lp_h, string lp_abil) {
+    return UnitGetCooldown(lp_h, "Abil/" + lp_abil);
+}
+
+int gf_PgbCd (unit lp_h, string lp_abil) {
+    return gf_Pg1000(gf_PgbCdLeft(lp_h, lp_abil));
+}
+
+void gf_PgbLife (string lp_s, string lp_t, unit lp_u) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Life1000", gf_Pg1000(UnitGetPropertyFixed(lp_u, c_unitPropLife, c_unitPropCurrent)));
+}
+
+// A stunned unit with lp_life of c_PGB_LIFE max.
+unit gf_PgbUnit (string lp_type, int lp_owner, point lp_at, fixed lp_life) {
+    unit lv_u = gf_PgUnit(lp_type, lp_owner, lp_at);
+
+    UnitSetPropertyFixed(lv_u, c_unitPropLifeMax, c_PGB_LIFE);
+    UnitSetPropertyFixed(lv_u, c_unitPropLife, lp_life);
+    return lv_u;
+}
+
+// Full energy, no cooldown, the cast on lp_target, its result after c_PGB_CAST.
+void gf_PgbCast (string lp_s, string lp_t, unit lp_h, string lp_abil, unit lp_target, bool lp_fresh) {
+    if (lp_fresh) {
+        UnitClearCooldowns(lp_h, false);
+    }
+    UnitSetPropertyFixed(lp_h, c_unitPropEnergy, 100.0);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Issued", UnitIssueOrder(lp_h, OrderTargetingUnit(AbilityCommand(lp_abil, 0), lp_target), c_orderQueueReplace));
+    Wait(c_PGB_CAST, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Energy1000", gf_PgbEnergy(lp_h));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Cd1000", gf_PgbCd(lp_h, lp_abil));
+}
+
+void gf_PgbSheet () {
+    string lv_s = "balance_sheet";
+    string lv_a;
+    string lv_t;
+    int lv_i;
+
+    gf_PgReset(lv_s);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "count", gv_nAbilitiesButtons);
+    for (lv_i = 0; lv_i < gv_nAbilitiesButtons; lv_i += 1) {
+        lv_a = gv_abilitiesButtons[lv_i].lv_ability;
+        lv_t = "s" + IntToString(lv_i);
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_t + "Abil", lv_a);
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_t + "Cost", gf_PgbCat(c_gameCatalogAbil, lv_a, c_PGB_COST));
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_t + "Cd", gf_PgbCat(c_gameCatalogAbil, lv_a, c_PGB_CD));
+        if (StringContains(c_PGB_TARGETED, " " + lv_a + " ", c_stringAnywhere, c_stringCase)) {
+            BankValueSetFromString(gv_dbgBank, lv_s, lv_t + "Range", gf_PgbCat(c_gameCatalogAbil, lv_a, c_PGB_RANGE));
+        }
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "toshRegen", gf_PgbCat(c_gameCatalogUnit, "ToshSCOBA", "EnergyRegenRate"));
+    BankValueSetFromString(gv_dbgBank, lv_s, "kerriganRegen", gf_PgbCat(c_gameCatalogUnit, "KerriganSCOBA", "EnergyRegenRate"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroRegen1000", gf_Pg1000(UnitGetPropertyFixed(gv_tPSUNIT[1], c_unitPropEnergyRegen, c_unitPropCurrent)));
+    BankSave(gv_dbgBank);
+}
+
+// Mind Blast (row 3): cast, refused inside the cooldown, cast after it.
+void gf_PgbCooldown () {
+    string lv_s = "balance_cooldown";
+    unit lv_h = gv_tPSUNIT[1];
+    unit lv_e;
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gv_availableAbilityPoints[1] = 3;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "made", gf_PgkPicks(1, "0 4 10"));
+    lv_e = gf_PgbUnit("Hellion", 4, gf_PgAt(7.0), c_PGB_LIFE);
+    Wait(0.25, c_timeGame);
+    gf_PgbCast(lv_s, "c1", lv_h, "MindBlast", lv_e, true);
+    gf_PgbLife(lv_s, "c1", lv_e);
+    gf_PgbCast(lv_s, "c2", lv_h, "MindBlast", lv_e, false);
+    gf_PgbLife(lv_s, "c2", lv_e);
+    // The rest of the cooldown, read from the engine; at least the row's 14 s
+    // less the two casts, so a zero read cannot skip the wait.
+    Wait(MaxF(gf_PgbCdLeft(lv_h, "MindBlast"), 12.0) + 0.5, c_timeGame);
+    gf_PgbCast(lv_s, "c3", lv_h, "MindBlast", lv_e, false);
+    gf_PgbLife(lv_s, "c3", lv_e);
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_e);
+    gf_PgkClear(1);
+}
+
+// Spectre Shield (row 3): half damage for 6 s, allies only.
+void gf_PgbSpectre () {
+    string lv_s = "balance_spectre";
+    unit lv_h = gv_tPSUNIT[1];
+    point lv_at = gf_PgAt(7.0);
+    unit lv_src;
+    unit lv_m;
+    unit lv_twin;
+    unit lv_e;
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gv_availableAbilityPoints[1] = 3;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "made", gf_PgkPicks(1, "0 4 9"));
+    lv_m = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, 0.0, 2.0), c_PGB_LIFE);
+    lv_twin = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, 0.0, -2.0), c_PGB_LIFE);
+    lv_e = gf_PgbUnit("Hellion", 4, PointWithOffset(lv_at, 2.0, 0.0), c_PGB_LIFE);
+    lv_src = gf_PgUnit("Hellion", 4, PointWithOffset(lv_at, 6.0, 0.0));
+    Wait(0.25, c_timeGame);
+    gf_PgbCast(lv_s, "enemy", lv_h, "SpectreShield", lv_e, true);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "enemyBuff", UnitBehaviorCount(lv_e, "SCOBASpectreShield"));
+    gf_PgbCast(lv_s, "ally", lv_h, "SpectreShield", lv_m, true);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "allyBuff", UnitBehaviorCount(lv_m, "SCOBASpectreShield"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "twinBuff", UnitBehaviorCount(lv_twin, "SCOBASpectreShield"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "left1000", gf_Pg1000(UnitBehaviorDuration(lv_m, "SCOBASpectreShield")));
+    UnitCreateEffectUnit(lv_src, c_PGB_HIT, lv_m);
+    UnitCreateEffectUnit(lv_src, c_PGB_HIT, lv_twin);
+    Wait(0.25, c_timeGame);
+    gf_PgbLife(lv_s, "hit", lv_m);
+    gf_PgbLife(lv_s, "twinHit", lv_twin);
+    Wait(6.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "endBuff", UnitBehaviorCount(lv_m, "SCOBASpectreShield"));
+    UnitSetPropertyFixed(lv_m, c_unitPropLife, c_PGB_LIFE);
+    UnitCreateEffectUnit(lv_src, c_PGB_HIT, lv_m);
+    Wait(0.25, c_timeGame);
+    gf_PgbLife(lv_s, "endHit", lv_m);
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_m);
+    UnitRemove(lv_twin);
+    UnitRemove(lv_e);
+    UnitRemove(lv_src);
+    gf_PgkClear(1);
+}
+
+// Nano Repair (row 4): +10 a second for 6 s within 5 of the target ally.
+void gf_PgbNano () {
+    string lv_s = "balance_nano";
+    unit lv_h = gv_tPSUNIT[1];
+    point lv_at = gf_PgAt(7.0);
+    unit lv_m1;
+    unit lv_m2;
+    unit lv_m3;
+    unit lv_e;
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gv_availableAbilityPoints[1] = 4;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "made", gf_PgkPicks(1, "0 4 8 12"));
+    lv_m1 = gf_PgbUnit("Marine", 1, lv_at, 50.0);
+    lv_m2 = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, 0.0, 3.0), 50.0);
+    lv_m3 = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, 0.0, -8.0), 50.0);
+    lv_e = gf_PgbUnit("Marine", 4, PointWithOffset(lv_at, 2.0, 0.0), 50.0);
+    Wait(0.25, c_timeGame);
+    gf_PgbCast(lv_s, "cast", lv_h, "NanoRepair", lv_m1, true);
+    Wait(7.0, c_timeGame);
+    gf_PgbLife(lv_s, "m1", lv_m1);
+    gf_PgbLife(lv_s, "m2", lv_m2);
+    gf_PgbLife(lv_s, "m3", lv_m3);
+    gf_PgbLife(lv_s, "e", lv_e);
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_m1);
+    UnitRemove(lv_m2);
+    UnitRemove(lv_m3);
+    UnitRemove(lv_e);
+    gf_PgkClear(1);
+}
+
+// One hero's command card from the unit data: every button at lp_row,
+// lp_col, as "Abil,Cmd" words, and where each skill of the table sits.
+void gf_PgbCardHero (string lp_s, string lp_t, string lp_hero) {
+    int lv_n = CatalogFieldValueCount(c_gameCatalogUnit, lp_hero, "CardLayouts[0].LayoutButtons", c_playerAny);
+    string lv_path;
+    string lv_cmd;
+    string lv_ult = "";
+    string lv_abil;
+    string lv_at;
+    int lv_i;
+    int lv_k;
+
+    for (lv_i = 0; lv_i < lv_n; lv_i += 1) {
+        lv_path = "CardLayouts[0].LayoutButtons[" + IntToString(lv_i) + "].";
+        lv_cmd = CatalogFieldValueGet(c_gameCatalogUnit, lp_hero, lv_path + "AbilCmd", c_playerAny);
+        lv_at = CatalogFieldValueGet(c_gameCatalogUnit, lp_hero, lv_path + "Row", c_playerAny) + "," + CatalogFieldValueGet(c_gameCatalogUnit, lp_hero, lv_path + "Column", c_playerAny);
+        if (lv_at == "1,4") {
+            lv_ult = lv_ult + " " + lv_cmd;
+        }
+        for (lv_k = 0; lv_k < gv_nAbilitiesButtons; lv_k += 1) {
+            lv_abil = gv_abilitiesButtons[lv_k].lv_ability;
+            if (lv_cmd == lv_abil + ",Execute" || lv_cmd == lv_abil + ",On") {
+                BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "s" + IntToString(lv_k), lv_at);
+                BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "f" + IntToString(lv_k), CatalogFieldValueGet(c_gameCatalogUnit, lp_hero, lv_path + "Face", c_playerAny));
+            }
+        }
+    }
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Ult", lv_ult);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Has", true);
+}
+
+// R-PROG-88, 89: both heroes hold all 24 skills, each row in its slot, the
+// ultimates alone in theirs; each skill face's key.
+void gf_PgbCard () {
+    string lv_s = "balance_card";
+    string lv_t;
+    string lv_key;
+    int lv_k;
+
+    gf_PgReset(lv_s);
+    gf_PgbCardHero(lv_s, "t", "ToshSCOBA");
+    gf_PgbCardHero(lv_s, "k", "KerriganSCOBA");
+    for (lv_k = 0; lv_k < gv_nAbilitiesButtons; lv_k += 1) {
+        lv_t = IntToString(lv_k);
+        if (BankKeyExists(gv_dbgBank, lv_s, "tf" + lv_t)) {
+            lv_key = CatalogFieldValueGet(c_gameCatalogButton, BankValueGetAsString(gv_dbgBank, lv_s, "tf" + lv_t), "Hotkey", c_playerAny);
+            BankValueSetFromString(gv_dbgBank, lv_s, "key" + lv_t, TextToString(StringExternalHotkey(lv_key)));
+        }
+        BankValueSetFromFlag(gv_dbgBank, lv_s, "tAbil" + IntToString(lv_k), UnitAbilityExists(gv_tPSUNIT[1], gv_abilitiesButtons[lv_k].lv_ability));
+    }
+    BankSave(gv_dbgBank);
+}
+
+void gf_PgBalance () {
+    gf_PgbCard();
+    gf_PgbSheet();
+    gf_PgbCooldown();
+    gf_PgbSpectre();
+    gf_PgbNano();
+}

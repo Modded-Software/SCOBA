@@ -8,16 +8,11 @@ head look clip per step, and its aim clips leave the pitch bone alone.
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
 
-from project_root import project_root
-
-sys.path.insert(0, str(project_root() / "scripts" / "vendor" / "m3addon"))
-
-import m3
 from animation_tokens import normalized_animation_name, validate_animation_name
 from heroanim.rig import HEROES
+from vendor.m3addon import m3
 
 from .report import fail
 
@@ -51,24 +46,28 @@ AIM_ATTACK_PITCH = {rig.target: rig.pitch_bones[0] for rig in HEROES.values()}
 HEAD_CLIP_LIMIT = 99
 
 ANIM_CONFIG_RE = re.compile(r'gf_AnimConfig(?:Upper|Lower)\([^,]+,[^,]+,\s*"([^"]+)"')
-HERO_CONFIG_RE = re.compile(
-    r'gf_AnimConfig(?:Upper|Lower)\((c_ANIM_HERO_TOSH|c_ANIM_HERO_KERRIGAN),[^,]+,\s*"([^"]+)"'
-)
+HERO_CONFIG_RE = re.compile(r'gf_AnimConfig(?:Upper|Lower)\((c_ANIM_HERO_TOSH|c_ANIM_HERO_KERRIGAN),[^,]+,\s*"([^"]+)"')
 
 
-def normalized(name: str, where: str = "") -> str:
+def normalized(name: str | None, where: str = "") -> str:
+    if name is None:
+        fail(f"{where}a clip without a name")
     try:
         return normalized_animation_name(name)
     except ValueError as exc:
         fail(f"{where}{exc}")
 
 
+def check_config_name(clip: str) -> None:
+    try:
+        validate_animation_name(clip)
+    except ValueError as exc:
+        fail(str(exc))
+
+
 def check_config_names(text: str) -> None:
     for clip in ANIM_CONFIG_RE.findall(text):
-        try:
-            validate_animation_name(clip)
-        except ValueError as exc:
-            fail(str(exc))
+        check_config_name(clip)
 
 
 def script_int(text: str, constant: str) -> int:
@@ -83,11 +82,11 @@ def head_steps(text: str) -> int:
     return script_int(text, "c_ANIM_HEAD_STEPS") * script_int(text, "c_ANIM_HEAD_YAW_STEPS")
 
 
-def model_groups(relative, model) -> set[str]:
+def model_groups(relative: Path, model: m3.MODL) -> set[str]:
     return {normalized(group.name, f"{relative}: ") for group in model.sequenceTransformationGroups}
 
 
-def check_group_sets(relative, groups: set[str]) -> None:
+def check_group_sets(relative: Path, groups: set[str]) -> None:
     for name in NATIVE_GROUPS:
         if normalized_animation_name(name) not in groups:
             fail(f"{relative} missing native animation group {name!r}")
@@ -99,7 +98,7 @@ def check_group_sets(relative, groups: set[str]) -> None:
             fail(f"{relative} has upper turn group {name!r}")
 
 
-def check_head_groups(relative, groups: set[str], steps: int) -> None:
+def check_head_groups(relative: Path, groups: set[str], steps: int) -> None:
     for step in range(1, steps + 1):
         if normalized_animation_name(f"Ready Cover {step:02d}") not in groups:
             fail(f"{relative} missing head tilt group Ready Cover {step:02d}")
@@ -107,12 +106,12 @@ def check_head_groups(relative, groups: set[str], steps: int) -> None:
         fail(f"{relative} has more head tilt groups than c_ANIM_HEAD_STEPS")
 
 
-def check_pitch_root(relative, model) -> None:
+def check_pitch_root(relative: Path, model: m3.MODL) -> None:
     """The aim clips do not key the pitch bone: the script pitches it."""
     pitch_bone = AIM_ATTACK_PITCH.get(relative)
     if pitch_bone is None:
         return
-    pitch_ids = set()
+    pitch_ids: set[int] = set()
     for bone in model.bones:
         if bone.name == pitch_bone:
             pitch_ids.update((bone.location.header.animId, bone.rotation.header.animId, bone.scale.header.animId))
@@ -120,7 +119,7 @@ def check_pitch_root(relative, model) -> None:
         group = next(
             candidate
             for candidate in model.sequenceTransformationGroups
-            if normalized_animation_name(candidate.name) == normalized_animation_name(aim_group)
+            if normalized(candidate.name, f"{relative}: ") == normalized_animation_name(aim_group)
         )
         stc = model.sequenceTransformationCollections[group.stcIndices[0]]
         if pitch_ids & set(stc.animIds):
@@ -130,7 +129,7 @@ def check_pitch_root(relative, model) -> None:
 def check_hero_clips(text: str, groups_of: list[set[str]]) -> None:
     for profile, clip in HERO_CONFIG_RE.findall(text):
         name = normalized(clip)
-        for relative, groups in zip(GENERATED_MODELS, groups_of):
+        for relative, groups in zip(GENERATED_MODELS, groups_of, strict=True):
             if name not in groups:
                 fail(f"{profile} clip {clip!r} missing from {relative}")
 

@@ -13,7 +13,7 @@ def main() -> None:
         r'<cliffCellList num="\d+" numOccupied="\d+">.*?</cliffCellList>',
         '<cliffCellList num="16384" numOccupied="0">\n        </cliffCellList>',
         text,
-        flags=re.S,
+        flags=re.DOTALL,
     )
     p.write_text(new, encoding="utf-8")
     print("cliffs cleared", len(text), "->", len(new))

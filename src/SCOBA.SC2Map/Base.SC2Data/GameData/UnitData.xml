@@ -143,6 +143,8 @@
     <CUnit id="Brakk">
         <LifeStart value="6000"/>
         <LifeMax value="6000"/>
+        <CostResource index="Minerals" value="825"/>
+        <CostResource index="Vespene" value="600"/>
         <Sight value="12"/>
         <BehaviorArray Link="Detector10"/>
         <Radius value="4"/>
@@ -290,31 +292,69 @@
         <LifeStart value="2000"/>
         <LifeMax value="2000"/>
     </CUnit>
+    <!-- Creep costs (REQ-PROGRESSION R-PROG-24, operator 2026-12-03): the
+         kill bounty is 10 % of the cost, so every creep costs 3 x its
+         regular counterpart: Hydralisk 100/50, Lurker 150/150, Marine 50/0,
+         Medic 100/25, Siege Tank 150/125, Medivac 100/100, Ultralisk
+         275/200. scripts/testkit/profiles/progress/progress_bounty.py
+         holds the same table. -->
+    <CUnit id="HunterKiller">
+        <CostResource index="Minerals" value="300"/>
+        <CostResource index="Vespene" value="150"/>
+    </CUnit>
+    <CUnit id="HunterKillerBurrowed">
+        <CostResource index="Minerals" value="300"/>
+        <CostResource index="Vespene" value="150"/>
+    </CUnit>
     <CUnit id="InfestedAbomination">
         <LifeStart value="1000"/>
         <LifeMax value="1000"/>
         <KillXP value="300"/>
+        <CostResource index="Minerals" value="825"/>
+        <CostResource index="Vespene" value="600"/>
     </CUnit>
     <CUnit id="InfestedCivilian">
         <LifeStart value="60"/>
         <LifeMax value="60"/>
+        <CostResource index="Minerals" value="150"/>
+        <CostResource index="Vespene" value="0"/>
     </CUnit>
     <CUnit id="InfestedColonistShip">
         <LifeStart value="2000"/>
         <LifeMax value="2000"/>
+        <CostResource index="Minerals" value="300"/>
+        <CostResource index="Vespene" value="300"/>
+    </CUnit>
+    <CUnit id="InfestedMedic">
+        <CostResource index="Minerals" value="300"/>
+        <CostResource index="Vespene" value="75"/>
     </CUnit>
     <CUnit id="InfestedSiegeBreaker">
         <LifeStart value="4000"/>
         <LifeMax value="4000"/>
+        <CostResource index="Minerals" value="450"/>
+        <CostResource index="Vespene" value="375"/>
     </CUnit>
     <CUnit id="InfestedSiegeBreakerSieged">
         <LifeStart value="4000"/>
         <LifeMax value="4000"/>
+        <CostResource index="Minerals" value="450"/>
+        <CostResource index="Vespene" value="375"/>
+    </CUnit>
+    <CUnit id="InfestedTerran">
+        <CostResource index="Minerals" value="150"/>
+        <CostResource index="Vespene" value="0"/>
     </CUnit>
     <CUnit id="InfestedTerranCampaign">
         <LifeStart value="100"/>
         <LifeMax value="100"/>
         <KillXP value="100"/>
+        <CostResource index="Minerals" value="150"/>
+        <CostResource index="Vespene" value="0"/>
+    </CUnit>
+    <CUnit id="InfestedTerranCampaignBurrowed">
+        <CostResource index="Minerals" value="150"/>
+        <CostResource index="Vespene" value="0"/>
     </CUnit>
     <CUnit id="Kerrigan">
         <FlagArray index="Invulnerable" value="0"/>
@@ -344,23 +384,26 @@
             <LayoutButtons index="5" Face="GuardianShield" Type="AbilCmd" AbilCmd="GuardianShield,Execute" Row="2" Column="1"/>
             <LayoutButtons index="6" Face="Blink" Type="AbilCmd" AbilCmd="ZeratulBlink,Execute" Row="2" Column="3"/>
             <LayoutButtons Face="VoodooShield" Type="AbilCmd" AbilCmd="VoodooShield,Execute" Row="2" Column="0"/>
-            <LayoutButtons Face="BuildingStasis" Type="AbilCmd" AbilCmd="BuildingStasis,Execute" Row="2" Column="3"/>
+            <LayoutButtons Face="SCOBANanoRepair" Type="AbilCmd" AbilCmd="NanoRepair,Execute" Row="2" Column="3"/>
             <LayoutButtons Face="PsiStorm" Type="AbilCmd" AbilCmd="KarassPsiStorm,Execute" Row="2" Column="3"/>
             <LayoutButtons Face="BlindingCloud" Type="AbilCmd" AbilCmd="BlindingCloud,Execute" Row="2" Column="1"/>
             <LayoutButtons Face="MindBlast" Type="AbilCmd" AbilCmd="MindBlast,Execute" Row="2" Column="2"/>
             <LayoutButtons Face="Implosion" Type="AbilCmd" AbilCmd="Implosion,Execute" Row="2" Column="4"/>
             <LayoutButtons Face="InvulnerabilityShield" Type="AbilCmd" AbilCmd="InvulnerabilityShield,Execute" Row="2" Column="2"/>
-            <LayoutButtons Face="DisablingCloud" Type="AbilCmd" AbilCmd="DisablingCloud,Execute" Row="2" Column="2"/>
+            <LayoutButtons Face="SCOBASpectreShield" Type="AbilCmd" AbilCmd="SpectreShield,Execute" Row="2" Column="2"/>
             <LayoutButtons Face="Irradiate" Type="AbilCmd" AbilCmd="Irradiate,Execute" Row="2" Column="1"/>
             <LayoutButtons Face="Vortex" Type="AbilCmd" AbilCmd="ArtanisVortex,Execute" Row="2" Column="4"/>
             <LayoutButtons Face="Frenzy" Type="AbilCmd" AbilCmd="Frenzy,Execute" Row="2" Column="4"/>
             <LayoutButtons Face="CloakOnSpectre" Type="AbilCmd" AbilCmd="RogueGhostCloak,On" Row="2" Column="4"/>
             <LayoutButtons Face="WraithCloakOff" Type="AbilCmd" AbilCmd="RogueGhostCloak,Off" Row="2" Column="4"/>
             <LayoutButtons Face="HydraliskFrenzy" Type="AbilCmd" AbilCmd="HydraliskFrenzy,Execute" Row="2" Column="0"/>
-            <LayoutButtons Face="Salvage2" Type="AbilCmd" AbilCmd="SummonCompanion,Execute" Row="1" Column="4"/>
+            <LayoutButtons Face="SCOBASummonCompanion" Type="AbilCmd" AbilCmd="SummonCompanion,Execute" Row="1" Column="4"/>
             <LayoutButtons Face="CloakingField" Type="AbilCmd" AbilCmd="BansheeCloak,Off" Row="1" Column="4"/>
             <LayoutButtons Face="CloakingField" Type="AbilCmd" AbilCmd="BansheeCloak,On" Row="1" Column="4"/>
-            <LayoutButtons Face="Apocalypse" Type="AbilCmd" AbilCmd="Apocalypse,Execute" Row="1" Column="4"/>
+            <!-- Row 1, column 4 is the ultimates' slot alone (R-PROG-88). -->
+            <LayoutButtons Face="Apocalypse" Type="AbilCmd" AbilCmd="Apocalypse,Execute" Row="1" Column="3"/>
+            <!-- The Nuke ultimate on Kerrigan too (R-PROG-89). -->
+            <LayoutButtons Face="SpectreNukeCalldown" Type="AbilCmd" AbilCmd="HeroNuclearStrike,Execute" Row="1" Column="4"/>
             <LayoutButtons Face="PsionicShockwave" Type="AbilCmd" AbilCmd="ZHybridPsionicShockwave,Execute" Row="1" Column="4"/>
         </CardLayouts>
         <AbilArray index="0" Link="move"/>
@@ -369,12 +412,12 @@
         <AbilArray index="3" Link="heal"/>
         <AbilArray index="4" Link="GuardianShield"/>
         <AbilArray index="5" Link="InvulnerabilityShield"/>
-        <AbilArray Link="BuildingStasis"/>
+        <AbilArray Link="NanoRepair"/>
         <AbilArray Link="Frenzy"/>
         <AbilArray Link="SummonCompanion"/>
         <AbilArray Link="VoodooShield"/>
         <AbilArray Link="BlindingCloud"/>
-        <AbilArray Link="DisablingCloud"/>
+        <AbilArray Link="SpectreShield"/>
         <AbilArray Link="ZeratulBlink"/>
         <AbilArray Link="RogueGhostCloak"/>
         <AbilArray Link="BansheeCloak"/>
@@ -445,6 +488,15 @@
         <Height value="256"/>
         <DefaultAcquireLevel value="Passive"/>
         <Response value="Nothing"/>
+    </CUnit>
+    <!-- Creep costs: 3 x Lurker 150/150 (see the creep block above). -->
+    <CUnit id="LurkerMP">
+        <CostResource index="Minerals" value="450"/>
+        <CostResource index="Vespene" value="450"/>
+    </CUnit>
+    <CUnit id="LurkerMPBurrowed">
+        <CostResource index="Minerals" value="450"/>
+        <CostResource index="Vespene" value="450"/>
     </CUnit>
     <CUnit id="MercCompound">
         <CardLayouts index="0">
@@ -643,12 +695,12 @@
         <AbilArray index="3" Link="heal"/>
         <AbilArray index="4" Link="GuardianShield"/>
         <AbilArray index="5" Link="InvulnerabilityShield"/>
-        <AbilArray index="6" Link="BuildingStasis"/>
+        <AbilArray index="6" Link="NanoRepair"/>
         <AbilArray Link="Frenzy"/>
         <AbilArray Link="SummonCompanion"/>
         <AbilArray Link="VoodooShield"/>
         <AbilArray Link="BlindingCloud"/>
-        <AbilArray Link="DisablingCloud"/>
+        <AbilArray Link="SpectreShield"/>
         <AbilArray Link="ZeratulBlink"/>
         <AbilArray Link="RogueGhostCloak"/>
         <AbilArray Link="BansheeCloak"/>
@@ -688,17 +740,17 @@
             <LayoutButtons index="8" Face="InvulnerabilityShield" Type="AbilCmd" AbilCmd="InvulnerabilityShield,Execute" Row="2" Column="2"/>
             <LayoutButtons index="9" Face="Vortex" Type="AbilCmd" AbilCmd="ArtanisVortex,Execute" Row="2" Column="4"/>
             <LayoutButtons Face="MindBlast" Type="AbilCmd" AbilCmd="MindBlast,Execute" Row="2" Column="2"/>
-            <LayoutButtons Face="BuildingStasis" Type="AbilCmd" AbilCmd="BuildingStasis,Execute" Row="2" Column="3"/>
+            <LayoutButtons Face="SCOBANanoRepair" Type="AbilCmd" AbilCmd="NanoRepair,Execute" Row="2" Column="3"/>
             <LayoutButtons Face="PsiStorm" Type="AbilCmd" AbilCmd="KarassPsiStorm,Execute" Row="2" Column="3"/>
             <LayoutButtons Face="BlindingCloud" Type="AbilCmd" AbilCmd="BlindingCloud,Execute" Row="2" Column="1"/>
             <LayoutButtons Face="Implosion" Type="AbilCmd" AbilCmd="Implosion,Execute" Row="2" Column="4"/>
-            <LayoutButtons Face="DisablingCloud" Type="AbilCmd" AbilCmd="DisablingCloud,Execute" Row="2" Column="2"/>
+            <LayoutButtons Face="SCOBASpectreShield" Type="AbilCmd" AbilCmd="SpectreShield,Execute" Row="2" Column="2"/>
             <LayoutButtons Face="Irradiate" Type="AbilCmd" AbilCmd="Irradiate,Execute" Row="2" Column="1"/>
             <LayoutButtons Face="Frenzy" Type="AbilCmd" AbilCmd="Frenzy,Execute" Row="2" Column="4"/>
             <LayoutButtons Face="CloakOnSpectre" Type="AbilCmd" AbilCmd="RogueGhostCloak,On" Row="2" Column="4"/>
             <LayoutButtons Face="WraithCloakOff" Type="AbilCmd" AbilCmd="RogueGhostCloak,Off" Row="2" Column="4"/>
             <LayoutButtons Face="HydraliskFrenzy" Type="AbilCmd" AbilCmd="HydraliskFrenzy,Execute" Row="2" Column="0"/>
-            <LayoutButtons Face="Salvage2" Type="AbilCmd" AbilCmd="SummonCompanion,Execute" Row="1" Column="4"/>
+            <LayoutButtons Face="SCOBASummonCompanion" Type="AbilCmd" AbilCmd="SummonCompanion,Execute" Row="1" Column="4"/>
             <LayoutButtons Face="CloakingField" Type="AbilCmd" AbilCmd="BansheeCloak,On" Row="1" Column="4"/>
             <LayoutButtons Face="CloakingField" Type="AbilCmd" AbilCmd="BansheeCloak,Off" Row="1" Column="4"/>
             <LayoutButtons Face="SpectreNukeCalldown" Type="AbilCmd" AbilCmd="HeroNuclearStrike,Execute" Row="1" Column="4"/>
@@ -755,6 +807,8 @@
          (R-DROP-6), as the stock hero Dehaka does. -->
     <CUnit id="ToshSCOBA" parent="Tosh">
         <DeathTime value="-1"/>
+        <!-- 1 energy a second (R-PROG-81; stock 0.5625). -->
+        <EnergyRegenRate value="1"/>
         <DefaultAcquireLevel value="Offensive"/>
         <WeaponArray Link="ToshAuto"/>
         <BehaviorArray Link="SCOBAFriendlyFireBlock"/>
@@ -769,6 +823,8 @@
          stock RazorTalons as a third weapon; gf_HeroWeaponsSet removes it. -->
     <CUnit id="KerriganSCOBA" parent="Kerrigan">
         <DeathTime value="-1"/>
+        <!-- 1 energy a second (R-PROG-81; stock 0.5625). -->
+        <EnergyRegenRate value="1"/>
         <!-- Walk 2.6, slow walk 1.3 (operator 2026-11-23; R-SLOW-22). -->
         <Speed value="2.6"/>
         <DefaultAcquireLevel value="Offensive"/>

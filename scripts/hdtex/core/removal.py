@@ -26,6 +26,11 @@ class RemovalError(ValueError):
     """Why a variant cannot be removed."""
 
 
+class NotRemovable(RemovalError):
+    def __init__(self, texture: Texture, variant: str, reason: str) -> None:
+        super().__init__(f"{texture.asset}, {variant}: {reason}")
+
+
 def _named_in(dataset: Dataset, asset: str, variant: str) -> list[str]:
     """Each bake, in any dataset of the game, and each skin of another dataset, that names `variant` for `asset`."""
     found = []
@@ -55,7 +60,9 @@ def _release(dataset: Dataset, asset: str, variant: str) -> None:
         if not any(skin.textures.get(asset) == variant for skin in held.values()):
             continue
         dataset.change_skin(owner, lambda found: {
-            name: skin._replace(textures={key: one for key, one in skin.textures.items() if not (key == asset and one == variant)})
+            name: skin.model_copy(update={"textures": {
+                key: one for key, one in skin.textures.items() if not (key == asset and one == variant)
+            }})
             for name, skin in found.items()
         })  # fmt: skip
 
@@ -66,19 +73,29 @@ def refusal(dataset: Dataset, texture: Texture, variant: str) -> str:
         return "the original is the game's file; it is not removed"
     recipe, size = variants.split(variant)
     made = dataset.made(texture)
-    if recipe not in made or str(size) not in made[recipe].entry["files"]:
+    if recipe not in made or not made[recipe].holds(size):
         return f"{texture.asset} has no variant {variant}"
+    return _needed(dataset, texture, variant)
+
+
+def _needed(dataset: Dataset, texture: Texture, variant: str) -> str:
+    """What still needs a made variant: an open request, a recipe made from it, an edit session, a bake or a skin.
+
+    Empty: nothing does.
+    """
+    recipe, _size = variants.split(variant)
     game = dataset.game
     state = progress.read(game, dataset.runner, texture.origin, recipe)
-    if state is not None and state["state"] != FAILED:
-        return f"a request of {recipe} is {state['state']}; wait until it is done"
+    if state is not None and state.state != FAILED:
+        return f"a request of {recipe} is {state.state}; wait until it is done"
     built = [
         one
         for one in sorted(set(game.recipes(texture.origin)) | set(progress.asked(game, texture.origin)))
         if one.startswith(variant + variants.JOIN)
     ]
     if built:
-        return f"{', '.join(built)} {'is' if len(built) == 1 else 'are'} made from it; remove {'that' if len(built) == 1 else 'those'} first"
+        one = len(built) == 1
+        return f"{', '.join(built)} {'is' if one else 'are'} made from it; remove {'that' if one else 'those'} first"
     if (edits.session_dir(game, edits.session_id(texture.origin, variant)) / edits.SESSION).is_file():
         return "an edit session is open on it; discard it first"
     if named := _named_in(dataset, texture.asset, variant):
@@ -89,7 +106,7 @@ def refusal(dataset: Dataset, texture: Texture, variant: str) -> str:
 def remove(dataset: Dataset, texture: Texture, variant: str) -> None:
     """Remove one variant of a texture, or refuse with the reason. Every dataset with its origin sees it gone."""
     if reason := refusal(dataset, texture, variant):
-        raise RemovalError(f"{texture.asset}, {variant}: {reason}")
+        raise NotRemovable(texture, variant, reason)
     # The skins first: no skin names a variant that is gone.
     _release(dataset, texture.asset, variant)
     recipe, size = variants.split(variant)
@@ -97,11 +114,11 @@ def remove(dataset: Dataset, texture: Texture, variant: str) -> None:
     folder = game.recipe_dir(texture.origin, recipe)
     entry = game.entry(texture.origin, recipe)
     if entry is None:
-        raise RemovalError(f"{texture.asset}, {variant}: its entry went while it was removed")
-    files = {key: value for key, value in entry["files"].items() if key != str(size)}
+        raise NotRemovable(texture, variant, "its entry went while it was removed")
+    files = {key: value for key, value in entry.files.items() if key != str(size)}
     if files:
         # The entry first: a reader never sees a size whose file is gone.
-        write_json(folder / ENTRY, {**entry, "files": files})
+        write_json(folder / ENTRY, entry.model_copy(update={"files": files}).written())
         game.variant_file(texture.origin, recipe, size).unlink()
     else:
         game.drop_recipe(texture.origin, recipe)

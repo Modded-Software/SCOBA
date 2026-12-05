@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <Desc>
+    <!-- One zone flag on the minimap: the build's white flag
+         (scripts/mapgen/zone_flag.py), tinted by script. Above the map. -->
+    <Frame type="Image" name="ZoneFlagTemplate">
+        <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+        <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+        <Width val="28"/>
+        <Height val="28"/>
+        <Texture val="Ico\ScobaZoneFlag.dds"/>
+        <Color val="255,255,255"/>
+        <RenderPriority val="600"/>
+        <AcceptsMouse val="true"/>
+        <Visible val="false"/>
+    </Frame>
+
     <!-- Thin frame around the minimap: the HUD bar border texture.
          Operator 2026-11-16: as a child of the batched MinimapPanel it drew
          its dark centre over the map. It is a sibling of the panel now, with
@@ -41,6 +55,29 @@
                  The minimap only displays; it takes no mouse input. -->
             <AcceptsMouse val="false"/>
         </Frame>
+
+        <!-- Zone flags (REQ-ZONES R-ZONE-10): 9 zones x 2 viewing teams.
+             Direct children of the panel, as the border once was, which
+             drew over the map. ui/zones_minimap hooks them up, places,
+             tints and shows them. -->
+        <Frame type="Image" name="ScobaZoneFlag0T" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag0Z" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag1T" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag1Z" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag2T" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag2Z" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag3T" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag3Z" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag4T" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag4Z" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag5T" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag5Z" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag6T" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag6Z" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag7T" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag7Z" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag8T" template="ScobaMinimap/ZoneFlagTemplate"/>
+        <Frame type="Image" name="ScobaZoneFlag8Z" template="ScobaMinimap/ZoneFlagTemplate"/>
 
         <Frame type="Button" name="PingButton">
             <Visible val="false"/>

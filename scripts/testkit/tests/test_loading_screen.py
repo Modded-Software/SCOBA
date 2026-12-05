@@ -8,11 +8,12 @@ import unittest
 from pathlib import Path
 
 import workpaths
+from expand_map import expand_document_header, expand_mapinfo
 from mapgen import loading_screen as ls
 from project_root import project_root
 from testkit.map_builder import patch_mapinfo
 
-from .built_map import needs_built
+from .built_map import BuiltMapCase
 
 SRC = project_root() / "src" / "SCOBA.SC2Map"
 
@@ -56,7 +57,8 @@ class TextTest(unittest.TestCase):
     def test_tip_tokens_match_enus(self) -> None:
         want = ls.tip_tokens(self.tip)
         self.assertEqual(want["Ctrl+C"], 2)
-        self.assertEqual(want["3"], 3)
+        self.assertEqual(want["3"], 2)
+        self.assertEqual(want["9"], 2)
         for locale in ls.LOCALES:
             self.assertEqual(ls.tip_tokens(self.strings[locale][ls.TIP]), want, locale)
 
@@ -65,7 +67,9 @@ class TextTest(unittest.TestCase):
         for old, new in (("Ctrl+E", "Strg+E"), ("Chase-Taste", "Verfolgen-Taste"), ("<n/>HELD", " HELD")):
             strings = source_strings()
             strings["deDE"][ls.TIP] = strings["deDE"][ls.TIP].replace(old, new, 1)
-            self.assertIn("deDE LoadingScreen/Tip: keys, labels, numbers or lines differ from enUS", ls.check_text(strings), old)
+            self.assertIn(
+                "deDE LoadingScreen/Tip: keys, labels, numbers or lines differ from enUS", ls.check_text(strings), old
+            )
 
     def test_untranslated_locale_fails(self) -> None:
         strings = source_strings()
@@ -117,7 +121,7 @@ class TextTest(unittest.TestCase):
             ls.check_bindings(self.tip, script, self.buttons),
             ["tip: 'Z (hold) - zoom' has no script line 'const int gv_zOOM = c_keyZ;'"],
         )
-        script = self.script.replace("gv_availableStatPoints[lp_player] += 3;", "gv_availableStatPoints[lp_player] += 5;")
+        script = self.script.replace("const int c_STAT_POINTS_PER_LEVEL = 9;", "const int c_STAT_POINTS_PER_LEVEL = 5;")
         self.assertEqual(len(ls.check_bindings(self.tip, script, self.buttons)), 1)
 
     def test_renamed_button_fails(self) -> None:
@@ -181,8 +185,6 @@ class WaitForKeyTest(unittest.TestCase):
 
     def test_build_sets_it(self) -> None:
         # The build's own MapInfo step: 256 cells, new bounds, the wait on.
-        from expand_map import expand_mapinfo
-
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "MapInfo"
             expand_mapinfo(SRC / "MapInfo", out)
@@ -193,8 +195,8 @@ class WaitForKeyTest(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<4i", data, at.bounds_off), (2, 3, 254, 254))
         self.assertEqual(struct.unpack_from("<Q", data, ls.HASH_OFF)[0], ls.map_hash(data))
         # The check value as the build wrote it before this module, flag on.
-        flags = struct.unpack_from("<I", data, at.flags_off)[0]
-        old = at.desc_len + 7 * 256 + 2 * (252 * 252 + 251 * 251) + 3 * 256 - bin(flags).count("1") - 17
+        flags: int = struct.unpack_from("<I", data, at.flags_off)[0]
+        old = at.desc_len + 7 * 256 + 2 * (252 * 252 + 251 * 251) + 3 * 256 - flags.bit_count() - 17
         self.assertEqual(ls.map_hash(data), old)
 
     def test_test_map_clears_it(self) -> None:
@@ -231,8 +233,6 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(ls.set_layout(out, ""), self.data)
 
     def test_build_and_test_maps_name_it(self) -> None:
-        from expand_map import expand_mapinfo
-
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "MapInfo"
             expand_mapinfo(SRC / "MapInfo", out)
@@ -262,7 +262,7 @@ class DocumentHeaderTest(unittest.TestCase):
         prefix, entries = ls.read_document_header(self.data)
         self.assertEqual(len(entries), 172)
         self.assertEqual(ls.write_document_header(prefix, entries), self.data)
-        self.assertIn(("DocInfo/Author", "zhTW", "Blizzard Entertainment"), entries)
+        self.assertIn(ls.HeaderEntry(key="DocInfo/Author", locale="zhTW", value="Blizzard Entertainment"), entries)
 
     def test_source_header_is_old(self) -> None:
         # Negative: this is the text the game showed on 2026-11-26.
@@ -273,7 +273,7 @@ class DocumentHeaderTest(unittest.TestCase):
     def test_synced_header_matches_the_strings(self) -> None:
         synced = ls.sync_document_header(self.data, self.strings)
         self.assertEqual(ls.check_document_header(synced, self.strings), [])
-        entries = dict(((key, loc), value) for key, loc, value in ls.read_document_header(synced)[1])
+        entries = {(e.key, e.locale): e.value for e in ls.read_document_header(synced)[1]}
         for locale in ls.LOCALES:
             for field in ls.FIELDS:
                 self.assertEqual(entries[(field, locale)], self.strings[locale][field], f"{locale} {field}")
@@ -283,8 +283,8 @@ class DocumentHeaderTest(unittest.TestCase):
         before = ls.read_document_header(self.data)
         after = ls.read_document_header(ls.sync_document_header(self.data, self.strings))
         self.assertEqual(before[0], after[0])
-        old = {(key, loc): value for key, loc, value in before[1]}
-        new = {(key, loc): value for key, loc, value in after[1]}
+        old = {(e.key, e.locale): e.value for e in before[1]}
+        new = {(e.key, e.locale): e.value for e in after[1]}
         changed = {k for k in new if old.get(k) != new[k]} | (old.keys() - new.keys())
         self.assertTrue(changed)
         self.assertLessEqual(changed, {(f, loc) for f in ls.FIELDS for loc in ls.LOCALES})
@@ -295,8 +295,6 @@ class DocumentHeaderTest(unittest.TestCase):
         self.assertEqual(new[("DocInfo/Author", "zhTW")], "SCOBA")
 
     def test_build_writes_it(self) -> None:
-        from expand_map import expand_document_header
-
         with tempfile.TemporaryDirectory() as tmp:
             map_dir = Path(tmp)
             (map_dir / "DocumentHeader").write_bytes(self.data)
@@ -314,8 +312,9 @@ class DocumentHeaderTest(unittest.TestCase):
             ls.read_document_header(self.data[:-3])
 
 
-@needs_built("MapInfo")
-class BuiltMapTest(unittest.TestCase):
+class BuiltMapTest(BuiltMapCase):
+    BUILT = (("MapInfo",),)
+
     def test_built_map_passes(self) -> None:
         self.assertEqual(ls.check(workpaths.path("SC2_BUILT_MAP")), [])
 
@@ -329,7 +328,12 @@ class BuiltMapTest(unittest.TestCase):
         built = workpaths.path("SC2_BUILT_MAP")
         with tempfile.TemporaryDirectory() as tmp:
             map_dir = Path(tmp)
-            for rel in ("MapInfo", "DocumentHeader", "Base.SC2Data/GameData/ButtonData.xml", *(f"{loc}.SC2Data/LocalizedData/GameStrings.txt" for loc in ls.LOCALES)):
+            for rel in (
+                "MapInfo",
+                "DocumentHeader",
+                "Base.SC2Data/GameData/ButtonData.xml",
+                *(f"{loc}.SC2Data/LocalizedData/GameStrings.txt" for loc in ls.LOCALES),
+            ):
                 (map_dir / rel).parent.mkdir(parents=True, exist_ok=True)
                 (map_dir / rel).write_bytes((built / rel).read_bytes())
             (map_dir / "scripts").symlink_to(built / "scripts")
@@ -342,7 +346,11 @@ class BuiltMapTest(unittest.TestCase):
         built = workpaths.path("SC2_BUILT_MAP")
         with tempfile.TemporaryDirectory() as tmp:
             map_dir = Path(tmp)
-            for rel in ("MapInfo", "Base.SC2Data/GameData/ButtonData.xml", *(f"{loc}.SC2Data/LocalizedData/GameStrings.txt" for loc in ls.LOCALES)):
+            for rel in (
+                "MapInfo",
+                "Base.SC2Data/GameData/ButtonData.xml",
+                *(f"{loc}.SC2Data/LocalizedData/GameStrings.txt" for loc in ls.LOCALES),
+            ):
                 (map_dir / rel).parent.mkdir(parents=True, exist_ok=True)
                 (map_dir / rel).write_bytes((built / rel).read_bytes())
             (map_dir / "scripts").symlink_to(built / "scripts")

@@ -1,11 +1,14 @@
-"""A game that bakes nothing: every bake, unbake and package is refused with its reason; requests and skins still work (R-HD-154, R-VIEW-151)."""
+"""A game that bakes nothing: every bake, unbake and package is refused with its reason.
+
+Requests and skins still work (R-HD-154, R-VIEW-151).
+"""
 
 from __future__ import annotations
 
 from hdtex.core import bakes, index, package, skins
 from hdtex.core.bakes import BakeError
 from hdtex.core.index import Index
-
+from hdtex.core.view import Head
 from testkit.tests.textures.doubles import GAME, ROCK
 from testkit.tests.textures.test_cli import CliCase
 
@@ -19,21 +22,23 @@ class NoBakeTest(CliCase):
         super().setUp()
         self.add(ROCK)
 
-    def head(self) -> dict:
+    def head(self) -> Head:
         with Index(self.store.root).reading() as con:
-            self.assertIsNotNone(con)
+            if con is None:
+                self.fail("there is no index of this schema")
             found = index.head(con, GAME, "one")
-        self.assertIsNotNone(found)
+        if found is None:
+            self.fail("the dataset has no head")
         return found
 
     def test_head_names_no_reason_when_the_game_bakes(self) -> None:
         self.ok("index")
-        self.assertEqual(self.head()["bake"], "")
+        self.assertEqual(self.head().bake, "")
 
     def test_head_names_the_reason(self) -> None:
         self.folder_game.bakes = REASON
         self.ok("index")
-        self.assertEqual(self.head()["bake"], REASON)
+        self.assertEqual(self.head().bake, REASON)
 
     def test_bake_unbake_and_package_are_refused(self) -> None:
         self.folder_game.bakes = REASON

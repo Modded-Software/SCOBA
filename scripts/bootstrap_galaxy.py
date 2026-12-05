@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
 BOOTSTRAP = """// Generated bootstrap. Do not edit the built copy.
@@ -22,9 +21,14 @@ void InitMap () {
 """
 
 
+class MapNotFound(SystemExit):
+    def __init__(self, map_dir: Path) -> None:
+        super().__init__(f"map folder not found: {map_dir}")
+
+
 def write_bootstrap(map_dir: Path) -> Path:
     if not map_dir.is_dir():
-        raise SystemExit(f"map folder not found: {map_dir}")
+        raise MapNotFound(map_dir)
     target = map_dir / "MapScript.galaxy"
     target.write_text(BOOTSTRAP, encoding="utf-8", newline="\n")
     return target

@@ -17,38 +17,43 @@ from flora import config as flora_config
 from flora import crush as crush_mod
 from flora import terrain as terrain_mod
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
 
 
-def built():
+def built() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
 
 
-def points_galaxy_path():
+def points_galaxy_path() -> Path:
     return workpaths.path("SC2_TESTKIT") / "waterprobe" / "waterprobe_points.galaxy"
 
 
 MARGIN = 12.0  # cells sampled beyond a rect on each side
 STEP = 1.0
 RECT_PICKS = (6, 2)  # two water rects in the middle of the river
+MAP_LAST = 255.0  # the last cell edge sampled
+HEIGHT_TOL = 0.01  # banked depth and splash height against the table
+DRY_DEPTH = -1.0  # the harness banks a dry sample's depth and splash height as -1
 
 
 def lines() -> list[tuple[str, list[tuple[float, float]]]]:
     """Horizontal lines through the middle of the picked rects, from dry
     ground across the water to dry ground."""
     rects = terrain_mod.water_rects(built())
-    out = []
+    out: list[tuple[str, list[tuple[float, float]]]] = []
     for n, i in enumerate(RECT_PICKS):
         _name, (x0, y0, x1, y1) = rects[i]
         y = (y0 + y1) / 2.0 + 0.5
-        xs = []
+        xs: list[tuple[float, float]] = []
         x = max(1.0, x0 - MARGIN)
-        while x <= min(255.0, x1 + MARGIN):
+        while x <= min(MAP_LAST, x1 + MARGIN):
             xs.append((x + 0.5, y))
             x += STEP
         out.append((f"line{n}", xs))
@@ -73,58 +78,64 @@ def map_spec() -> TestMapSpec:
         output=profile_output("waterprobe"),
         bank_names=PROFILE_BANKS["waterprobe"],
         galaxy_files=(galaxy / "common.galaxy", galaxy / "waterprobe.galaxy", points_galaxy_path()),
-        galaxy_includes=("scripts/test/waterprobe/common", "scripts/test/waterprobe/waterprobe", "scripts/test/waterprobe/waterprobe_points"),
+        galaxy_includes=(
+            "scripts/test/waterprobe/common",
+            "scripts/test/waterprobe/waterprobe",
+            "scripts/test/waterprobe/waterprobe_points",
+        ),
         init_calls=("gt_WaterProbe_Init();",),
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def _sample(checks: Checks, name: str, k: int, want: tuple[bool, float]) -> None:
+    """One sample: wet and splash as the build mask; depth and splash height as the span table."""
+    expected, want_h = want
+    s = f"s{k}"
+    got, splash = checks.value(name, "", s + "Wet"), checks.value(name, "", s + "Splash")
+    # The in-game test equals the build mask, and a miss splashes
+    # exactly where it is wet (negative case: dry cells never splash).
+    ok = got == expected and splash == expected
+    checks.report(name, f"{s} wet and splash", ok, f"wet={got} splash={splash} want {expected}")
+    # The splash is raised by the span's visible depth (table value);
+    # negative case: a dry sample has no depth and no splash height.
+    heights = checks.nums(name, [("", s + "Depth"), ("", s + "SplashH")])
+    ok = (
+        heights is not None
+        and all(abs(h - want_h) <= HEIGHT_TOL for h in heights)
+        and not (expected and want_h < flora_config.WATER_FX_DEPTH)
+    )
+    checks.report(name, f"{s} depth and splash height", ok, f"depth, splashH={heights} want {want_h:.3f}")
+
+
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.eq("meta", "", "realClicks", 0)
     checks.gt("meta", "", "count", 0)
     print(f"meta raw: {data.get('meta', {})}")
     t = terrain_mod.load(built())
-    span_depth = {}
+    span_depth: dict[tuple[int, int], float] = {}
     for sy, x0, x1, _z, d in crush_mod.water_spans(t):
         for sx in range(x0, x1):
             span_depth[(sy, sx)] = d
     for name, pts in lines():
-        row = data.get(name, {})
         print(f"{name}: k x y wet splash splashCount floraGround+lift depth expected")
         wet_n = dry_n = 0
         for k, (x, y) in enumerate(pts):
-            s = f"s{k}"
             cy, cx = int(y), int(x)
             depth = float(t.depth[cy, cx]) - flora_config.GROUND_LIFT
             expected = depth >= flora_config.WATER_FX_DEPTH
             visible = terrain_mod.ground_z(t, x, y) + flora_config.GROUND_LIFT
-            got, splash = row.get(s + "Wet"), row.get(s + "Splash")
-            print(f"  {k} {x:.1f} {y:.1f} {got} {splash} {row.get(s + 'SplashCount')} {visible:.3f} {depth:.3f} {expected}")
-            # The in-game test equals the build mask, and a miss splashes
-            # exactly where it is wet (negative case: dry cells never splash).
-            if got != expected or splash != expected:
-                print(f"  {name} s{k}: wet={got} splash={splash} want {expected} FAIL")
-                checks.failures += 1
-            # The splash is raised by the span's visible depth (table value);
-            # negative case: a dry sample has no depth and no splash height.
-            want_h = span_depth.get((cy, cx), -1.0)
-            got_d, got_h = float(row.get(s + "Depth", -9)), float(row.get(s + "SplashH", -9))
-            print(f"    depth={got_d:.3f} splashH={got_h:.3f} want {want_h:.3f}")
-            if abs(got_d - want_h) > 0.01 or abs(got_h - want_h) > 0.01 or (expected and want_h < flora_config.WATER_FX_DEPTH):
-                print(f"  {name} s{k}: depth={got_d} splashH={got_h} want {want_h} FAIL")
-                checks.failures += 1
+            print(f"  {k} {x:.1f} {y:.1f} {visible:.3f} {depth:.3f} {expected}")
+            checks.raw(name, "", tuple(f"s{k}{key}" for key in ("Wet", "Splash", "SplashCount", "Depth", "SplashH")))
+            _sample(checks, name, k, (expected, span_depth.get((cy, cx), DRY_DEPTH)))
             wet_n += expected
             dry_n += not expected
-        if not row or wet_n == 0 or dry_n == 0:
-            print(f"{name}: needs wet and dry samples (wet {wet_n}, dry {dry_n}) FAIL")
-            checks.failures += 1
+        ok = name in data and wet_n > 0 and dry_n > 0
+        checks.report(name, "wet and dry samples", ok, f"wet {wet_n}, dry {dry_n}, banked={name in data}")
 
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:

@@ -14,24 +14,18 @@ from __future__ import annotations
 
 import argparse
 import shutil
-import sys
 import tempfile
 from pathlib import Path
 
 import workpaths
 from character_anim_assets import extract_model
-from project_root import project_root
-
-ROOT = project_root()
-sys.path.insert(0, str(ROOT / "scripts" / "vendor" / "m3addon"))
-
-import m3
+from vendor.m3addon import m3
 
 MARKER = ".skybox_flip"
 MARKER_VERSION = "4\n"  # 4: sky grown x8; 2: y axis (1 was z)
 
 
-def extract_root():  # operator: extract into ws-fast (SPEC-PATHS)
+def extract_root() -> Path:  # operator: extract into ws-fast (SPEC-PATHS)
     return workpaths.path("SC2_TMP")
 
 
@@ -51,7 +45,9 @@ SD4Q_KIND = 3  # quaternion keys
 AXIS = (0.0, 1.0, 0.0)
 
 
-def half_turn_quat(x: float, y: float, z: float, w: float, axis: tuple[float, float, float] = AXIS) -> tuple[float, float, float, float]:
+def half_turn_quat(
+    x: float, y: float, z: float, w: float, axis: tuple[float, float, float] = AXIS
+) -> tuple[float, float, float, float]:
     """(axis, 0) * q: q followed by a 180 degree turn about the unit axis."""
     ax, ay, az = axis
     cx = ay * z - az * y
@@ -67,28 +63,39 @@ def half_turn_vec(x: float, y: float, z: float, axis: tuple[float, float, float]
     return (d * ax - x, d * ay - y, d * az - z)
 
 
-def turn_quat(value) -> None:
+class WrongBlockKind(ValueError):
+    def __init__(self, anim_id: int, found: int, kind: int) -> None:
+        super().__init__(f"track {anim_id:#x} has block kind {found}, not {kind}")
+
+
+class NoRootBone(ValueError):
+    def __init__(self) -> None:
+        super().__init__("model has no root bone")
+
+
+def turn_quat(value: m3.QUAT) -> None:
     value.x, value.y, value.z, value.w = half_turn_quat(float(value.x), float(value.y), float(value.z), float(value.w))
 
 
-def turn_vec(value) -> None:
+def turn_vec(value: m3.VEC3) -> None:
     value.x, value.y, value.z = half_turn_vec(float(value.x), float(value.y), float(value.z))
 
 
-def keyed_blocks(model, anim_id: int, kind: int) -> list:
-    blocks = []
+def keyed_refs(model: m3.MODL, anim_id: int, kind: int) -> list[tuple[m3.STC_, int]]:
+    """(collection, block index) of every block that keys track anim_id; the blocks must be of kind."""
+    refs = []
     for stc in model.sequenceTransformationCollections:
-        for target_id, anim_ref in zip(stc.animIds, stc.animRefs):
+        for target_id, anim_ref in zip(stc.animIds, stc.animRefs, strict=True):
             if target_id != anim_id:
                 continue
             found = (anim_ref >> 16) & 0xFFFF
             if found != kind:
-                raise ValueError(f"track {anim_id:#x} has block kind {found}, not {kind}")
-            blocks.append((stc.sd3v if kind == SD3V_KIND else stc.sd4q)[anim_ref & 0xFFFF])
-    return blocks
+                raise WrongBlockKind(anim_id, found, kind)
+            refs.append((stc, anim_ref & 0xFFFF))
+    return refs
 
 
-def flip_model(model) -> dict[str, int]:
+def flip_model(model: m3.MODL) -> dict[str, int]:
     counts = {"roots": 0, "rotation_keys": 0, "location_keys": 0}
     for bone in model.bones:
         if bone.parent != -1:
@@ -98,23 +105,23 @@ def flip_model(model) -> dict[str, int]:
         turn_quat(bone.rotation.nullValue)
         turn_vec(bone.location.initValue)
         turn_vec(bone.location.nullValue)
-        for block in keyed_blocks(model, bone.rotation.header.animId, SD4Q_KIND):
-            for key in block.keys:
-                turn_quat(key)
+        for stc, index in keyed_refs(model, bone.rotation.header.animId, SD4Q_KIND):
+            for quat in stc.sd4q[index].keys:
+                turn_quat(quat)
                 counts["rotation_keys"] += 1
-        for block in keyed_blocks(model, bone.location.header.animId, SD3V_KIND):
-            for key in block.keys:
-                turn_vec(key)
+        for stc, index in keyed_refs(model, bone.location.header.animId, SD3V_KIND):
+            for vec in stc.sd3v[index].keys:
+                turn_vec(vec)
                 counts["location_keys"] += 1
     if counts["roots"] == 0:
-        raise ValueError("model has no root bone")
+        raise NoRootBone
     return counts
 
 
 SKY_SCALE = 8.0  # operator test 2026-11-16: sky sphere radius x8
 
 
-def grow_sky(model, factor: float = SKY_SCALE) -> int:
+def grow_sky(model: m3.MODL, factor: float = SKY_SCALE) -> int:
     """The sky mesh has a finite radius and is depth tested: the far
     battlecruiser (height 120, scale 16) sat beyond it, so the blended sky
     layers drew over it. CModel scale is ignored for skyboxes, so the root

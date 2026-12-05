@@ -13,22 +13,60 @@ from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.profiles.registry import PROFILE_BANKS, profile_output
+from testkit.runner import TestContext, TestRunSpec
 
-from ...map_builder import TestMapSpec
-from ...runner import TestRunSpec
-from ..registry import PROFILE_BANKS, profile_output
 from . import check as check_mod
 
 ROOT = project_root()
 GALAXY = ROOT / "scripts" / "testkit" / "galaxy"
 
-GROUPS = ("hover", "recenter", "click", "warp", "hit", "rotate", "recentre", "scale", "ray", "look", "point", "inrange", "roach", "picklog", "attach")
+GROUPS = (
+    "hover",
+    "recenter",
+    "click",
+    "warp",
+    "hit",
+    "rotate",
+    "recentre",
+    "scale",
+    "ray",
+    "look",
+    "point",
+    "inrange",
+    "roach",
+    "picklog",
+    "attach",
+)
 # Galaxy sources in include order. shotprobe holds the group "all" probes;
 # pncprobe holds the trigger and the group dispatch, so it comes last.
 GALAXY_FILES = (
-    "common", "hoverprobe", "recenterprobe", "clickprobe", "hitprobe", "rotateprobe", "recentreprobe",
-    "scaleprobe", "rayprobe", "lookprobe", "pointprobe", "inrangeprobe", "roachprobe", "picklog", "attachprobe", "shotprobe", "pncprobe",
+    "common",
+    "hoverprobe",
+    "recenterprobe",
+    "clickprobe",
+    "hitprobe",
+    "rotateprobe",
+    "recentreprobe",
+    "scaleprobe",
+    "rayprobe",
+    "lookprobe",
+    "pointprobe",
+    "inrangeprobe",
+    "roachprobe",
+    "picklog",
+    "attachprobe",
+    "shotprobe",
+    "pncprobe",
 )
+
+
+class UnknownGroup(SystemExit):
+    def __init__(self, group: str) -> None:
+        super().__init__(f"unknown pncprobe group: {group}; choose all or one of {', '.join(GROUPS)}")
 
 
 def selected_group() -> str:
@@ -40,7 +78,7 @@ def selected_group() -> str:
     """
     group = os.environ.get("SC2_TEST_GROUP", "all")
     if group != "all" and group not in GROUPS:
-        raise SystemExit(f"unknown pncprobe group: {group}; choose all or one of {', '.join(GROUPS)}")
+        raise UnknownGroup(group)
     return group
 
 
@@ -56,11 +94,11 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     return
 
 
-def check(ctx, data: dict, checks) -> None:
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     check_mod.check(ctx, data, checks, selected_group())
 
 

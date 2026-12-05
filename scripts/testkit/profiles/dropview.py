@@ -8,19 +8,20 @@ Run: scripts/playtest.sh dropview  (launches the map for manual viewing)
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import workpaths
 from project_root import project_root
-
-from ..map_builder import TestMapSpec, build_instrumented_map
+from testkit.map_builder import TestMapSpec, build_instrumented_map
 
 ROOT = project_root()
 
 
-def built():
+def built() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
 
 
-def output_path():
+def output_path() -> Path:
     return workpaths.path("SC2_OUT") / "SCOBA256_dropview.SC2Map"
 
 

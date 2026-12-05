@@ -17,7 +17,18 @@ from . import config
 
 MARKER = ".doodads_lifted"
 SINK_MARKER = ".trees_sunk"
-_BLOCK = re.compile(r'<ObjectDoodad\b[^>]*>.*?</ObjectDoodad>', re.S)
+_BLOCK = re.compile(r"<ObjectDoodad\b[^>]*>.*?</ObjectDoodad>", re.DOTALL)
+SHOWN = 120  # characters of a placed object a message quotes
+
+
+class NoPosition3d(ValueError):
+    def __init__(self, what: str, block: str) -> None:
+        super().__init__(f"absolute {what} without a 3D Position: {block[:SHOWN]}")
+
+
+class NoTreeScale(ValueError):
+    def __init__(self, block: str) -> None:
+        super().__init__(f"tree without a Scale: {block[:SHOWN]}")
 
 
 def lift_text(text: str, lift: float) -> tuple[str, int]:
@@ -32,7 +43,7 @@ def lift_text(text: str, lift: float) -> tuple[str, int]:
             return block
         pos = re.search(r'\bPosition="([^",]+),([^",]+),([^"]+)"', block)
         if pos is None:
-            raise ValueError(f"absolute doodad without a 3D Position: {block[:120]}")
+            raise NoPosition3d("doodad", block)
         count += 1
         z = float(pos.group(3)) + lift
         return block.replace(pos.group(0), f'Position="{pos.group(1)},{pos.group(2)},{z:.4f}"', 1)
@@ -60,13 +71,13 @@ def sink_text(text: str) -> tuple[str, int]:
             return block
         scale = re.search(r'\bScale="([^",]+)', block)
         if scale is None:
-            raise ValueError(f"tree without a Scale: {block[:120]}")
+            raise NoTreeScale(block)
         sink = tree_sink(float(scale.group(1)))
         if sink == 0.0:
             return block
         pos = re.search(r'\bPosition="([^",]+),([^",]+),([^"]+)"', block)
         if pos is None:
-            raise ValueError(f"absolute tree without a 3D Position: {block[:120]}")
+            raise NoPosition3d("tree", block)
         count += 1
         z = float(pos.group(3)) - sink
         return block.replace(pos.group(0), f'Position="{pos.group(1)},{pos.group(2)},{z:.4f}"', 1)

@@ -9,13 +9,30 @@ Depots: the six placed Supply Depots belong to the Terran owners, two each.
 
 Runs on the built map, after Objects and Regions are scaled.
 """
+
 from __future__ import annotations
 
 import re
 import struct
 from pathlib import Path
 
-from mapgen.player_slots import LANES, find_records
+from mapgen.player_slots import LANES, Record, find_records
+
+
+class HasStartLocations(SystemExit):
+    def __init__(self) -> None:
+        super().__init__("melee_map: Objects already has start locations")
+
+
+class NoDepot(SystemExit):
+    def __init__(self, oid: str) -> None:
+        super().__init__(f"melee_map: depot {oid} missing")
+
+
+class IdUsed(SystemExit):
+    def __init__(self, oid: int) -> None:
+        super().__init__(f"melee_map: object id {oid} already used")
+
 
 # Lane -> spawn region id (app/init.galaxy gv_sPAWNLOCATIONS).
 LANE_REGION = {1: 1, 2: 3, 3: 4, 4: 2, 5: 5, 6: 6}
@@ -23,9 +40,12 @@ LANE_REGION = {1: 1, 2: 3, 3: 4, 4: 2, 5: 5, 6: 6}
 START_ID_BASE = 2100000000
 # Placed depot id -> owner (R-BASE-29).
 DEPOT_OWNERS = {
-    "1689533396": 9, "1971666357": 9,
-    "352867994": 11, "1559950947": 11,
-    "1455266132": 12, "1424795256": 12,
+    "1689533396": 9,
+    "1971666357": 9,
+    "352867994": 11,
+    "1559950947": 11,
+    "1455266132": 12,
+    "1424795256": 12,
 }
 START_FIELD = 4  # bytes after the race terminator
 
@@ -36,7 +56,7 @@ def start_id(owner: int) -> int:
 
 def region_centres(regions_xml: str) -> dict[int, tuple[float, float]]:
     out = {}
-    for m in re.finditer(r'<region id="(\d+)">.*?<center value="([^"]+)"/>', regions_xml, re.S):
+    for m in re.finditer(r'<region id="(\d+)">.*?<center value="([^"]+)"/>', regions_xml, re.DOTALL):
         x, y = m.group(2).split(",")
         out[int(m.group(1))] = (float(x), float(y))
     return out
@@ -53,25 +73,27 @@ def start_points(regions_xml: str) -> dict[int, tuple[int, int]]:
 
 
 def _point_xml(owner: int, at: tuple[int, int]) -> str:
-    return (f'    <ObjectPoint Id="{start_id(owner)}" Position="{at[0]},{at[1]},0" Scale="1,1,1" '
-            f'Type="StartLoc" Name="Start Location P{owner:02d}" Color="0,0,0,0"/>\n')
+    return (
+        f'    <ObjectPoint Id="{start_id(owner)}" Position="{at[0]},{at[1]},0" Scale="1,1,1" '
+        f'Type="StartLoc" Name="Start Location P{owner:02d}" Color="0,0,0,0"/>\n'
+    )
 
 
 def patch_objects(objects_xml: str, points: dict[int, tuple[int, int]]) -> str:
     if 'Type="StartLoc"' in objects_xml:
-        raise SystemExit("melee_map: Objects already has start locations")
+        raise HasStartLocations
     for oid in DEPOT_OWNERS:
         if f'Id="{oid}"' not in objects_xml:
-            raise SystemExit(f"melee_map: depot {oid} missing")
+            raise NoDepot(oid)
     for owner in points:
         if f'Id="{start_id(owner)}"' in objects_xml:
-            raise SystemExit(f"melee_map: object id {start_id(owner)} already used")
+            raise IdUsed(start_id(owner))
     end = objects_xml.rindex("</PlacedObjects>")
     block = "".join(_point_xml(owner, points[owner]) for owner in sorted(points))
     return objects_xml[:end] + block + objects_xml[end:]
 
 
-def _start_at(data: bytes, record) -> int:
+def _start_at(data: bytes, record: Record) -> int:
     race_end = data.index(0, record.start + 9) + 1
     return race_end + START_FIELD
 
@@ -96,24 +118,28 @@ def apply(map_dir: Path) -> None:
     mapinfo.write_bytes(patch_mapinfo(mapinfo.read_bytes(), sorted(points)))
 
 
-def check(map_dir: Path) -> list[str]:
-    """Validator: start points, record pointers, depot owners."""
+def _start_errors(objects: str, want: dict[int, tuple[int, int]]) -> list[str]:
+    """Placed start points: one per wanted owner, at its region."""
     errors = []
-    objects = (map_dir / "Objects").read_text(encoding="utf-8")
-    regions = (map_dir / "Regions").read_text(encoding="utf-8")
-    want = start_points(regions)
     found = {}
     for m in re.finditer(r'<ObjectPoint Id="(\d+)" Position="([^"]+)"[^>]*Type="StartLoc"', objects):
         x, y = m.group(2).split(",")[:2]
         found[int(m.group(1))] = (float(x), float(y))
     if len(found) != len(want):
         errors.append(f"start locations: {len(found)}, want {len(want)}")
-    data = (map_dir / "MapInfo").read_bytes()
-    records = {r.pid: r for r in find_records(data)}
     for owner, at in want.items():
         sid = start_id(owner)
         if found.get(sid) != (float(at[0]), float(at[1])):
             errors.append(f"start location of {owner}: {found.get(sid)}, want {at}")
+    return errors
+
+
+def _record_errors(data: bytes, want: dict[int, tuple[int, int]]) -> list[str]:
+    """MapInfo player records: the wanted owners point at their start, the rest at none."""
+    errors = []
+    records = {r.pid: r for r in find_records(data)}
+    for owner in want:
+        sid = start_id(owner)
         got = struct.unpack_from("<I", data, _start_at(data, records[owner]))[0]
         if got != sid:
             errors.append(f"MapInfo player {owner} start location {got}, want {sid}")
@@ -123,6 +149,11 @@ def check(map_dir: Path) -> list[str]:
         got = struct.unpack_from("<I", data, _start_at(data, record))[0]
         if got != 0:
             errors.append(f"MapInfo player {pid} start location {got}, want 0")
+    return errors
+
+
+def _depot_errors(objects: str) -> list[str]:
+    errors = []
     depots = dict(re.findall(r'<ObjectUnit Id="(\d+)" [^>]*UnitType="SupplyDepot" Player="(\d+)"', objects))
     for oid, owner in DEPOT_OWNERS.items():
         if depots.get(oid) != str(owner):
@@ -131,3 +162,11 @@ def check(map_dir: Path) -> list[str]:
     if extra:
         errors.append(f"unexpected placed depots: {extra}")
     return errors
+
+
+def check(map_dir: Path) -> list[str]:
+    """Validator: start points, record pointers, depot owners."""
+    objects = (map_dir / "Objects").read_text(encoding="utf-8")
+    want = start_points((map_dir / "Regions").read_text(encoding="utf-8"))
+    data = (map_dir / "MapInfo").read_bytes()
+    return [*_start_errors(objects, want), *_record_errors(data, want), *_depot_errors(objects)]

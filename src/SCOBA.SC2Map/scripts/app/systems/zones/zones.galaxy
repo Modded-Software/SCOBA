@@ -1,0 +1,247 @@
+// Module: systems/zones/zones
+// Zone control (REQ-ZONES, SPEC-ZONES). Nine zones: the 3 Xs (map regions)
+// and the 4 jungles and 2 camps (data/zones, made by the build). Once per
+// game second each zone gets a state from the live structures of the lane
+// seats and base owners in it:
+//   both teams have one, or any one is under construction: contested;
+//   else one team has one or more: that team holds it;
+//   else: nobody.
+// A team with n held zones earns n x (1 mineral + 0.5 gas) x
+// (1 + 0.25 x (n - 1)) per second. Every base owner of the team and every
+// played seat of the team gets that amount. A change of holder is announced
+// in chat to every player.
+
+const int c_ZONE_MAX = 9;
+const int c_ZONE_X_COUNT = 3;
+const int c_ZONE_NONE = 0;
+const int c_ZONE_TERRAN = 1;
+const int c_ZONE_ZERG = 2;
+const int c_ZONE_CONTESTED = 3;
+const fixed c_ZONE_PERIOD = 1.0;          // game seconds per tick
+const fixed c_ZONE_MINERALS = 1.0;        // per held zone per tick
+const fixed c_ZONE_GAS = 0.5;
+const fixed c_ZONE_BONUS = 0.25;          // per held zone past the first
+
+region[c_ZONE_MAX] gv_zoneRegion;
+string[c_ZONE_MAX] gv_zoneName;
+int gv_zoneCount;
+int[c_ZONE_MAX] gv_zoneState;
+int[c_ZONE_MAX][3] gv_zoneBuilt;          // live finished structures per team (tests)
+int[c_ZONE_MAX] gv_zoneBuilding;          // structures under construction (tests)
+int[3] gv_zoneHeld;                       // zones held per team
+fixed[16] gv_zoneCarryM;                  // part below 1 kept for the next tick
+fixed[16] gv_zoneCarryG;
+int[16] gv_zonePaidM;                     // paid so far per player (tests)
+int[16] gv_zonePaidG;
+int gv_zoneTicks;                         // ticks run (tests)
+bool gv_zoneOn = true;                    // tests pause the tick
+int[3] gv_zoneMsgGained;                  // announcements per team (tests)
+int[3] gv_zoneMsgLost;
+int gv_zoneMsgCount;
+string gv_zoneMsgLast;
+trigger gt_ZoneTick;
+
+void gf_ZoneMinimapRefresh ();  // ui/zones_minimap
+
+string gf_ZoneTeamName (int lp_team) {
+    if (lp_team == c_ZONE_TERRAN) { return "Terran"; }
+    if (lp_team == c_ZONE_ZERG) { return "Zerg"; }
+    return "";
+}
+
+// The team of a player: 1 Terran, 2 Zerg, 0 none. Only the lane seats and
+// base owners count (core/roster). The corner players 7 and 8 own placed
+// structures in three zones; they neither hold nor contest (operator
+// 2026-12-02). Neutral and hostile neither.
+int gf_ZoneTeamOf (int lp_player) {
+    int lv_lane = gf_RosterLaneOf(lp_player);
+
+    if (lv_lane == 0) {
+        return c_ZONE_NONE;
+    }
+    if (gf_RosterTerran(lv_lane)) {
+        return c_ZONE_TERRAN;
+    }
+    return c_ZONE_ZERG;
+}
+
+// The rate factor of n held zones: n x (1 + bonus x (n - 1)).
+fixed gf_ZoneRate (int lp_held) {
+    if (lp_held <= 0) {
+        return 0.0;
+    }
+    return IntToFixed(lp_held) * (1.0 + c_ZONE_BONUS * IntToFixed(lp_held - 1));
+}
+
+// The state from the counts (pure: the unit test calls it).
+int gf_ZoneRule (int lp_terran, int lp_zerg, int lp_building) {
+    if (lp_building > 0) {
+        return c_ZONE_CONTESTED;
+    }
+    if (lp_terran > 0 && lp_zerg > 0) {
+        return c_ZONE_CONTESTED;
+    }
+    if (lp_terran > 0) {
+        return c_ZONE_TERRAN;
+    }
+    if (lp_zerg > 0) {
+        return c_ZONE_ZERG;
+    }
+    return c_ZONE_NONE;
+}
+
+void gf_ZoneAdd (region lp_r, string lp_name) {
+    if (gv_zoneCount >= c_ZONE_MAX) {
+        return;
+    }
+    gv_zoneRegion[gv_zoneCount] = lp_r;
+    gv_zoneName[gv_zoneCount] = lp_name;
+    gv_zoneState[gv_zoneCount] = c_ZONE_NONE;
+    gv_zoneCount += 1;
+}
+
+void gf_ZonesLoad () {
+    int lv_i;
+
+    gv_zoneCount = 0;
+    gf_ZoneAdd(RegionFromId(8), "X Center");
+    gf_ZoneAdd(RegionFromId(9), "X Top");
+    gf_ZoneAdd(RegionFromId(7), "X Bottom");
+    gf_ZonesGenLoad();
+    for (lv_i = 0; lv_i < gv_zoneGenCount; lv_i += 1) {
+        gf_ZoneAdd(RegionCircle(gv_zoneGenAt[lv_i], c_ZONE_GEN_RADIUS), gv_zoneGenName[lv_i]);
+    }
+}
+
+// Counts the live structures of the zone into gv_zoneBuilt / gv_zoneBuilding.
+void gf_ZoneCount (int lp_zone) {
+    unitgroup lv_g = UnitGroup(null, c_playerAny, gv_zoneRegion[lp_zone], UnitFilter((1 << c_targetFilterStructure), 0, 0, (1 << (c_targetFilterDead - 32))), 0);
+    unit lv_u;
+    int lv_team;
+
+    gv_zoneBuilt[lp_zone][c_ZONE_TERRAN] = 0;
+    gv_zoneBuilt[lp_zone][c_ZONE_ZERG] = 0;
+    gv_zoneBuilding[lp_zone] = 0;
+    UnitGroupLoopBegin(lv_g);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        lv_u = UnitGroupLoopCurrent();
+        lv_team = gf_ZoneTeamOf(UnitGetOwner(lv_u));
+        if (lv_team == c_ZONE_NONE) {
+            continue;
+        }
+        if (UnitTestState(lv_u, c_unitStateUnderConstruction)) {
+            gv_zoneBuilding[lp_zone] += 1;
+        }
+        else {
+            gv_zoneBuilt[lp_zone][lv_team] += 1;
+        }
+    }
+    UnitGroupLoopEnd();
+}
+
+void gf_ZoneSay (string lp_s) {
+    gv_zoneMsgCount += 1;
+    gv_zoneMsgLast = lp_s;
+    UIDisplayMessage(PlayerGroupAll(), c_messageAreaChat, StringToText(lp_s));
+}
+
+// A new state: announce the holder lost and the holder gained.
+void gf_ZoneSet (int lp_zone, int lp_state) {
+    int lv_old = gv_zoneState[lp_zone];
+
+    if (lv_old == lp_state) {
+        return;
+    }
+    gv_zoneState[lp_zone] = lp_state;
+    if (lv_old == c_ZONE_TERRAN || lv_old == c_ZONE_ZERG) {
+        gv_zoneMsgLost[lv_old] += 1;
+        gf_ZoneSay(gf_ZoneTeamName(lv_old) + " lost control of " + gv_zoneName[lp_zone] + ".");
+    }
+    if (lp_state == c_ZONE_TERRAN || lp_state == c_ZONE_ZERG) {
+        gv_zoneMsgGained[lp_state] += 1;
+        gf_ZoneSay(gf_ZoneTeamName(lp_state) + " gained control of " + gv_zoneName[lp_zone] + ".");
+    }
+}
+
+void gf_ZonePayOne (int lp_player, fixed lp_m, fixed lp_g) {
+    int lv_m;
+    int lv_g;
+
+    if (lp_player <= 0 || lp_player >= 16) {
+        return;
+    }
+    gv_zoneCarryM[lp_player] += lp_m;
+    gv_zoneCarryG[lp_player] += lp_g;
+    lv_m = FixedToInt(gv_zoneCarryM[lp_player]);
+    lv_g = FixedToInt(gv_zoneCarryG[lp_player]);
+    gv_zoneCarryM[lp_player] -= IntToFixed(lv_m);
+    gv_zoneCarryG[lp_player] -= IntToFixed(lv_g);
+    if (lv_m > 0) {
+        PlayerModifyPropertyInt(lp_player, c_playerPropMinerals, c_playerPropOperAdd, lv_m);
+        gv_zonePaidM[lp_player] += lv_m;
+    }
+    if (lv_g > 0) {
+        PlayerModifyPropertyInt(lp_player, c_playerPropVespene, c_playerPropOperAdd, lv_g);
+        gv_zonePaidG[lp_player] += lv_g;
+    }
+}
+
+// One tick's income of a team: its base owners and its played seats.
+void gf_ZonePayTeam (int lp_team) {
+    fixed lv_rate = gf_ZoneRate(gv_zoneHeld[lp_team]);
+    int lv_lane;
+    bool lv_terran = lp_team == c_ZONE_TERRAN;
+
+    if (lv_rate <= 0.0) {
+        return;
+    }
+    for (lv_lane = 1; lv_lane <= c_ROSTER_LANES; lv_lane += 1) {
+        if (gf_RosterTerran(lv_lane) != lv_terran) {
+            continue;
+        }
+        gf_ZonePayOne(gf_RosterOwner(lv_lane), lv_rate * c_ZONE_MINERALS, lv_rate * c_ZONE_GAS);
+        if (gf_RosterPlayed(gf_RosterSeat(lv_lane))) {
+            gf_ZonePayOne(gf_RosterSeat(lv_lane), lv_rate * c_ZONE_MINERALS, lv_rate * c_ZONE_GAS);
+        }
+    }
+}
+
+// Scan every zone, then pay. Tests call it directly too.
+void gf_ZoneStep () {
+    int lv_z;
+    int lv_s;
+
+    gv_zoneHeld[c_ZONE_TERRAN] = 0;
+    gv_zoneHeld[c_ZONE_ZERG] = 0;
+    for (lv_z = 0; lv_z < gv_zoneCount; lv_z += 1) {
+        gf_ZoneCount(lv_z);
+        lv_s = gf_ZoneRule(gv_zoneBuilt[lv_z][c_ZONE_TERRAN], gv_zoneBuilt[lv_z][c_ZONE_ZERG], gv_zoneBuilding[lv_z]);
+        gf_ZoneSet(lv_z, lv_s);
+        if (lv_s == c_ZONE_TERRAN || lv_s == c_ZONE_ZERG) {
+            gv_zoneHeld[lv_s] += 1;
+        }
+    }
+    gf_ZonePayTeam(c_ZONE_TERRAN);
+    gf_ZonePayTeam(c_ZONE_ZERG);
+    gv_zoneTicks += 1;
+    gf_ZoneMinimapRefresh();
+}
+
+bool gt_ZoneTick_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    if (!gv_zoneOn) {
+        return true;
+    }
+    if (gv_zoneCount == 0) {
+        gf_ZonesLoad();
+    }
+    gf_ZoneStep();
+    return true;
+}
+
+void gt_ZoneTick_Init () {
+    gt_ZoneTick = TriggerCreate("gt_ZoneTick_Func");
+    TriggerAddEventTimePeriodic(gt_ZoneTick, c_ZONE_PERIOD, c_timeGame);
+}

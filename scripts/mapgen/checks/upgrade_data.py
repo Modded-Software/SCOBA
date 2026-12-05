@@ -30,29 +30,12 @@ STOCK_ABILITIES = {"Tosh": 7, "Kerrigan": 6}
 HERO_BODIES = ("ToshSCOBA", "KerriganSCOBA")
 OWN_PREFIX = "SCOBAUpg"
 
-# The data energy cost of each skill that costs energy (ui run
-# 20261202-015121). A level of SCOBAUpgEnergy takes c_UPG_PERCENT_STEP
-# percent of it off (R-UPG-21).
-ENERGY_COSTS = {
-    "VoodooShield": 30,
-    "GuardianShield": 75,
-    "BlindingCloud": 100,
-    "ForceField": 50,
-    "InvulnerabilityShield": 75,
-    "DisablingCloud": 75,
-    "Irradiate": 25,
-    "TemporalField": 75,
-    "BuildingStasis": 50,
-    "KarassPsiStorm": 75,
-    "Frenzy": 25,
-    "RogueGhostCloak": 25,
-    "ArtanisVortex": 75,
-    "BansheeCloak": 25,
-    # WoL skills in the slots of PoisonNova and Siphon (operator 2026-12-02);
-    # costs from liberty.sc2campaign abildata.xml.
-    "MindBlast": 50,
-    "Implosion": 75,
-}
+# The 24 skills, in panel order (systems/progress/skills.galaxy). Each
+# costs energy in the map's own AbilData.xml (R-PROG-80); a level of
+# SCOBAUpgEnergy takes c_UPG_PERCENT_STEP percent of it off (R-UPG-21).
+SKILLS = APP / "systems" / "progress" / "skills.galaxy"
+SKILL_RE = re.compile(r'gf_AddAbilitiesButton\("([A-Za-z0-9_]+)"')
+SKILL_COUNT = 24
 
 # The grenade types: (name in the data ids, constant of the engine upgrade).
 GRENADES = (("Stun", "c_UPG_TECH_STUN"), ("Blast", "c_UPG_TECH_BLAST"), ("Burn", "c_UPG_TECH_BURN"))
@@ -69,6 +52,14 @@ def constant(text: str, name: str) -> str | None:
     """The value of `const <type> name = value;`, without quotes."""
     match = re.search(rf"const \w+ {name} = ([^;]+);", text)
     return None if match is None else match.group(1).strip().strip('"')
+
+
+def required(text: str, name: str, problems: list[str]) -> str | None:
+    """constant(), with a missing constant recorded as a problem."""
+    value = constant(text, name)
+    if value is None:
+        problems.append(f"upgrade data: the script lacks the constant {name}")
+    return value
 
 
 def number(text: str, name: str, problems: list[str]) -> float:
@@ -88,9 +79,40 @@ def child_value(node: ET.Element | None, tag: str) -> str | None:
     return None if child is None else child.get("value")
 
 
+def energy_costs(map_dir: Path, abils: ET.Element) -> tuple[dict[str, float], list[str]]:
+    """Skill ability -> its energy cost in the map's AbilData.xml (Cost index 0)."""
+    problems: list[str] = []
+    skills = SKILL_RE.findall(read(map_dir / SKILLS))
+    if len(skills) != SKILL_COUNT:
+        problems.append(f"upgrade data: {SKILLS} names {len(skills)} skills, want {SKILL_COUNT}")
+    costs: dict[str, float] = {}
+    for abil in skills:
+        value = None
+        for candidate in abils:
+            if candidate.get("id") != abil:
+                continue
+            for cost in candidate.findall("Cost"):
+                vital = cost.find("Vital[@index='Energy']")
+                # A Cost without index is Cost[0].
+                if cost.get("index", "0") == "0" and vital is not None:
+                    value = vital.get("value")
+        if value is None:
+            problems.append(f"upgrade data: the skill {abil} has no energy cost in AbilData.xml (R-PROG-80)")
+            continue
+        costs[abil] = float(value)
+    return costs, problems
+
+
 def effects_of(upgrade: ET.Element) -> dict[str, tuple[str, float]]:
-    """Reference -> (operation, value) of one engine upgrade."""
-    return {e.get("Reference", ""): (e.get("Operation", "Add"), float(e.get("Value", "0"))) for e in upgrade.findall("EffectArray")}
+    """Reference -> (operation, value) of one engine upgrade.
+
+    The engine reads an EffectArray without Operation as Add and without
+    Value as 0; one without Reference changes nothing and shows as "".
+    """
+    return {
+        e.get("Reference", ""): (e.get("Operation", "Add"), float(e.get("Value", "0")))
+        for e in upgrade.findall("EffectArray")
+    }
 
 
 def ability_count(unit: ET.Element | None, stock: int) -> int:
@@ -145,7 +167,9 @@ def check_engine_upgrades(upgrades: ET.Element, rows: dict[str, int], commander:
             problems.append(f"upgrade data: UpgradeData.xml lacks {tech}")
             continue
         if child_value(upgrade, "MaxLevel") != str(ranks):
-            problems.append(f"upgrade data: {tech} has MaxLevel {child_value(upgrade, 'MaxLevel')}, its row has {ranks} ranks")
+            problems.append(
+                f"upgrade data: {tech} has MaxLevel {child_value(upgrade, 'MaxLevel')}, its row has {ranks} ranks"
+            )
         affected = [e.get("value") for e in upgrade.findall("AffectedUnitArray")]
         if affected != [commander]:
             problems.append(f"upgrade data: {tech} affects {affected}, the commander is {commander}")
@@ -158,55 +182,76 @@ def check_engine_upgrades(upgrades: ET.Element, rows: dict[str, int], commander:
     return problems
 
 
-def check_passives(map_dir: Path, upgrades: ET.Element, units: ET.Element) -> list[str]:
-    """Damage Reduction, energy cost and Ammunition (R-UPG-20 to 22)."""
-    problems: list[str] = []
-    core = read(map_dir / CORE)
-    step = number(read(map_dir / CARD_UI), "c_UPG_PERCENT_STEP", problems) / 100.0
-    armor_id = constant(core, "c_UPG_TECH_ARMOR") or ""
+def armor_problems(map_dir: Path, upgrades: ET.Element, units: ET.Element, armor_id: str, step: float) -> list[str]:
+    """Damage Reduction (R-UPG-20): the buff scales the defender's damage; the commander carries it."""
+    problems = []
     armor = entry(upgrades, "CUpgrade", armor_id)
     reference = f"Behavior,{armor_id},DamageResponse.ModifyFraction"
     if armor is not None and effects_of(armor) != {reference: ("Subtract", step)}:
         problems.append(f"upgrade data: {armor_id} must take {step} off {reference} and nothing else")
     buff = entry(catalog(map_dir, "BehaviorData.xml"), "CBehaviorBuff", armor_id)
     response = None if buff is None else buff.find("DamageResponse")
-    if response is None or response.get("Location") != "Defender" or differs(float(response.get("ModifyFraction", "0")), 1.0):
+    fraction = None if response is None else response.get("ModifyFraction")
+    if response is None or response.get("Location") != "Defender" or fraction is None or differs(float(fraction), 1.0):
         problems.append(f"upgrade data: the buff {armor_id} must scale the damage of the defender by 1 at level 0")
-    for unit_id, carries in zip(HERO_BODIES, (True, False)):
+    for unit_id, carries in zip(HERO_BODIES, (True, False), strict=True):
         unit = entry(units, "CUnit", unit_id)
         links = [] if unit is None else [e.get("Link") for e in unit.findall("BehaviorArray")]
         if (armor_id in links) != carries:
             problems.append(f"upgrade data: {unit_id} {'lacks' if carries else 'carries'} the buff {armor_id}")
-    energy_id = constant(core, "c_UPG_TECH_ENERGY") or ""
+    return problems
+
+
+def energy_problems(map_dir: Path, upgrades: ET.Element, energy_id: str, step: float) -> list[str]:
+    """Energy cost (R-UPG-21): a level takes the step off every skill's energy cost, and nothing else."""
     energy = entry(upgrades, "CUpgrade", energy_id)
-    want = {f"Abil,{abil},Cost[0].Vital[Energy]": ("Subtract", cost * step) for abil, cost in ENERGY_COSTS.items()}
+    costs, problems = energy_costs(map_dir, catalog(map_dir, "AbilData.xml"))
+    want = {f"Abil,{abil},Cost[0].Vital[Energy]": ("Subtract", cost * step) for abil, cost in costs.items()}
     have = {} if energy is None else effects_of(energy)
     for reference in sorted(set(want) | set(have)):
         if reference not in have:
             problems.append(f"upgrade data: {energy_id} lacks {reference}")
         elif reference not in want:
-            problems.append(f"upgrade data: {energy_id} changes {reference}, which ENERGY_COSTS lacks")
+            problems.append(f"upgrade data: {energy_id} changes {reference}, which is no skill's energy cost")
         elif have[reference][0] != "Subtract" or differs(have[reference][1], want[reference][1]):
             problems.append(f"upgrade data: {energy_id} {reference} is {have[reference]}, want {want[reference]}")
-    ammo_id = constant(core, "c_UPG_TECH_AMMO") or ""
-    ammo = entry(upgrades, "CUpgrade", ammo_id)
+    return problems
+
+
+def check_passives(map_dir: Path, upgrades: ET.Element, units: ET.Element) -> list[str]:
+    """Damage Reduction, energy cost and Ammunition (R-UPG-20 to 22)."""
+    problems: list[str] = []
+    core = read(map_dir / CORE)
+    step = number(read(map_dir / CARD_UI), "c_UPG_PERCENT_STEP", problems) / 100.0
+    armor_id = required(core, "c_UPG_TECH_ARMOR", problems)
+    if armor_id is not None:
+        problems += armor_problems(map_dir, upgrades, units, armor_id, step)
+    energy_id = required(core, "c_UPG_TECH_ENERGY", problems)
+    if energy_id is not None:
+        problems += energy_problems(map_dir, upgrades, energy_id, step)
+    ammo_id = required(core, "c_UPG_TECH_AMMO", problems)
+    ammo = None if ammo_id is None else entry(upgrades, "CUpgrade", ammo_id)
     if ammo is not None and effects_of(ammo) != {"Effect,ToshU,Amount": ("Add", 1.0)}:
         problems.append(f"upgrade data: {ammo_id} must add 1 to Effect,ToshU,Amount and nothing else")
     return problems
 
 
-def search_problems(effects: ET.Element, search_id: str, hit_id: str, radius: float, never: tuple[str, ...]) -> list[str]:
+def search_problems(
+    effects: ET.Element, search_id: str, hit_id: str, radius: float, never: tuple[str, ...]
+) -> list[str]:
     problems = []
     search = entry(effects, "CEffectEnumArea", search_id)
     if search is None:
         return [f"upgrade data: EffectData.xml lacks {search_id}"]
     areas = search.findall("AreaArray")
-    if len(areas) != 1 or areas[0].get("Effect") != hit_id or differs(float(areas[0].get("Radius", "0")), radius):
+    area_radius = areas[0].get("Radius") if len(areas) == 1 else None
+    if area_radius is None or areas[0].get("Effect") != hit_id or differs(float(area_radius), radius):
         problems.append(f"upgrade data: {search_id} must have one area of radius {radius} that runs {hit_id}")
-    excluded = (child_value(search, "SearchFilters") or ";").split(";")[-1].split(",")
-    for word in never:
-        if word not in excluded:
-            problems.append(f"upgrade data: {search_id} does not exclude {word}")
+    filters = child_value(search, "SearchFilters")
+    if filters is None:
+        return [*problems, f"upgrade data: {search_id} has no SearchFilters"]
+    excluded = filters.split(";")[-1].split(",")
+    problems.extend(f"upgrade data: {search_id} does not exclude {word}" for word in never if word not in excluded)
     return problems
 
 
@@ -215,8 +260,11 @@ def damage_problems(effects: ET.Element, damage_id: str, amount: float) -> list[
     if damage is None:
         return [f"upgrade data: EffectData.xml lacks {damage_id}"]
     problems = []
-    if differs(float(child_value(damage, "Amount") or "0"), amount):
-        problems.append(f"upgrade data: {damage_id} Amount is {child_value(damage, 'Amount')}, the script's level 0 is {amount}")
+    have = child_value(damage, "Amount")
+    if have is None or differs(float(have), amount):
+        problems.append(
+            f"upgrade data: {damage_id} Amount is {child_value(damage, 'Amount')}, the script's level 0 is {amount}"
+        )
     if child_value(damage, "ArmorReduction") != "0":
         problems.append(f"upgrade data: {damage_id} must take no armor off")
     return problems
@@ -233,6 +281,25 @@ def step_problems(upgrades: ET.Element, tech: str, steps: dict[str, float]) -> l
     return []
 
 
+def burn_period(effects: ET.Element, problems: list[str]) -> float:
+    """Seconds between two burn hits. After a reported problem, 1.0: the burn damage is then checked a second."""
+    field = entry(effects, "CEffectCreatePersistent", "SCOBAGrenadeBurnField")
+    period_text = child_value(field, "PeriodicPeriodArray")
+    count_text = child_value(field, "PeriodCount")
+    period = 1.0
+    if period_text is None or count_text is None:
+        problems.append("upgrade data: SCOBAGrenadeBurnField lacks PeriodicPeriodArray or PeriodCount")
+    else:
+        burns = float(period_text) * float(count_text)
+        if float(period_text) <= 0.0 or differs(burns, BURN_SECONDS):
+            problems.append(f"upgrade data: SCOBAGrenadeBurnField burns {burns} s, want {BURN_SECONDS}")
+        else:
+            period = float(period_text)
+    if child_value(field, "PeriodicEffectArray") != "SCOBAGrenadeBurnSearch":
+        problems.append("upgrade data: SCOBAGrenadeBurnField must run SCOBAGrenadeBurnSearch each period")
+    return period
+
+
 def check_grenades(map_dir: Path, upgrades: ET.Element, units: ET.Element) -> list[str]:
     """The data holds level 0 of each grenade type and a level adds the
     script's step (R-UPG-36 to 40, SPEC-UPGRADES 8.6)."""
@@ -242,20 +309,31 @@ def check_grenades(map_dir: Path, upgrades: ET.Element, units: ET.Element) -> li
     effects = catalog(map_dir, "EffectData.xml")
     radius = number(script, "c_GRENADE_RADIUS_0", problems)
     radius_step = number(script, "c_GRENADE_RADIUS_STEP", problems)
-    field = entry(effects, "CEffectCreatePersistent", "SCOBAGrenadeBurnField")
-    period = float(child_value(field, "PeriodicPeriodArray") or "0")
-    count = float(child_value(field, "PeriodCount") or "0")
-    if period <= 0.0 or differs(period * count, BURN_SECONDS):
-        problems.append(f"upgrade data: SCOBAGrenadeBurnField burns {period * count} s, want {BURN_SECONDS}")
-        period = 1.0
-    if child_value(field, "PeriodicEffectArray") != "SCOBAGrenadeBurnSearch":
-        problems.append("upgrade data: SCOBAGrenadeBurnField must run SCOBAGrenadeBurnSearch each period")
+    period = burn_period(effects, problems)
     # (hit effect, impact of the launch, field of the strength, level 0, step)
     kinds = {
-        "Stun": ("SCOBAGrenadeStunApply", "SCOBAGrenadeStunSearch", "Behavior,SCOBAGrenadeStun,Duration", number(script, "c_GRENADE_STUN_0", problems), number(script, "c_GRENADE_STUN_STEP", problems)),
-        "Blast": ("SCOBAGrenadeBlastDamage", "SCOBAGrenadeBlastSearch", "Effect,SCOBAGrenadeBlastDamage,Amount", number(script, "c_GRENADE_BLAST_0", problems), number(script, "c_GRENADE_BLAST_STEP", problems)),
+        "Stun": (
+            "SCOBAGrenadeStunApply",
+            "SCOBAGrenadeStunSearch",
+            "Behavior,SCOBAGrenadeStun,Duration",
+            number(script, "c_GRENADE_STUN_0", problems),
+            number(script, "c_GRENADE_STUN_STEP", problems),
+        ),
+        "Blast": (
+            "SCOBAGrenadeBlastDamage",
+            "SCOBAGrenadeBlastSearch",
+            "Effect,SCOBAGrenadeBlastDamage,Amount",
+            number(script, "c_GRENADE_BLAST_0", problems),
+            number(script, "c_GRENADE_BLAST_STEP", problems),
+        ),
         # The script counts burn damage a second; the data hits each period.
-        "Burn": ("SCOBAGrenadeBurnDamage", "SCOBAGrenadeBurnField", "Effect,SCOBAGrenadeBurnDamage,Amount", number(script, "c_GRENADE_BURN_0", problems) * period, number(script, "c_GRENADE_BURN_STEP", problems) * period),
+        "Burn": (
+            "SCOBAGrenadeBurnDamage",
+            "SCOBAGrenadeBurnField",
+            "Effect,SCOBAGrenadeBurnDamage,Amount",
+            number(script, "c_GRENADE_BURN_0", problems) * period,
+            number(script, "c_GRENADE_BURN_STEP", problems) * period,
+        ),
     }
     for kind, const in GRENADES:
         hit_id, impact_id, strength, level0, step = kinds[kind]
@@ -266,7 +344,8 @@ def check_grenades(map_dir: Path, upgrades: ET.Element, units: ET.Element) -> li
         launch = entry(effects, "CEffectLaunchMissile", launch_id)
         if launch is None or child_value(launch, "ImpactEffect") != impact_id:
             problems.append(f"upgrade data: {launch_id} must end in {impact_id}")
-        ammo = entry(units, "CUnit", child_value(launch, "AmmoUnit") or "")
+        ammo_id = child_value(launch, "AmmoUnit")
+        ammo = None if ammo_id is None else entry(units, "CUnit", ammo_id)
         mover = child_value(ammo, "Mover")
         if mover is None or entry(catalog(map_dir, "MoverData.xml"), "CMoverMissile", mover) is None:
             problems.append(f"upgrade data: {launch_id} has no missile unit with a mover of the map")
@@ -274,24 +353,30 @@ def check_grenades(map_dir: Path, upgrades: ET.Element, units: ET.Element) -> li
         problems += search_problems(effects, search_id, hit_id, radius, never)
         if kind == "Stun":
             buff = entry(catalog(map_dir, "BehaviorData.xml"), "CBehaviorBuff", "SCOBAGrenadeStun")
-            if differs(float(child_value(buff, "Duration") or "0"), level0):
-                problems.append(f"upgrade data: SCOBAGrenadeStun lasts {child_value(buff, 'Duration')}, the script's level 0 is {level0}")
+            duration = child_value(buff, "Duration")
+            if duration is None or differs(float(duration), level0):
+                problems.append(f"upgrade data: SCOBAGrenadeStun lasts {duration}, the script's level 0 is {level0}")
             if child_value(entry(effects, "CEffectApplyBehavior", hit_id), "Behavior") != "SCOBAGrenadeStun":
                 problems.append(f"upgrade data: {hit_id} must apply SCOBAGrenadeStun")
         else:
             problems += damage_problems(effects, hit_id, level0)
-        tech = constant(core, const) or ""
-        problems += step_problems(upgrades, tech, {f"Effect,{search_id},AreaArray[0].Radius": radius_step, strength: step})
+        tech = required(core, const, problems)
+        if tech is not None:
+            problems += step_problems(
+                upgrades, tech, {f"Effect,{search_id},AreaArray[0].Radius": radius_step, strength: step}
+            )
     return problems
 
 
 def check_angel(map_dir: Path, units: ET.Element) -> list[str]:
     """The Guardian Angel Medivac and its "drop hero" ability (R-UPG-60
     to 64): a unit of its own, and the ability is on no other unit."""
-    problems = []
+    problems: list[str] = []
     script = read(map_dir / ANGEL)
-    unit_id = constant(script, "c_ANGEL_UNIT") or ""
-    ability = constant(script, "c_ANGEL_ABIL") or ""
+    unit_id = required(script, "c_ANGEL_UNIT", problems)
+    ability = required(script, "c_ANGEL_ABIL", problems)
+    if unit_id is None or ability is None:
+        return problems
     unit = entry(units, "CUnit", unit_id)
     if unit is None:
         return [f"upgrade data: UnitData.xml lacks the unit {unit_id!r} of c_ANGEL_UNIT"]
@@ -302,9 +387,11 @@ def check_angel(map_dir: Path, units: ET.Element) -> list[str]:
         problems.append(f"upgrade data: {unit_id} lists {links}, want {[*ANGEL_ABILITIES, ability]}")
     if not any(b.get("AbilCmd") == f"{ability},Execute" for b in unit.iter("LayoutButtons")):
         problems.append(f"upgrade data: {unit_id} has no card button for {ability}")
-    for other in units.iter("CUnit"):
-        if other is not unit and ability in [e.get("Link") for e in other.findall("AbilArray")]:
-            problems.append(f"upgrade data: {other.get('id')} lists {ability}; it is the Medivac's alone")
+    problems.extend(
+        f"upgrade data: {other.get('id')} lists {ability}; it is the Medivac's alone"
+        for other in units.iter("CUnit")
+        if other is not unit and ability in [e.get("Link") for e in other.findall("AbilArray")]
+    )
     if entry(catalog(map_dir, "AbilData.xml"), "CAbilEffectInstant", ability) is None:
         problems.append(f"upgrade data: AbilData.xml lacks the instant ability {ability}")
     if entry(catalog(map_dir, "ButtonData.xml"), "CButton", ability) is None:

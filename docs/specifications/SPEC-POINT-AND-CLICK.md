@@ -322,9 +322,10 @@ Real input, same group. In `key_real` and `key_combo` the host sends real
 keys, mouse motion and mouse buttons to the game window (XTest), so the
 key events and the key triggers are in the path. Harness
 `scripts/testkit/galaxy/combat/combat_keys_real.galaxy`. The W key of
-`key_real` is `combat_keys.press_real_key`. The sequence and the checks of
-`key_combo` are `scripts/testkit/profiles/combat_parts/combat_keys_real.py`,
-host test `scripts/testkit/tests/keys/test_combat_keys_real.py`. The harness
+`key_real` is `combat_keys.press_real_key`. The sequence of `key_combo` is
+`scripts/testkit/profiles/combat_parts/combat_keys_real.py`, its checks are
+`combat_parts/combat_keys_trace.py`, host test
+`scripts/testkit/tests/keys/test_combat_keys_real.py`. The harness
 has its own
 triggers on the four key events. They keep the keys the game saw go down
 and up. Each game loop of `key_combo` writes one row: the keys by the key
@@ -731,7 +732,7 @@ Decision: parked instead of reverted. The TPS phase replaces it; see
 - `gt_CombatAttackEffect` stays. PNC uses it for the single shot (5.5).
 - The five aim abilities stay over the 32 cap (F16) and stay dead. They do not
   affect PNC.
-- `scripts/validate_aim_shot.py` checks the cooldown link. It follows 5.9.
+- `scripts/mapgen/checks/aim_shot.py` checks the cooldown link. It follows 5.9.
 
 ## 8. Tests
 

@@ -1,21 +1,22 @@
+"""Expand the props of the built map: more trees and fluff, varied trees.
+
+The full build runs this step; SC2_NO_PROPS=1 make map-build builds the map
+without it.
+"""
+
 from __future__ import annotations
 
-import os
 import random
 import re
 import struct
-import subprocess
 import sys
 from pathlib import Path
 
 import workpaths
 from flora.treevary import vary_objects
-from project_root import project_root
-
-ROOT = project_root()
 
 
-def default_map():
+def default_map() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
 
 
@@ -53,7 +54,7 @@ def expand_objects(path: Path, rng: random.Random) -> int:
     next_id = max(used) + 1 if used else 1
     pattern = re.compile(
         r'<ObjectDoodad\b(?=[^>]*\bType="' + re.escape(TREE_TYPE) + r'")[^>]*>.*?</ObjectDoodad>',
-        re.S,
+        re.DOTALL,
     )
     matches = list(pattern.finditer(text))
     total = len(matches)
@@ -118,6 +119,11 @@ def expand_fluff(path: Path, rng: random.Random) -> int:
     return added
 
 
+class LookalikesRemain(ValueError):
+    def __init__(self, pairs: int) -> None:
+        super().__init__(f"tree variety: {pairs} look-alike neighbour pairs remain")
+
+
 def expand_props(map_dir: Path, force: bool = False) -> bool:
     map_dir = Path(map_dir)
     marker = map_dir / MARKER
@@ -128,7 +134,7 @@ def expand_props(map_dir: Path, force: bool = False) -> bool:
     objects = map_dir / "Objects"
     text, before, changed, after = vary_objects(objects.read_text(encoding="utf-8"))
     if after:
-        raise ValueError(f"tree variety: {after} look-alike neighbour pairs remain")
+        raise LookalikesRemain(after)
     objects.write_text(text, encoding="utf-8")
     fluff = expand_fluff(map_dir / "t3FluffDoodad", rng)
     marker.write_text(
@@ -137,16 +143,9 @@ def expand_props(map_dir: Path, force: bool = False) -> bool:
     return True
 
 
-def revert(map_dir: Path) -> int:
-    env = {**os.environ, "SC2_NO_PROPS": "1"}
-    return subprocess.call([sys.executable, str(ROOT / "scripts" / "expand_map.py")], env=env)
-
-
 def main(argv: list[str]) -> int:
     map_dir = default_map()
     args = argv[1:]
-    if "--revert" in args:
-        return revert(map_dir)
     force = "--force" in args
     positional = [a for a in args if not a.startswith("--")]
     if positional:

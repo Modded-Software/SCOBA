@@ -9,12 +9,7 @@
         <SimpleDisplayText value="SimpleDisplay/Move2"/>
     </CButton>
     <CButton id="ResearchNeosteelFrame"/>
-    <CButton id="Salvage2">
-        <Icon value="Assets\Textures\btn-research-zerg-predator.dds"/>
-        <AlertIcon value="Assets\Textures\btn-research-zerg-predator.dds"/>
-        <EditorCategories value="Race:Terran"/>
-        <TintRacially value="1"/>
-    </CButton>
+
     <CButton id="SCOBAAutoAttackOn">
         <Icon value="Assets\Textures\btn-upgrade-terran-hisecautotracking.dds"/>
         <AlertIcon value="Assets\Textures\btn-upgrade-terran-hisecautotracking.dds"/>
@@ -96,6 +91,27 @@
     <CButton id="Frenzy">
         <Icon value="Assets\Textures\btn-ability-kerrigan-fury.dds"/>
         <AlertIcon value="Assets\Textures\btn-ability-kerrigan-fury.dds"/>
+        <TintRacially value="0"/>
+    </CButton>
+    <!-- The two skills of R-PROG-84 and Summon Companion's own button
+         (R-PROG-87; it was the stock Salvage). Name and tooltip in
+         GameStrings.txt (Button/Name/<id>, Button/Tooltip/<id>). -->
+    <CButton id="SCOBASummonCompanion">
+        <EditorCategories value="Race:Terran"/>
+        <Icon value="Assets\Textures\btn-unit-terran-predator.dds"/>
+        <AlertIcon value="Assets\Textures\btn-unit-terran-predator.dds"/>
+        <TintRacially value="0"/>
+    </CButton>
+    <CButton id="SCOBANanoRepair">
+        <EditorCategories value="Race:Terran"/>
+        <Icon value="Assets\Textures\btn-ability-terran-repair.dds"/>
+        <AlertIcon value="Assets\Textures\btn-ability-terran-repair.dds"/>
+        <TintRacially value="0"/>
+    </CButton>
+    <CButton id="SCOBASpectreShield">
+        <EditorCategories value="Race:Terran"/>
+        <Icon value="Assets\Textures\btn-ability-protoss-hardenedshields-color.dds"/>
+        <AlertIcon value="Assets\Textures\btn-ability-protoss-hardenedshields-color.dds"/>
         <TintRacially value="0"/>
     </CButton>
 </Catalog>

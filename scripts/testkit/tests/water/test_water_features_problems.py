@@ -1,17 +1,21 @@
 """Water features: plan problems, paint and water height (split from test_water_features.py)."""
 
 from __future__ import annotations
+
 import unittest
+
 import numpy as np
+
 from flora.hazard_paint import FULL
 from flora.terrain import bilinear
-from mapgen.waterfeatures import compose, config, ground, paint, plan as planner
+from mapgen.waterfeatures import compose, config, ground, paint
+from mapgen.waterfeatures import plan as planner
 from mapgen.waterfeatures.sites import Site
 from testkit.tests.water.water_fixtures import (
-    WATER_BASE,
-    water_heights,
     MODELS,
+    WATER_BASE,
     planned,
+    water_heights,
 )
 
 
@@ -24,10 +28,10 @@ class ProblemsTest(unittest.TestCase):
     def found(self, plan: planner.Plan) -> str:
         return "\n".join(planner.problems(self.old, plan, MODELS))
 
-    def swap(self, index: int, **changes) -> planner.Plan:
+    def swap(self, index: int, **changes: float) -> planner.Plan:
         placements = list(self.plan.placements)
-        placements[index] = placements[index]._replace(**changes)
-        return self.plan._replace(placements=placements)
+        placements[index] = placements[index].model_copy(update=changes)
+        return self.plan.model_copy(update={"placements": placements})
 
     def test_floating_fall(self) -> None:
         self.assertIn("pipe lip", self.found(self.swap(0, scale=self.plan.placements[0].scale * 1.5)))
@@ -50,14 +54,17 @@ class ProblemsTest(unittest.TestCase):
     def test_small_pipe_with_the_bigger_fall(self) -> None:  # operator 2026-11-20
         site = self.plan.sites[0]
         small = min(range(len(site.mouths)), key=lambda k: site.mouths[k].radius)
-        placements = [p._replace(wide=p.wide * 2.0) if p.site == 0 and p.mouth == small else p for p in self.plan.placements]
-        self.assertIn("is bigger than", self.found(self.plan._replace(placements=placements)))
+        placements = [
+            p.model_copy(update={"wide": p.wide * 2.0}) if p.site == 0 and p.mouth == small else p
+            for p in self.plan.placements
+        ]
+        self.assertIn("is bigger than", self.found(self.plan.model_copy(update={"placements": placements})))
 
     def test_thin_stream_and_copies(self) -> None:  # operator 2026-11-20
         mine = [i for i, p in enumerate(self.plan.placements) if p.site == 0 and p.mouth == 0]
         self.assertGreaterEqual(len(mine), 2)
         one = [p for i, p in enumerate(self.plan.placements) if i not in mine[1:]]
-        self.assertIn("thin stream", self.found(self.plan._replace(placements=one)))
+        self.assertIn("thin stream", self.found(self.plan.model_copy(update={"placements": one})))
         first = self.plan.placements[mine[0]]
         same = self.swap(mine[1], scale=first.scale, wide=first.wide, z=first.z)
         self.assertIn("two falls of one size", self.found(same))
@@ -66,7 +73,7 @@ class ProblemsTest(unittest.TestCase):
         q = compose.landing(MODELS, self.plan.placements[0])
         raised = self.plan.ground.copy()
         raised[int(q[1]) - 1 : int(q[1]) + 3, int(q[0]) - 1 : int(q[0]) + 3] = self.plan.levels["Albion"] + 1.0
-        self.assertIn("dry ground", self.found(self.plan._replace(ground=raised)))
+        self.assertIn("dry ground", self.found(self.plan.model_copy(update={"ground": raised})))
 
     def test_fall_outside_the_pool(self) -> None:
         p = self.plan.placements[0]
@@ -74,33 +81,36 @@ class ProblemsTest(unittest.TestCase):
 
     def test_mouth_without_fall(self) -> None:
         kept = [p for p in self.plan.placements if not (p.site == 0 and p.mouth == 0)]
-        self.assertIn("pipe mouth 0 has no fall", self.found(self.plan._replace(placements=kept)))
+        self.assertIn("pipe mouth 0 has no fall", self.found(self.plan.model_copy(update={"placements": kept})))
 
     def test_ground_in_a_pipe_mouth(self) -> None:
         mouth = self.plan.sites[0].mouths[0]
         raised = self.plan.ground.copy()
-        raised[int(round(mouth.y)), int(round(mouth.x))] = mouth.lip_z + 1.0
-        self.assertIn("ground reaches pipe mouth", self.found(self.plan._replace(ground=raised)))
+        raised[round(mouth.y), round(mouth.x)] = mouth.lip_z + 1.0
+        self.assertIn("ground reaches pipe mouth", self.found(self.plan.model_copy(update={"ground": raised})))
 
     def test_stacked_falls(self) -> None:
         mine = [i for i, p in enumerate(self.plan.placements) if p.site == 0 and p.mouth == 0]
         other = self.plan.placements[mine[0]]
         self.assertIn("overlap", self.found(self.swap(mine[1], x=other.x, y=other.y, rotation=other.rotation)))
 
-    def rock(self, index: int, **changes) -> planner.Plan:
+    def rock(self, index: int, **changes: float) -> planner.Plan:
         rocks = list(self.plan.rocks)
-        rocks[index] = rocks[index]._replace(**changes)
-        return self.plan._replace(rocks=tuple(rocks))
+        rocks[index] = rocks[index].model_copy(update=changes)
+        return self.plan.model_copy(update={"rocks": tuple(rocks)})
 
     def test_rock_faults(self) -> None:  # operator 2026-11-20: rocks inside the pools
         r = self.plan.rocks[0]
         shape = MODELS.rocks[r.kind][r.variation]
-        self.assertIn("no rock in the pool", self.found(self.plan._replace(rocks=tuple(k for k in self.plan.rocks if k.site != 0))))
+        others = tuple(k for k in self.plan.rocks if k.site != 0)
+        self.assertIn("no rock in the pool", self.found(self.plan.model_copy(update={"rocks": others})))
         self.assertIn("outside the pool", self.found(self.rock(0, x=r.x + 30.0)))
         self.assertIn("buried or floating", self.found(self.rock(0, z=r.z + 3.0)))
         self.assertIn("buried or floating", self.found(self.rock(0, z=r.z - 1.0)))
         self.assertGreater(shape.hi[2], 0.0)
-        self.assertIn("under the water", self.found(self.rock(0, scale=0.05, z=bilinear(self.plan.ground, r.x, r.y))))  # a drowned pebble
+        self.assertIn(
+            "under the water", self.found(self.rock(0, scale=0.05, z=bilinear(self.plan.ground, r.x, r.y)))
+        )  # a drowned pebble
         self.assertIn("scale", self.found(self.rock(0, scale=config.ROCK_SCALE[1] * 2)))
         q = compose.landing(MODELS, next(p for p in self.plan.placements if p.site == r.site))
         self.assertIn("from where a fall lands", self.found(self.rock(0, x=q[0], y=q[1])))
@@ -114,18 +124,18 @@ class ProblemsTest(unittest.TestCase):
         x0, y0, _x1, _y1 = (int(v) for v in self.plan.sites[0].rect)
         low = self.plan.ground.copy()
         low[y0, x0 + 3] = self.plan.levels["Albion"] - 1.0
-        self.assertIn("below the rim", self.found(self.plan._replace(ground=low)))
+        self.assertIn("below the rim", self.found(self.plan.model_copy(update={"ground": low})))
 
     def test_too_much_ground_moved(self) -> None:
         deep = self.plan.ground.copy()
         deep[5, 5] -= config.MAX_CHANGE + 1.0
-        self.assertIn("ground moved", self.found(self.plan._replace(ground=deep)))
+        self.assertIn("ground moved", self.found(self.plan.model_copy(update={"ground": deep})))
 
 
 class PaintTest(unittest.TestCase):
     """Rock texture on the sloped walls of the pools (operator 2026-11-20)."""
 
-    SITE = Site((10.0, 10.0, 26.0, 26.0), "Albion", ())
+    SITE = Site(rect=(10.0, 10.0, 26.0, 26.0), water="Albion", mouths=())
 
     def ground(self) -> np.ndarray:
         vz = np.full((65, 65), 10.0)
@@ -177,7 +187,10 @@ class WaterHeightTest(unittest.TestCase):
         text = ground.set_water_height(self.BASE.format(more=""), "BelShir", 6.0)
         self.assertEqual(self.heights(text), {"BelShir": 6.0})
         self.assertIn('Specularity="56.5"', text)
-        child = '<Catalog>\n    <CWater id="Albion">\n        <State index="0">\n            <Height value="5.000000"/>\n        </State>\n    </CWater>\n</Catalog>\n'
+        child = (
+            '<Catalog>\n    <CWater id="Albion">\n        <State index="0">\n'
+            '            <Height value="5.000000"/>\n        </State>\n    </CWater>\n</Catalog>\n'
+        )
         self.assertEqual(self.heights(ground.set_water_height(child, "Albion", 8.05)), {"Albion": 8.05})
 
 

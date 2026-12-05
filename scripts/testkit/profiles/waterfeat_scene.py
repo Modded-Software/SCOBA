@@ -8,11 +8,12 @@ from __future__ import annotations
 import math
 import re
 import struct
-import time
 from pathlib import Path
-from typing import NamedTuple
 
 import numpy as np
+from pydantic import BaseModel, ConfigDict
+
+import expand_map
 import workpaths
 from flora import config as flora_config
 from flora import terrain as terrain_mod
@@ -30,18 +31,18 @@ from terrain import sync_height
 ROOT = project_root()
 
 
-def built_path():
+def built_path() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
 
 
 SRC = ROOT / "src" / "SCOBA.SC2Map"
 
 
-def work_path():
+def work_path() -> Path:
     return workpaths.path("SC2_TESTKIT") / "waterfeat"
 
 
-def points_galaxy_path():
+def points_galaxy_path() -> Path:
     return work_path() / "waterfeat_points.galaxy"
 
 
@@ -64,10 +65,19 @@ ORBIT_HEIGHT = 2.0  # camera target above the ground
 SHOTS = 5
 SHOT_GAP_S = 3.0
 HOST_DEADLINE_S = 100.0
+HMAP_HEADER = 32  # bytes before the t3HeightMap samples
+PAINT_HEADER = 4  # bytes before the cell paint
+FLAT_SPAN = 1.0  # open ground: corner heights of a cell within this range
+POOL_DEPTH = 0.05  # a pool vertex: at least this far under the water level
+RING_WIDTH = 4  # vertices of the far ring beyond the shore reach
 Point = tuple[float, float]
 
 
-class Scene(NamedTuple):
+class Scene(BaseModel):
+    """The water feature scene of the built map, as the host reads it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, arbitrary_types_allowed=True)
+
     vz: np.ndarray  # built ground per vertex, [y, x]
     before: np.ndarray  # the ground before the water feature step
     painted: np.ndarray  # cells [y, x] painted no pathing by the build
@@ -79,7 +89,11 @@ class Scene(NamedTuple):
     things: tuple[tuple[float, float, float], ...] = ()  # (x, y, reach) of trees and units
 
 
-class Samples(NamedTuple):
+class Samples(BaseModel):
+    """The sample points of one site."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
     pool: list[Point]  # wet vertices
     dry: list[Point]  # moved vertices over the water, at the pool
     far: list[Point]  # vertices beside the site the step left alone
@@ -89,41 +103,97 @@ class Samples(NamedTuple):
     end: Point  # to the middle of the pool
 
 
+class SceneError(ValueError):
+    """The built map does not give the scene the profile needs."""
+
+
+class NotHeightMap(SceneError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} is not an HMAP")
+
+
+class NotCellPaint(SceneError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} is not one byte per cell")
+
+
+class NoAttribute(SceneError):
+    def __init__(self, name: str, head: str) -> None:
+        super().__init__(f"no {name} attribute in {head}")
+
+
+class NoSite(SceneError):
+    def __init__(self) -> None:
+        super().__init__("waterfeat: the built map has no water feature site")
+
+
+class NoPool(SceneError):
+    def __init__(self, index: int) -> None:
+        super().__init__(f"waterfeat: site {index} has no pool or no moved shore")
+
+
+class NoWalkStart(SceneError):
+    def __init__(self, index: int) -> None:
+        super().__init__(f"waterfeat: no open ground {START_GAP[0]}..{START_GAP[1]} from the pool of site {index}")
+
+
 def _raw(path: Path) -> np.ndarray:
     data = path.read_bytes()
     magic, _version, sx, sy = struct.unpack_from("<4sIII", data, 0)
     if magic != b"HMAP":
-        raise ValueError(f"{path} is not an HMAP")
-    return np.frombuffer(data, dtype="<u2", offset=32, count=sx * sy * 3).reshape(sy, sx, 3)[..., 0].astype(float)
+        raise NotHeightMap(path)
+    samples = np.frombuffer(data, dtype="<u2", offset=HMAP_HEADER, count=sx * sy * 3)
+    return samples.reshape(sy, sx, 3)[..., 0].astype(float)
 
 
 def _paint(path: Path) -> np.ndarray:
     data = path.read_bytes()
-    n = math.isqrt(len(data) - 4)
-    if n * n != len(data) - 4:
-        raise ValueError(f"{path} is not one byte per cell")
-    return np.frombuffer(data, dtype=np.uint8, offset=4).reshape(n, n)
+    n = math.isqrt(len(data) - PAINT_HEADER)
+    if n * n != len(data) - PAINT_HEADER:
+        raise NotCellPaint(path)
+    return np.frombuffer(data, dtype=np.uint8, offset=PAINT_HEADER).reshape(n, n)
+
+
+def _attr(head: str, pattern: str) -> str:
+    """The first group of a required attribute pattern in an object head."""
+    found = re.search(pattern, head)
+    if found is None:
+        raise NoAttribute(pattern, head)
+    return found.group(1)
+
+
+def _position(head: str) -> Point:
+    x, y, _z = (float(v) for v in _attr(head, r'\bPosition="([^"]*)"').split(","))
+    return x, y
 
 
 def _things(objects: str) -> list[tuple[float, float, float]]:
     """(x, y, reach) of what stands on the ground: trees, units."""
-    out = []
+    out: list[tuple[float, float, float]] = []
     for match in re.finditer(r"<Object(Doodad|Unit)\b[^>]*>", objects):
         head = match.group(0)
-        x, y, _z = (float(v) for v in re.search(r'\bPosition="([^"]*)"', head).group(1).split(","))
+        x, y = _position(head)
         if match.group(1) == "Unit":
             out.append((x, y, UNIT_REACH))
             continue
         kind = re.search(r'\bType="([^"]*)"', head)
         if kind and kind.group(1).startswith("ZerusTree"):
+            # Scale is optional in Objects: the editor leaves out the default 1.
             scale = re.search(r'\bScale="([^",]+)', head)
             out.append((x, y, 1.0 + TREE_REACH * float(scale.group(1) if scale else 1.0)))
     return out
 
 
-def scene(built: Path | None = None, src: Path = SRC, work: Path | None = None) -> Scene:
-    import expand_map
+def _pipes(objects: str) -> list[tuple[str, float, float]]:
+    pipes: list[tuple[str, float, float]] = []
+    for match in re.finditer(r"<ObjectUnit\b[^>]*>", objects):
+        kind = re.search(r'\bUnitType="([^"]*)"', match.group(0))
+        if kind and kind.group(1) in config.PIPE_UNITS:
+            pipes.append((kind.group(1), *_position(match.group(0))))
+    return pipes
 
+
+def scene(built: Path | None = None, src: Path = SRC, work: Path | None = None) -> Scene:
     built = built or built_path()
     work = work or work_path()
     work.mkdir(parents=True, exist_ok=True)
@@ -137,27 +207,33 @@ def scene(built: Path | None = None, src: Path = SRC, work: Path | None = None) 
     painted = (paint == ground_mod.NO_PATH) & (prior != ground_mod.NO_PATH)
     objects = (built / "Objects").read_text(encoding="utf-8")
     models = models_mod.load()
-    mouths = site_finder.pipe_mouths(objects, models, lambda x, y: bilinear(vz, x, y), feature_build.pending_unit_scale(built))
+    mouths = site_finder.pipe_mouths(
+        objects, models, lambda x, y: bilinear(vz, x, y), feature_build.pending_unit_scale(built)
+    )
     sites = site_finder.find(terrain_mod.water_rects(built), mouths)
     if not sites:
-        raise ValueError("waterfeat: the built map has no water feature site")
+        raise NoSite
     levels = {name: height - flora_config.GROUND_LIFT for name, height in terrain_mod.water_levels(built).items()}
     t = terrain_mod.load(built)
     n = t.height.shape[0]
     corners = np.stack([vz[:-1, :-1], vz[1:, :-1], vz[:-1, 1:], vz[1:, 1:]])
     wet = t.depth - flora_config.GROUND_LIFT > 0
-    is_open = t.pathable & (paint != ground_mod.NO_PATH) & ~wet & (np.ptp(corners, axis=0) < 1.0)
+    is_open = t.pathable & (paint != ground_mod.NO_PATH) & ~wet & (np.ptp(corners, axis=0) < FLAT_SPAN)
     ys, xs = np.mgrid[0:n, 0:n]
     things = tuple(_things(objects))
     for x, y, reach in things:
         is_open &= np.hypot(xs + 0.5 - x, ys + 0.5 - y) > reach
-    pipes = []
-    for match in re.finditer(r"<ObjectUnit\b[^>]*>", objects):
-        kind = re.search(r'\bUnitType="([^"]*)"', match.group(0))
-        if kind and kind.group(1) in config.PIPE_UNITS:
-            x, y, _z = (float(v) for v in re.search(r'\bPosition="([^"]*)"', match.group(0)).group(1).split(","))
-            pipes.append((kind.group(1), x, y))
-    return Scene(vz, before, painted, is_open, levels, sites, pipes, prior, things)
+    return Scene(
+        vz=vz,
+        before=before,
+        painted=painted,
+        open=is_open,
+        levels=levels,
+        sites=sites,
+        pipes=_pipes(objects),
+        prior=prior,
+        things=things,
+    )
 
 
 def thin(points: list[Point], amount: int) -> list[Point]:
@@ -169,7 +245,7 @@ def thin(points: list[Point], amount: int) -> list[Point]:
 
 def _vertices(mask: np.ndarray) -> list[Point]:
     ys, xs = np.nonzero(mask)
-    return [(float(x), float(y)) for y, x in zip(ys, xs)]
+    return [(float(x), float(y)) for y, x in zip(ys, xs, strict=True)]
 
 
 def samples(sc: Scene, index: int) -> Samples:
@@ -178,15 +254,14 @@ def samples(sc: Scene, index: int) -> Samples:
     delta = sc.vz - sc.before
     moved = np.abs(delta) >= MOVED
     rect = carve.inside(sc.vz.shape, site.rect, -1.0)  # strictly inside: where the pool is
-    pool = rect & (sc.vz < level - 0.05)
+    pool = rect & (sc.vz < level - POOL_DEPTH)
     # Dry is what the plan calls dry: not below the level. A vertex 0.01 under
     # water is a shallow pool edge, not shore (run 20261120-125100 had two).
     shore = carve.inside(sc.vz.shape, site.rect, config.SHORE_MARGIN) & ~(rect & (sc.vz < level))
     reach = config.SHORE_MARGIN + config.BLEND_PASSES + 2
-    ring = carve.inside(sc.vz.shape, site.rect, reach + 4) & ~carve.inside(sc.vz.shape, site.rect, reach)
+    ring = carve.inside(sc.vz.shape, site.rect, reach + RING_WIDTH) & ~carve.inside(sc.vz.shape, site.rect, reach)
     if not pool.any() or not (shore & moved).any():
-        raise ValueError(f"waterfeat: site {index} has no pool or no moved shore")
-    n = sc.painted.shape[0]
+        raise NoPool(index)
     deep = pool & (sc.vz < level - config.NO_PATH_DEPTH)
     cells = sc.painted & deep[:-1, :-1] & deep[1:, :-1] & deep[:-1, 1:] & deep[1:, 1:]
     cys, cxs = np.nonzero(cells)
@@ -194,8 +269,24 @@ def samples(sc: Scene, index: int) -> Samples:
     middle = (float(pxs.mean()), float(pys.mean()))
     # The Marine stands on the vertex the step moved most.
     my, mx = np.unravel_index(np.argmax(np.where(shore | pool, np.abs(delta), 0.0)), delta.shape)
-    # The walk starts on open ground near the pool, with open ground toward it.
-    best = None
+    start = _walk_start(sc, pxs, pys, middle)
+    if start is None:
+        raise NoWalkStart(index)
+    return Samples(
+        pool=thin(_vertices(pool), SAMPLES),
+        dry=thin(_vertices(shore & moved), SAMPLES),
+        far=thin(_vertices(ring & (delta == 0.0)), FAR),
+        cells=thin([(x + 0.5, y + 0.5) for y, x in zip(cys, cxs, strict=True)], CELLS),
+        stand=(float(mx), float(my)),
+        start=start,
+        end=middle,
+    )
+
+
+def _walk_start(sc: Scene, pxs: np.ndarray, pys: np.ndarray, middle: Point) -> Point | None:
+    """The walk starts on open ground near the pool, with open ground toward it: the nearest such cell."""
+    n = sc.painted.shape[0]
+    best: tuple[float, Point] | None = None
     for y in range(n):
         for x in range(n):
             if not sc.open[y, x]:
@@ -207,19 +298,10 @@ def samples(sc: Scene, index: int) -> Samples:
             away = math.dist(p, middle)
             step = ((middle[0] - p[0]) / away, (middle[1] - p[1]) / away)
             ahead = [(int(p[0] + step[0] * k), int(p[1] + step[1] * k)) for k in (1, 2)]
-            if all(0 <= ax < n and 0 <= ay < n and sc.open[ay, ax] for ax, ay in ahead) and (best is None or away < best[0]):
+            clear = all(0 <= ax < n and 0 <= ay < n and sc.open[ay, ax] for ax, ay in ahead)
+            if clear and (best is None or away < best[0]):
                 best = (away, p)
-    if best is None:
-        raise ValueError(f"waterfeat: no open ground {START_GAP[0]}..{START_GAP[1]} from the pool of site {index}")
-    return Samples(
-        thin(_vertices(pool), SAMPLES),
-        thin(_vertices(shore & moved), SAMPLES),
-        thin(_vertices(ring & (delta == 0.0)), FAR),
-        thin([(x + 0.5, y + 0.5) for y, x in zip(cys, cxs)], CELLS),
-        (float(mx), float(my)),
-        best[1],
-        middle,
-    )
+    return None if best is None else best[1]
 
 
 def orbit(sc: Scene, index: int) -> tuple[Point, float]:
@@ -234,8 +316,10 @@ def orbit(sc: Scene, index: int) -> tuple[Point, float]:
     return samples(sc, index).end, (look - rate * (SHOTS - 1) * SHOT_GAP_S / 2) % 360.0
 
 
-class Rim(NamedTuple):
+class Rim(BaseModel):
     """One rim fall group of the built map (REQ-RIM-FALLS)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     basin: Point  # the vertex nearest the basin centre
     rocks: list[Point]
@@ -247,12 +331,12 @@ def rim_groups(built: Path | None = None) -> list[Rim]:
     marker = built / rim_config.MARKER
     if not marker.is_file():
         return []
-    out: list[Rim] = []
+    groups: list[tuple[Point, list[Point]]] = []
     for line in marker.read_text(encoding="utf-8").splitlines():
         basin = re.match(r"group \d+: .* basin ([-\d.]+),([-\d.]+) ", line)
         rock = re.match(rf"  rock {rim_config.ROCK} v\d+: at ([-\d.]+),([-\d.]+),", line)
         if basin:
-            out.append(Rim((float(round(float(basin.group(1)))), float(round(float(basin.group(2))))), []))
-        elif rock and out:
-            out[-1].rocks.append((float(rock.group(1)), float(rock.group(2))))
-    return out
+            groups.append(((float(round(float(basin.group(1)))), float(round(float(basin.group(2))))), []))
+        elif rock and groups:
+            groups[-1][1].append((float(rock.group(1)), float(rock.group(2))))
+    return [Rim(basin=basin, rocks=rocks) for basin, rocks in groups]

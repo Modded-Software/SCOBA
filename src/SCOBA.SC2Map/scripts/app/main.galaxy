@@ -119,6 +119,11 @@ include "scripts/app/ui/upgrades_card"
 include "scripts/app/ui/upgrades_dialog"
 include "scripts/app/ui/panels_close"
 include "scripts/app/ui/panels_reset"
+include "scripts/app/data/zones"
+include "scripts/app/systems/zones/zones"
+include "scripts/app/ui/zones_minimap"
+include "scripts/app/systems/zones/hunter_killers"
+include "scripts/app/systems/base/turret_repair"
 include "scripts/app/systems/scene"
 include "scripts/app/systems/intro_ui"
 include "scripts/app/systems/intro"
@@ -241,6 +246,9 @@ void main () {
     gt_Scene_Init();
     gt_AimLog_Init();
     gt_MoveLog_Init();
+    gt_ZoneTick_Init();
+    gt_HunterKillers_Init();
+    gt_RepairTick_Init();
     // Last: it turns off triggers created above (SPEC-INTRO 3.8).
     gt_Intro_Init();
 }

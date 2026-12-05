@@ -7,22 +7,42 @@ and does not scale it (runs 20261115-132159, 20261115-132312).
 
 from __future__ import annotations
 
-import json
 import math
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
 
+from records import Frozen
+
 from . import config
 
+ROUND_DOWN = 1e-9  # pushes an exact half turn down (ties go to the lower quarter)
 
-def load_slices(path: Path | None = None) -> dict:
-    return json.loads((path or config.SLICES).read_text(encoding="utf-8"))
+# One cut segment in model space: x1, y1, x2, y2.
+type Segment = list[float]
+# The segments of each slice, lowest slice first.
+type SliceSet = list[list[Segment]]
+
+
+class Slices(Frozen):
+    """scripts/data/footprint_slices.json, written by footprints.measure."""
+
+    slice_step: float  # model-space height between slices
+    slice_count: int
+    # Model group -> variation number, or bone name for a bone group -> its slices.
+    models: dict[str, dict[str, SliceSet]]
+    # Hall model group -> the ModelData ScaleMax (x, y, z).
+    model_scale: dict[str, list[float]]
+
+
+def load_slices(path: Path = config.SLICES) -> Slices:
+    return Slices.model_validate_json(path.read_text(encoding="utf-8"))
 
 
 def engine_quarter_turns(rotation: float) -> int:
     """Quarter turns the engine applies for a placed rotation in radians (nearest, ties down)."""
-    return math.ceil(math.degrees(rotation) / 90.0 - 0.5 - 1e-9) % 4
+    return math.ceil(math.degrees(rotation) / 90.0 - 0.5 - ROUND_DOWN) % 4
 
 
 def residual_rotation(rotation: float) -> float:
@@ -31,10 +51,10 @@ def residual_rotation(rotation: float) -> float:
     return math.atan2(math.sin(rest), math.cos(rest))
 
 
-def feet_slices(data: dict, scale: float) -> list[int]:
+def feet_slices(data: Slices, scale: float) -> list[int]:
     """Indices of the model slices at feet height for this scale."""
-    step = data["slice_step"]
-    count = data["slice_count"]
+    step = data.slice_step
+    count = data.slice_count
     picks = []
     for k in range(config.FEET_SAMPLES):
         world = config.FEET_LOW + (config.FEET_HIGH - config.FEET_LOW) * k / max(1, config.FEET_SAMPLES - 1)
@@ -44,7 +64,7 @@ def feet_slices(data: dict, scale: float) -> list[int]:
     return picks
 
 
-def segments_world(segments: list[list[float]], scale: float, angle: float) -> np.ndarray:
+def segments_world(segments: Sequence[Segment], scale: float, angle: float) -> np.ndarray:
     """Model-space segments (M, 4) to local world space: scaled, then turned by angle."""
     if not segments:
         return np.zeros((0, 4))

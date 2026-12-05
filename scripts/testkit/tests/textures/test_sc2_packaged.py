@@ -54,14 +54,9 @@ class PackagedCase(unittest.TestCase):
 
     def model(self, entry: str) -> str | None:
         root = ET.fromstring(own_catalog(self.map_dir, MODELS) or "<Catalog/>")
-        node = next(
-            (item for item in root.iter("CModel") if item.get("id") == entry), None
-        )
-        return (
-            None
-            if node is None or node.find("Model") is None
-            else node.find("Model").get("value")
-        )
+        node = next((item for item in root.iter("CModel") if item.get("id") == entry), None)
+        model = None if node is None else node.find("Model")
+        return None if model is None else model.get("value")
 
 
 class FolderTest(PackagedCase):
@@ -87,7 +82,8 @@ class SpellingTest(PackagedCase):
         # Found by the hdbake run 2026-11-25: ElementTree's `" />` hid the
         # Command Center's Scale from the hall footprint check.
         self.write(
-            '    <CModel id="Own">\n        <Radius value="2"/>\n        <Model value="Assets\\Skins\\Own.m3"/>\n    </CModel>'
+            '    <CModel id="Own">\n        <Radius value="2"/>\n'
+            '        <Model value="Assets\\Skins\\Own.m3"/>\n    </CModel>'
         )
         self.models({("Own", "Model"): COPY})
         text = (self.map_dir / GAMEDATA / MODELS).read_text()
@@ -99,16 +95,15 @@ class SpellingTest(PackagedCase):
 class TakenBackTest(PackagedCase):
     def test_a_field_that_named_a_file_names_it_again(self) -> None:
         before = self.write(
-            '    <CModel id="Own">\n        <Model value="Assets\\Skins\\Own.m3" />\n        <Radius value="2" />\n    </CModel>'
+            '    <CModel id="Own">\n        <Model value="Assets\\Skins\\Own.m3" />\n'
+            '        <Radius value="2" />\n    </CModel>'
         )
         self.models({("Own", "Model"): COPY})
         self.assertIn(COPY, (self.map_dir / GAMEDATA / MODELS).read_text())
         self.assertEqual(entries(own_catalog(self.map_dir, MODELS)), entries(before))
 
     def test_a_field_the_entry_did_not_have_goes_and_the_entry_stays(self) -> None:
-        before = self.write(
-            '    <CModel id="Queen">\n        <Occlusion value="None" />\n    </CModel>'
-        )
+        before = self.write('    <CModel id="Queen">\n        <Occlusion value="None" />\n    </CModel>')
         self.models({("Queen", "Model"): f"{HD_MODEL_DIR}\\Queen.m3"})
         self.assertEqual(entries(own_catalog(self.map_dir, MODELS)), entries(before))
 
@@ -119,9 +114,7 @@ class TakenBackTest(PackagedCase):
         own = self.map_dir / "Assets" / "Units" / "Zerg" / "Queen" / "Queen.m3"
         own.parent.mkdir(parents=True)
         own.write_text("")
-        self.write(
-            '    <CModel id="Queen">\n        <Occlusion value="None" />\n    </CModel>'
-        )
+        self.write('    <CModel id="Queen">\n        <Occlusion value="None" />\n    </CModel>')
         self.models({("Queen", "Model"): f"{HD_MODEL_DIR}\\Queen.m3"})
         self.assertIsNone(self.model("Queen"))
 
@@ -161,9 +154,7 @@ class TakenBackTest(PackagedCase):
 
     def test_a_catalog_the_pack_step_did_not_touch_is_given_as_it_is(self) -> None:
         text = self.write('    <CModel id="Own">\n    </CModel>')
-        name_files(
-            self.map_dir, {(TERRAIN, "CTerrainTex"): {("Grass", "Texture"): GRASS}}
-        )
+        name_files(self.map_dir, {(TERRAIN, "CTerrainTex"): {("Grass", "Texture"): GRASS}})
         self.assertEqual(own_catalog(self.map_dir, MODELS), text)
 
 
@@ -182,9 +173,7 @@ class RefusalTest(PackagedCase):
         self.assertFalse((self.map_dir / PRIOR).exists())
 
     def test_a_packaged_line_without_a_note_is_refused(self) -> None:
-        self.write(
-            f'    <CModel id="Own">\n        <Model value="{COPY}" />\n    </CModel>'
-        )
+        self.write(f'    <CModel id="Own">\n        <Model value="{COPY}" />\n    </CModel>')
         with self.assertRaisesRegex(PackagedError, "does not say what stood there"):
             own_catalog(self.map_dir, MODELS)
 
@@ -211,9 +200,7 @@ class RefusalTest(PackagedCase):
 
     def test_a_note_of_another_format_is_refused(self) -> None:
         self.write('    <CModel id="Own">\n    </CModel>')
-        (self.map_dir / PRIOR).write_text(
-            json.dumps({"own.m3": "Assets\\Skins\\Own.m3"})
-        )
+        (self.map_dir / PRIOR).write_text(json.dumps({"own.m3": "Assets\\Skins\\Own.m3"}))
         with self.assertRaisesRegex(PackagedError, "format"):
             own_catalog(self.map_dir, MODELS)
 

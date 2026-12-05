@@ -11,6 +11,7 @@
 //   wol              progress_wol (after progress_skills: it uses its picks)
 //   tree             progress_tree (after progress_skills: it uses its picks)
 //   reset            progress_reset (after progress_skills: it uses its picks)
+//   balance          progress_balance (after progress_skills: it uses its picks)
 // progress_base holds what they share. A new group: its file, its include
 // in the profile (testkit/profiles/progress/), its line here.
 trigger gt_ProgressTest;
@@ -70,6 +71,9 @@ bool gt_ProgressTest_Func (bool testConds, bool runActions) {
     }
     if (gf_DbgGroup("reset")) {
         gf_PgRespec();
+    }
+    if (gf_DbgGroup("balance")) {
+        gf_PgBalance();
     }
     gf_PgReset("progress_end");
     BankValueSetFromInt(gv_dbgBank, "progress_end", "RealClicks", gv_dbgRealClicks);

@@ -3,21 +3,23 @@
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from project_root import project_root
+from testkit.tests.procs import Exited, Run, exited
 
 SCRIPT = project_root() / "scripts" / "sc2-configure-window.py"
 
 
-def run(docs: Path) -> subprocess.CompletedProcess[str]:
-    # The script's output goes to the test log, where a failure shows why.
+def run(docs: Path) -> Exited:
     env = dict(os.environ, SC2_DOCUMENTS=str(docs), SC2_WINDOW_WIDTH="1920", SC2_WINDOW_HEIGHT="1080")
-    return subprocess.run([sys.executable, str(SCRIPT)], env=env, text=True)
+    result = exited([sys.executable, str(SCRIPT)], Run(env=env))
+    # The script's output goes to the test log, where a failure shows why.
+    sys.stderr.write(result.stdout + result.stderr)
+    return result
 
 
 class ConfigureTest(unittest.TestCase):
@@ -45,7 +47,8 @@ class ConfigureTest(unittest.TestCase):
         self.vars.write_text("TerrainTextureLowResCacheSize=50\nTerrainTextureSize=768\n", encoding="utf-8")
         self.assertEqual(run(self.docs).returncode, 0)
         lines = self.lines()
-        self.assertEqual([l for l in lines if l.startswith("TerrainTextureSize=")], ["TerrainTextureSize=2048"])
+        sizes = [line for line in lines if line.startswith("TerrainTextureSize=")]
+        self.assertEqual(sizes, ["TerrainTextureSize=2048"])
         self.assertIn("TerrainTextureLowResCacheSize=50", lines)  # negative: the similar key is untouched
 
     def test_adds_a_missing_value(self) -> None:
@@ -59,7 +62,7 @@ class ConfigureTest(unittest.TestCase):
         # The game's graphics menu writes it back; the next launch sets it again.
         self.vars.write_text(self.vars.read_text(encoding="utf-8").replace("=8192", "=2048"), encoding="utf-8")
         self.assertEqual(run(self.docs).returncode, 0)
-        self.assertEqual([l for l in self.lines() if l.startswith("shadowmapsize=")], ["shadowmapsize=8192"])
+        self.assertEqual([line for line in self.lines() if line.startswith("shadowmapsize=")], ["shadowmapsize=8192"])
 
     def test_missing_file_fails(self) -> None:
         self.assertNotEqual(run(self.docs).returncode, 0)

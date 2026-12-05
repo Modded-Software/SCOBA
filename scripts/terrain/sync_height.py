@@ -68,15 +68,30 @@ def heights_of(data: bytes) -> np.ndarray:
     return np.frombuffer(data, dtype="<u2", offset=64, count=sx * sy * 2).reshape(sy, sx, 2)[..., 0]
 
 
+class NotSmap(ValueError):
+    def __init__(self) -> None:
+        super().__init__("source t3SyncHeightMap is not SMAP")
+
+
+class NotFourByteRecords(ValueError):
+    def __init__(self) -> None:
+        super().__init__("source t3SyncHeightMap is not one 4-byte record per vertex")
+
+
+class WrongHeightsShape(ValueError):
+    def __init__(self, shape: tuple[int, ...]) -> None:
+        super().__init__(f"heights are {shape}, want {NEW_VERTS}x{NEW_VERTS}")
+
+
 def render(src_sync: bytes, z: np.ndarray) -> bytes:
     """The 257 SMAP: source header, one (height, 1) record per vertex."""
     magic, version, sx, sy = struct.unpack_from("<4sIII", src_sync, 0)
     if magic != b"SMAP":
-        raise ValueError("source t3SyncHeightMap is not SMAP")
+        raise NotSmap
     if len(src_sync) != 64 + 4 * sx * sy:
-        raise ValueError("source t3SyncHeightMap is not one 4-byte record per vertex")
+        raise NotFourByteRecords
     if z.shape != (NEW_VERTS, NEW_VERTS):
-        raise ValueError(f"heights are {z.shape}, want {NEW_VERTS}x{NEW_VERTS}")
+        raise WrongHeightsShape(z.shape)
     out = bytearray(src_sync[:64])
     struct.pack_into("<4sIII", out, 0, magic, version, NEW_VERTS, NEW_VERTS)
     records = np.empty((NEW_VERTS, NEW_VERTS, 2), dtype="<u2")

@@ -34,12 +34,12 @@ def _actor_block() -> str:
         f'        <Forward value="{forward[0]:.6f},{forward[1]:.6f},{forward[2]:.6f}"/>\n'
         f'        <Up value="{up[0]:.6f},{up[1]:.6f},{up[2]:.6f}"/>\n'
         '        <IsLocal value="1"/>\n'
-        '    </CActorSiteOpRotationExplicit>\n'
+        "    </CActorSiteOpRotationExplicit>\n"
         f'    <CActorModel id="{FIXED_ACTOR}">\n'
         f'        <HostSiteOps Ops="SOpGameCameraFollow {ROTATION_OP}"/>\n'
         '        <Model value="AiurSkybox"/>\n'
         '        <ModelFlags index="AutomateGlobalLoops" value="1"/>\n'
-        '    </CActorModel>\n'
+        "    </CActorModel>\n"
     )
 
 
@@ -65,10 +65,8 @@ def revert(root: Path) -> None:
     actor_path = root / ACTOR_DATA
     text = actor_path.read_text()
     for actor_id in (ROTATION_OP, FIXED_ACTOR):
-        pattern = re.compile(
-            rf'    <CActor(?:SiteOpRotationExplicit|Model) id="{re.escape(actor_id)}">.*?    </CActor(?:SiteOpRotationExplicit|Model)>\n',
-            re.S,
-        )
+        kind = "CActor(?:SiteOpRotationExplicit|Model)"
+        pattern = re.compile(rf'    <{kind} id="{re.escape(actor_id)}">.*?    </{kind}>\n', re.DOTALL)
         text = pattern.sub("", text)
     actor_path.write_text(text)
 

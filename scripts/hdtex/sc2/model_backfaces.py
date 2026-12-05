@@ -24,21 +24,16 @@ from __future__ import annotations
 
 import argparse
 import shutil
-import sys
 import tempfile
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
-from typing import NamedTuple
+from typing import Protocol, runtime_checkable
 
 from character_anim_assets import extract_model
 from footfall.fx import clone
-from project_root import project_root
-
-ROOT = project_root()
-sys.path.insert(0, str(ROOT / "scripts" / "vendor" / "m3addon"))
-
-import m3
+from hdtex.core.doc import Frozen
+from vendor.m3addon import m3
 
 MARKER = ".model_backfaces"
 # 3: the back shows the texture of the front, lit; 2: a dark gray texture;
@@ -49,10 +44,7 @@ MARKER_VERSION = "3\n"
 MODELS = (
     (
         r"mods\liberty.sc2mod\base.sc2assets\assets\doodads\psidisintegratordoodad\psidisintegratordoodad.m3",
-        Path("Assets")
-        / "Doodads"
-        / "PsiDisintegratorDoodad"
-        / "PsiDisintegratorDoodad.m3",
+        Path("Assets") / "Doodads" / "PsiDisintegratorDoodad" / "PsiDisintegratorDoodad.m3",
     ),
 )
 
@@ -65,12 +57,52 @@ TWO_SIDED = 0x8
 NO_SHADOWS_CAST = 0x20
 NO_HIT_TEST = 0x40
 WELD = 4  # decimals: vertices this close are one point when edges are counted
+OPEN = 1  # an edge of one triangle only lies on the rim of a hole
 
 # Copies `count` vertices from `first` on with their normals turned; returns the index of the first copy.
-CopyVertices = Callable[[object, int, int], int]
+type CopyVertices = Callable[[m3.MODL, int, int], int]
+type Point = tuple[float, float, float]
 
 
-class Found(NamedTuple):
+class BackFaceError(ValueError):
+    """The model cannot be given back faces."""
+
+
+class HasBackFaces(BackFaceError):
+    def __init__(self) -> None:
+        super().__init__("the model already has back faces")
+
+
+class NoSolidRegion(BackFaceError):
+    def __init__(self) -> None:
+        super().__init__("the model has no solid one-sided region")
+
+
+class NoVertexFormat(BackFaceError):
+    def __init__(self, flags: int) -> None:
+        super().__init__(f"the m3 reader has no version 0 of VertexFormat{hex(flags)}")
+
+
+class NotVertices(BackFaceError):
+    def __init__(self, flags: int) -> None:
+        super().__init__(f"VertexFormat{hex(flags)} gives no vertices with a position, a normal and a sign")
+
+
+class NamelessMaterial(BackFaceError):
+    def __init__(self, front: int) -> None:
+        super().__init__(f"the material of material reference {front} has no name to mark its back copy by")
+
+
+@runtime_checkable
+class Vertex(Protocol):
+    """What this module reads and turns of a vertex (every VertexFormat of the m3 structures has it)."""
+
+    position: m3.VEC3
+    normal: m3.Vector3As3Fixed8
+    sign: float
+
+
+class Found(Frozen):
     """What one region leaves open."""
 
     region: int
@@ -80,7 +112,7 @@ class Found(NamedTuple):
     open_parts: int  # pieces with such a rim
 
 
-def solid_regions(model) -> list[tuple[int, int]]:
+def solid_regions(model: m3.MODL) -> list[tuple[int, int]]:
     """(division, region) of every region drawn solid and from one side."""
     found = []
     for d, division in enumerate(model.divisions):
@@ -94,25 +126,33 @@ def solid_regions(model) -> list[tuple[int, int]]:
     return sorted(set(found))
 
 
-def triangles(division, region) -> list[tuple[int, int, int]]:
+def triangles(division: m3.DIV_, region: m3.REGN) -> list[tuple[int, int, int]]:
     """The triangles of a region, as vertex indices inside the region."""
     faces = division.faces
     start = region.firstFaceVertexIndexIndex
-    return [
-        (faces[k], faces[k + 1], faces[k + 2])
-        for k in range(start, start + region.numberOfFaceVertexIndices, 3)
-    ]
+    return [(faces[k], faces[k + 1], faces[k + 2]) for k in range(start, start + region.numberOfFaceVertexIndices, 3)]
 
 
-def vertex_format(model):
-    return m3.structures["VertexFormat" + hex(model.vFlags)].getVersion(0)
+def vertex_format(model: m3.MODL) -> m3.M3StructureDescription:
+    found = m3.structures["VertexFormat" + hex(model.vFlags)].getVersion(0)
+    if found is None:
+        raise NoVertexFormat(model.vFlags)
+    return found
 
 
-def positions(model) -> list[tuple[float, float, float]]:
-    description = vertex_format(model)
-    vertices = description.createInstances(
-        buffer=model.vertices, count=len(model.vertices) // description.size
-    )
+def _vertices(model: m3.MODL, buffer: bytes | bytearray, count: int) -> tuple[m3.Instances, list[Vertex]]:
+    """`count` vertices read from `buffer`: as the m3 reader holds them, and as vertices."""
+    read = vertex_format(model).createInstances(buffer=buffer, count=count)
+    if not isinstance(read, list):
+        raise NotVertices(model.vFlags)
+    vertices: list[Vertex] = [item for item in read if isinstance(item, Vertex)]
+    if len(vertices) != len(read):
+        raise NotVertices(model.vFlags)
+    return read, vertices
+
+
+def positions(model: m3.MODL) -> list[Point]:
+    _read, vertices = _vertices(model, model.vertices, len(model.vertices) // vertex_format(model).size)
     return [
         (
             round(v.position.x, WELD),
@@ -123,7 +163,7 @@ def positions(model) -> list[tuple[float, float, float]]:
     ]
 
 
-def turn(vertex) -> None:
+def turn(vertex: Vertex) -> None:
     """Make a vertex face the other way.
 
     The normal is negated. The tangent stays: the texture runs the same way
@@ -135,58 +175,54 @@ def turn(vertex) -> None:
     vertex.sign = -vertex.sign
 
 
-def copy_turned(model, first: int, count: int) -> int:
+def copy_turned(model: m3.MODL, first: int, count: int) -> int:
     """Append turned copies of `count` vertices from `first` on. Returns the index of the first copy."""
     description = vertex_format(model)
     size = description.size
-    copies = description.createInstances(
-        buffer=bytes(model.vertices[first * size : (first + count) * size]), count=count
-    )
+    read, copies = _vertices(model, bytes(model.vertices[first * size : (first + count) * size]), count)
     for vertex in copies:
         turn(vertex)
     start = len(model.vertices) // size
-    model.vertices = bytearray(model.vertices) + description.instancesToBytes(copies)
+    model.vertices = bytearray(model.vertices) + description.instancesToBytes(read)
     return start
 
 
-def survey(
-    points: list[tuple[float, float, float]],
-    first: int,
-    tris: list[tuple[int, int, int]],
-    region: int,
-) -> Found:
+def survey(points: list[Point], first: int, tris: list[tuple[int, int, int]], region: int) -> Found:
     """Count the open edges of a region and the pieces that have one."""
-    parent: dict[tuple, tuple] = {}
+    parent: dict[Point, Point] = {}
 
-    def root(p: tuple) -> tuple:
+    def root(p: Point) -> Point:
         while parent.setdefault(p, p) != p:
             parent[p] = parent[parent[p]]
             p = parent[p]
         return p
 
-    edges: Counter = Counter()
+    edges: Counter[tuple[Point, Point]] = Counter()
     for tri in tris:
         a, b, c = (points[first + i] for i in tri)
         for u, v in ((a, b), (b, c), (c, a)):
             if u != v:
                 edges[(u, v) if u < v else (v, u)] += 1
                 parent[root(u)] = root(v)
-    rims = [edge for edge, count in edges.items() if count == 1]
+    rims = [edge for edge, count in edges.items() if count == OPEN]
     return Found(
-        region,
-        len(tris),
-        len(rims),
-        len({root(p) for p in parent}),
-        len({root(u) for u, _v in rims}),
+        region=region,
+        triangles=len(tris),
+        open_edges=len(rims),
+        parts=len({root(p) for p in parent}),
+        open_parts=len({root(u) for u, _v in rims}),
     )
 
 
-def back_reference(model, front: int) -> int:
-    """The index of a material reference for the backs of material reference `front`: the same look, no shadow, no click."""
-    material = clone(
-        model.standardMaterials[model.materialReferences[front].materialIndex]
-    )
-    material.name = material.name + MATERIAL_SUFFIX
+def back_reference(model: m3.MODL, front: int) -> int:
+    """The index of a material reference for the backs of material reference `front`.
+
+    The same look, no shadow, no click.
+    """
+    material = clone(model.standardMaterials[model.materialReferences[front].materialIndex])
+    if material.name is None:
+        raise NamelessMaterial(front)
+    material.name += MATERIAL_SUFFIX
     material.flags |= NO_SHADOWS_CAST | NO_HIT_TEST
     model.standardMaterials.append(material)
     reference = clone(model.materialReferences[front])
@@ -196,8 +232,8 @@ def back_reference(model, front: int) -> int:
 
 
 def add_back_faces(
-    model,
-    points: list[tuple[float, float, float]],
+    model: m3.MODL,
+    points: list[Point],
     copy_vertices: CopyVertices = copy_turned,
 ) -> list[Found]:
     """Give every solid one-sided region a turned copy. Returns what was open.
@@ -205,12 +241,12 @@ def add_back_faces(
     `points` holds the position of every vertex of the model (positions).
     """
     if any(
-        material.name.endswith(MATERIAL_SUFFIX) for material in model.standardMaterials
+        material.name is not None and material.name.endswith(MATERIAL_SUFFIX) for material in model.standardMaterials
     ):
-        raise ValueError("the model already has back faces")
+        raise HasBackFaces
     regions = solid_regions(model)
     if not regions:
-        raise ValueError("the model has no solid one-sided region")
+        raise NoSolidRegion
     references: dict[int, int] = {}
     found = []
     for d, r in regions:
@@ -218,15 +254,11 @@ def add_back_faces(
         source = division.regions[r]
         front = next(o for o in division.objects if o.regionIndex == r)
         if front.materialReferenceIndex not in references:
-            references[front.materialReferenceIndex] = back_reference(
-                model, front.materialReferenceIndex
-            )
+            references[front.materialReferenceIndex] = back_reference(model, front.materialReferenceIndex)
         tris = triangles(division, source)
         found.append(survey(points, source.firstVertexIndex, tris, r))
         back = clone(source)
-        back.firstVertexIndex = copy_vertices(
-            model, source.firstVertexIndex, source.numberOfVertices
-        )
+        back.firstVertexIndex = copy_vertices(model, source.firstVertexIndex, source.numberOfVertices)
         back.firstFaceVertexIndexIndex = len(division.faces)
         back.numberOfFaceVertexIndices = 3 * len(tris)
         for a, b, c in tris:

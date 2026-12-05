@@ -1,17 +1,17 @@
-from pathlib import Path
 import struct
 import sys
+from pathlib import Path
 
 
-def load(path):
+def load(path: str) -> tuple[int, bytes]:
     data = Path(path).read_bytes()
     bits = struct.unpack_from("<I", data, 0)[0]
     cells = bits // 8
-    n = int(round(cells ** 0.5))
-    return n, data[4:4 + cells]
+    n = round(cells**0.5)
+    return n, data[4 : 4 + cells]
 
 
-def ascii_map(grid, n, step):
+def ascii_map(grid: bytes, n: int, step: int) -> None:
     for y in range(0, n, step):
         row = []
         for x in range(0, n, step):

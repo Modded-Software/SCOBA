@@ -12,8 +12,20 @@ from collections.abc import Callable, Iterable, Sequence
 from functools import cached_property
 from pathlib import Path
 
+from pydantic import Field
+
 from . import bakes, dds, index, progress, results, skinplan, skins, variants
 from .bakes import Bake, Bakes
+from .dataseterrors import (
+    IndexUnreadable,
+    NoDataset,
+    NoOwner,
+    NotBakeable,
+    NoTexture,
+    OriginalGone,
+    OriginalNeedsNoBake,
+)
+from .doc import Shown
 from .index import Index, Kept, Row
 from .interfaces import GameError, Owner, Runner, Texture
 from .registry import GAMES, RUNNERS
@@ -25,11 +37,34 @@ from .store import Store
 LOG = logging.getLogger(__name__)
 
 
-class DatasetError(LookupError):
-    """The game has no such dataset, or the dataset no such texture or owner."""
+class SkinUpscale(Shown):
+    """A skin upscale: the new skin's name, its requests by asset, and the textures it keeps with the reason."""
 
-    def __str__(self) -> str:
-        return str(self.args[0])
+    skin: str
+    requests: dict[str, str]
+    kept: dict[str, str]
+
+
+class Reverted(Shown):
+    """A texture whose input went back into the skin a request was for (R-HD-162)."""
+
+    owner: str
+    skin: str
+    asset: str
+    from_: str = Field(alias="from")
+    to: str
+    reason: str
+
+
+class Synced(Shown):
+    """What a sync did, in numbers."""
+
+    textures: int
+    owners: int
+    written: int
+    removed: int
+    judged: list[str]
+    origins: int
 
 
 class Dataset:
@@ -49,9 +84,7 @@ class Dataset:
         if layer is not None:
             self.adapter.use(name, layer)
         if name not in self.adapter.datasets():
-            raise DatasetError(
-                f"{game} has no dataset {name}; datasets: {', '.join(self.adapter.datasets())}"
-            )
+            raise NoDataset(game, name, self.adapter.datasets())
         self.name = name
         self.game = store.game(game)
         self.folder = self.game.dataset_dir(name)
@@ -60,7 +93,7 @@ class Dataset:
         self._rows: dict[str, Texture] = {}
         self._has_listed = False  # `listed` was read
         # No runner given: the declared default runner.
-        self.runner = runner if runner is not None else lambda: RUNNERS.get(DEFAULT_RUNNER)()
+        self.runner = runner if runner is not None else RUNNERS.get(DEFAULT_RUNNER)
 
     @cached_property
     def listed(self) -> dict[str, Texture]:
@@ -82,61 +115,67 @@ class Dataset:
         return {owner.id: owner for owner in self.adapter.owners(self.name)}
 
     def texture(self, asset: str) -> Texture:
-        """One texture, with its role known. Once synced, and while this object has not listed the game (as `sync` does first), it is read from its index row (see `owner`)."""
+        """One texture, with its role known.
+
+        Once synced, and while this object has not listed the game (as
+        `sync` does first), it is read from its index row (see `owner`).
+        """
         if not self._from_game():
             if asset not in self._rows:
                 with self.index.reading() as con:
-                    row = (
-                        index.rows(con, self.adapter.id, self.name, [asset]).get(asset)
-                        if con is not None
-                        else None
-                    )
+                    row = index.rows(con, self.adapter.id, self.name, [asset]).get(asset) if con is not None else None
                 if row is None:
-                    raise DatasetError(f"{self.name} has no texture {asset}")
+                    raise NoTexture(self.name, asset)
                 found = row.texture
-                self._rows[asset] = (
-                    found if found.judged else self.adapter.judge(self.name, found)
-                )
+                self._rows[asset] = found if found.judged else self.adapter.judge(self.name, found)
             return self._rows[asset]
         if asset not in self.textures:
-            raise DatasetError(f"{self.name} has no texture {asset}")
+            raise NoTexture(self.name, asset)
         if not self.textures[asset].judged:
             self.textures[asset] = self.adapter.judge(self.name, self.textures[asset])
         return self.textures[asset]
 
     @cached_property
     def synced(self) -> bool:
-        """Whether the state index describes every texture and owner of this dataset: a `sync` wrote them from the game's files."""
+        """Whether the state index describes every texture and owner of this dataset.
+
+        A `sync` wrote them from the game's files.
+        """
         with self.index.reading() as con:
             return con is not None and index.synced(con, self.adapter.id, self.name)
 
     def owner(self, owner: str) -> Owner:
-        """One owner. Once synced it is read from the index: listing the owners reads the game's data (seconds for a large dataset). The next `sync` brings a change of the game's files in."""
+        """One owner.
+
+        Once synced it is read from the index: listing the owners reads the
+        game's data (seconds for a large dataset). The next `sync` brings a
+        change of the game's files in.
+        """
         if self.synced:
             with self.index.reading() as con:
-                found = (
-                    index.owners(con, self.adapter.id, self.name, [owner])
-                    if con is not None
-                    else {}
-                )
+                found = index.owners(con, self.adapter.id, self.name, [owner]) if con is not None else {}
             if owner not in found:
-                raise DatasetError(f"{self.name} has no owner {owner}")
+                raise NoOwner(self.name, owner)
             return found[owner][0]
         if owner not in self.owners:
-            raise DatasetError(f"{self.name} has no owner {owner}")
+            raise NoOwner(self.name, owner)
         return self.owners[owner]
 
     def _kinds(self, assets: Sequence[str]) -> dict[str, str]:
-        """The kind of each texture, from the index once synced; no original is read. An asset without a row is refused."""
+        """The kind of each texture, from the index once synced; no original is read.
+
+        An asset without a row is refused.
+        """
         if self._from_game():
             rows = self.listed
         else:
             with self.index.reading() as con:
                 if not con:
-                    raise DatasetError(f"{self.name}: the index is synced but cannot be read")
-                rows = {a: row.texture for a, row in index.rows(con, self.adapter.id, self.name, list(assets)).items()}  # fmt: skip
+                    raise IndexUnreadable(self.name)
+                held = index.rows(con, self.adapter.id, self.name, list(assets))
+                rows = {asset: row.texture for asset, row in held.items()}
         if missing := sorted(set(assets) - set(rows)):
-            raise DatasetError(f"{self.name} has no texture {missing[0]}")
+            raise NoTexture(self.name, missing[0])
         return {asset: rows[asset].kind for asset in assets}
 
     def known_owners(self) -> dict[str, Owner]:
@@ -160,22 +199,16 @@ class Dataset:
             header = dds.parse(data)
         except dds.DdsError as error:
             # Kept as a fact of the texture: its state says why, and every request of it is refused.
-            original = Original(sha256, 0, f"its original's header cannot be read: {error}")
+            original = Original(sha256=sha256, longest=0, unreadable=f"its original's header cannot be read: {error}")
         else:
-            original = Original(sha256, max(header.width, header.height), "")
-        return Kept(
-            original,
-            stat.st_size,
-            stat.st_mtime_ns,
-        )
+            original = Original(sha256=sha256, longest=max(header.width, header.height), unreadable="")
+        return Kept(original=original, bytes=stat.st_size, changed=stat.st_mtime_ns)
 
     def made(self, texture: Texture) -> dict[str, Made]:
         """The texture's recipes. The original is read only when there is one."""
         if not self.game.recipes(texture.origin):
             return {}
-        return results.of(
-            self.game, texture, hashlib.sha256(self.original(texture)).hexdigest()
-        )
+        return results.of(self.game, texture, hashlib.sha256(self.original(texture)).hexdigest())
 
     @property
     def baked(self) -> Bakes:
@@ -188,11 +221,7 @@ class Dataset:
 
     def _refusal(self, asset: str, variant: str) -> str:
         """Why a bake cannot name `variant` of `asset`. Empty: it can."""
-        return (
-            ""
-            if variant == variants.ORIGINAL
-            else results.refusal(self.made(self.texture(asset)), variant)
-        )
+        return "" if variant == variants.ORIGINAL else results.refusal(self.made(self.texture(asset)), variant)
 
     def _named(self, asset: str, variant: str) -> str:
         """Why a skin cannot name `variant` of `asset`. A variant not made yet may be named (SPEC-HD-TEXTURES 4.6)."""
@@ -217,10 +246,10 @@ class Dataset:
         self.names_changed({asset for held in (before, found) for skin in held.values() for asset in skin.textures})
         return found
 
-    def set_texture(self, owner: str, name: str, asset: str, variant: str | None) -> dict[str, skins.Skin]:  # fmt: skip
+    def set_texture(self, owner: str, name: str, asset: str, variant: str | None) -> dict[str, skins.Skin]:
         """Set one texture of a skin."""
-        assets = set(self.owner(owner).textures)
-        return self.change_skin(owner, lambda found: skins.with_texture(found, name, asset, variant, assets, self._named))  # fmt: skip
+        allowed = skins.Allowed(assets=frozenset(self.owner(owner).textures), refusal=self._named)
+        return self.change_skin(owner, lambda found: skins.with_texture(found, name, asset, variant, allowed))
 
     def named_by(self, owner: str, name: str) -> dict[str, str]:
         """What a skin names."""
@@ -230,16 +259,17 @@ class Dataset:
         """`name`, or for None the next New Skin N of the owner (R-HD-137)."""
         return skins.next_new(self.skins_of(owner)) if name is None else name
 
-    def copy_skin(self, owner: str, source: str, name: str | None) -> tuple[str, dict[str, skins.Skin]]:  # fmt: skip
-        """Make a skin naming what `source` names (R-HD-133); without a name, the next New Skin N. Returns its name and the skins."""
+    def copy_skin(self, owner: str, source: str, name: str | None) -> tuple[str, dict[str, skins.Skin]]:
+        """Make a skin naming what `source` names (R-HD-133).
+
+        Without a name, the next New Skin N. Returns its name and the skins.
+        """
         chosen = self.new_name(owner, name)
         return chosen, self.change_skin(owner, lambda now: skins.copied(now, source, chosen))
 
-    def upscale_skin(
-        self, owner: str, source: str, name: str | None, model: str, factor: int
-    ) -> dict:
-        """Make skin `name` (None: the next New Skin N) from `source` with a variant of each texture by `model` at
-        `factor` times its input (R-HD-134). Nothing is requested here.
+    def upscale_skin(self, owner: str, source: str, name: str | None, ask: skinplan.Ask) -> SkinUpscale:
+        """Make skin `name` (None: the next New Skin N) from `source` with a variant of each texture by the
+        model `ask` names, at its factor times its input (R-HD-134). Nothing is requested here.
 
         Returns the new skin's name, its requests and the textures that keep what `source` shows, each with the reason.
         Refused, and nothing stored, when no texture would be asked for.
@@ -252,21 +282,22 @@ class Dataset:
         }
         named, kept = skinplan.plan(
             found,
-            self.texture,
-            lambda one: self.read_original(one).original,
-            model,
-            factor,
+            skinplan.Sources(
+                texture=self.texture,
+                original=lambda one: self.read_original(one).original,
+                made=lambda one, read: results.of(self.game, one, read.sha256),
+            ),
+            ask,
             variants.max_side(),
-            lambda one, read: results.of(self.game, one, read.sha256),
         )
-        skinplan.refuse_empty(owner, factor, named, kept)
+        skinplan.refuse_empty(owner, ask.factor, named, kept)
         self.change_skin(
             owner,
             lambda now: skins.made(now, name, {**given_by_source, **named}),
         )
-        return {"skin": name, "requests": named, "kept": kept}
+        return SkinUpscale(skin=name, requests=named, kept=kept)
 
-    def revert_refused(self, owner: str, name: str, asset: str, *ids: str) -> dict | None:
+    def revert_refused(self, owner: str, name: str, asset: str, *ids: str) -> Reverted | None:
         """Put a texture's input back in the skin a request was for, when what it made is a variant a bake would
         refuse (R-HD-162). `ids`: the id the request was asked as and the id that serves it.
 
@@ -284,18 +315,20 @@ class Dataset:
             return None
         given = variants.input_of(now)
         self.set_texture(owner, name, asset, None if given == variants.ORIGINAL else given)
-        return {"owner": owner, "skin": name, "asset": asset, "from": now, "to": given, "reason": why}
+        return Reverted(owner=owner, skin=name, asset=asset, from_=now, to=given, reason=why)
 
     # -------------------------------------------------------------- bakes
 
     def bake(self, owner: str, name: str) -> Bake:
-        """Bake a skin of an owner: refused when a named variant is missing, stale or has a problem not accepted (R-HD-140, R-HD-102)."""
+        """Bake a skin of an owner.
+
+        Refused when a named variant is missing, stale or has a problem not
+        accepted (R-HD-140, R-HD-102).
+        """
         bakes.refuse(self.adapter)
         found = self.owner(owner)
         if name == skins.ORIGINAL_SKIN:
-            raise bakes.BakeError(
-                f"{owner}: Original needs no bake; remove the bake to show the game's textures"
-            )
+            raise OriginalNeedsNoBake(owner)
         named = skins.textures_of(self.skins_of(owner), name)
         # A texture the skin does not name shows its original, in the game
         # too (R-HD-131); one of a kind baked alone keeps its own bake (R-HD-145).
@@ -308,15 +341,11 @@ class Dataset:
             if asset in found.textures and (reason := self._refusal(asset, variant))
         ]
         problems += [
-            f"{asset}: it is no texture of {owner}"
-            for asset in sorted(textures)
-            if asset not in found.textures
+            f"{asset}: it is no texture of {owner}" for asset in sorted(textures) if asset not in found.textures
         ]
         if problems:
-            raise bakes.BakeError(
-                f"{owner}, skin {name} cannot be baked:\n" + "\n".join(problems)
-            )
-        bake = Bake(name, textures)
+            raise NotBakeable(owner, name, problems)
+        bake = Bake(skin=name, textures=textures)
         # The file each variant has now: the package compares it with the file of then (R-HD-160).
         pins = {asset: self._pin(asset, variant) for asset, variant in textures.items() if variant != variants.ORIGINAL}
         before = self.baked
@@ -329,7 +358,7 @@ class Dataset:
     def _pin(self, asset: str, variant: str) -> str:
         """The hash of a made variant's file, as its entry holds it."""
         recipe, size = variants.split(variant)
-        return self.made(self.texture(asset))[recipe].entry["files"][str(size)]["sha256"]
+        return self.made(self.texture(asset))[recipe].entry.files[str(size)].sha256
 
     def unbake(self, owner: str) -> None:
         bakes.refuse(self.adapter)
@@ -346,8 +375,8 @@ class Dataset:
         bakes.refuse(self.adapter)
         texture = self.texture(asset)
         if variant is not None and (reason := self._refusal(asset, variant)):
-            raise bakes.BakeError(f"{asset}: {reason}")
-        pin = None if variant in (None, variants.ORIGINAL) else self._pin(asset, variant)
+            raise bakes.BakeAt(asset, reason)
+        pin = None if variant is None or variant == variants.ORIGINAL else self._pin(asset, variant)
         bakes.save(self.folder, bakes.with_texture(self.baked, asset, variant, pin))
         self.changed(texture, everywhere=False)
 
@@ -364,15 +393,11 @@ class Dataset:
         with self.index.writing() as con:
             writer = StateWriter(self, con)
             mine = index.rows(con, game, self.name, [texture.asset]).get(texture.asset)
-            listed = (
-                mine.listed
-                if mine is not None
-                else self.listed.get(texture.asset, texture)
-            )
+            listed = mine.listed if mine is not None else self.listed.get(texture.asset, texture)
             if mine is not None and not texture.judged:
                 texture = mine.texture  # the role that was found for it before
             original, _moved = writer.known(texture, asked=everywhere and texture.judged)
-            writer.put(mine, Row(self.name, listed, texture, {}), original)
+            writer.put(mine, Row(dataset=self.name, listed=listed, texture=texture, state=None), original)
             if not everywhere:
                 return
             for row in index.rows_at(con, game, texture.origin):
@@ -380,7 +405,10 @@ class Dataset:
                     writer.put(row, row, original)
 
     def owner_changed(self, owner: str, below: bool = False) -> None:
-        """A skin or a bake of an owner changed: write its row again. `below`: and every owner above it, whose default shows its bake."""
+        """A skin or a bake of an owner changed: write its row again.
+
+        `below`: and every owner above it, whose default shows its bake.
+        """
         with self.index.writing() as con:
             writer = StateWriter(self, con)
             writer.put_owner(self.owner(owner))
@@ -418,16 +446,13 @@ class Dataset:
                 try:
                     original, _moved = writer.known(row.texture, asked=False, look=False)
                 except (GameError, OSError) as error:
-                    raise DatasetError(
-                        f"{self.name}: {asset}: its original cannot be read ({error}); "
-                        "the index is out of date: run index, then this again"
-                    ) from error
+                    raise OriginalGone(self.name, asset, error) from error
                 writer.put(row, row, original)
             # An owner's row holds its description: its state is written again without listing the owners.
             for described, _state in index.owners(con, game, self.name).values():
                 writer.put_owner(described)
 
-    def sync(self, judge: Sequence[str] = ()) -> dict:
+    def sync(self, judge: Sequence[str] = ()) -> Synced:
         """Bring this dataset's part of the index up to date with its files. Returns what was done, in numbers.
 
         `judge`: find the role of these textures too; an unknown one is refused.
@@ -446,38 +471,38 @@ class Dataset:
         with self.index.writing() as con:
             writer = StateWriter(self, con)
             writer.of(self.name)
-            before = index.rows(con, game, self.name)
+            before = index.rows_held(con, game, self.name)
             for asset, fresh in listed.items():
                 row = before.get(asset)
-                same = row is not None and row.listed == fresh
-                texture = asked.get(asset) or (
-                    row.texture if row is not None and same else fresh
-                )
+                if asset in asked:
+                    texture = asked[asset]
+                elif row is not None and row.listed == fresh:
+                    texture = row.texture
+                else:
+                    texture = fresh
                 original, moved = writer.known(texture, asked=asset in asked)
-                if asset not in asked and (
-                    moved or (original is None and texture.judged and not fresh.judged)
-                ):
-                    texture = (
-                        fresh  # its role was read from a file that is another one now
-                    )
-                written += writer.put(row, Row(self.name, fresh, texture, {}), original)
+                if asset not in asked and (moved or (original is None and texture.judged and not fresh.judged)):
+                    texture = fresh  # its role was read from a file that is another one now
+                after = Row(dataset=self.name, listed=fresh, texture=texture, state=None)
+                written += writer.put(row, after, original)
             removed = sorted(set(before) - set(listed))
             index.drop(con, game, self.name, removed)
             moved_origins = index.put_origins(con, game, self.name, origins)
-            held = index.owners(con, game, self.name)
+            held = index.owners_held(con, game, self.name)
             gone_owners = sorted(set(held) - set(owners))
             index.drop_owners(con, game, self.name, gone_owners)
             for owner in owners.values():
                 written += writer.put_owner(owner, held.get(owner.id))
         LOG.info(
             "%s: the index holds %d textures and %d owners; %d rows written, %d removed; %d origins%s",
-            self.name, len(listed), len(owners), written, len(removed), len(origins), "" if moved_origins else ", as before",
+            self.name, len(listed), len(owners), written, len(removed), len(origins),
+            "" if moved_origins else ", as before",
         )  # fmt: skip
-        return {
-            "textures": len(listed),
-            "owners": len(owners),
-            "written": written,
-            "removed": len(removed),
-            "judged": sorted(asked),
-            "origins": len(origins),
-        }
+        return Synced(
+            textures=len(listed),
+            owners=len(owners),
+            written=written,
+            removed=len(removed),
+            judged=sorted(asked),
+            origins=len(origins),
+        )

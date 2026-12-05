@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Sequence
 
 import numpy as np
 
 from . import config
 from .grid import disk_cells, distance_to
+from .plant import Plant
 from .rules import Context
 from .scene import FINE, keep_radius
 
@@ -44,16 +46,15 @@ def ring(ctx: Context) -> np.ndarray:
     if pool is None or not pool.any():
         return np.zeros(ctx.terrain.height.shape, dtype=bool)
     near = distance_to(pool) <= config.POOL_GARDEN_BAND
-    return near & ~pool & ~unit_keepout(ctx) & (ctx.terrain.slope < config.POOL_GARDEN_SLOPE)
+    grows: np.ndarray = near & ~pool & ~unit_keepout(ctx) & (ctx.terrain.slope < config.POOL_GARDEN_SLOPE)
+    return grows
 
 
-def garden(ctx: Context, hazards: np.ndarray, seed: int) -> list:
+def garden(ctx: Context, hazards: np.ndarray, seed: int) -> list[Plant]:
     """Plants of the pool rings, in config.POOL_GARDEN order."""
-    from .scatter import Plant
-
     ys, xs = np.nonzero(ring(ctx))
-    cells = sorted(zip(xs.tolist(), ys.tolist()))
-    taken: list = []
+    cells = sorted(zip(xs.tolist(), ys.tolist(), strict=True))
+    taken: list[Plant] = []
     for kind, spacing in config.POOL_GARDEN.items():
         family = config.FAMILIES[kind]
         rng = random.Random(f"{seed}:pool:{kind}")
@@ -65,11 +66,21 @@ def garden(ctx: Context, hazards: np.ndarray, seed: int) -> list:
             if not _clear(taken, kind, spacing, x, y):
                 continue
             rotation = round(rng.uniform(0.0, 2 * math.pi), 4)
-            taken.append(Plant(kind, x, y, rotation, round(rng.uniform(*family.scale), 4), rng.randrange(family.variations)))
+            # Keyword arguments run in order: the scale draws before the variation.
+            taken.append(
+                Plant(
+                    kind=kind,
+                    x=x,
+                    y=y,
+                    rotation=rotation,
+                    scale=round(rng.uniform(*family.scale), 4),
+                    variation=rng.randrange(family.variations),
+                )
+            )
     return taken
 
 
-def _clear(taken: list, kind: str, spacing: float, x: float, y: float) -> bool:
+def _clear(taken: Sequence[Plant], kind: str, spacing: float, x: float, y: float) -> bool:
     for p in taken:
         limit = spacing if p.kind == kind else config.MIX_SPACING * (spacing + config.POOL_GARDEN[p.kind]) / 2
         if math.hypot(p.x - x, p.y - y) < limit:

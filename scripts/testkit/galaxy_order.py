@@ -28,7 +28,7 @@ def calls_before_definition(files: list[tuple[str, str]], prefix: str) -> list[s
     defined = re.compile(rf"^[A-Za-z_][\w\[\]]* (g[ft]_{prefix}\w*) \(")
     called = re.compile(rf"\b(g[ft]_{prefix}\w*)\(")
     known: set[str] = set()
-    found = []
+    found: list[str] = []
     for name, text in files:
         for number, line in enumerate(text.splitlines(), 1):
             if line.lstrip().startswith("//"):

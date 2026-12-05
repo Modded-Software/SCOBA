@@ -9,8 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mapgen import melee_map
-from mapgen import player_slots
+from mapgen import melee_map, player_slots
 from project_root import project_root
 
 SRC = project_root() / "src" / "SCOBA.SC2Map"

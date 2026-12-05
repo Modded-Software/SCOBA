@@ -11,7 +11,10 @@ from unittest import mock
 
 import numpy as np
 
+from project_root import project_root
 from terrain import sync_height as S
+
+TWO_UNITS = 512  # height 2.0 encoded
 
 
 def smap(n: int) -> bytes:
@@ -41,23 +44,21 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(len(out), 64 + 4 * n)
         # Header kept past the size; one (height, 1) record per vertex.
         self.assertEqual(struct.unpack_from("<I", out, 28)[0], 4096)
-        self.assertEqual(struct.unpack_from("<HH", out, 64), (512, 1))
-        self.assertEqual(struct.unpack_from("<HH", out, 64 + 4 * (n - 1)), (512, 1))
-        self.assertTrue((S.heights_of(out) == 512).all())
+        self.assertEqual(struct.unpack_from("<HH", out, 64), (TWO_UNITS, 1))
+        self.assertEqual(struct.unpack_from("<HH", out, 64 + 4 * (n - 1)), (TWO_UNITS, 1))
+        self.assertTrue((S.heights_of(out) == TWO_UNITS).all())
 
     def test_rejects(self) -> None:
-        with self.assertRaises(ValueError):
+        with self.assertRaises(S.NotSmap):
             S.render(b"HMAP" + smap(129)[4:], np.zeros((257, 257)))
-        with self.assertRaises(ValueError):
+        with self.assertRaises(S.WrongHeightsShape):
             S.render(smap(129), np.zeros((129, 129)))
         # Negative: the old u16 grid + two byte grids reading.
-        with self.assertRaises(ValueError):
+        with self.assertRaises(S.NotFourByteRecords):
             S.render(smap(129)[:-4], np.zeros((257, 257)))
 
     def test_editor_map_layout(self) -> None:
         # The committed editor map: every record's second u16 is 1.
-        from project_root import project_root
-
         data = (project_root() / "src" / "SCOBA.SC2Map" / "t3SyncHeightMap").read_bytes()
         _m, _v, sx, sy = struct.unpack_from("<4sIII", data, 0)
         self.assertEqual(len(data), 64 + 4 * sx * sy)

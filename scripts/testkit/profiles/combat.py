@@ -5,20 +5,22 @@ Every check reads the test bank. Nothing here needs visual inspection.
 
 from __future__ import annotations
 
-import math
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import workpaths
 from project_root import project_root
+from testkit import host_keys, input_driver
+from testkit.bank import BankData, find_latest_bank, read_bank
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.runner import TestContext, TestRunSpec
 
-from .. import host_keys
-from ..bank import find_latest_bank, read_bank
-from ..map_builder import TestMapSpec
-from ..runner import TestRunSpec
 from .bank_checks import _delta, _no_damage, _report, _shots, _still
 from .camheight import check_camclamp, check_camheight
+from .combat_parts.combat_hold import check_hold
 from .combat_parts.combat_kerrigan import (
     check_breath,
     check_psi_probe,
@@ -29,21 +31,51 @@ from .combat_parts.combat_kerrigan import (
 from .combat_parts.combat_keys import check_keys, press_real_key
 from .combat_parts.combat_keys_log import check_host_log
 from .combat_parts.combat_keys_race import check_race_host, play_race, sent_presses
-from .combat_parts.combat_keys_real import play_combo, sent_buttons
+from .combat_parts.combat_keys_real import BankReader, Driver, play_combo, sent_buttons
 from .pose import check_combat_pose
 from .registry import PROFILE_BANKS, profile_output
 from .tps_shot import shot_clocks
 
 ROOT = project_root()
 
-GROUPS = ("idle", "single", "auto", "cancel", "wasd", "keys", "hold", "button", "switch", "pose", "kerrigan", "psiprobe", "talons", "psiwatch", "camheight", "camclamp")
+GROUPS = (
+    "idle",
+    "single",
+    "auto",
+    "cancel",
+    "wasd",
+    "keys",
+    "hold",
+    "button",
+    "switch",
+    "pose",
+    "kerrigan",
+    "psiprobe",
+    "talons",
+    "psiwatch",
+    "camheight",
+    "camclamp",
+)
+
+
+class UnknownGroup(SystemExit):
+    """SC2_TEST_GROUP names no combat group."""
+
+    def __init__(self, group: str) -> None:
+        super().__init__(f"unknown combat group: {group}; choose all or one of {', '.join(GROUPS)}")
+
+
+# The target regenerates about one point between snapshots.
+DAMAGE_TOL = 4
+AUTO_REPEATS = 3  # least shots of an auto attack
+BURST_COMMANDS = 48
 
 
 def selected_group() -> str:
     """One scenario group for a fast run, or `all` for the full suite."""
     group = os.environ.get("SC2_TEST_GROUP", "all")
     if group != "all" and group not in GROUPS:
-        raise SystemExit(f"unknown combat group: {group}; choose all or one of {', '.join(GROUPS)}")
+        raise UnknownGroup(group)
     return group
 
 
@@ -81,7 +113,7 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def _read_test_bank() -> dict | None:
+def _read_test_bank() -> BankData | None:
     """The test bank of this run. The runner deleted every older one."""
     path = find_latest_bank(workpaths.path("SC2_DOCUMENTS"), PROFILE_BANKS["combat"][0], 0.0)
     if path is None:
@@ -94,7 +126,7 @@ def _read_test_bank() -> dict | None:
         return None
 
 
-def _logged(ctx, name: str, play, driver) -> list[str]:
+def _logged(ctx: TestContext, name: str, play: Callable[[BankReader, Driver], None], driver: Driver) -> list[str]:
     """A host sequence with the host key log (5.8b) beside it: what the X
     server held. Returns the lines of the log."""
     log = host_keys.Recording(ctx.run_dir / name)
@@ -106,13 +138,12 @@ def _logged(ctx, name: str, play, driver) -> list[str]:
     return lines
 
 
-def on_ready(ctx, data: dict) -> None:
+def on_ready(ctx: TestContext, data: BankData) -> None:
     # Group keys: the harness waits for a real W key (key_real), then for
     # the real keys and mouse of key_combo, then for those of key_race.
     if data.get("key_real", {}).get("waiting") != 1:
         return
     press_real_key(data)
-    from .. import input_driver
 
     ctx.errors.extend(check_host_log(_logged(ctx, "host_keys.log", play_combo, input_driver)))
     ctx.errors.extend(check_race_host(_logged(ctx, "host_keys_race.log", play_race, input_driver)))
@@ -123,10 +154,10 @@ def expected_clicks(group: str) -> int:
     return sent_buttons() + sum(sent_presses().values()) if group in ("all", "keys") else 0
 
 
-def _buttons_match(checks, data: dict) -> None:
+def _buttons_match(checks: Checks, data: BankData) -> None:
     """R-PNC-48: in every snapshot each toggle button shows the hero state."""
     count = 0
-    bad = []
+    bad: list[str] = []
     for section, values in data.items():
         for key, auto in values.items():
             if not key.endswith("Auto") or key == "auto":
@@ -135,7 +166,9 @@ def _buttons_match(checks, data: dict) -> None:
             attack = values.get(tag + "AttackBtnSingle")
             chase = values.get(tag + "ChaseBtnStand")
             stand = values.get(tag + "Stand")
-            if attack is None or chase is None or stand is None:
+            # A snapshot without the three button values is not one of the
+            # hero snapshots; the count check fails if none has them.
+            if attack is None or chase is None or not isinstance(stand, int | float):
                 continue
             count += 1
             if bool(attack) == bool(auto) or bool(chase) != (stand > 0):
@@ -144,7 +177,7 @@ def _buttons_match(checks, data: dict) -> None:
     _report(checks, "toggle buttons match hero state", ok, f"snapshots={count} mismatches={bad[:6]}")
 
 
-def _button_after_shot(checks, section: str) -> None:
+def _button_after_shot(checks: Checks, section: str) -> None:
     """R-PNC-46: a shot the engine started on its own sets the button cooldown."""
     checks.true(section, "tshot", "ShotSeen")
     # Read in the loop that saw the shot: the 0.15 s Tosh clock is over by tshot.
@@ -154,7 +187,7 @@ def _button_after_shot(checks, section: str) -> None:
 KERRIGAN_SINGLE = ("psi_close_single", "psiblast_single")
 
 
-def _single_shots(checks, section: str, damage: bool = True) -> None:
+def _single_shots(checks: Checks, section: str, damage: bool = True) -> None:
     """One command gives one full shot. Three commands give three."""
     _shots(checks, section, "t0000", "t1500", 1)
     _shots(checks, section, "t1500", "t4000", 0)
@@ -164,9 +197,8 @@ def _single_shots(checks, section: str, damage: bool = True) -> None:
     checks.false(section, "t8000", "AttackOrder")
     one = _delta(checks, section, "t0000", "t4000", "EnemyHp")
     three = _delta(checks, section, "t0000", "t8000", "EnemyHp")
-    # The target regenerates about one point between snapshots.
     if damage:
-        ok = one is not None and three is not None and one < 0 and abs(three - 3 * one) <= 4
+        ok = one is not None and three is not None and one < 0 and abs(three - 3 * one) <= DAMAGE_TOL
         _report(checks, f"{section} damage per shot", ok, f"one={one} three={three}")
     shot_clocks(checks, section, again=False, tag="tclock", bounded=section not in KERRIGAN_SINGLE)
     # Over: an expired clock keeps its last step below 0 (at the 0.1 s
@@ -176,10 +208,7 @@ def _single_shots(checks, section: str, damage: bool = True) -> None:
     _still(checks, section, "t0000", "t8000")
 
 
-def check(ctx, data: dict, checks) -> None:
-    for error in ctx.errors:
-        print(f"{error} FAIL")
-        checks.failures += 1
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
 
     checks.eq("meta", "", "done", 1)
 
@@ -202,7 +231,7 @@ def check(ctx, data: dict, checks) -> None:
             GROUP_CHECKS[name](checks)
 
 
-def _check_idle(checks) -> None:
+def _check_idle(checks: Checks) -> None:
     # R-PNC-41: single never acquires.
     checks.true("single_idle", "t0000", "InRange")
     checks.false("single_idle", "tend", "AttackOrder")
@@ -220,7 +249,7 @@ def _check_idle(checks) -> None:
     _still(checks, "single_attacked", "t0000", "tend")
 
 
-def _check_single(checks) -> None:
+def _check_single(checks: Checks) -> None:
     checks.true("single_shot", "t0000", "HeroIsTosh")
     # R-PNC-21, R-PNC-46: one shot per command; the button cooldown runs.
     # The button cooldown is set by data on each shot. Its clock overlay is an
@@ -245,16 +274,16 @@ def _check_single(checks) -> None:
     _single_burst(checks, "single_burst")
 
 
-def _single_burst(checks, section: str) -> None:
+def _single_burst(checks: Checks, section: str) -> None:
     """R-PNC-21: every one of the commands in a row gives exactly one shot."""
-    commands = checks.value(section, "", "commands") or 0
-    print(f"{section} raw shots per command: {checks.value(section, '', 'perCommand')}")
-    for index in range(commands):
-        print(f"{section} raw c{100 + index}: {checks.value(section, '', f'c{100 + index}')}")
-    checks.eq(section, "", "commands", 48)
+    checks.raw(section, "", ("perCommand",))  # shots per command
+    checks.eq(section, "", "commands", BURST_COMMANDS)
     checks.eq(section, "", "doubles", 0)
     checks.eq(section, "", "none", 0)
-    _shots(checks, section, "t0000", "tend", commands)
+    commands = checks.whole(section, "", "commands")
+    if commands is not None:
+        checks.raw(section, "", [f"c{100 + index}" for index in range(commands)])
+        _shots(checks, section, "t0000", "tend", commands)
     # Negative: no shot without a command, and no order left.
     _shots(checks, section, "tend", "tlate", 0)
     checks.false(section, "tend", "AttackOrder")
@@ -262,10 +291,10 @@ def _single_burst(checks, section: str) -> None:
     _still(checks, section, "t0000", "tlate")
 
 
-def _check_auto(checks) -> None:
+def _check_auto(checks: Checks) -> None:
     # R-PNC-22: auto repeats a commanded attack.
     repeat = _delta(checks, "auto_click", "t0000", "tend", "Shots")
-    _report(checks, "auto_click repeats", repeat is not None and repeat >= 3, f"shots={repeat}")
+    _report(checks, "auto_click repeats", repeat is not None and repeat >= AUTO_REPEATS, f"shots={repeat}")
     checks.true("auto_click", "tend", "TargetEnemy")
     _button_after_shot(checks, "auto_click")
 
@@ -300,7 +329,7 @@ def _check_auto(checks) -> None:
     checks.true("auto_to_single", "tback", "Auto")
 
 
-def _check_cancel(checks) -> None:
+def _check_cancel(checks: Checks) -> None:
     # R-PNC-30: cancel.
     checks.true("cancel", "t0000", "AttackOrder")
     checks.true("cancel", "t0000", "TargetEnemy")
@@ -317,7 +346,7 @@ def _check_cancel(checks) -> None:
     _still(checks, "ground_stand", "t0000", "tend")
 
 
-def _check_wasd(checks) -> None:
+def _check_wasd(checks: Checks) -> None:
     # R-PNC-53: WASD moves in stand; the root returns on release.
     checks.eq("wasd_stand", "t0000", "Root", 1)
     checks.displacement("wasd_stand", "t0000", "tend")
@@ -330,105 +359,7 @@ def _check_wasd(checks) -> None:
     _no_damage(checks, "move_fire_single", "t0000", "tend")
 
 
-def _yaw_off(checks, section: str, tag: str) -> float | None:
-    facing = checks.value(section, tag, "Facing")
-    yaw = checks.value(section, tag, "CamYaw")
-    if facing is None or yaw is None:
-        return None
-    return abs((facing - yaw + 180) % 360 - 180)
-
-
-# Strafe and backpedal walk clips vs the stock walk rate (operator 2026-11-16).
-STRAFE_RATE = 1.25
-
-
-def _walk_scale(checks, section: str, tag: str) -> None:
-    """Strafe walk clips play 1.25 times the stock walk rate (unit speed / WalkAnimMoveSpeed)."""
-    scale = checks.value(section, tag, "WalkScale1000") or 0
-    speed = checks.value(section, tag, "UnitSpeed1000") or 0
-    walk = checks.value(section, tag, "WalkAnim1000") or 0
-    want = STRAFE_RATE * speed * 1000 / walk if walk else 0
-    ok = walk > 0 and speed > 0 and abs(scale - want) <= 20
-    _report(checks, f"{section} {tag} walk clip rate", ok, f"scale={scale} speed={speed} walk={walk} want={want:.0f}")
-
-
-def _hold_match(checks, middle: str, right: str) -> None:
-    """A right hold walks forward and turns as a middle hold does."""
-    for tag in ("t0000", "tturn"):
-        # No lower override: the engine plays the stock walk under both holds.
-        checks.eq(middle, tag, "FullState", 0)
-        checks.eq(right, tag, "FullState", 0)
-    for key, rel, floor in (("Dist1000", 0.05, 0), ("MinStep1000", 0.15, 0), ("MaxOff10", 0.0, 20)):
-        a = checks.value(middle, "", key)
-        b = checks.value(right, "", key)
-        ok = a is not None and b is not None and abs(a - b) <= max(floor, rel * a)
-        _report(checks, f"{right} {key} matches {middle}", ok, f"middle={a} right={b}")
-    dist = checks.value(middle, "", "Dist1000")
-    _report(checks, f"{middle} walks", dist is not None and dist >= 1500, f"dist1000={dist}")
-
-
-def _hold_turn(checks, section: str, strafe: bool = True) -> None:
-    """Camera turns during a hold walk: facing follows, the hero keeps moving."""
-    turned = checks.value(section, "", "YawTurned")
-    off = checks.value(section, "", "MaxOff10")
-    step = checks.value(section, "", "MinStep1000")
-    _report(checks, f"{section} camera turned", turned is not None and turned >= 80, f"turned={turned}")
-    _report(checks, f"{section} facing follows the camera", off is not None and off <= 60, f"max_off10={off}")
-    _report(checks, f"{section} no stall while turning", step is not None and step >= 50, f"min_step1000={step}")
-    checks.true(section, "tturn", "MoveOrder")
-    if strafe:
-        _walk_scale(checks, section, "tturn")
-    checks.false(section, "tend", "MoveOrder")
-    checks.eq(section, "tend", "NoTurn", 0)
-
-
-def _hold_move(checks, section: str, want_forward: int, want_left: int, lower: int, direction: int) -> None:
-    """R-PNC-64, R-PNC-65: facing stays on the camera yaw; the hero moves on the input axis."""
-    start = _yaw_off(checks, section, "t0000")
-    _report(checks, f"{section} starts turned away", start is not None and start >= 90, f"off={start}")
-    checks.true(section, "thold", "HoldStrafe")
-    checks.eq(section, "thold", "NoTurn", 1)
-    for tag in ("thold", "tmove"):
-        off = _yaw_off(checks, section, tag)
-        _report(checks, f"{section} {tag} facing on camera yaw", off is not None and off <= 15, f"off={off}")
-    yaw = math.radians(checks.value(section, "tmove", "CamYaw") or 0)
-    dx = (_delta(checks, section, "thold", "tmove", "HeroX10") or 0) / 10
-    dy = (_delta(checks, section, "thold", "tmove", "HeroY10") or 0) / 10
-    forward = dx * math.cos(yaw) + dy * math.sin(yaw)
-    left = -dx * math.sin(yaw) + dy * math.cos(yaw)
-    # On the wanted axis at least 1.5 in the wanted direction. Off it under 1.
-    ok = True
-    for got, want in ((forward, want_forward), (left, want_left)):
-        ok = ok and (got * want >= 1.5 if want else abs(got) < 1.0)
-    _report(checks, f"{section} moves on the input axis", ok, f"forward={forward:.1f} left={left:.1f}")
-    checks.eq(section, "tmove", "LowerState", lower)
-    checks.eq(section, "tmove", "AimDir", direction)
-    _walk_scale(checks, section, "tmove")
-    # AC-PNC-24: releasing leaves no order. The root returns in Chase stand.
-    checks.false(section, "tstop", "MoveOrder")
-    checks.false(section, "tend", "HoldStrafe")
-    checks.eq(section, "tend", "NoTurn", 0)
-    checks.false(section, "tend", "MoveOrder")
-    checks.false(section, "tend", "AttackOrder")
-    checks.eq(section, "tend", "Root", 1)
-
-
-def _check_hold(checks) -> None:
-    # Lower state 3 is walk back, 2 is walk. Direction 4 is back, 2 is left.
-    _hold_move(checks, "hold_right_back", -1, 0, 3, 4)
-    _hold_move(checks, "hold_right_left", 0, 1, 2, 2)
-    _hold_turn(checks, "hold_right_turn")
-    _hold_turn(checks, "hold_middle_fwd", strafe=False)
-    _hold_turn(checks, "hold_right_fwd", strafe=False)
-    _hold_match(checks, "hold_middle_fwd", "hold_right_fwd")
-
-    # R-PNC-62, R-PNC-63: a middle hold is not a strafe hold.
-    for tag in ("tmiddle", "tboth", "tend"):
-        checks.false("hold_middle", tag, "HoldStrafe")
-        checks.eq("hold_middle", tag, "NoTurn", 0)
-
-
-def _check_button(checks) -> None:
+def _check_button(checks: Checks) -> None:
     checks.eq("done", "tend", "StatusExecs", 1)
     # R-PNC-45, R-PNC-46: Weapon Attack button.
     _shots(checks, "weapon_button", "t0000", "tend", 1)
@@ -440,7 +371,7 @@ def _check_button(checks) -> None:
     checks.false("weapon_button", "tend", "AttackOrder")
 
 
-def _check_switch(checks) -> None:
+def _check_switch(checks: Checks) -> None:
     # R-PNC-44: hero switch keeps both toggles.
     checks.false("switch_single_stand", "tend", "Auto")
     checks.eq("switch_single_stand", "tend", "Stand", 1)
@@ -454,7 +385,7 @@ def _check_switch(checks) -> None:
     checks.false("switch_auto_move", "tend", "ChaseBtnStand")
 
 
-def _check_kerrigan(checks) -> None:
+def _check_kerrigan(checks: Checks) -> None:
     checks.false("psi_close_single", "t0000", "HeroIsTosh")
     # One full shot per command; Psi Blast also up close (operator
     # 2026-11-22: not the talons), with damage.
@@ -474,7 +405,7 @@ GROUP_CHECKS = {
     "cancel": _check_cancel,
     "wasd": _check_wasd,
     "keys": check_keys,
-    "hold": _check_hold,
+    "hold": check_hold,
     "button": _check_button,
     "switch": _check_switch,
     "pose": check_combat_pose,

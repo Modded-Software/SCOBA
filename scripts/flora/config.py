@@ -6,7 +6,7 @@ Distances are world units (one map cell = 1).
 
 from __future__ import annotations
 
-from typing import NamedTuple
+from records import Frozen
 
 SEED = 20261115
 MARKER = ".flora"
@@ -73,9 +73,22 @@ HERO_UNITS = ("Kerrigan", "Tosh")
 KEEP_STRUCTURE = 6.0
 KEEP_UNIT = 3.0
 STRUCTURE_UNITS = (
-    "Hive", "SCOBAOvermind", "GreaterNydusWorm", "HybridUltraliskShackled", "PsiDecimator", "MengskBC", "Leviathan", "SupplyDepot",
-    "SensorTower", "PerditionTurret", "AutoTurret", "KorhalPalaceTurret", "SunkenColony",
-    "SporeCannon", "InfestedSiegeBreakerSieged", "Brakk",
+    "Hive",
+    "SCOBAOvermind",
+    "GreaterNydusWorm",
+    "HybridUltraliskShackled",
+    "PsiDecimator",
+    "MengskBC",
+    "Leviathan",
+    "SupplyDepot",
+    "SensorTower",
+    "PerditionTurret",
+    "AutoTurret",
+    "KorhalPalaceTurret",
+    "SunkenColony",
+    "SporeCannon",
+    "InfestedSiegeBreakerSieged",
+    "Brakk",
 )
 TREE_MARGIN = 0.5  # plants keep this far outside tree blockers
 
@@ -87,8 +100,9 @@ CLUSTER_MIN = 3
 ZERG_ACCENT_UNITS = ("SporeCannon", "Hive", "SCOBAOvermind", "GreaterNydusWorm", "SunkenColony")
 ZERG_ACCENT_RADIUS = 12.0
 
+
 # A family: how far its own instances keep apart, its cap, its scale range.
-class Family(NamedTuple):
+class Family(Frozen):
     spacing: float
     cap: int
     scale: tuple[float, float]
@@ -96,23 +110,27 @@ class Family(NamedTuple):
     blocks: bool = False  # stock footprint kept (hazards); plants never block
 
 
+def _family(spacing: float, cap: int, scale: tuple[float, float], variations: int) -> Family:
+    return Family(spacing=spacing, cap=cap, scale=scale, variations=variations)
+
+
 FAMILIES: dict[str, Family] = {
     # Priority order: earlier families claim space first.
-    "ZerusCliffVines": Family(3.0, 220, (0.9, 1.3), 6),
-    "ZerusCurtain": Family(6.0, 40, (1.0, 1.4), 4),
-    "ZerusLargeVines": Family(6.0, 60, (0.9, 1.2), 2),
-    "ZerusPlantClusterLarge": Family(4.0, 80, (1.0, 1.2), 6),
-    "ZerusPlantClusterMedium": Family(3.0, 150, (1.0, 1.2), 8),
-    "ZerusPlantClusterSmall": Family(2.0, 250, (1.0, 1.2), 8),
-    "ZerusWaterPlant": Family(3.0, 350, (0.9, 1.4), 11),
-    "ZerusSwampPlantsLarge": Family(5.0, 60, (0.9, 1.2), 5),
-    "ZerusSwampPlants": Family(2.5, 450, (0.9, 1.4), 7),
-    "ZerusGroundVines": Family(4.0, 200, (0.95, 1.15), 4),
-    "ZerusBrambles": Family(3.0, 400, (0.9, 3.0), 3),
-    "ZerusTallGrassCluster": Family(3.5, 1400, (0.4, 1.0), 2),  # river + land
-    "ZerusDeadlyPlant": Family(5.0, 16, (1.0, 1.2), 1),
-    "ZerusPlant": Family(3.0, 250, (0.9, 1.1), 20),  # also replaces dry-ground reeds
-    "ZerusPlantlife": Family(3.0, 120, (0.9, 1.1), 17),
+    "ZerusCliffVines": _family(3.0, 220, (0.9, 1.3), 6),
+    "ZerusCurtain": _family(6.0, 40, (1.0, 1.4), 4),
+    "ZerusLargeVines": _family(6.0, 60, (0.9, 1.2), 2),
+    "ZerusPlantClusterLarge": _family(4.0, 80, (1.0, 1.2), 6),
+    "ZerusPlantClusterMedium": _family(3.0, 150, (1.0, 1.2), 8),
+    "ZerusPlantClusterSmall": _family(2.0, 250, (1.0, 1.2), 8),
+    "ZerusWaterPlant": _family(3.0, 350, (0.9, 1.4), 11),
+    "ZerusSwampPlantsLarge": _family(5.0, 60, (0.9, 1.2), 5),
+    "ZerusSwampPlants": _family(2.5, 450, (0.9, 1.4), 7),
+    "ZerusGroundVines": _family(4.0, 200, (0.95, 1.15), 4),
+    "ZerusBrambles": _family(3.0, 400, (0.9, 3.0), 3),
+    "ZerusTallGrassCluster": _family(3.5, 1400, (0.4, 1.0), 2),  # river + land
+    "ZerusDeadlyPlant": _family(5.0, 16, (1.0, 1.2), 1),
+    "ZerusPlant": _family(3.0, 250, (0.9, 1.1), 20),  # also replaces dry-ground reeds
+    "ZerusPlantlife": _family(3.0, 120, (0.9, 1.1), 17),
 }
 # Two different families keep this share of their mean spacing apart.
 MIX_SPACING = 0.35
@@ -122,10 +140,11 @@ LARGE_TREE = 5.5
 # Non-blocking footprint for plants whose stock footprint would block.
 NONE_FOOTPRINT = "FootprintScobaFloraNone"
 
+
 # Lanes as the map's lane triggers define them (camera.galaxy gt_X*UnitOrders):
 # a unit entering an X region is sent to the Zerg or the Terran spawn of that
 # lane. Each lane runs Zerg spawn -> X region -> Terran spawn, split at X.
-class LaneRoute(NamedTuple):
+class LaneRoute(Frozen):
     name: str
     zerg: str  # region name
     cross: str
@@ -133,14 +152,21 @@ class LaneRoute(NamedTuple):
 
 
 LANE_ROUTES = (
-    LaneRoute("center", "Kerrigan Spawn", "X Center", "Tosh Spawn"),
-    LaneRoute("top", "Dehaka Spawn", "X Top", "Raynor Spawn"),
-    LaneRoute("bottom", "Stukov Spawn", "X Bottom", "Nova Spawn"),
+    LaneRoute(name="center", zerg="Kerrigan Spawn", cross="X Center", terran="Tosh Spawn"),
+    LaneRoute(name="top", zerg="Dehaka Spawn", cross="X Top", terran="Raynor Spawn"),
+    LaneRoute(name="bottom", zerg="Stukov Spawn", cross="X Bottom", terran="Nova Spawn"),
 )
 FACTION_SIDES = ("Zerg", "Terran")
 # Spawn and base regions are kept clear of flora and hazards, grown by this.
 SPAWN_REGIONS = (
-    "Tosh Spawn", "Kerrigan Spawn", "Nova Spawn", "Raynor Spawn", "Stukov Spawn", "Dehaka Spawn", "Zerg", "Terran",
+    "Tosh Spawn",
+    "Kerrigan Spawn",
+    "Nova Spawn",
+    "Raynor Spawn",
+    "Stukov Spawn",
+    "Dehaka Spawn",
+    "Zerg",
+    "Terran",
 )
 KEEP_SPAWN = 4.0
 # Resource lines (scripts/mapgen/resources, R-BASE-7): a disc at each hall listed in
@@ -152,19 +178,20 @@ ZERG_PLAYER = "8"
 SLOPE_COST = 4.0
 WATER_COST = 0.5
 
+
 # Hazards: pairs at the same arc distance from the lane's river crossing, one on
 # each faction's side, on the same hand of each faction's direction of travel.
-class Hazard(NamedTuple):
+class Hazard(Frozen):
     distance: float  # from the crossing, along the lane
     kind: str
     hand: int  # +1 left, -1 right, seen walking toward the enemy
 
 
 HAZARDS = (
-    Hazard(18.0, "ZerusLavaGroundCrack", 1),
-    Hazard(30.0, "ZerusTarPit", -1),
-    Hazard(42.0, "ZerusLavaGroundSpire", 1),
-    Hazard(54.0, "ZerusLavaGroundCrack", -1),
+    Hazard(distance=18.0, kind="ZerusLavaGroundCrack", hand=1),
+    Hazard(distance=30.0, kind="ZerusTarPit", hand=-1),
+    Hazard(distance=42.0, kind="ZerusLavaGroundSpire", hand=1),
+    Hazard(distance=54.0, kind="ZerusLavaGroundCrack", hand=-1),
 )
 HAZARD_VARIATIONS = {"ZerusLavaGroundCrack": 3, "ZerusLavaGroundSpire": 3, "ZerusTarPit": 7}
 # Stock footprint half sizes, to keep the lane open (FootprintDoodad4x4 etc.).

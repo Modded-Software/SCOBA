@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 
 from testkit.galaxy_source import body as _body
-from testkit.profiles import slowwalk
+from testkit.profiles import slowwalk, slowwalk_spec
+from testkit.tests.textmatch import must_search
 
 ROOT = Path(__file__).resolve().parents[4]
 SRC_MAP = ROOT / "src" / "SCOBA.SC2Map"
@@ -21,23 +22,21 @@ BUFF = "SCOBAStatSpeed"
 
 
 def _buff() -> str:
-    block = re.search(rf'<CBehaviorBuff id="{BUFF}">(.*?)</CBehaviorBuff>', BEHAVIORS.read_text(encoding="utf-8"), re.DOTALL)
-    if block is None:
-        raise AssertionError(f"no {BUFF} in BehaviorData.xml")
-    return block.group(1)
+    text = BEHAVIORS.read_text(encoding="utf-8")
+    return must_search(rf'<CBehaviorBuff id="{BUFF}">(.*?)</CBehaviorBuff>', text, re.DOTALL).group(1)
 
 
 class StatSpeedDataTest(unittest.TestCase):
     def test_one_stack_is_one_percent(self) -> None:
         block = _buff()
-        self.assertEqual(re.search(r'UnifiedMoveSpeedFactor="([0-9.]+)"', block).group(1), "0.01")
+        self.assertEqual(must_search(r'UnifiedMoveSpeedFactor="([0-9.]+)"', block).group(1), "0.01")
         # Negative: not the multiplier the slow walk uses. Two multipliers
         # of one kind do not add up per stack.
         self.assertNotIn("MoveSpeedMultiplier", block)
 
     def test_stacks_and_is_hidden(self) -> None:
         block = _buff()
-        self.assertGreaterEqual(int(re.search(r'<MaxStackCount value="(\d+)"/>', block).group(1)), 10000)
+        self.assertGreaterEqual(int(must_search(r'<MaxStackCount value="(\d+)"/>', block).group(1)), 10000)
         self.assertIn('<InfoFlags index="Hidden" value="1"/>', block)
         self.assertIn('<BehaviorCategories index="Permanent" value="1"/>', block)
 
@@ -79,18 +78,18 @@ class NoScriptSpeedWriteTest(unittest.TestCase):
 
 class SlowStatProfileTest(unittest.TestCase):
     def test_group_and_section(self) -> None:
-        self.assertIn("stat", slowwalk.GROUPS)
-        self.assertEqual(slowwalk.SECTIONS["stat"], ("slow_stat",))
+        self.assertIn("stat", slowwalk_spec.GROUPS)
+        self.assertEqual(slowwalk_spec.SECTIONS["stat"], ("slow_stat",))
         self.assertIn("slow_stat", slowwalk.CHECKS)
 
     def test_points_match_the_harness(self) -> None:
         text = HARNESS.read_text(encoding="utf-8")
-        self.assertIn(f"const int c_SW_STAT_POINTS = {slowwalk.STAT_POINTS};", text)
+        self.assertIn(f"const int c_SW_STAT_POINTS = {slowwalk_spec.STAT_POINTS};", text)
         self.assertIn('if (gf_DbgGroup("stat")) {', text)
-        low, high = slowwalk.STAT_RATIO
-        self.assertAlmostEqual((low + high) / 2.0, 1.0 + slowwalk.STAT_POINTS / 100.0)
+        low, high = slowwalk_spec.STAT_RATIO
+        self.assertAlmostEqual((low + high) / 2.0, 1.0 + slowwalk_spec.STAT_POINTS / 100.0)
         # Negative: a walk with no gain is outside the window.
-        self.assertGreater(low, slowwalk.SAME_RATIO[1])
+        self.assertGreater(low, slowwalk_spec.SAME_RATIO[1])
 
 
 if __name__ == "__main__":

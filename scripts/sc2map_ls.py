@@ -17,6 +17,18 @@ def read_names(archive: mpyq.MPQArchive) -> list[str]:
     return [line for line in raw.decode("utf-8", "replace").splitlines() if line]
 
 
+class HeaderNotNumber(TypeError):
+    def __init__(self, key: str) -> None:
+        super().__init__(f"MPQ header {key} is not a number")
+
+
+def header_number(archive: mpyq.MPQArchive, key: str) -> int:
+    value = archive.header[key]
+    if not isinstance(value, int):
+        raise HeaderNotNumber(key)
+    return value
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", help="path to .SC2Map or .SC2Mod")
@@ -50,10 +62,10 @@ def main() -> int:
         return 0
 
     print(
-        f"format_version={archive.header['format_version']} "
+        f"format_version={header_number(archive, 'format_version')} "
         f"files={len(names)} "
-        f"hash_entries={archive.header['hash_table_entries']} "
-        f"block_entries={archive.header['block_table_entries']}"
+        f"hash_entries={header_number(archive, 'hash_table_entries')} "
+        f"block_entries={header_number(archive, 'block_table_entries')}"
     )
     for name in names:
         print(name)

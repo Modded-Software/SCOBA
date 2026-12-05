@@ -9,7 +9,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from ..core.interfaces import GameError
+from hdtex.core.interfaces import GameError
 
 HD_DIR = "Assets\\Textures\\scoba_hd"
 # The game keeps a table of texture sizes per quality setting
@@ -53,22 +53,45 @@ class SourceError(GameError):
     """The map's textures could not be resolved."""
 
 
+class NoDependencyFile(SourceError):
+    def __init__(self, text: str | None) -> None:
+        super().__init__(f"dependency without a file: {text!r}")
+
+
+class UnknownDependency(SourceError):
+    def __init__(self, key: str) -> None:
+        super().__init__(f"unknown dependency {key}; add its archives to DEPENDENCY_ARCHIVES")
+
+
+class NoDependencies(SourceError):
+    def __init__(self) -> None:
+        super().__init__("the map lists no dependencies")
+
+
+class NoTerrainTextures(SourceError):
+    def __init__(self) -> None:
+        super().__init__("t3Terrain.xml lists no terrain textures")
+
+
+class NotFileName(SourceError):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"{name}: a texture file name has a name and an extension")
+
+
 def map_archives(map_dir: Path) -> tuple[str, ...]:
     """Game archives the map depends on, in load order."""
     root = ET.parse(map_dir / "DocumentInfo").getroot()
     archives: list[str] = []
     for value in root.iter("Value"):
-        match = re.search(r"file:([^,]+)", value.text or "")
+        match = re.search(r"file:([^,]+)", value.text) if value.text is not None else None
         if not match:
-            raise SourceError(f"dependency without a file: {value.text!r}")
+            raise NoDependencyFile(value.text)
         key = match.group(1).strip().replace("\\", "/").lower()
         if key not in DEPENDENCY_ARCHIVES:
-            raise SourceError(
-                f"unknown dependency {key}; add its archives to DEPENDENCY_ARCHIVES"
-            )
+            raise UnknownDependency(key)
         archives.extend(a for a in DEPENDENCY_ARCHIVES[key] if a not in archives)
     if not archives:
-        raise SourceError("the map lists no dependencies")
+        raise NoDependencies
     return tuple(archives)
 
 
@@ -76,12 +99,11 @@ TERRAIN_FILE = "t3Terrain.xml"
 
 
 def terrain_texture_ids(map_dir: Path) -> list[str]:
-    """Terrain texture entries the map paints with, in t3Terrain.xml order."""
+    """Terrain texture entries the map paints with, in t3Terrain.xml order. A texture line without a name is left."""
     root = ET.parse(map_dir / TERRAIN_FILE).getroot()
-    ids = [node.get("name", "") for node in root.iter("texture")]
-    ids = list(dict.fromkeys(name for name in ids if name))
+    ids = list(dict.fromkeys(name for node in root.iter("texture") if (name := node.get("name"))))
     if not ids:
-        raise SourceError("t3Terrain.xml lists no terrain textures")
+        raise NoTerrainTextures
     return ids
 
 
@@ -99,12 +121,15 @@ def marked_name(name: str, mark: str) -> str:
     """A file name with the mark before its extension."""
     stem, dot, extension = name.rpartition(".")
     if not stem or not dot:
-        raise SourceError(f"{name}: a texture file name has a name and an extension")
+        raise NotFileName(name)
     return f"{stem}{mark}.{extension}"
 
 
 def tagged_mark(variant: str) -> str:
-    """The mark of another variant of a texture than the one that keeps the plain name: a tag of its id, in the model form."""
+    """The mark of another variant of a texture than the one that keeps the plain name.
+
+    A tag of its id, in the model form.
+    """
     return f"{HD_MARK}_{hashlib.sha256(variant.encode()).hexdigest()[:TAG]}_m"
 
 

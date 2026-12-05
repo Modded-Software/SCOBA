@@ -16,27 +16,62 @@ import math
 import random
 import re
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
-from typing import NamedTuple
 
 from mapgen.footprints.catalog import append_catalog
+from records import Frozen
 
 from . import border, config, crush, gates, hazard_paint, pools, treevary
 from . import scene as scene_mod
 from . import terrain as terrain_mod
 from .grid import disk_cells, distance_to
 from .lanes import Lane, Placed, find_lanes, hazard_cells, place_hazards, settle
+from .plant import Doodad, Plant, doodad_xml
 from .rules import context
-from .scatter import Plant, scatter
+from .scatter import scatter
+
+MAX_OBJECT_ID = 2**31 - 1
+CINE_FIELDS = 7  # words of a grass row of the cinematic expansion report
+
+# A placed flora or hazard doodad: (kind, x, y, z, absolute height flag).
+type PlacedDoodad = tuple[str, float, float, float, bool]
+# A cinematic grass row: (id, x, y, z, scale).
+type CineGrass = tuple[int, float, float, float, float]
 
 
-class Plan(NamedTuple):
+class Plan(Frozen):
     lanes: list[Lane]
     hazards: list[Placed]
     plants: list[Plant]
     detour: list[float]
     notes: list[str]
-    garden: int = 0  # plants of the pool rings (flora/pools.py); they lead `plants`
+    garden: int  # plants of the pool rings (flora/pools.py); they lead `plants`
+
+
+class IdsOverflow(ValueError):
+    def __init__(self, ident: int) -> None:
+        super().__init__(f"object ids overflow: {ident}")
+
+
+class NoPreload(ValueError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} has no </Preload>")
+
+
+class FloraPlanFailed(ValueError):
+    def __init__(self, problems: list[str]) -> None:
+        super().__init__("flora plan failed:\n" + "\n".join(problems))
+
+
+class NoPlacedObjectsEnd(ValueError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} has no </PlacedObjects>")
+
+
+class NoPlacedDoodad(ValueError):
+    def __init__(self, plant: Plant) -> None:
+        super().__init__(f"crush: no placed doodad for {plant.kind} at ({plant.x:g},{plant.y:g})")
 
 
 def plan(map_dir: Path, seed: int = config.SEED) -> Plan:
@@ -49,10 +84,11 @@ def plan(map_dir: Path, seed: int = config.SEED) -> Plan:
     ctx = context(terrain, scene, random.Random(seed), [pt for lane in lanes for pt in lane.points])
     blocked = hazard_cells(hazards, terrain.height.shape[0])
     plants = scatter(ctx, blocked, seed)
-    return Plan(lanes, hazards, plants, detour, notes, len(pools.garden(ctx, blocked, seed)))
+    garden = len(pools.garden(ctx, blocked, seed))
+    return Plan(lanes=lanes, hazards=hazards, plants=plants, detour=detour, notes=notes, garden=garden)
 
 
-def balance_problems(hazards: list[Placed], lane_count: int) -> list[str]:
+def balance_problems(hazards: Sequence[Placed], lane_count: int) -> list[str]:
     """Per lane, both factions must have the same hazards at the same pairs and arc distances."""
     problems = []
     sides = list(config.FACTION_SIDES)
@@ -61,22 +97,6 @@ def balance_problems(hazards: list[Placed], lane_count: int) -> list[str]:
         if per_side[0] != per_side[1]:
             problems.append(f"lane {lane}: {sides[0]} {per_side[0]} != {sides[1]} {per_side[1]}")
     return problems
-
-
-def doodad_xml(ident: int, kind: str, x: float, y: float, z: float, rotation: float, scale: float, variation: int) -> str:
-    """Absolute z (HeightOffset + HeightAbsolute), the format of the editor-placed trees.
-
-    z is the computed ground plus lift_of(kind, scale): operator probe
-    2026-11-15 (scripts/flora/probe.py) chose row F, ground +1.0; z 0 buried
-    props off low ground. Probe 2026-11-23: small flora at ground +3.0.
-    """
-    return (
-        f'    <ObjectDoodad Id="{ident}" Variation="{variation}" Position="{x:g},{y:g},{z:.4f}" Rotation="{rotation:g}"'
-        f' Scale="{scale:g},{scale:g},{scale:g}" Type="{kind}">\n'
-        '        <Flag Index="HeightOffset" Value="1"/>\n'
-        '        <Flag Index="HeightAbsolute" Value="1"/>\n'
-        "    </ObjectDoodad>\n"
-    )
 
 
 def lift_of(kind: str, scale: float | None = None) -> float:
@@ -108,20 +128,35 @@ def objects_xml(p: Plan, next_id: int, terrain: terrain_mod.Terrain) -> str:
     for h in p.hazards:
         variation = rng.randrange(config.HAZARD_VARIATIONS[h.kind])
         z = hazard_ground(terrain, h.x, h.y, config.HAZARD_HALF[h.kind]) + lift_of(h.kind)
-        entries.append(doodad_xml(ident, h.kind, h.x, h.y, z, h.rotation, 1.0, variation))
+        doodad = Doodad(kind=h.kind, variation=variation, x=h.x, y=h.y, z=z, rotation=h.rotation, scale=1.0)
+        entries.append(doodad_xml(ident, doodad))
         ident += 1
     for plant in p.plants:
         z = terrain_mod.ground_z(terrain, plant.x, plant.y) + lift_of(plant.kind, plant.scale)
-        entries.append(doodad_xml(ident, plant.kind, plant.x, plant.y, z, plant.rotation, plant.scale, plant.variation))
+        doodad = Doodad(
+            kind=plant.kind,
+            variation=plant.variation,
+            x=plant.x,
+            y=plant.y,
+            z=z,
+            rotation=plant.rotation,
+            scale=plant.scale,
+        )
+        entries.append(doodad_xml(ident, doodad))
         ident += 1
-    if ident > 2**31 - 1:
-        raise ValueError(f"object ids overflow: {ident}")
+    if ident > MAX_OBJECT_ID:
+        raise IdsOverflow(ident)
     return "".join(entries)
 
 
 def none_footprint_xml() -> str:
     layer = '        <Layers index="{0}" Area="0,0,1,1">\n            <Rows value="."/>\n        </Layers>\n'
-    return f'    <CFootprint id="{config.NONE_FOOTPRINT}">\n' + layer.format("Check") + layer.format("Place") + "    </CFootprint>\n"
+    return (
+        f'    <CFootprint id="{config.NONE_FOOTPRINT}">\n'
+        + layer.format("Check")
+        + layer.format("Place")
+        + "    </CFootprint>\n"
+    )
 
 
 def plant_actors_xml() -> str:
@@ -131,28 +166,24 @@ def plant_actors_xml() -> str:
     )
 
 
-def add_preload(path: Path, kinds: list[str], variations: dict[str, int]) -> None:
+def add_preload(path: Path, kinds: Sequence[str], variations: dict[str, int]) -> None:
     text = path.read_text(encoding="utf-8")
     if "</Preload>" not in text:
-        raise ValueError(f"{path} has no </Preload>")
-    lines = "".join(
-        f'<Actor id="{k}" Variations="{",".join(str(v) for v in range(variations[k]))}"/>\n' for k in kinds
-    )
+        raise NoPreload(path)
+    lines = "".join(f'<Actor id="{k}" Variations="{",".join(str(v) for v in range(variations[k]))}"/>\n' for k in kinds)
     path.write_text(text.replace("</Preload>", lines + "</Preload>", 1), encoding="utf-8")
 
 
 def report_lines(p: Plan) -> list[str]:
     lines = [f"plants {len(p.plants)} hazards {len(p.hazards)} lanes {len(p.lanes)}", f"pool garden {p.garden}"]
-    for kind, count in sorted(Counter(pl.kind for pl in p.plants).items()):
-        lines.append(f"family {kind} {count}")
+    lines.extend(f"family {kind} {count}" for kind, count in sorted(Counter(pl.kind for pl in p.plants).items()))
     for lane in p.lanes:
         a, b, s = lane.points[0], lane.points[-1], lane.points[lane.split]
         lines.append(
             f"lane {lane.index} length {lane.length:.1f} detour {p.detour[lane.index]:.3f}"
             f" from ({a[0]:.1f},{a[1]:.1f}) split ({s[0]:.1f},{s[1]:.1f}) to ({b[0]:.1f},{b[1]:.1f})"
         )
-    for h in p.hazards:
-        lines.append(f"hazard lane {h.lane} pair {h.pair} {h.side} {h.kind} ({h.x:.2f},{h.y:.2f})")
+    lines.extend(f"hazard lane {h.lane} pair {h.pair} {h.side} {h.kind} ({h.x:.2f},{h.y:.2f})" for h in p.hazards)
     lines.extend(f"note {n}" for n in p.notes)
     return lines
 
@@ -167,24 +198,29 @@ def apply_flora(map_dir: Path) -> bool:
     problems = balance_problems(p.hazards, len(p.lanes)) + family_problems(p)
     (map_dir / config.REPORT).write_text("\n".join(report_lines(p)) + "\n", encoding="utf-8")
     if problems:
-        raise ValueError("flora plan failed:\n" + "\n".join(problems))
+        raise FloraPlanFailed(problems)
     objects = map_dir / "Objects"
     text = objects.read_text(encoding="utf-8")
     if "</PlacedObjects>" not in text:
-        raise ValueError(f"{objects} has no </PlacedObjects>")
+        raise NoPlacedObjectsEnd(objects)
     next_id = scene_mod.load(map_dir).next_id
     loaded_terrain = terrain_mod.load(map_dir)
     flora_xml = objects_xml(p, next_id, loaded_terrain)
     border_id = next_id + len(p.hazards) + len(p.plants)
     border_xml = "".join(
-        doodad_xml(border_id + i, k, x, y, z, rot, s, var) for i, (k, var, x, y, z, rot, s) in enumerate(border.plan(loaded_terrain, text))
+        doodad_xml(border_id + i, doodad) for i, doodad in enumerate(border.plan(loaded_terrain, text))
     )
-    objects.write_text(text.replace("</PlacedObjects>", flora_xml + border_xml + "</PlacedObjects>", 1), encoding="utf-8")
+    objects.write_text(
+        text.replace("</PlacedObjects>", flora_xml + border_xml + "</PlacedObjects>", 1), encoding="utf-8"
+    )
     data = map_dir / "Base.SC2Data" / "GameData"
     append_catalog(data / "FootprintData.xml", none_footprint_xml())
     append_catalog(data / "ActorData.xml", plant_actors_xml() + border.actor_xml(config.NONE_FOOTPRINT))
     loaded = terrain_mod.load(map_dir)
-    (map_dir / crush.DATA_FILE).write_text(crush.galaxy(crush_rows(p, loaded, objects.read_text(encoding="utf-8"), map_dir), crush.water_spans(loaded)), encoding="utf-8")
+    (map_dir / crush.DATA_FILE).write_text(
+        crush.galaxy(crush_rows(p, loaded, objects.read_text(encoding="utf-8"), map_dir), crush.water_spans(loaded)),
+        encoding="utf-8",
+    )
     variations = {k: f.variations for k, f in config.FAMILIES.items()} | config.HAZARD_VARIATIONS
     add_preload(map_dir / "Preload.xml", sorted({h.kind for h in p.hazards} | {pl.kind for pl in p.plants}), variations)
     hazard_paint.paint(map_dir, [(h.kind, h.x, h.y) for h in p.hazards])
@@ -201,7 +237,7 @@ CINE_REPORT = "cinematic_expansion_report.txt"
 CINE_GRASS = "ZerusTallGrassCluster"
 
 
-def cine_grass_rows(map_dir: Path) -> list[tuple[int, float, float, float, float]]:
+def cine_grass_rows(map_dir: Path) -> list[CineGrass]:
     """(id, x, y, z, scale) of the cinematic expansion's jungle grass
     (scripts/cinematic_expansion.py). Empty when the set is off."""
     path = Path(map_dir) / CINE_REPORT
@@ -210,12 +246,12 @@ def cine_grass_rows(map_dir: Path) -> list[tuple[int, float, float, float, float
     rows = []
     for line in path.read_text(encoding="utf-8").splitlines():
         parts = line.split()
-        if parts and parts[0] == "grass" and len(parts) == 7:
+        if parts and parts[0] == "grass" and len(parts) == CINE_FIELDS:
             rows.append((int(parts[1]), float(parts[2]), float(parts[3]), float(parts[4]), float(parts[5])))
     return rows
 
 
-def placed_doodads(map_dir: Path) -> list[tuple[str, float, float, float, bool]]:
+def placed_doodads(map_dir: Path) -> list[PlacedDoodad]:
     """(kind, x, y, z, absolute height flag) of every placed flora or hazard doodad."""
     text = (Path(map_dir) / "Objects").read_text(encoding="utf-8")
     kinds = set(config.FAMILIES) | set(config.HAZARD_VARIATIONS)
@@ -224,7 +260,8 @@ def placed_doodads(map_dir: Path) -> list[tuple[str, float, float, float, bool]]
     for match in re.finditer(pattern, text, re.DOTALL):
         if match.group(2) in kinds:
             x, y, z = (float(v) for v in match.group(1).split(",")[:3])
-            absolute = 'Index="HeightAbsolute" Value="1"' in (match.group(4) or "")
+            body = match.group(4)  # None for a self-closed tag: no flags
+            absolute = body is not None and 'Index="HeightAbsolute" Value="1"' in body
             out.append((match.group(2), x, y, z, absolute))
     return out
 
@@ -232,49 +269,53 @@ def placed_doodads(map_dir: Path) -> list[tuple[str, float, float, float, bool]]
 GROUND_TOLERANCE = 0.25
 
 
-def check_flora(map_dir: Path) -> list[str]:
-    """Problems with the built map's flora. Empty when all pass."""
-    map_dir = Path(map_dir)
-    p = plan(map_dir)
-    want = sorted([(h.kind, h.x, h.y) for h in p.hazards] + [(pl.kind, pl.x, pl.y) for pl in p.plants])
-    placed = placed_doodads(map_dir)
-    # Border plants (flora/border.py) are checked on their own: the planned
-    # set must be placed exactly, and they leave the flora checks below.
-    terrain0 = terrain_mod.load(map_dir)
+def _spot(kind: str, x: float, y: float) -> tuple[str, str, str]:
+    """A doodad's kind and position as doodad_xml writes them."""
+    return (kind, f"{x:g}", f"{y:g}")
+
+
+def _border_problems(map_dir: Path, placed: list[PlacedDoodad]) -> tuple[list[PlacedDoodad], list[str]]:
+    """The placed flora without the border and cinematic sets, and the border's problems.
+
+    Border plants (flora/border.py) are checked on their own: the planned
+    set must be placed exactly, and they leave the flora checks. The
+    cinematic jungle grass is its own set (cinematic_expansion.check)."""
     objects_text = (map_dir / "Objects").read_text(encoding="utf-8")
-    edge = {(k, f"{x:g}", f"{y:g}") for k, _v, x, y, _z, _r, _s in border.plan(terrain0, objects_text)}
-    placed_edge = [d for d in placed if (d[0], f"{d[1]:g}", f"{d[2]:g}") in edge]
-    placed = [d for d in placed if (d[0], f"{d[1]:g}", f"{d[2]:g}") not in edge]
-    # The cinematic jungle grass is its own set (cinematic_expansion.check).
-    cine = {(CINE_GRASS, f"{x:g}", f"{y:g}") for _i, x, y, _z, _s in cine_grass_rows(map_dir)}
-    placed = [d for d in placed if (d[0], f"{d[1]:g}", f"{d[2]:g}") not in cine]
+    edge = {_spot(d.kind, d.x, d.y) for d in border.plan(terrain_mod.load(map_dir), objects_text)}
+    placed_edge = [d for d in placed if _spot(d[0], d[1], d[2]) in edge]
+    rest = [d for d in placed if _spot(d[0], d[1], d[2]) not in edge]
+    cine = {_spot(CINE_GRASS, x, y) for _i, x, y, _z, _s in cine_grass_rows(map_dir)}
+    rest = [d for d in rest if _spot(d[0], d[1], d[2]) not in cine]
     edge_brambles = sum(1 for k, *_ in edge if k == border.BRAMBLE)
     edge_trees = len(re.findall(r'Type="' + border.BORDER_TREE + '"', objects_text))
-    problems_edge = []
     if len(placed_edge) != edge_brambles or edge_trees != len(edge) - edge_brambles or edge_trees == 0:
-        problems_edge.append(f"border: {len(placed_edge)}/{edge_brambles} brambles, {edge_trees}/{len(edge) - edge_brambles} trees placed")
-    have = sorted((kind, x, y) for kind, x, y, _z, _a in placed)
-    problems = balance_problems(p.hazards, len(p.lanes)) + family_problems(p) + problems_edge
-    if len(p.hazards) != config.HAZARD_TOTAL:
-        problems.append(f"{len(p.hazards)} hazards placed, want {config.HAZARD_TOTAL}: {p.notes}")
-    if want != have:
-        problems.append(f"placed flora differs from the plan: {len(have)} placed, {len(want)} planned")
-    terrain = terrain_mod.load(map_dir)
-    scales = {(pl.kind, f"{pl.x:g}", f"{pl.y:g}"): pl.scale for pl in p.plants}
+        trees_want = len(edge) - edge_brambles
+        return rest, [f"border: {len(placed_edge)}/{edge_brambles} brambles, {edge_trees}/{trees_want} trees placed"]
+    return rest, []
+
+
+def _ground_problems(p: Plan, placed: Sequence[PlacedDoodad], terrain: terrain_mod.Terrain) -> list[str]:
+    # A hazard has no plant scale: lift_of gives it the hazard lift.
+    scales = {_spot(pl.kind, pl.x, pl.y): pl.scale for pl in p.plants}
     off_ground = [
-        (k, x, y, z) for k, x, y, z, a in placed
-        if not a or abs(z - terrain_mod.ground_z(terrain, x, y) - lift_of(k, scales.get((k, f"{x:g}", f"{y:g}")))) > GROUND_TOLERANCE
+        (k, x, y, z)
+        for k, x, y, z, a in placed
+        if not a
+        or abs(z - terrain_mod.ground_z(terrain, x, y) - lift_of(k, scales.get(_spot(k, x, y)))) > GROUND_TOLERANCE
     ]
     if off_ground:
-        problems.append(f"{len(off_ground)} flora doodads are not at their ground lift, e.g. {off_ground[:3]}")
-    problems.extend(hazard_paint.paint_problems(map_dir, [(h.kind, h.x, h.y) for h in p.hazards]))
-    actors = (map_dir / "Base.SC2Data" / "GameData" / "ActorData.xml").read_text(encoding="utf-8")
-    for kind in config.FAMILIES:
-        block = re.search(r'<CActorDoodad id="' + kind + r'">\s*<Footprint value="([^"]+)"/>', actors)
-        if block is None or block.group(1) != config.NONE_FOOTPRINT:
-            problems.append(f"{kind} keeps a blocking footprint")
-    models = (map_dir / "Base.SC2Data" / "GameData" / "ModelData.xml").read_text(encoding="utf-8")
-    lane_points = [pt for lane in p.lanes for pt in lane.points]
+        return [f"{len(off_ground)} flora doodads are not at their ground lift, e.g. {off_ground[:3]}"]
+    return []
+
+
+def _lane_points(p: Plan) -> list[tuple[float, float]]:
+    return [pt for lane in p.lanes for pt in lane.points]
+
+
+def _water_problems(p: Plan, placed: Sequence[PlacedDoodad], terrain: terrain_mod.Terrain) -> list[str]:
+    """Brambles off water and lanes, lava off water, enough props in the river."""
+    problems = []
+    lane_points = _lane_points(p)
     to_wet = distance_to(terrain.wet)
     for k, x, y, _z, _a in placed:
         if k != "ZerusBrambles":
@@ -283,37 +324,99 @@ def check_flora(map_dir: Path) -> list[str]:
         if to_wet[int(y), int(x)] <= config.BRAMBLE_WATER_CLEAR or to_lane <= config.BRAMBLE_LANE_CLEAR - 1:
             problems.append(f"bramble at ({x:.1f},{y:.1f}) is near water or on a lane (lane {to_lane:.1f})")
     for h in p.hazards:
+        # A kind without a water clearance has none to check.
         clear = config.HAZARD_WATER_CLEAR.get(h.kind, 0.0)
         if clear > 0.0 and to_wet[int(h.y), int(h.x)] < config.HAZARD_HALF[h.kind] + clear - 1.0:
             problems.append(f"{h.kind} at ({h.x:.1f},{h.y:.1f}) is {to_wet[int(h.y), int(h.x)]:.1f} from water")
     wet = terrain.depth > 0
     in_river = sum(1 for _k, x, y, _z, _a in placed if wet[int(y), int(x)])
     if 100 * in_river < config.RIVER_MIN_PER_100 * int(wet.sum()):
-        problems.append(f"river holds {in_river} props, under {config.RIVER_MIN_PER_100} per 100 of {int(wet.sum())} water cells")
-    if len(placed) > config.FLORA_CAP:
-        problems.append(f"{len(placed)} flora props exceed the cap {config.FLORA_CAP}")
-    for k, x, y, _z, _a in placed:
-        if k in ("ZerusTallGrassCluster", "ZerusWaterPlant") and min(math.hypot(x - lx, y - ly) for lx, ly in lane_points) <= config.GRASS_LANE_CLEAR - 1:
-            problems.append(f"{k} at ({x:.1f},{y:.1f}) is on a lane")
+        problems.append(
+            f"river holds {in_river} props, under {config.RIVER_MIN_PER_100} per 100 of {int(wet.sum())} water cells"
+        )
+    return problems
+
+
+def _grass_problems(p: Plan, placed: Sequence[PlacedDoodad]) -> list[str]:
+    """Grass and water plants stay off the lanes."""
+    lane_points = _lane_points(p)
+    return [
+        f"{k} at ({x:.1f},{y:.1f}) is on a lane"
+        for k, x, y, _z, _a in placed
+        if k in {"ZerusTallGrassCluster", "ZerusWaterPlant"}
+        and min(math.hypot(x - lx, y - ly) for lx, ly in lane_points) <= config.GRASS_LANE_CLEAR - 1
+    ]
+
+
+def _crush_problems(p: Plan, terrain: terrain_mod.Terrain, map_dir: Path) -> list[str]:
     try:
-        want_crush = crush.galaxy(crush_rows(p, terrain, (map_dir / "Objects").read_text(encoding="utf-8"), map_dir), crush.water_spans(terrain))
-    except ValueError as exc:
-        problems.append(str(exc))
-        want_crush = None
+        want_crush = crush.galaxy(
+            crush_rows(p, terrain, (map_dir / "Objects").read_text(encoding="utf-8"), map_dir),
+            crush.water_spans(terrain),
+        )
+    except NoPlacedDoodad as exc:
+        return [str(exc)]
     crush_path = map_dir / crush.DATA_FILE
-    have_crush = crush_path.read_text(encoding="utf-8").replace("\r\n", "\n") if crush_path.exists() else ""
-    if want_crush is not None and have_crush != want_crush:
-        problems.append(f"{crush.DATA_FILE} does not match the placed crushable flora")
-    problems += gates.check(map_dir)
-    lookalikes = treevary.conflicts([t for _m, t in treevary.parse((map_dir / "Objects").read_text(encoding="utf-8"))])
-    if lookalikes:
-        problems.append(f"{len(lookalikes)} neighbouring tree pairs look alike (scale, rotation and variation)")
-    # Placed flora must never fade: doodad_occlusion sets Occlusion None; it must run after apply_flora.
+    # A missing table matches nothing.
+    have = crush_path.read_text(encoding="utf-8").replace("\r\n", "\n") if crush_path.exists() else None
+    if have != want_crush:
+        return [f"{crush.DATA_FILE} does not match the placed crushable flora"]
+    return []
+
+
+def _footprint_problems(map_dir: Path) -> list[str]:
+    """Plants never block."""
+    actors = (map_dir / "Base.SC2Data" / "GameData" / "ActorData.xml").read_text(encoding="utf-8")
+    problems = []
+    for kind in config.FAMILIES:
+        block = re.search(r'<CActorDoodad id="' + kind + r'">\s*<Footprint value="([^"]+)"/>', actors)
+        if block is None or block.group(1) != config.NONE_FOOTPRINT:
+            problems.append(f"{kind} keeps a blocking footprint")
+    return problems
+
+
+def _fade_problems(map_dir: Path, placed: Sequence[PlacedDoodad]) -> list[str]:
+    """Placed flora must never fade: doodad_occlusion sets Occlusion None; it must run after apply_flora."""
+    models = (map_dir / "Base.SC2Data" / "GameData" / "ModelData.xml").read_text(encoding="utf-8")
+    problems = []
     for kind in sorted({k for k, *_ in placed}):
         block = re.search(r'<CModel id="' + kind + r'">(.*?)</CModel>', models, re.DOTALL)
         if block is None or not re.search(r'<Occlusion value="None"\s*/>', block.group(1)):
             problems.append(f"model {kind} can fade (no Occlusion None)")
-    problems.extend(f"lane {i} detour {d:.2f} over {config.LANE_DETOUR_MAX}" for i, d in enumerate(p.detour) if d > config.LANE_DETOUR_MAX or not math.isfinite(d))
+    return problems
+
+
+def check_flora(map_dir: Path) -> list[str]:
+    """Problems with the built map's flora. Empty when all pass."""
+    map_dir = Path(map_dir)
+    p = plan(map_dir)
+    want = sorted([(h.kind, h.x, h.y) for h in p.hazards] + [(pl.kind, pl.x, pl.y) for pl in p.plants])
+    placed, problems_edge = _border_problems(map_dir, placed_doodads(map_dir))
+    have = sorted((kind, x, y) for kind, x, y, _z, _a in placed)
+    problems = balance_problems(p.hazards, len(p.lanes)) + family_problems(p) + problems_edge
+    if len(p.hazards) != config.HAZARD_TOTAL:
+        problems.append(f"{len(p.hazards)} hazards placed, want {config.HAZARD_TOTAL}: {p.notes}")
+    if want != have:
+        problems.append(f"placed flora differs from the plan: {len(have)} placed, {len(want)} planned")
+    terrain = terrain_mod.load(map_dir)
+    problems += _ground_problems(p, placed, terrain)
+    problems.extend(hazard_paint.paint_problems(map_dir, [(h.kind, h.x, h.y) for h in p.hazards]))
+    problems += _footprint_problems(map_dir)
+    problems += _water_problems(p, placed, terrain)
+    if len(placed) > config.FLORA_CAP:
+        problems.append(f"{len(placed)} flora props exceed the cap {config.FLORA_CAP}")
+    problems += _grass_problems(p, placed)
+    problems += _crush_problems(p, terrain, map_dir)
+    problems += gates.check(map_dir)
+    lookalikes = treevary.conflicts([t for _m, t in treevary.parse((map_dir / "Objects").read_text(encoding="utf-8"))])
+    if lookalikes:
+        problems.append(f"{len(lookalikes)} neighbouring tree pairs look alike (scale, rotation and variation)")
+    problems += _fade_problems(map_dir, placed)
+    problems.extend(
+        f"lane {i} detour {d:.2f} over {config.LANE_DETOUR_MAX}"
+        for i, d in enumerate(p.detour)
+        if d > config.LANE_DETOUR_MAX or not math.isfinite(d)
+    )
     return problems
 
 
@@ -323,16 +426,16 @@ def placed_ids(objects: str) -> dict[tuple[str, str], int]:
     return {(t, f"{x},{y}"): int(i) for i, x, y, t in re.findall(pattern, objects)}
 
 
-def crush_rows(p: Plan, terrain: terrain_mod.Terrain, objects: str, map_dir: Path) -> list[tuple[str, float, float, float, float, int]]:
+def crush_rows(p: Plan, terrain: terrain_mod.Terrain, objects: str, map_dir: Path) -> list[crush.Crushable]:
     """(kind, x, y, z, scale, doodad id) per plant; z is the placed doodad
     height. The id lets the crush fade the placed doodad (operator 2026-11-16)."""
     ids = placed_ids(objects)
-    rows = []
+    rows: list[crush.Crushable] = []
     for pl in p.plants:
         ident = ids.get((pl.kind, f"{pl.x:g},{pl.y:g}"))
         if ident is None:
-            raise ValueError(f"crush: no placed doodad for {pl.kind} at ({pl.x:g},{pl.y:g})")
-        rows.append((pl.kind, pl.x, pl.y, round(terrain_mod.ground_z(terrain, pl.x, pl.y) + lift_of(pl.kind, pl.scale), 3), pl.scale, ident))
-    for ident, x, y, z, scale in cine_grass_rows(map_dir):
-        rows.append((CINE_GRASS, x, y, round(z, 3), scale, ident))
+            raise NoPlacedDoodad(pl)
+        z = round(terrain_mod.ground_z(terrain, pl.x, pl.y) + lift_of(pl.kind, pl.scale), 3)
+        rows.append((pl.kind, pl.x, pl.y, z, pl.scale, ident))
+    rows.extend((CINE_GRASS, x, y, round(z, 3), scale, ident) for ident, x, y, z, scale in cine_grass_rows(map_dir))
     return rows
