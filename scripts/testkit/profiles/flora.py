@@ -410,7 +410,6 @@ def _lanes(checks: Checks, data: BankData, targets: Targets, reached: dict[str, 
             raw["terranHalfMs"] = sum(times[walk.split :])
         print(f"{section} raw: { {k: v for k, v in sorted(raw.items()) if not k.startswith('ms')} }")
         checks.true(section, "", "startPass")
-        checks.eq(section, "", "realClicks", 0)
         if not control_mode():
             # Flora and hazards must not cut a lane the bare map leaves open.
             checks.eq(section, "", "reachedCount", checks.value(section, "", "controlReached"))
@@ -419,7 +418,6 @@ def _lanes(checks: Checks, data: BankData, targets: Targets, reached: dict[str, 
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    checks.eq("meta", "", "realClicks", 0)
     targets = targets_galaxy()
     _heights(data, targets)
     if not control_mode():

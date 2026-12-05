@@ -37,12 +37,13 @@ color gf_ZoneLookColor (int lp_look) {
     if (lp_look == c_ZONE_LOOK_CONTESTED) { return ColorWithAlpha(100.0, 60.0, 12.0, 100.0); }
     if (lp_look == c_ZONE_LOOK_OWN) { return ColorWithAlpha(22.0, 88.0, 22.0, 100.0); }
     if (lp_look == c_ZONE_LOOK_ENEMY) { return ColorWithAlpha(94.0, 19.0, 19.0, 100.0); }
-    return ColorWithAlpha(50.0, 50.0, 50.0, 35.0);
+    return ColorWithAlpha(50.0, 50.0, 50.0, 100.0);
 }
 
-// Image alpha, 0..255: the unclaimed flag is faint.
+// Image alpha, 0..255: the unclaimed flag is a little lighter than the
+// others (operator 2026-12-05: 90, with a tint alpha of 35, was barely seen).
 int gf_ZoneLookAlpha (int lp_look) {
-    if (lp_look == c_ZONE_LOOK_NONE) { return 90; }
+    if (lp_look == c_ZONE_LOOK_NONE) { return 220; }
     return 255;
 }
 

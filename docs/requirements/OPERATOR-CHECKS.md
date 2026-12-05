@@ -60,7 +60,8 @@ see what is drawn.
 | O-PROG-32 | The skills panel (R-PROG-64 to 66): the offensive tree reads Frenzy, Irradiate, Mind Blast, Psionic Storm, Implosion top to bottom; the new icons of Guardian Shield, Stunning Blast and Berserk on the panel and the command card; closed skills look gray; Berserk is named so in its tooltip, and its buff icon shows on the unit. The Reset buttons: see O-PROG-35. | pending operator look |
 | O-PROG-31 | Tosh and Kerrigan, skills 10 and 18 (R-PROG-64): `MindBlast` and `Implosion` cast with their WoL animation, effects and sound; the Implosion target lifts; the icons in the skills panel and on the command card; hotkeys R and V (R-PROG-67). | pending operator look |
 | O-PROG-34 | The offensive column on the command card (R-PROG-67): Frenzy in slot 1 (Q), Irradiate in slot 2 (E), Mind Blast slot 3 (R), Psionic Storm slot 4 (F), Implosion slot 5 (V); a key press casts it. Irradiate shows the same icon on the panel and the card. | pending operator look |
-| O-PROG-35 | The Reset buttons (R-PROG-68): at the bottom centre of the stats and abilities panels, in a much smaller font, clear of the other items; the hover shows the price; a click shows "Click and hold reset to refund."; while held the seconds left count down, and after 3 s the reset happens. | pending operator look |
+| O-PROG-35 | The Reset buttons (R-PROG-68): at the bottom centre of the stats and abilities panels, in a much smaller font, orange, clear of the other items; the hover shows the price; a plain click shows "Ctrl + click Reset to refund." and resets nothing; Ctrl + click does the reset. | pending operator look |
+| O-PROG-36 | The skill rebalance of 2026-12-05 (R-PROG-82, 83): each area model fits its new radius (Psionic Storm, Blinding Cloud, Guardian Shield, Time Warp, Vortex, Stunning Blast, Mind Blast, Psionic Shockwave, the Nuke blast); the skills feel right in a fight; sight 32 against range 35 is fine. | pending operator look |
 
 ## Cinematic mode (from REQ-CINEMATIC)
 
@@ -84,6 +85,7 @@ Added 2026-11-30. The agent's wording rather than the operator's.
 | O-UI-4 | Every hover of the map (R-UI-10) looks like a stock game tooltip: white title, gold key in brackets, cost and cooldown icons on a sub line, blue body text. Check the skills panel and its key column, the tree names, the HUD buttons, the stats rows, the upgrades panel and its tabs, the hire and order buttons, the X and Reset buttons. The Upgrades HUD button shows the level-up icon. | pending operator look |
 | O-UI-5 | With a panel open, Space closes it and the hero does not jump or climb; the next Space press jumps (R-UI-8). | pending operator look |
 | O-UI-6 | Chat lines stand on the left edge just below the energy bar, about 2/3 of the old size, readable, the first line at the top (R-UI-11). The red error lines stand centred near the bottom edge, clear of the minimap, and cover no panel in use (R-UI-12). | pending operator look |
+| O-UI-7 | The + of each stats row sits in the middle of its button, across and down (operator 2026-12-05; style `SCOBAStatPlus`, centred, size 24). | pending operator look |
 
 ## Upgrades (from REQ-UPGRADES)
 
@@ -99,10 +101,13 @@ judge.
 | O-UPG-4 | The grenade aim pose fits Tosh: the frame of `Spell A` picked for it (300 ms, `scripts/heroanim/throw.py` `POSE_MS`) is the arm drawn back. It holds still while G is held, it shows over the weapon pose and gives way to it again, and the legs walk under it without a pop. The throw reads as a throw and goes back to the pose. In Actions the torso pitches front to back with the camera and never side to side (2026-12-02). | pending operator look |
 | O-UPG-5 | The grenade flies a believable arc and lands where the aim was. Stun, blast and fire each look and sound like what they do (the game's own grenade, EMP impact and ground fire), and the radius seen fits the radius that hits. | pending operator look |
 | O-UPG-6 | It is clear on screen which grenade type is chosen and when it is ready again. | not built: nothing on screen shows the type or the cooldown |
-| O-UPG-7 | An air jump looks like a second push instead of a snap. The legs' air clip fits it. The camera rides it without a step. | pending operator look |
-| O-UPG-8 | The dash: Tosh flies through the air in the stand jump pose, in the direction of the key, fast and without a jerk at its start or end. | pending operator look |
+| O-UPG-7 | An air jump looks like a second push instead of a snap. Each air jump plays the stand jump's takeoff again, then its air clip (R-UPG-49). The camera rides it without a step. | pending operator look |
+| O-UPG-8 | The dash (Shift with W, A, S or D): Tosh flies through the air in the stand jump pose, the way of the keys, fast and without a jerk at its start or end. His legs trail behind the body, turned back from the hips, while the dash runs; the moment it ends they go straight back to standing or walking, with no dangling (R-UPG-51). The trail fits each of the eight ways. The small arc reads as a hop, lower than a jump. Dashes 0.5 s apart look right. | pending operator look |
 | O-UPG-9 | Guardian Angel: the Medivac looks like a Medivac, is easy to fly, the camera fits it, its heal beam shows, the drop reads well, and its flight back to the base looks right. | pending operator look |
 | O-UPG-10 | Hero upgrades bought in one game are there in the next game, on the panel and on Tosh (two games in a row are not staged by a test, as O-PROG-21). Army upgrades are gone. | pending operator look |
+| O-UPG-11 | The swoosh (R-UPG-57, `ScobaSwoosh`, the stock Dehaka whoosh) is heard at each jump, air jump and dash, fits a fast body move, and is not too loud. | pending operator look |
+| O-UPG-12 | The dash trail (R-UPG-58): nine copies of Tosh along the dash (every 0.03 s), each in the pose he had then (legs, arms, weapon pose), with his team color, size, facing and height on the arc. They start at opacity 0.75 (never fully opaque), do not move or animate (upper body too), fade out evenly and are gone after 0.5 s. | pending operator look |
+| O-UPG-13 | No hero glow on Tosh (REQ-TPS R-TPS-91): no warm light on him or the ground around him, standing, walking, jumping and dashing, nor on the trail copies. His muzzle flash still lights up when he shoots. | pending operator look |
 
 ## Zone control and hunter killers (from REQ-ZONES)
 

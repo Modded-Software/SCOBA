@@ -47,7 +47,7 @@ HK_PERIOD_MS = 30000
 # Minimap flag looks: tint 0-100 RGB and image alpha 0-255 (ui/zones_minimap.galaxy).
 NONE_L, CONTESTED_L, OWN_L, ENEMY_L = 0, 1, 2, 3
 LOOK_RGB = {NONE_L: (50, 50, 50), CONTESTED_L: (100, 60, 12), OWN_L: (22, 88, 22), ENEMY_L: (94, 19, 19)}
-LOOK_ALPHA = {NONE_L: 90, CONTESTED_L: 255, OWN_L: 255, ENEMY_L: 255}
+LOOK_ALPHA = {NONE_L: 220, CONTESTED_L: 255, OWN_L: 255, ENEMY_L: 255}  # none: operator 2026-12-05 (was 90)
 FLAG_IMAGE = "Ico\\ScobaZoneFlag.dds"
 MINIMAP_PX, FLAG_PX = 300, 28
 
@@ -374,7 +374,6 @@ def on_ready(ctx: TestContext, data: BankData) -> None:
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    checks.eq("zones_end", "", "RealClicks", 0)
     for z in range(9):
         k = f"z{z}"
         print(

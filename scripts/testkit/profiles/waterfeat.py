@@ -417,7 +417,6 @@ def _pipe(checks: Checks, data: BankData, sc: Scene, section: str, placed: tuple
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    checks.eq("meta", "", "realClicks", 0)
     checks.gt("meta", "", "count", 0)
     sc = scene()
     _report(checks, "pipe units placed", len(sc.pipes) >= 1, f"placed={len(sc.pipes)}")

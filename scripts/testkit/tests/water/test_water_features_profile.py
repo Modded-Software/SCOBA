@@ -376,10 +376,11 @@ class ProfileTest(unittest.TestCase):
         ctx.orbit_shots = None  # the host hook never ran
         self.assertEqual(len(self.failed(self.bank(), ctx)), 2)
 
-    def test_real_click_fails(self) -> None:
+    def test_real_click_does_not_fail(self) -> None:
+        # Mouse clicks are not asserted (operator 2026-12-05).
         data = self.bank()
         data["meta"]["realClicks"] = 1
-        self.assertEqual(self.failed(data), ["meta"])
+        self.assertEqual(self.failed(data), [])
 
 
 if __name__ == "__main__":

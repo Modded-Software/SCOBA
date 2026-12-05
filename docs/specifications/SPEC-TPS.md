@@ -36,8 +36,8 @@ Source of an engine fact:
 - **[probe]**: measured in the named run. Raw values instead of a test verdict.
 
 Runs are under `out/test-runs/`. The full suites that back section 4 are
-named in section 12. The `controls` and `rungun` profiles have no real-click
-guard; `tps` and `combat` assert `RealClicks` 0.
+named in section 12. No profile asserts `RealClicks` (operator 2026-12-05);
+`tps` and `combat` bank it as raw data.
 
 ## 3. Engine Facts
 
@@ -199,8 +199,17 @@ not repeated here.
   ranges differ from the generated clips.
 - O-TPS-2 is closed: the head turns sideways as the lead.
 
-### 5.2a Hero rigs: torso axis, strafe legs, aim breathing (R-TPS-14, 18, 19)
+### 5.2a Hero rigs: torso axis, strafe legs, aim breathing (R-TPS-14, 18, 19, 91)
 
+- No hero glow (R-TPS-91): `HeroRig.dark_lights` names the bones of
+  always-on model lights. `heroanim/lights.py` `darken` sets their
+  intensity to 0 in the bake and refuses a light any clip keys. Tosh:
+  `Star2Omni01` (warm, intensity 2, about 1.1 far, keyed by no clip).
+  `Star2Omni05` (keyed by `Attack` and `Stand Work End`: the muzzle
+  flash) stays. Build check `check_dark` (`heroanim/validate.py`): each
+  named light is there, unkeyed, at 0. Marker 56. The dash trail copies
+  (`ScobaDashGhost`) use the same model. How he looks is an operator
+  check (OPERATOR-CHECKS O-UPG-13).
 - `scripts/heroanim/rig.py` holds one `HeroRig` record per hero model
   (`HEROES`): bones, leg roots, aim pose clip, breathing. The bake
   (`character_anim_assets.generate_model`) has no per-hero code. Turn axes

@@ -82,7 +82,8 @@ GROUP_REPORTS: dict[str, Report] = {
 
 def check(ctx: TestContext, data: BankData, checks: Checks, group: str) -> None:
     checks.eq("meta", "", "done", 1)
-    # The click probe presses the left button itself, once per case
-    # (operator approval for this group only). Every other group: none.
-    checks.eq("done", "tend", "RealClicks", CLICK_PROBE_PRESSES if group == "click" else 0)
+    # Mouse clicks are not asserted (operator 2026-12-05). The click probe
+    # presses the left button itself, once per case: raw only.
+    want = CLICK_PROBE_PRESSES if group == "click" else 0
+    print(f"done raw RealClicks={checks.value('done', 'tend', 'RealClicks')} (probe presses {want})")
     GROUP_REPORTS[group](data, checks)

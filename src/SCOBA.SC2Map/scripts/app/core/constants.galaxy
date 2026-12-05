@@ -1,8 +1,11 @@
 // Module: core/constants
 
-// FOV zoom on Z, slow walk on Shift (operator 2026-11-21).
+// FOV zoom on Z (operator 2026-11-21). Slow walk: Caps Lock turns it on
+// and off (operator 2026-12-05; Shift held before). Dash: Shift with a
+// direction (REQ-UPGRADES R-UPG-50).
 const int gv_zOOM = c_keyZ;
-const int gv_sLOWWALK = c_keyShift;
+const int gv_sLOWWALK = c_keyCapsLock;
+const int gv_dASH = c_keyShift;
 const int gv_mOVERIGHT = c_keyD;
 const int gv_mOVELEFT = c_keyA;
 const int gv_mOVEBACKWARD = c_keyS;

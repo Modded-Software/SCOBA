@@ -61,6 +61,7 @@ void gf_UgjFlight (string lp_s, string lp_t, int lp_presses) {
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "EndH100", FixedToInt(UnitGetHeight(lv_hero) * 100.0));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "EndPhase", gv_jumpPhase[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Thumps", gv_jumpThumps[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Swooshes", gv_jumpSwooshes[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AirLoops", lv_air);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Loops", lv_i);
     BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Raw", lv_raw);
@@ -112,8 +113,69 @@ void gf_UgjBody () {
     BankSave(gv_dbgBank);
 }
 
+// Each air jump plays the stand jump again from its first frame (R-UPG-49):
+// a walk jump at rank 2, two air presses, a third refused. Script state:
+// the phase, the base and the clip the jump sent. Engine state: the height.
+// Whether the legs look right is an operator check.
+void gf_UgjClipSnap (string lp_s, string lp_t) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Phase", gv_jumpPhase[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Base", gv_jumpBase[1]);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Clip", gv_jumpClipPlayed[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Replays", gv_jumpAirReplays[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "AirStand", gv_jumpAirStand[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "RiseAgo1000", FixedToInt((TimerGetElapsed(gv_sCOBA_Clock) - gv_jumpRiseAt[1]) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "H100", FixedToInt(UnitGetHeight(gv_tPSUNIT[1]) * 100.0));
+    BankSave(gv_dbgBank);
+}
+
+// Waits until the jump is in the phase lp_phase, at most lp_loops loops.
+void gf_UgjWaitPhase (int lp_phase, int lp_loops) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < lp_loops && gv_jumpPhase[1] != lp_phase; lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+    }
+}
+
+void gf_UgjClip () {
+    string lv_s = "jump_clip";
+    int lv_i;
+
+    gf_UgReset(lv_s);
+    gf_UgRank(1, c_UPG_DOUBLE_JUMP, 2);
+    gf_JumpReset(1);
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
+    for (lv_i = 0; lv_i < 16 && !gf_JumpWalking(1); lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+    }
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "walking", gf_JumpWalking(1));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "pressOk", gf_JumpPress(1));
+    gf_UgjClipSnap(lv_s, "ground");
+    // Into the air clip of the walk jump, then the first air jump.
+    gf_UgjWaitPhase(c_JUMP_AIR, 16);
+    gf_UgjClipSnap(lv_s, "walkAir");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "air1Ok", gf_JumpPress(1));
+    gf_UgjClipSnap(lv_s, "air1");
+    gf_UgjWaitPhase(c_JUMP_AIR, 16);
+    gf_UgjClipSnap(lv_s, "air1Air");
+    // The second air jump while the first's air clip plays.
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "air2Ok", gf_JumpPress(1));
+    gf_UgjClipSnap(lv_s, "air2");
+    // Negative: no air jump left; nothing starts over.
+    Wait(c_UG_TICK, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "air3Ok", gf_JumpPress(1));
+    gf_UgjClipSnap(lv_s, "air3");
+    gf_UgjWaitPhase(c_JUMP_LAND, 64);
+    gf_UgjClipSnap(lv_s, "land");
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    gf_UgjWaitPhase(c_JUMP_NONE, 16);
+    BankValueSetFromString(gv_dbgBank, lv_s, "log", gv_jumpClipLog[1]);
+    BankSave(gv_dbgBank);
+}
+
 void gf_UgJumpGroup () {
     gf_UgjAir();
     gf_UgjAgain();
     gf_UgjBody();
+    gf_UgjClip();
 }

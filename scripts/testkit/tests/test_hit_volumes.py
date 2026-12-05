@@ -107,6 +107,21 @@ class FrameTests(unittest.TestCase):
         for a, b in zip(v, back, strict=True):
             self.assertAlmostEqual(a, b)
 
+    def test_built_shapes_write_their_kind(self) -> None:
+        """measure builds shapes without k; the written file must still carry it."""
+        axes: Axes = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+        shapes: list[Shape] = [
+            Sphere(c=(0, 0, 1), r=0.5),
+            Capsule(a=(0, 0, 0), b=(0, 0, 1), r=0.5),
+            Box(c=(0, 0, 1), u=axes, h=(1, 1, 1)),
+        ]
+        text = HitVolumes(units={"T": UnitRecord(source="fuzzy", shapes=shapes)}).text()
+        for kind in ("sphere", "capsule", "box"):
+            self.assertIn(f'"k": "{kind}"', text)
+        back = HitVolumes.model_validate_json(text)
+        self.assertEqual(back.units["T"].shapes, shapes)
+        self.assertEqual(back.text(), text)
+
     def test_unit_hit_turns_with_facing(self) -> None:
         shapes: list[Shape] = [Sphere(c=(0.0, -3.0, 0.0), r=0.5)]
         # Facing east, the sphere is 3 east of the unit.

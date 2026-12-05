@@ -1,6 +1,6 @@
 // Upgrades harness, group `panel`: the HUD button, the panel and its two
 // tabs (R-UPG-1 to 3, R-UPG-8). The harness calls the functions a click
-// runs: a click itself is real mouse input, which makes a run invalid.
+// runs, so a run needs no real mouse.
 
 // The button opens and closes the panel of one player. XP and a level do
 // not close an open panel and do not open a closed one (R-UPG-1, R-UPG-3).

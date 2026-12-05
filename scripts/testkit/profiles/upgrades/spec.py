@@ -59,8 +59,8 @@ HARNESS_FILES = (
 )
 # Counts of the whole run that stay 0: an engine upgrade the data lacks, an
 # army entry the catalog lacks, a rank with no upgrade, a research list the
-# catalog lacks, a real mouse click.
-END_ZERO = ("TechMissing", "ArmyBadTech", "ArmyHoles", "ArmyMissing", "RealClicks")
+# catalog lacks.
+END_ZERO = ("TechMissing", "ArmyBadTech", "ArmyHoles", "ArmyMissing")
 
 
 class UnknownGroup(SystemExit):

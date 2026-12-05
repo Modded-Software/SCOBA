@@ -473,7 +473,6 @@ int gf_SlowWalkUpperState (int lp_player, int lp_lower);
 void gf_SlowWalkUpperPlay (int lp_player, int lp_state);
 void gf_SlowWalkJumpPress (int lp_player);
 void gt_SlowKeyDown_Init ();
-void gt_SlowKeyUp_Init ();
 void gf_MedicSpawn (int lp_player);
 bool gt_MedicSpawn_Func (bool testConds, bool runActions);
 void gt_MedicSpawn_Init ();

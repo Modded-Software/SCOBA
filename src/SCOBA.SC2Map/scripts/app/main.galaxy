@@ -101,6 +101,7 @@ include "scripts/app/systems/upgrades/hero_apply"
 include "scripts/app/systems/upgrades/save"
 include "scripts/app/systems/upgrades/buy"
 include "scripts/app/systems/upgrades/army"
+include "scripts/app/systems/upgrades/dash_ghost"
 include "scripts/app/systems/upgrades/dash"
 include "scripts/app/systems/upgrades/grenade"
 include "scripts/app/systems/upgrades/angel"
@@ -158,7 +159,6 @@ void main () {
     gt_OrderButton_Init();
     gt_OrderCancel_Init();
     gt_SlowKeyDown_Init();
-    gt_SlowKeyUp_Init();
     gt_MedicSpawn_Init();
     gt_VisualTuning_Init();
     gt_TargetRing_Init();

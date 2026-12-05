@@ -65,7 +65,7 @@ Tip, one line per screen line:
 ```text
 BOTH MODES
 W, A, S, D - move
-Shift (hold) - slow walk
+Caps Lock - slow walk on or off
 Space - deploy at the start, then jump
 Z (hold) - zoom
 Mouse wheel - camera distance

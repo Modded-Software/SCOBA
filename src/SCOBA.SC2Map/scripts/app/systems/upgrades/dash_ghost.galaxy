@@ -1,0 +1,137 @@
+// Module: systems/upgrades/dash_ghost
+// Dash trail (REQ-UPGRADES R-UPG-58, SPEC-UPGRADES 8.5; operator
+// 2026-12-05): while a dash runs, every c_DASH_GHOST_EVERY a still copy of
+// the hero stays behind. The copy is a model actor (ActorData
+// ScobaDashGhost: the hero's model and scale) at the hero's place, facing
+// and height. It takes the hero actor's animation stack (AnimCopy) and is
+// frozen: every animation paused (AnimSetPausedAll), at once and again on
+// the next game loop. It fades to transparent over its life and is
+// destroyed c_DASH_GHOST_LIFE after it was made. Actors are client side:
+// a test can count the copies made and destroyed, not see them. How the
+// trail looks is an operator check (O-UPG-12).
+
+const string c_DASH_GHOST_ACTOR = "ScobaDashGhost";
+const string c_DASH_GHOST_SRC = "::actor.ScobaDashGhostSrc";  // the hero actor, for AnimCopy
+// Operator 2026-12-05: 0.5 s of life (1 s for one look), 0.75 at birth and
+// never fully opaque (0.6, then 1 before), one each 0.03 s (0.25, then 0.1 before).
+const fixed c_DASH_GHOST_EVERY = 0.03;  // a copy this often while the dash runs
+const fixed c_DASH_GHOST_LIFE = 0.5;    // each copy lives exactly this long
+const fixed c_DASH_GHOST_ALPHA = 0.75;  // opacity at birth; it only fades from there
+const int c_DASH_GHOST_SLOTS = 12;      // per seat: 9 a dash, one dash alive at a time
+const int c_DASH_GHOST_RING = 96;       // 8 seats x c_DASH_GHOST_SLOTS
+// Freeze: the global time scale and pauses of named anims left the upper
+// body moving (operator 2026-12-05). AnimSetPausedAll is what the stock
+// campaign maps send to freeze a model.
+const string c_DASH_GHOST_FREEZE = "AnimSetPausedAll 1";
+
+actor[c_DASH_GHOST_RING] gv_dashGhost;
+fixed[c_DASH_GHOST_RING] gv_dashGhostEnd;   // clock at which it is destroyed
+bool[c_DASH_GHOST_RING] gv_dashGhostFresh;  // made this loop: frozen again on the next
+int[8] gv_dashGhostNext;      // the seat's next ring slot
+fixed[8] gv_dashGhostDue;     // dash time of the next copy
+int[8] gv_dashGhosts;         // copies made (tests)
+int[8] gv_dashGhostsGone;     // copies destroyed (tests)
+
+// Destroys the copy in slot lp_i, if any.
+void gf_DashGhostKill (int lp_player, int lp_i) {
+    if (gv_dashGhost[lp_i] == null) {
+        return;
+    }
+    ActorSend(gv_dashGhost[lp_i], "Destroy");
+    gv_dashGhost[lp_i] = null;
+    gv_dashGhostFresh[lp_i] = false;
+    gv_dashGhostsGone[lp_player] += 1;
+}
+
+// A still copy of lp_hero at lp_at, lp_height above the ground.
+void gf_DashGhostSpawn (int lp_player, unit lp_hero, point lp_at, fixed lp_height) {
+    int lv_i = lp_player * c_DASH_GHOST_SLOTS + gv_dashGhostNext[lp_player];
+    color lv_team = libNtve_gf_ConvertPlayerColorToColor(PlayerGetColorIndex(lp_player, false));
+    actor lv_ghost;
+
+    gf_DashGhostKill(lp_player, lv_i);
+    ActorCreate(null, c_DASH_GHOST_ACTOR, null, null, null);
+    lv_ghost = libNtve_gf_ActorLastCreated();
+    ActorSend(lv_ghost, libNtve_gf_ActorMsg1("SetPositionH", libNtve_gf_ConvertXYToString(PointGetX(lp_at), PointGetY(lp_at))));
+    ActorSend(lv_ghost, libNtve_gf_SetHeight(lp_height));
+    ActorSend(lv_ghost, libNtve_gf_SetFacing(UnitGetFacing(lp_hero)));
+    ActorSend(lv_ghost, libNtve_gf_SetTeamColor(lv_team, lv_team));
+    // The pose: the hero actor's whole animation stack, then frozen.
+    ActorRefSet(lv_ghost, c_DASH_GHOST_SRC, libNtve_gf_MainActorofUnit(lp_hero));
+    ActorSend(lv_ghost, "AnimCopy " + c_DASH_GHOST_SRC);
+    ActorSend(lv_ghost, c_DASH_GHOST_FREEZE);
+    ActorSend(lv_ghost, libNtve_gf_AnimSetTimeScaleGlobal(0.0));
+    ActorSend(lv_ghost, libNtve_gf_SetOpacity(c_DASH_GHOST_ALPHA, 0.0));
+    ActorSend(lv_ghost, libNtve_gf_SetOpacity(0.0, c_DASH_GHOST_LIFE));
+    gv_dashGhost[lv_i] = lv_ghost;
+    gv_dashGhostFresh[lv_i] = true;
+    gv_dashGhostEnd[lv_i] = TimerGetElapsed(gv_sCOBA_Clock) + c_DASH_GHOST_LIFE;
+    gv_dashGhostNext[lp_player] = ModI(gv_dashGhostNext[lp_player] + 1, c_DASH_GHOST_SLOTS);
+    gv_dashGhosts[lp_player] += 1;
+}
+
+// At a dash's start: the first copy, where the dash leaves from.
+void gf_DashGhostStart (int lp_player, unit lp_hero) {
+    gf_DashGhostSpawn(lp_player, lp_hero, UnitGetPosition(lp_hero), UnitGetHeight(lp_hero));
+    gv_dashGhostDue[lp_player] = c_DASH_GHOST_EVERY;
+}
+
+// After one step of a dash, from (lp_from, lp_fromH) at dash time lp_t0 to
+// (lp_to, lp_toH) at lp_t1: a copy for each c_DASH_GHOST_EVERY of dash time
+// inside the step, before the dash's end (lp_tEnd). A game loop is
+// 0.0625 s, so a copy's place and height are those at its own time, taken
+// on the straight line of the step.
+void gf_DashGhostStep (int lp_player, unit lp_hero, point lp_from, fixed lp_fromH, fixed lp_t0, point lp_to, fixed lp_toH, fixed lp_t1, fixed lp_tEnd) {
+    fixed lv_due;
+    fixed lv_f;
+
+    while (gv_dashGhostDue[lp_player] <= lp_t1 + 0.001 && gv_dashGhostDue[lp_player] < lp_tEnd - 0.001) {
+        lv_due = gv_dashGhostDue[lp_player];
+        lv_f = 1.0;
+        if (lp_t1 > lp_t0) {
+            lv_f = MinF(1.0, MaxF(0.0, (lv_due - lp_t0) / (lp_t1 - lp_t0)));
+        }
+        gf_DashGhostSpawn(lp_player, lp_hero, Point(PointGetX(lp_from) + (PointGetX(lp_to) - PointGetX(lp_from)) * lv_f, PointGetY(lp_from) + (PointGetY(lp_to) - PointGetY(lp_from)) * lv_f), lp_fromH + (lp_toH - lp_fromH) * lv_f);
+        gv_dashGhostDue[lp_player] += c_DASH_GHOST_EVERY;
+    }
+}
+
+// Each game loop: copies made the loop before are frozen again (the copy
+// of the anims may land after the first freeze); copies past their life
+// are destroyed.
+void gf_DashGhostSweep (int lp_player) {
+    fixed lv_now;
+    int lv_i;
+
+    // The tick runs from map start; the clock is made later in init. No
+    // clock: no copy can exist yet.
+    if (gv_sCOBA_Clock == null) {
+        return;
+    }
+    lv_now = TimerGetElapsed(gv_sCOBA_Clock);
+    for (lv_i = lp_player * c_DASH_GHOST_SLOTS; lv_i < (lp_player + 1) * c_DASH_GHOST_SLOTS; lv_i += 1) {
+        if (gv_dashGhost[lv_i] == null) {
+            continue;
+        }
+        if (gv_dashGhostEnd[lv_i] <= lv_now) {
+            gf_DashGhostKill(lp_player, lv_i);
+            continue;
+        }
+        if (gv_dashGhostFresh[lv_i] && gv_dashGhostEnd[lv_i] - c_DASH_GHOST_LIFE < lv_now) {
+            ActorSend(gv_dashGhost[lv_i], c_DASH_GHOST_FREEZE);
+            gv_dashGhostFresh[lv_i] = false;
+        }
+    }
+}
+
+// For the tests: no copy left, the counts at 0.
+void gf_DashGhostReset (int lp_player) {
+    int lv_i;
+
+    for (lv_i = lp_player * c_DASH_GHOST_SLOTS; lv_i < (lp_player + 1) * c_DASH_GHOST_SLOTS; lv_i += 1) {
+        gf_DashGhostKill(lp_player, lv_i);
+    }
+    gv_dashGhostNext[lp_player] = 0;
+    gv_dashGhosts[lp_player] = 0;
+    gv_dashGhostsGone[lp_player] = 0;
+}

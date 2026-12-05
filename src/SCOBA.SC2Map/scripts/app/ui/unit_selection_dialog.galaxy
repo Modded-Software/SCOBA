@@ -59,6 +59,7 @@ void gf_UnitSelectionDialogCreate () {
         lv_x += c_STAT_VALUE_W + c_STAT_COL_GAP;
         libNtve_gf_CreateDialogItemButton(gv_userSelectionDialog, c_STAT_PLUS, c_STAT_PLUS, c_anchorTopLeft, lv_x, lv_y + lv_plusPad, gv_unitButtons[lv_iButton].lv_tooltip, StringToText("+"), "");
         gv_userSelectionButtons[lv_iButton] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemStyle(gv_userSelectionButtons[lv_iButton], "SCOBAStatPlus", PlayerGroupAll());
         lv_y += c_STAT_ROW_H + c_STAT_ROW_GAP;
     }
 }

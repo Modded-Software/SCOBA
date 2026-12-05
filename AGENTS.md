@@ -77,7 +77,8 @@ Read these from Galaxy and write them to the bank:
   once before reporting.
 - A test exits when its last scenario is done. Start a run detached, then
   wait on its process. Never wait a fixed time for a run.
-- Real mouse input during a run makes it invalid. The suite fails it.
+- Real mouse input during a run is counted and banked as raw data. No test
+  fails on it (operator 2026-12-05).
 - A run stops any running StarCraft II process. Check for one first. Do not
   stop a session the operator is using without asking.
 - A run passes only with `failures: 0`, no `ScriptError.txt`, and a build

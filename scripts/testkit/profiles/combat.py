@@ -212,9 +212,10 @@ def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
 
     checks.eq("meta", "", "done", 1)
 
-    # Real mouse input makes the run invalid. Group keys sends its own
-    # clicks (key_combo): the count is theirs and no more.
-    checks.eq("done", "tend", "RealClicks", expected_clicks(selected_group()))
+    # Mouse clicks are not asserted (operator 2026-12-05). Group keys sends
+    # its own clicks (key_combo): raw only.
+    sent = expected_clicks(selected_group())
+    print(f"done raw RealClicks={checks.value('done', 'tend', 'RealClicks')} (host sent {sent})")
 
     # R-PNC-47: defaults. R-PNC-48: the buttons show them.
     checks.false("startup", "t0000", "Auto")

@@ -61,6 +61,10 @@ const fixed c_JUMP_WALK_STEP = 0.03;
 const string c_JUMP_THUMP_MODEL = "ScobaJumpDust";
 const string c_JUMP_THUMP_SOUND = "ScobaJumpLand";
 const fixed c_JUMP_THUMP_LIFE = 2.0;
+// A swoosh at each jump, air jump and dash start (operator 2026-12-05,
+// REQ-UPGRADES R-UPG-57; SoundData ScobaSwoosh). gv_jumpSwooshes counts them.
+const string c_JUMP_SWOOSH_SOUND = "ScobaSwoosh";
+int[8] gv_jumpSwooshes;  // tests
 
 fixed gv_jumpGravUp;     // derived, gf_JumpConfigInit
 fixed gv_jumpGravDown;
@@ -108,6 +112,11 @@ fixed[8] gv_jumpBaseH;     // the height the arc the hero is on launched from; 0
 fixed[8] gv_jumpAirAt;     // clock at the last air jump of this flight; below 0: none
 int[8] gv_jumpAirLeft;     // air jumps left in this flight
 int[8] gv_jumpAirStarts;   // air jumps started (tests)
+// Each air jump plays the stand jump again from its first frame (operator
+// 2026-12-05, REQ-UPGRADES R-UPG-49): its takeoff clip, then its air clip.
+fixed[8] gv_jumpRiseAt;    // clock at the start of the takeoff clip now playing
+bool[8] gv_jumpAirStand;   // an air jump was made: the flight keeps the stand clips
+int[8] gv_jumpAirReplays;  // stand takeoff clips started by an air jump (tests)
 trigger gt_JumpKey;
 trigger gt_JumpTick;
 trigger gt_JumpInit;

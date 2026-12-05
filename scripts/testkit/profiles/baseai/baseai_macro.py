@@ -9,7 +9,7 @@ from mapgen import player_slots
 from mapgen.footprints.hall import hall_footprint_id
 from testkit.checks import Checks
 
-from .baseai_common import DIFFICULTY, PLACED_DEPOTS, PLAYER_TYPE_COMPUTER, SNAP_KEYS, WORKERS, _ok, _raw
+from .baseai_common import PLACED_DEPOTS, PLAYER_TYPE_COMPUTER, SNAP_KEYS, WORKERS, _ok, _raw, difficulty_of
 from .baseai_flight import check_flight
 from .baseai_hall import HALL_PLACE, check_legs, hall_rows, show_grid
 from .baseai_melee import check_growth, check_melee
@@ -184,7 +184,9 @@ def check_macro(checks: Checks) -> None:
         checks.eq(s, k, "Type", PLAYER_TYPE_COMPUTER)
         checks.true(s, k, "Started")
         checks.true(s, k, "HallValid")
-        checks.eq(s, k, "Difficulty", DIFFICULTY)
+        # R-BASE-13: Easy on the Terran side, Cheater Insane on the Zerg side;
+        # each side's value is the negative case of the other.
+        checks.eq(s, k, "Difficulty", difficulty_of(p))
         checks.gt(s, k + "t60", "MinCollected", 0)
         checks.gt(s, k + "t240", "Fighters", 0)
         checks.gt(s, k + MACRO_END, "Workers", WORKERS)

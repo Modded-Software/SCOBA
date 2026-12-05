@@ -1,35 +1,51 @@
 // Module: systems/upgrades/dash
-// Dash (REQ-UPGRADES R-UPG-50 to 55, SPEC-UPGRADES 8.5): a double press of
-// W, A, S or D throws Tosh that way, in the stand jump's air pose. No
-// ability: the keys are the movement keys the script already reads
-// (systems/movement gf_MoveKeySet), so the hero's ability list stays as it
-// is (R-UPG-17). All five values are proposals (O-UPG-22).
+// Dash (REQ-UPGRADES R-UPG-50 to 58, SPEC-UPGRADES 8.5): Shift with a
+// movement direction throws Tosh that way, on a low arc (operator
+// 2026-12-05; a double press of W, A, S or D before). After a dash ends a
+// new one waits c_DASH_COOLDOWN; none starts while one runs or in a jump
+// (operator 2026-12-05). No ability: the keys are the keys the script
+// already reads (systems/movement gf_MoveKeySet, gt_DashKeyDown), so the
+// hero's ability list stays as it is (R-UPG-17).
+// The legs trail behind the body, turned back from the hips: clips
+// baked by scripts/jumpanim/fling.py, one per direction (R-UPG-51). The
+// moment the dash ends the legs go back to the normal clip choice
+// (operator 2026-12-05).
+// A still copy of the hero stays behind every 0.03 s of a dash
+// (systems/upgrades/dash_ghost, R-UPG-58).
 
-const fixed c_DASH_WINDOW = 0.3;        // first down to second down of the same key
-const fixed c_DASH_TIME = 0.25;         // how long the dash lasts
-const fixed c_DASH_COOLDOWN = 3.0;      // start to the next start
-const fixed c_DASH_DIST_1 = 4.0;        // how far, by rank
-const fixed c_DASH_DIST_2 = 6.0;
-const fixed c_DASH_DIST_3 = 8.0;
+// How long the dash moves; also the leg clip's length (scripts/jumpanim/
+// fling.py CLIP_MS; jumpanim/fling_check.py checks the two agree).
+const fixed c_DASH_TIME = 0.25;
+// Operator 2026-12-05: shorter; rank 1 3 (was 4), the others scaled with it.
+const fixed c_DASH_DIST_1 = 3.0;        // how far, by rank
+const fixed c_DASH_DIST_2 = 4.5;
+const fixed c_DASH_DIST_3 = 6.0;
 const fixed c_DASH_TICK = 0.0625;       // one game loop
 const fixed c_DASH_BODY = 0.4;          // free ground asked ahead of the hero's point
 const fixed c_DASH_PROBE = 0.25;        // the ground is probed this often along a step
 const fixed c_DASH_BLEND = 0.04;
-const string c_DASH_CLIP = "Jump,Stand,Leg";    // the stand jump's air clip (systems/jump/anim)
+const fixed c_DASH_ARC = 0.25;          // the arc's top; the jump's is c_JUMP_PEAK
+const fixed c_DASH_COOLDOWN = 0.5;      // from a dash's end to the next start
+const string c_DASH_CLIP_HEAD = "Fling,";
+const string c_DASH_CLIP_TAIL = ",Leg";
 
-int[8] gv_dashKey;          // the movement key of the first press; -1 none
-fixed[8] gv_dashDownAt;     // clock at that press
-bool[8] gv_dashUp;          // that key went up since: a held key sends no second press
-bool[8] gv_dashOn;
+bool[8] gv_dashShift;       // Shift is down
+bool[8] gv_dashOn;          // the dash moves the hero
 unit[8] gv_dashUnit;
 fixed[8] gv_dashAngle;
 fixed[8] gv_dashLeft;       // distance still to go
 fixed[8] gv_dashStep;       // distance of one game loop
-fixed[8] gv_dashReadyAt;    // clock when the next dash may start
-bool[8] gv_dashClip;        // the dash holds the lower bracket
+fixed[8] gv_dashT;          // seconds of the dash so far
+fixed[8] gv_dashReadyAt;    // clock from which a new dash may start
 point[8] gv_dashFrom;
+bool[8] gv_dashClip;        // the dash's swing clip holds the lower bracket
+unit[8] gv_dashLegsUnit;    // the unit that plays it
+string[8] gv_dashClipName;  // the clip sent last ("" none; tests)
+fixed[8] gv_dashPickFacing; // the hero's facing the clip was picked on (tests)
 int[8] gv_dashStarts;       // tests
 int[8] gv_dashRefused;
+int[8] gv_dashCooling;      // presses refused by the cooldown or a dash under way (tests)
+int[8] gv_dashShiftDowns;   // Shift downs taken
 int[8] gv_dashBlocked;      // dashes ended at ground the hero cannot walk on
 int[8] gv_dashSteps;
 int[8] gv_dashLastDist100;  // start to end of the last dash, x100
@@ -49,10 +65,10 @@ fixed gf_DashDist (int lp_rank) {
     return c_DASH_DIST_3;
 }
 
-// The way a movement key walks the hero (systems/movement gf_MoveHeading):
-// the camera's frame. During a left orbit alone it is the hero's frame:
-// the facing a walk under way started with, else the facing now.
-fixed gf_DashAngle (int lp_player, int lp_key) {
+// The frame the movement keys walk in (systems/movement gf_MoveHeading):
+// the camera's. During a left orbit alone it is the hero's frame: the
+// facing a walk under way started with, else the facing now.
+fixed gf_DashFrame (int lp_player) {
     fixed lv_yaw = CameraGetYaw(lp_player);
 
     if (gv_rOTATECAMERA[lp_player] && !gv_rOTATEUNIT[lp_player]) {
@@ -61,6 +77,13 @@ fixed gf_DashAngle (int lp_player, int lp_key) {
             lv_yaw = gv_mOVEMENTDIRECTION[lp_player];
         }
     }
+    return lv_yaw;
+}
+
+// The way one movement key walks the hero.
+fixed gf_DashAngle (int lp_player, int lp_key) {
+    fixed lv_yaw = gf_DashFrame(lp_player);
+
     if (lp_key == c_MOVE_KEY_BACK) {
         return lv_yaw + 180.0;
     }
@@ -73,8 +96,46 @@ fixed gf_DashAngle (int lp_player, int lp_key) {
     return lv_yaw;
 }
 
+// The way the held directions walk the hero, diagonals too
+// (systems/animation_aim gf_AnimInputHeading).
+fixed gf_DashHeldAngle (int lp_player) {
+    return gf_DashFrame(lp_player) + (gf_AnimInputHeading(lp_player) - CameraGetYaw(lp_player));
+}
+
 bool gf_DashOwnsLower (int lp_player) {
     return gv_dashClip[lp_player];
+}
+
+// The tokens of a direction of core/animation (c_ANIM_DIR_*).
+string gf_DashDirTokens (int lp_dir) {
+    if (lp_dir == c_ANIM_DIR_FORWARD_LEFT) {
+        return "Forward,Left";
+    }
+    if (lp_dir == c_ANIM_DIR_LEFT) {
+        return "Left";
+    }
+    if (lp_dir == c_ANIM_DIR_BACK_LEFT) {
+        return "Back,Left";
+    }
+    if (lp_dir == c_ANIM_DIR_BACK) {
+        return "Back";
+    }
+    if (lp_dir == c_ANIM_DIR_BACK_RIGHT) {
+        return "Back,Right";
+    }
+    if (lp_dir == c_ANIM_DIR_RIGHT) {
+        return "Right";
+    }
+    if (lp_dir == c_ANIM_DIR_FORWARD_RIGHT) {
+        return "Forward,Right";
+    }
+    return "Forward";
+}
+
+// The swing clip of a dash along lp_angle by a hero facing lp_facing: the
+// nearest of the eight baked directions, relative to the body.
+string gf_DashClipFor (fixed lp_facing, fixed lp_angle) {
+    return c_DASH_CLIP_HEAD + gf_DashDirTokens(gf_AnimNearestDir(gf_AnimYawDelta(lp_facing, lp_angle))) + c_DASH_CLIP_TAIL;
 }
 
 // Ground the hero can stand on, on the cliff level he is on, with no
@@ -83,6 +144,29 @@ bool gf_DashFree (point lp_from, point lp_to) {
     return PointPathingPassable(lp_to) && PointPathingCliffLevel(lp_to) == PointPathingCliffLevel(lp_from);
 }
 
+// The legs go back to the normal clip choice, as after a jump. A jump that
+// took the bracket keeps it: nothing is cleared.
+void gf_DashLegsRelease (int lp_player) {
+    unit lv_legs = gv_dashLegsUnit[lp_player];
+
+    if (!gv_dashClip[lp_player]) {
+        return;
+    }
+    gv_dashClip[lp_player] = false;
+    gv_dashLegsUnit[lp_player] = null;
+    if (gf_JumpOwnsLower(lp_player)) {
+        return;
+    }
+    if (UnitIsValid(lv_legs)) {
+        ActorSend(libNtve_gf_MainActorofUnit(lv_legs), "AnimClear " + c_ANIM_BRACKET_LOWER + " " + FixedToString(c_JUMP_RELEASE_BLEND, 3));
+    }
+    gv_animFullState[lp_player] = c_ANIM_LOWER_NONE;
+    gv_animFullDir[lp_player] = -1;
+}
+
+// The dash stops moving the hero; he comes down from the arc, and the legs
+// let go at once: stand, walk or whatever the hero does next. The
+// cooldown starts (operator 2026-12-05).
 void gf_DashEnd (int lp_player) {
     unit lv_hero = gv_dashUnit[lp_player];
 
@@ -92,19 +176,28 @@ void gf_DashEnd (int lp_player) {
     gv_dashOn[lp_player] = false;
     gv_dashLeft[lp_player] = 0.0;
     gv_dashLastDist100[lp_player] = -1;
+    gv_dashReadyAt[lp_player] = TimerGetElapsed(gv_sCOBA_Clock) + c_DASH_COOLDOWN;
     if (UnitIsValid(lv_hero) && gv_dashFrom[lp_player] != null) {
         gv_dashLastDist100[lp_player] = FixedToInt(DistanceBetweenPoints(gv_dashFrom[lp_player], UnitGetPosition(lv_hero)) * 100.0);
     }
-    // The legs go back to the normal clip choice, as after a jump.
-    if (gv_dashClip[lp_player]) {
-        gv_dashClip[lp_player] = false;
-        if (UnitIsValid(lv_hero)) {
-            ActorSend(libNtve_gf_MainActorofUnit(lv_hero), "AnimClear " + c_ANIM_BRACKET_LOWER + " " + FixedToString(c_JUMP_RELEASE_BLEND, 3));
-        }
-        gv_animFullState[lp_player] = c_ANIM_LOWER_NONE;
-        gv_animFullDir[lp_player] = -1;
+    if (UnitIsValid(lv_hero) && !gf_JumpAirborne(lp_player)) {
+        UnitSetHeight(lv_hero, 0.0, c_DASH_TICK);
     }
     gv_dashUnit[lp_player] = null;
+    gf_DashLegsRelease(lp_player);
+}
+
+// Each game loop: the swing clip ends on a death or a change of body. A
+// jump that took the bracket keeps it.
+void gf_DashLegsTick (int lp_player) {
+    unit lv_legs = gv_dashLegsUnit[lp_player];
+
+    if (!gv_dashClip[lp_player]) {
+        return;
+    }
+    if (gf_JumpOwnsLower(lp_player) || !UnitIsValid(lv_legs) || !UnitIsAlive(lv_legs) || gv_tPSUNIT[lp_player] != lv_legs) {
+        gf_DashLegsRelease(lp_player);
+    }
 }
 
 // How far of lp_dist the hero can go from lp_at: the ground is probed
@@ -125,13 +218,23 @@ fixed gf_DashReach (point lp_at, fixed lp_angle, fixed lp_dist) {
     return lp_dist;
 }
 
-// One game loop of a dash: one step farther. Ground the hero cannot walk
-// on inside the step: he goes as far as the free ground, and the dash ends.
+// The arc's height at lp_t seconds of the dash (R-UPG-51).
+fixed gf_DashArcHeight (fixed lp_t) {
+    fixed lv_s = MinF(1.0, MaxF(0.0, lp_t / c_DASH_TIME));
+
+    return 4.0 * c_DASH_ARC * lv_s * (1.0 - lv_s);
+}
+
+// One game loop of a dash: one step farther, on a low parabola that tops
+// out at c_DASH_ARC half way and is down at the end (R-UPG-51). Ground the
+// hero cannot walk on inside the step: he goes as far as the free ground,
+// and the dash ends.
 void gf_DashStepNow (int lp_player) {
     unit lv_hero = gv_dashUnit[lp_player];
     point lv_at;
     fixed lv_step;
     fixed lv_reach;
+    fixed lv_h0;
 
     if (!gv_dashOn[lp_player]) {
         return;
@@ -147,6 +250,13 @@ void gf_DashStepNow (int lp_player) {
         UnitSetPosition(lv_hero, PointWithOffsetPolar(lv_at, lv_reach, gv_dashAngle[lp_player]), true);
         gv_dashSteps[lp_player] += 1;
     }
+    lv_h0 = gf_DashArcHeight(gv_dashT[lp_player]);
+    gv_dashT[lp_player] += c_DASH_TICK;
+    if (!gf_JumpAirborne(lp_player)) {
+        UnitSetHeight(lv_hero, gf_DashArcHeight(gv_dashT[lp_player]), c_DASH_TICK);
+    }
+    // The trail copies of this step (R-UPG-58).
+    gf_DashGhostStep(lp_player, lv_hero, lv_at, lv_h0, gv_dashT[lp_player] - c_DASH_TICK, UnitGetPosition(lv_hero), gf_DashArcHeight(gv_dashT[lp_player]), gv_dashT[lp_player], c_DASH_TIME);
     if (lv_reach < lv_step) {
         gv_dashBlocked[lp_player] += 1;
         gf_DashEnd(lp_player);
@@ -158,80 +268,106 @@ void gf_DashStepNow (int lp_player) {
     }
 }
 
-// Starts a dash the way lp_key walks. False, and nothing changed: no rank
-// (or a body that is not the commander), the cooldown, a dash that runs,
-// a dead hero, a flyer, an input hold (R-UPG-53, 55).
-bool gf_DashStart (int lp_player, int lp_key) {
+// The legs of a dash along lp_angle: the trail clip from its first frame.
+void gf_DashLegsPlay (int lp_player, unit lp_hero, fixed lp_angle) {
+    actor lv_actor;
+    string lv_clip;
+
+    if (gf_JumpOwnsLower(lp_player) || !gf_JumpHasClips(lp_hero)) {
+        return;
+    }
+    gv_dashPickFacing[lp_player] = UnitGetFacing(lp_hero);
+    lv_clip = gf_DashClipFor(gv_dashPickFacing[lp_player], lp_angle);
+    lv_actor = libNtve_gf_MainActorofUnit(lp_hero);
+    // The trail holds its last frame until the dash's end releases it.
+    ActorSend(lv_actor, MakeMsgAnimPlay(c_ANIM_BRACKET_LOWER, lv_clip, c_animFlagFullMatch | c_animFlagPlayForever | c_animFlagNonLooping, c_DASH_BLEND, c_DASH_BLEND, 1.0, c_animTimeVariantAsTimeScale));
+    libNtve_gf_SetAnimationTime(lv_actor, c_ANIM_BRACKET_LOWER, 0.0, false);
+    gv_dashClip[lp_player] = true;
+    gv_dashLegsUnit[lp_player] = lp_hero;
+    gv_dashClipName[lp_player] = lv_clip;
+}
+
+// Starts a dash along lp_angle, with its swoosh (R-UPG-57). False, and
+// nothing changed: a dash under way or its cooldown (R-UPG-53,
+// gv_dashCooling); no rank (or a body that is not the commander), a dead
+// hero, a flyer, a jump (R-UPG-56), an input hold (R-UPG-55,
+// gv_dashRefused).
+bool gf_DashStart (int lp_player, fixed lp_angle) {
     unit lv_hero;
     int lv_rank;
-    fixed lv_now = TimerGetElapsed(gv_sCOBA_Clock);
 
     if (!gf_IsHeroPlayer(lp_player)) {
         return false;
     }
     lv_hero = gv_tPSUNIT[lp_player];
     lv_rank = gf_UpgRankOn(lp_player, c_UPG_DASH);
-    if (lv_rank <= 0 || !UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero) || gv_dashOn[lp_player] || lv_now < gv_dashReadyAt[lp_player] || gf_InputHeld(lp_player) || gf_FlightIs(lp_player)) {
+    if (lv_rank <= 0 || !UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero) || gf_InputHeld(lp_player) || gf_FlightIs(lp_player) || gf_JumpAirborne(lp_player)) {
         gv_dashRefused[lp_player] += 1;
+        return false;
+    }
+    if (gv_dashOn[lp_player] || TimerGetElapsed(gv_sCOBA_Clock) < gv_dashReadyAt[lp_player]) {
+        gv_dashCooling[lp_player] += 1;
         return false;
     }
     gv_dashOn[lp_player] = true;
     gv_dashUnit[lp_player] = lv_hero;
-    gv_dashAngle[lp_player] = gf_DashAngle(lp_player, lp_key);
+    gv_dashAngle[lp_player] = lp_angle;
     gv_dashLeft[lp_player] = gf_DashDist(lv_rank);
     gv_dashStep[lp_player] = gf_DashDist(lv_rank) * c_DASH_TICK / c_DASH_TIME;
-    gv_dashReadyAt[lp_player] = lv_now + c_DASH_COOLDOWN;
+    gv_dashT[lp_player] = 0.0;
     gv_dashFrom[lp_player] = UnitGetPosition(lv_hero);
     gv_dashStarts[lp_player] += 1;
-    // The legs: the stand jump's air clip. In a jump the jump's own clip
-    // goes on, and so does its arc (O-UPG-23).
-    if (!gf_JumpOwnsLower(lp_player) && gf_JumpHasClips(lv_hero)) {
-        ActorSend(libNtve_gf_MainActorofUnit(lv_hero), MakeMsgAnimPlay(c_ANIM_BRACKET_LOWER, c_DASH_CLIP, c_animFlagFullMatch | c_animFlagPlayForever, c_DASH_BLEND, c_DASH_BLEND, 1.0, c_animTimeVariantAsTimeScale));
-        gv_dashClip[lp_player] = true;
-    }
+    gf_JumpSwoosh(lp_player, lv_hero);
+    gf_DashLegsPlay(lp_player, lv_hero, lp_angle);
+    gf_DashGhostStart(lp_player, lv_hero);
     gf_DashStepNow(lp_player);
     return true;
 }
 
-// Every change of a movement key (systems/movement gf_MoveKeySet: a key
-// repeat never comes here). A double press: a down, an up, and a second
-// down of the same key within c_DASH_WINDOW of the first (R-UPG-50). A
-// down of another key starts a new count.
+// Every change of a movement key, after the key state is applied
+// (systems/movement gf_MoveKeySet: a key repeat never comes here). A down
+// with Shift held dashes the way the held directions walk (R-UPG-50).
 void gf_DashKey (int lp_player, int lp_key, bool lp_down) {
-    fixed lv_now;
+    if (!lp_down || !gv_dashShift[lp_player] || !gf_IsHeroPlayer(lp_player)) {
+        return;
+    }
+    if (gf_MovementKeyHeld(lp_player)) {
+        gf_DashStart(lp_player, gf_DashHeldAngle(lp_player));
+    }
+}
 
-    if (!gf_IsHeroPlayer(lp_player)) {
+// The one entry of the Shift triggers and the test harness. A down with a
+// direction held dashes that way (R-UPG-50). A down of a key that is down
+// is a key repeat and changes nothing.
+void gf_DashShiftSet (int lp_player, bool lp_down) {
+    if (!gf_IsHeroPlayer(lp_player) || gv_dashShift[lp_player] == lp_down) {
         return;
     }
+    gv_dashShift[lp_player] = lp_down;
     if (!lp_down) {
-        if (lp_key == gv_dashKey[lp_player]) {
-            gv_dashUp[lp_player] = true;
-        }
         return;
     }
-    lv_now = TimerGetElapsed(gv_sCOBA_Clock);
-    if (lp_key == gv_dashKey[lp_player] && gv_dashUp[lp_player] && lv_now - gv_dashDownAt[lp_player] <= c_DASH_WINDOW) {
-        gv_dashKey[lp_player] = -1;
-        gv_dashUp[lp_player] = false;
-        gf_DashStart(lp_player, lp_key);
-        return;
+    gv_dashShiftDowns[lp_player] += 1;
+    if (gf_MovementKeyHeld(lp_player)) {
+        gf_DashStart(lp_player, gf_DashHeldAngle(lp_player));
     }
-    gv_dashKey[lp_player] = lp_key;
-    gv_dashDownAt[lp_player] = lv_now;
-    gv_dashUp[lp_player] = false;
 }
 
 // For the tests: a seat as before its first dash.
 void gf_DashReset (int lp_player) {
     gf_DashEnd(lp_player);
-    gv_dashKey[lp_player] = -1;
-    gv_dashUp[lp_player] = false;
-    gv_dashReadyAt[lp_player] = 0.0;
+    gf_DashLegsRelease(lp_player);
+    gv_dashShift[lp_player] = false;
+    gv_dashClipName[lp_player] = "";
     gv_dashStarts[lp_player] = 0;
     gv_dashRefused[lp_player] = 0;
+    gv_dashCooling[lp_player] = 0;
+    gv_dashReadyAt[lp_player] = 0.0;
+    gv_dashShiftDowns[lp_player] = 0;
     gv_dashBlocked[lp_player] = 0;
     gv_dashSteps[lp_player] = 0;
     gv_dashLastDist100[lp_player] = -1;
+    gf_DashGhostReset(lp_player);
 }
 
 bool gt_DashTick_Func (bool testConds, bool runActions) {
@@ -242,16 +378,38 @@ bool gt_DashTick_Func (bool testConds, bool runActions) {
     }
     for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
         gf_DashStepNow(lv_p);
+        gf_DashLegsTick(lv_p);
+        gf_DashGhostSweep(lv_p);
     }
     return true;
 }
 
-void gt_Dash_Init () {
-    int lv_p;
-
-    for (lv_p = 0; lv_p < 8; lv_p += 1) {
-        gv_dashKey[lv_p] = -1;
+bool gt_DashKeyDown_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
     }
+    // Input hold of this player (systems/input_hold): the press is dropped.
+    if (gf_InputHeld(EventPlayer())) {
+        return true;
+    }
+    gf_DashShiftSet(EventPlayer(), true);
+    return true;
+}
+
+// The release is never held back: a key let go in a scene must not stay down.
+bool gt_DashKeyUp_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    gf_DashShiftSet(EventPlayer(), false);
+    return true;
+}
+
+void gt_Dash_Init () {
     gt_DashTick = TriggerCreate("gt_DashTick_Func");
     TriggerAddEventTimePeriodic(gt_DashTick, c_DASH_TICK, c_timeGame);
+    gt_DashKeyDown = TriggerCreate("gt_DashKeyDown_Func");
+    TriggerAddEventKeyPressed(gt_DashKeyDown, c_playerAny, gv_dASH, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_DashKeyUp = TriggerCreate("gt_DashKeyUp_Func");
+    TriggerAddEventKeyPressed(gt_DashKeyUp, c_playerAny, gv_dASH, false, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
 }

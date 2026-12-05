@@ -31,11 +31,13 @@ from character_anim_m3 import (
 )
 from heroanim.breath import BreathSpec, make_breath_pitch_group
 from heroanim.head import bone_chain, make_head_groups
+from heroanim.lights import darken
 from heroanim.pitch import PITCH_SAMPLES, PitchSpec, make_pitch_group
 from heroanim.rig import HEROES, HeroRig, shared_pitch_axis
 from heroanim.throw import make_throw_groups
 from jumpanim.bake import JUMP_HEROES, make_jump_groups
 from jumpanim.donor import DONOR_HEROES, DonorJump, make_donor_groups
+from jumpanim.fling import make_fling_groups
 from jumpanim.kin import L, R, RigBone
 from project_root import project_root
 from vendor.m3addon import m3
@@ -47,7 +49,9 @@ from walkanim.strafe import leg_turner
 ROOT = project_root()
 
 MARKER = ".character_anim_assets"
-# Bumped on every change to the generated models:
+# Bumped on every change to the generated models: 56: Tosh glow light off
+# (heroanim.lights); 55: dash legs trail and hold;
+# 54: Tosh dash leg clips, a pendulum at the hips (jumpanim.fling);
 # 53: Tosh grenade pose and throw clips from Spell A (heroanim.throw);
 # 52: her End eases out in 125 ms; 51: Kerrigan jump legs from Burrow 01
 # (jumpanim.donor); 50: the swing clip moves her back talons; 49: Kerrigan
@@ -58,7 +62,7 @@ MARKER = ".character_anim_assets"
 # (R-SLOW-10, 11); 43: stand jump legs together at the apogee, walk plays on
 # slowly in the air; 42: jump knee and ankle angles from motion capture; 41:
 # jump poses from the hero's own stand and walk, two strides (R-JUMP-16, 18).
-MARKER_VERSION = "53\n"
+MARKER_VERSION = "56\n"
 MODEL_DATA = Path("Base.SC2Data") / "GameData" / "ModelData.xml"
 CLIP_JOBS: tuple[tuple[str, ClipJob], ...] = (
     ("Attack", ClipJob(name="Attack Arm Alternate", bone_group="upper")),
@@ -381,7 +385,8 @@ def make_aim_pitch_groups(model: m3.MODL, groups: Groups, rig: HeroRig, ids: Bon
 
 def make_jump_clips(bake: Bake, extras: HeroExtras, ids: BoneIds, walk: WalkTurns) -> str:
     if extras.jump:
-        return make_jump_groups(bake.model, bake.groups)
+        # The dash legs swing from the stand jump's Air pose (jumpanim.fling).
+        return f"{make_jump_groups(bake.model, bake.groups)} {make_fling_groups(bake.model, bake.groups)}"
     if extras.donor is not None:
         return make_donor_groups(bake.model, bake.groups, extras.donor, ids.lower, walk)
     return "jump: none"
@@ -411,7 +416,7 @@ def generate_model(source: Path, target: Path, rig: HeroRig, extras: HeroExtras)
     jump_log = make_jump_clips(bake, extras, ids, walk)
     print(
         f"{target.name}: upper={len(ids.upper)} lower={len(ids.lower)} head={bone_chain(model, head)} "
-        f"{jump_log} {slow_log} {throw_log}"
+        f"{jump_log} {slow_log} {throw_log} {darken(model, rig.dark_lights)}"
     )
     target.parent.mkdir(parents=True, exist_ok=True)
     m3.saveAndInvalidateModel(model, str(target))

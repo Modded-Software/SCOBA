@@ -1,15 +1,25 @@
-// Upgrades harness, group `dash`: the dash (R-UPG-50 to 55). The harness
-// calls gf_MoveKeySet, the one entry of the eight movement key triggers.
-// Engine state: the unit's position and height. Script state: the dash
-// flags and counts.
-const int c_UGD_LOOPS = 16;         // 1 s: four times the dash
-const fixed c_UGD_GAP = 0.125;      // between the two presses: inside the window
+// Upgrades harness, group `dash`: the dash (R-UPG-50 to 56). The harness
+// calls gf_MoveKeySet, the one entry of the eight movement key triggers,
+// and gf_DashShiftSet, the one entry of the two Shift triggers. Engine
+// state: the unit's position and height. Script state: the dash flags,
+// counts and the swing clip sent.
+const int c_UGD_LOOPS = 16;         // 1 s: well past the dash
+const fixed c_UGD_ROOM = 10.0;      // open ground asked round the start
 const string c_UGD_WALL = "SupplyDepot";
+
+point gv_ugdAt;                     // the open start of this group
 
 // A press and a release of a movement key in one game loop.
 void gf_UgdTap (int lp_key) {
     gf_MoveKeySet(1, lp_key, true);
     gf_MoveKeySet(1, lp_key, false);
+}
+
+// Shift down, a tap of lp_key, Shift up: one dash.
+void gf_UgdShiftTap (int lp_key) {
+    gf_DashShiftSet(1, true);
+    gf_UgdTap(lp_key);
+    gf_DashShiftSet(1, false);
 }
 
 // An angle as a turn: -180 to 180.
@@ -32,6 +42,7 @@ void gf_UgdBank (string lp_s, string lp_t, point lp_from, fixed lp_want, int lp_
 
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Starts", gv_dashStarts[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Refused", gv_dashRefused[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Cooling", gv_dashCooling[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Blocked", gv_dashBlocked[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Steps", gv_dashSteps[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LastDist100", gv_dashLastDist100[1]);
@@ -43,117 +54,239 @@ void gf_UgdBank (string lp_s, string lp_t, point lp_from, fixed lp_want, int lp_
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "High100", FixedToInt(lp_high * 100.0));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "EndH100", FixedToInt(UnitGetHeight(lv_hero) * 100.0));
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Alive", UnitIsAlive(lv_hero));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Swooshes", gv_jumpSwooshes[1]);
     BankSave(gv_dbgBank);
 }
 
-// The loops after the presses: how many the dash ran, the most height.
+// The loops after the presses: how many the dash ran, the most height,
+// the swing clip at once, and whether the legs held it exactly while the
+// dash ran.
 void gf_UgdWatch (string lp_s, string lp_t, point lp_from, fixed lp_want) {
     fixed lv_high = 0.0;
     int lv_on = 0;
+    int lv_gap = 0;
+    int lv_late = 0;
     int lv_i;
 
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "OnAtOnce", gv_dashOn[1]);
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "LowerAtOnce", gf_DashOwnsLower(1));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Clip", gv_dashClipName[1]);
+    // The way relative to the facing the swing was picked on.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Turn100", FixedToInt(gf_UgdTurn(lp_want - gv_dashPickFacing[1]) * 100.0));
     for (lv_i = 0; lv_i < c_UGD_LOOPS; lv_i += 1) {
         Wait(c_UG_TICK, c_timeGame);
         if (gv_dashOn[1]) {
             lv_on += 1;
+            if (!gf_DashOwnsLower(1)) {
+                lv_gap += 1;
+            }
+        }
+        else if (gf_DashOwnsLower(1)) {
+            lv_late += 1;
         }
         lv_high = MaxF(lv_high, UnitGetHeight(gv_tPSUNIT[1]));
     }
+    // Loops the dash ran without its legs; loops the legs held after it.
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LegsGap", lv_gap);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LegsLate", lv_late);
     gf_UgdBank(lp_s, lp_t, lp_from, lp_want, lv_on, lv_high);
 }
 
-// Two presses of lp_key, lp_gap apart, from the anchor. lp_fresh: the
-// counts and the cooldown start over.
-void gf_UgdDouble (string lp_s, string lp_t, int lp_key, fixed lp_gap, bool lp_fresh) {
+// The hero at the open start, facing the way W walks, still, on the
+// ground; the swoosh count starts over.
+point gf_UgdPlace () {
     unit lv_hero = gv_tPSUNIT[1];
+
+    UnitSetPosition(lv_hero, gv_ugdAt, false);
+    UnitSetFacing(lv_hero, gf_DashAngle(1, c_MOVE_KEY_FWD), 0.0);
+    UnitSetHeight(lv_hero, 0.0, 0.0);
+    gv_jumpSwooshes[1] = 0;
+    Wait(c_UG_TICK, c_timeGame);
+    return UnitGetPosition(lv_hero);
+}
+
+// Shift, then lp_key, from the open start. lp_fresh: the counts start over.
+void gf_UgdDash (string lp_s, string lp_t, int lp_key, bool lp_fresh) {
     point lv_from;
     fixed lv_want;
 
     if (lp_fresh) {
         gf_DashReset(1);
     }
-    UnitSetPosition(lv_hero, gv_dbgAnchor, false);
-    Wait(c_UG_TICK, c_timeGame);
-    lv_from = UnitGetPosition(lv_hero);
+    lv_from = gf_UgdPlace();
     lv_want = gf_DashAngle(1, lp_key);
-    gf_UgdTap(lp_key);
-    if (lp_gap > 0.0) {
-        Wait(lp_gap, c_timeGame);
-    }
-    gf_UgdTap(lp_key);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Facing100", FixedToInt(gf_UgdTurn(UnitGetFacing(gv_tPSUNIT[1]) - gf_DashAngle(1, c_MOVE_KEY_FWD)) * 100.0));
+    gf_UgdShiftTap(lp_key);
     gf_UgdWatch(lp_s, lp_t, lv_from, lv_want);
 }
 
+// gf_UgdDash in strafe movement (a right hold): the body keeps facing W's
+// way, so the swing is the clip of the key's way.
+// The hold is set in the loop of the press: no wait between (raw: whether
+// it was on at the press).
+void gf_UgdDashStrafe (string lp_s, string lp_t, int lp_key) {
+    point lv_from;
+
+    gf_DashReset(1);
+    lv_from = gf_UgdPlace();
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Facing100", FixedToInt(gf_UgdTurn(UnitGetFacing(gv_tPSUNIT[1]) - gf_DashAngle(1, c_MOVE_KEY_FWD)) * 100.0));
+    gf_StrafeHoldSet(1, true);
+    gf_UgdShiftTap(lp_key);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "StrafeAtPress", gv_holdStrafe[1]);
+    gf_StrafeHoldSet(1, false);
+    gf_UgdWatch(lp_s, lp_t, lv_from, gf_DashAngle(1, lp_key));
+}
+
+// The open start of the group, and the raw facts of it.
+void gf_UgdOpen (string lp_s) {
+    gv_ugdAt = gf_UgOpen(c_UGD_ROOM);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "openFound", gv_ugOpenFound);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "openFromAnchor100", FixedToInt(DistanceBetweenPoints(gv_dbgAnchor, gv_ugdAt) * 100.0));
+}
+
 // Each rank dashes farther (R-UPG-52), each key its own way (R-UPG-50),
-// in the air pose and not through the walk (R-UPG-51).
+// the legs swing the clip of the way relative to the body (R-UPG-51): in
+// free movement the press turns the body to the way; in strafe it keeps
+// facing W's way.
 void gf_UgdRanks () {
     string lv_s = "dash_ranks";
     int lv_r;
 
     gf_UgReset(lv_s);
-    BankValueSetFromFlag(gv_dbgBank, lv_s, "anchorFree", PointPathingPassable(gv_dbgAnchor));
+    gf_UgdOpen(lv_s);
     BankValueSetFromInt(gv_dbgBank, lv_s, "time1000", gf_Ug1000(c_DASH_TIME));
     for (lv_r = 1; lv_r <= gv_upgRowRanks[c_UPG_DASH]; lv_r += 1) {
         gf_UgRank(1, c_UPG_DASH, lv_r);
         BankValueSetFromInt(gv_dbgBank, lv_s, "want" + IntToString(lv_r), FixedToInt(gf_DashDist(lv_r) * 100.0));
-        gf_UgdDouble(lv_s, "r" + IntToString(lv_r), c_MOVE_KEY_FWD, c_UGD_GAP, true);
+        gf_UgdDash(lv_s, "r" + IntToString(lv_r), c_MOVE_KEY_FWD, true);
     }
     gf_UgRank(1, c_UPG_DASH, 1);
-    gf_UgdDouble(lv_s, "back", c_MOVE_KEY_BACK, c_UGD_GAP, true);
-    gf_UgdDouble(lv_s, "left", c_MOVE_KEY_LEFT, c_UGD_GAP, true);
-    gf_UgdDouble(lv_s, "right", c_MOVE_KEY_RIGHT, c_UGD_GAP, true);
+    gf_UgdDash(lv_s, "back", c_MOVE_KEY_BACK, true);
+    gf_UgdDash(lv_s, "left", c_MOVE_KEY_LEFT, true);
+    gf_UgdDash(lv_s, "right", c_MOVE_KEY_RIGHT, true);
+    gf_UgdDashStrafe(lv_s, "sBack", c_MOVE_KEY_BACK);
+    gf_UgdDashStrafe(lv_s, "sLeft", c_MOVE_KEY_LEFT);
+    gf_UgdDashStrafe(lv_s, "sRight", c_MOVE_KEY_RIGHT);
 }
 
-// Negative (R-UPG-50, R-UPG-16), at rank 3: one press; two presses too far
-// apart; a held key; two different keys. At rank 0: a double press.
-void gf_UgdNot () {
-    string lv_s = "dash_not";
-    unit lv_hero;
+// The other order (R-UPG-50): W held, then Shift. And a diagonal: W and A
+// held, then Shift, dashes between them.
+void gf_UgdOrder () {
+    string lv_s = "dash_order";
     point lv_from;
 
     gf_UgReset(lv_s);
-    lv_hero = gv_tPSUNIT[1];
-    lv_from = UnitGetPosition(lv_hero);
-    gf_UgRank(1, c_UPG_DASH, 3);
+    gf_UgdOpen(lv_s);
+    gf_UgRank(1, c_UPG_DASH, 1);
     gf_DashReset(1);
-    gf_UgdTap(c_MOVE_KEY_FWD);
-    gf_UgdWatch(lv_s, "single", lv_from, 0.0);
-    gf_UgdDouble(lv_s, "slow", c_MOVE_KEY_FWD, c_DASH_WINDOW + 0.25, true);
-    // A held key: its repeats are downs of a key that is down.
+    lv_from = gf_UgdPlace();
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
+    gf_DashShiftSet(1, true);
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    gf_DashShiftSet(1, false);
+    gf_UgdWatch(lv_s, "keyFirst", lv_from, gf_DashAngle(1, c_MOVE_KEY_FWD));
     gf_DashReset(1);
-    UnitSetPosition(lv_hero, gv_dbgAnchor, false);
+    lv_from = gf_UgdPlace();
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
     gf_MoveKeySet(1, c_MOVE_KEY_LEFT, true);
-    gf_MoveKeySet(1, c_MOVE_KEY_LEFT, true);
-    gf_MoveKeySet(1, c_MOVE_KEY_LEFT, true);
-    BankValueSetFromInt(gv_dbgBank, lv_s, "heldStarts", gv_dashStarts[1]);
-    BankValueSetFromInt(gv_dbgBank, lv_s, "heldRefused", gv_dashRefused[1]);
+    gf_DashShiftSet(1, true);
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
     gf_MoveKeySet(1, c_MOVE_KEY_LEFT, false);
-    // Two different keys.
+    gf_DashShiftSet(1, false);
+    gf_UgdWatch(lv_s, "diag", lv_from, gf_DashAngle(1, c_MOVE_KEY_FWD) + 45.0);
+    // The diagonal in strafe movement: the body keeps facing W's way.
     gf_DashReset(1);
-    UnitSetPosition(lv_hero, gv_dbgAnchor, false);
-    Wait(c_UG_TICK, c_timeGame);
-    lv_from = UnitGetPosition(lv_hero);
-    gf_UgdTap(c_MOVE_KEY_FWD);
-    gf_UgdTap(c_MOVE_KEY_LEFT);
-    gf_UgdWatch(lv_s, "two", lv_from, 0.0);
-    gf_UgRank(1, c_UPG_DASH, 0);
-    gf_UgdDouble(lv_s, "rank0", c_MOVE_KEY_FWD, c_UGD_GAP, true);
+    lv_from = gf_UgdPlace();
+    gf_StrafeHoldSet(1, true);
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
+    gf_MoveKeySet(1, c_MOVE_KEY_LEFT, true);
+    gf_DashShiftSet(1, true);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "sDiagStrafeAtPress", gv_holdStrafe[1]);
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    gf_MoveKeySet(1, c_MOVE_KEY_LEFT, false);
+    gf_DashShiftSet(1, false);
+    gf_StrafeHoldSet(1, false);
+    gf_UgdWatch(lv_s, "sDiag", lv_from, gf_DashAngle(1, c_MOVE_KEY_FWD) + 45.0);
 }
 
-// One cooldown (R-UPG-53): a double press 1 s after a dash does nothing;
-// one past the cooldown dashes.
-void gf_UgdCooldown () {
-    string lv_s = "dash_cooldown";
+// Negative (R-UPG-50, R-UPG-55), at rank 3: a key alone; Shift alone;
+// key repeats with Shift held; Shift repeats with a key held. At rank 0:
+// Shift and a key.
+void gf_UgdNot () {
+    string lv_s = "dash_not";
+    point lv_from;
 
     gf_UgReset(lv_s);
+    gf_UgdOpen(lv_s);
+    gf_UgRank(1, c_UPG_DASH, 3);
+    gf_DashReset(1);
+    lv_from = gf_UgdPlace();
+    gf_UgdTap(c_MOVE_KEY_FWD);
+    gf_UgdWatch(lv_s, "keyOnly", lv_from, 0.0);
+    gf_DashReset(1);
+    lv_from = gf_UgdPlace();
+    gf_DashShiftSet(1, true);
+    gf_DashShiftSet(1, false);
+    gf_UgdWatch(lv_s, "shiftOnly", lv_from, 0.0);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "shiftOnlyDowns", gv_dashShiftDowns[1]);
+    // Repeats are downs of a key that is down: one dash, not three.
+    gf_DashReset(1);
+    gf_UgdPlace();
+    gf_DashShiftSet(1, true);
+    gf_MoveKeySet(1, c_MOVE_KEY_LEFT, true);
+    gf_MoveKeySet(1, c_MOVE_KEY_LEFT, true);
+    gf_MoveKeySet(1, c_MOVE_KEY_LEFT, true);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "keyRepeatStarts", gv_dashStarts[1]);
+    gf_DashShiftSet(1, true);
+    gf_DashShiftSet(1, true);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "shiftRepeatStarts", gv_dashStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "shiftRepeatDowns", gv_dashShiftDowns[1]);
+    gf_MoveKeySet(1, c_MOVE_KEY_LEFT, false);
+    gf_DashShiftSet(1, false);
+    Wait(IntToFixed(c_UGD_LOOPS) * c_UG_TICK, c_timeGame);
+    gf_UgRank(1, c_UPG_DASH, 0);
+    gf_UgdDash(lv_s, "rank0", c_MOVE_KEY_FWD, true);
+}
+
+// The cooldown (R-UPG-53, operator 2026-12-05): a dash 1 s after one
+// starts; a press while one runs does nothing, nor one 0.25 s after its
+// end; one 0.6 s after its end starts. Raw: the clock of each step.
+void gf_UgdChain () {
+    string lv_s = "dash_chain";
+    point lv_from;
+    int lv_i;
+
+    gf_UgReset(lv_s);
+    gf_UgdOpen(lv_s);
     gf_UgRank(1, c_UPG_DASH, 1);
-    BankValueSetFromInt(gv_dbgBank, lv_s, "cooldown1000", gf_Ug1000(c_DASH_COOLDOWN));
-    gf_UgdDouble(lv_s, "a", c_MOVE_KEY_FWD, c_UGD_GAP, true);
-    gf_UgdDouble(lv_s, "b", c_MOVE_KEY_FWD, c_UGD_GAP, false);
-    Wait(c_DASH_COOLDOWN - 1.5, c_timeGame);
-    gf_UgdDouble(lv_s, "c", c_MOVE_KEY_FWD, c_UGD_GAP, false);
+    gf_UgdDash(lv_s, "a", c_MOVE_KEY_FWD, true);
+    gf_UgdDash(lv_s, "b", c_MOVE_KEY_FWD, false);
+    // Negative: a press one loop into a dash forward.
+    gf_DashReset(1);
+    gf_UgdPlace();
+    gf_UgdShiftTap(c_MOVE_KEY_FWD);
+    Wait(c_UG_TICK, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "onAtChain", gv_dashOn[1]);
+    gf_UgdShiftTap(c_MOVE_KEY_LEFT);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "duringStarts", gv_dashStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "duringCooling", gv_dashCooling[1]);
+    for (lv_i = 0; lv_i < c_UGD_LOOPS && gv_dashOn[1]; lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+    }
+    // The first dash went its own way, untouched by the press.
+    BankValueSetFromInt(gv_dbgBank, lv_s, "duringDist100", gv_dashLastDist100[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "duringOff100", FixedToInt(gf_UgdTurn(AngleBetweenPoints(gv_ugdAt, UnitGetPosition(gv_tPSUNIT[1])) - gf_DashAngle(1, c_MOVE_KEY_FWD)) * 100.0));
+    // Negative: 0.25 s after the end.
+    Wait(0.25, c_timeGame);
+    gf_UgdShiftTap(c_MOVE_KEY_FWD);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "earlyStarts", gv_dashStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "earlyCooling", gv_dashCooling[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "earlyOn", gv_dashOn[1]);
+    // 0.6 s after the end: a dash.
+    Wait(0.35, c_timeGame);
+    lv_from = UnitGetPosition(gv_tPSUNIT[1]);
+    gf_UgdShiftTap(c_MOVE_KEY_FWD);
+    gf_UgdWatch(lv_s, "late", lv_from, gf_DashAngle(1, c_MOVE_KEY_FWD));
 }
 
 // A building in the way (R-UPG-54): the dash ends before it. Raw: what the
@@ -164,75 +297,83 @@ void gf_UgdWall () {
     point lv_at;
 
     gf_UgReset(lv_s);
+    gf_UgdOpen(lv_s);
     gf_UgRank(1, c_UPG_DASH, 3);
-    lv_at = PointWithOffsetPolar(gv_dbgAnchor, 3.0, gf_DashAngle(1, c_MOVE_KEY_FWD));
+    lv_at = PointWithOffsetPolar(gv_ugdAt, 3.0, gf_DashAngle(1, c_MOVE_KEY_FWD));
     BankValueSetFromFlag(gv_dbgBank, lv_s, "wallFreeBefore", PointPathingPassable(lv_at));
     UnitCreate(1, c_UGD_WALL, c_unitCreateIgnorePlacement, 1, lv_at, 0.0);
     lv_wall = UnitLastCreated();
     Wait(0.25, c_timeGame);
     BankValueSetFromFlag(gv_dbgBank, lv_s, "wallMade", UnitIsValid(lv_wall));
     BankValueSetFromFlag(gv_dbgBank, lv_s, "wallFree", PointPathingPassable(lv_at));
-    gf_UgdDouble(lv_s, "wall", c_MOVE_KEY_FWD, c_UGD_GAP, true);
+    gf_UgdDash(lv_s, "wall", c_MOVE_KEY_FWD, true);
     BankValueSetFromInt(gv_dbgBank, lv_s, "toWall100", FixedToInt(DistanceBetweenPoints(UnitGetPosition(gv_tPSUNIT[1]), lv_at) * 100.0));
     BankSave(gv_dbgBank);
     UnitRemove(lv_wall);
     Wait(0.25, c_timeGame);
     // The same dash with the building gone goes its whole way.
-    gf_UgdDouble(lv_s, "open", c_MOVE_KEY_FWD, c_UGD_GAP, true);
+    gf_UgdDash(lv_s, "open", c_MOVE_KEY_FWD, true);
 }
 
-// A dash in a jump keeps the jump's height (O-UPG-23), and the jump keeps
-// the legs.
+// No dash in a jump (operator 2026-12-05, R-UPG-56): the press in the air
+// is refused, the jump goes on with its own height and legs. After the
+// landing a dash starts.
 void gf_UgdAir () {
     string lv_s = "dash_air";
     point lv_from;
     fixed lv_want;
+    int lv_i;
 
     gf_UgReset(lv_s);
+    gf_UgdOpen(lv_s);
     gf_UgRank(1, c_UPG_DASH, 1);
     gf_DashReset(1);
-    lv_from = UnitGetPosition(gv_tPSUNIT[1]);
+    lv_from = gf_UgdPlace();
     lv_want = gf_DashAngle(1, c_MOVE_KEY_FWD);
     BankValueSetFromFlag(gv_dbgBank, lv_s, "jumpOk", gf_JumpPress(1));
     Wait(5.0 * c_UG_TICK, c_timeGame);
     BankValueSetFromFlag(gv_dbgBank, lv_s, "airborne", gf_JumpAirborne(1));
     BankValueSetFromInt(gv_dbgBank, lv_s, "pressH100", FixedToInt(UnitGetHeight(gv_tPSUNIT[1]) * 100.0));
-    gf_UgdTap(c_MOVE_KEY_FWD);
-    gf_UgdTap(c_MOVE_KEY_FWD);
+    gf_UgdShiftTap(c_MOVE_KEY_FWD);
     BankValueSetFromFlag(gv_dbgBank, lv_s, "jumpOwns", gf_JumpOwnsLower(1));
     gf_UgdWatch(lv_s, "air", lv_from, lv_want);
     BankValueSetFromInt(gv_dbgBank, lv_s, "thumps", gv_jumpThumps[1]);
+    for (lv_i = 0; lv_i < c_UGD_LOOPS && gv_jumpPhase[1] != c_JUMP_NONE; lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+    }
     BankValueSetFromInt(gv_dbgBank, lv_s, "jumpPhase", gv_jumpPhase[1]);
-    BankSave(gv_dbgBank);
+    // Landed: a dash starts.
+    lv_from = UnitGetPosition(gv_tPSUNIT[1]);
+    gf_UgdShiftTap(c_MOVE_KEY_FWD);
+    gf_UgdWatch(lv_s, "landed", lv_from, lv_want);
 }
 
-// A hero switch ends a dash (R-UPG-55), and the body switched to has none
-// (R-UPG-13): rank 3 bought, a double press on Kerrigan.
+// A hero switch ends a dash and its swing (R-UPG-55), and the body
+// switched to has none (R-UPG-13): rank 3 bought, Shift and W on Kerrigan.
 void gf_UgdBody () {
     string lv_s = "dash_body";
-    unit lv_tosh;
     point lv_from;
 
     gf_UgReset(lv_s);
-    lv_tosh = gv_tPSUNIT[1];
+    gf_UgdOpen(lv_s);
     gf_UgRank(1, c_UPG_DASH, 3);
     gf_DashReset(1);
-    lv_from = UnitGetPosition(lv_tosh);
-    gf_UgdTap(c_MOVE_KEY_FWD);
-    gf_UgdTap(c_MOVE_KEY_FWD);
+    gf_UgdPlace();
+    gf_UgdShiftTap(c_MOVE_KEY_FWD);
     BankValueSetFromFlag(gv_dbgBank, lv_s, "onBefore", gv_dashOn[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "lowerBefore", gf_DashOwnsLower(1));
     gf_HeroSwitchTo(gv_heroKerrigan);
     Wait(2.0 * c_UG_TICK, c_timeGame);
     BankValueSetFromString(gv_dbgBank, lv_s, "bodyType", UnitGetType(gv_tPSUNIT[1]));
     BankValueSetFromFlag(gv_dbgBank, lv_s, "onAfter", gv_dashOn[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "lowerAfter", gf_DashOwnsLower(1));
     BankValueSetFromInt(gv_dbgBank, lv_s, "stepsAfter", gv_dashSteps[1]);
     lv_from = UnitGetPosition(gv_tPSUNIT[1]);
     Wait(0.5, c_timeGame);
     BankValueSetFromInt(gv_dbgBank, lv_s, "stepsLater", gv_dashSteps[1]);
     BankValueSetFromInt(gv_dbgBank, lv_s, "kerriganMoved100", FixedToInt(DistanceBetweenPoints(lv_from, UnitGetPosition(gv_tPSUNIT[1])) * 100.0));
-    BankValueSetFromFlag(gv_dbgBank, lv_s, "lowerAfter", gf_DashOwnsLower(1));
     // Kerrigan, with the rank bought: no dash.
-    gf_UgdDouble(lv_s, "k", c_MOVE_KEY_FWD, c_UGD_GAP, true);
+    gf_UgdDash(lv_s, "k", c_MOVE_KEY_FWD, true);
     gf_HeroSwitchTo(gv_heroTosh);
     Wait(0.5, c_timeGame);
     BankValueSetFromString(gv_dbgBank, lv_s, "backType", UnitGetType(gv_tPSUNIT[1]));
@@ -241,8 +382,9 @@ void gf_UgdBody () {
 
 void gf_UgDashGroup () {
     gf_UgdRanks();
+    gf_UgdOrder();
     gf_UgdNot();
-    gf_UgdCooldown();
+    gf_UgdChain();
     gf_UgdWall();
     gf_UgdAir();
     gf_UgdBody();

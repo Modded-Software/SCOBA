@@ -199,6 +199,8 @@ void gf_UpgTableArmy ();
 // systems/upgrades/dash
 void gf_DashKey (int lp_player, int lp_key, bool lp_down);
 bool gf_DashOwnsLower (int lp_player);
+trigger gt_DashKeyDown;     // Shift down (gated by the scene hold)
+trigger gt_DashKeyUp;       // Shift up (never held back)
 // systems/upgrades/grenade
 bool gf_GrenadeLeftPress (int lp_player);
 // systems/upgrades/angel

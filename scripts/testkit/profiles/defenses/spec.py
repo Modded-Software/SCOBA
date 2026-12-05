@@ -266,7 +266,6 @@ CHECKS = {"stats": check_stats, "sunken": check_sunken, "spore": check_spore}
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    checks.eq("meta", "", "realClicks", 0)
     check_placed(checks)
     group = selected_group()
     for name, fn in CHECKS.items():

@@ -88,6 +88,7 @@ trigger gf_SceneTrigger (int lp_i) {
     if (lp_i == 42) { return gt_SlowKeyDown; }
     if (lp_i == 43) { return gt_UpgDialog; }
     if (lp_i == 44) { return gt_GrenadeDown; }
+    if (lp_i == 45) { return gt_DashKeyDown; }
     return null;
 }
 

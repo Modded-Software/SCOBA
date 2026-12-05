@@ -33,6 +33,7 @@ from jumpanim.bake import (
     flight_phase,
 )
 from jumpanim.donor_check import check_donors
+from jumpanim.fling_check import check_fling
 from jumpanim.ik import (
     GATHER_REFERENCE,
     REFERENCE,
@@ -113,20 +114,24 @@ def subtree(model: m3.MODL, root: str) -> set[str]:
     return inside
 
 
-THUMP_RE = re.compile(r'const string c_JUMP_THUMP_(MODEL|SOUND) = "([^"]+)";')
-THUMP_CATALOGS = {"MODEL": ("ModelData.xml", "CModel"), "SOUND": ("SoundData.xml", "CSound")}
+THUMP_RE = re.compile(r'const string c_JUMP_(THUMP_MODEL|THUMP_SOUND|SWOOSH_SOUND) = "([^"]+)";')
+THUMP_CATALOGS = {
+    "THUMP_MODEL": ("ModelData.xml", "CModel"),
+    "THUMP_SOUND": ("SoundData.xml", "CSound"),
+    "SWOOSH_SOUND": ("SoundData.xml", "CSound"),
+}
 
 
 def check_thump(map_dir: Path, galaxy: str) -> None:
-    """R-JUMP-8: the touchdown thump ids exist in the built data."""
+    """R-JUMP-8, R-UPG-57: the thump and swoosh ids exist in the built data."""
     found = dict(THUMP_RE.findall(galaxy))
     for kind, (catalog, tag) in THUMP_CATALOGS.items():
         ident = found.get(kind)
         if ident is None:
-            fail(f"c_JUMP_THUMP_{kind} missing from the map script")
+            fail(f"c_JUMP_{kind} missing from the map script")
         text = (map_dir / "Base.SC2Data" / "GameData" / catalog).read_text(encoding="utf-8")
         if f'<{tag} id="{ident}"' not in text:
-            fail(f"jump thump {tag} {ident!r} missing from {catalog}")
+            fail(f"jump {kind.lower()} {tag} {ident!r} missing from {catalog}")
 
 
 def check_camera(map_dir: Path) -> str:
@@ -460,6 +465,9 @@ def check_jump(map_dir: Path, galaxy: str) -> None:
     model = m3.loadModel(str(map_dir / TOSH_MODEL))
     forbidden = subtree(model, UPPER_ROOT)
     check_model_clips(model, configured, forbidden)
+    # REQ-UPGRADES R-UPG-51: the dash legs, baked on the jump's Air pose.
+    for line in check_fling(model, galaxy, fail):
+        print(f"fling: {line}")
     for line in check_gait(model, galaxy):
         print(f"jump: {line}")
     # REQ-SLOW-WALK: the slow walk clips live in the same model.

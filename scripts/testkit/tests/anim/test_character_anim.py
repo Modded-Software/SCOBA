@@ -278,13 +278,18 @@ class SlowWalkTest(unittest.TestCase):
         self.assertRegex(config, r"if \(lv_profile == c_ANIM_HERO_TOSH\) \{\n\s+gf_AnimConfigAimSlow")
 
     def test_slow_key_triggers(self) -> None:
-        # Shift slows, Z zooms (operator 2026-11-21).
+        # Caps Lock turns the slow walk on and off (operator 2026-12-05; held
+        # Shift from 2026-11-21). Shift dashes. Z zooms.
         consts = app_text("core", "constants.galaxy")
-        self.assertIn("const int gv_sLOWWALK = c_keyShift;", consts)
+        self.assertIn("const int gv_sLOWWALK = c_keyCapsLock;", consts)
+        self.assertIn("const int gv_dASH = c_keyShift;", consts)
         self.assertIn("const int gv_zOOM = c_keyZ;", consts)
         text = app_text("systems", "input.galaxy")
         self.assertIn("TriggerAddEventKeyPressed(gt_SlowKeyDown, c_playerAny, gv_sLOWWALK, true,", text)
-        self.assertIn("TriggerAddEventKeyPressed(gt_SlowKeyUp, c_playerAny, gv_sLOWWALK, false,", text)
+        self.assertIn("gf_SlowWalkSet(lp_player, !gv_slowKey[lp_player]);", text)
+        # Negative: a toggle has no release trigger.
+        self.assertNotIn("gv_sLOWWALK, false,", text)
+        self.assertNotIn("gt_SlowKeyUp", app_text("core", "slow_walk.galaxy"))
 
     def test_alt_digit_keys_unchanged(self) -> None:
         # R-SLOW-7: hero switch and hall paint still require Alt.
@@ -303,7 +308,9 @@ class SlowWalkTest(unittest.TestCase):
     def test_press_is_gated_release_is_not(self) -> None:
         scene = app_text("systems", "scene.galaxy")
         self.assertIn("return gt_SlowKeyDown;", scene)
-        self.assertNotIn("return gt_SlowKeyUp;", scene)
+        self.assertIn("return gt_DashKeyDown;", scene)
+        # Negative: a release is never held back.
+        self.assertNotIn("return gt_DashKeyUp;", scene)
         count = len(re.findall(r"if \(lp_i == \d+\) \{ return gt_", scene))
         self.assertEqual(f"const int c_SCENE_TRIGGERS = {count};" in app_text("core", "scene.galaxy"), True)
 

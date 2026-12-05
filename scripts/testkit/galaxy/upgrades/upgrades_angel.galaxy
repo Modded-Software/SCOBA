@@ -117,15 +117,19 @@ void gf_UgaNone () {
     gf_UgRank(1, c_UPG_GRENADE_EXPLOSIVE, 1);
     gf_GrenadeKey(1, true);
     Wait(c_GRENADE_TAP + 3.0 * c_UG_TICK, c_timeGame);
+    // Shift and W: a dash (R-UPG-50), from open ground so it runs on.
+    UnitSetPosition(gv_tPSUNIT[1], gf_UgOpen(10.0), false);
+    gf_DashShiftSet(1, true);
     gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
     gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
-    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
-    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    gf_DashShiftSet(1, false);
     BankValueSetFromFlag(gv_dbgBank, lv_s, "aimBefore", gv_grenadeAim[1]);
     BankValueSetFromFlag(gv_dbgBank, lv_s, "dashBefore", gv_dashOn[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "dashLegsBefore", gf_DashOwnsLower(1));
     gf_UgaKill();
     BankValueSetFromFlag(gv_dbgBank, lv_s, "aimAfter", gv_grenadeAim[1]);
     BankValueSetFromFlag(gv_dbgBank, lv_s, "dashAfter", gv_dashOn[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "dashLegsAfter", gf_DashOwnsLower(1));
     BankValueSetFromInt(gv_dbgBank, lv_s, "throws", gv_grenadeThrows[1]);
     gf_GrenadeKey(1, false);
     gf_UgaSnap(lv_s, "dead");

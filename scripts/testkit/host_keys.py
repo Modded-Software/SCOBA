@@ -44,6 +44,7 @@ WATCH = {
     "s": ("s",),
     "d": ("d",),
     "shift": ("Shift_L", "Shift_R"),
+    "caps": ("Caps_Lock",),
     "ctrl": ("Control_L", "Control_R"),
     "alt": ("Alt_L", "Alt_R"),
     "space": ("space",),

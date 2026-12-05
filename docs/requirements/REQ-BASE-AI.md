@@ -19,7 +19,8 @@ In scope:
 
 - resource sites on the map;
 - a starting base and workers for each lane player;
-- the stock AI at the highest difficulty for each lane player;
+- the stock AI for each lane player: Easy on the Terran side, Cheater
+  Insane on the Zerg side (R-BASE-13);
 - the lane player's ownership of, and orders to, the units the AI makes;
 - the units the AI must leave alone.
 
@@ -89,7 +90,7 @@ Implementation lives in
 
 | ID | Requirement |
 | --- | --- |
-| R-BASE-13 | From map init the stock melee AI MUST run for each lane player at the highest stock difficulty (Cheater Insane). This includes the lane players a person plays. |
+| R-BASE-13 | From map init the stock melee AI MUST run for each lane player. The Terran lane players, the heroes' allies, MUST run at Easy; the Zerg lane players MUST run at Cheater Insane, the highest stock difficulty (operator 2026-12-05; all at Cheater Insane before). This includes the lane players a person plays. |
 | R-BASE-14 | The AI MUST do the macro: gather, build structures, train units, expand to expansion sites. It MUST also run its army, as the stock AI does. |
 | R-BASE-15 | The AI MUST run during the intro. |
 | R-BASE-16 | The lane player MUST own every AI unit. No AI unit MUST belong to another player. |

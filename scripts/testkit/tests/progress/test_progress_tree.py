@@ -51,7 +51,7 @@ def berserk_section(**changes: BankValue) -> BankSection:
         "energy1": 45400,
         "buff1": 1,
         "buff2": 0,
-        "left1000": 8500,
+        "left1000": 13500,
         "buffEnd1": 1,
         "buffEnd2": 0,
         "t1StartLife1000": 400000,

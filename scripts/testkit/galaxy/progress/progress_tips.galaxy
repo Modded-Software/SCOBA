@@ -1,0 +1,395 @@
+// Skill tooltips against the game (REQ-PROGRESSION R-PROG-87): what a
+// tooltip says a skill does, measured on the engine. The numbers of a
+// tooltip come from the data (make tooltip-check); this group checks the
+// words: who a skill reaches, and what it changes.
+// tips_blink: how far Blink takes the hero at a point 25 away.
+// tips_haste: Haste changes the hero's move speed or his weapon period.
+// tips_veil: Shadow Veil cloaks the hero and own units near him, not one far
+// off; what stays after the energy runs out.
+// tips_area: each area skill on an own unit and an enemy in its area: life
+// and the skill's behaviors on each.
+// tips_guard: Guardian Field takes damage off a hit on an own unit.
+// Engine state: positions, life, behavior counts, unit properties.
+
+const fixed c_PGP_FAR = 10.0;       // the point of an area cast, from the hero
+const fixed c_PGP_LIFE = 300.0;
+
+// A skill on the hero, as a pick does it (systems/progress/skills).
+void gf_PgpGrant (int lp_slot) {
+    gf_SkillGrant(gv_tPSUNIT[1], lp_slot, true);
+}
+
+void gf_PgpFresh (unit lp_h) {
+    UnitClearCooldowns(lp_h, false);
+    UnitSetPropertyFixed(lp_h, c_unitPropEnergy, 100.0);
+}
+
+void gf_PgpPoint (string lp_s, string lp_t, unit lp_h, string lp_abil, point lp_p) {
+    gf_PgpFresh(lp_h);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Issued", UnitIssueOrder(lp_h, OrderTargetingPoint(AbilityCommand(lp_abil, 0), lp_p), c_orderQueueReplace));
+}
+
+void gf_PgpNow (string lp_s, string lp_t, unit lp_h, string lp_abil, int lp_cmd) {
+    gf_PgpFresh(lp_h);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Issued", UnitIssueOrder(lp_h, Order(AbilityCommand(lp_abil, lp_cmd)), c_orderQueueReplace));
+}
+
+void gf_PgpCount (string lp_s, string lp_t, unit lp_u, string lp_beh) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + lp_beh, UnitBehaviorCount(lp_u, lp_beh));
+}
+
+void gf_PgpDist (string lp_s, string lp_t, point lp_a, point lp_b) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t, gf_Pg1000(DistanceBetweenPoints(lp_a, lp_b)));
+}
+
+// One Blink from the anchor at a point lp_dist away, lp_angle off the way
+// to the map centre: how far the hero went, and the cliff levels.
+void gf_PgpBlinkOne (string lp_s, string lp_t, fixed lp_dist, fixed lp_angle) {
+    unit lv_h = gv_tPSUNIT[1];
+    point lv_from;
+    point lv_to;
+    int lv_i;
+    int lv_cliffs = 0;
+
+    UnitSetPosition(lv_h, gv_dbgAnchor, false);
+    Wait(0.25, c_timeGame);
+    lv_from = UnitGetPosition(lv_h);
+    lv_to = PointWithOffsetPolar(lv_from, lp_dist, AngleBetweenPoints(lv_from, Point(128.0, 128.0)) + lp_angle);
+    // Cliff level changes on the line, probed each cell.
+    for (lv_i = 1; lv_i <= FixedToInt(lp_dist); lv_i += 1) {
+        if (PointPathingCliffLevel(PointWithOffsetPolar(lv_from, IntToFixed(lv_i), AngleBetweenPoints(lv_from, lv_to))) != PointPathingCliffLevel(PointWithOffsetPolar(lv_from, IntToFixed(lv_i - 1), AngleBetweenPoints(lv_from, lv_to)))) {
+            lv_cliffs += 1;
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Cliffs", lv_cliffs);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "ToPathable", PointPathingPassable(lv_to));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "ToSeen", VisIsVisibleForPlayer(1, lv_to));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "At14Seen", VisIsVisibleForPlayer(1, PointWithOffsetPolar(lv_from, 14.0, AngleBetweenPoints(lv_from, lv_to))));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "At16Seen", VisIsVisibleForPlayer(1, PointWithOffsetPolar(lv_from, 16.0, AngleBetweenPoints(lv_from, lv_to))));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "At30Seen", VisIsVisibleForPlayer(1, PointWithOffsetPolar(lv_from, 30.0, AngleBetweenPoints(lv_from, lv_to))));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "FromCliff", FixedToInt(PointPathingCliffLevel(lv_from)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ToCliff", FixedToInt(PointPathingCliffLevel(lv_to)));
+    gf_PgpDist(lp_s, lp_t + "Aim1000", lv_from, lv_to);
+    gf_PgpPoint(lp_s, lp_t, lv_h, "ZeratulBlink", lv_to);
+    Wait(1.5, c_timeGame);
+    gf_PgpDist(lp_s, lp_t + "Moved1000", lv_from, UnitGetPosition(lv_h));
+    gf_PgpDist(lp_s, lp_t + "Left1000", UnitGetPosition(lv_h), lv_to);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Energy1000", gf_PgbEnergy(lv_h));
+    BankSave(gv_dbgBank);
+}
+
+// Blink (range 40 in the ability) at 12, 25 and 35, three ways.
+void gf_PgpBlink () {
+    string lv_s = "tips_blink";
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gf_PgpGrant(13);
+    gf_PgpBlinkOne(lv_s, "a", 12.0, 0.0);
+    gf_PgpBlinkOne(lv_s, "b", 25.0, 0.0);
+    gf_PgpBlinkOne(lv_s, "c", 25.0, 90.0);
+    gf_PgpBlinkOne(lv_s, "d", 25.0, -90.0);
+    gf_PgpBlinkOne(lv_s, "e", 30.0, 0.0);
+    gf_PgpBlinkOne(lv_s, "f", 38.0, 0.0);
+    UnitSetPosition(gv_tPSUNIT[1], gv_dbgAnchor, false);
+    gf_PgkClear(1);
+}
+
+void gf_PgpHasteRow (string lp_s, string lp_t, unit lp_h) {
+    int lv_w;
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Speed1000", gf_Pg1000(UnitGetPropertyFixed(lp_h, c_unitPropMovementSpeed, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Weapons", UnitWeaponCount(lp_h));
+    for (lv_w = 1; lv_w <= UnitWeaponCount(lp_h); lv_w += 1) {
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Weapon" + IntToString(lv_w), UnitWeaponGet(lp_h, lv_w));
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Period" + IntToString(lv_w) + "x1000", gf_Pg1000(UnitWeaponPeriod(lp_h, lv_w)));
+    }
+    gf_PgpCount(lp_s, lp_t, lp_h, "HydraliskFrenzy");
+}
+
+// Hits on the haste target: a damage event counter.
+unit gv_pgpTarget;
+int gv_pgpHits;
+trigger gt_PgpHit;
+
+bool gt_PgpHit_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    gv_pgpHits += 1;
+    return true;
+}
+
+// The hero's attack order on the target for lp_time: the hits counted.
+int gf_PgpAttackHits (unit lp_h, fixed lp_time) {
+    gv_pgpHits = 0;
+    UnitIssueOrder(lp_h, OrderTargetingUnit(AbilityCommand("attack", 0), gv_pgpTarget), c_orderQueueReplace);
+    Wait(lp_time, c_timeGame);
+    UnitIssueOrder(lp_h, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    return gv_pgpHits;
+}
+
+// Haste: the hero before and after the cast; his hits in 7 s each.
+void gf_PgpHaste () {
+    string lv_s = "tips_haste";
+    unit lv_h = gv_tPSUNIT[1];
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gf_PgpGrant(2);
+    gv_pgpTarget = gf_PgbUnit("Marine", 4, gf_PgAt(5.0), 5000.0);
+    if (gt_PgpHit == null) {
+        gt_PgpHit = TriggerCreate("gt_PgpHit_Func");
+        TriggerAddEventUnitDamaged(gt_PgpHit, UnitRefFromVariable("gv_pgpTarget"), c_unitDamageTypeAny, c_unitDamageEither, null);
+    }
+    Wait(0.25, c_timeGame);
+    gf_PgpHasteRow(lv_s, "before", lv_h);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "beforeHits", gf_PgpAttackHits(lv_h, 7.0));
+    gf_PgpNow(lv_s, "cast", lv_h, "HydraliskFrenzy", 0);
+    Wait(0.25, c_timeGame);
+    gf_PgpHasteRow(lv_s, "after", lv_h);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "afterLeft1000", gf_Pg1000(UnitBehaviorDuration(lv_h, "HydraliskFrenzy")));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "afterHits", gf_PgpAttackHits(lv_h, 7.0));
+    // About 16.5 s after the cast: the buff and the speed are gone.
+    Wait(9.0, c_timeGame);
+    gf_PgpHasteRow(lv_s, "end", lv_h);
+    BankSave(gv_dbgBank);
+    UnitBehaviorRemove(lv_h, "HydraliskFrenzy", 1);
+    UnitRemove(gv_pgpTarget);
+    gf_PgkClear(1);
+}
+
+void gf_PgpVeilRow (string lp_s, string lp_t, unit lp_h, unit lp_near, unit lp_far) {
+    gf_PgpCount(lp_s, lp_t + "Hero", lp_h, "BansheeCloak");
+    gf_PgpCount(lp_s, lp_t + "Hero", lp_h, "CloakField");
+    gf_PgpCount(lp_s, lp_t + "Near", lp_near, "CloakFieldEffect");
+    gf_PgpCount(lp_s, lp_t + "Far", lp_far, "CloakFieldEffect");
+}
+
+// Shadow Veil on; an own Marine at 3 and one at 10; then no energy left.
+void gf_PgpVeil () {
+    string lv_s = "tips_veil";
+    unit lv_h = gv_tPSUNIT[1];
+    point lv_at = UnitGetPosition(lv_h);
+    unit lv_near;
+    unit lv_far;
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gf_PgpGrant(21);
+    lv_near = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, 3.0, 0.0), c_PGP_LIFE);
+    lv_far = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, -10.0, 0.0), c_PGP_LIFE);
+    Wait(0.25, c_timeGame);
+    gf_PgpNow(lv_s, "on", lv_h, "BansheeCloak", 0);
+    Wait(1.0, c_timeGame);
+    gf_PgpVeilRow(lv_s, "on", lv_h, lv_near, lv_far);
+    UnitSetPropertyFixed(lv_h, c_unitPropEnergy, 0.0);
+    Wait(2.0, c_timeGame);
+    gf_PgpVeilRow(lv_s, "empty", lv_h, lv_near, lv_far);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "emptyEnergy1000", gf_PgbEnergy(lv_h));
+    BankSave(gv_dbgBank);
+    UnitBehaviorRemove(lv_h, "CloakField", 1);
+    UnitBehaviorRemove(lv_h, "BansheeCloak", 1);
+    UnitRemove(lv_near);
+    UnitRemove(lv_far);
+    gf_PgkClear(1);
+}
+
+// An own and an enemy Marine with c_PGP_LIFE, at lp_at.
+unit gv_pgpOwn;
+unit gv_pgpFoe;
+
+void gf_PgpPair (point lp_at) {
+    gv_pgpOwn = gf_PgbUnit("Marine", 1, PointWithOffset(lp_at, 0.0, 1.0), c_PGP_LIFE);
+    gv_pgpFoe = gf_PgbUnit("Marine", 4, PointWithOffset(lp_at, 0.0, -1.0), c_PGP_LIFE);
+}
+
+void gf_PgpPairRow (string lp_s, string lp_t, string lp_beh1, string lp_beh2) {
+    gf_PgbLife(lp_s, lp_t + "Own", gv_pgpOwn);
+    gf_PgbLife(lp_s, lp_t + "Foe", gv_pgpFoe);
+    gf_PgbLife(lp_s, lp_t + "Hero", gv_tPSUNIT[1]);
+    if (lp_beh1 != "") {
+        gf_PgpCount(lp_s, lp_t + "Own", gv_pgpOwn, lp_beh1);
+        gf_PgpCount(lp_s, lp_t + "Foe", gv_pgpFoe, lp_beh1);
+    }
+    if (lp_beh2 != "") {
+        gf_PgpCount(lp_s, lp_t + "Own", gv_pgpOwn, lp_beh2);
+        gf_PgpCount(lp_s, lp_t + "Foe", gv_pgpFoe, lp_beh2);
+    }
+}
+
+void gf_PgpPairEnd () {
+    UnitRemove(gv_pgpOwn);
+    UnitRemove(gv_pgpFoe);
+}
+
+// One point-target area skill (slot lp_slot) at c_PGP_FAR: the pair inside
+// its area after lp_wait.
+void gf_PgpAreaPoint (string lp_s, string lp_t, int lp_slot, string lp_abil, fixed lp_dist, fixed lp_wait, string lp_beh1, string lp_beh2) {
+    point lv_p = gf_PgAt(lp_dist);
+
+    gf_PgpGrant(lp_slot);
+    gf_PgpPair(lv_p);
+    Wait(0.25, c_timeGame);
+    gf_PgpPoint(lp_s, lp_t, gv_tPSUNIT[1], lp_abil, lv_p);
+    Wait(lp_wait, c_timeGame);
+    gf_PgpPairRow(lp_s, lp_t, lp_beh1, lp_beh2);
+    BankSave(gv_dbgBank);
+    gf_PgpPairEnd();
+}
+
+// Time Warp: the cast's cost and cooldown, and what is on the pair at
+// three times.
+void gf_PgpWarp (string lp_s) {
+    unit lv_h = gv_tPSUNIT[1];
+    point lv_p = gf_PgAt(c_PGP_FAR);
+    unit lv_near;
+    int lv_i;
+
+    gf_PgpGrant(11);
+    gf_PgpPair(lv_p);
+    lv_near = gf_PgbUnit("Marine", 4, PointWithOffset(UnitGetPosition(lv_h), -2.0, 0.0), c_PGP_LIFE);
+    Wait(0.25, c_timeGame);
+    gf_PgpPoint(lp_s, "warp", lv_h, "TemporalField", lv_p);
+    for (lv_i = 1; lv_i <= 3; lv_i += 1) {
+        Wait(0.75, c_timeGame);
+        gf_PgpPairRow(lp_s, "warp" + IntToString(lv_i), "TemporalRiftUnit", "TemporalField");
+        gf_PgpCount(lp_s, "warp" + IntToString(lv_i) + "Hero", lv_h, "TemporalRiftUnit");
+        gf_PgpCount(lp_s, "warp" + IntToString(lv_i) + "NearFoe", lv_near, "TemporalRiftUnit");
+        gf_PgpCount(lp_s, "warp" + IntToString(lv_i) + "Foe", gv_pgpFoe, "VortexBehaviorEnemy");
+        BankValueSetFromInt(gv_dbgBank, lp_s, "warp" + IntToString(lv_i) + "OwnSpeed1000", gf_Pg1000(UnitGetPropertyFixed(gv_pgpOwn, c_unitPropMovementSpeed, c_unitPropCurrent)));
+        BankValueSetFromInt(gv_dbgBank, lp_s, "warp" + IntToString(lv_i) + "FoeSpeed1000", gf_Pg1000(UnitGetPropertyFixed(gv_pgpFoe, c_unitPropMovementSpeed, c_unitPropCurrent)));
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "warpEnergy1000", gf_PgbEnergy(lv_h));
+    // Probes of the chain, one link at a time, on the enemy at the point.
+    UnitCreateEffectUnit(lv_h, "TemporalFieldApplyBehavior", gv_pgpFoe);
+    gf_PgpCount(lp_s, "warpApply", gv_pgpFoe, "TemporalRiftUnit");
+    gf_PgpCount(lp_s, "warpApply", gv_pgpFoe, "TemporalField");
+    Wait(0.5, c_timeGame);
+    UnitCreateEffectPoint(lv_h, "TemporalFieldSearchArea", lv_p);
+    gf_PgpCount(lp_s, "warpSearch", gv_pgpFoe, "TemporalRiftUnit");
+    gf_PgpCount(lp_s, "warpSearch", gv_pgpFoe, "TemporalField");
+    // Control: Blinding Cloud's search, the same filter form, at the same point.
+    UnitCreateEffectPoint(lv_h, "BlindingCloudSearch", lv_p);
+    gf_PgpCount(lp_s, "warpCloud", gv_pgpFoe, "BlindingCloud");
+    // The same search on the enemy with no stun (gf_PgUnit stuns it).
+    Wait(0.5, c_timeGame);
+    UnitSetState(gv_pgpFoe, c_unitStateStunned, false);
+    UnitCreateEffectPoint(lv_h, "TemporalFieldSearchArea", lv_p);
+    gf_PgpCount(lp_s, "warpFree", gv_pgpFoe, "TemporalRiftUnit");
+    UnitSetState(gv_pgpFoe, c_unitStateStunned, true);
+    Wait(0.5, c_timeGame);
+    UnitBehaviorAdd(gv_pgpFoe, "TemporalRiftUnit", lv_h, 1);
+    gf_PgpCount(lp_s, "warpAdd", gv_pgpFoe, "TemporalRiftUnit");
+    // The engine's catalog of the search and the field.
+    BankValueSetFromInt(gv_dbgBank, lp_s, "warpAreaCount", CatalogFieldValueCount(c_gameCatalogEffect, "TemporalFieldSearchArea", "AreaArray", 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, "warpArea0", CatalogFieldValueGet(c_gameCatalogEffect, "TemporalFieldSearchArea", "AreaArray[0].Effect", 1) + "/" + CatalogFieldValueGet(c_gameCatalogEffect, "TemporalFieldSearchArea", "AreaArray[0].Radius", 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, "warpFilters", CatalogFieldValueGet(c_gameCatalogEffect, "TemporalFieldSearchArea", "SearchFilters", 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, "warpImpact", CatalogFieldValueGet(c_gameCatalogEffect, "TemporalFieldSearchArea", "ImpactLocation.Value", 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "warpPeriodicCount", CatalogFieldValueCount(c_gameCatalogEffect, "TemporalFieldCreatePersistent", "PeriodicEffectArray", 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, "warpWhere", CatalogFieldValueGet(c_gameCatalogEffect, "TemporalFieldCreatePersistent", "WhichLocation.Value", 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, "warpAbilEffect", CatalogFieldValueGet(c_gameCatalogAbil, "TemporalField", "Effect[0]", 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "warpCd1000", gf_PgbCd(lv_h, "TemporalField"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "warpOrders", UnitOrderCount(lv_h));
+    if (UnitOrderCount(lv_h) > 0) {
+        BankValueSetFromString(gv_dbgBank, lp_s, "warpOrder", AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(lv_h, 0))));
+    }
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_near);
+    gf_PgpPairEnd();
+}
+
+void gf_PgpArea () {
+    string lv_s = "tips_area";
+    unit lv_h = gv_tPSUNIT[1];
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroBlock", UnitBehaviorCount(lv_h, "SCOBAFriendlyFireBlock"));
+    // Time Warp first: a Vortex left at the same point puts units in stasis,
+    // and the field skips them (run progress/20261205-185001). Then the
+    // rest of its 9 s, so no field is left for the next skill.
+    gf_PgpWarp(lv_s);
+    Wait(6.0, c_timeGame);
+    // Psionic Storm: about 5 s of pulses.
+    gf_PgpAreaPoint(lv_s, "storm", 14, "KarassPsiStorm", c_PGP_FAR, 6.0, "KarassPsiStorm", "");
+    // Nuclear Strike: 20 away, outside its 12; down after about 4.25 s.
+    gf_PgpAreaPoint(lv_s, "nuke", 22, "HeroNuclearStrike", 20.0, 6.5, "", "");
+    // Vortex, Blinding Cloud, Time Warp: what each puts on the units inside.
+    gf_PgpAreaPoint(lv_s, "vortex", 19, "ArtanisVortex", c_PGP_FAR, 1.0, "VortexBehavior", "VortexBehaviorEnemy");
+    gf_PgpAreaPoint(lv_s, "cloud", 5, "BlindingCloud", c_PGP_FAR, 1.0, "BlindingCloud", "");
+    // Psionic Shockwave: around the hero. The lift and stun last 0.875 s.
+    gf_PgpGrant(23);
+    gf_PgpPair(PointWithOffset(UnitGetPosition(lv_h), 3.0, 0.0));
+    Wait(0.25, c_timeGame);
+    gf_PgpNow(lv_s, "wave", lv_h, "ZHybridPsionicShockwave", 0);
+    Wait(0.375, c_timeGame);
+    gf_PgpPairRow(lv_s, "waveHold", "ZHybridPsionicShockwaveHeightAndStun", "");
+    Wait(2.0, c_timeGame);
+    gf_PgpPairRow(lv_s, "wave", "", "");
+    BankSave(gv_dbgBank);
+    gf_PgpPairEnd();
+    gf_PgkClear(1);
+}
+
+// Irradiate on an enemy; an own Marine 2 from it. 4 s of burns.
+void gf_PgpIrradiate () {
+    string lv_s = "tips_irradiate";
+    point lv_p = gf_PgAt(c_PGP_FAR);
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gf_PgpGrant(6);
+    gf_PgpPair(lv_p);
+    Wait(0.25, c_timeGame);
+    gf_PgbCast(lv_s, "cast", gv_tPSUNIT[1], "Irradiate", gv_pgpFoe, true);
+    Wait(3.0, c_timeGame);
+    gf_PgpPairRow(lv_s, "burn", "Irradiate", "");
+    BankSave(gv_dbgBank);
+    gf_PgpPairEnd();
+    gf_PgkClear(1);
+}
+
+// Guardian Field: an own Marine 3 from the hero, a twin 20 off; each takes
+// one Mind Blast (80, splash) from an enemy.
+void gf_PgpGuard () {
+    string lv_s = "tips_guard";
+    unit lv_h = gv_tPSUNIT[1];
+    point lv_at = UnitGetPosition(lv_h);
+    unit lv_in;
+    unit lv_out;
+    unit lv_src;
+
+    gf_PgReset(lv_s);
+    gf_PgkClear(1);
+    gf_PgpGrant(4);
+    lv_in = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, 3.0, 0.0), c_PGP_LIFE);
+    lv_out = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, -20.0, 0.0), c_PGP_LIFE);
+    lv_src = gf_PgUnit("Hellion", 4, PointWithOffset(lv_at, 0.0, 6.0));
+    Wait(0.25, c_timeGame);
+    gf_PgpNow(lv_s, "cast", lv_h, "GuardianShield", 0);
+    Wait(1.0, c_timeGame);
+    gf_PgpCount(lv_s, "in", lv_in, "GuardianShield");
+    gf_PgpCount(lv_s, "out", lv_out, "GuardianShield");
+    UnitCreateEffectUnit(lv_src, c_PGB_HIT, lv_in);
+    UnitCreateEffectUnit(lv_src, c_PGB_HIT, lv_out);
+    Wait(0.25, c_timeGame);
+    gf_PgbLife(lv_s, "in", lv_in);
+    gf_PgbLife(lv_s, "out", lv_out);
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_in);
+    UnitRemove(lv_out);
+    UnitRemove(lv_src);
+    gf_PgkClear(1);
+}
+
+void gf_PgTips () {
+    gf_PgpBlink();
+    gf_PgpHaste();
+    gf_PgpVeil();
+    // Irradiate before the area skills: a Vortex left at the same point
+    // keeps units in stasis (run progress/20261205-185454).
+    gf_PgpIrradiate();
+    gf_PgpArea();
+    gf_PgpGuard();
+}

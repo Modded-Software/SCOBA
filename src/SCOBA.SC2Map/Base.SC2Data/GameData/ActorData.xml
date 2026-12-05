@@ -115,9 +115,50 @@
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
         <Scale value="2.000000"/>
     </CActorUnit>
+    <!-- Skill area visuals (operator 2026-12-05, R-PROG-83): each area model
+         scaled by new radius / stock radius (EffectData), times its stock
+         scale. Nuke: rings x1.5, squib 2 -> 3; tree and foliage radii x1.5. -->
     <CActorSquib id="HeroNukeExplode">
-        <Map index="None" Scale="2.000000"/>
+        <Map index="None" Scale="3.000000"/>
     </CActorSquib>
+    <CActorRegionCircle id="NukeTreeKiller">
+        <Radius value="12.000000"/>
+    </CActorRegionCircle>
+    <CActorFoliageFXSpawner id="HeroNukeFoliageFXSpawner">
+        <Radius value="7.500000"/>
+    </CActorFoliageFXSpawner>
+    <!-- Guardian Shield 12 / stock 4. -->
+    <CActorModel id="GuardianShield">
+        <Scale value="3.000000"/>
+    </CActorModel>
+    <!-- Blinding Cloud 6 / stock 2. -->
+    <CActorModel id="BlindingCloud">
+        <Scale value="3.000000"/>
+    </CActorModel>
+    <!-- Time Warp 7.5 / stock 3.5. -->
+    <CActorModel id="TemporalFieldModel">
+        <Scale value="2.142857"/>
+    </CActorModel>
+    <!-- Vortex 6 / stock 2.5. -->
+    <CActorModel id="VortexModel">
+        <Scale value="2.400000"/>
+    </CActorModel>
+    <!-- Psi Storm 6 / stock 2, times the stock scale 1.3. -->
+    <CActorModel id="KarassPsiStormModel">
+        <Scale value="3.900000"/>
+    </CActorModel>
+    <!-- Stunning Blast 7.5 / stock 2.5. -->
+    <CActorModel id="StunningBlastImpact">
+        <Scale value="3.000000"/>
+    </CActorModel>
+    <!-- Mind Blast 4.5 / stock 2. -->
+    <CActorModel id="MindBlastImpact">
+        <Scale value="2.250000"/>
+    </CActorModel>
+    <!-- Psionic Shockwave 6 + bonus 0.5 / stock 1 + 0.5. -->
+    <CActorModel id="ZHybridPsionicShockwave">
+        <Scale value="4.333333"/>
+    </CActorModel>
     <CActorUnit id="Hive">
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
         <Scale value="3.000000"/>
@@ -395,6 +436,15 @@
     <!-- Tosh .................................................................................. -->
     <!--                                                                                         -->
     <CActorModel id="ToshSCOBA">
+        <AnimBlendTime value="0.000000"/>
+    </CActorModel>
+    <!-- Dash trail (operator 2026-12-05, REQ-UPGRADES R-UPG-58): a still
+         copy of Tosh, made by systems/upgrades/dash_ghost.galaxy. Same
+         model and scale as ToshSCOBAUnit (keep the two equal). The script
+         copies the pose (AnimCopy), freezes it, fades it out and destroys it. -->
+    <CActorModel id="ScobaDashGhost">
+        <Model value="ToshSCOBA"/>
+        <Scale value="0.675000"/>
         <AnimBlendTime value="0.000000"/>
     </CActorModel>
     <!-- Aim shot miss in water: a small splash on the surface (quake.galaxy

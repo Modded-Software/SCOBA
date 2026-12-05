@@ -62,7 +62,7 @@ void gf_UgbSlots (string lp_s, string lp_t) {
         BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Gray" + lv_n, BoolToInt(DialogControlGetPropertyAsBool(gv_upgSlotIcon[lv_i], c_triggerControlPropertyDesaturated, 1)));
         BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Icon" + lv_n, DialogControlGetPropertyAsString(gv_upgSlotIcon[lv_i], c_triggerControlPropertyImage, 1));
         BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "IconWant" + lv_n, gv_upgRowIcon[lv_row]);
-        BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Effect" + lv_n, gf_UpgHeroTipOf(lv_row, MinI(gf_UpgRankOf(1, lv_row) + 1, gv_upgRowRanks[lv_row])));
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Effect" + lv_n, gf_UpgHeroTipOf(lv_row, gf_UpgRankOf(1, lv_row)));
     }
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "SlotsLost", gv_upgSlotsLost[1]);
     BankSave(gv_dbgBank);

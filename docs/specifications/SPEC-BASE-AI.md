@@ -27,7 +27,7 @@ can judge it.
 | R-BASE-10 | [planned] | `start`: 12 workers; one Overlord for Zerg |
 | R-BASE-11 | [planned] | `start`: minerals 50, vespene 0 |
 | R-BASE-12 | [planned] | `others`: players 7 and 8, no town hall, no worker, resources unchanged |
-| R-BASE-13 | [planned] | `start`: difficulty 10 per lane player; `macro`: activity for players 1 to 6 |
+| R-BASE-13 | [planned] | Changed 2026-12-05. `start`: difficulty 2 per Terran lane player, 10 per Zerg one (`baseai_common.difficulty_of`); `macro`: activity for players 1 to 6 |
 | R-BASE-14 | [planned] | `macro`: workers, minerals collected, a new structure, a trained unit; `expand`: a town hall at an expansion site |
 | R-BASE-15 | [planned] | `intro`: activity while the intro state is LOOP |
 | R-BASE-16 | [planned] | `macro`: owner of every new unit near a base is its lane player |
@@ -204,7 +204,11 @@ These units are not excluded.
 
 `gf_BaseAiStart(player)`, right after 4.3, for players 1 to 6:
 
-- `PlayerSetDifficulty(player, c_skirChInsane)` (A3);
+- `PlayerSetDifficulty(player, gf_BaseAiDifficulty(player))` (A3):
+  `c_BASE_AI_DIFFICULTY_ALLY` (`c_skirEasy`, 2) for the Terran lane
+  players (`gf_RosterTerranPlayer`), `c_BASE_AI_DIFFICULTY_ENEMY`
+  (`c_skirChInsane`, 10) for the Zerg ones (R-BASE-13, operator
+  2026-12-05);
 - the body of `AIMeleeStart` (F2) with the main site point in place of
   `PlayerStartLocation(player)` (A4). The map has no start location (F6).
 - Players 7 and 8 are not touched (R-BASE-12, 19).
@@ -556,7 +560,7 @@ is one bank section. Windows are in game time.
 | --- | --- | --- |
 | `probe` | A1 to A8, with raw values. Runs first, before feature code, on a harness-made base. | The control Marine of A5 is recorded, so the exclusion is measured against a unit left included. |
 | `sites` | Per site: 8 mineral fields and 2 geysers inside the site radius, alive, owner 0. 13 sites. | No mineral field or geyser outside every site radius. |
-| `start` | Per lane player at 1 game second: 1 town hall of the right type within 2 of its main site point; 12 workers; 1 Overlord for Zerg, 0 for Terran; minerals 50; vespene 0; difficulty 10. | No town hall of the other race for the player. |
+| `start` | Per lane player at 1 game second: 1 town hall of the right type within 2 of its main site point; 12 workers; 1 Overlord for Zerg, 0 for Terran; minerals 50; vespene 0; difficulty 2 for Terran, 10 for Zerg. | No town hall of the other race for the player. |
 | `macro` | All six lane owners, waves on, 8 game minutes, the operator in the Alt+4 Wraith. Per owner: minerals collected; workers, supply made, makers, fighters at t480; supply used plus supply lost (R-BASE-33: a harness death counter adds `c_unitPropSuppliesUsed` of every dying owner unit) grows within every 2 minutes; an owner whose fighters fell makes new fighters within 2 minutes (`FightersMade` counter). Terran halls: a CC links the measured footprint (R-FP-10) and its engine grid blocks every measured cell; an Orbital Command links `FootprintSCOBAHall1x1`; `PlacementFootprint` `FootprintSCOBAHall1x1`. Wraith flight as in `flight`. | Not supply-capped for 2 minutes. Hall: a Barracks refused at the four leg centres (±6, ±6); origin open; none of 4 directions blocked at 1.0 (R-BASE-30). Raw: the grid. |
 | `hall` | The first Terran lane owner, no waves, a script-controlled hall at a clear point A and a landing point B at least 20 away (19x19 pathable each). The engine pathing grid (36x36 sub-cells of 0.5) at A and B against the feet outline the build generates. Before: both open, a Barracks fits at each leg centre. Built by an SCV: grid A equals the cells, legs refuse a Barracks, origin open. Killed under construction: open. Created: equals; one SCV mines from a field 11 south in 25 s. Lift-off (4 s): both open. Land at B (polled up to 60 game s, then 2 s): B equals, A open. Killed: open. Last: lanes 1-3 started by the game path (`gf_BaseAiCreateLane`); each starting CC covers every cell and stands within half a cell per axis of its start point (the cell-centre snap). | Nothing blocked while flying, at the old point, or after death. Origin and 1.0 open on the ground. |
 | `gas` | Runs by name only (about 5 min). Lanes 1 and 4 (owners 9, 10): no AI; a script worker builds on a placed geyser; geyser, building under construction and finished building block the 6x6 (R-BASE-35). AI lanes (owners 11 to 14), 240 game s: a finished gas building on both placed geysers, 3 crew workers each, all counted as AI units, gas taken from each geyser, `GasCollected` > 0 at t180 and higher at t240 (R-BASE-36). Last, one case per owner: owner 11's gas building on its first geyser is killed (slot free after two looks, crew not script controlled and gathering again, a new build within 30 game s); a crew member of owner 12 gets a move order (it leaves the crew, is not script controlled, still an AI unit, the crew is full again, the AI gives it a gather or build order within 30 game s); owner 13's gas building is set to 0 gas (slot free, crew handed back, still free 20 game s later, no builder sent to its geyser). Raw: `CrewScript` (the engine's script-control mark). Probe modes by environment (`SC2_BA_GAS_SCAN`, `HELP`, `RING`, `TOWN`, `EXTRA`) turn the map's gas orders off. | Bare ground takes no gas building. No map gas order at t1. No map gas order for owners 9 and 10. No worker script controlled without gas work (`Stuck` 0), at the end and after the kill. |
@@ -597,7 +601,7 @@ Regression, full suites on the same build: `combat`, `tps`, `intro`,
   It can build where pods land. The engine moves a unit off a blocked
   cell. Not tested yet.
 - **Workers under fire.** Waves and heroes pass close to the main sites.
-- **Load.** Six AIs at the highest difficulty, plus waves and air creeps.
+- **Load.** Six AIs (three Easy, three Cheater Insane), plus waves and air creeps.
 - **Test time.** `macro` and `expand` need minutes of game time. They are
   the slowest groups of the kit.
 

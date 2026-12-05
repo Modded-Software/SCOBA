@@ -874,18 +874,20 @@
          and Rotting Bile (+25%: 0.25) in the swarm data. The progress group
          `berserk` measures the damage. -->
     <!-- Skill balance (REQ-PROGRESSION 3.9, SPEC-PROGRESSION 11): times
-         shorter than each skill's cooldown; a hold at most 3 s. -->
+         shorter than each skill's cooldown; a hold at most 3 s. Operator
+         2026-12-05: 1.5 times the times of 2026-12-02, cut to 0.5 s below
+         the cooldown; the holds and stuns at 3 s. -->
     <CBehaviorBuff id="SCOBASpectreShield">
         <EditorCategories value="AbilityorEffectType:Units"/>
         <Alignment value="Positive"/>
         <InfoIcon value="Assets\Textures\BTN-Ability-Protoss-HardenedShields.dds"/>
         <DisplayDuration index="Self" value="1"/>
         <DisplayDuration index="Ally" value="1"/>
-        <Duration value="6"/>
+        <Duration value="9"/>
         <DamageResponse Chance="1" ModifyFraction="0.5"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="VoodooShield">
-        <Duration value="5"/>
+        <Duration value="7.5"/>
         <Modification>
             <VitalMaxArray index="Shields" value="60"/>
         </Modification>
@@ -895,29 +897,34 @@
             <VitalMaxArray index="Shields" value="60"/>
         </Modification>
     </CBehaviorBuff>
+    <!-- Haste (operator 2026-12-05): +50% move speed, 15 s. The stock buff
+         changed the attack speed only, and nothing was measured (run
+         progress/20261205-181136: same walk speed, 46 and 47 hits in 7 s).
+         15 s is longer than the 8 s cooldown: Haste can be kept up. -->
     <CBehaviorBuff id="HydraliskFrenzy">
-        <Duration value="5"/>
+        <Duration value="15"/>
+        <Modification AttackSpeedMultiplier="1" UnifiedMoveSpeedFactor="0.5"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="ZHybridGravitonPrison">
-        <Duration value="2.5"/>
+        <Duration value="3"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="Irradiate">
-        <Duration value="8"/>
+        <Duration value="11.5"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="ForceFieldFate">
-        <Duration value="8"/>
+        <Duration value="11.5"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="InvulnerabilityShield">
-        <Duration value="4"/>
+        <Duration value="6"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="MindBlastStun">
-        <Duration value="2"/>
+        <Duration value="3"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="StunningBlast">
-        <Duration value="2.5"/>
+        <Duration value="3"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="Frenzy">
-        <Duration value="10"/>
+        <Duration value="15"/>
         <InfoIcon value="Assets\Textures\btn-ability-kerrigan-fury.dds"/>
         <InfoFlags index="Hidden" value="0"/>
         <Modification>

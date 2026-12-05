@@ -81,6 +81,8 @@ class HeroRig(BaseModel):
     # The stock clip the grenade pose and throw are baked from; "" for none
     # (heroanim.throw, REQ-UPGRADES R-UPG-32).
     throw_source: str = ""
+    # Bones of always-on model lights the bake switches off (heroanim.lights).
+    dark_lights: tuple[str, ...] = ()
 
     @property
     def aim_pose_clip(self) -> str:
@@ -124,6 +126,8 @@ HEROES: dict[str, HeroRig] = {
         head_bone="BoneHead",
         # Operator 2026-12-02: the grenade aim pose comes from Spell A.
         throw_source="Spell A",
+        # Operator 2026-12-05: no hero glow. Star2Omni05 (the muzzle flash) stays.
+        dark_lights=("Star2Omni01",),
     ),
     "kerrigan": HeroRig(
         entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\zerg\kerrigan\kerrigan.m3",

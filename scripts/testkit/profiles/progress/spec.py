@@ -89,6 +89,7 @@ from .progress_stats import (
     check_stat_regen,
     check_stat_switch,
 )
+from .progress_tips import check_tips
 from .progress_tree import check_tree
 from .progress_wallet import check_wallet
 from .progress_wol import check_wol
@@ -173,6 +174,7 @@ __all__ = [
     "check_stat_regen",
     "check_stat_switch",
     "check_stats",
+    "check_tips",
     "check_tree",
     "check_wallet",
     "check_weapon",
@@ -207,6 +209,7 @@ GROUPS = (
     "tree",
     "reset",
     "balance",
+    "tips",
 )
 HARNESS = ROOT / "scripts" / "testkit" / "galaxy"
 # The harness files in their include order: what the groups share, the
@@ -226,6 +229,7 @@ HARNESS_FILES = (
     HARNESS / "progress" / "progress_tree.galaxy",
     HARNESS / "progress" / "progress_reset.galaxy",
     HARNESS / "progress" / "progress_balance.galaxy",
+    HARNESS / "progress" / "progress_tips.galaxy",
     HARNESS / "progress" / "progress.galaxy",
 )
 
@@ -285,13 +289,13 @@ CHECKS = {
     "tree": check_tree,
     "reset": check_reset,
     "balance": check_balance,
+    "tips": check_tips,
 }
 
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.true("meta", "", "hero")
-    checks.eq("progress_end", "", "RealClicks", 0)
     group = selected_group()
     for name in GROUPS:
         if group in ("all", name):

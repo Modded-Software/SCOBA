@@ -279,7 +279,7 @@ void gf_SwStat () {
     BankSave(gv_dbgBank);
 }
 
-// Hero switch with Shift held (R-SLOW-6): the old unit loses the buff; back on
+// Hero switch with the slow walk on (R-SLOW-6): the old unit loses the buff; back on
 // Tosh the slow walk starts again.
 void gf_SwSwitch () {
     string lv_s = "slow_switch";
@@ -326,7 +326,7 @@ void gf_SwIntro () {
 }
 
 // Jump from a slow walk (R-SLOW-18): the regular walk base, the buff off in
-// the air, back after the landing recovery while Shift is still held.
+// the air, back after the landing recovery while the slow walk is still on.
 void gf_SwJump (string lp_section, int lp_mode) {
     unit lv_hero;
 
@@ -361,6 +361,87 @@ void gf_SwJump (string lp_section, int lp_mode) {
     BankSave(gv_dbgBank);
 }
 
+// Caps Lock switches the slow walk (R-SLOW-1, operator 2026-12-05): one
+// press on, it stays on with no key held, a second press off. Negative:
+// Shift (the dash key) changes nothing of it. gf_SlowWalkToggle is the one
+// entry of the Caps Lock trigger.
+void gf_SwToggle () {
+    string lv_s = "slow_toggle";
+    unit lv_hero;
+
+    gf_SwReset(lv_s, c_SW_AIM);
+    lv_hero = gv_tPSUNIT[1];
+    gv_slowToggles[1] = 0;
+    gf_SlowWalkToggle(1);
+    Wait(c_SLOW_WALK_RAMP + 0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "onKey", gv_slowKey[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "onSlowOn", gv_slowOn[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "onBuff", UnitBehaviorCount(lv_hero, c_SLOW_WALK_BUFF));
+    gf_DashShiftSet(1, true);
+    gf_DashShiftSet(1, false);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "shiftKey", gv_slowKey[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "shiftBuff", UnitBehaviorCount(lv_hero, c_SLOW_WALK_BUFF));
+    gf_SlowWalkToggle(1);
+    Wait(c_SLOW_WALK_RAMP + 0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "offKey", gv_slowKey[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "offSlowOn", gv_slowOn[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "offBuff", UnitBehaviorCount(lv_hero, c_SLOW_WALK_BUFF));
+    gf_DashShiftSet(1, true);
+    gf_DashShiftSet(1, false);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "offShiftKey", gv_slowKey[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "toggles", gv_slowToggles[1]);
+    gf_DbgSnap(lv_s, "end");
+    BankSave(gv_dbgBank);
+}
+
+// Real keys from the host (profiles/slowwalk_keys.py on_ready): Caps Lock
+// twice, then W held and Shift pressed. Proves the engine sends both keys
+// to the triggers (gv_sLOWWALK, gv_dASH). Armed before the ready flag.
+void gf_SwKeysArm () {
+    string lv_s = "slow_keys";
+
+    gf_SwReset(lv_s, c_SW_FREE);
+    gv_upgRank[1][c_UPG_DASH] = 1;
+    gf_DashReset(1);
+    gv_slowToggles[1] = 0;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "rank", gf_UpgRankOn(1, c_UPG_DASH));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "waiting", 1);
+}
+
+void gf_SwKeysWait () {
+    string lv_s = "slow_keys";
+    bool lv_slowSeen = false;
+    bool lv_fwdSeen = false;
+    int lv_i;
+
+    for (lv_i = 0; lv_i < 240 && gv_dashStarts[1] == 0; lv_i += 1) {
+        Wait(0.125, c_timeGame);
+        lv_slowSeen = lv_slowSeen || gv_slowKey[1];
+        lv_fwdSeen = lv_fwdSeen || gv_fORWARD[1];
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "dashWait8", lv_i);
+    for (lv_i = 0; lv_i < 40 && (gv_dashShift[1] || gv_fORWARD[1]); lv_i += 1) {
+        Wait(0.125, c_timeGame);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "upWait8", lv_i);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "toggles", gv_slowToggles[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "slowSeen", lv_slowSeen);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "slowKeyEnd", gv_slowKey[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "fwdSeen", lv_fwdSeen);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "shiftDowns", gv_dashShiftDowns[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "dashStarts", gv_dashStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "dashRefused", gv_dashRefused[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "shiftEnd", gv_dashShift[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "fwdEnd", gv_fORWARD[1]);
+    gf_DbgSnap(lv_s, "end");
+    gv_upgRank[1][c_UPG_DASH] = 0;
+    gf_DashReset(1);
+    gf_SlowWalkSet(1, false);
+    BankSave(gv_dbgBank);
+}
+
 bool gt_SlowWalkTest_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
@@ -373,11 +454,16 @@ bool gt_SlowWalkTest_Func (bool testConds, bool runActions) {
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
     gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
     gf_DbgProbeInit();
+    if (gf_DbgGroup("walk")) {
+        gf_SwKeysArm();
+    }
     BankValueSetFromInt(gv_dbgBank, "slow_start", "ready", 1);
     BankSave(gv_dbgBank);
     if (gf_DbgGroup("walk")) {
+        gf_SwKeysWait();
         gf_SwWalk("slow_free", c_SW_FREE);
         gf_SwWalk("slow_pnc", c_SW_PNC);
+        gf_SwToggle();
     }
     if (gf_DbgGroup("mode")) {
         gf_SwWalk("slow_strafe", c_SW_STRAFE);

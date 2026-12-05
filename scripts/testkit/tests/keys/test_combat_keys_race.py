@@ -377,7 +377,7 @@ class RaceProfileTests(unittest.TestCase):
         clicks = real.sent_buttons() + 3 * 4 * race.ROUNDS + 1
         self.assertEqual(combat.expected_clicks("keys"), clicks)
         self.assertEqual(combat.expected_clicks("all"), clicks)
-        # Negative: any click makes a run of another group invalid.
+        # Another group sends none (raw only; clicks are not asserted).
         self.assertEqual(combat.expected_clicks("single"), 0)
 
     def test_harness_file_is_in_the_map(self) -> None:

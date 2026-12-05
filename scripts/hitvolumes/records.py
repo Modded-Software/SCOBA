@@ -20,7 +20,17 @@ type Axes = tuple[Vec3, Vec3, Vec3]
 VERSION = 2
 
 
-class Sphere(BaseModel):
+class _Tagged(BaseModel):
+    """A shape. Its kind tag k counts as set even when left at its default:
+    the file is written with exclude_unset, and read needs k to pick the kind."""
+
+    model_config = ConfigDict(frozen=True)
+
+    def model_post_init(self, context: object, /) -> None:
+        self.model_fields_set.add("k")
+
+
+class Sphere(_Tagged):
     """c centre, r radius."""
 
     model_config = ConfigDict(frozen=True)
@@ -30,7 +40,7 @@ class Sphere(BaseModel):
     r: float
 
 
-class Capsule(BaseModel):
+class Capsule(_Tagged):
     """a, b segment ends, r radius."""
 
     model_config = ConfigDict(frozen=True)
@@ -41,7 +51,7 @@ class Capsule(BaseModel):
     r: float
 
 
-class Box(BaseModel):
+class Box(_Tagged):
     """c centre, u three unit axes, h three half sizes."""
 
     model_config = ConfigDict(frozen=True)

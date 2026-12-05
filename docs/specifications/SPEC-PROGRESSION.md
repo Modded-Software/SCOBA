@@ -328,8 +328,8 @@ One file per subject, with the same stem on each side:
 | `skills_ult` | R-PROG-62 | Five skills of tree 1: its ultimate is open and can be picked; the ultimate of tree 0 cannot. Negative: five skills with no tree of three open no ultimate, and none of the four can be picked, with a point left. Raw (O-PROG-28): a tree that reaches three with the fifth-row pick itself; asserted only that the pick is made exactly when the panel offers it. |
 | `tree_order` | R-PROG-64, 66, 67 | The table's offensive slots 2, 6, 10, 14, 18: `HydraliskFrenzy`, `Irradiate`, `MindBlast`, `KarassPsiStorm`, `Implosion`. Negative: `Implosion` and `MindBlast` cannot be the first pick; before a pick skill 18 is closed and gray (`c_triggerControlPropertyDesaturated`), skill 2 open and not gray. The five picks in order: all learned, on the hero, in colour; tree 2 has 5 points. The icons of skills 4, 6, 15 and 16 on the panel and the `Icon` of their buttons in the catalog; the Frenzy button's name key. The command card of `KerriganSCOBA` and `ToshSCOBA` from the unit catalog: each offensive ability once, row 2, columns 0 to 4; the key of each face (`StringExternalHotkey` of its `Hotkey` field) Q E R F V. Negative: no column or key twice. |
 | `tree_berserk` | R-PROG-66 | Tosh learns skill 16 in its row and casts `Frenzy` on a Marine of player 1. Energy spent (10 to 25), the buff on it, 12 to 15 s left. That Marine and a twin without the buff each shoot their own stunned 400-life Zergling for 6 s (in thousandths a fixed holds up to 524287: 3000 wrapped in run 20261202-155633): the buffed one takes off 1.5 times as much (+- 0.15). Negative: the twin has no buff. |
-| `reset_stats` | R-PROG-65, 68 | The Reset buttons are on the stats and abilities panels, shown and enabled, anchored bottom centre with style `SCOBAPanelReset`; the upgrades panel has none. The hover holds the price. Negative: a click shows the hint once and resets nothing; a 1.5 s hold, and a hold that leaves the button, reset nothing; no hint after a done hold. 5 points spent (3 max HP, 1 speed, 1 Random), 1000 minerals, a 3.5 s hold: result done, 500 minerals, every level 0, 5 points free, max life back to its base, no speed buff stack. Negative: 3 points and 299 minerals: refused, nothing changed; nothing spent: nothing paid; a click on the X button resets nothing. |
-| `reset_skills` | R-PROG-65, 68 | Skills 0, 4, 8 picked, 1000 minerals, a 3.5 s hold: 700 minerals, no skill learned or on the hero, 3 points free, empty pick order, no tree point, key column at its start, skill 0 open and 4 closed on the panel. Then skills 2 and 6 can be picked. Negative: 2 skills and 199 minerals: refused, nothing changed; nothing learned: nothing paid. |
+| `reset_stats` | R-PROG-65, 68 | The Reset buttons are on the stats and abilities panels, shown and enabled, anchored bottom centre with style `SCOBAPanelReset`, tint 100, 55, 0 %; the upgrades panel has none. The hover holds the price. Negative: a plain click shows the hint once and resets nothing. 5 points spent (3 max HP, 1 speed, 1 Random), 1000 minerals, a Ctrl + click (`gv_resetCtrl` set as the key event sets it, the click called as its event calls it): result done, no hint, 500 minerals, every level 0, 5 points free, max life back to its base, no speed buff stack. Negative: 3 points and 299 minerals: refused, nothing changed; nothing spent: nothing paid; a click on the X button resets nothing. Not covered: the real Ctrl key and mouse events (O-PROG-35). |
+| `reset_skills` | R-PROG-65, 68 | Skills 0, 4, 8 picked, 1000 minerals, a Ctrl + click: 700 minerals, no skill learned or on the hero, 3 points free, empty pick order, no tree point, key column at its start, skill 0 open and 4 closed on the panel. Then skills 2 and 6 can be picked. Negative: 2 skills and 199 minerals: refused, nothing changed; nothing learned: nothing paid. |
 | `wol_tosh`, `wol_kerrigan` | R-PROG-64 | A fresh `ToshSCOBA`, then `KerriganSCOBA`, of player 1, Attack single (no shot of its own), max energy 200. Before the picks: `MindBlast` and `Implosion` in its data and off; after the offensive picks 2, 6, 10, 14, 18: on. `MindBlast` at a point between two enemy Zerglings (200 life, stunned): energy -50, each loses 35 less armor and has `MindBlastStun`. `Implosion` on an enemy Zergling: energy -75, dead 4.5 s later. Negative: no `PoisonNova` or `Siphon` in the data; the allied Zergling beside the blast keeps 200 life and no stun; `Implosion` ordered on it costs no energy and it lives; so does an enemy SCV (a worker). Raw: an enemy Hellion (the stock Mechanical target) as control; the order results, the hero's order count, Implosion order and cooldown, the target's `ImplosionTempBuff` and visibility. |
 
 How the harness reads a kill:
@@ -381,9 +381,9 @@ and checked by the build validator; the shot itself is the `combat` and
 | R-PROG-54, 55 | implemented and unverified. Group `wallet`. The next game is the operator's test (O-PROG-21). | none yet |
 | R-PROG-60, 61, 62, 63 | implemented and unverified. Group `skills`. How two players' panels look is O-PROG-9. | none yet |
 | R-PROG-64 | verified (order, picks, casts). Cast look and sound, icons and hotkeys are O-PROG-31. | progress `tree` 20261202-160234, `wol` 20261202-160737, `skills` 20261202-161032 |
-| R-PROG-65 | verified, through the hold of R-PROG-68. The look of the buttons is O-PROG-35. | progress `reset` 20261202-160513, 20261202-170913 |
+| R-PROG-65 | implemented; unverified since the change of 2026-12-05 (Ctrl + click). The look of the buttons is O-PROG-35. | progress `reset` 20261202-160513, 20261202-170913 (hold, superseded) |
 | R-PROG-66 | verified (catalog icons and name key, gray state, +50 % per hit: 9 against 6). The look of the icons and the buff is O-PROG-32. | progress `tree` 20261202-160234 |
-| R-PROG-68 | verified (anchor, style, price hover, hint, 3 s hold, short and left holds). The look of the button, the font and the hint is O-PROG-35. | progress `reset` 20261202-170913 |
+| R-PROG-68 | implemented; unverified. The 2026-12-02 runs proved the hold only through a direct call; the real mouse never started it (operator 2026-12-05). Now Ctrl + click, orange; the `reset` group is changed and not run. The real keys, the click and the look are O-PROG-35. | progress `reset` 20261202-170913 (hold, superseded) |
 | R-PROG-67 | verified (unit catalog slots of both heroes, keys through `StringExternalHotkey`, Irradiate panel and card icon). The key press and the look are O-PROG-34. | progress `tree` 20261202-164659, `ui` 20261202-164938 |
 | R-PROG-70, 71, 72, 73 | implemented and unverified. Group `killline`. That the line is heard, and Tosh's voice, are O-PROG-8 and O-PROG-24. | none yet |
 
@@ -579,14 +579,18 @@ The reset (R-PROG-65), `ui/panels_reset.galaxy`:
 
 - A Reset button at the bottom centre of the stats panel and of the
   abilities panel (`gv_panelResetButton[panel]`, `c_anchorBottom`, 70 x 20,
-  8 from the edge, style `SCOBAPanelReset`, R-PROG-68).
-- A click (`gf_PanelResetClick`) only shows `c_RESET_HINT`, "Click and
-  hold reset to refund.", unless a hold just reset.
-- Left mouse down on the button starts a hold (`gf_PanelResetHoldStart`).
-  The periodic tick (`c_RESET_TICK`, 1/16 s) counts it and shows the
-  seconds left on the button. At `c_RESET_HOLD` (3 s) it runs
-  `gf_PanelResetRun(player, panel)`: input hold first, as a spent point.
-  Mouse up or mouse exit stops the hold, with no reset.
+  8 from the edge, style `SCOBAPanelReset`, R-PROG-68). Orange (operator
+  2026-12-05): the tint `c_RESET_RED`, `_GREEN`, `_BLUE` (100, 55, 0 %)
+  and the style's text colour 255,140,0.
+- Ctrl + click (operator 2026-12-05): `gf_PanelResetClick` runs
+  `gf_PanelResetRun(player, panel)` when `gv_resetCtrl[player]` is set
+  and the player's input is not held. The Ctrl key events
+  (`gt_PanelsResetCtrlDown`, `gt_PanelsResetCtrlUp`, any modifier) set
+  and clear it. A click without Ctrl only shows `c_RESET_HINT`,
+  "Ctrl + click Reset to refund.". The 3 s hold of 2026-12-02 is gone: it
+  started on the world mouse-down event, which the engine does not send
+  for a click on a dialog button; the old test started the hold by a
+  direct call and missed it.
 - The hover (`gf_PanelResetTipRefresh`, `gv_resetTip`) shows the price now:
   `gf_ResetPrice(panel)` times the points put in.
 - `gf_StatsReset(player)`: the points put in are the five stats' levels
@@ -697,7 +701,7 @@ Target values (R-PROG-80, 82): energy and cooldown by row.
 | 5 | 15 | 55 | 24 s |
 | ultimate | 18 | 75 | 60 to 90 s |
 
-Data sheet tool: `make skill-sheet` (`scripts/skillsheet/sheet.py`, ARGS
+Data sheet tool: `make ability-sheet` (`scripts/skillsheet/sheet.py`, ARGS
 `--abil <id>` for a candidate) walks each skill from its ability through its
 effects and behaviors, over the stock stack and the built map, and writes
 `$SC2_WORK/skills/sheet.md` and `sheet.json`. The catalog stack reader is
@@ -730,44 +734,57 @@ Findings of the sheet:
 - `ZeratulBlink` has range 500.
 - `SummonCompanion` has no data effect: the script runs it.
 
-Targets (agent start values, O-PROG-36). Energy and cooldown by row as
-above. Range 14 unless said. Times in game seconds.
+Targets. Energy and cooldown by row as above. "2026-12-02" is the agent's
+start set. "Now" is the operator's rebalance of 2026-12-05 (R-PROG-82, 83):
+range 35 unless said, areas and times 1.5 times the 2026-12-02 value, a
+buff cut to 0.5 s below its cooldown, a hold or stun on an enemy cut to
+3 s. Times in game seconds.
 
-| Slot | Skill | Now (stock) | Target |
-| --- | --- | --- | --- |
-| 0 | Heal | channel, range 2, biological | one cast on an ally or self: +40 life; no autocast |
-| 1 | Voodoo Shield | self, 300 shields, 15 s | self, 60 shields, 5 s |
-| 2 | Hydralisk Frenzy | self, attack speed +50 %, 15 s | self, 5 s |
-| 3 | Graviton Prison | enemy held 4 s, 6 per 0.4 s, range 8 | held 2.5 s, 10 per 0.4 s |
-| 4 | Guardian Shield | radius 4, 15 s | radius 8, 8 s |
-| 5 | Blinding Cloud | radius 2, 13.5 s, range 10 | radius 4, 6 s |
-| 6 | Irradiate | radius 1.5, 10 + 8/s for 30 s, biological | radius 3, 20 + 12/s for 8 s, any non-structure |
-| 7 | Force Field | 15 s, range 9 | 8 s |
-| 8 | Invulnerability Shield | ally, 5 s, range 9 | ally or self, 4 s |
-| 9 | Spectre Shield (new) | no effect | ally or self, 50 % less damage taken, 6 s |
-| 10 | Mind Blast | 35, radius 2, stun 3 s, range 9 | 80, radius 3, stun 2 s |
-| 11 | Temporal Field | radius 3.5, 10 s | radius 5, 6 s |
-| 12 | Nano Repair (new) | channel, mechanical, range 4 | allies within radius 5 of the target point: +10 life/s for 6 s |
-| 13 | Blink | range 500 | range 16 |
-| 14 | Psionic Storm | radius 2, 14 per 0.57 s, 3.4 s | radius 4, 25 per 0.57 s (about 150) |
-| 15 | Stunning Blast | radius 2.5, stun 3 s, range 7 | radius 5, stun 2.5 s |
-| 16 | Berserk | +50 % damage, 15 s, biological, any side | allies and self only, 10 s |
-| 17 | Ghost Cloak | toggle, -1.48 energy/s | 55 to switch on, drain unchanged |
-| 18 | Implosion | kill, range 10 | kill, range 14 |
-| 19 | Vortex | radius 2.5, 20 s | radius 4, 5 s |
-| 20 | Summon Companion | script | 75 energy, 90 s cooldown |
-| 21 | Banshee Cloak | toggle | 75 to switch on, 60 s cooldown |
-| 22 | Nuke | 750, radius 4/6/8, range 20, 180 s | 75 energy, 90 s cooldown |
-| 23 | Psionic Shockwave | radius 1, 20, stun 0.9 s, 12 s | radius 4, 100, 75 energy, 60 s |
+| Slot | Skill | Stock | 2026-12-02 | Now |
+| --- | --- | --- | --- | --- |
+| 0 | Heal | channel, range 2, biological | one cast on an ally or self: +40 life; no autocast | same |
+| 1 | Voodoo Shield | self, 300 shields, 15 s | self, 60 shields, 5 s | 7.5 s |
+| 2 | Hydralisk Frenzy (Haste) | self, attack speed +50 %, 15 s | self, 5 s | operator 2026-12-05: walk speed +50 %, 15 s; attack speed unchanged (the stock attack speed did not change the hero's weapon period, run progress 20261205-173123). 15 s is past its 8 s cooldown, so it can be kept up. |
+| 3 | Graviton Prison | enemy held 4 s, 6 per 0.4 s, range 8 | held 2.5 s, 10 per 0.4 s | held 3 s (cap) |
+| 4 | Guardian Shield | radius 4, 15 s | radius 8, 8 s | radius 12, 11.5 s (cooldown 12) |
+| 5 | Blinding Cloud | radius 2, 13.5 s, range 10 | radius 4, 6 s | radius 6, 9 s |
+| 6 | Irradiate | radius 1.5, 10 + 8/s for 30 s, biological | radius 3, 20 + 12/s for 8 s, any non-structure | radius 4.5, 11.5 s |
+| 7 | Force Field | 15 s, range 9 | 8 s | 11.5 s; size kept |
+| 8 | Invulnerability Shield | ally, 5 s, range 9 | ally or self, 4 s | 6 s |
+| 9 | Spectre Shield (new) | no effect | ally or self, 50 % less damage taken, 6 s | 9 s |
+| 10 | Mind Blast | 35, radius 2, stun 3 s, range 9 | 80, radius 3, stun 2 s | radius 4.5, stun 3 s |
+| 11 | Temporal Field | radius 3.5, 10 s | radius 5, 6 s | radius 7.5, 9 s |
+| 12 | Nano Repair (new) | channel, mechanical, range 4 | allies within radius 5 of the target: +10 life/s for 6 s | radius 7.5, 9 s |
+| 13 | Blink | range 500 | range 16 | range 40: the teleport (`ZeratulBlink`) range 40 too, placed within 4 of the point (stock 8 cut the jump) |
+| 14 | Psionic Storm | radius 2, 14 per 0.57 s, 3.4 s | radius 4, 25 per 0.57 s (about 150) | radius 6, 9 pulses, about 5.1 s; an enemy inside took 11 hits of 25 (start search, 9 pulses, the buff's own period) |
+| 15 | Stunning Blast | radius 2.5, stun 3 s, range 7 | radius 5, stun 2.5 s | radius 7.5, stun 3 s (cap) |
+| 16 | Berserk | +50 % damage, 15 s, biological, any side | allies and self only, 10 s | 15 s |
+| 17 | Ghost Cloak | toggle, -1.48 energy/s | 55 to switch on, drain unchanged | same |
+| 18 | Implosion | kill, range 10 | kill, range 14 | range 35 |
+| 19 | Vortex | radius 2.5, 20 s | radius 4, 5 s | radius 6, 7.5 s (past the 3 s cap, O-PROG-36) |
+| 20 | Summon Companion | script | 75 energy, 90 s cooldown | same; the companion has no lifetime |
+| 21 | Banshee Cloak | toggle | 75 to switch on, 60 s cooldown | same |
+| 22 | Nuke | 750, radius 4/6/8, range 20, 180 s | 75 energy, 90 s cooldown | radius 6/9/12, range 50 |
+| 23 | Psionic Shockwave | radius 1, 20, stun 0.9 s, 12 s | radius 4, 100, 75 energy, 60 s | radius 6 (a knockback: no stun time) |
 
-A buff ends before its cooldown does. A held or stunned target is held at
-most 3 s (R-PROG-83).
+A buff ends before its cooldown does, but Haste (15 s, cooldown 8 s,
+operator 2026-12-05). A held or stunned target is held at
+most 3 s (R-PROG-83). The heroes' sight is 32 (`UnitData.xml`): 35 was
+asked, and the engine read 35 back as 32 (run 20261205-165248).
+
+Area models (`ActorData.xml`): each scaled by new radius / stock radius,
+times its stock scale: Guardian Shield 3, Blinding Cloud 3, Time Warp
+2.14, Vortex 2.4, Psionic Storm 3.9 (stock 1.3), Stunning Blast 3, Mind
+Blast 2.25, Psionic Shockwave 4.33 (radius plus its 0.5 bonus). The Nuke
+squib goes from 2 to 3; its tree and foliage radii 8 to 12 and 5 to 7.5.
+Irradiate and Nano Repair have no area model.
 
 Tests:
 
 - Host: `scripts/testkit/profiles/progress/balance_table.py` holds each
-  skill's cost, cooldown and range. `test_progress_balance` checks the map
-  XML and the skill list against it, and the checks of group `balance`
+  skill's cost, cooldown and range, and the area radii, pulse counts and
+  buff times (`EFFECTS`, `BEHAVIORS`). `test_progress_balance` checks the
+  map XML and the skill list against it, and the checks of group `balance`
   with good and broken banks.
 - In game, group `balance` of profile `progress`
   (`testkit/galaxy/progress/progress_balance.galaxy`):
@@ -775,26 +792,57 @@ Tests:
     row skill at row 2, column N-1, the ultimates at row 1, column 4 and
     nothing else there (negative); each face's key; Tosh has all 24.
   - `balance_sheet`: cost, cooldown and range of all 24 from the game's
-    catalog; both heroes' energy regen.
+    catalog; both heroes' energy regen and sight; every area radius, pulse
+    count and buff time of the table; no hold or stun on an enemy over 3 s
+    (negative).
   - `balance_cooldown`: Mind Blast spends 35 and deals 80; a second cast
     in the cooldown spends nothing and hits nothing (negative); one after
     it works.
-  - `balance_spectre`: the shield halves an 80 hit; the twin and the same
-    unit after 6 s take it in full; an enemy gets no shield (negatives).
-  - `balance_nano`: allies within 5 healed 50 to 70 over 6 s; an ally at
-    8 and an enemy inside get nothing (negatives).
+  - `balance_spectre`: the shield halves an 80 hit and still holds about
+    6.5 s after the cast; the twin, and the same unit after 9 s, take it in
+    full; an enemy gets no shield (negatives).
+  - `balance_nano`: allies at 0 and 6 (inside 7.5, outside the old 5)
+    healed 80 to 100 over 9 s; an ally at 10 and an enemy inside get
+    nothing (negatives).
   The skill cooldowns are on the unit (`Location="Unit"`): the harnesses
   read them with `UnitGetCooldown` and end them with `UnitClearCooldowns`.
+- In game, group `tips` of profile `progress`
+  (`testkit/galaxy/progress/progress_tips.galaxy`): each tooltip claim
+  against the engine.
+  - `tips_blink`: jumps of 12, 25 (three ways), 30, 38 land at that
+    distance.
+  - `tips_haste`: walk speed 1.5 times, 14 to 15 s left; after it the
+    speed is back and the buff gone (negative).
+  - `tips_veil`: the hero and an own Marine at 3 cloaked. Negatives: an
+    own Marine at 10 stays visible; with no energy the cloak and the
+    field end.
+  - `tips_area`: an own and an enemy Marine inside each area. Time Warp
+    slows the enemy all through. Negatives: the own one, an enemy
+    outside and the hero keep their speed. Storm hurts the enemy in steps of 25; Storm
+    and Nuke spare the own one (negatives). Blinding Cloud and Vortex reach
+    both. Psionic Shockwave stuns both; only the enemy loses 100.
+  - `tips_irradiate`: the enemy burns; an own Marine 2 away does not
+    (negative).
+  - `tips_guard`: an own unit in the field takes 2 less per hit, splash
+    too; one 20 away has no field (negative).
+  The hero's `SCOBAFriendlyFireBlock` sets its damage to own and allied
+  units to 0. A skill's non-damage part still reaches them. A Vortex left
+  at a point holds units in stasis, and later skills there miss them: the
+  group runs Irradiate and Time Warp before it.
 - Look, sound and feel: O-PROG-36 and the operator checks.
 
-State (2026-12-02):
+State (2026-12-05, run progress `balance` 20261205-165715, failures 0):
 
 | Part | State |
 | --- | --- |
-| Costs, cooldowns, ranges (R-PROG-80, 82, 83) | `balance_sheet` read the right values for all 24 in run 20261202-202843, but the run did not finish (the GPU was in its low power state), so it stays unverified. |
-| Energy regen 1/s (R-PROG-81) | same run, same: read, unverified. |
-| Cooldown refuses a second cast (R-PROG-82) | same run: Mind Blast spent 34 (35 less regen), hit 80, the second cast spent and hit nothing. Not verified (run incomplete). |
-| Damping Shield, Nano Repair (R-PROG-84) | implemented, unverified. |
-| Tooltips (R-PROG-87) | implemented; `make tooltip-check` 0 problems. How they read is an operator check (O-PROG-36). |
-| Command card (R-PROG-88, 89) | implemented, unverified (`balance_card`). |
-| Areas, amounts and the rest of the scale (R-PROG-83, 85, 86) | implemented, unverified, except as above. |
+| Costs, cooldowns, ranges (R-PROG-80, 82, 83) | verified: `balance_sheet` read all 24 from the catalog (cooldowns 8/12/16/20/26, range 35, Blink 40, Nuke 50). |
+| Energy regen 1/s (R-PROG-81) | verified, same run. |
+| Cooldown refuses a second cast (R-PROG-82) | verified: Mind Blast spent 34 (35 less regen), hit 80, 15.06 s of cooldown left; the second cast spent and hit nothing; the third worked. |
+| Area radii, pulse counts, buff times, 3 s hold cap, sight (R-PROG-83) | verified as catalog values, same run. Sight 32 (35 read back as 32 in run 20261205-165248). |
+| Damping Shield, Nano Repair (R-PROG-84) | verified: shield halves the hit, holds at about 6.5 s, gone after 9 s; Nano heals allies at 0 and 6 by 90 over 9 s; an ally at 10 and an enemy get nothing. |
+| Tooltips (R-PROG-87) | `make tooltip-check` 0 problems. Claims verified by group `tips`, run progress 20261205-190217, failures 0: Blink range, Haste speed and time, Shadow Veil reach and end, Time Warp slow on enemies only, Storm and Nuke spare own units, Blinding Cloud, Vortex and Psionic Shockwave reach own units, Irradiate, Guardian Shield 2 off. Balance after the change: run 20261205-190616, failures 0. Wording and look are an operator check (O-PROG-36). |
+| Shadow Veil ends with the energy | verified, run 20261205-190217: the field left on the hero is removed with the cloak (`companion.galaxy`). |
+| Time Warp | verified, same run. The stock data works; the earlier misses were the test's own Vortex at the same point. |
+| Command card (R-PROG-88, 89) | verified (`balance_card`), same run. |
+| Area models (R-PROG-83) | implemented; unverified. How they look is O-PROG-36. |
+| Amounts and the rest (R-PROG-85, 86) | implemented, unverified in this run. |

@@ -9,16 +9,34 @@
 // dialog text back.
 
 const int c_UPG_PERCENT_STEP = 5;   // Damage Reduction and energy cost, per rank (the data: UpgradeData.xml)
+// The hero hover's value lines: the current rank, the next rank.
+const string c_UPG_TIP_NOW = "Current: ";
+const string c_UPG_TIP_NEXT = "Next rank: ";
+const string c_UPG_TIP_NONE = "None";
 // The image of a cell whose upgrade has no icon in the data.
 const string c_UPG_ICON_NONE = "Assets\\Textures\\btn-border-queue-trainingslot01-disabled.dds";
 
-// What rank lp_rank of a hero row does, as the hover says it.
-string gf_UpgHeroTipOf (int lp_row, int lp_rank) {
+// How a hero row is used; "" for a passive one.
+string gf_UpgHeroHowOf (int lp_row) {
+    if (lp_row == c_UPG_DASH) {
+        return "Shift with W, A, S or D to dash.";
+    }
+    if (lp_row == c_UPG_GRENADE_STUN || lp_row == c_UPG_GRENADE_EXPLOSIVE || lp_row == c_UPG_GRENADE_BURNING) {
+        return "Hold G to aim, left click to throw.";
+    }
+    if (lp_row == c_UPG_GUARDIAN_ANGEL) {
+        return "After a death you fly a Medivac. Its drop brings Tosh back, with a Medic.";
+    }
+    return "";
+}
+
+// The values of rank lp_rank (1 or more) of a hero row.
+string gf_UpgHeroValueOf (int lp_row, int lp_rank) {
     if (lp_row == c_UPG_DOUBLE_JUMP) {
         return "Jumps in the air per flight: " + IntToString(lp_rank);
     }
     if (lp_row == c_UPG_DASH) {
-        return "Press W, A, S or D twice to dash. Distance: " + FixedToString(gf_DashDist(lp_rank), 1);
+        return "Distance: " + FixedToString(gf_DashDist(lp_rank), 1);
     }
     if (lp_row == c_UPG_DAMAGE_REDUCTION) {
         return "Damage taken: -" + IntToString(c_UPG_PERCENT_STEP * lp_rank) + " %";
@@ -30,18 +48,37 @@ string gf_UpgHeroTipOf (int lp_row, int lp_rank) {
         return "Weapon damage: " + IntToString(1 + lp_rank) + " to " + IntToString(4 + lp_rank);
     }
     if (lp_row == c_UPG_GRENADE_STUN) {
-        return "Hold G to aim, left click to throw. Stun: " + FixedToString(gf_GrenadeStunTime(lp_rank), 1) + " s. Radius: " + FixedToString(gf_GrenadeRadius(lp_rank), 2);
+        return "Stun: " + FixedToString(gf_GrenadeStunTime(lp_rank), 1) + " s. Radius: " + FixedToString(gf_GrenadeRadius(lp_rank), 2);
     }
     if (lp_row == c_UPG_GRENADE_EXPLOSIVE) {
-        return "Hold G to aim, left click to throw. Damage: " + IntToString(gf_GrenadeBlast(lp_rank)) + ". Radius: " + FixedToString(gf_GrenadeRadius(lp_rank), 2);
+        return "Damage: " + IntToString(gf_GrenadeBlast(lp_rank)) + ". Radius: " + FixedToString(gf_GrenadeRadius(lp_rank), 2);
     }
     if (lp_row == c_UPG_GRENADE_BURNING) {
-        return "Hold G to aim, left click to throw. Fire: " + IntToString(gf_GrenadeBurn(lp_rank)) + " damage a second for 5 s. Radius: " + FixedToString(gf_GrenadeRadius(lp_rank), 2);
+        return "Fire: " + IntToString(gf_GrenadeBurn(lp_rank)) + " damage a second for 5 s. Radius: " + FixedToString(gf_GrenadeRadius(lp_rank), 2);
     }
     if (lp_row == c_UPG_GUARDIAN_ANGEL) {
-        return "After a death you fly a Medivac. Its drop brings Tosh back, with a Medic.";
+        return "Active";
     }
     return "";
+}
+
+// The hover body of a hero row at rank lp_rank (operator 2026-12-05): how
+// it is used, what the current rank gives, and what the next rank gives.
+string gf_UpgHeroTipOf (int lp_row, int lp_rank) {
+    string lv_body = gf_UpgHeroHowOf(lp_row);
+    string lv_now = c_UPG_TIP_NONE;
+
+    if (lv_body != "") {
+        lv_body = lv_body + "<n/>";
+    }
+    if (lp_rank > 0) {
+        lv_now = gf_UpgHeroValueOf(lp_row, lp_rank);
+    }
+    lv_body = lv_body + c_UPG_TIP_NOW + lv_now;
+    if (lp_rank < gv_upgRowRanks[lp_row]) {
+        lv_body = lv_body + "<n/>" + c_UPG_TIP_NEXT + gf_UpgHeroValueOf(lp_row, lp_rank + 1);
+    }
+    return lv_body;
 }
 
 // "2/7": the ranks bought of the ranks the row has. The number on the
@@ -84,13 +121,11 @@ string gf_UpgRowCostText (int lp_player, int lp_row) {
     return gf_WalletResourceText(lp_player, "", gf_UpgCost(lp_row, lv_next, c_UPG_RES_MINERALS), gf_UpgCost(lp_row, lv_next, c_UPG_RES_VESPENE), c_WALLET_ICON_SIZE);
 }
 
-// What the next rank does; at the last rank, what it does. A hero row:
-// its values. An army row: the stock text of its button (R-UPG-70).
+// What the upgrade does. A hero row: its values now and at the next rank.
+// An army row: the stock text of its button (R-UPG-70).
 text gf_UpgRowEffect (int lp_player, int lp_row) {
-    int lv_next = MinI(gf_UpgRankOf(lp_player, lp_row) + 1, gv_upgRowRanks[lp_row]);
-
     if (gv_upgRowTab[lp_row] == c_UPG_TAB_HERO) {
-        return StringToText(gf_UpgHeroTipOf(lp_row, lv_next));
+        return StringToText(gf_UpgHeroTipOf(lp_row, gf_UpgRankOf(lp_player, lp_row)));
     }
     if (gv_upgRowTipLink[lp_row] != "") {
         return StringExternal(gv_upgRowTipLink[lp_row]);

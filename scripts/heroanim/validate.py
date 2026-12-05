@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from character_anim_assets import AIM_DIRECTIONS, AIM_PITCH_GROUP, AIM_PITCH_STEPS, MELEE_CLIP
 from character_anim_assets import bone_anim_ids as bone_ids
 from character_anim_m3 import Fail, Vec3, axis_vector
+from heroanim.lights import check_dark
 from heroanim.rig import HEROES, HeroRig, pitch_axis, rest_axis
 from heroanim.throw import AIM_LEGS, POSE_GROUP, POSE_MS, POSE_PRIORITY, THROW_CLIP, THROW_PRIORITY, pose_clip
 from jumpanim.kin import (
@@ -349,4 +350,5 @@ def check_heroes(map_dir: Path, galaxy: str, fail: Fail) -> None:
         print(f"hero: {check_strafe(model, strafe_rig(key, rig), fail)}")
         print(f"hero: {check_breath(model, key, rig, fail)}")
         print(f"hero: {check_melee(model, key, rig, galaxy, fail)}")
+        print(f"hero: {check_dark(model, key, rig.dark_lights, fail)}")
     print(f"hero: {check_breath_script(galaxy, fail)}")

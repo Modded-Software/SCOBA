@@ -68,7 +68,9 @@ stock ping model is animated. Now: static flag images over the minimap.
   players, each zone tick (up to 1 s late after a scene starts or ends).
 - Tint (`c_triggerControlPropertyColor`, 0-100 RGB) by look for the viewer:
   none 50/50/50, contested 100/60/12, own 22/88/22, enemy 94/19/19.
-  Image alpha (`c_triggerControlPropertyAlpha`): none 90, others 255.
+  Tint alpha 100 for every look (none was 35). Image alpha
+  (`c_triggerControlPropertyAlpha`): none 220, others 255 (operator
+  2026-12-05: the unclaimed flag at 90 and tint alpha 35 was barely seen).
 - Tooltip (`c_triggerControlPropertyTooltip`): name; holder word
   (Unclaimed, Contested, Your team, Enemy); the zone's income for the
   viewer: team rate / held zones, x 1 minerals, x 0.5 gas, with the wallet

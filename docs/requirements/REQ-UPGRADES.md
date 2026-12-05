@@ -52,7 +52,7 @@ Implementation lives in
 | R-UPG-1 | The HUD button that read "Inventory" MUST read "Upgrades". The word "Inventory" MUST NOT show anywhere in the game. A click MUST open the Upgrades panel of its player, and close it when it is open. |
 | R-UPG-2 | The panel MUST have two tabs: "Hero Upgrades" first, "Army Upgrades" second. A click on a tab MUST show its upgrades and hide the other tab's. An opened panel MUST show the tab its player saw last; the first time, Hero Upgrades. |
 | R-UPG-3 | The panel MUST follow REQ-UI-PANELS R-UI-1 to R-UI-4: XP and a new level never open or close it, and one player's panel never changes for what another player does. |
-| R-UPG-4 | Stated by the operator on 2026-12-02: no custom table of text rows; the upgrades show the regular SC2 way, with their icons. The upgrades MUST show as the game shows them: a command card, a grid of icon buttons 5 wide and 3 high. An upgrade MUST be one icon button with its own icon. The ranks bought of the ranks it has MUST show as a small number on the icon ("2/7"). There MUST be no row of text, no name label, no cost label and no "Buy" button. Hovering the icon MUST show, as a command button's hover does: the name, the ranks, the cost of the next rank in the one resource text form (R-PROG-31), and what the next rank does. A click on the icon MUST buy the next rank. |
+| R-UPG-4 | Stated by the operator on 2026-12-02: no custom table of text rows; the upgrades show the regular SC2 way, with their icons. The upgrades MUST show as the game shows them: a command card, a grid of icon buttons 5 wide and 3 high. An upgrade MUST be one icon button with its own icon. The ranks bought of the ranks it has MUST show as a small number on the icon ("2/7"). There MUST be no row of text, no name label, no cost label and no "Buy" button. Hovering the icon MUST show, as a command button's hover does: the name, the ranks, the cost of the next rank in the one resource text form (R-PROG-31), and what the next rank does. Changed 2026-12-05 by the operator: a hero upgrade's hover MUST also show the values of the rank bought now ("None" at rank 0), and the next rank's values only while a rank is left. A click on the icon MUST buy the next rank. |
 | R-UPG-5 | An upgrade whose next rank cannot be bought MUST show its icon gray, the look of a command button whose requirement is not met. Its hover MUST say why: the hero level it needs, too few minerals or gas, or all ranks bought. A click on it MUST change nothing. |
 | R-UPG-6 | A buy MUST take the cost from the wallet, add one rank and put the effect in place at once. Ranks are bought in order, one per click, never past the last. |
 | R-UPG-7 | What an upgrade is (tab, group, name, icon, ranks, cost, level, effect) MUST be stated once, as data. The buy, the card and the tabs MUST be one code path for both tabs. |
@@ -116,17 +116,21 @@ Implementation lives in
 | R-UPG-46 | A press of the jump key while airborne, with an air jump left, MUST start one: Tosh rises again from the height he has. This changes R-JUMP-4. With no air jump left, the press MUST do nothing, as R-JUMP-4 says. |
 | R-UPG-47 | The count of air jumps MUST start over at each touchdown. |
 | R-UPG-48 | The rules of the flight hold over all jumps of it: the camera carries the height (R-JUMP-17), the touchdown thump plays once (R-JUMP-8), and the height is 0 after the flight (R-JUMP-3). |
+| R-UPG-49 | Each air jump MUST play the stand jump's leg animation again from its start: the takeoff, then the air clip (operator 2026-12-05). It MUST NOT go on with the clip of the jump before. |
 
 ### 3.6 Dash
 
 | ID | Requirement |
 | --- | --- |
-| R-UPG-50 | Two presses of the same movement key (W, A, S or D) shortly after one another MUST start a dash in the direction of that key. One press, a held key, and presses of two different keys MUST NOT. |
-| R-UPG-51 | In a dash Tosh MUST move through the air in that direction, in the pose of the stand jump. His legs do not walk. |
+| R-UPG-50 | Shift with a movement direction MUST start a dash that way: Shift pressed while W, A, S or D is held, or a direction key pressed while Shift is held. Two keys held dash between them. A direction key alone, Shift alone, and the repeats of a held key MUST NOT dash (operator 2026-12-05; a double press of a key before). |
+| R-UPG-51 | In a dash Tosh MUST move through the air in that direction, in the pose of the stand jump, on a small arc: up to 0.25 half way, down at the end (operator 2026-12-05). His legs do not walk. They MUST trail behind the body, turned back from the hips against the dash, and hold that while the dash runs. The moment the dash ends the legs MUST go back to what the hero does next (stand, walk): no swing past the body, no settling, no feet dangling while he stands (operator 2026-12-05). |
 | R-UPG-52 | Each rank MUST dash farther than the one before. |
-| R-UPG-53 | The dash MUST have one cooldown. A double press inside it MUST NOT dash. |
+| R-UPG-53 | After a dash ends, the next dash MUST wait 0.5 s. A press while a dash runs or in those 0.5 s MUST NOT start a dash and MUST NOT change the one under way (operator 2026-12-05; no cooldown and chained dashes before). |
 | R-UPG-54 | A dash MUST NOT take Tosh through a cliff, a building or anything else he cannot walk through. It ends before it. |
-| R-UPG-55 | Tosh's death and a hero switch MUST end a dash. |
+| R-UPG-55 | Tosh's death and a hero switch MUST end a dash and its leg swing. |
+| R-UPG-56 | A dash MUST NOT start while Tosh is in a jump (operator 2026-12-05). The jump goes on as it is. |
+| R-UPG-57 | A jump, each air jump and each dash MUST play one swoosh sound at Tosh (operator 2026-12-05). A refused press MUST NOT play it. |
+| R-UPG-58 | While a dash runs, a still copy of Tosh MUST stay behind once every 0.03 s, the first at the dash's start, each where he was at its time (operator 2026-12-05; every 0.25 s, then 0.1 s before). The copy MUST show his model as it is at that moment, its whole pose frozen for its whole life, upper body too (operator 2026-12-05). It MUST start at opacity 0.75, never fully opaque (operator 2026-12-05), fade out to transparent and be gone 0.5 s after it was made (operator 2026-12-05; 1 s for one look). A dash of 0.25 s leaves nine copies (0 to 0.24 s). |
 
 ### 3.7 Guardian Angel
 
@@ -157,8 +161,8 @@ Implementation lives in
 ## 4. Operator checks
 
 How the panel, the tabs, the card and its icons look, the grenade pose and throw, the
-grenade effects, the air jump, the dash and the Medivac flight are for a
-person to judge: O-UPG-1 to O-UPG-10 in
+grenade effects, the air jump, the dash, its trail, the swoosh and the Medivac flight are for a
+person to judge: O-UPG-1 to O-UPG-13 in
 [OPERATOR-CHECKS](OPERATOR-CHECKS.md).
 
 ## 5. Open points
@@ -169,9 +173,9 @@ Each is the agent's reading or proposal. The operator has not confirmed it.
 | --- | --- |
 | O-UPG-20 | The economy is not balanced. All hero ranks together cost 318,400 minerals and as much gas. A bounty is 10 % of the victim's cost (R-PROG-21): 5 minerals for a Marine. The wallet carries over, so the ranks are bought over many games. |
 | O-UPG-21 | A player on Kerrigan or the Viking can still buy hero ranks. They act when Tosh is played again. |
-| O-UPG-22 | Dash values, proposed: second press within 0.3 s of the first; 4, 6 and 8 far at ranks 1, 2 and 3; 0.25 s long; cooldown 3 s. |
-| O-UPG-23 | A dash can start on the ground and in a jump. In a jump it keeps the jump's height. |
-| O-UPG-24 | An air jump launches with the speed of the ground jump: its top is 0.6 above the height at the press. There is no takeoff crouch in the air. Which leg clip an air jump plays is not decided. |
+| O-UPG-22 | Dash values, proposed: 3, 4.5 and 6 far at ranks 1, 2 and 3 (operator 2026-12-05: shorter, scaled together; 4, 6 and 8 before); 0.25 s long; the arc 0.25 high; the trail copy starts at opacity 0.75 and fades linearly. The leg trail: 45 degrees at the hips along the body, 35 sideways, reached in 0.08 s. |
+| O-UPG-23 | Replaced by R-UPG-56 (operator 2026-12-05): a dash no longer starts in a jump. |
+| O-UPG-24 | An air jump launches with the speed of the ground jump: its top is 0.6 above the height at the press. The arc starts at once: no crouch time in the air. The leg clip is decided by R-UPG-49. |
 | O-UPG-25 | In Point & Click the grenade flies to the cursor's point. In Actions it flies to the crosshair's point. An aim point past the range: the grenade lands at range 10 on the line to it. |
 | O-UPG-26 | A tap of G is a release within 0.2 s. The aim pose starts when G is held past that. The legs stay free in the aim: Tosh can walk. The camera does not change. |
 | O-UPG-27 | Explosive and Burning hit enemy ground units, air units and structures. Stun does not stun a structure. |

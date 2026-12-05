@@ -111,12 +111,17 @@ def check_none(checks: Checks) -> None:
     """R-UPG-66: without the upgrade the pod. R-UPG-41, 55: the death ends an aim and a dash."""
     s = "angel_none"
     _raw(
-        checks, s, ("dead", "start", "back"), ("aimBefore", "dashBefore", "aimAfter", "dashAfter", "throws", "started")
+        checks,
+        s,
+        ("dead", "start", "back"),
+        ("aimBefore", "dashBefore", "dashLegsBefore", "aimAfter", "dashAfter", "dashLegsAfter", "throws", "started"),
     )
     checks.true(s, "", "aimBefore")
     checks.true(s, "", "dashBefore")
+    checks.true(s, "", "dashLegsBefore")
     checks.false(s, "", "aimAfter")
     checks.false(s, "", "dashAfter")
+    checks.false(s, "", "dashLegsAfter")
     checks.eq(s, "", "throws", 0)
     _waits(checks, s, "dead")
     # Negative: no Medivac, no flight.

@@ -9,7 +9,6 @@ from mapgen import player_slots
 from testkit.checks import Change, Checks
 
 from .baseai_common import (
-    DIFFICULTY,
     PLACED_DEPOTS,
     PLAYER_STATUS_ACTIVE,
     PLAYER_TYPE_COMPUTER,
@@ -17,6 +16,7 @@ from .baseai_common import (
     WORKERS,
     _ok,
     _raw,
+    difficulty_of,
 )
 from .baseai_hall import NO_POINT
 
@@ -100,9 +100,10 @@ def check_probe(checks: Checks) -> None:
         checks.eq(s, k + "t0", "Minerals", MINERALS)
         # Melee supply: the stock AI opens on 12 workers below the cap.
         checks.eq(s, k + "t0", "SupplyMade", START_SUPPLY[p])
-        # A3: the difficulty takes.
-        checks.eq(s, k, "DiffAfter", DIFFICULTY)
-        checks.eq(s, k, "AiDiff", DIFFICULTY)
+        # A3: the difficulty takes: Easy for the Terran owner, Cheater Insane
+        # for the Zerg owner (R-BASE-13).
+        checks.eq(s, k, "DiffAfter", difficulty_of(p))
+        checks.eq(s, k, "AiDiff", difficulty_of(p))
         # A4: the town at the base point is declared.
         checks.gt(s, k + "t1", "TownState", TOWN_INVALID)
         # A1: the AI gathers, builds and trains.

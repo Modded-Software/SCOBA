@@ -1,4 +1,4 @@
-"""sc2-configure-window.py forces shadowmapsize=8192 in Variables.txt on every launch."""
+"""sc2-configure-window.py sets Variables.txt on every launch: shadowmapsize=8192, and a window spot on a monitor."""
 
 from __future__ import annotations
 
@@ -12,10 +12,18 @@ from project_root import project_root
 from testkit.tests.procs import Exited, Run, exited
 
 SCRIPT = project_root() / "scripts" / "sc2-configure-window.py"
+# The layout of 2026-12-05: a portrait primary and a small second screen.
+SCREENS = "Monitors: 2\n 0: +*DP-1 1080/480x1920/270+0+0  DP-1\n 1: +DP-3 1280/1190x720/340+1080+367  DP-3\n"
 
 
-def run(docs: Path) -> Exited:
-    env = dict(os.environ, SC2_DOCUMENTS=str(docs), SC2_WINDOW_WIDTH="1920", SC2_WINDOW_HEIGHT="1080")
+def run(docs: Path, screens: str = SCREENS) -> Exited:
+    env = dict(
+        os.environ,
+        SC2_DOCUMENTS=str(docs),
+        SC2_WINDOW_WIDTH="1920",
+        SC2_WINDOW_HEIGHT="1080",
+        SC2_MONITORS=screens,
+    )
     result = exited([sys.executable, str(SCRIPT)], Run(env=env))
     # The script's output goes to the test log, where a failure shows why.
     sys.stderr.write(result.stdout + result.stderr)
@@ -66,6 +74,32 @@ class ConfigureTest(unittest.TestCase):
 
     def test_missing_file_fails(self) -> None:
         self.assertNotEqual(run(self.docs).returncode, 0)
+
+    def test_off_screen_window_moves(self) -> None:
+        """Operator 2026-12-05: windowx 2360 lay past the last screen; no window showed."""
+        self.vars.write_text("windowx=2360\nwindowy=551\n", encoding="utf-8")
+        self.assertEqual(run(self.docs).returncode, 0)
+        lines = self.lines()
+        self.assertIn("windowx=0", lines)  # the primary monitor's top left
+        self.assertIn("windowy=0", lines)
+        self.assertNotIn("windowx=2360", lines)
+
+    def test_on_screen_window_stays(self) -> None:
+        self.vars.write_text("windowx=1200\nwindowy=400\n", encoding="utf-8")
+        self.assertEqual(run(self.docs).returncode, 0)
+        lines = self.lines()
+        self.assertIn("windowx=1200", lines)  # negative: a spot on DP-3 is not moved
+        self.assertIn("windowy=400", lines)
+
+    def test_no_saved_spot_gets_one(self) -> None:
+        self.vars.write_text("shadows=true\n", encoding="utf-8")
+        self.assertEqual(run(self.docs).returncode, 0)
+        self.assertIn("windowx=0", self.lines())
+
+    def test_no_monitor_fails(self) -> None:
+        self.vars.write_text("windowx=0\n", encoding="utf-8")
+        self.assertNotEqual(run(self.docs, screens="Monitors: 0\n").returncode, 0)
+        self.assertEqual(self.lines(), ["windowx=0"])  # negative: the file is not written
 
     def test_launch_stops_on_failure(self) -> None:
         launch = (project_root() / "scripts" / "launch-scoba.sh").read_text(encoding="utf-8")

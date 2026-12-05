@@ -140,7 +140,6 @@ def on_ready(ctx: TestContext, data: BankData) -> None:
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    checks.eq("intro_end", "", "RealClicks", 0)
     # Every host key request reached the game before its snapshot.
     checks.eq("intro_end", "", "HostLate", 0)
     group = selected_group()

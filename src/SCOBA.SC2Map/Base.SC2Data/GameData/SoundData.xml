@@ -49,4 +49,16 @@
         <Pitch value="-1.000000,1.000000"/>
         <Volume value="-3.000000,0.000000"/>
     </CSound>
+    <!-- Jump and dash swoosh (operator 2026-12-05, REQ-UPGRADES R-UPG-57):
+         the stock Dehaka body whoosh (Swarm campaign data, through the Void
+         Story dependency). How it sounds is an operator check (O-UPG-11). -->
+    <CSound id="ScobaSwoosh" parent="Spell">
+        <AssetArray File="Assets\Sounds\Dehaka_Whoosh00.wav" FacialGroup=""/>
+        <AssetArray File="Assets\Sounds\Dehaka_Whoosh01.wav" FacialGroup=""/>
+        <AssetArray File="Assets\Sounds\Dehaka_Whoosh02.wav" FacialGroup=""/>
+        <AssetArray File="Assets\Sounds\Dehaka_Whoosh03.wav" FacialGroup=""/>
+        <Category value="Combat"/>
+        <Pitch value="-1.000000,1.000000"/>
+        <Volume value="-3.000000,0.000000"/>
+    </CSound>
 </Catalog>

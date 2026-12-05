@@ -234,7 +234,6 @@ def _thump(checks: Checks, section: str, count: int) -> None:
 
 def _common(checks: Checks, section: str) -> None:
     checks.between(section, "", "resetH100", 0, 1)
-    checks.eq(section, "end", "RealClicks", 0)
 
 
 def check_stand(checks: Checks) -> None:

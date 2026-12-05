@@ -69,24 +69,27 @@ void gt_EnableCloakingField_Init () {
     TriggerAddEventUnitAbility(gt_EnableCloakingField, UnitRefFromVariable("gv_tPSUNIT[6]"), AbilityCommand("BansheeCloak", 0), c_unitAbilStageExecute, false);
 }
 
+// Shadow Veil off: the hero's cloak field goes with it. Off is the Off
+// command, or the end of the veil's own behavior when the energy runs out
+// (run progress/20261205-173123: the field stayed on with no energy).
 bool gt_DisableCloakingField_Func (bool testConds, bool runActions) {
-    // Variable Declarations
-    int lv_localPlayer;
+    unit lv_hero = EventUnit();
 
-    // Variable Initialization
-    lv_localPlayer = EventPlayer();
-
-    // Actions
     if (!runActions) {
         return true;
     }
 
-    UnitBehaviorRemove(gv_tPSUNIT[lv_localPlayer], "CloakField", 1);
+    UnitBehaviorRemove(lv_hero, "CloakField", 1);
     return true;
 }
 
 void gt_DisableCloakingField_Init () {
+    int lv_p;
+
     gt_DisableCloakingField = TriggerCreate("gt_DisableCloakingField_Func");
+    for (lv_p = 1; lv_p <= 6; lv_p += 1) {
+        TriggerAddEventUnitBehaviorChange(gt_DisableCloakingField, UnitRefFromVariable("gv_tPSUNIT[" + IntToString(lv_p) + "]"), "BansheeCloak", c_unitBehaviorChangeDestroy);
+    }
     TriggerAddEventUnitAbility(gt_DisableCloakingField, UnitRefFromVariable("gv_tPSUNIT[1]"), AbilityCommand("BansheeCloak", 1), c_unitAbilStageExecute, false);
     TriggerAddEventUnitAbility(gt_DisableCloakingField, UnitRefFromVariable("gv_tPSUNIT[2]"), AbilityCommand("BansheeCloak", 1), c_unitAbilStageExecute, false);
     TriggerAddEventUnitAbility(gt_DisableCloakingField, UnitRefFromVariable("gv_tPSUNIT[3]"), AbilityCommand("BansheeCloak", 1), c_unitAbilStageExecute, false);

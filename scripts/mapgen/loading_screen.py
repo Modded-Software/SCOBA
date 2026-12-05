@@ -59,6 +59,9 @@ STALE = (
     "Destroy all enemy structures",
     "Blizzard",
     "iWaNN",
+    # Shift was the slow walk until 2026-12-05; it is the dash key now.
+    "Shift (hold) - slow walk",
+    "Hold Shift to walk",
 )
 _ORDER_KEY = (
     "TriggerAddEventKeyPressed(gt_OrderKey, c_playerAny, c_keyE, true, "
@@ -79,7 +82,10 @@ BINDINGS: dict[str, tuple[str, ...]] = {
         "const int gv_mOVEBACKWARD = c_keyS;",
         "const int gv_mOVERIGHT = c_keyD;",
     ),
-    "Shift (hold) - slow walk": ("const int gv_sLOWWALK = c_keyShift;",),
+    "Caps Lock - slow walk on or off": (
+        "const int gv_sLOWWALK = c_keyCapsLock;",
+        "gf_SlowWalkSet(lp_player, !gv_slowKey[lp_player]);",
+    ),
     "Space - deploy at the start, then jump": (
         "const int gv_jUMP = c_keySpace;",
         "TriggerAddEventKeyPressed(gt_IntroDeploy, c_playerAny, c_keySpace, true,",
@@ -120,11 +126,13 @@ BUTTONS: dict[str, tuple[str, ...]] = {
 # What a translated tip keeps from enUS: key names, button labels, numbers.
 # The map's buttons are English in every locale.
 _TIP_TOKEN = re.compile(
-    r"W, A, S, D|Z \(|Ctrl\+[A-Z]|WASD / POINT & CLICK|ACTIONS \(TPS\)"
+    r"W, A, S, D|Z \(|Ctrl\+[A-Z]|Caps Lock|WASD / POINT & CLICK|ACTIONS \(TPS\)"
     r"|(?<![A-Za-z])(?:Shift|Space|Attack|Single|Auto|Chase|Stand|Move)(?![A-Za-z])|\d+"
 )
 # A key named in the tip outside the phrases above is not proven bound.
-_KEY_WORD = re.compile(r"\b(Ctrl|Alt|Shift|Space|Tab|Esc|Enter|Page|Insert|Delete|Home|End|F\d{1,2})\b", re.IGNORECASE)
+_KEY_WORD = re.compile(
+    r"\b(Ctrl|Alt|Shift|Caps|Space|Tab|Esc|Enter|Page|Insert|Delete|Home|End|F\d{1,2})\b", re.IGNORECASE
+)
 
 
 class Header(Frozen):

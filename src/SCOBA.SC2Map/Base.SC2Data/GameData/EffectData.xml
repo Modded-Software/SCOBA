@@ -6,8 +6,16 @@
     <CEffectCreatePersistent id="HeroNukePersistent">
         <FinalEffect value="HeroNukeDetonate"/>
     </CEffectCreatePersistent>
+    <!-- Nuke rings 1.5 times (operator 2026-12-05): 6/9/12, stock 4/6/8. -->
+    <CEffectDamage id="HeroNukeDamage">
+        <AreaArray index="0" Radius="6" Fraction="1"/>
+        <AreaArray index="1" Radius="9" Fraction="0.5"/>
+        <AreaArray index="2" Radius="12" Fraction="0.25"/>
+    </CEffectDamage>
     <!-- Skill balance (REQ-PROGRESSION 3.9, SPEC-PROGRESSION 11). Arrays
-         override by index 0. -->
+         override by index 0. Operator 2026-12-05: every area 1.5 times the
+         value of 2026-12-02, every time 1.5 times (a hold or stun on an
+         enemy at most 3 s, R-PROG-83). -->
     <CEffectModifyUnit id="SCOBASkillHeal">
         <EditorCategories value="AbilityorEffectType:Units"/>
         <VitalArray index="Life" Change="40"/>
@@ -21,20 +29,27 @@
         <WhichLocation Value="TargetUnit"/>
         <PeriodicEffectArray value="SCOBANanoRepairSearch"/>
         <PeriodicPeriodArray value="1"/>
-        <PeriodCount value="6"/>
+        <PeriodCount value="9"/>
     </CEffectCreatePersistent>
     <CEffectEnumArea id="SCOBANanoRepairSearch">
         <EditorCategories value="AbilityorEffectType:Units"/>
         <SearchFilters value="-;Enemy,Neutral,Structure,Missile,Dead,Hidden"/>
-        <AreaArray Radius="5" Effect="SCOBANanoRepairHeal"/>
+        <AreaArray Radius="7.5" Effect="SCOBANanoRepairHeal"/>
     </CEffectEnumArea>
     <CEffectModifyUnit id="SCOBANanoRepairHeal">
         <EditorCategories value="AbilityorEffectType:Units"/>
         <VitalArray index="Life" Change="10"/>
     </CEffectModifyUnit>
+    <!-- Blink: the teleport's own reach, as the ability's range 40 (R-PROG-83).
+         Stock 8: the hero went 8 at a point 25 away (run progress/20261205-173123). -->
+    <CEffectTeleport id="ZeratulBlink">
+        <Range value="40"/>
+        <PlacementAround Value="TargetPoint"/>
+        <PlacementRange value="4"/>
+    </CEffectTeleport>
     <CEffectEnumArea id="IrradiateInitialDamage">
         <SearchFilters value="-;Structure,Dead,Hidden,Invulnerable"/>
-        <AreaArray index="0" Radius="3"/>
+        <AreaArray index="0" Radius="4.5"/>
     </CEffectEnumArea>
     <CEffectDamage id="IrradiateInitialDamageApply">
         <Amount value="20"/>
@@ -42,19 +57,23 @@
     </CEffectDamage>
     <CEffectEnumArea id="IrradiateSearchArea">
         <SearchFilters value="-;Structure,Dead,Hidden,Invulnerable"/>
-        <AreaArray index="0" Radius="3"/>
+        <AreaArray index="0" Radius="4.5"/>
     </CEffectEnumArea>
     <CEffectDamage id="IrradiatePeriodicDamage">
         <Amount value="12"/>
     </CEffectDamage>
     <CEffectEnumArea id="MindBlastSearch">
-        <AreaArray index="0" Radius="3"/>
+        <AreaArray index="0" Radius="4.5"/>
     </CEffectEnumArea>
     <CEffectDamage id="MindBlast">
         <Amount value="80"/>
     </CEffectDamage>
+    <!-- Storm 9 pulses of 0.5712 s, about 5.1 s (stock 6, about 3.4 s). -->
+    <CEffectCreatePersistent id="KarassPsiStormPersistent">
+        <PeriodCount value="9"/>
+    </CEffectCreatePersistent>
     <CEffectEnumArea id="KarassPsiStormSearch">
-        <AreaArray index="0" Radius="4"/>
+        <AreaArray index="0" Radius="6"/>
     </CEffectEnumArea>
     <CEffectDamage id="KarassPsiStormDamageInitial">
         <Amount value="25"/>
@@ -63,40 +82,41 @@
         <Amount value="25"/>
     </CEffectDamage>
     <CEffectEnumArea id="StunningBlast">
-        <AreaArray index="0" Radius="5"/>
+        <AreaArray index="0" Radius="7.5"/>
     </CEffectEnumArea>
     <CEffectDamage id="ZHybridGravitonPrisonDamage">
         <Amount value="10"/>
     </CEffectDamage>
+    <!-- 23 periods of 0.5 s: 11.5 s, below the 12 s cooldown. -->
     <CEffectCreatePersistent id="GuardianShieldPersistent">
-        <PeriodCount value="16"/>
+        <PeriodCount value="23"/>
     </CEffectCreatePersistent>
     <CEffectEnumArea id="GuardianShieldSearch">
-        <AreaArray index="0" Radius="8"/>
+        <AreaArray index="0" Radius="12"/>
     </CEffectEnumArea>
     <CEffectCreatePersistent id="BlindingCloudCP">
-        <PeriodCount value="12"/>
+        <PeriodCount value="18"/>
     </CEffectCreatePersistent>
     <CEffectEnumArea id="BlindingCloudSearch">
-        <AreaArray index="0" Radius="4"/>
+        <AreaArray index="0" Radius="6"/>
     </CEffectEnumArea>
     <CEffectCreatePersistent id="TemporalFieldCreatePersistent">
-        <PeriodCount value="96"/>
+        <PeriodCount value="144"/>
     </CEffectCreatePersistent>
     <CEffectEnumArea id="TemporalFieldSearchArea">
-        <AreaArray index="0" Radius="5"/>
+        <AreaArray index="0" Radius="7.5"/>
     </CEffectEnumArea>
     <CEffectEnumArea id="TemporalFieldSearchAreaImpactDummy">
-        <AreaArray index="0" Radius="5"/>
+        <AreaArray index="0" Radius="7.5"/>
     </CEffectEnumArea>
     <CEffectCreatePersistent id="VortexCreatePersistent">
-        <PeriodCount value="80"/>
+        <PeriodCount value="120"/>
     </CEffectCreatePersistent>
     <CEffectEnumArea id="VortexSearchArea">
-        <AreaArray index="0" Radius="4"/>
+        <AreaArray index="0" Radius="6"/>
     </CEffectEnumArea>
     <CEffectEnumArea id="ZHybridPsionicShockwaveSearchArea">
-        <AreaArray index="0" Radius="4"/>
+        <AreaArray index="0" Radius="6"/>
     </CEffectEnumArea>
     <CEffectDamage id="ZHybridPsionicShockwaveSpellDamage">
         <Amount value="100"/>

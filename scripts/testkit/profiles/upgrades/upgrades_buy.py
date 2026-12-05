@@ -71,6 +71,9 @@ def check_cost_table(checks: Checks) -> None:
 
 SLOT_PARTS = 3  # "rank|cost|reason"
 COST_SHOWN = 2  # a cost names minerals and gas, the same number twice
+TIP_NOW = "Current: "  # c_UPG_TIP_NOW: the hero hover's current value line
+TIP_NEXT = "Next rank: "  # c_UPG_TIP_NEXT
+TIP_NONE = "None"  # c_UPG_TIP_NONE: the current value at rank 0
 
 
 class Cell(BaseModel):
@@ -141,8 +144,21 @@ def _cell_hover(checks: Checks, s: str, tag: str, cell: Cell) -> None:
         (red in tip) if cell.why_text else ("<c val" not in tip),
         f"got={tip!r} reason={cell.why_text!r}",
     )
-    effect = checks.text(s, tag, f"Effect{row}")
+    effect = checks.text(s, tag, f"Effect{row}") or ""
     checks.report(s, f"{tag} cell {row} hover says what the rank does", bool(effect), f"got={effect!r}")
+    now = f"{TIP_NOW}{TIP_NONE}"
+    checks.report(
+        s,
+        f"{tag} cell {row} hover current value",
+        TIP_NOW in effect and ((now in effect) == (cell.have == 0)),
+        f"got={effect!r} have={cell.have}",
+    )
+    checks.report(
+        s,
+        f"{tag} cell {row} hover next value only below the last rank",
+        (TIP_NEXT in effect) == (cell.have < cell.count),
+        f"got={effect!r} have={cell.have} of {cell.count}",
+    )
 
 
 def _rows(checks: Checks, s: str, tag: str, ranks: dict[int, int], why: Callable[[int, int], str]) -> None:

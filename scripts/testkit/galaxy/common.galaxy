@@ -19,7 +19,8 @@ trigger gt_DbgRealClick;
 trigger gt_DbgStatusExec;
 trigger gt_DbgProbeEffect;
 
-// Real mouse input during a run makes the run invalid. Count it.
+// Real mouse input during a run: counted as raw data, never asserted
+// (operator 2026-12-05).
 bool gt_DbgRealClick_Func (bool testConds, bool runActions) {
     gv_dbgRealClicks += 1;
     return true;

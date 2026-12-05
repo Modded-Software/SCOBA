@@ -48,7 +48,6 @@ def on_ready(ctx: TestContext, data: BankData) -> None:
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    checks.eq("ad_end", "", "RealClicks", 0)
     for k in (str(i) for i in range(1, CANDIDATES + 1)):
         raw = checks.text("ad", "", k)
         parts = raw.split(",") if raw is not None else []

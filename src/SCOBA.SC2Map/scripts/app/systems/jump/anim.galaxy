@@ -54,6 +54,11 @@ void gf_JumpAnimApply (int lp_player) {
         gv_jumpLandScale[lp_player] = lv_scale;
     }
     ActorSend(libNtve_gf_MainActorofUnit(gv_jumpUnit[lp_player]), MakeMsgAnimPlay(c_ANIM_BRACKET_LOWER, lv_clip, lv_flags, c_JUMP_BLEND, c_JUMP_BLEND, lv_scale, c_animTimeVariantAsTimeScale));
+    // An air jump's takeoff clip starts at its first frame, also when the
+    // same clip played before in this flight (R-UPG-49).
+    if (gv_jumpPhase[lp_player] == c_JUMP_RISE && gv_jumpAirStand[lp_player]) {
+        libNtve_gf_SetAnimationTime(libNtve_gf_MainActorofUnit(gv_jumpUnit[lp_player]), c_ANIM_BRACKET_LOWER, 0.0, false);
+    }
     gv_jumpClipPlayed[lp_player] = lv_clip;
     gv_jumpClipLog[lp_player] = gv_jumpClipLog[lp_player] + lv_clip + ";";
     gv_jumpScaleLog[lp_player] = gv_jumpScaleLog[lp_player] + IntToString(FixedToInt(lv_scale * 100.0)) + ";";

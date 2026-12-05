@@ -129,6 +129,10 @@ void gf_JumpPickBase (int lp_player) {
     gv_jumpBase[lp_player] = c_ANIM_LOWER_IDLE;
     gv_jumpBaseDir[lp_player] = c_ANIM_DIR_FORWARD;
     gv_jumpStride[lp_player] = -1;
+    // After an air jump the flight plays the stand jump (R-UPG-49).
+    if (gv_jumpAirStand[lp_player] && gf_JumpAirborne(lp_player)) {
+        return;
+    }
     if (!gf_JumpWalking(lp_player)) {
         return;
     }

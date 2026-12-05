@@ -1,4 +1,4 @@
-"""Slow walk on Shift profile (REQ-SLOW-WALK).
+"""Slow walk on Caps Lock profile (REQ-SLOW-WALK).
 
 Every check reads the test bank: engine travel, behaviors, orders, facing,
 and the animation and jump script state. How the legs look is an operator
@@ -20,6 +20,7 @@ from testkit.runner import TestContext, TestRunSpec
 
 from .bank_checks import _report
 from .registry import PROFILE_BANKS, profile_output
+from .slowwalk_keys import check_keys, check_toggle, on_ready
 from .slowwalk_spec import (
     ARM,
     ARM_BACK,
@@ -90,10 +91,6 @@ def map_spec() -> TestMapSpec:
     )
 
 
-def on_ready(ctx: TestContext, data: BankData) -> None:
-    return
-
-
 def _ratio(checks: Checks, section: str, tag: str, window: tuple[float, float], label: str) -> None:
     ref, got = checks.num(section, "ref", "Speed1000"), checks.num(section, tag, "Speed1000")
     print(
@@ -135,7 +132,7 @@ def _walk(checks: Checks, section: str, slow_state: int, clip: str | None, arm: 
     ref_clip = checks.text(section, "ref", "Clip")
     _report(
         checks,
-        f"{section} no slow clip without Shift",
+        f"{section} no slow clip with the slow walk off",
         ref_clip is not None and "Slow" not in ref_clip,
         f"clip={ref_clip!r}",
     )
@@ -217,7 +214,7 @@ def _blends(checks: Checks, section: str, arms: bool) -> None:
 
 def _arms(checks: Checks, section: str, arm: str | None) -> None:
     """R-SLOW-19: not aiming, the upper body plays the slow arm clip; none
-    without Shift and after the release (negative). Raw: plays, start time."""
+    with the slow walk off and after the release (negative). Raw: plays, start time."""
     checks.raw(section, "slow", ("ArmPlays", "ArmTimeMs"))
     for tag in ("ref", "after"):
         upper = checks.num(section, tag, "Upper")
@@ -280,7 +277,7 @@ KERRIGAN_ENGINE_SLOW_MAX = 0.6
 def _kerrigan(checks: Checks, s: str, lower: int) -> None:
     """Kerrigan slow walk (operator 2026-11-23): 2.6 to 1.3 on her own
     buff and ramp, her own walk clips slowed with her speed. Negatives:
-    no slow clip, no slow arms, no buff without Shift and after it, never
+    no slow clip, no slow arms, no buff with the slow walk off and after it, never
     Tosh's buff."""
     checks.true(s, "", "heroIsKerrigan")
     checks.eq(s, "", "resetBuff", 0)
@@ -393,7 +390,7 @@ def check_switch(checks: Checks) -> None:
     s = "slow_switch"
     checks.eq(s, "", "toshBuffBefore", 1)
     checks.eq(s, "", "toshBuffAway", 0)
-    # Kerrigan slow walks too (operator 2026-11-23): Shift held, she gets it.
+    # Kerrigan slow walks too (operator 2026-11-23): the slow walk on, she gets it.
     checks.eq(s, "", "kerriganBuff", 1)
     checks.eq(s, "", "kerriganToshBuff", 0)
     checks.eq(s, "", "levelAway", KERRIGAN_LEVEL_AWAY)
@@ -434,7 +431,7 @@ def _jump(checks: Checks, section: str, press_state: int) -> None:
         and "Slow" not in "".join(clips)
     )
     _report(checks, f"{section} takes off from the regular walk", ok, f"first={clips[:1]}")
-    # Back on the ground with Shift held: the slow walk returns.
+    # Back on the ground with the slow walk on: it returns.
     checks.eq(section, "", "endPhase", JUMP_NONE)
     checks.eq(section, "", "endBuff", 1)
     checks.eq(section, "", "endFullState", LOWER_SLOW)
@@ -449,8 +446,10 @@ def check_jump_pnc(checks: Checks) -> None:
 
 
 CHECKS = {
+    "slow_keys": check_keys,
     "slow_free": check_free,
     "slow_pnc": check_pnc,
+    "slow_toggle": check_toggle,
     "slow_strafe": check_strafe,
     "slow_back": check_back,
     "slow_aim": check_aim,
@@ -464,13 +463,6 @@ CHECKS = {
 }
 
 
-def _common(checks: Checks, section: str) -> None:
-    """Real mouse input makes a run invalid."""
-    clicks = [checks.num(section, tag, "RealClicks") for tag in ("ref", "slow", "after", "end")]
-    seen = [value for value in clicks if value is not None]
-    _report(checks, f"{section} no real clicks", bool(seen) and all(value == 0 for value in seen), f"clicks={seen}")
-
-
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     group = selected_group()
@@ -478,7 +470,6 @@ def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
         if group not in ("all", name):
             continue
         for section in SECTIONS[name]:
-            _common(checks, section)
             CHECKS[section](checks)
 
 

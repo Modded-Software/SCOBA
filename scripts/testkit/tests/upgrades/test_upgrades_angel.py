@@ -98,8 +98,10 @@ def none_rows() -> BankSection:
         {"dead": dead(), "start": dead(), "back": snap(Pods=1, Landings=1, Returns=1)},
         aimBefore=True,
         dashBefore=True,
+        dashLegsBefore=True,
         aimAfter=False,
         dashAfter=False,
+        dashLegsAfter=False,
         throws=0,
         started=False,
     )

@@ -51,6 +51,49 @@ point gf_UgAt (fixed lp_dist) {
     return PointWithOffsetPolar(gv_dbgAnchor, lp_dist, AngleBetweenPoints(gv_dbgAnchor, Point(128.0, 128.0)));
 }
 
+// Walkable ground lp_dist all round lp_at, on lp_at's cliff level, probed
+// every quarter cell along eight rays.
+bool gf_UgClear (point lp_at, fixed lp_dist) {
+    int lv_ray;
+    fixed lv_d;
+    point lv_p;
+
+    for (lv_ray = 0; lv_ray < 8; lv_ray += 1) {
+        for (lv_d = 0.0; lv_d <= lp_dist; lv_d += 0.25) {
+            lv_p = PointWithOffsetPolar(lp_at, lv_d, IntToFixed(lv_ray) * 45.0);
+            if (!PointPathingPassable(lv_p) || PointPathingCliffLevel(lv_p) != PointPathingCliffLevel(lp_at)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// The first point near the anchor with open ground lp_dist all round:
+// rings 2 cells apart, 12 points each. The anchor if none (the scenario
+// banks gv_ugOpenFound, so a failure says why).
+bool gv_ugOpenFound;
+point gf_UgOpen (fixed lp_dist) {
+    int lv_ring;
+    int lv_k;
+    point lv_p;
+
+    gv_ugOpenFound = true;
+    if (gf_UgClear(gv_dbgAnchor, lp_dist)) {
+        return gv_dbgAnchor;
+    }
+    for (lv_ring = 1; lv_ring <= 15; lv_ring += 1) {
+        for (lv_k = 0; lv_k < 12; lv_k += 1) {
+            lv_p = PointWithOffsetPolar(gv_dbgAnchor, IntToFixed(lv_ring) * 2.0, IntToFixed(lv_k) * 30.0);
+            if (gf_UgClear(lv_p, lp_dist)) {
+                return lv_p;
+            }
+        }
+    }
+    gv_ugOpenFound = false;
+    return gv_dbgAnchor;
+}
+
 // A stunned unit: it gives no order of its own and takes script damage.
 unit gf_UgUnit (string lp_type, int lp_owner, point lp_at) {
     UnitCreate(1, lp_type, c_unitCreateIgnorePlacement, lp_owner, lp_at, 0.0);

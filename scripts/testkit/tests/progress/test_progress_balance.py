@@ -20,12 +20,28 @@ HARNESS = project_root() / "scripts" / "testkit" / "galaxy" / "progress" / "prog
 
 
 def sheet() -> BankSection:
-    out: BankSection = {"count": len(table.SKILLS), "toshRegen": "1", "kerriganRegen": "1", "heroRegen1000": 1000}
+    out: BankSection = {
+        "count": len(table.SKILLS),
+        "toshRegen": "1",
+        "kerriganRegen": "1",
+        "heroRegen1000": 1000,
+        "toshSight": "32",
+        "kerriganSight": "32",
+    }
     for i, (abil, cost, cd, rng) in enumerate(table.SKILLS):
         out.update({f"s{i}Abil": abil, f"s{i}Cost": f"{cost:g}", f"s{i}Cd": f"{cd:g}"})
         if rng is not None:
             out[f"s{i}Range"] = f"{rng:g}"
+    for p, values in (("e", table.EFFECTS), ("b", table.BEHAVIORS)):
+        out[f"{p}Count"] = len(values)
+        for i, (name, value) in enumerate(values.items(), start=1):
+            out.update({f"{p}{i}Name": name, f"{p}{i}Value": f"{value:g}"})
     return out
+
+
+def index_of(p: str, name: str) -> int:
+    values = table.EFFECTS if p == "e" else table.BEHAVIORS
+    return list(values).index(name) + 1
 
 
 def card() -> BankSection:
@@ -67,17 +83,18 @@ def good() -> BankData:
             "allyEnergy1000": 66000,
             "allyBuff": 1,
             "twinBuff": 0,
-            "left1000": 5000,
+            "left1000": 8000,
             "hitLife1000": 260000,
             "twinHitLife1000": 220000,
+            "midBuff": 1,
             "endBuff": 0,
             "endHitLife1000": 220000,
         },
         bal.S_NANO: {
             "made": 4,
             "castEnergy1000": 56000,
-            "m1Life1000": 110000,
-            "m2Life1000": 110000,
+            "m1Life1000": 140000,
+            "m2Life1000": 140000,
             "m3Life1000": 50000,
             "eLife1000": 50000,
         },
@@ -140,10 +157,36 @@ class BalanceChecks(unittest.TestCase):
         self.assertEqual(run(bal.S_NANO, m2Life1000=50000), 1)
 
     def test_heal_outside_fails(self) -> None:
-        self.assertEqual(run(bal.S_NANO, m3Life1000=110000), 1)
+        self.assertEqual(run(bal.S_NANO, m3Life1000=140000), 1)
 
     def test_heal_enemy_fails(self) -> None:
-        self.assertEqual(run(bal.S_NANO, eLife1000=110000), 1)
+        self.assertEqual(run(bal.S_NANO, eLife1000=140000), 1)
+
+    def test_old_nano_time_fails(self) -> None:
+        self.assertEqual(run(bal.S_NANO, m1Life1000=110000), 1)
+
+    def test_old_shield_time_fails(self) -> None:
+        self.assertEqual(run(bal.S_SPECTRE, midBuff=0), 1)
+        self.assertEqual(run(bal.S_SPECTRE, left1000=5000), 1)
+
+    def test_old_radius_fails(self) -> None:
+        i = index_of("e", "KarassPsiStormSearch/AreaArray[0].Radius")
+        self.assertEqual(run(bal.S_SHEET, **{f"e{i}Value": "4"}), 1)
+
+    def test_old_duration_fails(self) -> None:
+        i = index_of("b", "Frenzy/Duration")
+        self.assertEqual(run(bal.S_SHEET, **{f"b{i}Value": "10"}), 1)
+
+    def test_long_hold_fails(self) -> None:
+        i = index_of("b", "StunningBlast/Duration")
+        # The table value and the cap both fail.
+        self.assertEqual(run(bal.S_SHEET, **{f"b{i}Value": "4.5"}), 2)
+
+    def test_missing_value_fails(self) -> None:
+        self.assertEqual(run(bal.S_SHEET, eCount=len(table.EFFECTS) - 1), 2)
+
+    def test_old_sight_fails(self) -> None:
+        self.assertEqual(run(bal.S_SHEET, toshSight="11"), 1)
 
     def test_other_command_in_ult_slot_fails(self) -> None:
         self.assertEqual(run(bal.S_CARD, kUlt=" SummonCompanion,Execute Apocalypse,Execute"), 1)
@@ -188,6 +231,27 @@ class BalanceData(unittest.TestCase):
         text = HARNESS.read_text(encoding="utf-8")
         listed = must_search(r'c_PGB_TARGETED = "([^"]*)"', text).group(1).split()
         self.assertEqual(sorted(listed), sorted(abil for abil, _c, _d, rng in table.SKILLS if rng is not None))
+
+    def test_value_lists_match(self) -> None:
+        text = HARNESS.read_text(encoding="utf-8")
+        for const, values in (("c_PGB_EFFECTS", table.EFFECTS), ("c_PGB_BEHAVIORS", table.BEHAVIORS)):
+            listed = must_search(rf'{const} = "([^"]*)"', text).group(1).split()
+            self.assertEqual(listed, list(values), const)
+
+    def test_data_values(self) -> None:
+        """EffectData and BehaviorData hold the table's values."""
+        data = MAP / "Base.SC2Data" / "GameData"
+        for path, values in ((data / "EffectData.xml", table.EFFECTS), (data / "BehaviorData.xml", table.BEHAVIORS)):
+            text = path.read_text(encoding="utf-8")
+            for name, value in values.items():
+                ident, field = name.split("/")
+                body = must_search(rf'<C\w+ id="{ident}">(.*?)</C\w+>', text, re.DOTALL).group(1)
+                index = re.fullmatch(r"AreaArray\[(\d)\]\.Radius", field)
+                if index:
+                    want = rf'<AreaArray (?:index="{index.group(1)}" )?Radius="{value:g}"'
+                else:
+                    want = rf'<{field} value="{value:g}"/>'
+                self.assertRegex(body, want, name)
 
 
 if __name__ == "__main__":

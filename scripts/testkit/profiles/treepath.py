@@ -443,7 +443,6 @@ def _section(checks: Checks, data: BankData, section: str, target: Obstacle) -> 
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    checks.eq("meta", "", "realClicks", 0)
     every = obstacles(built_path())
     by_id = {o.ident: o for o in every}
     for section in SECTIONS:

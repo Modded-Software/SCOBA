@@ -65,6 +65,7 @@ void gf_JumpFlightClear (int lp_player) {
     gv_jumpBaseH[lp_player] = 0.0;
     gv_jumpAirAt[lp_player] = -1.0;
     gv_jumpAirLeft[lp_player] = 0;
+    gv_jumpAirStand[lp_player] = false;
 }
 void gf_JumpEnd (int lp_player) {
     gf_JumpFlightClear(lp_player);
@@ -84,6 +85,8 @@ void gf_JumpReset (int lp_player) {
     gv_jumpPresses[lp_player] = 0;
     gv_jumpStarts[lp_player] = 0;
     gv_jumpAirStarts[lp_player] = 0;
+    gv_jumpAirReplays[lp_player] = 0;
+    gv_jumpSwooshes[lp_player] = 0;
     gv_jumpRejects[lp_player] = 0;
     if (gv_jumpThumpActor[lp_player] != null) {
         ActorSend(gv_jumpThumpActor[lp_player], "Destroy");
@@ -109,6 +112,11 @@ void gf_JumpReset (int lp_player) {
     gv_jumpSetTimeLog[lp_player] = "";
     gv_jumpReleased[lp_player] = false;
     gv_jumpReleaseBlendMs[lp_player] = -1;
+}
+// The swoosh of a jump, an air jump or a dash, at the hero (R-UPG-57).
+void gf_JumpSwoosh (int lp_player, unit lp_hero) {
+    SoundPlayAtPointForPlayer(SoundLink(c_JUMP_SWOOSH_SOUND, -1), c_maxPlayers, PlayerGroupAll(), UnitGetPosition(lp_hero), 0.0, 100.0, 0.0);
+    gv_jumpSwooshes[lp_player] += 1;
 }
 // The Goliath leg thump at the hero's feet (R-JUMP-8).
 void gf_JumpThump (int lp_player, unit lp_hero) {
@@ -163,7 +171,6 @@ void gf_JumpLand (int lp_player) {
 void gf_JumpStep (int lp_player) {
     unit lv_hero = gv_jumpUnit[lp_player];
     fixed lv_now;
-    fixed lv_t;
     fixed lv_s;
     fixed lv_flight;
     fixed lv_next;
@@ -178,7 +185,6 @@ void gf_JumpStep (int lp_player) {
     }
     lv_now = TimerGetElapsed(gv_sCOBA_Clock);
     if (gf_JumpAirborne(lp_player)) {
-        lv_t = lv_now - gv_jumpStartAt[lp_player];
         // The arc the hero is on: seconds since its launch, and its length.
         // A ground jump: the launch is the end of the takeoff crouch.
         lv_s = lv_now - gf_JumpLaunchAt(lp_player);
@@ -197,7 +203,9 @@ void gf_JumpStep (int lp_player) {
         UnitSetHeight(lv_hero, lv_h, lv_next - lv_s);
         // Same target height and blend time as the unit: no lead (R-JUMP-17).
         gf_JumpCamera(lp_player, lv_h, lv_next - lv_s);
-        if (gv_jumpPhase[lp_player] == c_JUMP_RISE && lv_t >= c_JUMP_RISE_TIME / gv_jumpStartScale[lp_player]) {
+        // The takeoff clip of this launch: from the press of a ground jump,
+        // from the air jump's press in the air.
+        if (gv_jumpPhase[lp_player] == c_JUMP_RISE && lv_now - gv_jumpRiseAt[lp_player] >= c_JUMP_RISE_TIME / gv_jumpStartScale[lp_player]) {
             gv_jumpPhase[lp_player] = c_JUMP_AIR;
             gf_JumpPickBase(lp_player);
         }
@@ -212,8 +220,10 @@ void gf_JumpStep (int lp_player) {
     gf_JumpAnimApply(lp_player);
 }
 // An air jump (REQ-UPGRADES R-UPG-45, 46): a new launch from the height
-// the hero is at, with no crouch. False, and nothing changed: no air jump
-// left in this flight, or the hero is still in its takeoff crouch.
+// the hero is at, with no crouch. The legs play the stand jump again from
+// its first frame, its takeoff clip then its air clip, whatever the jump
+// before played (R-UPG-49). False, and nothing changed: no air jump left in
+// this flight, or the hero is still in its takeoff crouch.
 bool gf_JumpAirPress (int lp_player) {
     fixed lv_now = TimerGetElapsed(gv_sCOBA_Clock);
 
@@ -224,8 +234,15 @@ bool gf_JumpAirPress (int lp_player) {
     gv_jumpAirAt[lp_player] = lv_now;
     gv_jumpAirLeft[lp_player] -= 1;
     gv_jumpAirStarts[lp_player] += 1;
-    // The air clip goes on (O-UPG-24): no takeoff clip in the air.
-    gv_jumpPhase[lp_player] = c_JUMP_AIR;
+    gv_jumpAirStand[lp_player] = true;
+    gv_jumpRiseAt[lp_player] = lv_now;
+    gv_jumpStartScale[lp_player] = 1.0;   // the stand clips play at rate 1
+    gv_jumpPhase[lp_player] = c_JUMP_RISE;
+    gf_JumpPickBase(lp_player);
+    // The same clip name as the one playing still starts over (R-UPG-49).
+    gf_JumpAnimInvalidate(lp_player);
+    gv_jumpAirReplays[lp_player] += 1;
+    gf_JumpSwoosh(lp_player, gv_jumpUnit[lp_player]);
     gf_JumpStep(lp_player);
     return true;
 }
@@ -247,6 +264,7 @@ bool gf_JumpPress (int lp_player) {
     }
     gv_jumpPhase[lp_player] = c_JUMP_RISE;
     gv_jumpStartAt[lp_player] = TimerGetElapsed(gv_sCOBA_Clock);
+    gv_jumpRiseAt[lp_player] = gv_jumpStartAt[lp_player];
     gv_jumpUnit[lp_player] = lv_hero;
     gv_jumpStarts[lp_player] += 1;
     // The air jumps of this flight: the Double Jump rank (R-UPG-45). 0 with
@@ -268,6 +286,7 @@ bool gf_JumpPress (int lp_player) {
         }
     }
     // The first height and clip are set now, not on the next tick (R-JUMP-2).
+    gf_JumpSwoosh(lp_player, lv_hero);
     gf_JumpStep(lp_player);
     return true;
 }

@@ -69,19 +69,8 @@ def stats_section(**changes: BankValue) -> BankSection:
         "clickLevels": 6,
         "clickPoints": 0,
         "clickMinerals": 1000,
-        "shortResult": 99,
-        "shortHalfText": "3",
-        "shortLevels": 6,
-        "shortPoints": 0,
-        "shortMinerals": 1000,
-        "leftResult": 99,
-        "leftLevels": 6,
-        "leftPoints": 0,
-        "leftMinerals": 1000,
-        "holdHalfText": "2",
+        "ctrlHints": 0,
         "afterText": "Reset",
-        "doneHints0": 1,
-        "doneHints1": 1,
         "spentTip": tip("Reset Stats", 50, "gives back 5 stat points for 10 minerals each"),
         "spentTipUi": "50",
         "poorTip": tip("Reset Stats", 30, "Not enough minerals " + reset.HINT),
@@ -155,12 +144,12 @@ class ResetChecks(unittest.TestCase):
         # The first design: a click reset at once.
         self.assertEqual(run(stats={"clickLevels": 0, "clickPoints": 5, "clickMinerals": 500, "clickHints": 0}), 4)
 
-    def test_short_hold_resets_fails(self) -> None:
-        self.assertEqual(run(stats={"shortResult": 1, "shortLevels": 0}), 2)
-        self.assertEqual(run(stats={"leftResult": 1}), 1)
+    def test_hint_on_ctrl_click_fails(self) -> None:
+        self.assertEqual(run(stats={"ctrlHints": 1}), 1)
 
-    def test_hint_after_reset_fails(self) -> None:
-        self.assertEqual(run(stats={"doneHints1": 2}), 1)
+    def test_not_orange_fails(self) -> None:
+        # The stock white button: no tint.
+        self.assertEqual(run(stats={"statsGreen": 100, "statsBlue": 100}), 2)
 
     def test_tip_price_wrong_fails(self) -> None:
         # The old price, 100 a stat point: 500 for 5.
@@ -239,25 +228,39 @@ class ResetCode(unittest.TestCase):
             ("INSET", reset.BUTTON["Y"]),
         ):
             self.assertEqual(int(must_search(rf"c_RESET_{name} = (-?\d+);", code).group(1)), value)
-        self.assertEqual(float(must_search(r"c_RESET_HOLD = ([\d.]+);", code).group(1)), reset.HOLD_SECONDS)
+        for name in ("Red", "Green", "Blue"):
+            got = float(must_search(rf"c_RESET_{name.upper()} = ([\d.]+);", code).group(1))
+            self.assertEqual(got, reset.BUTTON[name])
         self.assertIn(f'c_RESET_HINT = "{reset.HINT}";', code)
         self.assertIn(f'c_RESET_TEXT = "{reset.BUTTON["Text"]}";', code)
         harness = HARNESS.read_text(encoding="utf-8")
         self.assertIn(f"c_PGR_NO_RUN = {reset.NO_RUN};", harness)
-        self.assertGreater(float(must_search(r"c_PGR_HOLD = ([\d.]+);", harness).group(1)), reset.HOLD_SECONDS)
-        self.assertLess(float(must_search(r"c_PGR_SHORT = ([\d.]+);", harness).group(1)), reset.HOLD_SECONDS)
         styles = (project_root() / "src" / "SCOBA.SC2Map" / "Base.SC2Data" / "UI" / "FontStyles.SC2Style").read_text(
             encoding="utf-8"
         )
-        self.assertIn(f'<Style name="{reset.BUTTON["Style"]}" template="TalentTreeButtonText" height="12"', styles)
+        style = reset.BUTTON["Style"]
+        self.assertIn(
+            f'<Style name="{style}" template="TalentTreeButtonText" height="12" textcolor="255,140,0,255"',
+            styles,
+        )
 
-    def test_click_does_not_reset(self) -> None:
+    def test_click_resets_only_with_ctrl(self) -> None:
         code = MODULE.read_text(encoding="utf-8")
         click = must_search(r"int gf_PanelResetClick \(.*?\n}\n", code, re.DOTALL).group(0)
         self.assertNotIn("gf_StatsReset", click)
         self.assertNotIn("gf_SkillsReset", click)
-        self.assertNotIn("gf_PanelResetRun", click)
-        self.assertIn("c_RESET_HINT", click)
+        # The reset runs inside the Ctrl branch only; the plain click says the hint.
+        ctrl = must_search(r"if \(gv_resetCtrl\[lp_player\]\) \{.*?\n    \}\n", click, re.DOTALL).group(0)
+        self.assertIn("gf_PanelResetRun", ctrl)
+        self.assertIn("gf_InputHeld", ctrl)
+        self.assertEqual(click.count("gf_PanelResetRun"), 1)
+        self.assertIn("c_RESET_HINT", click.replace(ctrl, ""))
+        # Ctrl comes from the key events, down and up.
+        self.assertIn("TriggerAddEventKeyPressed(gt_PanelsResetCtrlDown, c_playerAny, c_keyControl, true", code)
+        self.assertIn("TriggerAddEventKeyPressed(gt_PanelsResetCtrlUp, c_playerAny, c_keyControl, false", code)
+        # Negative: the hold is gone; no mouse event drives the reset.
+        self.assertNotIn("TriggerAddEventMouseClicked", code)
+        self.assertNotIn("c_RESET_HOLD", code)
 
     def test_included_and_started(self) -> None:
         main = (APP / "main.galaxy").read_text(encoding="utf-8")

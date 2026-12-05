@@ -9,7 +9,7 @@ from project_root import project_root
 SLOW_CORE = project_root() / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "core" / "slow_walk.galaxy"
 GROUPS = ("walk", "mode", "hero", "stat", "jump")
 SECTIONS = {
-    "walk": ("slow_free", "slow_pnc"),
+    "walk": ("slow_keys", "slow_free", "slow_pnc", "slow_toggle"),
     "mode": ("slow_strafe", "slow_back", "slow_aim"),
     "hero": ("slow_kerrigan", "slow_kerrigan_aim", "slow_switch", "slow_intro"),
     "stat": ("slow_stat",),
@@ -48,7 +48,7 @@ JUMP_NONE = 0
 RAMP_SAMPLES = 4  # 0.25 s apart
 RAMP_GAP = 0.3  # first sample at least this far off the end value
 KERRIGAN_RAMP_GAP = 0.2
-KERRIGAN_LEVEL_AWAY = 16  # ramp level with Kerrigan's buff on, Shift held
+KERRIGAN_LEVEL_AWAY = 16  # ramp level with Kerrigan's buff on, the slow walk on
 
 
 class MissingConst(SystemExit):

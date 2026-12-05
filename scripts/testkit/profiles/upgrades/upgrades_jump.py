@@ -35,6 +35,7 @@ FLIGHT_KEYS = (
     "EndH100",
     "EndPhase",
     "Thumps",
+    "Swooshes",
     "AirLoops",
     "Loops",
     "Raw",
@@ -58,6 +59,8 @@ def _flight(checks: Checks, s: str, tag: str, jumps: int) -> None:
     checks.eq(s, tag, "Rejects", None if sent is None or ok is None else 1 + sent - ok)
     # R-UPG-48: one thump, the height 0 after, the camera carries the height.
     checks.eq(s, tag, "Thumps", 1)
+    # R-UPG-57: a swoosh at the jump and at each air jump; none at a refused press.
+    checks.eq(s, tag, "Swooshes", 1 + jumps)
     checks.eq(s, tag, "EndH100", 0)
     checks.eq(s, tag, "EndPhase", 0)
     checks.eq(s, tag, "CamEnd100", 0)
@@ -109,7 +112,70 @@ def check_body(checks: Checks) -> None:
     checks.eq(s, "", "backType", COMMANDER)
 
 
+JUMP_NONE, JUMP_RISE, JUMP_AIR, JUMP_LAND = 0, 1, 2, 3  # core/jump c_JUMP_*
+LOWER_IDLE, LOWER_WALK = 1, 2  # core/animation c_ANIM_LOWER_IDLE, _WALK
+STAND_RISE = "Jump,Start,Stand,Leg"  # the stand jump's takeoff clip
+STAND_AIR = "Jump,Stand,Leg"  # the stand jump's air clip
+WALK_RISE = "Jump,Start,Walk,"  # the start of every walk takeoff clip name
+RISE_MS = 267  # c_JUMP_RISE_TIME x 1000
+TICK_MS = 63  # one game loop, rounded up
+CLIP_AIR_JUMPS = 2  # gf_UgjClip: rank 2, two air jumps, each one stand takeoff
+CLIP_KEYS = ("Phase", "Base", "Clip", "Replays", "AirStand", "RiseAgo1000", "H100")
+
+
+def _restarted(checks: Checks, s: str, tag: str, replays: int) -> None:
+    """An air jump just pressed: the stand takeoff clip, from its start."""
+    raw_keys(checks, s, tag, CLIP_KEYS)
+    checks.eq(s, tag, "Phase", JUMP_RISE)
+    checks.eq(s, tag, "Base", LOWER_IDLE)
+    checks.eq(s, tag, "Clip", STAND_RISE)
+    checks.eq(s, tag, "Replays", replays)
+    checks.true(s, tag, "AirStand")
+    checks.between(s, tag, "RiseAgo1000", 0, TICK_MS)
+
+
+def check_clip(checks: Checks) -> None:
+    """R-UPG-49: each air jump plays the stand jump again from its first frame."""
+    s = "jump_clip"
+    print(f"{s} raw log: {checks.value(s, '', 'log')!r}")
+    # Setup: a walk jump, so the stand clips are a change.
+    checks.true(s, "", "walking")
+    checks.true(s, "", "pressOk")
+    raw_keys(checks, s, "ground", CLIP_KEYS)
+    checks.eq(s, "ground", "Base", LOWER_WALK)
+    ground = checks.text(s, "ground", "Clip") or ""
+    checks.report(s, "the jump took off on the walk clip", ground.startswith(WALK_RISE), f"clip={ground!r}")
+    # Its air clip: gf_JumpPickBase on the gait of that loop (raw only).
+    raw_keys(checks, s, "walkAir", CLIP_KEYS)
+    checks.eq(s, "walkAir", "Phase", JUMP_AIR)
+    checks.eq(s, "walkAir", "Replays", 0)
+    checks.false(s, "walkAir", "AirStand")
+    checks.true(s, "", "air1Ok")
+    _restarted(checks, s, "air1", 1)
+    # The takeoff clip hands over to the stand air clip, not the walk's.
+    raw_keys(checks, s, "air1Air", CLIP_KEYS)
+    checks.eq(s, "air1Air", "Phase", JUMP_AIR)
+    checks.eq(s, "air1Air", "Base", LOWER_IDLE)
+    checks.eq(s, "air1Air", "Clip", STAND_AIR)
+    checks.between(s, "air1Air", "RiseAgo1000", RISE_MS, RISE_MS + 2 * TICK_MS)
+    checks.true(s, "", "air2Ok")
+    _restarted(checks, s, "air2", 2)
+    # Negative: no air jump left; the clip does not start over.
+    checks.false(s, "", "air3Ok")
+    raw_keys(checks, s, "air3", CLIP_KEYS)
+    checks.eq(s, "air3", "Replays", 2)
+    checks.gt(s, "air3", "RiseAgo1000", 0)
+    # The landing ends the stand rule; its base follows the gait (raw only).
+    raw_keys(checks, s, "land", CLIP_KEYS)
+    checks.eq(s, "land", "Phase", JUMP_LAND)
+    checks.false(s, "land", "AirStand")
+    log = checks.text(s, "", "log") or ""
+    ok = log.count(STAND_RISE + ";") == CLIP_AIR_JUMPS
+    checks.report(s, "two stand takeoffs in the clip log", ok, f"log={log!r}")
+
+
 def check_jump(checks: Checks) -> None:
     check_air(checks)
     check_again(checks)
     check_body(checks)
+    check_clip(checks)

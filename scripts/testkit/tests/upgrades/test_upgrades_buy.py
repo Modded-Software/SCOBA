@@ -71,6 +71,15 @@ def hover(have: int, count: int, cost: str, why: str) -> str:
     return lines
 
 
+def effect(have: int, count: int) -> str:
+    """The hero hover's effect text: what the rank does, its current value,
+    and the next rank's value below the last rank."""
+    text = f"What rank {min(have + 1, count)} does<n/>Current: {'None' if have == 0 else f'{have} up'}"
+    if have < count:
+        text += f"<n/>Next rank: {have + 1} up"
+    return text
+
+
 def slots(ranks: dict[int, int], why: Callable[[int], str]) -> BankSection:
     """The fifteen cells of the Hero tab's card as gf_UgbSlots banks them."""
     out: BankSection = {"SlotsLost": 0}
@@ -103,7 +112,7 @@ def slots(ranks: dict[int, int], why: Callable[[int], str]) -> BankSection:
                 f"Gray{slot}": 1 if reason else 0,
                 f"Icon{slot}": icon.lower(),
                 f"IconWant{slot}": icon,
-                f"Effect{slot}": f"What rank {min(have + 1, count)} does",
+                f"Effect{slot}": effect(have, count),
             }
         )
     return out
@@ -315,7 +324,21 @@ class PanelRowsTests(SectionCase):
         self.assertEqual(self.fails(openTip0=tip), ["open cell 0 hover reason"])
 
     def test_a_hover_that_does_not_say_what_the_rank_does_fails(self) -> None:
-        self.assertEqual(self.fails(openEffect6=""), ["open cell 6 hover says what the rank does"])
+        self.assertIn("open cell 6 hover says what the rank does", self.fails(openEffect6=""))
+
+    def test_a_hover_without_the_current_value_fails(self) -> None:
+        tip = "What rank 1 does<n/>Next rank: 1 up"
+        self.assertEqual(self.fails(openEffect0=tip), ["open cell 0 hover current value"])
+
+    def test_a_hover_with_a_current_value_at_rank_0_fails(self) -> None:
+        tip = "What rank 1 does<n/>Current: 1 up<n/>Next rank: 1 up"
+        self.assertEqual(self.fails(openEffect0=tip), ["open cell 0 hover current value"])
+
+    def test_a_hover_without_the_next_value_fails(self) -> None:
+        self.assertEqual(
+            self.fails(openEffect0="What rank 1 does<n/>Current: None"),
+            ["open cell 0 hover next value only below the last rank"],
+        )
 
     def test_the_other_players_panel_refreshed_fails(self) -> None:
         self.assertEqual(self.fails(p2Refreshes=4), ["p2Refreshes"])

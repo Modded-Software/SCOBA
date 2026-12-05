@@ -1,6 +1,6 @@
-# SPEC-SLOW-WALK: Hero Slow Walk on Shift
+# SPEC-SLOW-WALK: Hero Slow Walk on Caps Lock
 
-**Date:** 2026-11-21
+**Date:** 2026-11-21, changed 2026-12-05 (Caps Lock toggle; Shift is the dash)
 **Requirements:** [REQ-SLOW-WALK](../requirements/REQ-SLOW-WALK.md)
 
 ## 1. Requirement state
@@ -11,20 +11,20 @@ test backs it; `[operator]` = only a person can judge it.
 
 | ID | State | Backed by |
 | --- | --- | --- |
-| R-SLOW-1 | [tested] [operator] | `slow_*`: `slowBuff` 1, `slowSlowOn` after `gf_SlowWalkSet` (the key triggers call it); `presses` 1; host `SlowWalkTest.test_slow_key_triggers`; real key: AC-SLOW-5 |
+| R-SLOW-1 | [built] [operator] | Changed 2026-12-05 to a Caps Lock toggle. Unrun in game since. `slow_*`: `slowBuff` 1, `slowSlowOn` after `gf_SlowWalkSet`; `presses` 1. `slow_toggle`: `gf_SlowWalkToggle` (the Caps Lock trigger's one call) on, buff 1 with no key held, off, buff 0, `toggles` 2; negative: Shift down and up changes neither state. `slow_keys`: real Caps Lock twice from the host, `toggles` 2, seen on between. Host `SlowWalkTest.test_slow_key_triggers`. Feel: AC-SLOW-5 |
 | R-SLOW-2 | [built] | Changed 2026-11-22 to 30 % (was 40 %, never run in game; 50 % passed before); never run in game. `slow walk is 30 % speed`: engine travel `slowSpeed1000` / `refSpeed1000` 0.25..0.35 in `slow_pnc`, `slow_strafe`, `slow_back`, `slow_aim` (`slow_free` fails, F11); host `test_buff_is_thirty_percent_speed` |
 | R-SLOW-3 | [built] | Changed 2026-11-21 (ramp); never run in game. `normal speed after the release`: `afterSpeed1000` / `refSpeed1000` 0.95..1.05, window after the 1 s ramp and 0.4 s settle |
 | R-SLOW-4 | [tested] | `facing kept` (10 degrees) in every walk; `slow_pnc`: move order kept; `slow_strafe`, `slow_back`: `slowHoldStrafe`; `slow_aim`: `slowAim` |
 | R-SLOW-5 | [tested] | Changed 2026-11-23: Tosh and Kerrigan (`gf_SlowWalkAllowed`). `slow_kerrigan`, `slow_kerrigan_aim`: see R-SLOW-22. Passed in `slowwalk/20261123-163132` (`hero` group, stamp `3a640a05615d-46100e5b8bedaa6d`, failures: 0). Host `test_slow_clips_are_tosh_only` (the clips stay Tosh's) |
-| R-SLOW-6 | [built] | `slow_switch`: `toshBuffAway` 0, `toshBuffBack` 1, `toshBuffEnd` 0. Changed 2026-11-23: with Shift held Kerrigan takes the slow at the ramp level held: `kerriganBuff` 1 (`SCOBASlowWalkKerrigan`), `kerriganToshBuff` 0, `levelAway` 16, `slowOnAway` true. Passed in `slowwalk/20261123-163132` (`hero` group, stamp `3a640a05615d-46100e5b8bedaa6d`, failures: 0) |
-| R-SLOW-7 | [tested] [build] | travel > 0 with the key held (every walk); host `test_slow_key_triggers`: `gv_sLOWWALK` is Shift. Shift key itself: not run in game since the change (AC-SLOW-5) |
+| R-SLOW-6 | [built] | `slow_switch`: `toshBuffAway` 0, `toshBuffBack` 1, `toshBuffEnd` 0. Changed 2026-11-23: with the slow walk on Kerrigan takes the slow at the ramp level held: `kerriganBuff` 1 (`SCOBASlowWalkKerrigan`), `kerriganToshBuff` 0, `levelAway` 16, `slowOnAway` true. Passed in `slowwalk/20261123-163132` (`hero` group, stamp `3a640a05615d-46100e5b8bedaa6d`, failures: 0) |
+| R-SLOW-7 | [built] | Changed 2026-12-05. Travel > 0 with the slow walk on (every walk); host `test_slow_key_triggers`: `gv_sLOWWALK` is `c_keyCapsLock`, `gv_dASH` is `c_keyShift`, no slow key up trigger. `slow_toggle`: Shift leaves the slow walk as it is. Real keys: `slow_keys` |
 | R-SLOW-9 | [build] [operator] | host `test_slow_key_triggers`: `gv_zOOM` is `c_keyZ`; the zoom on Z: operator check |
 | R-SLOW-8 | [tested] | `slow_intro`: `introBuff` 0 with the key flag set, `afterBuff` 1 |
 | R-SLOW-10 | [build] | `walkanim.slow.check_slow` in the map validator: no track under `BoneSpine01` |
 | R-SLOW-11 | [build] | `check_slow`: nine clips; host `test_clip_table_matches_the_bake` |
 | R-SLOW-12 | [build] | `make_slow_groups` raises, `check_slow` fails on a length other than `Walk Slow` |
 | R-SLOW-13 | [tested] [build] | `slowFullState` 6 or 7 while moving; host `test_lower_states` |
-| R-SLOW-14 | [tested] | `slowClip` = `Attack,Walk,Slow,Forward` (`slow_pnc`, `slow_aim`; `slow_free` passes on the clip alone), `...,Left` (`slow_strafe`), `...,Back` (`slow_back`); negative: `no slow clip without Shift` (`refClip`) |
+| R-SLOW-14 | [tested] | `slowClip` = `Attack,Walk,Slow,Forward` (`slow_pnc`, `slow_aim`; `slow_free` passes on the clip alone), `...,Left` (`slow_strafe`), `...,Back` (`slow_back`); negative: `no slow clip with the slow walk off` (`refClip`) |
 | R-SLOW-15 | [build] [operator] | Changed 2026-11-27 (`c_ANIM_SLOW_RATE` 1.66, was 1.33 from 2026-11-21, before that 1.25; host `test_slow_rate_factor`). `slow clip rate matches the ground`: `slowWalkScale1000` = `c_ANIM_SLOW_RATE` x travel / `c_ANIM_SLOW_STRIDE` within 10 %; `check_slow`: `c_ANIM_SLOW_STRIDE` within 2 % of the baked stride; feet: AC-SLOW-1 |
 | R-SLOW-16 | [tested] [operator] | `normal legs within 0.25 s` (`out1FullState` not 6 or 7; was `releaseFullState`, renamed 2026-11-21); pop: AC-SLOW-3 |
 | R-SLOW-17 | [tested] | `slow_aim`: `slowUpperState` aim mid |
@@ -43,8 +43,8 @@ test backs it; `[operator]` = only a person can judge it.
 | F2 | Built model: `Walk`, `Walk Leg`, `Attack Walk <dir>` are 667 ms; `Walk Slow` is 1000 ms, looping, no move speed. | `/tmp/opencode/stride2.py` |
 | F3 | Planted-foot speed, model units/s: `Walk` and `Walk Leg` 2.598, `Walk Slow` 1.394 (0.537 of the walk). Baked slow clips 1.384..1.396 in all directions. | `/tmp/opencode/stride2.txt`, `/tmp/opencode/slowbake.txt` |
 | F4 | Left foot furthest ahead: `Walk Leg` at phase 0.495, `Walk Slow Leg` at 0.500; right foot at 0.0 in both. The same foot phase maps 1:1 (offset 0.005). | `/tmp/opencode/lead.txt` |
-| F5 | The move key triggers ignore modifiers; they fire with Shift held. | `systems/movement.galaxy` 156-400 |
-| F6 | Shift: before 2026-11-21 the FOV zoom key (`gv_zOOM`); no other trigger uses Shift (all Shift modifier states are Ignore). Z was unused. | `core/constants.galaxy`, `rg TriggerAddEventKeyPressed` |
+| F5 | The move key triggers ignore modifiers; they fire with Shift held (the dash needs that). | `systems/movement.galaxy` 156-400 |
+| F6 | Shift: before 2026-11-21 the FOV zoom key (`gv_zOOM`), 2026-11-21 to 2026-12-05 the slow key, now the dash key (`gv_dASH`). Caps Lock was unused. Z was unused. | `core/constants.galaxy`, `rg TriggerAddEventKeyPressed` |
 | F7 | The speed property shows `SCOBASlowWalk`: 1.550 with it, 3.101 without; engine travel 1.545 and 3.099 per s. (SPEC-JUMP F16 found the burst not shown; this buff is.) The slow clip rate reads the property. | `slowwalk/20261121-162021` |
 | F11 | With the Chase toggle on stand, a Point & Click move order is stopped (`gt_DisableClickMove`) and `SCOBAStandRoot` holds the hero; the W loop in free mode gave no travel too. The harness runs the no-hold scenarios with Chase on. | `slowwalk/20261121-162021`; same symptom `jump/20261119-145013` `jump_freewalk` moved10=4 |
 | F8 | In Point & Click without a hold, the hero turns to its travel (`gf_UnitTurn` in the W, S loops) and the actor plays the stock `Walk` (lower state none). TPS strafes always, except during a middle hold. | `movement.galaxy` 218-241, `strafe.galaxy` `gf_StrafeHoldSync` |
@@ -55,13 +55,14 @@ test backs it; `[operator]` = only a person can judge it.
 
 ### 3.1 Input and speed (`systems/input.galaxy`, `core/slow_walk.galaxy`)
 
-- `gt_SlowKeyDown`, `gt_SlowKeyUp`: `gv_sLOWWALK` (Shift) press and release, all
-  modifiers ignored. Both call `gf_SlowWalkSet(p, on)`, the single entry
-  also used by the harness.
+- `gt_SlowKeyDown`: `gv_sLOWWALK` (Caps Lock) press, all modifiers
+  ignored. It calls `gf_SlowWalkToggle(p)`: `gv_slowToggles` counts it,
+  and `gf_SlowWalkSet(p, !gv_slowKey[p])` switches. `gf_SlowWalkSet` stays
+  the single entry of the state, also used by the harness. No release
+  trigger: the state does not follow the key.
 - The press is in the scene input hold (`gf_SceneTrigger` 42 of the
-  `c_SCENE_TRIGGERS` 45). The release is never held back, so a key let go
-  in a scene does not stay down.
-- `gf_SlowWalkWanted(p)`: key held, `gv_introActive` false, hero alive, hero
+  `c_SCENE_TRIGGERS` 46): a press in a scene switches nothing.
+- `gf_SlowWalkWanted(p)`: slow walk on, `gv_introActive` false, hero alive, hero
   is Tosh, no jump (`gv_jumpPhase` none).
 - `gf_SlowWalkApply(p)`: puts `SCOBASlowWalk` on the hero when wanted and
   takes it off the unit that has it (`gv_slowUnit`) when not, or when the
@@ -128,7 +129,7 @@ test backs it; `[operator]` = only a person can judge it.
 - `gf_SlowWalkApply` then takes the buff off: the jump is a regular walk
   jump with the burst. The Start clip plays with `c_JUMP_BLEND` (F9).
 - After the landing recovery the next anim tick puts the buff back and
-  plays the slow clip, while Shift is held.
+  plays the slow clip, while the slow walk is on.
 
 ### 3.5 Clips (`scripts/walkanim/slow.py`)
 
@@ -146,11 +147,21 @@ test backs it; `[operator]` = only a person can judge it.
 
 ### 3.6 Harness (`scripts/testkit/galaxy/slowwalk.galaxy`, `profiles/slowwalk.py`, `profiles/slowwalk_spec.py`)
 
-- Groups: `walk` (`slow_free`, `slow_pnc`), `mode` (`slow_strafe`,
-  `slow_back`, `slow_aim`), `hero` (`slow_kerrigan`, `slow_switch`,
-  `slow_intro`), `jump` (`slow_jump_aim`, `slow_jump_pnc`).
-- A walk scenario has three 1 s travel windows in one walk: `ref` (no Shift),
-  `slow`, `after` (0.25 s after the release). Each records engine travel,
+- Groups: `walk` (`slow_keys`, `slow_free`, `slow_pnc`, `slow_toggle`),
+  `mode` (`slow_strafe`, `slow_back`, `slow_aim`), `hero`
+  (`slow_kerrigan`, `slow_switch`, `slow_intro`), `jump` (`slow_jump_aim`,
+  `slow_jump_pnc`).
+- `slow_keys` (`profiles/slowwalk_keys.py`): armed before the ready flag
+  (dash rank 1, counts zeroed, `waiting` 1). The host's `on_ready` presses
+  real keys: Caps Lock, 1 s, Caps Lock, then W held and Shift tapped; every
+  key down gets its key up in a `finally`, and two Caps Lock presses leave
+  the host's Caps Lock as it was. The harness waits for the dash (30 s
+  game time at most) and for the keys up, then banks the toggles, whether
+  the slow walk was seen on, the Shift downs and the dash starts.
+- `slow_toggle`: `gf_SlowWalkToggle` twice, with Shift down and up after
+  each: the state follows the toggles only.
+- A walk scenario has three 1 s travel windows in one walk: `ref` (slow
+  walk off), `slow`, `after` (0.25 s after the switch off). Each records engine travel,
   raw steps per 0.25 s, buff count, slow flags, lower state, direction,
   clip, clip rate, speed property, facing, orders.
 - `slow_intro` sets `gv_introActive` for 0.3 s only.
@@ -165,7 +176,7 @@ test backs it; `[operator]` = only a person can judge it.
 | `systems/animation_fsm.galaxy` | `gf_AnimSlowState`, tick |
 | `systems/animation_config.galaxy`, `animation_aim.galaxy`, `animation_bracket.galaxy` | slow clip table, rate, phase |
 | `systems/jump.galaxy` | `gf_SlowWalkJumpPress` call |
-| `systems/scene.galaxy`, `core/scene.galaxy` | Shift press gated |
+| `systems/scene.galaxy`, `core/scene.galaxy` | slow key press gated |
 | `Base.SC2Data/GameData/BehaviorData.xml` | `SCOBASlowWalk` |
 | `scripts/walkanim/` (new), `character_anim_assets.py`, `jumpanim/validate.py`, `jumpanim/walkcheck.py` | bake and build check |
 | `scripts/testkit/galaxy/slowwalk.galaxy`, `profiles/slowwalk.py`, `profiles/slowwalk_spec.py`, `profiles/registry.py`, `scripts/playtest.sh` | in-game tests |
@@ -176,15 +187,17 @@ test backs it; `[operator]` = only a person can judge it.
 - The arm phase is set from the script's leg phase; no native reads the
   actor's clip time, so arms and legs in step is an operator check
   (AC-SLOW-7).
-- A real Shift press is not tested (O-SLOW-4, AC-SLOW-5).
+- Real Caps Lock and Shift presses are tested by `slow_keys` only, once
+  per `walk` group run (O-SLOW-4).
 - The free-mode W loop moved nothing in the harness (F11). The no-hold
   scenarios use Chase on; whether the W loop moves with Chase on is read
   from `slow_free` raw steps.
 
 ## 6. Runs
 
-The runs below used Alt (the key change came after them; the harness calls
-`gf_SlowWalkSet`, so the key does not change what they test).
+The runs below used Alt or held Shift (the key changes came after them;
+the harness calls `gf_SlowWalkSet`, so the key does not change what they
+test). None ran the Caps Lock toggle.
 
 | Run | Build stamp | Result |
 | --- | --- | --- |

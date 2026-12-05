@@ -212,8 +212,8 @@ measure-rim-falls: ## Measure the rim fall models
 measure-water-features: ## Measure the water feature models (ARGS=--print)
 	$(PATHS) $(PYMOD) mapgen.waterfeatures.measure $(ARGS)
 
-.PHONY: skill-sheet
-skill-sheet: ## Write the hero skill data sheet from the stock data and the built map to $SC2_WORK/skills (ARGS=--print)
+.PHONY: ability-sheet
+ability-sheet: ## Write the hero skill data sheet from the stock data and the built map to $SC2_WORK/skills (ARGS=--print)
 	$(PATHS) $(PYMOD) skillsheet.sheet $(ARGS)
 
 .PHONY: tooltip-check

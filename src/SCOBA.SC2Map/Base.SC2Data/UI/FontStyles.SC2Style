@@ -9,6 +9,9 @@
     <Style name="SCOBAHudLineLeft" template="SCOBAHudLine" hjustify="Left"/>
     <!-- Stats panel rows (REQ-PROGRESSION): name and value, from the left. -->
     <Style name="SCOBAStatLine" template="TalentTreeButtonText" hjustify="Left" textcolor="255,255,255,255"/>
+    <!-- The + button of a stats row (operator 2026-12-05: the + sat off the
+         middle in the stock button text): centred both ways. -->
+    <Style name="SCOBAStatPlus" template="TalentTreeButtonText" height="24" hjustify="Center" vjustify="Middle" textcolor="255,255,255,255"/>
     <!-- Intro prompt (SPEC-INTRO 3.10): white, size 22, centred. -->
     <Style name="SCOBAIntroPrompt" template="TalentTreeButtonText" height="22" textcolor="255,255,255,255"/>
     <!-- Upgrades panel (REQ-UPGRADES R-UPG-4): the rank number in the corner
@@ -26,7 +29,7 @@
     <Style name="SCOBAPanelClose" template="TalentTreeButtonText" height="18" textcolor="255,255,255,255"/>
     <!-- The Reset button at the bottom centre of the stats and abilities
          panels (R-PROG-65): a small font, it fits the panel's border. -->
-    <Style name="SCOBAPanelReset" template="TalentTreeButtonText" height="12" textcolor="255,255,255,255"/>
+    <Style name="SCOBAPanelReset" template="TalentTreeButtonText" height="12" textcolor="255,140,0,255"/>
     <!-- Chat (R-UI-11): the stock ChatDisplay at 66 % (22 to 15), lines
          from the top, under the bars. -->
     <Style name="SCOBAChat" template="ChatDisplay" height="15" vjustify="Top"/>

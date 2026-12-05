@@ -338,8 +338,6 @@ GROUP_CHECKS = {
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
 
     checks.eq("meta", "", "done", 1)
-    # Real mouse input makes the run invalid.
-    checks.eq("done", "tend", "RealClicks", 0)
     checks.false("done", "tend", "TpsMode")
 
     group = selected_group()

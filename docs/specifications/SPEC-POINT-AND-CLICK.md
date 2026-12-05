@@ -745,7 +745,8 @@ Decision: parked instead of reverted. The TPS phase replaces it; see
 - One group takes about one minute. The full suite takes about three.
 - Engine probes live in the `pncprobe` profile. They record raw values and
   assert nothing about the product.
-- A run with real mouse clicks is invalid. The suite fails it.
+- Real mouse clicks in a run are counted as raw data. No check fails on
+  them (operator 2026-12-05).
 - Missing tests: left click, Ctrl + C, friendly follow, order mode, real
   mouse input for the holds.
 

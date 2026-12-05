@@ -3,10 +3,13 @@
 // from the game's catalog, and the heroes' energy regen.
 // balance_cooldown: Mind Blast spends its energy, a second cast inside the
 // cooldown is refused, a cast after it works again.
-// balance_spectre: Spectre Shield halves the damage of its ally; the twin
-// and the same ally after 6 s take it in full; an enemy cannot get it.
-// balance_nano: Nano Repair heals the allies within 5 of its target over
-// 6 s; an ally outside the area and an enemy inside it get nothing.
+// balance_spectre: Spectre Shield halves the damage of its ally; it holds at
+// about 6.5 s and is gone after 9 s; the twin takes it in full; an enemy
+// cannot get it.
+// balance_nano: Nano Repair heals the allies within 7.5 of its target over
+// 9 s; an ally outside the area and an enemy inside it get nothing.
+// balance_sheet also reads the area radii, pulse counts, buff times and the
+// heroes' sight (R-PROG-83).
 // Engine state: energy, life, behaviors, ability cooldowns, catalog values.
 
 const string c_PGB_COST = "Cost[0].Vital[Energy]";
@@ -14,6 +17,10 @@ const string c_PGB_CD = "Cost[0].Cooldown.TimeUse";
 const string c_PGB_RANGE = "Range[0]";
 // The skills with a target: only those have a range field.
 const string c_PGB_TARGETED = " heal ZHybridGravitonPrison BlindingCloud Irradiate ForceField InvulnerabilityShield SpectreShield MindBlast TemporalField NanoRepair ZeratulBlink KarassPsiStorm StunningBlast Frenzy ArtanisVortex HeroNuclearStrike Implosion ";
+// Area radii, pulse counts and buff times (R-PROG-83), as "id/field" words;
+// balance_table.EFFECTS and BEHAVIORS hold the wanted values.
+const string c_PGB_EFFECTS = " SCOBANanoRepairSearch/AreaArray[0].Radius IrradiateInitialDamage/AreaArray[0].Radius IrradiateSearchArea/AreaArray[0].Radius MindBlastSearch/AreaArray[0].Radius KarassPsiStormSearch/AreaArray[0].Radius StunningBlast/AreaArray[0].Radius GuardianShieldSearch/AreaArray[0].Radius BlindingCloudSearch/AreaArray[0].Radius TemporalFieldSearchArea/AreaArray[0].Radius TemporalFieldSearchAreaImpactDummy/AreaArray[0].Radius VortexSearchArea/AreaArray[0].Radius ZHybridPsionicShockwaveSearchArea/AreaArray[0].Radius HeroNukeDamage/AreaArray[0].Radius HeroNukeDamage/AreaArray[1].Radius HeroNukeDamage/AreaArray[2].Radius SCOBANanoRepairPersistent/PeriodCount KarassPsiStormPersistent/PeriodCount GuardianShieldPersistent/PeriodCount BlindingCloudCP/PeriodCount TemporalFieldCreatePersistent/PeriodCount VortexCreatePersistent/PeriodCount ";
+const string c_PGB_BEHAVIORS = " SCOBASpectreShield/Duration VoodooShield/Duration HydraliskFrenzy/Duration ZHybridGravitonPrison/Duration Irradiate/Duration ForceFieldFate/Duration InvulnerabilityShield/Duration MindBlastStun/Duration StunningBlast/Duration Frenzy/Duration ";
 const string c_PGB_HIT = "MindBlast";   // a damage effect: 80 to one unit
 const fixed c_PGB_CAST = 1.0;
 const fixed c_PGB_LIFE = 300.0;
@@ -60,6 +67,22 @@ void gf_PgbCast (string lp_s, string lp_t, unit lp_h, string lp_abil, unit lp_ta
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Cd1000", gf_PgbCd(lp_h, lp_abil));
 }
 
+// Each "id/field" word of lp_list, read from lp_cat: <lp_p><i>Name, <lp_p><i>Value.
+void gf_PgbValues (string lp_s, string lp_p, int lp_cat, string lp_list) {
+    string lv_w = StringWord(lp_list, 1);
+    int lv_at;
+    int lv_i = 0;
+
+    while (lv_w != "") {
+        lv_i += 1;
+        lv_at = StringFind(lv_w, "/", c_stringCase);
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_p + IntToString(lv_i) + "Name", lv_w);
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_p + IntToString(lv_i) + "Value", gf_PgbCat(lp_cat, StringSub(lv_w, 1, lv_at - 1), StringSub(lv_w, lv_at + 1, StringLength(lv_w))));
+        lv_w = StringWord(lp_list, lv_i + 1);
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_p + "Count", lv_i);
+}
+
 void gf_PgbSheet () {
     string lv_s = "balance_sheet";
     string lv_a;
@@ -81,6 +104,10 @@ void gf_PgbSheet () {
     BankValueSetFromString(gv_dbgBank, lv_s, "toshRegen", gf_PgbCat(c_gameCatalogUnit, "ToshSCOBA", "EnergyRegenRate"));
     BankValueSetFromString(gv_dbgBank, lv_s, "kerriganRegen", gf_PgbCat(c_gameCatalogUnit, "KerriganSCOBA", "EnergyRegenRate"));
     BankValueSetFromInt(gv_dbgBank, lv_s, "heroRegen1000", gf_Pg1000(UnitGetPropertyFixed(gv_tPSUNIT[1], c_unitPropEnergyRegen, c_unitPropCurrent)));
+    gf_PgbValues(lv_s, "e", c_gameCatalogEffect, c_PGB_EFFECTS);
+    gf_PgbValues(lv_s, "b", c_gameCatalogBehavior, c_PGB_BEHAVIORS);
+    BankValueSetFromString(gv_dbgBank, lv_s, "toshSight", gf_PgbCat(c_gameCatalogUnit, "ToshSCOBA", "Sight"));
+    BankValueSetFromString(gv_dbgBank, lv_s, "kerriganSight", gf_PgbCat(c_gameCatalogUnit, "KerriganSCOBA", "Sight"));
     BankSave(gv_dbgBank);
 }
 
@@ -100,9 +127,9 @@ void gf_PgbCooldown () {
     gf_PgbLife(lv_s, "c1", lv_e);
     gf_PgbCast(lv_s, "c2", lv_h, "MindBlast", lv_e, false);
     gf_PgbLife(lv_s, "c2", lv_e);
-    // The rest of the cooldown, read from the engine; at least the row's 14 s
+    // The rest of the cooldown, read from the engine; at least the row's 16 s
     // less the two casts, so a zero read cannot skip the wait.
-    Wait(MaxF(gf_PgbCdLeft(lv_h, "MindBlast"), 12.0) + 0.5, c_timeGame);
+    Wait(MaxF(gf_PgbCdLeft(lv_h, "MindBlast"), 14.0) + 0.5, c_timeGame);
     gf_PgbCast(lv_s, "c3", lv_h, "MindBlast", lv_e, false);
     gf_PgbLife(lv_s, "c3", lv_e);
     BankSave(gv_dbgBank);
@@ -140,7 +167,10 @@ void gf_PgbSpectre () {
     Wait(0.25, c_timeGame);
     gf_PgbLife(lv_s, "hit", lv_m);
     gf_PgbLife(lv_s, "twinHit", lv_twin);
-    Wait(6.0, c_timeGame);
+    // About 6.5 s after the cast: still held (9 s); about 10.5 s: gone.
+    Wait(5.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "midBuff", UnitBehaviorCount(lv_m, "SCOBASpectreShield"));
+    Wait(4.0, c_timeGame);
     BankValueSetFromInt(gv_dbgBank, lv_s, "endBuff", UnitBehaviorCount(lv_m, "SCOBASpectreShield"));
     UnitSetPropertyFixed(lv_m, c_unitPropLife, c_PGB_LIFE);
     UnitCreateEffectUnit(lv_src, c_PGB_HIT, lv_m);
@@ -154,7 +184,8 @@ void gf_PgbSpectre () {
     gf_PgkClear(1);
 }
 
-// Nano Repair (row 4): +10 a second for 6 s within 5 of the target ally.
+// Nano Repair (row 4): +10 a second for 9 s within 7.5 of the target ally.
+// m2 at 6 is inside 7.5 and outside the old 5; m3 at 10 is outside.
 void gf_PgbNano () {
     string lv_s = "balance_nano";
     unit lv_h = gv_tPSUNIT[1];
@@ -169,12 +200,12 @@ void gf_PgbNano () {
     gv_availableAbilityPoints[1] = 4;
     BankValueSetFromInt(gv_dbgBank, lv_s, "made", gf_PgkPicks(1, "0 4 8 12"));
     lv_m1 = gf_PgbUnit("Marine", 1, lv_at, 50.0);
-    lv_m2 = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, 0.0, 3.0), 50.0);
-    lv_m3 = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, 0.0, -8.0), 50.0);
+    lv_m2 = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, 0.0, 6.0), 50.0);
+    lv_m3 = gf_PgbUnit("Marine", 1, PointWithOffset(lv_at, 0.0, -10.0), 50.0);
     lv_e = gf_PgbUnit("Marine", 4, PointWithOffset(lv_at, 2.0, 0.0), 50.0);
     Wait(0.25, c_timeGame);
     gf_PgbCast(lv_s, "cast", lv_h, "NanoRepair", lv_m1, true);
-    Wait(7.0, c_timeGame);
+    Wait(10.0, c_timeGame);
     gf_PgbLife(lv_s, "m1", lv_m1);
     gf_PgbLife(lv_s, "m2", lv_m2);
     gf_PgbLife(lv_s, "m3", lv_m3);

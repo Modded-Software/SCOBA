@@ -4,10 +4,12 @@ balance_sheet: cost, cooldown and range of every skill, read from the game's
 catalog, against `balance_table`; the heroes' energy regen.
 balance_cooldown: Mind Blast spends its cost; a second cast in the cooldown
 spends nothing and deals nothing; a cast after the cooldown works again.
-balance_spectre: Spectre Shield halves the damage of its ally for 6 s; the
+balance_spectre: Spectre Shield halves the damage of its ally for 9 s; the
 twin, the same ally after it, and an enemy target get no shield.
-balance_nano: Nano Repair heals allies within 5 of its target; an ally
+balance_nano: Nano Repair heals allies within 7.5 of its target; an ally
 outside and an enemy inside get nothing.
+balance_sheet also checks area radii, pulse counts, buff times, the 3 s hold
+cap and hero sight (R-PROG-83).
 Engine state: energy, life, behaviors, cooldowns, catalog values.
 Harness: testkit/galaxy/progress/progress_balance.galaxy.
 """
@@ -19,7 +21,7 @@ import re
 from testkit.bank import BankValue
 from testkit.checks import Checks
 
-from .balance_table import ENERGY_REGEN, SKILLS
+from .balance_table import BEHAVIORS, EFFECTS, ENERGY_REGEN, HOLD_CAP, HOLDS, SKILLS
 from .progress_base import TOL_1000
 from .progress_base import near as _near
 from .progress_base import report as _ok
@@ -53,10 +55,11 @@ HIT_1000 = 80000  # MindBlast damage (SPEC-PROGRESSION 11)
 HIT_TOL_1000 = 1000
 NANO_START_1000 = 50000
 NANO_TICK_1000 = 10000  # +10 a second
-NANO_TICKS = (5, 7)  # 6 periods; one more or less at the edges of the wait
-SHIELD_SECONDS = 6.0
+NANO_TICKS = (8, 10)  # 9 periods; one more or less at the edges of the wait
+SHIELD_SECONDS = 9.0
 MIND_COST = 35.0
-MIND_CD_1000 = (11000, 14000)  # the cooldown left right after the cast, in thousandths
+MIND_CD_1000 = (13000, 16000)  # the cooldown left right after the cast, in thousandths
+SIGHT = 32.0  # R-PROG-83: 35 asked; the engine read 35 back as 32 (run 20261205-165248)
 SPECTRE_COST = 35.0
 NANO_COST = 45.0
 _NUMBER = re.compile(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?")
@@ -121,6 +124,30 @@ def check_sheet(checks: Checks) -> None:
         _ok(checks, s, f"{hero} energy regen", got == ENERGY_REGEN, f"raw={raw!r} want={ENERGY_REGEN:g}")
     got = checks.num(s, "", "heroRegen1000")
     _ok(checks, s, "hero energy regen", _near(got, ENERGY_REGEN * 1000, TOL_1000), f"got={got}")
+    for hero in ("tosh", "kerrigan"):
+        raw = checks.value(s, "", f"{hero}Sight")
+        _ok(checks, s, f"{hero} sight", _near(_num(raw), SIGHT, SHEET_TOL), f"raw={raw!r} want={SIGHT:g}")
+    effects = _values(checks, s, "e", EFFECTS)
+    times = _values(checks, s, "b", BEHAVIORS)
+    # Negative: no hold or stun on an enemy runs past the cap.
+    for name in HOLDS:
+        got = times.get(name)
+        _ok(checks, s, f"{name} at most {HOLD_CAP:g} s", got is not None and got <= HOLD_CAP, f"got={got}")
+    print(f"{s} raw: effects={effects} behaviors={times}")
+
+
+def _values(checks: Checks, s: str, p: str, want: dict[str, float]) -> dict[str, float | None]:
+    """The banked "id/field" values of prefix p, each against `want`; no extra, none missing."""
+    count = checks.num(s, "", f"{p}Count")
+    got: dict[str, float | None] = {}
+    for i in range(1, int(count or 0) + 1):
+        name = checks.value(s, f"{p}{i}", "Name")
+        if isinstance(name, str):
+            got[name] = _num(checks.value(s, f"{p}{i}", "Value"))
+    _ok(checks, s, f"{p} list", set(got) == set(want), f"got={sorted(got)} want={sorted(want)}")
+    for name, value in want.items():
+        _ok(checks, s, name, _near(got.get(name), value, SHEET_TOL), f"got={got.get(name)} want={value:g}")
+    return got
 
 
 def check_cooldown(checks: Checks) -> None:
@@ -172,7 +199,9 @@ def check_spectre(checks: Checks) -> None:
     shielded, twin = _loss(checks, s, "hit"), _loss(checks, s, "twinHit")
     _ok(checks, s, "shield halves", _near(shielded, HIT_1000 / 2, HIT_TOL_1000), f"loss={shielded}")
     _ok(checks, s, "twin full", _near(twin, HIT_1000, HIT_TOL_1000), f"loss={twin}")
-    # Negative: after 6 s the shield is gone and the hit is full again.
+    # Still held about 6.5 s after the cast (9 s buff).
+    checks.eq(s, "", "midBuff", 1)
+    # Negative: after 9 s the shield is gone and the hit is full again.
     checks.eq(s, "", "endBuff", 0)
     end = _loss(checks, s, "endHit")
     _ok(checks, s, "after shield full", _near(end, HIT_1000, HIT_TOL_1000), f"loss={end}")

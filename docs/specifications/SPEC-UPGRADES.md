@@ -82,7 +82,8 @@ Map script, `src/SCOBA.SC2Map/scripts/app/`:
 | `systems/upgrades/save.galaxy` | the rank keys of the hero save |
 | `systems/upgrades/army.galaxy` | the army rows from the catalog |
 | `systems/upgrades/grenade.galaxy` | G, the aim, the throw, the cooldowns |
-| `systems/upgrades/dash.galaxy` | the double press and the dash |
+| `systems/upgrades/dash.galaxy` | Shift with a direction, the dash, the leg swing |
+| `systems/upgrades/dash_ghost.galaxy` | the dash trail: still copies of the hero |
 | `systems/upgrades/angel.galaxy` | the Medivac |
 | `ui/upgrades_dialog.galaxy` | the panel, the tabs, the icon buttons of the card and of the group strip, the clicks |
 | `ui/upgrades_card.galaxy` | what a cell of the card shows: icon, rank number, gray look, hover |
@@ -251,10 +252,12 @@ the engine's level follow the rank.
   name; `Rank 2 of 7`; the cost of the next rank through
   `gf_WalletResourceText` (R-PROG-31); in red (`c_UPG_WHY_COLOR`) the reason
   when it cannot be bought: `Requires hero level 11`,
-  `Not enough minerals or gas`, `All ranks bought`; then what the next rank
-  does. A hero upgrade: a text that names the next rank's values
-  (`gf_UpgHeroTipOf`). An army upgrade: the stock text of the upgrade's
-  button (R-UPG-70).
+  `Not enough minerals or gas`, `All ranks bought`; then what it does.
+  A hero upgrade (`gf_UpgHeroTipOf`, operator 2026-12-05): how it is used
+  (`gf_UpgHeroHowOf`, if it is used), `Current: ` and the values of the
+  rank bought (`None` at rank 0), and below the last rank `Next rank: `
+  and the next rank's values (`gf_UpgHeroValueOf`). An army upgrade: the
+  stock text of the upgrade's button (R-UPG-70).
 - The texts sent are kept per player and cell (`gv_upgSlotText`,
   `gv_upgSlotTip`): the engine gives no dialog text back.
 - `gf_UpgPanelRefresh(player)`: every cell, and the group. Called on open,
@@ -378,40 +381,101 @@ no button on a unit and no requirement: only the script gives a level.
   `gf_JumpAirtimeOf` are these with base 0: a ground jump is unchanged.
 - The camera and the thump need no change: they follow the height and the
   one touchdown.
-- The legs: the air clip goes on (O-UPG-24).
+- The legs (R-UPG-49): each air jump plays the stand jump from its start.
+  `gf_JumpAirPress` sets the phase back to RISE, `gv_jumpRiseAt` to the
+  clock and `gv_jumpAirStand`; `gf_JumpPickBase` then gives the stand base
+  while airborne, and `systems/jump/anim.galaxy` sets the clip time to 0
+  after the play, so the same clip starts over. `gf_JumpStep` turns RISE
+  into AIR by the time since `gv_jumpRiseAt`. `gv_jumpAirReplays` counts
+  the replays (tests).
 
-### 8.5 Dash (R-UPG-50 to 55), `systems/upgrades/dash.galaxy`
+### 8.5 Dash (R-UPG-50 to 58), `systems/upgrades/dash.galaxy`
 
-- `gf_MoveKeySet` (`systems/movement.galaxy`), the one place a movement
-  key changes, calls `gf_DashKey(player, key, down)`. A key repeat never
-  reaches it.
-- A double press: a down, an up, and a second down of the same key within
-  `c_DASH_WINDOW` (0.3 s) of the first down. A down of another key starts
-  a new count. The up between is needed: a held key is no second press.
-- `gf_DashStart(player, key)`: refused with rank 0, inside
-  `c_DASH_COOLDOWN` (3 s), in a dash, with a dead hero, on a flying body,
-  or under an input hold. The cooldown runs from the start of a dash.
-- The direction, `gf_DashAngle`: the way that key walks the hero
-  (`gf_MoveHeading`). It is the camera's yaw, turned by the key. During a
-  left orbit alone it is the hero's frame: the facing a walk under way
-  started with, else his facing now.
+- Keys (R-UPG-50): Shift is `gv_dASH` (`core/constants.galaxy`).
+  `gt_DashKeyDown` / `gt_DashKeyUp` call `gf_DashShiftSet(player, down)`.
+  The down is dropped under an input hold and is gated by the scene hold
+  (`systems/scene.galaxy`, slot 45); the up never is. A down while Shift
+  is down is a repeat and changes nothing.
+- A Shift down with a direction held dashes along the held directions
+  (`gf_DashHeldAngle`: `gf_AnimInputHeading` in the walk's frame, so two
+  keys dash between them). `gf_MoveKeySet` (`systems/movement.galaxy`),
+  the one place a movement key changes, calls `gf_DashKey` after the key
+  state is applied: a direction down with Shift held dashes the same way.
+  A key repeat never reaches it.
+- `gf_DashStart(player, angle)`: refused with rank 0 (or a body other
+  than the commander), a dead hero, a flying body, a jump in the air
+  (`gf_JumpAirborne`, R-UPG-56) or an input hold, counted in
+  `gv_dashRefused`. A dash under way, or less than `c_DASH_COOLDOWN`
+  (0.5 s) since the last one ended (`gv_dashReadyAt`, set by
+  `gf_DashEnd`), refuses the press and changes nothing; it is counted in
+  `gv_dashCooling` (R-UPG-53). A started dash plays the swoosh
+  (`gf_JumpSwoosh`, R-UPG-57).
+- The frame, `gf_DashFrame`: the camera's yaw. During a left orbit alone it
+  is the hero's frame: the facing a walk under way started with, else his
+  facing now.
 - The move: every game loop, for `c_DASH_TIME` (0.25 s), the hero is set
   one step farther along the direction (`UnitSetPosition`). The whole
-  length is `c_DASH_DIST_1`, `_2`, `_3` (4, 6, 8) by rank: 4 steps.
+  length is `c_DASH_DIST_1`, `_2`, `_3` (3, 4.5, 6; operator 2026-12-05,
+  4, 6, 8 before) by rank: 4 steps.
 - Inside each step the ground is probed every `c_DASH_PROBE` (0.25),
   `c_DASH_BODY` (0.4) ahead of the hero's point (`gf_DashReach`): it must
   be ground he can walk on, on the cliff level he is on, with no
   footprint. Where the ground fails that, he goes as far as the free ground, the dash
   ends there and `gv_dashBlocked` counts it (R-UPG-54). Nothing thinner
   than a step is passed through.
-- The legs: the stand jump's air clip (`Jump,Stand,Leg`) on the lower
-  bracket for the time of the dash, then released as a jump releases it.
-  In a jump the jump's own clip goes on.
-- On the ground the height stays 0. In a jump the jump's arc goes on
-  (O-UPG-23).
+- The legs (R-UPG-51): a trail clip `Fling,<Dir>,Leg` on the lower
+  bracket, the nearest of eight ways to the dash relative to the facing at
+  the press (`gf_AnimNearestDir(gf_AnimYawDelta(facing, angle))`; the
+  facing is kept in `gv_dashPickFacing` for the tests), from time 0,
+  holding its last frame. `gf_DashEnd` releases it the moment the dash
+  ends (a 0.05 s blend), whatever ended it; `gf_DashLegsTick` releases it
+  on a death and on a change of body. A jump that takes the bracket keeps
+  it.
+- The clips are baked by `scripts/jumpanim/fling.py` on the held stand
+  jump Air pose: both thighs turn at the hip joint about up x the dash way,
+  from 0 to the trail angle in 0.08 s (smoothstep), then held to the
+  clip's end; the clip is `c_DASH_TIME` long. Trail 45 degrees along the
+  body, 35 sideways, under 50. `scripts/jumpanim/fling_check.py` proves at
+  build time, by forward kinematics, that the clip starts on the base
+  pose, the feet trail the dash and hold still from 0.08 s, never swing
+  past the body, and that no leg bone changes length; and that the
+  script's dash time and way names are the bake's. Host tests:
+  `testkit/tests/anim/test_fling.py`.
+- The arc (R-UPG-51): each step sets the height to
+  `4 * c_DASH_ARC * s * (1 - s)`, s the part of `c_DASH_TIME` gone
+  (`gv_dashT`); `c_DASH_ARC` is 0.25. `gf_DashEnd` sets the height to 0.
+  A jump started during a dash owns the height; the dash then leaves it.
+- The swoosh (R-UPG-57): `gf_JumpSwoosh` (`systems/jump.galaxy`) plays
+  `ScobaSwoosh` (`SoundData.xml`, the stock `Dehaka_Whoosh00` to `03`) at
+  the hero and counts it in `gv_jumpSwooshes`. `gf_JumpPress`,
+  `gf_JumpAirPress` and `gf_DashStart` call it after their own refusals.
+  `scripts/jumpanim/validate.py` checks the sound id is in the map data.
+- The trail (R-UPG-58), `systems/upgrades/dash_ghost.galaxy`: at the
+  start and then each `c_DASH_GHOST_EVERY` (0.03 s) of dash time before
+  its end, `gf_DashGhostSpawn` makes the model actor `ScobaDashGhost`
+  (ActorData: model `ToshSCOBA`, scale 0.675 as `ToshSCOBAUnit`) with
+  the hero's facing and the seat's team color. A game loop is 0.0625 s,
+  so `gf_DashGhostStep` places each copy on the step's straight line at
+  its own time, at the arc's height then (`gf_DashArcHeight`): 0 to
+  0.24 s, nine copies a dash, about two a loop; the copies of one loop
+  share that loop's pose. It sets the ref
+  `::actor.ScobaDashGhostSrc` to the hero actor, sends `AnimCopy` from
+  it (the whole animation stack), `AnimSetPausedAll 1` and
+  `AnimSetTimeScaleGlobal 0`. The global scale alone, and then pauses
+  of the named brackets, left the upper body moving (operator
+  2026-12-05). `AnimSetPausedAll` is what the stock campaign maps send
+  to freeze a model. `gf_DashGhostSweep` sends it again on the next
+  loop, in case the copied anims land after the first one. Then
+  `SetOpacity` 0.75 at once (never fully opaque, operator 2026-12-05)
+  and 0 over 0.5 s. A ring of 12 slots per seat
+  keeps the copies with their end clock; `gf_DashGhostSweep` (each dash
+  loop) destroys each 0.5 s after the loop it was made in. `gv_dashGhosts` and `gv_dashGhostsGone` count them. Engine
+  assumption, unmeasured: `AnimCopy` copies the clips' current times as
+  well as their names. Actors are client side; no test reads
+  the pose. How it looks is O-UPG-12.
 - The dash ends at once on the hero's death, a change of body and an
   input hold.
-- All five values are proposals (O-UPG-22).
+- The values are proposals (O-UPG-22).
 
 ### 8.6 Grenades (R-UPG-30 to 41), `systems/upgrades/grenade.galaxy`
 
@@ -684,8 +748,8 @@ the functions a click or a key runs.
 
 A run also fails on any of these counts above 0 (section `upgrades_end`):
 an engine upgrade the data lacks, an army row with an upgrade the catalog
-lacks, a hole in a row's ranks, a group the catalog lacks, a real mouse
-click.
+lacks, a hole in a row's ranks, a group the catalog lacks. Real mouse
+clicks are not checked (operator 2026-12-05).
 
 | Scenario | Requirement | What is read |
 | --- | --- | --- |
@@ -703,15 +767,17 @@ click.
 | `passive_ammo` | R-UPG-22 | 40 shots of `ToshU` at ranks 0, 1, 7: every one in 1 + r to 4 + r, the mean, the `Amount` as the game reads it. Negative: none outside; player 2 reads the data value. |
 | `passive_energy` | R-UPG-21 | `VoodooShield` cast by order at ranks 0, 1, 7 and back at 0: the energy it takes. Every skill's cost at level 0 against the table; 14 skills cost energy. Negative: player 2 reads the data cost. |
 | `passive_body` | R-UPG-13, 16 | Ranks 7 on Tosh, a switch to Kerrigan: the damage she takes is whole, she has no buff, the costs are the data costs. Back on Tosh: the ranks act again. |
-| `jump_air` | R-UPG-45, 46, 48 | Ranks 0 to 3, five presses in the air of one flight: jumps started is rank + 1, the peak rises with each rank, the height is 0 at the end, one thump, the camera's jump part follows the height. Negative: rank 0 starts none in the air; a press in the takeoff crouch is refused. |
+| `jump_air` | R-UPG-45, 46, 48, 57 | Ranks 0 to 3, five presses in the air of one flight: jumps started is rank + 1, the peak rises with each rank, the height is 0 at the end, one thump, one swoosh per jump started, the camera's jump part follows the height. Negative: rank 0 starts none in the air; a press in the takeoff crouch is refused; a refused press plays no swoosh. |
 | `jump_again` | R-UPG-47 | Two flights in a row: the second has its air jumps again. |
 | `jump_body` | R-UPG-13 | Rank 3 bought, Kerrigan bound: no air jump. |
-| `dash_ranks` | R-UPG-50, 51, 52 | Two downs of W with an up between at ranks 1 to 3, and S, A, D at rank 1: one dash, the length by rank, along the key's way, 4 steps, the lower clip held and released. Raw: the way and the distance. |
-| `dash_not` | R-UPG-50, 16 | Negative, at rank 3: one down; a second down past the window; a held A (downs with no up); W then A. At rank 0: a double press. No dash. |
-| `dash_cooldown` | R-UPG-53 | A second pair inside 3 s: refused. One after it: a dash. |
+| `jump_clip` | R-UPG-49 | Rank 2, a walk jump (its takeoff on a walk clip), then two air jumps: each sets the phase back to RISE with the stand base and the takeoff clip (`Jump,Start,Stand,Leg`), and turns to the stand air clip within the takeoff's time (raw: the ms since the rise). The clip log holds two stand takeoffs. Negative: a third press with no air jump left does not start the clip over; the landing ends the stand rule. The walk jump's air base and the landing base follow the gait of their loop: raw only. |
+| `dash_ranks` | R-UPG-50, 51, 52 | Shift, then a tap of W, at ranks 1 to 3, and of S, A, D at rank 1, from open ground (`gf_UgOpen`), the hero facing W's way: one dash, the length by rank, along the key's way, 4 steps; the trail clip held at once and every loop the dash runs (`LegsGap` 0), released the loop it ends (`LegsLate` 0: negative, no dangling legs after the dash). The arc: the most height seen 0.15 to 0.30, 0 at the end. One swoosh. The clip is the way relative to the body at the press (raw: that turn). In free movement the press turns the body to the way: `Fling,Forward,Leg`. S, A, D again in strafe movement (`gf_StrafeHoldSet`), the body still facing W's way: `Fling,Back,Leg`, `Fling,Left,Leg`, `Fling,Right,Leg`. Raw: the way, the distance, the facing. |
+| `dash_order` | R-UPG-50, 51 | W held, then Shift: a dash forward. W and A held, then Shift: a dash 45 degrees left; in free movement `Fling,Forward,Leg`, in strafe movement `Fling,Forward,Left,Leg`. |
+| `dash_not` | R-UPG-50, 16 | Negative, at rank 3: a tap of W alone; Shift alone; with Shift held, repeats of a held A (one dash only); Shift repeats with A held (one Shift down). At rank 0: Shift and W, refused. No dash, no swing. |
+| `dash_chain` | R-UPG-53, 57 | Two dashes in a row, the second 1 s after the first started: both start, none refused. Negative: a press of A one loop into a dash forward starts none (`gv_dashCooling` 1) and the dash goes its whole way forward; a press 0.25 s after the end starts none (`gv_dashCooling` 2). A press 0.6 s after the end: a dash of the whole length. One swoosh per dash started. |
 | `dash_wall` | R-UPG-54 | A dash at a Supply Depot: the hero ends before it, on free ground, and the dash counts as blocked. Negative: not inside it and not on the far side. The same dash with no building: the whole length. |
-| `dash_air` | O-UPG-23 | A dash in a jump: the jump keeps its phase and its height goes on; one thump. |
-| `dash_body` | R-UPG-13, 55 | A dash under way and a switch to Kerrigan: the dash ends, the legs are released, she does not move. Rank 3 bought, Kerrigan bound: a double press starts no dash. |
+| `dash_air` | R-UPG-56, 57 | Negative: a dash pressed in a jump is refused (`gv_dashRefused` 1): no start, no swing, no move, no swoosh but the jump's; the jump keeps its phase and its height; one thump. After the landing a dash starts, with its swoosh. |
+| `dash_body` | R-UPG-13, 55 | A dash under way and a switch to Kerrigan: the dash and the swing end, she does not move. Rank 3 bought, Kerrigan bound: Shift and W start no dash. |
 | `grenade_cycle` | R-UPG-30, 31 | Taps with two types owned: the type goes around the two. With one: it stays. Negative: no type owned, G does nothing; a type with rank 0 is never chosen. |
 | `grenade_blast` | R-UPG-34 to 36, 38, 40 | A hold and a click at ranks 1 and 5: one throw, no energy taken; enemy A at the point and B inside the radius lose 20 and 60, C outside none. A second click inside the cooldown throws nothing. A point past the range lands at 10. Negative: the hero, an own unit and an allied unit lose none. Raw: the radius and the amount as the game reads them. |
 | `grenade_stun` | R-UPG-36, 37, 40 | Ranks 1 and 5: the loops the stun buff is on A (1.0 s and 3.0 s), A does not move under a move order while stunned and moves after. Negative: C, the own and the allied unit never have the buff; no life lost. |
@@ -721,7 +787,7 @@ click.
 | `army_table` | R-UPG-70, 71 | The groups and rows made from the catalog: 16 groups, none lost or missing, every upgrade a catalog entry, no hole in a row's ranks. Terran rows shown, Zerg rows made. The known row `TerranInfantryWeapons` is in "Engineering Bay" with 3 ranks and the stock costs. Every group has its building's icon and every row has an icon in the catalog (the counts of those without are 0). Raw: every group and its icon path. |
 | `army_buy` | R-UPG-72 to 75 | Too poor: nothing. Ranks 1 to 3 of the known row: the stock cost taken, the engine's count 1 per rank bought, a Marine of the player hits 1 harder per rank. Negative: a fourth buy does nothing; a Marine of player 2 hits as before. Hired: player 2's Marine given to player 1 hits with player 1's ranks; player 1's Marine given to player 2 hits as stock. |
 | `army_panel` | R-UPG-70, 71 | Each shown group's button: the card shows that group's upgrades and no other, none is lost (a group fits 15 cells), and the group's icon is shown. Negative: a group of the hidden race changes nothing and its icon is hidden; on the Hero tab the cells are the hero upgrades and no group icon shows. |
-| `angel_none` | R-UPG-41, 55, 66 | Tosh dies in a dash with the grenade aim on: both end, nothing is thrown. Without the rank: no Medivac at the reinforcement; the pod brings him back. |
+| `angel_none` | R-UPG-41, 55, 66 | Tosh dies in a dash (Shift and W, from open ground) with the grenade aim on: the aim, the dash and the swing end, nothing is thrown. Without the rank: no Medivac at the reinforcement; the pod brings him back. |
 | `angel_fly` | R-UPG-60 to 65 | Tosh dies with the rank: at the reinforcement the bound unit is the Medivac, no pod, energy 200, speed 8. It climbs and flies under the flight keys. A hurt Marine next to it gains life. The hero switch is refused. Over a building the drop is refused and counted, and the Medivac has no load ability. The drop: Tosh alive at the point with his level, bound again; one Medic of the player beside him; the Medivac at its base point at its data height. |
 | `angel_again` | R-UPG-60, O-UPG-31 | A second death: the same Medivac. It is shot down in flight: the next reinforcement brings the pod. The death after that: a new Medivac. |
 | `angel_body` | R-UPG-13, 67 | The rank bought, Kerrigan dies: the pod, no Medivac. Negative: seat 2 and a player that is no seat get none. |

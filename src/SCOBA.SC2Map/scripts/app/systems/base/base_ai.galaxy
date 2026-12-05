@@ -27,8 +27,17 @@ void gf_BaseAiExcludeGroup (unitgroup lp_group) {
 
 // The stock melee start (R-BASE-27): AIMeleeStart declares town one at
 // PlayerStartLocation, which the build places (scripts/mapgen/melee_map.py).
+// The difficulty of a lane player's AI (R-BASE-13): Easy on the Terran
+// side, Cheater Insane on the Zerg side (core/roster gf_RosterTerranPlayer).
+int gf_BaseAiDifficulty (int lp_player) {
+    if (gf_RosterTerranPlayer(lp_player)) {
+        return c_BASE_AI_DIFFICULTY_ALLY;
+    }
+    return c_BASE_AI_DIFFICULTY_ENEMY;
+}
+
 void gf_BaseAiStart (int lp_player) {
-    PlayerSetDifficulty(lp_player, c_BASE_AI_DIFFICULTY);
+    PlayerSetDifficulty(lp_player, gf_BaseAiDifficulty(lp_player));
     AIMeleeStart(lp_player);
     gv_baseAiStarted[lp_player] = true;
     // The gas orders the stock AI does not give here (R-BASE-36).

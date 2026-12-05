@@ -70,7 +70,7 @@ void gt_OrderButton_Init () {
     TriggerAddEventDialogControl(gt_OrderButton, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeClick);
 }
 
-// --- Slow walk on Shift (REQ-SLOW-WALK) ---
+// --- Slow walk on Caps Lock, on and off (REQ-SLOW-WALK) ---
 // Tosh only, not in the intro, not during a jump: a jump runs as a normal
 // walk jump (R-SLOW-5, 8, 18). Without these the slow ends at once.
 bool gf_SlowWalkAllowed (int lp_player) {
@@ -279,30 +279,24 @@ void gf_SlowWalkJumpPress (int lp_player) {
     gf_SlowWalkApply(lp_player);
 }
 
+// One press of the slow key (Caps Lock) turns the slow walk on, the next
+// one off (operator 2026-12-05, R-SLOW-1). The key's release does nothing.
+void gf_SlowWalkToggle (int lp_player) {
+    gv_slowToggles[lp_player] += 1;
+    gf_SlowWalkSet(lp_player, !gv_slowKey[lp_player]);
+}
 bool gt_SlowKeyDown_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    // Input hold of this player (systems/input_hold).
+    // Input hold of this player (systems/input_hold): the press is dropped.
     if (gf_InputHeld(EventPlayer())) {
         return true;
     }
-    gf_SlowWalkSet(EventPlayer(), true);
+    gf_SlowWalkToggle(EventPlayer());
     return true;
 }
 void gt_SlowKeyDown_Init () {
     gt_SlowKeyDown = TriggerCreate("gt_SlowKeyDown_Func");
     TriggerAddEventKeyPressed(gt_SlowKeyDown, c_playerAny, gv_sLOWWALK, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
-}
-// The release is never held back: a key let go in a scene must not stay down.
-bool gt_SlowKeyUp_Func (bool testConds, bool runActions) {
-    if (!runActions) {
-        return true;
-    }
-    gf_SlowWalkSet(EventPlayer(), false);
-    return true;
-}
-void gt_SlowKeyUp_Init () {
-    gt_SlowKeyUp = TriggerCreate("gt_SlowKeyUp_Func");
-    TriggerAddEventKeyPressed(gt_SlowKeyUp, c_playerAny, gv_sLOWWALK, false, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
 }

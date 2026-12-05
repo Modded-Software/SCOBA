@@ -114,12 +114,6 @@ def on_ready(ctx: TestContext, data: BankData) -> None:
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     group = selected_group()
-    if group == "macro":
-        # The operator flies the Wraith: input is expected; the macro checks
-        # read AI engine state only.
-        print(f"ba_end raw RealClicks={checks.value('ba_end', '', 'RealClicks')} (operator input, not asserted)")
-    else:
-        checks.eq("ba_end", "", "RealClicks", 0)
     print(f"group: {group}")
     for name in GROUPS:
         if (group == "all" and name in ALL_GROUPS) or group == name:

@@ -1,14 +1,14 @@
 """Progression checks, group `reset`.
 
 The Reset button of the stats and abilities panels (R-PROG-65, 68, operator
-2026-12-02): at the bottom centre of its panel in a small font; a hold of 3 s
-gives every point back and starts the tree as in a first game, for 10
-minerals per stat point or 100 per skill point; after a stats reset at
-least 9 stat points a level past the first are free; a click only says
-how; the hover shows the price now.
+2026-12-02, 2026-12-05): at the bottom centre of its panel in a small font,
+orange; a Ctrl + click gives every point back and starts the tree as in a
+first game, for 10 minerals per stat point or 100 per skill point; after a
+stats reset at least 9 stat points a level past the first are free; a plain
+click only says how; the hover shows the price now.
 Engine state: minerals, the hero's max life and speed buff stacks, the skills
-on the hero, the button's place, size, style, text and hover. Script state:
-the points, stat levels and skills.
+on the hero, the button's place, size, style, text, tint and hover. Script
+state: the points, stat levels, skills and the Ctrl flag the key events set.
 Harness: testkit/galaxy/progress/progress_reset.galaxy.
 """
 
@@ -27,13 +27,23 @@ S_SKILLS = "reset_skills"
 STAT_PRICE = 10  # c_RESET_MINERALS_STAT (operator 2026-12-02; was 100)
 SKILL_PRICE = 100  # c_RESET_MINERALS_SKILL
 POINTS_PER_LEVEL = 9  # c_STAT_POINTS_PER_LEVEL (R-PROG-18)
-HOLD_SECONDS = 3  # c_RESET_HOLD
 DONE, NOTHING, POOR, NO_SEAT = 1, 0, -1, -2
 NONE = -1  # c_RESET_NONE: no Reset button
 NO_RUN = 99  # c_PGR_NO_RUN: no reset ran
 PANEL_STATS, PANEL_ABILITIES = 0, 1
-BUTTON: dict[str, BankValue] = {"W": 70, "H": 20, "X": 0, "Y": 8, "Style": "SCOBAPanelReset", "Text": "Reset"}
-HINT = "Click and hold reset to refund."
+# The tint, percent: c_RESET_RED, c_RESET_GREEN, c_RESET_BLUE (orange).
+BUTTON: dict[str, BankValue] = {
+    "W": 70,
+    "H": 20,
+    "X": 0,
+    "Y": 8,
+    "Style": "SCOBAPanelReset",
+    "Text": "Reset",
+    "Red": 100,
+    "Green": 55,
+    "Blue": 0,
+}
+HINT = "Ctrl + click Reset to refund."
 
 
 def _v(checks: Checks, s: str, key: str) -> BankValue | None:
@@ -99,9 +109,9 @@ def check_stats_tips(checks: Checks) -> None:
 
 
 def check_stats_reset(checks: Checks) -> None:
-    """A full hold: 5 points back for 50 minerals; max life and speed back.
+    """A Ctrl + click: 5 points back for 50 minerals; max life and speed back.
 
-    Negatives: click, short, left, poor, none, other.
+    Negatives: plain click, poor, none, other.
     """
     s = S_STATS
     _row(checks, s, "spent", Levels=6, Random=1, Points=0, Minerals=1000)
@@ -113,25 +123,16 @@ def check_stats_reset(checks: Checks) -> None:
         _grew(life_spent, life_base),
         f"base={life_base} spent={life_spent}",
     )
-    # A click says how, once, and resets nothing.
+    # A plain click says how, once, and resets nothing.
     checks.eq(s, "", "clickPanel", PANEL_STATS)
     checks.eq(s, "", "clickHints", 1)
     _row(checks, s, "click", Levels=6, Points=0, Minerals=1000)
-    # A short hold, and a hold the mouse leaves: nothing.
-    checks.eq(s, "", "shortResult", NO_RUN)
-    checks.eq(s, "", "shortHalfText", str(HOLD_SECONDS))
-    _row(checks, s, "short", Levels=6, Points=0, Minerals=1000)
-    checks.eq(s, "", "leftResult", NO_RUN)
-    _row(checks, s, "left", Levels=6, Points=0, Minerals=1000)
-    # The full hold: the reset, the seconds left on the button halfway.
+    # The Ctrl + click: the reset, and no hint.
     checks.eq(s, "", "result", DONE)
-    checks.eq(s, "", "holdHalfText", str(HOLD_SECONDS - 1))
+    checks.eq(s, "", "ctrlHints", 0)
     _row(checks, s, "reset", Levels=0, Random=0, Points=5, Minerals=1000 - 5 * STAT_PRICE, Speed=0)
     _same_life(checks, s, "base", "reset", "reset life is the base")
     checks.eq(s, "", "afterText", BUTTON["Text"])
-    # The click that ends a hold with a reset says nothing.
-    h0, h1 = _v(checks, s, "doneHints0"), _v(checks, s, "doneHints1")
-    _ok(checks, s, "no hint after a reset", h0 is not None and h0 == h1, f"before={h0} after={h1}")
     # Too poor: nothing changes.
     checks.eq(s, "", "poorResult", POOR)
     _row(checks, s, "poor1", Levels=3, Points=0, Minerals=3 * STAT_PRICE - 1)
@@ -156,7 +157,7 @@ def check_level_pool(checks: Checks) -> None:
 
 
 def check_skills_reset(checks: Checks) -> None:
-    """A full hold: 3 skills back for 300 minerals, the tree as new, then new picks. Negatives: poor, none."""
+    """A Ctrl + click: 3 skills back for 300 minerals, the tree as new, then new picks. Negatives: poor, none."""
     s = S_SKILLS
     checks.eq(s, "", "made", 3)
     _row(checks, s, "picked", Points=0, Learned=3, Order="0 4 8", Trees=3, KeyColumn=4, On=3, Minerals=1000)

@@ -152,7 +152,6 @@ def on_ready(ctx: TestContext, data: BankData) -> None:
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    checks.eq("sd_end", "", "RealClicks", 0)
     check_main(checks)
 
 

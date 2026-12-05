@@ -113,7 +113,6 @@ def _sample(checks: Checks, name: str, k: int, want: tuple[bool, float]) -> None
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    checks.eq("meta", "", "realClicks", 0)
     checks.gt("meta", "", "count", 0)
     print(f"meta raw: {data.get('meta', {})}")
     t = terrain_mod.load(built())
