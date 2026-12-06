@@ -1,0 +1,425 @@
+// Damage indicators (REQ-DAMAGE-FX): hit shake, low-health blur, splats,
+// hit arc. Real damage from a stunned player-4 Zergling (UnitDamage, as
+// gf_HdDamageKill). The hero's max life is raised for the run, so the
+// map's AutoTurret effect alone is a hit under c_HURT_HIT_MIN. One section
+// per group. The camera height offset, the roll and the DOF values have no
+// engine getter: the values the map wrote are banked. The frames' shown
+// state is the engine's own answer (DialogControlIsVisible).
+
+trigger gt_HurtTest;
+const fixed c_HT_LIFE_MAX = 5000.0;   // hero max life in the run
+const string c_HT_EFFECT = "AutoTurret";
+const fixed c_HT_BASE = 25.0;         // its Amount (EffectData.xml): 0.5 % of c_HT_LIFE_MAX
+const fixed c_HT_MID = 475.0;         // bonus: with the base a 10 % hit
+const fixed c_HT_BIG = 1475.0;        // bonus: with the base a 30 % hit
+const fixed c_HT_DIRECT = 500.0;      // gf_HurtHit called directly: 10 %
+const fixed c_HT_SOURCE_DIST = 3.0;
+// Three game loops: the damage event, the overlay tick, then the read.
+const fixed c_HT_SETTLE = 0.1875;
+const int c_HT_SCENE_OWNER = 64;      // a scene owner bit of the harness alone
+fixed gv_htLifeMax0;                  // the hero's own max life, put back per group
+
+// No shake, no arc left over from the scenario before.
+void gf_HtZero () {
+    gv_hurtAmp[1] = 0.0;
+    gv_hurtStart[1] = 0.0;
+    gv_hurtEnd[1] = 0.0;
+    gv_hurtArcOn[1] = false;
+}
+
+void gf_HtArrange (string lp_section) {
+    unit lv_hero;
+
+    gf_DbgReset(lp_section, false, true);
+    gf_CineSet(1, false);
+    gf_AimEnd(1);
+    lv_hero = gv_tPSUNIT[1];
+    gv_htLifeMax0 = UnitGetPropertyFixed(lv_hero, c_unitPropLifeMax, c_unitPropCurrent);
+    UnitSetPropertyFixed(lv_hero, c_unitPropLifeMax, c_HT_LIFE_MAX);
+    UnitSetPropertyFixed(lv_hero, c_unitPropLifePercent, 100.0);
+    gf_HtZero();
+    Wait(0.25, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "lifeMax0", FixedToInt(gv_htLifeMax0));
+}
+
+void gf_HtRestore () {
+    unit lv_hero = gv_tPSUNIT[1];
+
+    gf_DbgClearEnemies();
+    gf_HtZero();
+    if (gv_htLifeMax0 > 0.0) {
+        UnitSetPropertyFixed(lv_hero, c_unitPropLifeMax, gv_htLifeMax0);
+    }
+    UnitSetPropertyFixed(lv_hero, c_unitPropLifePercent, 100.0);
+    BankSave(gv_dbgBank);
+}
+
+// The one enemy of the scenario: lp_angle (world degrees) from the hero.
+unit gf_HtSource (fixed lp_angle) {
+    unit lv_src;
+
+    gf_DbgClearEnemies();
+    UnitCreate(1, "Zergling", c_unitCreateIgnorePlacement, 4, PointWithOffsetPolar(UnitGetPosition(gv_tPSUNIT[1]), c_HT_SOURCE_DIST, lp_angle), 0.0);
+    lv_src = UnitLastCreated();
+    UnitSetState(lv_src, c_unitStateStunned, true);
+    gv_dbgEnemy = lv_src;
+    return lv_src;
+}
+
+// One real hit on the hero: the effect's base damage plus lp_bonus.
+void gf_HtHit (unit lp_src, fixed lp_bonus) {
+    UnitDamage(lp_src, c_HT_EFFECT, gv_tPSUNIT[1], lp_bonus);
+}
+
+void gf_HtLife (fixed lp_percent) {
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifePercent, lp_percent);
+    Wait(0.375, c_timeGame);
+}
+
+void gf_HtSnapScreen (string lp_section, string lp_tag) {
+    int lv_p = 1;
+    int lv_i;
+    int lv_visible = 0;
+    string lv_alphas = "";
+
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Hooked", gv_hurtHooked);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Stages", gf_HurtStagesShown(lv_p));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Set", gv_hurtSet[lv_p]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Alpha0", gv_hurtStageAlpha[lv_p][0]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Alpha1", gv_hurtStageAlpha[lv_p][1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Alpha2", gv_hurtStageAlpha[lv_p][2]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "ArcOn", gv_hurtArcOn[lv_p]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "ArcAlpha", gv_hurtArcAlpha[lv_p]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "ArcAngle", gv_hurtArcAngle[lv_p]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "ArcShows", gv_hurtArcShows[lv_p]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Bearing100", FixedToInt(gv_hurtBearing[lv_p] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamYaw100", FixedToInt(CameraGetYaw(lv_p) * 100.0));
+    // Only on hooked frames: the read is a trigger error before the hookup.
+    if (!gv_hurtHooked) {
+        return;
+    }
+    for (lv_i = 0; lv_i < c_HURT_STAGES; lv_i += 1) {
+        if (DialogControlIsVisible(gv_hurtStageCtl[lv_i], lv_p)) {
+            lv_visible += 1;
+        }
+        lv_alphas = lv_alphas + IntToString(gv_hurtStageAlpha[lv_p][lv_i]) + " ";
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "StagesVisible", lv_visible);
+    BankValueSetFromString(gv_dbgBank, lp_section, lp_tag + "Alphas", lv_alphas);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "ArcVisible", DialogControlIsVisible(gv_hurtArcCtl, lv_p));
+}
+
+void gf_HtSnap (string lp_section, string lp_tag) {
+    int lv_p = 1;
+    unit lv_hero = gv_tPSUNIT[lv_p];
+    string lv_type = UnitGetType(lv_hero);
+
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Hits", gv_hurtHits[lv_p]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Skips", gv_hurtSkips[lv_p]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LastShare10000", FixedToInt(gv_hurtLastShare[lv_p] * 10000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Left10000", FixedToInt(gf_HurtShakeLeft(lv_p, GameGetMissionTime()) * 10000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Amp10000", FixedToInt(gv_hurtAmp[lv_p] * 10000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "ShakeMs", FixedToInt((gv_hurtEnd[lv_p] - gv_hurtStart[lv_p]) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Life10", FixedToInt(UnitGetPropertyFixed(lv_hero, c_unitPropLife, c_unitPropCurrent) * 10.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LifeMax", FixedToInt(UnitGetPropertyFixed(lv_hero, c_unitPropLifeMax, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LifePct100", FixedToInt(UnitGetPropertyFixed(lv_hero, c_unitPropLifePercent, c_unitPropCurrent) * 100.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Alive", UnitIsAlive(lv_hero));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "DofShare1000", FixedToInt(gv_hurtDofShare[lv_p] * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "DofNear100", FixedToInt(gv_cameraDofNear[lv_p] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "DofFar100", FixedToInt(gv_cameraDofFar[lv_p] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Arm100", FixedToInt(CameraGetDistance(lv_p) * 100.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Aim", gv_aIMACTIVE[lv_p]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Cine", gf_CineOn(lv_p));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Scene", gf_SceneActive(lv_p));
+    BankValueSetFromString(gv_dbgBank, lp_section, lp_tag + "HeroType", lv_type);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Mech", UnitTypeTestAttribute(lv_type, c_unitAttributeMechanical));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Bio", UnitTypeTestAttribute(lv_type, c_unitAttributeBiological));
+    gf_HtSnapScreen(lp_section, lp_tag);
+    BankSave(gv_dbgBank);
+}
+
+// The camera offsets the quake tick wrote, every game loop for lp_loops
+// loops: the largest height and roll, the loops with a shake, the sign
+// flips of the height, and the signed offsets of the first shake loop
+// (the direction of the hit on the two channels).
+void gf_HtPeak (string lp_section, string lp_tag, int lp_loops) {
+    int lv_i;
+    int lv_ticks = 0;
+    int lv_flips = 0;
+    fixed lv_peakH = 0.0;
+    fixed lv_peakR = 0.0;
+    fixed lv_last = 0.0;
+    fixed lv_h;
+    fixed lv_firstH = 0.0;
+    fixed lv_firstR = 0.0;
+
+    for (lv_i = 0; lv_i < lp_loops; lv_i += 1) {
+        Wait(0.0625, c_timeGame);
+        lv_h = gv_quakeHeight[1];
+        if (lv_h != 0.0 || gv_quakeRoll[1] != 0.0) {
+            lv_ticks += 1;
+            if (lv_ticks == 1) {
+                lv_firstH = lv_h;
+                lv_firstR = gv_quakeRoll[1];
+            }
+        }
+        if ((lv_h > 0.0 && lv_last < 0.0) || (lv_h < 0.0 && lv_last > 0.0)) {
+            lv_flips += 1;
+        }
+        lv_peakH = MaxF(lv_peakH, AbsF(lv_h));
+        lv_peakR = MaxF(lv_peakR, AbsF(gv_quakeRoll[1]));
+        lv_last = lv_h;
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "PeakH10000", FixedToInt(lv_peakH * 10000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "PeakR100", FixedToInt(lv_peakR * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "ShakeTicks", lv_ticks);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Flips", lv_flips);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "DirH10000", FixedToInt(lv_firstH * 10000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "DirR100", FixedToInt(lv_firstR * 100.0));
+}
+
+// One hit from lp_angle with the camera facing east: the shake's direction
+// on the two camera channels, signed, then its peaks.
+void gf_HtDirCase (string lp_section, string lp_tag, fixed lp_angle) {
+    unit lv_src;
+
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifePercent, 100.0);
+    gf_HtZero();
+    Wait(c_HT_SETTLE, c_timeGame);
+    lv_src = gf_HtSource(lp_angle);
+    gf_HtHit(lv_src, c_HT_MID);
+    gf_HtPeak(lp_section, lp_tag, 16);
+    gf_HtSnap(lp_section, lp_tag);
+    UnitRemove(lv_src);
+}
+
+// R-HURT-1: the shake grows with the hit and ends. The camera faces east
+// here, so the source at 0 degrees is ahead: the shake is the vertical one.
+void gf_HtShake () {
+    string lv_s = "ht_shake";
+    unit lv_src;
+
+    gf_HtArrange(lv_s);
+    CameraSetValue(1, c_cameraValueYaw, 0.0, 0.0, -1, 10);
+    Wait(c_HT_SETTLE, c_timeGame);
+    // Negative: no hit, no shake.
+    gf_HtPeak(lv_s, "idle", 8);
+    gf_HtSnap(lv_s, "idle");
+    lv_src = gf_HtSource(0.0);
+    // Negative: a hit under c_HURT_HIT_MIN lands and shakes nothing.
+    gf_HtHit(lv_src, 0.0);
+    gf_HtPeak(lv_s, "small", 8);
+    gf_HtSnap(lv_s, "small");
+    gf_HtHit(lv_src, c_HT_MID);
+    gf_HtPeak(lv_s, "mid", 16);
+    gf_HtSnap(lv_s, "mid");
+    gf_HtHit(lv_src, c_HT_BIG);
+    gf_HtPeak(lv_s, "big", 16);
+    gf_HtSnap(lv_s, "big");
+    // Negative: damage to another unit is no hit on the hero.
+    BankValueSetFromInt(gv_dbgBank, lv_s, "otherLife10A", FixedToInt(UnitGetPropertyFixed(lv_src, c_unitPropLife, c_unitPropCurrent) * 10.0));
+    UnitDamage(gv_tPSUNIT[1], c_HT_EFFECT, lv_src, 0.0);
+    gf_HtPeak(lv_s, "other", 8);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "otherLife10B", FixedToInt(UnitGetPropertyFixed(lv_src, c_unitPropLife, c_unitPropCurrent) * 10.0));
+    gf_HtSnap(lv_s, "other");
+    // The direction of the hit: ahead and behind shake up and down, left
+    // and right tilt the camera, opposite ways.
+    gf_HtDirCase(lv_s, "dirE", 0.0);
+    gf_HtDirCase(lv_s, "dirN", 90.0);
+    gf_HtDirCase(lv_s, "dirW", 180.0);
+    gf_HtDirCase(lv_s, "dirS", 270.0);
+    // Negative: a hit with no source keeps the old up-down shake and roll.
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifePercent, 100.0);
+    gf_HtZero();
+    Wait(c_HT_SETTLE, c_timeGame);
+    gf_HurtHit(1, c_HT_DIRECT, null);
+    gf_HtPeak(lv_s, "dirNone", 16);
+    gf_HtSnap(lv_s, "dirNone");
+    gf_HtRestore();
+}
+
+// R-DOF-8: the blur follows the hero's life, also while aiming.
+void gf_HtBlur () {
+    string lv_s = "ht_blur";
+
+    gf_HtArrange(lv_s);
+    // Negative: at full life the values are the ones without the feature.
+    gf_HtSnap(lv_s, "full");
+    gf_HtLife(40.0);
+    gf_HtSnap(lv_s, "part");
+    gf_HtLife(15.0);
+    gf_HtSnap(lv_s, "low");
+    gf_HtLife(5.0);
+    gf_HtSnap(lv_s, "floor");
+    // Aiming: the near blur is the aim's own; the far blur comes on.
+    gf_AimBegin(1);
+    Wait(0.5, c_timeGame);
+    gf_HtSnap(lv_s, "aimLow");
+    // Negative: aiming at full life has no far blur (R-DOF-4).
+    gf_HtLife(100.0);
+    gf_HtSnap(lv_s, "aimFull");
+    gf_AimEnd(1);
+    Wait(1.0, c_timeGame);
+    gf_HtSnap(lv_s, "back");
+    gf_HtRestore();
+}
+
+// R-HURT-5 to 7: overlays by life; blood or cracks; none in cinematic mode.
+void gf_HtSplats () {
+    string lv_s = "ht_splats";
+
+    gf_HtArrange(lv_s);
+    // Negative: none at full life.
+    gf_HtSnap(lv_s, "full");
+    gf_HtLife(40.0);
+    gf_HtSnap(lv_s, "part");
+    gf_HtLife(15.0);
+    gf_HtSnap(lv_s, "low");
+    // Negative: cinematic mode shows none; the blur stays.
+    gf_CineSet(1, true);
+    Wait(0.5, c_timeGame);
+    gf_HtSnap(lv_s, "cine");
+    gf_CineSet(1, false);
+    Wait(0.5, c_timeGame);
+    gf_HtSnap(lv_s, "cineOff");
+    // Negative: healed, every overlay goes.
+    gf_HtLife(100.0);
+    gf_HtSnap(lv_s, "healed");
+    gf_HtRestore();
+    // A mechanical hero: the crack set, part way and full.
+    gf_HeroSwitchTo(gv_heroViking);
+    Wait(0.5, c_timeGame);
+    gf_HtLife(40.0);
+    gf_HtSnap(lv_s, "mechPart");
+    gf_HtLife(15.0);
+    gf_HtSnap(lv_s, "mech");
+    gf_HtLife(100.0);
+    // Back on the biological hero: blood again.
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+    gf_HtLife(15.0);
+    gf_HtSnap(lv_s, "bio");
+    gf_HtLife(100.0);
+    BankSave(gv_dbgBank);
+}
+
+// One hit from lp_angle: before, during the shake, after it.
+void gf_HtArcCase (string lp_section, string lp_tag, fixed lp_angle) {
+    unit lv_src;
+
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifePercent, 100.0);
+    gf_HtZero();
+    Wait(c_HT_SETTLE, c_timeGame);
+    gf_HtSnap(lp_section, lp_tag + "Pre");
+    lv_src = gf_HtSource(lp_angle);
+    gf_HtHit(lv_src, c_HT_MID);
+    Wait(c_HT_SETTLE, c_timeGame);
+    gf_HtSnap(lp_section, lp_tag);
+    Wait(1.0, c_timeGame);
+    gf_HtSnap(lp_section, lp_tag + "End");
+    UnitRemove(lv_src);
+}
+
+// R-HURT-8: the arc turns to the attacker and goes with the shake.
+void gf_HtArc () {
+    string lv_s = "ht_arc";
+    unit lv_src;
+
+    gf_HtArrange(lv_s);
+    gf_HtArcCase(lv_s, "east", 0.0);
+    gf_HtArcCase(lv_s, "north", 90.0);
+    gf_HtArcCase(lv_s, "west", 180.0);
+    gf_HtArcCase(lv_s, "south", 270.0);
+    // Negative: a hit with no source shakes and shows no arc.
+    gf_HtZero();
+    gf_HurtHit(1, c_HT_DIRECT, null);
+    Wait(c_HT_SETTLE, c_timeGame);
+    gf_HtSnap(lv_s, "none");
+    Wait(1.0, c_timeGame);
+    // Negative: a hit by the hero itself shows no arc.
+    gf_HtZero();
+    gf_HurtHit(1, c_HT_DIRECT, gv_tPSUNIT[1]);
+    Wait(c_HT_SETTLE, c_timeGame);
+    gf_HtSnap(lv_s, "self");
+    Wait(1.0, c_timeGame);
+    // A hit with no source during a shake leaves that shake's arc alone.
+    gf_HtZero();
+    lv_src = gf_HtSource(90.0);
+    gf_HtHit(lv_src, c_HT_MID);
+    Wait(c_HT_SETTLE, c_timeGame);
+    gf_HurtHit(1, c_HT_DIRECT, null);
+    Wait(c_HT_SETTLE, c_timeGame);
+    gf_HtSnap(lv_s, "keep");
+    Wait(1.0, c_timeGame);
+    // Negative: cinematic mode shows no arc; the hit still counts.
+    UnitSetPropertyFixed(gv_tPSUNIT[1], c_unitPropLifePercent, 100.0);
+    gf_HtZero();
+    gf_CineSet(1, true);
+    Wait(0.5, c_timeGame);
+    gf_HtSnap(lv_s, "cinePre");
+    gf_HtHit(lv_src, c_HT_MID);
+    Wait(c_HT_SETTLE, c_timeGame);
+    gf_HtSnap(lv_s, "cine");
+    gf_CineSet(1, false);
+    Wait(1.0, c_timeGame);
+    gf_HtRestore();
+}
+
+// Negative: in a scene a hit lands, counts nothing, and the screen is
+// clear. Last: the scene holds the input.
+void gf_HtScene () {
+    string lv_s = "ht_scene";
+    unit lv_src;
+
+    gf_HtArrange(lv_s);
+    gf_HtLife(15.0);
+    gf_HtSnap(lv_s, "pre");
+    lv_src = gf_HtSource(0.0);
+    gf_SceneEnter(1, c_HT_SCENE_OWNER);
+    Wait(0.375, c_timeGame);
+    gf_HtHit(lv_src, 0.0);
+    Wait(0.25, c_timeGame);
+    gf_HtSnap(lv_s, "in");
+    gf_SceneLeave(1, c_HT_SCENE_OWNER);
+    Wait(0.5, c_timeGame);
+    gf_HtSnap(lv_s, "out");
+    gf_HtRestore();
+}
+
+bool gt_HurtTest_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBAHURT", 1);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    BankValueSetFromString(gv_dbgBank, "meta", "group", gv_dbgGroup);
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    gf_DbgProbeInit();
+    BankValueSetFromInt(gv_dbgBank, "meta", "ready", 1);
+    BankSave(gv_dbgBank);
+    if (gf_DbgGroup("shake")) {
+        gf_HtShake();
+    }
+    if (gf_DbgGroup("blur")) {
+        gf_HtBlur();
+    }
+    if (gf_DbgGroup("splats")) {
+        gf_HtSplats();
+    }
+    if (gf_DbgGroup("arc")) {
+        gf_HtArc();
+    }
+    if (gf_DbgGroup("scene")) {
+        gf_HtScene();
+    }
+    BankValueSetFromInt(gv_dbgBank, "meta", "RealClicks", gv_dbgRealClicks);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_HurtTest_Init () {
+    gt_HurtTest = TriggerCreate("gt_HurtTest_Func");
+    TriggerAddEventMapInit(gt_HurtTest);
+}

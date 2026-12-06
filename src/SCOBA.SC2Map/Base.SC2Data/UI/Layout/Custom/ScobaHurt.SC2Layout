@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<!-- Damage indicators on the screen (REQ-DAMAGE-FX R-HURT-5 to 8): three
+     full-screen overlays, revealed stage by stage as life falls (blood for
+     a biological hero, cracked glass for a mechanical one), and the arc of
+     the hit direction around the screen centre. ui/hurt_overlay hooks them
+     up by name, picks the textures (scripts/mapgen/hurt_textures.py), sets
+     the alpha per player and turns the arc. No mouse. RenderPriority 300:
+     under the console panels and the map dialogs (512 and up) and under
+     the minimap border (400). Each overlay fills the screen: its texture is
+     square, stretched back to the screen aspect here. -->
+<Desc>
+    <Frame type="Image" name="HurtStageTemplate">
+        <Texture val="Ico\ScobaHurtBlood0.dds"/>
+        <Color val="255,255,255"/>
+        <RenderPriority val="300"/>
+        <AcceptsMouse val="false"/>
+        <Visible val="false"/>
+    </Frame>
+
+    <Frame type="Frame" name="GameUI" file="GameUI">
+        <!-- In the order they appear as the health falls. Blood cross-fades
+             one stage into the next; the cracks stay and add up. -->
+        <Frame type="Image" name="ScobaHurtStage0" template="ScobaHurt/HurtStageTemplate">
+            <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+            <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+            <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
+            <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
+        </Frame>
+        <Frame type="Image" name="ScobaHurtStage1" template="ScobaHurt/HurtStageTemplate">
+            <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+            <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+            <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
+            <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
+        </Frame>
+        <Frame type="Image" name="ScobaHurtStage2" template="ScobaHurt/HurtStageTemplate">
+            <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+            <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+            <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
+            <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
+        </Frame>
+
+        <!-- The hit arc: the texture's ring segment is at its top; the
+             script turns the frame toward the source of the hit. Red. -->
+        <Frame type="Image" name="ScobaHurtArc">
+            <Anchor side="Top" relative="$parent" pos="Mid" offset="-350"/>
+            <Anchor side="Left" relative="$parent" pos="Mid" offset="-350"/>
+            <Width val="700"/>
+            <Height val="700"/>
+            <Texture val="Ico\ScobaHurtArc.dds"/>
+            <Color val="255,40,30"/>
+            <RenderPriority val="300"/>
+            <AcceptsMouse val="false"/>
+            <Visible val="false"/>
+        </Frame>
+    </Frame>
+</Desc>

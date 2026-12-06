@@ -112,8 +112,9 @@ bool gf_UnitSelectionSpend (int lp_player, int lp_iButton) {
         return false;
     }
     if ((gv_availableStatPoints[lp_player] <= 0)) {
-        UIClearMessages(PlayerGroupSingle(lp_player), c_messageAreaAll);
-        UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaSubtitle, StringToText("No stat points"));
+        // An error state: the error area; chat is left alone.
+        UIClearMessages(PlayerGroupSingle(lp_player), c_messageAreaError);
+        UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText("No stat points"));
         return false;
     }
     if (lv_stat == c_STAT_RANDOM) {

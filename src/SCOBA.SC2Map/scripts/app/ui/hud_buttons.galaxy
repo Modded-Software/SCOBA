@@ -160,7 +160,7 @@ bool gt_HudMapClick_Func (bool testConds, bool runActions) {
         return true;
     }
     if ((EventDialogControl() == gv_hudMapButton[1]) || (EventDialogControl() == gv_hudMapButton[2])) {
-        UIDisplayMessage(PlayerGroupSingle(lv_player), c_messageAreaSubtitle, StringToText(c_HUD_TIP_SOON));
+        UIDisplayMessage(PlayerGroupSingle(lv_player), c_messageAreaError, StringToText(c_HUD_TIP_SOON));
     }
     return true;
 }

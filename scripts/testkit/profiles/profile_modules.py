@@ -22,6 +22,7 @@ from . import (
     ground,
     hdbake,
     herodrop,
+    hurt,
     intro,
     jump,
     loadwait,
@@ -80,6 +81,7 @@ PROFILE_MODULES: dict[str, ModuleType] = {
     "progress": progress_spec,
     "upgrades": upgrades_spec,
     "zones": zones_spec,
+    "hurt": hurt,
 }
 
 

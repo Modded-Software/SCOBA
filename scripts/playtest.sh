@@ -75,6 +75,8 @@ actions:
                          angel) or the full suite
   zones [group]          rebuild, build zone control test map, run one scenario group
                          (rule, income, chat, hk) or the full suite
+  hurt [group]           rebuild, build damage indicator test map, run one scenario group
+                         (shake, blur, splats, arc, scene) or the full suite
   baseai [group]         rebuild, build base AI test map, run one scenario group
                          (probe) or the full suite
   aim                    rebuild, build aim test map, run aim profile
@@ -150,6 +152,7 @@ profile_timeout() {
         ui) printf '%s\n' "${SC2_CASE_TIMEOUT:-90}" ;;
         progress) printf '%s\n' "${SC2_CASE_TIMEOUT:-480}" ;;
         zones) printf '%s\n' "${SC2_CASE_TIMEOUT:-180}" ;;
+        hurt) printf '%s\n' "${SC2_CASE_TIMEOUT:-120}" ;;
         upgrades)
             # Nine groups, about 5 min of game time in all; the angel
             # group alone waits for three pod drops.
@@ -182,7 +185,7 @@ fresh_build() {
 build_profile() {
     local profile="$1"
     case "$profile" in
-        combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|zones|podbirth|aimdof|skyduel|ui|aim|motion|controls|pitch|aimfreeze|rungun|pncprobe|treepath|fprot|flora|crushtest|defenses|waterprobe|roster|ground|waterfeat|hdbake|loadwait|cinematic) ;;
+        combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|zones|hurt|podbirth|aimdof|skyduel|ui|aim|motion|controls|pitch|aimfreeze|rungun|pncprobe|treepath|fprot|flora|crushtest|defenses|waterprobe|roster|ground|waterfeat|hdbake|loadwait|cinematic) ;;
         *) fail "unknown profile: $profile" ;;
     esac
     log "building profile map: $profile"
@@ -234,7 +237,7 @@ case "$ACTION" in
         export SC2_MAP_SOURCE="$FRESH_MAP"
         exec bash "$ROOT_DIR/scripts/launch-and-check.sh"
         ;;
-    combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|zones|defenses)
+    combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|zones|hurt|defenses)
         export SC2_TEST_GROUP="${1:-all}"
         run_profile "$ACTION"
         ;;

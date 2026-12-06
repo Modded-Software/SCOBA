@@ -18,6 +18,10 @@
 #            below and install them to PHOTOCRAFT_HOME. The steps are in
 #            scripts/setup/photocraft.sh (SPEC-PHOTOCRAFT section 5). Skipped
 #            when the install's pin record matches the current pins.
+#   reshade  download ReShade, the native d3dcompiler_47.dll, crt-royale and
+#            ReShade.fxh at their pinned sha256 and install them to
+#            SC2_BUILD/reshade (SPEC-RESHADE-CRT). Skipped when the install's
+#            pin record matches the current pins.
 #   check    report every dependency as OK, MISSING or OPTIONAL. Exit 1 when a
 #            required one is missing.
 #
@@ -235,6 +239,9 @@ cmd_nodsdk() {
 # script's own path.
 # shellcheck source=scripts/setup/photocraft.sh
 source "$ROOT_DIR/scripts/setup/photocraft.sh" || exit 1
+# cmd_reshade and reshade_report: the ReShade CRT steps (SPEC-RESHADE-CRT).
+# shellcheck source=scripts/setup/reshade.sh
+source "$ROOT_DIR/scripts/setup/reshade.sh" || exit 1
 
 # --- check -------------------------------------------------------------------
 
@@ -308,6 +315,7 @@ cmd_check() {
     else
         report OPTIONAL lsfg-vk "layer not installed; only the SCOBA FG entry needs it"
     fi
+    reshade_report
     # The launch dialog of the dock entries (REQ-LAUNCH-DIALOG): gjs with
     # GTK 4 and libadwaita. Its --check loads them and opens nothing.
     local gjs_path dialog
@@ -337,6 +345,7 @@ case "${1:-}" in
     upscale) cmd_upscale ;;
     nodsdk) cmd_nodsdk ;;
     photocraft) cmd_photocraft ;;
+    reshade) cmd_reshade ;;
     check) cmd_check ;;
-    *) die "usage: deps.sh venv|stormex|upscale|nodsdk|photocraft|check" ;;
+    *) die "usage: deps.sh venv|stormex|upscale|nodsdk|photocraft|reshade|check" ;;
 esac

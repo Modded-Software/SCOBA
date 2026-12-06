@@ -19,8 +19,8 @@ const int c_RESET_DONE = 1;         // the points are back, the minerals paid
 const int c_RESET_NOTHING = 0;      // no point was put in: nothing to do
 const int c_RESET_POOR = -1;        // too few minerals: nothing changed
 const int c_RESET_NO_SEAT = -2;     // no played seat
-const int c_RESET_W = 70;           // the button
-const int c_RESET_H = 20;
+const int c_RESET_W = 92;           // the button (operator 2026-12-05: bigger font; was 70 x 20)
+const int c_RESET_H = 26;
 const int c_RESET_INSET = 8;        // from the panel's bottom edge
 const int c_RESET_NONE = -1;        // no panel: no hover
 const string c_RESET_TEXT = "Reset";
@@ -217,7 +217,14 @@ void gf_PanelResetTipRefresh (int lp_player, int lp_panel) {
     libNtve_gf_SetDialogItemTooltip(gv_panelResetButton[lp_panel], StringToText(gv_resetTip[lp_player][lp_panel]), PlayerGroupSingle(lp_player));
 }
 
-// What the player reads after a reset.
+// The last reset line, in either area; chat stays.
+void gf_ResetClearSaid (int lp_player) {
+    UIClearMessages(PlayerGroupSingle(lp_player), c_messageAreaError);
+    UIClearMessages(PlayerGroupSingle(lp_player), c_messageAreaSubtitle);
+}
+
+// What the player reads after a reset, in the error area (operator
+// 2026-12-05: every reset line there). Chat is left alone.
 void gf_ResetSay (int lp_player, int lp_panel, int lp_result) {
     string lv_s = "Reset: " + IntToString(gv_resetCost[lp_player][lp_panel]) + " minerals paid, every point is free again";
 
@@ -227,9 +234,10 @@ void gf_ResetSay (int lp_player, int lp_panel, int lp_result) {
     if (lp_result == c_RESET_POOR) {
         lv_s = "Reset: " + IntToString(gv_resetCost[lp_player][lp_panel]) + " minerals needed";
     }
-    UIClearMessages(PlayerGroupSingle(lp_player), c_messageAreaAll);
-    UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaSubtitle, StringToText(lv_s));
+    gf_ResetClearSaid(lp_player);
+    UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText(lv_s));
 }
+
 
 // The panel of a Reset button, or c_RESET_NONE for any other item.
 int gf_PanelResetPanelOf (int lp_control) {
@@ -280,8 +288,8 @@ int gf_PanelResetClick (int lp_player, int lp_control) {
         return lv_panel;
     }
     gv_resetHints[lp_player] += 1;
-    UIClearMessages(PlayerGroupSingle(lp_player), c_messageAreaAll);
-    UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaSubtitle, StringToText(c_RESET_HINT));
+    gf_ResetClearSaid(lp_player);
+    UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText(c_RESET_HINT));
     return lv_panel;
 }
 

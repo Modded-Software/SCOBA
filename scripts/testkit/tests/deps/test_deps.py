@@ -56,9 +56,10 @@ class DepsTest(unittest.TestCase):
         self.viewer_work = root / "work" / "webviewer"
         self.src = self.build / "deps/stormex"
         self.patches = self.root / "scripts/setup/patches/stormex"
-        # deps.sh sources its PhotoCraft steps from the repo root it is given.
+        # deps.sh sources its PhotoCraft and ReShade steps from the repo root it is given.
         (self.root / "scripts/setup").mkdir(parents=True)
         (self.root / "scripts/setup/photocraft.sh").symlink_to(SCRIPT.with_name("photocraft.sh"))
+        (self.root / "scripts/setup/reshade.sh").symlink_to(SCRIPT.with_name("reshade.sh"))
         # The build PATH (STORMEX_PATH): the stubs, but not the ones on PATH first.
         self.toolchain = root / "toolchain"
         self.toolchain.mkdir()

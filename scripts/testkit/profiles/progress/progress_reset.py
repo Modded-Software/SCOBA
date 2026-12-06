@@ -33,8 +33,8 @@ NO_RUN = 99  # c_PGR_NO_RUN: no reset ran
 PANEL_STATS, PANEL_ABILITIES = 0, 1
 # The tint, percent: c_RESET_RED, c_RESET_GREEN, c_RESET_BLUE (orange).
 BUTTON: dict[str, BankValue] = {
-    "W": 70,
-    "H": 20,
+    "W": 92,
+    "H": 26,
     "X": 0,
     "Y": 8,
     "Style": "SCOBAPanelReset",

@@ -73,6 +73,20 @@ Added 2026-11-30. The agent's wording rather than the operator's.
 | O-CINE-2 | The near blur in cinematic mode without aiming (R-CINE-13) looks as strong as the blur while aiming. | pending operator look |
 | O-CINE-3 | No target bar and no other UI on screen in cinematic mode, also after a shot at a new target (R-CINE-11). | pending operator look |
 
+## Damage indicators (from REQ-DAMAGE-FX)
+
+Added 2026-12-05. The agent's wording rather than the operator's. The
+shake numbers, the splat places and the far blur strength are the agent's
+first values.
+
+| ID | Check | Verdict |
+| --- | --- | --- |
+| O-HURT-1 | A hit on the hero shakes the camera slightly (R-HURT-1, 2): a small hit is felt, a big hit is stronger, neither spoils the aim; rapid hits do not add up to a rattle. The shake leans with the direction of the hit: a hit from the side tilts the view, one from ahead or behind jolts it up and down. | pending operator look |
+| O-HURT-2 | The blur at low health (R-DOF-8): none at 60 % life, growing to 15 %; at the lowest only a band around the hero is sharp; the game is still playable. Also while aiming. | pending operator look |
+| O-HURT-3 | The overlays (R-HURT-5, 6): blood for Tosh, cracked glass for the Viking; three full-screen stages from 60 % to 15 % life, blood handing one to the next and the cracks adding up; the blood is as dark as the game's own ground blood and the middle of the screen stays readable; none in cinematic mode. | pending operator look |
+| O-HURT-4 | The hit arc (R-HURT-8): a red arc around the screen centre on the side the attacker is on as the camera sees it (ahead: top; behind: bottom; left and right the right way round); it fades with the shake. | pending operator look |
+| O-BLOOD-1 | Ground blood (R-BLOOD-1 withdrawn, R-BLOOD-2): flat splats on the ground around a hit biological unit; no fountain from our script. The stock weapon hit blood stays (operator 2026-12-06). | pending operator look |
+
 ## UI panels (from REQ-UI-PANELS)
 
 Added 2026-11-30. The agent's wording rather than the operator's.
@@ -115,6 +129,16 @@ judge.
 | --- | --- | --- |
 | OC-ZONE-1 | The chat lines of control gained and lost read well. Each zone shows a static flag on the minimap (no pinging), nothing in the world, on top of its zone: unclaimed faint grey, contested orange, own green, enemy red; the colour tints the cloth. The hover tooltip shows and reads well. Size (28 px) is right. | pending operator look (2026-12-03: flags visible, 20 px too small) |
 | OC-ZONE-2 | Hunter killers come up from the ground with their unburrow animation and run at their target. | pending operator look |
+
+## The CRT wrap (from REQ-RESHADE-CRT)
+
+Added 2026-12-05. The agent's wording rather than the operator's. The tests
+prove ReShade loads and the effect compiles (SPEC-RESHADE-CRT 6). They
+cannot see the picture.
+
+| ID | Check | Verdict |
+| --- | --- | --- |
+| O-CRT-1 | The SCOBA CRT entry shows the game through a CRT: phosphor mask, scanlines, bloom and halation, at a readable brightness. First look, 2026-12-05: failed, the image was black (the DX9 buffer aliasing bug, since patched). Second look, 2026-12-05: operator "looks good"; asked only to auto-hide the ReShade overlay on load (done, `TutorialProgress=4`). | look accepted; overlay auto-hide pending operator look |
 
 ## Viewer look checks
 

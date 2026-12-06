@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Provision the SCOBA and SCOBA FG GNOME desktop entries.
+# Provision the SCOBA, SCOBA FG and SCOBA CRT GNOME desktop entries.
 set -euo pipefail
 
 resolve_root() {
@@ -19,11 +19,15 @@ resolve_root() {
 ROOT_DIR="$(resolve_root)" || { printf 'ERROR: cannot locate project root\n' >&2; exit 1; }
 # shellcheck source=env/gpu-env.sh
 source "$ROOT_DIR/env/gpu-env.sh" || exit 1  # the shell names the cause
+# shellcheck source=scripts/paths.sh
+source "$ROOT_DIR/scripts/paths.sh" || exit 1  # SPEC-PATHS: the reshade install lives under SC2_BUILD
 
 APP_ID="scoba.desktop"
 FG_APP_ID="scoba-fg.desktop"
+CRT_APP_ID="scoba-crt.desktop"
 APP_NAME="SCOBA"
 FG_APP_NAME="SCOBA FG"
+CRT_APP_NAME="SCOBA CRT"
 ICON_NAME="scoba"
 ICON_SOURCE="$ROOT_DIR/assets/scoba.png"
 ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
@@ -34,6 +38,7 @@ GAME_DRI="$(sc2_dri_prime_for_pci "$GAME_GPU")"
 DRM_BY_PATH="${SCOBA_DRM_BY_PATH:-/dev/dri/by-path}"
 VULKAN_LAYER_DIR="${SCOBA_VULKAN_LAYER_DIR:-$HOME/.local/share/vulkan/implicit_layer.d}"
 LSFG_LIB="${SCOBA_LSFG_LIB:-$HOME/.local/lib/liblsfg-vk-layer.so}"
+RESHADE_HOME="${SCOBA_RESHADE_HOME:-$SC2_BUILD/reshade}"
 
 log() {
     printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
@@ -53,6 +58,8 @@ DIALOG="$ROOT_DIR/scripts/launch-dialog.sh"
 [ -e "$DRM_BY_PATH/pci-$FG_GPU-render" ] || fail "frame-generation GPU render node not found: $DRM_BY_PATH/pci-$FG_GPU-render"
 [ -f "$VULKAN_LAYER_DIR/VkLayer_LSFGVK_frame_generation.json" ] || fail "lsfg-vk layer not found: $VULKAN_LAYER_DIR/VkLayer_LSFGVK_frame_generation.json"
 [ -f "$LSFG_LIB" ] || fail "lsfg-vk library not found: $LSFG_LIB"
+[ -f "$RESHADE_HOME/ReShade64.dll" ] && [ -f "$RESHADE_HOME/game/ReShadePreset.ini" ] \
+    || fail "reshade install not found: $RESHADE_HOME (run: make install-reshade)"
 if ! UV_BIN="$(command -v uv)"; then
     fail "uv not found"
 fi
@@ -110,11 +117,15 @@ done
 # comment names the menu entries, so a new menu makes the cache stale.
 COMMENT="Launch the SCOBA StarCraft II custom map. Right-click: $action_names"
 FG_COMMENT="Launch the SCOBA StarCraft II custom map with lsfg-vk frame generation (2x, performance mode, game on GPU $GAME_GPU, frame generation on GPU $FG_GPU). Right-click: $action_names"
+CRT_COMMENT="Launch the SCOBA StarCraft II custom map wrapped in ReShade with the CRT_Royale shader (crt-royale). Right-click: $action_names"
 GAME_ENV=""
 [ -z "${SCOBA_GAME_GPU:-}" ] || GAME_ENV="SCOBA_GAME_GPU=\"$GAME_GPU\""
 FG_ENV="LSFGVK_ENV=\"1\" LSFGVK_MULTIPLIER=\"2\" LSFGVK_PERFORMANCE_MODE=\"1\""
 [ -z "${SCOBA_FG_GPU:-}" ] || FG_ENV="$FG_ENV SCOBA_FG_GPU=\"$FG_GPU\""
 FG_ENV="${GAME_ENV:+$GAME_ENV }$FG_ENV"
+CRT_ENV="SCOBA_RESHADE=\"1\""
+[ -z "${SCOBA_RESHADE_HOME:-}" ] || CRT_ENV="$CRT_ENV SCOBA_RESHADE_HOME=\"$RESHADE_HOME\""
+CRT_ENV="${GAME_ENV:+$GAME_ENV }$CRT_ENV"
 
 write_desktop() {
     local app_id="$1"
@@ -145,9 +156,10 @@ write_desktop() {
 
 write_desktop "$APP_ID" "$APP_NAME" "$COMMENT" "$GAME_ENV"
 write_desktop "$FG_APP_ID" "$FG_APP_NAME" "$FG_COMMENT" "$FG_ENV"
+write_desktop "$CRT_APP_ID" "$CRT_APP_NAME" "$CRT_COMMENT" "$CRT_ENV"
 
 if command -v desktop-file-validate; then
-    for file in "$APPS_DIR/$APP_ID" "$APPS_DIR/$FG_APP_ID"; do
+    for file in "$APPS_DIR/$APP_ID" "$APPS_DIR/$FG_APP_ID" "$APPS_DIR/$CRT_APP_ID"; do
         if ! output="$(desktop-file-validate "$file" 2>&1)"; then
             fail "invalid desktop entry: $output"
         fi
@@ -176,10 +188,13 @@ ensure_favorite() {
 
 ensure_favorite "$APP_ID"
 ensure_favorite "$FG_APP_ID"
+ensure_favorite "$CRT_APP_ID"
 
 log "installed $APPS_DIR/$APP_ID"
 log "installed $APPS_DIR/$FG_APP_ID"
+log "installed $APPS_DIR/$CRT_APP_ID"
 log "game GPU: $GAME_GPU ($GAME_DRI)"
 log "frame-generation GPU: $FG_GPU"
+log "reshade install: $RESHADE_HOME"
 log "installed $ICON_DIR/$ICON_NAME.png"
-log "added $APP_ID and $FG_APP_ID to GNOME favorites"
+log "added $APP_ID, $FG_APP_ID and $CRT_APP_ID to GNOME favorites"

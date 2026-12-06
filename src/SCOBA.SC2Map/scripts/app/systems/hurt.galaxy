@@ -1,0 +1,180 @@
+// Module: systems/hurt
+// Damage indicators (REQ-DAMAGE-FX), the state. A hit on a player's own
+// hero starts a slight camera shake sized by the damage as a share of the
+// hero's max life, and stores where the hit came from. The hero's life
+// gives the health share h: 0 at c_HURT_LIFE_START % and above, 1 at
+// c_HURT_LIFE_FULL % and below. systems/quake adds the shake to the
+// camera, systems/camera/dof blurs by h, ui/hurt_overlay draws the splats
+// of h and the arc of the hit. Per player: nobody else sees or feels it.
+
+const fixed c_HURT_LIFE_START = 60.0;     // % life: the health effects begin below this
+const fixed c_HURT_LIFE_FULL = 15.0;      // % life: full strength at and below this
+const fixed c_HURT_HIT_MIN = 0.01;        // damage / max life below this: no shake, no arc
+const fixed c_HURT_HIT_FULL = 0.25;       // damage / max life of the strongest shake
+const fixed c_HURT_SHAKE_LO = 0.02;       // camera height jolt at c_HURT_HIT_MIN
+const fixed c_HURT_SHAKE_HI = 0.12;       // at c_HURT_HIT_FULL and above (a pod landing: up to 0.6)
+const fixed c_HURT_TIME_LO = 0.25;        // shake seconds at c_HURT_HIT_MIN
+const fixed c_HURT_TIME_HI = 0.6;         // at c_HURT_HIT_FULL and above
+const fixed c_HURT_ROLL_PER_HEIGHT = 8.0; // degrees of roll per unit of jolt, as the quake's
+const fixed c_HURT_TICK = 0.0625;         // the quake tick: the jolt flips sign each tick
+const int c_HURT_PLAYERS = 8;
+
+trigger gt_HurtDamaged;
+fixed[c_HURT_PLAYERS] gv_hurtAmp;         // jolt of the running shake at its start
+fixed[c_HURT_PLAYERS] gv_hurtStart;       // mission time
+fixed[c_HURT_PLAYERS] gv_hurtEnd;
+fixed[c_HURT_PLAYERS] gv_hurtSide;        // roll side of the shake: 1 or -1, flips per hit
+bool[c_HURT_PLAYERS] gv_hurtArcOn;        // the shake's hit has a direction
+fixed[c_HURT_PLAYERS] gv_hurtBearing;     // world angle from the hero to the source of the hit
+int[c_HURT_PLAYERS] gv_hurtHits;          // hits that shook (tests)
+int[c_HURT_PLAYERS] gv_hurtSkips;         // hits below c_HURT_HIT_MIN (tests)
+fixed[c_HURT_PLAYERS] gv_hurtLastShare;   // damage / max life of the last hit (tests)
+fixed[c_HURT_PLAYERS] gv_hurtDofShare;    // h the DOF last applied (tests)
+
+// h of a life percentage: 0 healthy, 1 near death, linear between.
+fixed gf_HurtShareOf (fixed lp_lifePercent) {
+    return MaxF(0.0, MinF(1.0, (c_HURT_LIFE_START - lp_lifePercent) / (c_HURT_LIFE_START - c_HURT_LIFE_FULL)));
+}
+
+// h of a hero player. No hero, or a dead one: 0.
+fixed gf_HurtShare (int lp_player) {
+    if (lp_player < 0 || lp_player >= c_HURT_PLAYERS || !UnitIsAlive(gv_tPSUNIT[lp_player])) {
+        return 0.0;
+    }
+    return gf_HurtShareOf(UnitGetPropertyFixed(gv_tPSUNIT[lp_player], c_unitPropLifePercent, c_unitPropCurrent));
+}
+
+// Strength of a hit: 0 at c_HURT_HIT_MIN, 1 at c_HURT_HIT_FULL and above.
+fixed gf_HurtHitLevel (fixed lp_share) {
+    return MaxF(0.0, MinF(1.0, (lp_share - c_HURT_HIT_MIN) / (c_HURT_HIT_FULL - c_HURT_HIT_MIN)));
+}
+
+// Jolt left of the running shake at lp_t: all of it at the start, dropping
+// in a line to 0 at the end. 0 with no shake.
+fixed gf_HurtShakeLeft (int lp_player, fixed lp_t) {
+    fixed lv_life = gv_hurtEnd[lp_player] - gv_hurtStart[lp_player];
+
+    if (lv_life <= 0.0 || lp_t < gv_hurtStart[lp_player] || lp_t >= gv_hurtEnd[lp_player]) {
+        return 0.0;
+    }
+    return gv_hurtAmp[lp_player] * (gv_hurtEnd[lp_player] - lp_t) / lv_life;
+}
+
+// Screen-space direction of the shake's hit, against the camera yaw now:
+// v is ahead (+1) to behind (-1), h is left (+1) to right (-1). Built from
+// unit vectors, so no trigonometric native is needed. A hit with no
+// direction shakes straight up and down, with the old alternating roll.
+fixed gf_HurtDirV (int lp_player) {
+    point lv_at;
+    point lv_f;
+    point lv_h;
+
+    if (!gv_hurtArcOn[lp_player]) {
+        return 1.0;
+    }
+    lv_at = UnitGetPosition(gv_tPSUNIT[lp_player]);
+    lv_f = PointWithOffsetPolar(lv_at, 1.0, CameraGetYaw(lp_player));
+    lv_h = PointWithOffsetPolar(lv_at, 1.0, gv_hurtBearing[lp_player]);
+    return (PointGetX(lv_h) - PointGetX(lv_at)) * (PointGetX(lv_f) - PointGetX(lv_at)) + (PointGetY(lv_h) - PointGetY(lv_at)) * (PointGetY(lv_f) - PointGetY(lv_at));
+}
+
+fixed gf_HurtDirH (int lp_player) {
+    point lv_at;
+    point lv_r;
+    point lv_h;
+
+    if (!gv_hurtArcOn[lp_player]) {
+        return gv_hurtSide[lp_player];
+    }
+    lv_at = UnitGetPosition(gv_tPSUNIT[lp_player]);
+    lv_r = PointWithOffsetPolar(lv_at, 1.0, CameraGetYaw(lp_player) + 90.0);
+    lv_h = PointWithOffsetPolar(lv_at, 1.0, gv_hurtBearing[lp_player]);
+    return (PointGetX(lv_h) - PointGetX(lv_at)) * (PointGetX(lv_r) - PointGetX(lv_at)) + (PointGetY(lv_h) - PointGetY(lv_at)) * (PointGetY(lv_r) - PointGetY(lv_at));
+}
+
+// The vibration: the sign flips every tick.
+fixed gf_HurtShakeFlip (int lp_player, fixed lp_t) {
+    if (ModI(FixedToInt((lp_t - gv_hurtStart[lp_player]) / c_HURT_TICK), 2) == 1) {
+        return -1.0;
+    }
+    return 1.0;
+}
+
+// Camera height offset of the shake at lp_t: the ahead/behind part of the
+// hit's direction, flipping sign every tick.
+fixed gf_HurtShakeHeight (int lp_player, fixed lp_t) {
+    return gf_HurtShakeLeft(lp_player, lp_t) * gf_HurtShakeFlip(lp_player, lp_t) * gf_HurtDirV(lp_player);
+}
+
+// Roll of the shake at lp_t: the left/right part of the hit's direction.
+fixed gf_HurtShakeRoll (int lp_player, fixed lp_t) {
+    return c_HURT_ROLL_PER_HEIGHT * gf_HurtShakeLeft(lp_player, lp_t) * gf_HurtShakeFlip(lp_player, lp_t) * gf_HurtDirH(lp_player);
+}
+
+// One hit of lp_damage on lp_player's hero by lp_source (null: no
+// direction). A hit during a shake keeps the stronger jolt and the later
+// end. A hit with a direction aims the arc; one without leaves a running
+// shake's arc alone.
+void gf_HurtHit (int lp_player, fixed lp_damage, unit lp_source) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+    fixed lv_max = UnitGetPropertyFixed(lv_hero, c_unitPropLifeMax, c_unitPropCurrent);
+    fixed lv_now = GameGetMissionTime();
+    fixed lv_left = gf_HurtShakeLeft(lp_player, lv_now);
+    fixed lv_level;
+
+    if (lv_max <= 0.0) {
+        return;
+    }
+    gv_hurtLastShare[lp_player] = lp_damage / lv_max;
+    if (gv_hurtLastShare[lp_player] < c_HURT_HIT_MIN) {
+        gv_hurtSkips[lp_player] += 1;
+        return;
+    }
+    lv_level = gf_HurtHitLevel(gv_hurtLastShare[lp_player]);
+    if (lv_left <= 0.0) {
+        gv_hurtEnd[lp_player] = lv_now;
+        gv_hurtArcOn[lp_player] = false;
+    }
+    gv_hurtAmp[lp_player] = MaxF(lv_left, c_HURT_SHAKE_LO + lv_level * (c_HURT_SHAKE_HI - c_HURT_SHAKE_LO));
+    gv_hurtEnd[lp_player] = MaxF(gv_hurtEnd[lp_player], lv_now + c_HURT_TIME_LO + lv_level * (c_HURT_TIME_HI - c_HURT_TIME_LO));
+    gv_hurtStart[lp_player] = lv_now;
+    if (gv_hurtSide[lp_player] > 0.0) {
+        gv_hurtSide[lp_player] = -1.0;
+    }
+    else {
+        gv_hurtSide[lp_player] = 1.0;
+    }
+    gv_hurtHits[lp_player] += 1;
+    if (UnitIsValid(lp_source) && lp_source != lv_hero) {
+        gv_hurtArcOn[lp_player] = true;
+        gv_hurtBearing[lp_player] = AngleBetweenPoints(UnitGetPosition(lv_hero), UnitGetPosition(lp_source));
+    }
+}
+
+bool gt_HurtDamaged_Func (bool testConds, bool runActions) {
+    unit lv_victim = EventUnit();
+    fixed lv_damage = EventUnitDamageAmount();
+    int lv_player;
+
+    if (!runActions) {
+        return true;
+    }
+    if (!UnitIsValid(lv_victim) || lv_damage <= 0.0) {
+        return true;
+    }
+    lv_player = UnitGetOwner(lv_victim);
+    if (lv_player < c_SCOBA_HERO_FIRST || lv_player > c_SCOBA_HERO_LAST || gv_tPSUNIT[lv_player] != lv_victim) {
+        return true;
+    }
+    // Not in a scene (intro, hero drop): the scene owns the camera.
+    if (gf_SceneActive(lv_player)) {
+        return true;
+    }
+    gf_HurtHit(lv_player, lv_damage, EventUnitDamageSourceUnit());
+    return true;
+}
+
+void gt_Hurt_Init () {
+    gt_HurtDamaged = TriggerCreate("gt_HurtDamaged_Func");
+    TriggerAddEventUnitDamaged(gt_HurtDamaged, null, c_unitDamageTypeAny, c_unitDamageEither, null);
+}

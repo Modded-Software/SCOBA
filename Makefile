@@ -50,7 +50,7 @@ PYMOD := cd "$(REPO_ROOT)/scripts" && PYTHONPATH="$(REPO_ROOT)/scripts" uv --pro
 # =============================================================================
 DEPS := $(PATHS) SC2_PROJECT_ROOT="$(REPO_ROOT)" $(SCRIPT_BASH) $(REPO_ROOT)/scripts/setup/deps.sh
 
-.PHONY: preflight init deps-check install install-ci install-deps install-hdtex install-photocraft install-hooks sync
+.PHONY: preflight init deps-check install install-ci install-deps install-hdtex install-photocraft install-reshade install-hooks sync
 preflight: ## Verify environment
 	test -d "$(CI_DIR)" || { echo "ERROR: CI directory not found at $(CI_DIR)" >&2; exit 1; }
 	test -f "$(CI_DIR)/scripts/reinstall-hooks" || { echo "ERROR: reinstall-hooks missing" >&2; exit 1; }
@@ -63,7 +63,7 @@ init: ## Root steps only, run first: sudo make init. Installs the system package
 	test "$$(id -u)" -eq 0 || { echo "ERROR: make init holds only root steps; run: sudo make init" >&2; exit 1; }
 	apt-get install -y $(SYSTEM_PACKAGES)
 
-deps-check: ## Report every dependency (tools, StarCraft II, GE-Proton, lsfg-vk, GLM, nodsdk, launch dialog); installs nothing
+deps-check: ## Report every dependency (tools, StarCraft II, GE-Proton, lsfg-vk, ReShade, GLM, nodsdk, launch dialog); installs nothing
 	$(DEPS) check
 
 install: install-deps ## Full install: deps (hooks install separately, root-only: sudo make install-hooks)
@@ -84,6 +84,9 @@ install-hdtex: ## Clone ../upscale-on-arc (if absent) and install it, for textur
 
 install-photocraft: ## Build PhotoCraft from source at its pin (editor site and renderer), for texture editing; a long build
 	$(DEPS) photocraft
+
+install-reshade: ## Download ReShade + crt-royale at their pins for the SCOBA CRT entry (SPEC-RESHADE-CRT)
+	$(DEPS) reshade
 
 install-hooks: ## Install native git hooks (root-only: root-owned, immutable)
 	$(SCRIPT_BASH) $(CI_DIR)/scripts/reinstall-hooks

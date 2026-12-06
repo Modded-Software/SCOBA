@@ -16,17 +16,13 @@ import numpy as np
 from PIL import Image
 
 from hdtex.core import bc3, dds
+from mapgen.texels import box_shrink
 from project_root import project_root
 
 SOURCE = Path("assets") / "ui" / "zone-flag.png"
 TEXTURE = Path("Ico") / "ScobaZoneFlag.dds"
 ASSET = "Ico\\ScobaZoneFlag.dds"  # the name the script uses
 SIZE = 64  # texels a side
-
-
-class NotTileable(ValueError):
-    def __init__(self, w: int, h: int) -> None:
-        super().__init__(f"zone flag: {w}x{h} is no multiple of {SIZE}")
 
 
 def source() -> np.ndarray:
@@ -37,21 +33,7 @@ def source() -> np.ndarray:
 
 def pixels(rgba: np.ndarray | None = None) -> np.ndarray:
     """(SIZE, SIZE, 4) RGBA: box filter, colour weighted by alpha."""
-    rgba = source() if rgba is None else rgba
-    h, w = rgba.shape[:2]
-    if h % SIZE or w % SIZE:
-        raise NotTileable(w, h)
-    fy, fx = h // SIZE, w // SIZE
-    px = rgba.astype(np.int64).reshape(SIZE, fy, SIZE, fx, 4)
-    a = px[..., 3]
-    a_sum = a.sum(axis=(1, 3))
-    out = np.zeros((SIZE, SIZE, 4), dtype=np.int64)
-    for c in range(3):
-        weighted = (px[..., c] * a).sum(axis=(1, 3))
-        plain = px[..., c].sum(axis=(1, 3)) // (fy * fx)
-        out[..., c] = np.where(a_sum > 0, (weighted + a_sum // 2) // np.maximum(a_sum, 1), plain)
-    out[..., 3] = (a_sum + (fy * fx) // 2) // (fy * fx)
-    return out.astype(np.uint8)
+    return box_shrink(source() if rgba is None else rgba, SIZE, "zone flag")
 
 
 def texture() -> bytes:

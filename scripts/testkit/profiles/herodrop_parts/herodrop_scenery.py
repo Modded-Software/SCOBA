@@ -25,6 +25,10 @@ S6_GAP_100 = 800  # S6 pods apart on the ground
 TRAVEL_TOL = 1.0  # degrees
 # One escort wave (operator 2026-11-20): always one Goliath.
 WAVE_UNITS = {"Marine": 4, "Marauder": 2, "Firebat": 1, "Goliath": 1}
+# The escort lag (operator 2026-12-05): c_ESCORT_LAG_MIN, c_ESCORT_LAG_MAX.
+LAG_MIN_1000 = 500
+LAG_MAX_1000 = 1500
+LAG_TOL_1000 = 150  # two game loops and the trigger start, as S7_LAND_TOL_MS
 
 
 def check_scenery(checks: Checks) -> None:
@@ -106,6 +110,9 @@ def check_escort(checks: Checks) -> None:
         "podsLeft",
         "goliathsBefore",
         "ownGoliathInWave",
+        "podsWithHero",
+        "lag1000",
+        "lagDrawn1000",
     )
     print(f"{s} raw " + " ".join(f"{k}={checks.value(s, '', k)}" for k in keys))
     # Negative: the hero alive, no escort and no pod.
@@ -113,6 +120,11 @@ def check_escort(checks: Checks) -> None:
     checks.eq(s, "", "alivePods", 0)
     checks.true(s, "", "podSeen")
     checks.eq(s, "", "waves", 1)
+    # The escort pods lag behind the hero pod by 0.5 to 1.5 s (operator
+    # 2026-12-05). Negative: none falls with the hero pod.
+    checks.eq(s, "", "podsWithHero", 0)
+    checks.between(s, "", "lagDrawn1000", LAG_MIN_1000, LAG_MAX_1000)
+    checks.between(s, "", "lag1000", LAG_MIN_1000 - LAG_TOL_1000, LAG_MAX_1000 + LAG_TOL_1000)
     # The hero pod travels southwest; the escort pods face as it does.
     travel100 = checks.need_num(s, "", "heroTravel100")
     if travel100 is not None:

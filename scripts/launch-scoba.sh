@@ -127,6 +127,69 @@ esac
 SC2_DECORATED_KEY='HKCU\Software\Wine\AppDefaults\SC2_x64.exe\X11 Driver'
 log "window: ${SC2_WINDOW_WIDTH}x${SC2_WINDOW_HEIGHT}, borderless $SC2_BORDERLESS (Decorated=$SC2_DECORATED)"
 
+# ReShade CRT wrap (SPEC-RESHADE-CRT). SCOBA_RESHADE=1 stages the pinned
+# ReShade d3d9 proxy and the native HLSL compiler beside SC2_x64.exe, so the
+# game loads ReShade above DXVK's d3d9. Every other launch removes the
+# staged files again: the plain and FG entries stay clean.
+SCOBA_RESHADE="${SCOBA_RESHADE:-0}"
+case "$SCOBA_RESHADE" in
+    0|1) ;;
+    *) fail "SCOBA_RESHADE must be 0 or 1, not $SCOBA_RESHADE" ;;
+esac
+RESHADE_HOME="${SCOBA_RESHADE_HOME:-$SC2_BUILD/reshade}"
+GAME_EXE_DIR=""
+for candidate in "$SC2_DIR"/Versions/Base*/; do
+    if [ -f "$candidate/SC2_x64.exe" ]; then
+        GAME_EXE_DIR="${candidate%/}"
+    fi
+done
+
+# The pinned sha256 of a staged DLL, from the install's pin record.
+reshade_pin() {
+    [ -f "$RESHADE_HOME/pins.txt" ] || return 1
+    awk -v n="$1" '$1 == n {print $2}' "$RESHADE_HOME/pins.txt"
+}
+
+# Remove only files that match the pins: a d3d9.dll someone else placed is
+# never touched.
+reshade_unstage() {
+    local name pin_name file want
+    [ -n "$GAME_EXE_DIR" ] || return 0
+    for name in d3d9.dll d3dcompiler_47.dll; do
+        file="$GAME_EXE_DIR/$name"
+        [ -f "$file" ] || continue
+        # The pin record names the source DLL: ReShade64.dll stages as d3d9.dll.
+        pin_name="$name"
+        [ "$name" != d3d9.dll ] || pin_name="ReShade64.dll"
+        want="$(reshade_pin "$pin_name")" || continue
+        [ -n "$want" ] || continue
+        if [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$want" ]; then
+            rm -f "$file"
+            log "reshade: removed staged $name"
+        fi
+    done
+}
+
+if [ "$SCOBA_RESHADE" = "1" ]; then
+    [ -n "$GAME_EXE_DIR" ] || fail "no SC2_x64.exe under $SC2_DIR/Versions"
+    [ -f "$RESHADE_HOME/ReShade64.dll" ] && [ -f "$RESHADE_HOME/game/ReShadePreset.ini" ] \
+        || fail "reshade install not found: $RESHADE_HOME (run: make install-reshade)"
+    [ -e "$BNET_PREFIX/${SC2_WINE_DRIVE%/*}/dosdevices/z:" ] \
+        || fail "the prefix maps no Z: drive: $BNET_PREFIX/${SC2_WINE_DRIVE%/*}/dosdevices/z:"
+    if ! cmp -s "$RESHADE_HOME/ReShade64.dll" "$GAME_EXE_DIR/d3d9.dll"; then
+        cp -f "$RESHADE_HOME/ReShade64.dll" "$GAME_EXE_DIR/d3d9.dll"
+    fi
+    if ! cmp -s "$RESHADE_HOME/d3dcompiler_47.dll" "$GAME_EXE_DIR/d3dcompiler_47.dll"; then
+        cp -f "$RESHADE_HOME/d3dcompiler_47.dll" "$GAME_EXE_DIR/d3dcompiler_47.dll"
+    fi
+    RESHADE_BASE_PATH_OVERRIDE="Z:${RESHADE_HOME//\//\\}\\game"
+    export RESHADE_BASE_PATH_OVERRIDE
+    export WINEDLLOVERRIDES="d3d9=n,b;d3dcompiler_47=n,b${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"
+    log "reshade: CRT_Royale preset, base $RESHADE_BASE_PATH_OVERRIDE (d3d9=n,b;d3dcompiler_47=n,b)"
+else
+    reshade_unstage
+fi
+
 if [ "${DRY_RUN:-0}" = "1" ]; then
     log "map: $MAP_TARGET"
     log "proton: $GE_PROTON_DIR/proton"

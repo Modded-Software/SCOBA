@@ -41,6 +41,8 @@ const int gv_cDialogBorderAbilities = 30;
 // The panel: centred at the top, its top at the row of the reinforcements
 // line (ui/player_bars), below the bars. The key column to its left.
 const int c_ABIL_PANEL_Y = 66;
+// A level key's text draws above its slot overlay (default priority 512).
+const int c_ABIL_KEY_PRIORITY = 530;
 const int c_ABIL_COLUMN_GAP = 8;
 const int c_SCOBA_HERO_FIRST = 1;
 const int c_SCOBA_HERO_LAST = 6;
@@ -245,3 +247,6 @@ const fixed c_CAM_DOF_FAR_MAX_END = 12.0;   // full far blur 12 past the focus: 
 const fixed c_CAM_DOF_AIM_FOCUS = 2.0;
 const fixed c_CAM_DOF_AIM_NEAR_START = 0.2;
 const fixed c_CAM_DOF_AIM_NEAR_END = 1.8;
+// Low health (R-DOF-8): far k at health share 1. The far blur then starts
+// c_CAM_DOF_FAR_MAX_START / 4 = 0.625 past the focus and is full 3 past it.
+const fixed c_CAM_DOF_HURT_FAR = 4.0;

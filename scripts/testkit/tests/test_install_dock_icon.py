@@ -38,6 +38,16 @@ class InstallDockIconTest(unittest.TestCase):
         lib = self.home / ".local" / "lib"
         lib.mkdir(parents=True)
         (lib / "liblsfg-vk-layer.so").touch()
+        # The ReShade install the SCOBA CRT entry needs (SPEC-RESHADE-CRT),
+        # under the scratch SC2_WORK that paths.sh derives SC2_BUILD from.
+        self.work = root / "work"
+        reshade = self.work / "build" / "reshade"
+        (reshade / "game").mkdir(parents=True)
+        (reshade / "ReShade64.dll").write_bytes(b"reshade dll\n")
+        (reshade / "d3dcompiler_47.dll").write_bytes(b"native compiler\n")
+        (reshade / "pins.txt").write_text("ReShade64.dll pin\n", encoding="utf-8")
+        (reshade / "game" / "ReShadePreset.ini").write_text("Techniques=CRT_Royale@crt-royale.fx\n", encoding="utf-8")
+        self.reshade = reshade
         self.favorites.write_text("[]\n", encoding="utf-8")
         self.stub("uv", "exit 0\n")
         self.stub("desktop-file-validate", "exit 0\n")
@@ -67,16 +77,20 @@ class InstallDockIconTest(unittest.TestCase):
             HOME=str(self.home),
             PATH=f"{self.bin}:{os.environ['PATH']}",
             SCOBA_DRM_BY_PATH=str(self.drm),
+            SC2_WORK=str(self.work),
+            SC2_BUILD=str(self.work / "build"),
+            SC2RES=str(self.work / "sc2res"),
             # Named, not found from $0: the path of a script is not its own in every shell.
             SC2_PROJECT_ROOT=str(project_root()),
         )
+        env.pop("SCOBA_RESHADE_HOME", None)
         env.update(overrides)
         return exited(["bash", str(SCRIPT)], Run(env=env))
 
-    def test_both_entries_are_provisioned(self) -> None:
+    def test_every_entry_is_provisioned(self) -> None:
         result = self.run_installer()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        for name in ("scoba.desktop", "scoba-fg.desktop"):
+        for name in ("scoba.desktop", "scoba-fg.desktop", "scoba-crt.desktop"):
             path = self.apps / name
             self.assertTrue(path.is_file(), name)
             self.assertTrue(path.stat().st_mode & 0o111, name)
@@ -93,13 +107,15 @@ class InstallDockIconTest(unittest.TestCase):
         self.assertIn("game on GPU 0000:09:00.0", fg)
         self.assertIn("frame generation on GPU 0000:03:00.0", fg)
 
-    def test_install_time_gpu_override_is_written_to_both_entries(self) -> None:
+    def test_install_time_gpu_override_is_written_to_every_entry(self) -> None:
         result = self.run_installer(SCOBA_GAME_GPU="0000:03:00.0", SCOBA_FG_GPU="0000:09:00.0")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         plain = (self.apps / "scoba.desktop").read_text(encoding="utf-8")
         fg = (self.apps / "scoba-fg.desktop").read_text(encoding="utf-8")
+        crt = (self.apps / "scoba-crt.desktop").read_text(encoding="utf-8")
         self.assertEqual(plain.count('SCOBA_GAME_GPU="0000:03:00.0"'), 4)  # the entry and its three actions
         self.assertEqual(fg.count('SCOBA_GAME_GPU="0000:03:00.0"'), 4)
+        self.assertEqual(crt.count('SCOBA_GAME_GPU="0000:03:00.0"'), 4)
         self.assertEqual(fg.count('SCOBA_FG_GPU="0000:09:00.0"'), 4)
         self.assertNotIn("pci-0000_03_00_0", plain)  # negative: provisioner does not pin DRI
         self.assertIn("game on GPU 0000:03:00.0", fg)
@@ -111,11 +127,34 @@ class InstallDockIconTest(unittest.TestCase):
         plain = (self.apps / "scoba.desktop").read_text(encoding="utf-8")
         self.assertNotIn("DRI_PRIME", plain)
         self.assertNotIn("LSFGVK", plain)
+        # Negative: only the CRT entry wraps the game in ReShade.
+        self.assertNotIn("SCOBA_RESHADE", plain)
+        fg = (self.apps / "scoba-fg.desktop").read_text(encoding="utf-8")
+        self.assertNotIn("SCOBA_RESHADE", fg)
+
+    def test_crt_entry_wraps_the_game_in_reshade(self) -> None:
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        crt = (self.apps / "scoba-crt.desktop").read_text(encoding="utf-8")
+        self.assertIn("Name=SCOBA CRT\n", crt)
+        self.assertIn("CRT_Royale", crt)
+        lines = [line for line in crt.splitlines() if line.startswith("Exec=")]
+        self.assertEqual(len(lines), 4)  # the entry and its three actions
+        for line in lines:
+            self.assertIn('SCOBA_RESHADE="1"', line)
+        self.assertNotIn("LSFGVK", crt)  # negative: the CRT entry is not the FG entry
+        self.assertNotIn("SCOBA_RESHADE_HOME", crt)  # negative: the default install is not pinned
+
+    def test_reshade_home_override_is_written_to_the_crt_entry(self) -> None:
+        result = self.run_installer(SCOBA_RESHADE_HOME=str(self.reshade))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        crt = (self.apps / "scoba-crt.desktop").read_text(encoding="utf-8")
+        self.assertEqual(crt.count(f'SCOBA_RESHADE_HOME="{self.reshade}"'), 4)
 
     def test_the_actions_are_instant_launches_and_no_entry_picks_textures(self) -> None:
         result = self.run_installer()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        for name in ("scoba.desktop", "scoba-fg.desktop"):
+        for name in ("scoba.desktop", "scoba-fg.desktop", "scoba-crt.desktop"):
             entry = (self.apps / name).read_text(encoding="utf-8")
             self.assertIn("Actions=built;w1280;w1920;\n", entry)
             self.assertEqual(entry.count("[Desktop Action "), 3, name)
@@ -136,7 +175,7 @@ class InstallDockIconTest(unittest.TestCase):
     def test_the_two_sizes_are_borderless_and_the_rest_is_not(self) -> None:
         result = self.run_installer()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        for name in ("scoba.desktop", "scoba-fg.desktop"):
+        for name in ("scoba.desktop", "scoba-fg.desktop", "scoba-crt.desktop"):
             entry = (self.apps / name).read_text(encoding="utf-8")
             for action, width, height in (("w1280", "1280", "800"), ("w1920", "1920", "1200")):
                 line = self.action_exec(entry, action)
@@ -159,6 +198,7 @@ class InstallDockIconTest(unittest.TestCase):
                 "scoba-fg.desktop",
                 'LSFGVK_ENV="1" LSFGVK_MULTIPLIER="2" LSFGVK_PERFORMANCE_MODE="1" SCOBA_FG_GPU="0000:09:00.0" ',
             ),
+            ("scoba-crt.desktop", 'SCOBA_RESHADE="1" '),
         ):
             lines = [
                 line for line in (self.apps / name).read_text(encoding="utf-8").splitlines() if line.startswith("Exec=")
@@ -186,13 +226,15 @@ class InstallDockIconTest(unittest.TestCase):
         self.assertIn("launch dialog cannot start: gjs: cannot load Gtk", result.stdout + result.stderr)
         self.assertFalse((self.apps / "scoba.desktop").exists())
         self.assertFalse((self.apps / "scoba-fg.desktop").exists())
+        self.assertFalse((self.apps / "scoba-crt.desktop").exists())
 
-    def test_both_entries_are_added_to_favorites(self) -> None:
+    def test_every_entry_is_added_to_favorites(self) -> None:
         result = self.run_installer()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         favorites = self.favorites.read_text(encoding="utf-8").splitlines()[-1]
         self.assertIn("'scoba.desktop'", favorites)
         self.assertIn("'scoba-fg.desktop'", favorites)
+        self.assertIn("'scoba-crt.desktop'", favorites)
 
     def test_missing_lsfg_layer_fails_before_writing_entries(self) -> None:
         (self.home / ".local/share/vulkan/implicit_layer.d/VkLayer_LSFGVK_frame_generation.json").unlink()
@@ -200,6 +242,15 @@ class InstallDockIconTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("lsfg-vk layer not found", result.stdout + result.stderr)
         self.assertFalse((self.apps / "scoba-fg.desktop").exists())
+
+    def test_missing_reshade_install_fails_before_writing_entries(self) -> None:
+        (self.reshade / "ReShade64.dll").unlink()
+        result = self.run_installer()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("reshade install not found", result.stdout + result.stderr)
+        self.assertIn("make install-reshade", result.stdout + result.stderr)
+        self.assertFalse((self.apps / "scoba.desktop").exists())
+        self.assertFalse((self.apps / "scoba-crt.desktop").exists())
 
 
 class InstallEditorDockIconTest(unittest.TestCase):

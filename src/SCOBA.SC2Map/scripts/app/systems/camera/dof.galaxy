@@ -12,10 +12,16 @@
 // Cinematic mode, no aim: near at k = 1 with the aim falloffs at their
 // share of the arm (aim focus 2: start 0.1, end 0.9 of it); the far DOF
 // stays by distance (R-DOF-7).
+// Low health (R-DOF-8): h = gf_HurtShare, 0 healthy to 1 near death. Near
+// k rises with h to c_CAM_DOF_K_MAX; aim and cinematic mode keep their own
+// near blur, already the strongest. Far kf rises with h to
+// c_CAM_DOF_HURT_FAR, also while aiming (the one exception to R-DOF-4): at
+// h = 1 only a band around the focus, the hero, stays sharp.
 void gf_CameraDofApply (int lp_player) {
     fixed lv_d;
     fixed lv_k;
     fixed lv_kf;
+    fixed lv_h;
     bool lv_aim;
     bool lv_cine;
 
@@ -37,6 +43,12 @@ void gf_CameraDofApply (int lp_player) {
     if (lv_cine) {
         lv_k = 1.0;
     }
+    lv_h = gf_HurtShare(lp_player);
+    gv_hurtDofShare[lp_player] = lv_h;
+    if (!lv_aim && !lv_cine) {
+        lv_k = lv_k + (c_CAM_DOF_K_MAX - lv_k) * lv_h;
+    }
+    lv_kf = lv_kf + MaxF(c_CAM_DOF_HURT_FAR - lv_kf, 0.0) * lv_h;
     gv_cameraDofCine[lp_player] = lv_cine;
     gv_cameraDofNear[lp_player] = lv_k;
     gv_cameraDofFar[lp_player] = lv_kf;

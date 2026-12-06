@@ -41,7 +41,7 @@ void gf_OrderEnter (int lp_player) {
     UnitClearSelection(lp_player);
     UnitSelect(lv_unit, lp_player, true);
     libNtve_gf_SetDialogItemToggled(gv_sCOBAOrderButton, true, PlayerGroupSingle(lp_player));
-    UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaSubtitle, StringToText("Ordering " + UnitGetType(lv_unit) + ". Press Ctrl+E or Ctrl+C to cancel."));
+    UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText("Ordering " + UnitGetType(lv_unit) + ". Press Ctrl+E or Ctrl+C to cancel."));
 }
 
 void gf_OrderExit (int lp_player) {

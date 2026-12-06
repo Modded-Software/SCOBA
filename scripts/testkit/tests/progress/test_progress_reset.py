@@ -240,7 +240,7 @@ class ResetCode(unittest.TestCase):
         )
         style = reset.BUTTON["Style"]
         self.assertIn(
-            f'<Style name="{style}" template="TalentTreeButtonText" height="12" textcolor="255,140,0,255"',
+            f'<Style name="{style}" template="TalentTreeButtonText" height="17" textcolor="255,140,0,255"',
             styles,
         )
 

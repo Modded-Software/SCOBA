@@ -135,6 +135,7 @@ void gf_HdEscort () {
     fixed lv_near = 9999.0;
     int lv_reads = 0;
     unit lv_own;
+    fixed lv_heroAt;
 
     gf_HdReset(lv_s, true);
     // Negative: the hero lives, no drop, no escort.
@@ -155,6 +156,15 @@ void gf_HdEscort () {
         Wait(c_DROP_TICK, c_timeGame);
     }
     BankValueSetFromFlag(gv_dbgBank, lv_s, "podSeen", UnitIsValid(gv_dropPod[1]));
+    // The lag (operator 2026-12-05): from the hero pod to the first escort
+    // pod, read each game loop. Negative: no escort pod with the hero pod.
+    lv_heroAt = GameGetMissionTime();
+    BankValueSetFromInt(gv_dbgBank, lv_s, "podsWithHero", gf_HdLanePods());
+    for (lv_i = 0; lv_i < 64 && gf_HdLanePods() == 0; lv_i += 1) {
+        Wait(c_DROP_TICK, c_timeGame);
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "lag1000", FixedToInt((GameGetMissionTime() - lv_heroAt) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "lagDrawn1000", FixedToInt(gv_escortLag[1] * 1000.0));
     Wait(0.5, c_timeGame);
     BankValueSetFromInt(gv_dbgBank, lv_s, "waves", gv_escortWaves[1] - lv_waves0);
     BankValueSetFromInt(gv_dbgBank, lv_s, "heroFacing100", FixedToInt(UnitGetFacing(gv_dropPod[1]) * 100.0));

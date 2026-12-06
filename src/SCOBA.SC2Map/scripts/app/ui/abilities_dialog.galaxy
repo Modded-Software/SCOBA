@@ -199,6 +199,9 @@ void gf_AbilitiesSelectionDialogAddKeyColumn () {
         libNtve_gf_CreateDialogItemImage(DialogLastCreated(), gv_cIconSizeAbilities, gv_cIconSizeAbilities, c_anchorTopLeft, (lv_borderSize + gv_cButtonInlayAbilities), (lv_borderHeight + gv_cButtonInlayAbilities), StringToText(""), "Assets\\Textures\\btn-border-queue-trainingslot01-disabled.dds", c_triggerImageTypeNormal, false, Color(100,100,100), c_triggerBlendModeNormal);
         gv_abilitiesSelectionAdditionaColumnImages[lv_i] = DialogControlLastCreated();
         DialogControlFadeTransparency(DialogControlLastCreated(), PlayerGroupAll(), 0.0, 50.0);
+        // The key text above that overlay (operator 2026-12-05: the overlay
+        // dimmed it).
+        libNtve_gf_SetDialogItemRenderPriority(gv_abilitiesSelectionAdditionaColumnKeys[lv_i], c_ABIL_KEY_PRIORITY, PlayerGroupAll());
         lv_borderHeight += (gv_cButtonSizeAbilities + gv_cButtonGapAbilities);
     }
 }

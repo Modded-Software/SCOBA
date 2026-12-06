@@ -80,6 +80,7 @@ export const HINTS = [
     [/unpacked map folder not found/, 'There is no built map yet. Build it with the SCOBA icon first.'],
     [/uv not (found|executable)/, 'uv is missing. Run make deps-check.'],
     [/GE-Proton not found/, 'GE-Proton is missing. Run make deps-check.'],
+    [/reshade install not found/, 'ReShade is not provisioned. Run make install-reshade.'],
     [/StarCraft II (editor )?not found/, 'StarCraft II is not where env/paths.conf says. Run make deps-check.'],
     [/is on the disk of the repository/, 'The work folder is on the repository disk. Set SC2_WORK in env/paths.conf.'],
 ];

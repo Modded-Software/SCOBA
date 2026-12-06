@@ -1,30 +1,26 @@
 // Module: systems/blood
 // Blood feedback (REQ-BLOOD-FX). Each time a biological unit takes damage,
-// a spurt model plays at the unit and splat models land on the ground
-// around it. All players see it. Size and splat count grow with damage.
-// Models are destroyed after their life. Counters are read by the blood test.
+// splat models land on the ground around it. All players see it. Size and
+// splat count grow with damage. Models are destroyed after their life.
+// Counters are read by the tests. The spurt hit effect of R-BLOOD-1 was
+// withdrawn by the operator on 2026-12-06: no model plays at the unit.
 
-// Stock models. The operator picks the final look (operator check).
-// Spurt: stock omni-directional blood impact (Ghost snipe hit, Liberty mod).
-const string c_BLOOD_SPURT = "BloodTargetImpact";
-const string c_BLOOD_SPLAT = "ZergBuildingBloodHeavy";
-const fixed c_BLOOD_SCALE_LO = 0.6;  // scale at 0 damage
-const fixed c_BLOOD_SCALE_HI = 1.6;  // scale at c_BLOOD_DAMAGE_FULL and up
+// Stock ground decal. The bleeding-building model gushes upward, so it is
+// not used (operator 2026-12-06). The operator picks the final look.
+const string c_BLOOD_SPLAT = "BloodSplats";
+const fixed c_BLOOD_SCALE_LO = 0.25;  // scale at 0 damage (operator: 0.6 was too big)
+const fixed c_BLOOD_SCALE_HI = 0.6;  // scale at c_BLOOD_DAMAGE_FULL and up
 const fixed c_BLOOD_DAMAGE_FULL = 100.0;
 const int c_BLOOD_SPLATS_MAX = 3;  // ground splats at full damage; 1 at 0
 const fixed c_BLOOD_SPLAT_REACH = 0.8;  // splats land this far from the unit
 const fixed c_BLOOD_COOLDOWN = 0.15;  // per unit, against fast-weapon spam
-const fixed c_BLOOD_SPURT_LIFE = 1.5;
 const fixed c_BLOOD_SPLAT_LIFE = 8.0;
 const fixed c_BLOOD_SWEEP = 0.5;
-// The spurt is lifted to chest height. It is omni-directional: no rotation.
-const fixed c_BLOOD_SPURT_HEIGHT = 1.0;
 const int c_BLOOD_RING = 256;
 const int c_BLOOD_CD_SLOTS = 64;
 
 trigger gt_BloodDamaged;
 trigger gt_BloodSweep;
-int gv_bloodSpurts;  // spurt events played
 int gv_bloodSplats;  // ground splats played
 int gv_bloodSkipCooldown;  // events dropped by the per-unit cooldown
 fixed gv_bloodLastScale;
@@ -77,25 +73,21 @@ void gf_BloodFx (string lp_model, point lp_at, fixed lp_scale, fixed lp_life) {
     }
     libNtve_gf_CreateModelAtPoint(lp_model, lp_at);
     gv_bloodActor[lv_slot] = libNtve_gf_ActorLastCreated();
-    ActorSend(gv_bloodActor[lv_slot], "AnimPlay Blood Birth NonLooping 0");
     ActorSend(gv_bloodActor[lv_slot], libNtve_gf_SetScale(lp_scale, lp_scale, lp_scale, 0.0));
     gv_bloodEnd[lv_slot] = GameGetMissionTime() + lp_life;
     gv_bloodNext = ModI(lv_slot + 1, c_BLOOD_RING);
 }
 
-// One bleed: a spurt at the unit, then splats on the ground around it.
+// One bleed: splats on the ground around the unit. Nothing at the unit.
 void gf_BloodBleed (unit lp_u, fixed lp_damage) {
     point lv_at = UnitGetPosition(lp_u);
     fixed lv_scale = gf_BloodScale(lp_damage);
     int lv_n = gf_BloodSplatCount(lp_damage);
     int lv_i;
 
-    gf_BloodFx(c_BLOOD_SPURT, lv_at, lv_scale, c_BLOOD_SPURT_LIFE);
-    ActorSend(libNtve_gf_ActorLastCreated(), libNtve_gf_SetHeight(c_BLOOD_SPURT_HEIGHT));
     for (lv_i = 0; lv_i < lv_n; lv_i += 1) {
         gf_BloodFx(c_BLOOD_SPLAT, PointWithOffsetPolar(lv_at, RandomFixed(0.2, c_BLOOD_SPLAT_REACH), RandomFixed(0.0, 360.0)), lv_scale, c_BLOOD_SPLAT_LIFE);
     }
-    gv_bloodSpurts += 1;
     gv_bloodSplats += lv_n;
     gv_bloodLastScale = lv_scale;
     gv_bloodLastSplats = lv_n;

@@ -15,6 +15,10 @@ APP = Path(__file__).resolve().parents[4] / "src" / "SCOBA.SC2Map" / "scripts" /
 VIEW_H = 1200  # the dialog space of the engine is 1200 high
 VIEW_W = 1920  # a 16:10 view
 SKILLS = 24  # the skill table (systems/progress/skills)
+KEY_GOLD = "255,255,210,60"  # SCOBAAbilKey text, ARGB (operator 2026-12-05)
+DEFAULT_PRIORITY = 512  # a dialog item's render priority unless set
+RESET_FONT = 17  # SCOBAPanelReset height (operator 2026-12-05)
+OLD_RESET_FONT = 12
 
 
 def const(path: str, name: str) -> int:
@@ -134,8 +138,8 @@ class PanelLayoutTest(unittest.TestCase):
 
     def test_tree_names_and_level_keys_are_disabled_labels(self) -> None:
         styles = (APP.parents[1] / "Base.SC2Data" / "UI" / "FontStyles.SC2Style").read_text(encoding="utf-8")
-        for name, height in (("SCOBAAbilTree", 15), ("SCOBAAbilKey", 13)):
-            line = must_search(rf'<Style name="{name}" [^>]*height="(\d+)"[^>]*disabledcolor="255,255,255,255"', styles)
+        for name, height, colour in (("SCOBAAbilTree", 15, "255,255,255,255"), ("SCOBAAbilKey", 16, KEY_GOLD)):
+            line = must_search(rf'<Style name="{name}" [^>]*height="(\d+)"[^>]*disabledcolor="{colour}"', styles)
             self.assertEqual(int(line.group(1)), height, name)
             self.assertLess(height, 18, name)  # TalentTreeButtonText is 18
             self.assertIn(
@@ -143,6 +147,26 @@ class PanelLayoutTest(unittest.TestCase):
                 "        DialogControlSetEnabled(DialogControlLastCreated(), PlayerGroupAll(), false);",
                 self.abil,
             )
+
+    def test_the_level_keys_stand_out_over_their_overlay(self) -> None:
+        # Operator 2026-12-05: the keys must be far more visible.
+        styles = (APP.parents[1] / "Base.SC2Data" / "UI" / "FontStyles.SC2Style").read_text(encoding="utf-8")
+        key = must_search(r'<Style name="SCOBAAbilKey" [^>]*/>', styles).group(0)
+        self.assertIn(f'textcolor="{KEY_GOLD}"', key)
+        self.assertIn('outlinecolor="255,0,0,0" outlinewidth="2"', key)
+        # The key text draws above the overlay image made after it.
+        overlay = self.abil.index("btn-border-queue-trainingslot01-disabled.dds")
+        raised = self.abil.index("RenderPriority(gv_abilitiesSelectionAdditionaColumnKeys[lv_i], c_ABIL_KEY_PRIORITY")
+        self.assertLess(overlay, raised)
+        consts = (APP / "core" / "constants.galaxy").read_text(encoding="utf-8")
+        priority = must_search(r"const int c_ABIL_KEY_PRIORITY = (\d+);", consts)
+        self.assertGreater(int(priority.group(1)), DEFAULT_PRIORITY)
+
+    def test_the_reset_font_is_bigger_than_before(self) -> None:
+        styles = (APP.parents[1] / "Base.SC2Data" / "UI" / "FontStyles.SC2Style").read_text(encoding="utf-8")
+        line = must_search(r'<Style name="SCOBAPanelReset" [^>]*height="(\d+)"', styles)
+        self.assertEqual(int(line.group(1)), RESET_FONT)
+        self.assertGreater(RESET_FONT, OLD_RESET_FONT)
 
     def test_the_upgrade_tabs_have_a_smaller_font(self) -> None:
         styles = (APP.parents[1] / "Base.SC2Data" / "UI" / "FontStyles.SC2Style").read_text(encoding="utf-8")

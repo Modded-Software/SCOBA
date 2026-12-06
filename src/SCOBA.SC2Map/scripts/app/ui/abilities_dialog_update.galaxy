@@ -169,8 +169,9 @@ bool gt_AbilitiesSelectionDialogCallback_Func (bool testConds, bool runActions) 
             // pick that cannot be made shows no message, as before.
             if (!gf_AbilityLearn(lv_localPlayer, lv_iButton)) {
                 if ((gv_availableAbilityPoints[lv_localPlayer] == 0)) {
-                    UIClearMessages(PlayerGroupSingle(lv_localPlayer), c_messageAreaAll);
-                    UIDisplayMessage(PlayerGroupSingle(lv_localPlayer), c_messageAreaSubtitle, StringExternal("Param/Value/CE73F468"));
+                    // An error state: the error area; chat is left alone.
+                    UIClearMessages(PlayerGroupSingle(lv_localPlayer), c_messageAreaError);
+                    UIDisplayMessage(PlayerGroupSingle(lv_localPlayer), c_messageAreaError, StringExternal("Param/Value/CE73F468"));
                 }
             }
         }

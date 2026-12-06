@@ -45,6 +45,7 @@ PROFILE_MAPS = {
     "progress": "SCOBA256_progress.SC2Map",
     "upgrades": "SCOBA256_upgrades.SC2Map",
     "zones": "SCOBA256_zones.SC2Map",
+    "hurt": "SCOBA256_hurt.SC2Map",
 }
 
 
@@ -93,4 +94,5 @@ PROFILE_BANKS = {
     # The second is the save group's own hero save (galaxy/upgrades/upgrades_save.galaxy).
     "upgrades": ("SCOBAUPGRADES", "SCOBAUPGSAVE"),
     "zones": ("SCOBAZONES",),
+    "hurt": ("SCOBAHURT",),
 }

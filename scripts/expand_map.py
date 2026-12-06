@@ -38,6 +38,7 @@ from hdtex.sc2.model_backfaces import generate as generate_back_faces
 from mapgen import loading_screen
 from mapgen.cine_dot import apply as apply_cine_dot
 from mapgen.footprints.build import apply_scaled_footprints
+from mapgen.hurt_textures import apply as apply_hurt_textures
 from mapgen.melee_map import apply as apply_melee_map
 from mapgen.player_slots import apply as apply_player_slots
 from mapgen.resources.build import apply as apply_resources
@@ -360,6 +361,8 @@ def add_content(src: Path, dst: Path) -> None:
     apply_cine_dot(dst)
     # R-ZONE-10: the flag of the zone markers on the minimap.
     apply_zone_flag(dst)
+    # R-HURT-9: the blood, crack and arc textures of the damage indicators.
+    apply_hurt_textures(dst)
     if switched_on("WATER_SPLASHES"):
         apply_water_splashes(dst)
     apply_attack_cooldown_link(dst)

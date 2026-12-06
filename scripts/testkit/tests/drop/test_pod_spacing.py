@@ -10,6 +10,7 @@ import unittest
 from hitvolumes import dump_m3_bounds, pod_birth
 from mapgen.footprints.slices import load_slices
 from project_root import project_root
+from testkit.profiles.herodrop_parts import herodrop_scenery
 from testkit.tests.textmatch import must_search
 from vendor.m3addon import m3
 
@@ -68,6 +69,18 @@ class PodSpacingTest(unittest.TestCase):
         self.assertIn("c_POD_RADIUS", body)
         # Negative: not the old fixed 4x4 square.
         self.assertNotIn("lv_i < 4", body)
+
+    def test_escort_lag_bounds_match_the_checks(self) -> None:
+        # Operator 2026-12-05: the escort pods lag 0.5 to 1.5 s.
+        self.assertEqual(constant("c_ESCORT_LAG_MIN") * 1000, herodrop_scenery.LAG_MIN_1000)
+        self.assertEqual(constant("c_ESCORT_LAG_MAX") * 1000, herodrop_scenery.LAG_MAX_1000)
+        text = (project_root() / SPAWNS).read_text(encoding="utf-8")
+        body = text.split("bool gt_DropEscort_Func", 1)[1].split("\n}\n", 1)[0]
+        wait = body.index("Wait(gv_escortLag[lv_seat], c_timeGame);")
+        # The wait comes after the parameters are in locals and before any pod.
+        self.assertLess(body.index("lv_facing = gv_escortFacing;"), wait)
+        self.assertLess(wait, body.index("gf_TerranLaneWave("))
+        self.assertLess(wait, body.index("gf_ZergLaneWave("))
 
 
 if __name__ == "__main__":

@@ -239,6 +239,11 @@ fixed[8] gv_escortPodFacing; // the facing given to the seat's last escort pods 
 point[8] gv_escortPodA;     // the seat's last escort pod points (tests)
 point[8] gv_escortPodB;
 unitgroup[8] gv_escortUnits; // the units of the seat's last escort wave (tests)
+// The escort pods lag behind the hero pod by a random time (operator
+// 2026-12-05), in game seconds.
+const fixed c_ESCORT_LAG_MIN = 0.5;
+const fixed c_ESCORT_LAG_MAX = 1.5;
+fixed[8] gv_escortLag;       // the seat's last drawn lag (tests)
 
 point gf_EscortPoint (region lp_region, point lp_usedA, point lp_usedB, fixed lp_facing) {
     point lv_at = gf_DropPodPoint(lp_region, lp_usedA, lp_usedB);
@@ -269,6 +274,9 @@ bool gt_DropEscort_Func (bool testConds, bool runActions) {
     gv_escortPodA[lv_seat] = lv_podA;
     gv_escortPodB[lv_seat] = lv_podB;
     gv_escortUnits[lv_seat] = UnitGroupEmpty();
+    // The parameters are in locals now: the wait cannot lose them.
+    gv_escortLag[lv_seat] = RandomFixed(c_ESCORT_LAG_MIN, c_ESCORT_LAG_MAX);
+    Wait(gv_escortLag[lv_seat], c_timeGame);
     if (gf_RosterTerran(lv_map)) {
         gf_TerranLaneWave(lv_map, lv_podA, lv_podB, gv_escortUnits[lv_seat], true);
     }

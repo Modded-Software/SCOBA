@@ -80,8 +80,9 @@ class PhotocraftDepsTest(unittest.TestCase):
             if found is None:
                 self.fail(f"the host has no {name}")
             (self.system / name).symlink_to(found)
-        # deps.sh sources its PhotoCraft steps from the repo root it is given.
+        # deps.sh sources its PhotoCraft and ReShade steps from the repo root it is given.
         (self.root / "scripts/setup/photocraft.sh").symlink_to(SCRIPT.with_name("photocraft.sh"))
+        (self.root / "scripts/setup/reshade.sh").symlink_to(SCRIPT.with_name("reshade.sh"))
         self.renderer = root / "renderer.sh"
         self.renderer.write_text(RENDERER, encoding="utf-8")
 

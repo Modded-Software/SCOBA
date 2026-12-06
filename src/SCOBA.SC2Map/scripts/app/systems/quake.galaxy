@@ -475,6 +475,9 @@ bool gt_QuakeTick_Func (bool testConds, bool runActions) {
         gf_QuakeAddImpulses(lv_p, lv_at, lv_t);
         gv_quakeHeight[lv_p] = lv_walkH + MaxF(-c_QUAKE_IMP_HEIGHT_MAX, MinF(c_QUAKE_IMP_HEIGHT_MAX, gv_quakeHeight[lv_p]));
         gv_quakeRoll[lv_p] = lv_walkR + MaxF(-c_QUAKE_IMP_ROLL_MAX, MinF(c_QUAKE_IMP_ROLL_MAX, gv_quakeRoll[lv_p]));
+        // The player's own hit shake (systems/hurt, R-HURT-1), capped there.
+        gv_quakeHeight[lv_p] += gf_HurtShakeHeight(lv_p, lv_t);
+        gv_quakeRoll[lv_p] += gf_HurtShakeRoll(lv_p, lv_t);
         lv_shake = (gv_quakeHeight[lv_p] != 0.0) || (gv_quakeRoll[lv_p] != 0.0);
         if (lv_shake || gv_quakeOn[lv_p]) {
             // Height base is the TPS constant; roll base is 0 (nothing else writes it).

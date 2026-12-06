@@ -39,6 +39,7 @@ include "scripts/app/systems/crush"
 include "scripts/app/data/lane_gates"
 include "scripts/app/systems/air_creep"
 include "scripts/app/systems/lanegates"
+include "scripts/app/systems/hurt"
 include "scripts/app/systems/quake"
 include "scripts/app/systems/podimpact"
 include "scripts/app/systems/stomp_land"
@@ -123,6 +124,7 @@ include "scripts/app/ui/panels_reset"
 include "scripts/app/data/zones"
 include "scripts/app/systems/zones/zones"
 include "scripts/app/ui/zones_minimap"
+include "scripts/app/ui/hurt_overlay"
 include "scripts/app/systems/zones/hunter_killers"
 include "scripts/app/systems/base/turret_repair"
 include "scripts/app/systems/scene"
@@ -231,6 +233,8 @@ void main () {
     gt_DamageFloater_Init();
     gt_FloaterArcTick_Init();
     gt_Blood_Init();
+    gt_Hurt_Init();
+    gt_HurtOverlay_Init();
     gt_UiFloaterTick_Init();
     gf_StompDefaults();
     gt_CrushTick_Init();

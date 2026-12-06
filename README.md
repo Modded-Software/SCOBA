@@ -212,14 +212,18 @@ root. Every start, stop and restart goes through the playbook.
 
 ## Desktop Entries
 
-`scripts/install-dock-icon.sh` provisions both the plain `SCOBA` entry and
-`SCOBA FG`. Both put the game on GPU `0000:09:00.0` by default. The FG entry
-also puts lsfg-vk frame generation on GPU `0000:03:00.0`.
+`scripts/install-dock-icon.sh` provisions the plain `SCOBA` entry,
+`SCOBA FG` and `SCOBA CRT`. All put the game on GPU `0000:09:00.0` by
+default. The FG entry also puts lsfg-vk frame generation on GPU
+`0000:03:00.0`. The CRT entry wraps the game in ReShade with the
+crt-royale shader (`make install-reshade`,
+[SPEC-RESHADE-CRT](docs/specifications/SPEC-RESHADE-CRT.md)).
 
 Set `SCOBA_GAME_GPU` or `SCOBA_FG_GPU` to change either GPU. The launch
 scripts read them at run time. The installer also reads them, writes them into
 the entries when set, and validates the GPU render nodes and the installed
-lsfg-vk layer. It does not install lsfg-vk.
+lsfg-vk layer. It does not install lsfg-vk. It validates the ReShade install
+and does not make it: run `make install-reshade` first.
 
 `scripts/install-editor-dock-icon.sh` provisions `SCOBA Editor`.
 
@@ -239,7 +243,8 @@ a change to the entries.
 - `uv` for the Python tooling.
 - `git`, `node` and `npm`, `cmake`, a C++ compiler, and the FUSE 2 headers.
 - The GLM headers, for the nodsdk parser library: `sudo make init`.
-- Optional: lsfg-vk, for the `SCOBA FG` entry. An Intel Arc GPU, for
+- Optional: lsfg-vk, for the `SCOBA FG` entry. ReShade with crt-royale
+  (`make install-reshade`), for the `SCOBA CRT` entry. An Intel Arc GPU, for
   texture requests. `gjs` with GTK 4 and libadwaita, for the launch dialog
   of the desktop entries (GNOME ships them).
 

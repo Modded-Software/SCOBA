@@ -107,9 +107,13 @@ cover each other. Dialog units; the engine scales them to the view.
 - The points line spans the inside of the panel (width less both borders);
   it was wider than the panel.
 - Tree names and level keys: disabled buttons (`DialogControlSetEnabled`
-  false) with the font styles `SCOBAAbilTree` (15) and `SCOBAAbilKey` (13)
-  in `FontStyles.SC2Style`; `TalentTreeButtonText` is 18. Both keep white
-  text when disabled; the stock style draws disabled text black. Their
+  false) with the font styles `SCOBAAbilTree` (15) and `SCOBAAbilKey` (16)
+  in `FontStyles.SC2Style`; `TalentTreeButtonText` is 18. The tree names
+  keep white text when disabled; the stock style draws disabled text black.
+  The level keys (operator 2026-12-05: far more visible) are gold
+  (255,210,60) with a black outline of 2, enabled or not, and draw above
+  the slot's dark overlay image (`c_ABIL_KEY_PRIORITY` 530, default 512).
+  Host test: `test_panel_layout`. How they look is an operator check. Their
   hover texts stay.
 - Skill buttons: every button is shown. Enabled only for a skill the
   player can pick (`gf_AbilitiesSelectionDialogUpdateButtonsandIcons`).
@@ -256,3 +260,26 @@ Checks:
   message; if the
   engine ignored it the build check would still pass. Where the text shows
   is O-UI-6.
+
+## 9. Message areas (R-UI-13)
+
+Operator 2026-12-05. The one Bulgarian line, `Param/Value/CE73F468`
+(skill pick with no point), now reads "No skill points".
+
+| Message | Area |
+| --- | --- |
+| Not enough minerals or gas, No skill points, No stat points, one companion only, Guardian Angel without ground, upgrade too poor | error |
+| Every reset line (done, nothing, minerals needed), the Ctrl + click hint, order mode, HUD button not ready | error (operator 2026-12-05) |
+| aim log mark (developer recorder) | subtitle |
+| zone gained and lost (R-ZONE-9) | chat |
+
+A message clears only its own areas (`gf_ResetClearSaid`: error and
+subtitle). `c_messageAreaAll` is gone: it cleared the chat too. The intro
+still clears chat on purpose (R-INTRO-18).
+
+Host test: `scripts/testkit/tests/panels/test_message_areas.py` (no
+Cyrillic in the English strings or the scripts; each error in the error
+area; every reset line and notice in the error area; only the aim log a
+subtitle; chat only in
+`zones.galaxy`; negative: no `c_messageAreaAll`). Unrun in game; a run
+waits for the operator's approval. How the lines look is an operator check.

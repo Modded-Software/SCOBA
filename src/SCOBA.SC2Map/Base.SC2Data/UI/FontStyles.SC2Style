@@ -21,15 +21,17 @@
          columns and the level keys left of them. Both are disabled buttons,
          so their text keeps its colour when disabled. -->
     <Style name="SCOBAAbilTree" template="TalentTreeButtonText" height="15" textcolor="255,255,255,255" disabledcolor="255,255,255,255"/>
-    <Style name="SCOBAAbilKey" template="TalentTreeButtonText" height="13" textcolor="255,255,255,255" disabledcolor="255,255,255,255"/>
+    <!-- The level keys (operator 2026-12-05: far more visible): bright gold,
+         a thick black outline, drawn above the slot's dark overlay. -->
+    <Style name="SCOBAAbilKey" template="TalentTreeButtonText" height="16" textcolor="255,255,210,60" disabledcolor="255,255,210,60" outlinecolor="255,0,0,0" outlinewidth="2"/>
     <!-- The tab buttons Hero Upgrades and Army Upgrades (R-UPG-2): smaller
          than the stock button text (operator 2026-12-02). -->
     <Style name="SCOBAUpgTab" template="TalentTreeButtonText" height="15" textcolor="255,255,255,255"/>
     <!-- The X button at the top right of each panel (R-UI-8). -->
     <Style name="SCOBAPanelClose" template="TalentTreeButtonText" height="18" textcolor="255,255,255,255"/>
     <!-- The Reset button at the bottom centre of the stats and abilities
-         panels (R-PROG-65): a small font, it fits the panel's border. -->
-    <Style name="SCOBAPanelReset" template="TalentTreeButtonText" height="12" textcolor="255,140,0,255"/>
+         panels (R-PROG-65). Operator 2026-12-05: a bigger font (was 12). -->
+    <Style name="SCOBAPanelReset" template="TalentTreeButtonText" height="17" textcolor="255,140,0,255"/>
     <!-- Chat (R-UI-11): the stock ChatDisplay at 66 % (22 to 15), lines
          from the top, under the bars. -->
     <Style name="SCOBAChat" template="ChatDisplay" height="15" vjustify="Top"/>

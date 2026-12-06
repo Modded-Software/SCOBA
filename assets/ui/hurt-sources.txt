@@ -1,0 +1,34 @@
+Sources of the damage indicator textures (REQ-DAMAGE-FX R-HURT-9).
+scripts/mapgen/hurt_textures.py keys, places and encodes them; it holds the
+same SHA-256 values. The blood files are stored as downloaded on 2026-12-06.
+The crack originals stay OUTSIDE the repository, in $SC2_WORK/hurt-sources
+(SC2_WORK of env/paths.conf): their licence forbids sharing the files. The
+build reads them there and refuses with the path when one is missing.
+
+hurt-blood0.png, hurt-blood1.png, hurt-blood2.png
+  Title:   Health Overlay Images (Health_Spalts, Health_Dots_no_haze,
+           Health_Acrylic_05), full-screen overlays in rising cover
+  Author:  GreyFrogGames
+  Page:    https://opengameart.org/content/health-overlay-images
+  File:    https://opengameart.org/sites/default/files/health_overlay_gfg.zip
+  License: CC0 1.0 (http://creativecommons.org/publicdomain/zero/1.0/)
+  Size:    1920 x 1080, RGBA each
+  SHA-256: e372e4240c08afa8c98c16931291790986f937106428b38f92459bcda75dce8b (0)
+           b995e05678a6e2213358fee70546af48ea99d7bee1dae630f535bf9397a38f70 (1)
+           d90d82beb3e7f3201ab83744b0932394e7dbf435dadc2d56afae922100502756 (2)
+
+Texturelabs_Glass_165L.jpg, Texturelabs_Glass_148L.jpg, Texturelabs_Glass_166L.jpg
+  Title:   Glass 165 (bullet hole), Glass 148 (starburst), Glass 166 (dense
+           shatter), photos of broken glass on black or grey
+  Author:  Texturelabs.org
+  Page:    https://texturelabs.org/textures/glass_165/
+           https://texturelabs.org/textures/glass_148/
+           https://texturelabs.org/textures/glass_166/
+  File:    the large download of each page (free, $0 one-click)
+  License: Texturelabs Terms of Use, free for commercial work including
+           video games; the originals may not be redistributed, so they
+           live in $SC2_WORK/hurt-sources and only the keyed overlays ship
+  Size:    4240 x 2826 (165), 4240 x 3654 (148), 4240 x 2828 (166), RGB
+  SHA-256: 7dde21944cd2d9282088bc008f0149724cbd157d2bea700635a9a3cd029610be (165)
+           feddfa2cd0444bfb8300ad363cbbc518cbf9e2848597a19fb064e45825643e10 (148)
+           b99d67a222f1fa7921e96e1070e6efcbaedc188fb65222a77a88081889f5256b (166)

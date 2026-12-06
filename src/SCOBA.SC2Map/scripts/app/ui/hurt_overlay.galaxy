@@ -1,0 +1,196 @@
+// Module: ui/hurt_overlay
+// Damage indicators (REQ-DAMAGE-FX), the screen part. Layout images of
+// ScobaHurt.SC2Layout, hooked up here, shown per player:
+//   three full-screen overlays, stage by stage as the health share h
+//   (systems/hurt) rises: blood for a biological hero, cracked glass for a
+//   mechanical one. Blood cross-fades one stage into the next; the cracks
+//   stay on and add up;
+//   the arc of the last hit: turned toward its source against the camera,
+//   fading out with that hit's camera shake.
+// Nothing in a scene (intro, hero drop), in cinematic mode or without a
+// living hero. A value is sent only when it changes.
+
+const int c_HURT_STAGES = 3;                // scripts/mapgen/hurt_textures.py: STAGES
+const int c_HURT_SET_NONE = 0;
+const int c_HURT_SET_BLOOD = 1;
+const int c_HURT_SET_CRACK = 2;
+const int c_HURT_STAGE_ALPHA = 90;          // alpha of a full overlay, 0..255 (operator: 230 and 140 were too bright)
+const int c_HURT_ARC_ALPHA = 255;           // alpha of the arc at the hit
+// Screen turn of the arc per degree of world angle. The dialog lines
+// (ui/dialog_helpers) turn clockwise for a positive angle; a source to the
+// left of the camera has a positive world angle: -1.
+const fixed c_HURT_ARC_TURN = -1.0;
+const fixed c_HURT_OVERLAY_TICK = 0.0625;
+const string c_HURT_STAGE_FRAME = "ScobaHurtStage";
+const string c_HURT_ARC_FRAME = "ScobaHurtArc";
+const string c_HURT_BLOOD_IMAGE = "Ico\\ScobaHurtBlood";
+const string c_HURT_CRACK_IMAGE = "Ico\\ScobaHurtCrack";
+
+trigger gt_HurtOverlayTick;
+bool gv_hurtHooked;
+int[c_HURT_STAGES] gv_hurtStageCtl;
+int gv_hurtArcCtl;
+int[c_HURT_PLAYERS] gv_hurtSet;                       // textures last sent
+int[c_HURT_PLAYERS][c_HURT_STAGES] gv_hurtStageAlpha; // alpha last sent; 0 = hidden
+int[c_HURT_PLAYERS] gv_hurtArcAlpha;                  // alpha last sent; 0 = hidden
+int[c_HURT_PLAYERS] gv_hurtArcAngle;                  // turn last sent
+int[c_HURT_PLAYERS] gv_hurtArcShows;                  // times the arc came on (tests)
+
+// Blood for a biological hero, cracked glass for one that is mechanical only.
+int gf_HurtSetOf (unit lp_hero) {
+    string lv_type = UnitGetType(lp_hero);
+
+    if (UnitTypeTestAttribute(lv_type, c_unitAttributeMechanical) && !UnitTypeTestAttribute(lv_type, c_unitAttributeBiological)) {
+        return c_HURT_SET_CRACK;
+    }
+    return c_HURT_SET_BLOOD;
+}
+
+string gf_HurtStageImage (int lp_set, int lp_i) {
+    if (lp_set == c_HURT_SET_CRACK) {
+        return c_HURT_CRACK_IMAGE + IntToString(lp_i) + ".dds";
+    }
+    return c_HURT_BLOOD_IMAGE + IntToString(lp_i) + ".dds";
+}
+
+// How far stage lp_i is in at health share lp_h: its own third of h.
+fixed gf_HurtStageIn (fixed lp_h, int lp_i) {
+    return MaxF(0.0, MinF(1.0, lp_h * IntToFixed(c_HURT_STAGES) - IntToFixed(lp_i)));
+}
+
+// Alpha of stage lp_i at health share lp_h. Blood: the stage fades out over
+// the next third, so one overlay hands over to the next; the last stays.
+// Cracks: every stage stays on once it is in.
+int gf_HurtStageAlphaAt (fixed lp_h, int lp_i, int lp_set) {
+    fixed lv_out = 1.0;
+
+    if (lp_set == c_HURT_SET_BLOOD && lp_i < c_HURT_STAGES - 1) {
+        lv_out = 1.0 - gf_HurtStageIn(lp_h, lp_i + 1);
+    }
+    return FixedToInt(gf_HurtStageIn(lp_h, lp_i) * lv_out * IntToFixed(c_HURT_STAGE_ALPHA));
+}
+
+// Overlays shown to the player now.
+int gf_HurtStagesShown (int lp_player) {
+    int lv_i;
+    int lv_n = 0;
+
+    for (lv_i = 0; lv_i < c_HURT_STAGES; lv_i += 1) {
+        if (gv_hurtStageAlpha[lp_player][lv_i] > 0) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+// Turn of the arc on the screen: 0 = the source is ahead of the camera.
+int gf_HurtArcTurn (fixed lp_bearing, fixed lp_cameraYaw) {
+    return FixedToInt(Round(c_HURT_ARC_TURN * gf_AnimYawDelta(lp_cameraYaw, lp_bearing)));
+}
+
+// Alpha of the arc: full at the hit, 0 when its shake is over.
+int gf_HurtArcAlphaNow (int lp_player) {
+    fixed lv_left = gf_HurtShakeLeft(lp_player, GameGetMissionTime());
+
+    if (!gv_hurtArcOn[lp_player] || lv_left <= 0.0 || gv_hurtAmp[lp_player] <= 0.0) {
+        return 0;
+    }
+    return MaxI(1, FixedToInt(IntToFixed(c_HURT_ARC_ALPHA) * lv_left / gv_hurtAmp[lp_player]));
+}
+
+void gf_HurtOverlayHookup () {
+    int lv_i;
+
+    if (gv_hurtHooked) {
+        return;
+    }
+    // Hidden by the script at hookup: DialogControlIsVisible of a hooked
+    // frame the script never set is a trigger error (systems/scene).
+    for (lv_i = 0; lv_i < c_HURT_STAGES; lv_i += 1) {
+        gv_hurtStageCtl[lv_i] = DialogControlHookupStandard(c_triggerControlTypeImage, c_HURT_STAGE_FRAME + IntToString(lv_i));
+        DialogControlSetVisible(gv_hurtStageCtl[lv_i], PlayerGroupAll(), false);
+    }
+    gv_hurtArcCtl = DialogControlHookupStandard(c_triggerControlTypeImage, c_HURT_ARC_FRAME);
+    DialogControlSetVisible(gv_hurtArcCtl, PlayerGroupAll(), false);
+    gv_hurtHooked = true;
+}
+
+void gf_HurtStagesApply (int lp_player, fixed lp_h, int lp_set) {
+    playergroup lv_group = PlayerGroupSingle(lp_player);
+    int lv_i;
+    int lv_alpha;
+
+    if (lp_h > 0.0 && lp_set != gv_hurtSet[lp_player]) {
+        gv_hurtSet[lp_player] = lp_set;
+        for (lv_i = 0; lv_i < c_HURT_STAGES; lv_i += 1) {
+            DialogControlSetPropertyAsString(gv_hurtStageCtl[lv_i], c_triggerControlPropertyImage, lv_group, gf_HurtStageImage(lp_set, lv_i));
+        }
+    }
+    for (lv_i = 0; lv_i < c_HURT_STAGES; lv_i += 1) {
+        lv_alpha = gf_HurtStageAlphaAt(lp_h, lv_i, lp_set);
+        if (lv_alpha == gv_hurtStageAlpha[lp_player][lv_i]) {
+            continue;
+        }
+        if (lv_alpha > 0) {
+            DialogControlSetPropertyAsInt(gv_hurtStageCtl[lv_i], c_triggerControlPropertyAlpha, lv_group, lv_alpha);
+        }
+        if ((lv_alpha > 0) != (gv_hurtStageAlpha[lp_player][lv_i] > 0)) {
+            DialogControlSetVisible(gv_hurtStageCtl[lv_i], lv_group, lv_alpha > 0);
+        }
+        gv_hurtStageAlpha[lp_player][lv_i] = lv_alpha;
+    }
+}
+
+void gf_HurtArcApply (int lp_player, int lp_alpha) {
+    playergroup lv_group = PlayerGroupSingle(lp_player);
+    int lv_turn;
+
+    if (lp_alpha > 0) {
+        lv_turn = gf_HurtArcTurn(gv_hurtBearing[lp_player], CameraGetYaw(lp_player));
+        if (lv_turn != gv_hurtArcAngle[lp_player] || gv_hurtArcAlpha[lp_player] == 0) {
+            libNtve_gf_SetDialogItemRotation(gv_hurtArcCtl, lv_turn, lv_group);
+            gv_hurtArcAngle[lp_player] = lv_turn;
+        }
+        if (lp_alpha != gv_hurtArcAlpha[lp_player]) {
+            DialogControlSetPropertyAsInt(gv_hurtArcCtl, c_triggerControlPropertyAlpha, lv_group, lp_alpha);
+        }
+    }
+    if ((lp_alpha > 0) != (gv_hurtArcAlpha[lp_player] > 0)) {
+        DialogControlSetVisible(gv_hurtArcCtl, lv_group, lp_alpha > 0);
+        if (lp_alpha > 0) {
+            gv_hurtArcShows[lp_player] += 1;
+        }
+    }
+    gv_hurtArcAlpha[lp_player] = lp_alpha;
+}
+
+// What the player's screen shows now.
+void gf_HurtOverlayApply (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+
+    gf_HurtOverlayHookup();
+    if (!UnitIsAlive(lv_hero) || gf_SceneActive(lp_player) || gf_CineOn(lp_player)) {
+        gf_HurtStagesApply(lp_player, 0.0, c_HURT_SET_NONE);
+        gf_HurtArcApply(lp_player, 0);
+        return;
+    }
+    gf_HurtStagesApply(lp_player, gf_HurtShare(lp_player), gf_HurtSetOf(lv_hero));
+    gf_HurtArcApply(lp_player, gf_HurtArcAlphaNow(lp_player));
+}
+
+bool gt_HurtOverlayTick_Func (bool testConds, bool runActions) {
+    int lv_p;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        gf_HurtOverlayApply(lv_p);
+    }
+    return true;
+}
+
+void gt_HurtOverlay_Init () {
+    gt_HurtOverlayTick = TriggerCreate("gt_HurtOverlayTick_Func");
+    TriggerAddEventTimePeriodic(gt_HurtOverlayTick, c_HURT_OVERLAY_TICK, c_timeGame);
+}

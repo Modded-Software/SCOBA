@@ -1,0 +1,30 @@
+--- a/reshade-shaders/Shaders/crt-royale/shaders/shared-objects.fxh
++++ b/reshade-shaders/Shaders/crt-royale/shaders/shared-objects.fxh
+@@ -282,18 +282,16 @@
+ #define TEX_MASKEDSCANLINES_HEIGHT content_size.y
+ #define TEX_MASKEDSCANLINES_SIZE int2(TEX_MASKEDSCANLINES_WIDTH, TEX_MASKEDSCANLINES_HEIGHT)
+ 
+-#if _DX9_ACTIVE == 0
+-	texture2D texMaskedScanlines < pooled = true; > {
+-		Width = TEX_MASKEDSCANLINES_WIDTH;
+-		Height = TEX_MASKEDSCANLINES_HEIGHT;
++// SCOBA: under DX9 this buffer was aliased onto texBeamConvergence, but
++// applyPhosphormask samples that texture while rendering into it (X3020),
++// which reads undefined and blacks out the masked image. Own texture.
++texture2D texMaskedScanlines < pooled = true; > {
++	Width = TEX_MASKEDSCANLINES_WIDTH;
++	Height = TEX_MASKEDSCANLINES_HEIGHT;
+ 
+-		Format = RGBA16;
+-	};
+-	sampler2D samplerMaskedScanlines { Texture = texMaskedScanlines; };
+-#else
+-	#define texMaskedScanlines texBeamConvergence
+-	#define samplerMaskedScanlines samplerBeamConvergence
+-#endif
++	Format = RGBA16;
++};
++sampler2D samplerMaskedScanlines { Texture = texMaskedScanlines; };
+ 
+ 
+ // Pass 12 Buffer (brightpassPass)

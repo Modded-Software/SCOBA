@@ -578,8 +578,9 @@ A save holds skill numbers: an older save gets the skill now in its slot.
 The reset (R-PROG-65), `ui/panels_reset.galaxy`:
 
 - A Reset button at the bottom centre of the stats panel and of the
-  abilities panel (`gv_panelResetButton[panel]`, `c_anchorBottom`, 70 x 20,
-  8 from the edge, style `SCOBAPanelReset`, R-PROG-68). Orange (operator
+  abilities panel (`gv_panelResetButton[panel]`, `c_anchorBottom`, 92 x 26,
+  8 from the edge, style `SCOBAPanelReset`, R-PROG-68; operator 2026-12-05:
+  font 17, was 12 on a 70 x 20 button). Orange (operator
   2026-12-05): the tint `c_RESET_RED`, `_GREEN`, `_BLUE` (100, 55, 0 %)
   and the style's text colour 255,140,0.
 - Ctrl + click (operator 2026-12-05): `gf_PanelResetClick` runs

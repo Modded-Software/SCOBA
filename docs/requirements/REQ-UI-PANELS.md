@@ -61,6 +61,12 @@ seconds by themselves").
   horizontally centred near the bottom edge of the view, at its stock size
   (operator 2026-12-03). It no longer stands over the minimap. The look is
   an operator check (O-UI-6).
+- R-UI-13 Every map message MUST be in English (operator 2026-12-05). An
+  error state (no skill or stat points, too few minerals, one companion
+  only, a reset line, no ground for Guardian Angel) and every player notice
+  (the reset hint, order mode, a HUD button not ready) MUST go to the error
+  area. Chat carries only player chat and
+  the zone lines of R-ZONE-9. A message MUST leave the chat untouched.
 
 The rows of the stats panel and what a stat point buys: REQ-PROGRESSION
 section 3.3.

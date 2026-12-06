@@ -145,3 +145,12 @@ files:
   assets/ui/zone-flag.png:
     class: binary
     owner: sc2
+  assets/ui/hurt-blood0.png:
+    class: binary
+    owner: sc2
+  assets/ui/hurt-blood1.png:
+    class: binary
+    owner: sc2
+  assets/ui/hurt-blood2.png:
+    class: binary
+    owner: sc2
