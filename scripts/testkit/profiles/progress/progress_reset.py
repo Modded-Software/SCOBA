@@ -84,7 +84,11 @@ def check_buttons(checks: Checks) -> None:
         checks.true(s, "", f"{t}Enabled")
         checks.eq(s, "", f"{t}Anchor", anchor)
         for key, want in BUTTON.items():
-            checks.eq(s, "", f"{t}{key}", want)
+            if key in ("Red", "Green", "Blue"):
+                # The engine's tint readback rounds by one percent.
+                checks.between(s, "", f"{t}{key}", int(want) - 1, int(want) + 1)
+            else:
+                checks.eq(s, "", f"{t}{key}", want)
     checks.true(s, "", "upgNone")
 
 

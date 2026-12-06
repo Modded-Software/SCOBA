@@ -582,7 +582,8 @@ The reset (R-PROG-65), `ui/panels_reset.galaxy`:
   8 from the edge, style `SCOBAPanelReset`, R-PROG-68; operator 2026-12-05:
   font 17, was 12 on a 70 x 20 button). Orange (operator
   2026-12-05): the tint `c_RESET_RED`, `_GREEN`, `_BLUE` (100, 55, 0 %)
-  and the style's text colour 255,140,0.
+  and the style's text colour 255,140,0. The engine's tint readback rounds
+  by one percent, so the run checks each colour within +-1 of the set value.
 - Ctrl + click (operator 2026-12-05): `gf_PanelResetClick` runs
   `gf_PanelResetRun(player, panel)` when `gv_resetCtrl[player]` is set
   and the player's input is not held. The Ctrl key events
