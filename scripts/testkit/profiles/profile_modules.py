@@ -33,6 +33,7 @@ from . import (
     rungun,
     skyduel,
     slowwalk,
+    squad,
     tps,
     treepath,
     ui,
@@ -82,6 +83,7 @@ PROFILE_MODULES: dict[str, ModuleType] = {
     "upgrades": upgrades_spec,
     "zones": zones_spec,
     "hurt": hurt,
+    "squad": squad,
 }
 
 

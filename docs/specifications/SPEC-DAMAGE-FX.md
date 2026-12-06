@@ -77,10 +77,11 @@ In `gf_CameraDofApply`, after the aim and cinematic branches:
   aspect here, so the source aspect is what the player sees.
 - Stage i comes in over the i-th third of h (`gf_HurtStageIn`). Blood: the
   stage fades out over the next third, so one overlay hands over to the
-  next and the last stays; alpha = 90 x in x out (`gf_HurtStageAlphaAt`,
-  operator 2026-12-06: 230 and 140 were too bright). The blood colour is
-  darkened to the game's own maroon at build (`BLOOD_GAIN` 0.45 in
-  `scripts/mapgen/hurt_textures.py`); the alpha of the source is untouched.
+  next and the last stays; alpha = 230 x in x out (`gf_HurtStageAlphaAt`).
+  The darkness lives in the colour; the alpha stays: the blood is darkened
+  to the game's own maroon at build (`BLOOD_GAIN` 0.45 in
+  `scripts/mapgen/hurt_textures.py`); the alpha of the source is untouched
+  (operator 2026-12-06: 140 and 90 made it barely visible).
   Cracks: out stays 1, every stage stays on and adds up. Shown while its
   alpha is above 0.
 - Set (`gf_HurtSetOf`): cracked glass for a hero type that is mechanical and

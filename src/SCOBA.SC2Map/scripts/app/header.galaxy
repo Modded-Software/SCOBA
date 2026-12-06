@@ -60,6 +60,7 @@ void gf_WalletInit ();
 string gf_WalletResourceText (int lp_player, string lp_prefix, int lp_minerals, int lp_vespene, int lp_iconSize);
 fixed gf_XpDistanceFactor (int lp_player, unit lp_victim);
 void gt_ToggleCommands_Init ();
+void gt_AttackAutoCast_Init ();  // systems/combat_fsm
 void gt_HallPaint_Init ();   // systems/hall_paint (R-FP-11)
 void gt_AttackEvent_Init ();
 bool gt_SBDialogStatsCallback_Func (bool testConds, bool runActions);
@@ -504,3 +505,8 @@ void gf_IntroDeployGo (int lp_player);
 void gf_IntroEnd (int lp_player);
 void gf_IntroCameraRelease (int lp_player);
 void gt_Intro_Init ();
+void gf_SquadPortraitsApply (int lp_player);
+void gf_SquadAskShow (int lp_player);
+void gf_SquadAskHide (int lp_player);
+void gf_SquadAttackApply (int lp_player);
+void gf_SquadRecord (int lp_player, int lp_slot, unit lp_u);

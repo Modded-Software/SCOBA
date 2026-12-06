@@ -239,6 +239,8 @@ bool[8] gv_pncSingleShot;
 int gv_sCOBAOrderDialog;
 int gv_sCOBAOrderButton;
 int gv_sCOBAOrderCost;                  // hire cost label, right of the button
+int gv_sCOBAControlButton;              // squad Control button, below Order (R-SQUAD-4)
+int gv_sCOBAControlUnderline;           // its hotkey underline bar
 int gv_reticleImage;
 bool[8] gv_reticleShown;
 int[8] gv_reticleKind;
@@ -271,6 +273,13 @@ int[8] gv_pbHpCur;
 int[8] gv_pbHpMax;
 int[8] gv_pbNrgCur;
 int[8] gv_pbNrgMax;
+// The fill tint last sent, percent per channel (tests).
+int[8] gv_pbHpTintR;
+int[8] gv_pbHpTintG;
+int[8] gv_pbHpTintB;
+int[8] gv_pbNrgTintR;
+int[8] gv_pbNrgTintG;
+int[8] gv_pbNrgTintB;
 int[8] gv_bossBarCur;
 int[8] gv_bossBarMax;
 int[8] gv_xP;
@@ -411,3 +420,45 @@ trigger gt_MedicSpawn;
 trigger gt_VisualTuning;
 
 bool gv_bINPUTLOG;
+
+// Squad (systems/squad, ui/squad_portraits, REQ-SQUAD).
+unit[16][6] gv_squadMember;
+unit[16][8] gv_squadBench;
+int[16] gv_squadOpen;
+unit[16] gv_squadPending;
+int[16] gv_squadAsk;
+bool[16] gv_squadLimited;
+unit[16] gv_squadHero;
+bool[16] gv_squadCtrlHeld;
+int[16] gv_squadJoins;
+int[16] gv_squadReplaces;
+int[16] gv_squadKicks;
+int[16] gv_squadUnlocks;
+int[16] gv_squadControls;
+int[16] gv_squadRestores;
+int[16] gv_squadLastMin;
+int[16] gv_squadLastGas;
+string[16] gv_squadAttackText;
+int[16] gv_squadAttackCdMs;
+int[16] gv_squadTargetKeeps;   // attacker kept off the UI target while limited
+int[16] gv_squadButtonAttacks; // Attack button presses of a driven member
+// The member's Attack & Cooldown ability (AbilData; the build gives it to
+// every melee unit, scripts/mapgen/squad_attack_status, R-SQUAD-10).
+const string c_SQUAD_ATTACK_ABIL = "SCOBASquadAttackStatus";
+const string c_SQUAD_ATTACK_CD = "Abil/SCOBASquadAttackStatus";
+// A driven member's behavior. The member buttons' requirement shows them
+// and lets them be used only with it on the unit.
+const string c_SQUAD_DRIVEN = "SCOBASquadDriven";
+// The member's Chase toggle (AbilData, R-SQUAD-13): child of the hero's.
+const string c_SQUAD_CHASE_TOGGLE = "SCOBASquadChaseToggle";
+const string c_HERO_ATTACK_ABIL = "SCOBAAutoAttackStatus";
+int gv_attackAutoCastChanges;  // autocast changes seen on the attack buttons (tests)
+// Squad member progression (systems/squad_level, R-SQUAD-5/6).
+int[16][6] gv_squadLevel;
+int[16][6] gv_squadXp;
+string[16][6] gv_squadType;
+point[16][6] gv_squadPos;
+bool[16][6] gv_squadDead;
+int[16] gv_squadLevelUps;
+int[16] gv_squadDeaths;
+int[16] gv_squadRevives;

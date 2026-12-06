@@ -11,7 +11,7 @@ const fixed c_SCENE_TICK = 0.0625;          // one game loop
 const fixed c_SCENE_LETTERBOX_OUT = 0.5;
 
 // Map dialogs hidden in the scene, and the triggers gated by its hold.
-const int c_SCENE_DIALOGS = 16;
+const int c_SCENE_DIALOGS = 20;
 const int c_SCENE_TRIGGERS = 46;
 
 // The Dflt camera DOF values, set when the scene ends.

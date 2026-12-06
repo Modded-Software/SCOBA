@@ -64,6 +64,8 @@ include "scripts/app/systems/jump/gait"
 include "scripts/app/systems/jump/anim"
 include "scripts/app/systems/jump"
 include "scripts/app/systems/controls"
+include "scripts/app/systems/squad/squad"
+include "scripts/app/systems/squad/squad_level"
 include "scripts/app/systems/combat_cooldown"
 include "scripts/app/systems/combat_fsm"
 include "scripts/app/systems/combat_tick"
@@ -115,6 +117,7 @@ include "scripts/app/ui/boss_bar"
 include "scripts/app/ui/dialog_helpers"
 include "scripts/app/ui/hud_buttons"
 include "scripts/app/ui/player_bars"
+include "scripts/app/ui/squad_portraits"
 include "scripts/app/ui/stats_dialog"
 include "scripts/app/ui/unit_selection_dialog"
 include "scripts/app/ui/upgrades_card"
@@ -172,6 +175,9 @@ void main () {
     gt_CameraDebug_Init();
     gt_RefreshEnergyBar_Init();
     gt_PlayerBars_Init();
+    gt_Squad_Init();
+    gt_SquadDeath_Init();
+    gt_SquadPortraits_Init();
     gt_Jump_Init();
     gt_Flight_Init();
     gt_TurnAnim_Init();

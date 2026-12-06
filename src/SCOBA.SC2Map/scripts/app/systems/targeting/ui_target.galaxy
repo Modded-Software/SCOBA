@@ -24,6 +24,12 @@ bool gt_Target_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
+    // A controlled squad member keeps the target the player chose: its
+    // left click attacks that target once (R-SQUAD-9, operator 2026-12-06).
+    if (gv_squadLimited[lv_player]) {
+        gv_squadTargetKeeps[lv_player] += 1;
+        return true;
+    }
     gf_UnitTargetSet(lv_player, lv_attacker);
     return true;
 }

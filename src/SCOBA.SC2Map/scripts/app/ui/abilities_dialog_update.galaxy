@@ -103,7 +103,7 @@ bool gt_AbilitiesandStatsTriggerDevelopment_Func (bool testConds, bool runAction
 
 void gt_AbilitiesandStatsTriggerDevelopment_Init () {
     gt_AbilitiesandStatsTriggerDevelopment = TriggerCreate("gt_AbilitiesandStatsTriggerDevelopment_Func");
-    TriggerAddEventKeyPressed(gt_AbilitiesandStatsTriggerDevelopment, c_playerAny, c_keyO, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    TriggerAddEventKeyPressed(gt_AbilitiesandStatsTriggerDevelopment, c_playerAny, c_keyO, true, c_keyModifierStateIgnore, c_keyModifierStateExclude, c_keyModifierStateIgnore);
 }
 
 // HUD abilities button: open or close the abilities panel and key column

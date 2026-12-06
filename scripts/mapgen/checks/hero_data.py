@@ -42,8 +42,6 @@ TOGGLE_BEHAVIORS = ("SCOBAAttackSingle", "SCOBARightClickStandBehavior")
 # The card layout face overrides the ability face. Each toggle face must
 # name the state the hero is in while that command is shown.
 CARD_FACES = {
-    "SCOBAAutoAttackToggle,On": "SCOBAAutoAttackOn",
-    "SCOBAAutoAttackToggle,Off": "SCOBAAutoAttackOff",
     "SCOBARightClickToggle,On": "SCOBARightClickMove",
     "SCOBARightClickToggle,Off": "SCOBARightClickStand",
 }
@@ -125,9 +123,24 @@ def check_card_layout(units: ET.Element) -> None:
     if seen < len(CARD_FACES) * 2:
         fail("card layout missing toggle buttons")
     # The control mode toggle is a HUD button next to the minimap, not a card button.
+    # Attack auto/single is the Weapon Attack button's autocast: no card button.
     for button in units.iter("LayoutButtons"):
-        if button.get("AbilCmd", "").startswith("SCOBATPSToggle,"):
-            fail("SCOBATPSToggle must not be on the command card")
+        for abil in ("SCOBATPSToggle", "SCOBAAutoAttackToggle"):
+            if button.get("AbilCmd", "").startswith(abil + ","):
+                fail(f"{abil} must not be on the command card")
+
+
+def check_attack_autocast(abilities: ET.Element) -> None:
+    """The Weapon Attack button autocasts (Attack auto) and never casts itself."""
+    status = entry(abilities, "CAbilEffectTarget", "SCOBAAutoAttackStatus")
+    if status is None:
+        fail("missing ability: SCOBAAutoAttackStatus")
+    flag = status.find("Flags[@index='AutoCast']")
+    if flag is None or flag.get("value") != "1":
+        fail("SCOBAAutoAttackStatus must allow autocast")
+    filters = status.find("AutoCastFilters")
+    if filters is None or "Enemy" not in filters.get("value", "").split(";")[-1]:
+        fail("SCOBAAutoAttackStatus autocast must exclude every target")
 
 
 def single_behavior_text(behavior_text: str) -> str:
@@ -219,6 +232,7 @@ def check_hero_data(map_dir: Path) -> None:
     units = catalog(map_dir, "UnitData.xml")
     check_hero_units(units)
     check_card_layout(units)
+    check_attack_autocast(catalog(map_dir, "AbilData.xml"))
     weapons = catalog(map_dir, "WeaponData.xml")
     check_hero_weapons(weapons, read(map_dir / GAMEDATA / "BehaviorData.xml"))
     check_attack_clock(catalog(map_dir, "EffectData.xml"), weapons)

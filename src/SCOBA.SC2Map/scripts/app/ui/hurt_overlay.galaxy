@@ -14,7 +14,7 @@ const int c_HURT_STAGES = 3;                // scripts/mapgen/hurt_textures.py: 
 const int c_HURT_SET_NONE = 0;
 const int c_HURT_SET_BLOOD = 1;
 const int c_HURT_SET_CRACK = 2;
-const int c_HURT_STAGE_ALPHA = 90;          // alpha of a full overlay, 0..255 (operator: 230 and 140 were too bright)
+const int c_HURT_STAGE_ALPHA = 230;         // alpha of a full overlay, 0..255; the colour carries the darkness (operator 2026-12-06)
 const int c_HURT_ARC_ALPHA = 255;           // alpha of the arc at the hit
 // Screen turn of the arc per degree of world angle. The dialog lines
 // (ui/dialog_helpers) turn clockwise for a positive angle; a source to the

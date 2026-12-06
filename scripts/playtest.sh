@@ -153,6 +153,7 @@ profile_timeout() {
         progress) printf '%s\n' "${SC2_CASE_TIMEOUT:-480}" ;;
         zones) printf '%s\n' "${SC2_CASE_TIMEOUT:-180}" ;;
         hurt) printf '%s\n' "${SC2_CASE_TIMEOUT:-120}" ;;
+        squad) printf '%s\n' "${SC2_CASE_TIMEOUT:-120}" ;;
         upgrades)
             # Nine groups, about 5 min of game time in all; the angel
             # group alone waits for three pod drops.
@@ -185,7 +186,7 @@ fresh_build() {
 build_profile() {
     local profile="$1"
     case "$profile" in
-        combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|zones|hurt|podbirth|aimdof|skyduel|ui|aim|motion|controls|pitch|aimfreeze|rungun|pncprobe|treepath|fprot|flora|crushtest|defenses|waterprobe|roster|ground|waterfeat|hdbake|loadwait|cinematic) ;;
+        combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|zones|hurt|squad|podbirth|aimdof|skyduel|ui|aim|motion|controls|pitch|aimfreeze|rungun|pncprobe|treepath|fprot|flora|crushtest|defenses|waterprobe|roster|ground|waterfeat|hdbake|loadwait|cinematic) ;;
         *) fail "unknown profile: $profile" ;;
     esac
     log "building profile map: $profile"

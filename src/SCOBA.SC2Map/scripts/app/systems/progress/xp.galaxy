@@ -322,6 +322,7 @@ bool gt_DeathAward_Func (bool testConds, bool runActions) {
             if (lv_victimOwner != lv_player && libNtve_gf_PlayerIsEnemy(lv_player, lv_victimOwner, libNtve_ge_PlayerRelation_Ally) == false) {
                 lv_xp = gf_XpDeathAward(lv_player, lv_victim, lv_damage);
                 gf_AwardExperience(lv_player, lv_xp);
+                gf_SquadDeathXp(lv_player, lv_xp);
             }
         }
     }

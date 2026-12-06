@@ -1,25 +1,36 @@
 // Module: systems/orders
 
-// The dialog is the button plus the hire cost to its right (R-PROG-30).
-// The button keeps its place: for a button centre lp_buttonX from the top
-// centre, the dialog centre is half the added width further right. No
-// dialog image: the cost stands on the screen as the wallet line does.
+// The dialog is Order and Control on one line, then the hire cost to their
+// right (R-PROG-30, R-SQUAD-4). Each button underlines its hotkey letter
+// (Order: e, Control: o) through the SCOBAOrderButton style.
 int gf_OrderDialogX (int lp_buttonX) {
     return lp_buttonX + ((c_ORDER_DIALOG_W - c_ORDER_BUTTON_W) / 2);
 }
 
 void gf_OrderCreate () {
+    int lv_controlX = c_ORDER_BUTTON_W + c_ORDER_COST_GAP;
+    int lv_costX = lv_controlX + c_ORDER_BUTTON_W + c_ORDER_COST_GAP;
+
     DialogCreate(c_ORDER_DIALOG_W, c_ORDER_BUTTON_H, c_anchorTop, gf_OrderDialogX(-160), 160, false);
     gv_sCOBAOrderDialog = DialogLastCreated();
     DialogSetImageVisible(gv_sCOBAOrderDialog, false);
     libNtve_gf_CreateDialogItemButton(gv_sCOBAOrderDialog, c_ORDER_BUTTON_W, c_ORDER_BUTTON_H, c_anchorTopLeft, 0, 0, gf_Tip("Order", "Give orders to this unit. Ctrl+E."), StringToText("Order"), "");
     gv_sCOBAOrderButton = DialogControlLastCreated();
     libNtve_gf_SetDialogItemRenderPriority(gv_sCOBAOrderButton, 900, PlayerGroupAll());
-    libNtve_gf_CreateDialogItemLabel(gv_sCOBAOrderDialog, c_ORDER_COST_W, c_ORDER_BUTTON_H, c_anchorTopLeft, c_ORDER_BUTTON_W + c_ORDER_COST_GAP, 0, StringToText(""), Color(100,100,100), false, 0.0);
-    gv_sCOBAOrderCost = DialogControlLastCreated();
-    libNtve_gf_SetDialogItemStyle(gv_sCOBAOrderCost, "SCOBAHudLineLeft", PlayerGroupAll());
+    libNtve_gf_CreateDialogItemButton(gv_sCOBAOrderDialog, c_ORDER_BUTTON_W, c_ORDER_BUTTON_H, c_anchorTopLeft, lv_controlX, 0, gf_Tip("Control", "Control this unit. Ctrl+O."), StringToText("Control"), "");
+    gv_sCOBAControlButton = DialogControlLastCreated();
+    libNtve_gf_SetDialogItemRenderPriority(gv_sCOBAControlButton, 900, PlayerGroupAll());
+    DialogControlSetVisible(gv_sCOBAControlButton, PlayerGroupAll(), false);
+    // The hotkey underline bars: Order's e, Control's first o (R-SQUAD-4).
     libNtve_gf_CreateDialogItemImage(gv_sCOBAOrderDialog, 9, 3, c_anchorTopLeft, 70, 41, StringToText(""), "Assets\\Textures\\white.dds", c_triggerImageTypeNormal, false, Color(255,255,255), c_triggerBlendModeNormal);
     libNtve_gf_SetDialogItemRenderPriority(DialogControlLastCreated(), 920, PlayerGroupAll());
+    libNtve_gf_CreateDialogItemImage(gv_sCOBAOrderDialog, 9, 3, c_anchorTopLeft, lv_controlX + 25, 41, StringToText(""), "Assets\\Textures\\white.dds", c_triggerImageTypeNormal, false, Color(255,255,255), c_triggerBlendModeNormal);
+    gv_sCOBAControlUnderline = DialogControlLastCreated();
+    libNtve_gf_SetDialogItemRenderPriority(gv_sCOBAControlUnderline, 920, PlayerGroupAll());
+    DialogControlSetVisible(gv_sCOBAControlUnderline, PlayerGroupAll(), false);
+    libNtve_gf_CreateDialogItemLabel(gv_sCOBAOrderDialog, c_ORDER_COST_W, c_ORDER_BUTTON_H, c_anchorTopLeft, lv_costX, 0, StringToText(""), Color(100,100,100), false, 0.0);
+    gv_sCOBAOrderCost = DialogControlLastCreated();
+    libNtve_gf_SetDialogItemStyle(gv_sCOBAOrderCost, "SCOBAHudLineLeft", PlayerGroupAll());
     DialogSetVisible(gv_sCOBAOrderDialog, PlayerGroupAll(), false);
 }
 

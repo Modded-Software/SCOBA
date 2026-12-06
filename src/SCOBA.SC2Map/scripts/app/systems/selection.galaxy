@@ -61,6 +61,10 @@ void gt_NewUnitSelection_Init () {
 unit gf_HeroUnit (int lp_player) {
     unit lv_hero;
 
+    // A driven squad member is the body to keep selected (REQ-SQUAD).
+    if (gv_squadLimited[lp_player] && UnitIsValid(gv_tPSUNIT[lp_player])) {
+        return gv_tPSUNIT[lp_player];
+    }
     if (lp_player == 1) {
         if (gv_heroSwitchReady && UnitIsValid(gv_heroActive)) {
             lv_hero = gv_heroActive;

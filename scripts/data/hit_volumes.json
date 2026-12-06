@@ -23678,6 +23678,12 @@
    "reason": "no actor or model file",
    "source": "none"
   },
+  "Critter": {
+   "actors": [],
+   "inputs": "e61c8f91165477ec61ebf5ab4597d840f5a164c4e16812614c95fe51fea3c11e",
+   "reason": "no actor or model file",
+   "source": "none"
+  },
   "CruiserBike": {
    "actor": "CruiserBike",
    "actorScale": [
@@ -154077,6 +154083,12 @@
    "zmax": 0.0,
    "zmin": 0.0
   },
+  "SS_BackgroundSpace": {
+   "actors": [],
+   "inputs": "e61c8f91165477ec61ebf5ab4597d840f5a164c4e16812614c95fe51fea3c11e",
+   "reason": "no actor or model file",
+   "source": "none"
+  },
   "SS_BackgroundSpace00": {
    "actor": "SS_BackgroundSpace00",
    "actorScale": [
@@ -159759,6 +159771,12 @@
    "source": "fuzzy",
    "zmax": 1.2127,
    "zmin": -0.0577
+  },
+  "SentryCampaignBase": {
+   "actors": [],
+   "inputs": "e61c8f91165477ec61ebf5ab4597d840f5a164c4e16812614c95fe51fea3c11e",
+   "reason": "no actor or model file",
+   "source": "none"
   },
   "SentryFenixACGluescreenDummy": {
    "actors": [
@@ -188504,6 +188522,12 @@
    "source": "fuzzy",
    "zmax": 0.7491,
    "zmin": -0.6698
+  },
+  "VoidRayCampaignBase": {
+   "actors": [],
+   "inputs": "e61c8f91165477ec61ebf5ab4597d840f5a164c4e16812614c95fe51fea3c11e",
+   "reason": "no actor or model file",
+   "source": "none"
   },
   "VoidRayShakuras": {
    "actor": "VoidRayShakuras",

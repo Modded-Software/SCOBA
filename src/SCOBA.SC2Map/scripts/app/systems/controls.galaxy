@@ -14,7 +14,7 @@ bool gf_UnitIsHero (unit lp_unit) {
 bool gf_ControlRegular (int lp_player) {
     unit lv_u = gv_tPSUNIT[lp_player];
 
-    return UnitIsValid(lv_u) && !gf_UnitIsHero(lv_u);
+    return UnitIsValid(lv_u) && !gf_UnitIsHero(lv_u) && !gv_squadLimited[lp_player];
 }
 
 bool gf_TpsActive (int lp_player) {

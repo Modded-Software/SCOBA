@@ -1,0 +1,176 @@
+// Module: systems/squad/squad_level
+// Squad member progression (REQ-SQUAD R-SQUAD-5, 6). A member levels like
+// the hero (gf_XpLevelCost), but its stats follow a pre-defined build
+// direction per unit type instead of random points. A dead member is
+// revivable for 50 minerals and 10 gas per its level. The seat record
+// (type, level, XP, position) survives the death, so a revive restores it.
+
+const fixed c_SQUAD_XP_SHARE = 0.5;   // each member's share of the player's kill XP
+const int c_SQUAD_STATS = 5;
+
+trigger gt_SquadDeath;
+
+// The build direction: stat points per level for a unit type. The five
+// stats are life, life regen, energy, energy regen, speed (gf_HeroStatProp).
+int gf_SquadBuild (string lp_type, int lp_stat) {
+    if (lp_type == "Marine" || lp_type == "Marauder" || lp_type == "Firebat" || lp_type == "Reaper" || lp_type == "Ghost" || lp_type == "SpecOpsGhost" || lp_type == "Hellion") {
+        if (lp_stat == 0) { return 2; }
+        if (lp_stat == 1) { return 1; }
+        if (lp_stat == 4) { return 1; }
+        return 0;
+    }
+    if (lp_type == "Medic" || lp_type == "Medivac" || lp_type == "Raven" || lp_type == "ScienceVessel") {
+        if (lp_stat == 2) { return 2; }
+        if (lp_stat == 0) { return 1; }
+        if (lp_stat == 1) { return 1; }
+        if (lp_stat == 3) { return 1; }
+        return 0;
+    }
+    if (lp_type == "SCV" || lp_type == "MULE" || lp_type == "Drone" || lp_type == "Probe") {
+        if (lp_stat == 4) { return 2; }
+        if (lp_stat == 0) { return 1; }
+        return 0;
+    }
+    if (lp_type == "SiegeTank" || lp_type == "Thor" || lp_type == "Goliath" || lp_type == "Diamondback" || lp_type == "WidowMine") {
+        if (lp_stat == 0) { return 3; }
+        if (lp_stat == 1) { return 1; }
+        return 0;
+    }
+    if (lp_type == "Viking" || lp_type == "Banshee" || lp_type == "Battlecruiser" || lp_type == "Liberator" || lp_type == "Phoenix" || lp_type == "VoidRay" || lp_type == "Carrier" || lp_type == "Tempest" || lp_type == "Corruptor" || lp_type == "Mutalisk" || lp_type == "BroodLord") {
+        if (lp_stat == 2) { return 2; }
+        if (lp_stat == 0) { return 1; }
+        if (lp_stat == 3) { return 1; }
+        if (lp_stat == 4) { return 1; }
+        return 0;
+    }
+    return 1;
+}
+
+// Write every stat of a member: its base normal value plus the build's
+// percent per level. Speed is a property here; the hero's buff stacks stay the hero's.
+void gf_SquadApplyStats (int lp_player, int lp_slot, unit lp_u) {
+    string lv_type = gv_squadType[lp_player][lp_slot];
+    int lv_level = gv_squadLevel[lp_player][lp_slot];
+    int lv_stat;
+    fixed lv_base;
+    fixed lv_value;
+
+    if (!UnitIsValid(lp_u) || lv_level <= 0) {
+        return;
+    }
+    for (lv_stat = 0; lv_stat < c_SQUAD_STATS; lv_stat += 1) {
+        lv_base = UnitGetPropertyFixed(lp_u, gf_HeroStatProp(lv_stat), c_unitPropNormal);
+        lv_value = lv_base + (lv_base * IntToFixed(lv_level * gf_SquadBuild(lv_type, lv_stat)) * c_STAT_PERCENT_STEP) / 100.0;
+        UnitSetPropertyFixed(lp_u, gf_HeroStatProp(lv_stat), lv_value);
+    }
+}
+
+// Remember a seat's unit so a revive can rebuild it (R-SQUAD-5).
+void gf_SquadRecord (int lp_player, int lp_slot, unit lp_u) {
+    gv_squadType[lp_player][lp_slot] = UnitGetType(lp_u);
+    gv_squadPos[lp_player][lp_slot] = UnitGetPosition(lp_u);
+}
+
+void gf_SquadLevelUp (int lp_player, int lp_slot) {
+    gv_squadLevel[lp_player][lp_slot] += 1;
+    gv_squadLevelUps[lp_player] += 1;
+    gf_SquadApplyStats(lp_player, lp_slot, gv_squadMember[lp_player][lp_slot]);
+}
+
+// A member's XP and its level-ups, the hero's cost curve (gf_XpLevelCost).
+void gf_SquadMemberXp (int lp_player, int lp_slot, int lp_amount) {
+    int lv_threshold;
+
+    if (lp_amount <= 0 || gv_squadDead[lp_player][lp_slot]) {
+        return;
+    }
+    gv_squadXp[lp_player][lp_slot] += lp_amount;
+    lv_threshold = gf_XpLevelCost(gv_squadLevel[lp_player][lp_slot]);
+    while (gv_squadXp[lp_player][lp_slot] >= lv_threshold) {
+        gv_squadXp[lp_player][lp_slot] -= lv_threshold;
+        gf_SquadLevelUp(lp_player, lp_slot);
+        lv_threshold = gf_XpLevelCost(gv_squadLevel[lp_player][lp_slot]);
+    }
+}
+
+// The player's kill XP shares to every living member (R-SQUAD-5).
+void gf_SquadDeathXp (int lp_player, int lp_xp) {
+    int lv_slot;
+    int lv_share = FixedToInt(IntToFixed(lp_xp) * c_SQUAD_XP_SHARE);
+
+    for (lv_slot = 0; lv_slot < c_SQUAD_SLOTS; lv_slot += 1) {
+        if (UnitIsValid(gv_squadMember[lp_player][lv_slot]) && !gv_squadDead[lp_player][lv_slot]) {
+            gf_SquadMemberXp(lp_player, lv_slot, lv_share);
+        }
+    }
+}
+
+// A member died: keep its seat record, mark it dead (R-SQUAD-5).
+void gf_SquadMemberDied (unit lp_u) {
+    int lv_p;
+    int lv_slot;
+
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        lv_slot = gf_SquadSlotOf(lv_p, lp_u);
+        if (lv_slot >= 0) {
+            gf_SquadRecord(lv_p, lv_slot, lp_u);
+            gv_squadDead[lv_p][lv_slot] = true;
+            gv_squadDeaths[lv_p] += 1;
+            // The controlled member died: the player gets the hero back.
+            if (gv_squadLimited[lv_p] && gv_tPSUNIT[lv_p] == lp_u) {
+                gf_SquadRestore(lv_p);
+            }
+            gf_SquadPortraitsApply(lv_p);
+            return;
+        }
+    }
+}
+
+// Revive a dead member for 50 minerals and 10 gas per its level.
+bool gf_SquadRevive (int lp_player, int lp_slot) {
+    int lv_min = gf_SquadReviveMin(gv_squadLevel[lp_player][lp_slot]);
+    int lv_gas = gf_SquadReviveGas(gv_squadLevel[lp_player][lp_slot]);
+    unit lv_u;
+
+    if (lp_slot < 0 || lp_slot >= gv_squadOpen[lp_player] || !gv_squadDead[lp_player][lp_slot]) {
+        return false;
+    }
+    if (gv_squadType[lp_player][lp_slot] == "") {
+        return false;
+    }
+    if (PlayerGetPropertyInt(lp_player, c_playerPropMinerals) < lv_min || PlayerGetPropertyInt(lp_player, c_playerPropVespene) < lv_gas) {
+        UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText("Not enough minerals or gas"));
+        return false;
+    }
+    PlayerModifyPropertyInt(lp_player, c_playerPropMinerals, c_playerPropOperSubtract, lv_min);
+    PlayerModifyPropertyInt(lp_player, c_playerPropVespene, c_playerPropOperSubtract, lv_gas);
+    UnitCreate(1, gv_squadType[lp_player][lp_slot], c_unitCreateIgnorePlacement, lp_player, gv_squadPos[lp_player][lp_slot], 0.0);
+    lv_u = UnitLastCreated();
+    if (!UnitIsValid(lv_u)) {
+        return false;
+    }
+    UnitSetCustomValue(lv_u, c_HIRE_MARK, 1.0);
+    gv_squadMember[lp_player][lp_slot] = lv_u;
+    gv_squadDead[lp_player][lp_slot] = false;
+    gv_squadRevives[lp_player] += 1;
+    gf_SquadApplyStats(lp_player, lp_slot, lv_u);
+    gf_SquadPortraitsApply(lp_player);
+    return true;
+}
+
+bool gt_SquadDeath_Func (bool testConds, bool runActions) {
+    unit lv_victim = EventUnit();
+
+    if (!runActions || !UnitIsValid(lv_victim)) {
+        return true;
+    }
+    if (gf_SquadHired(lv_victim)) {
+        gf_SquadMemberDied(lv_victim);
+    }
+    return true;
+}
+
+void gt_SquadDeath_Init () {
+    gt_SquadDeath = TriggerCreate("gt_SquadDeath_Func");
+    TriggerAddEventUnitDied(gt_SquadDeath, null);
+}

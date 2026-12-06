@@ -64,7 +64,7 @@
         <EditorCategories value="Race:Terran"/>
         <TintRacially value="1"/>
         <Name value="Weapon Attack"/>
-        <Tooltip value="Attack a target. The ring shows the weapon cooldown. The button is disabled while the weapon recharges."/>
+        <Tooltip value="Attack a target. The ring shows the weapon cooldown. Right click the button: Attack auto on or off. Auto attacks the closest enemy on its own; off fires one shot per command."/>
     </CButton>
     <!-- The Guardian Angel Medivac's drop (REQ-UPGRADES R-UPG-63). The
          icon is the game's own Medivac unload icon. -->

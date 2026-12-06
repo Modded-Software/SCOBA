@@ -262,6 +262,11 @@ def check_stat_random(checks: Checks) -> None:
 
 POOL_ROWS = ("t0", "full", "half", "life", "energy", "top")
 POOLS = (("Life", "BarHp", "HP"), ("Energy", "BarNrg", "energy"))
+# The fill tint at full life / energy, percent per channel (ui/player_bars).
+HP_FULL = (30, 100, 30)
+HP_EMPTY_R = 100
+NRG_FULL = (20, 60, 100)
+TINT_SLACK = 1  # FixedToInt truncates the channel
 
 
 def _pool_bars(checks: Checks, s: str, t: str) -> None:
@@ -288,6 +293,30 @@ def _pool_bars(checks: Checks, s: str, t: str) -> None:
             cur <= top and bar_cur <= bar_top,
             f"unit={cur}/{top} bar={bar_cur}/{bar_top}",
         )
+        # The fill tint follows the remaining share (operator 2026-12-06):
+        # life green to red, energy to black.
+        share = cur / top
+        if bar_key == "BarHp":
+            want = (
+                round(HP_FULL[0] + (HP_EMPTY_R - HP_FULL[0]) * (1.0 - share)),
+                round(HP_FULL[1] * share),
+                round(HP_FULL[2] * share),
+            )
+        else:
+            want = (
+                round(NRG_FULL[0] * share),
+                round(NRG_FULL[1] * share),
+                round(NRG_FULL[2] * share),
+            )
+        for channel, key in zip(want, ("R", "G", "B"), strict=True):
+            got = n(f"{bar_key}{key}")
+            _ok(
+                checks,
+                s,
+                f"{t} {name} tint {key}",
+                got is not None and abs(got - channel) <= TINT_SLACK,
+                f"got={got} want={channel}",
+            )
 
 
 def _pool_grew(at: Scope, pool: Change, name: str) -> None:

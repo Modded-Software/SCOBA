@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="us-ascii"?>
+<Catalog>
+    <!-- The squad Attack button (REQ-SQUAD R-SQUAD-10): shown and usable
+         only on a unit with the SCOBASquadDriven behavior. -->
+    <CRequirement id="SCOBASquadDriven">
+        <NodeArray index="Use" Link="SCOBASquadDrivenCount"/>
+        <NodeArray index="Show" Link="SCOBASquadDrivenCount"/>
+    </CRequirement>
+    <!-- The stock Move, Hold Position, Stop and Attack buttons (R-SQUAD-12):
+         hidden on a driven member. Show node only: no Use node, so the
+         abilities still take orders (WASD moves with "move"). -->
+    <CRequirement id="SCOBASquadCardHide">
+        <NodeArray index="Show" Link="SCOBASquadNotDriven"/>
+    </CRequirement>
+</Catalog>

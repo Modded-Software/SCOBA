@@ -14,6 +14,16 @@ fixed gf_MoveSpeed (unit lp_u) {
     return UnitGetPropertyFixed(lp_u, c_unitPropMovementSpeed, c_unitPropCurrent);
 }
 
+// A driven squad member's Stop is hidden, and a hidden command refuses
+// orders (squad run 20261206-221107): it stops with a move to where it
+// stands (R-SQUAD-15).
+order gf_MoveStopOrder (unit lp_u) {
+    if (UnitBehaviorCount(lp_u, c_SQUAD_DRIVEN) > 0) {
+        return OrderTargetingPoint(AbilityCommand("move", 0), UnitGetPosition(lp_u));
+    }
+    return Order(AbilityCommand("stop", 0));
+}
+
 fixed gf_MoveTargetDist (unit lp_u) {
     return MaxF(c_ANIM_MOVE_TARGET, gf_MoveSpeed(lp_u) * c_MOVE_TARGET_TIME);
 }
@@ -107,6 +117,11 @@ void gf_MoveKeysApply (int lp_player) {
     if (gf_ControlRegular(lp_player)) {
         lv_a = false;
         lv_d = false;
+    }
+    // A controlled squad member walks toward the camera on S (R-SQUAD-8).
+    if (gv_squadLimited[lp_player]) {
+        lv_w = lv_w || lv_s;
+        lv_s = false;
     }
     if (lv_w && lv_s) {
         lv_w = !gv_keyBackLast[lp_player];

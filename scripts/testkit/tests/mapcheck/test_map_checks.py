@@ -171,14 +171,35 @@ class HeroDataTest(unittest.TestCase):
         passes(hero_data.check_card_layout, catalog(card + card))
         # Negative: one hero's card only.
         self.assertIn("missing toggle buttons", failure(hero_data.check_card_layout, catalog(card)))
-        wrong = card.replace('Face="SCOBAAutoAttackOn"', 'Face="SCOBAAutoAttackOff"')
+        wrong = card.replace('Face="SCOBARightClickMove"', 'Face="SCOBARightClickStand"')
         self.assertIn(
-            "SCOBAAutoAttackToggle,On must be SCOBAAutoAttackOn",
+            "SCOBARightClickToggle,On must be SCOBARightClickMove",
             failure(hero_data.check_card_layout, catalog(card + wrong)),
         )
         mode = '<LayoutButtons AbilCmd="SCOBATPSToggle,On" Face="SCOBAControlTPS"/>'
         self.assertIn(
             "must not be on the command card", failure(hero_data.check_card_layout, catalog(card + card + mode))
+        )
+        # Attack auto/single moved to the Weapon Attack autocast: no card button.
+        auto = '<LayoutButtons AbilCmd="SCOBAAutoAttackToggle,On" Face="SCOBAAutoAttackOn"/>'
+        self.assertIn(
+            "SCOBAAutoAttackToggle must not be on the command card",
+            failure(hero_data.check_card_layout, catalog(card + card + auto)),
+        )
+
+    def test_attack_autocast(self) -> None:
+        good = (
+            '<CAbilEffectTarget id="SCOBAAutoAttackStatus"><Flags index="AutoCast" value="1"/>'
+            '<AutoCastFilters value="-;Self,Player,Ally,Neutral,Enemy"/></CAbilEffectTarget>'
+        )
+        passes(hero_data.check_attack_autocast, catalog(good))
+        self.assertIn(
+            "must allow autocast",
+            failure(hero_data.check_attack_autocast, catalog(good.replace('value="1"', 'value="0"'))),
+        )
+        self.assertIn(
+            "must exclude every target",
+            failure(hero_data.check_attack_autocast, catalog(good.replace(",Enemy", ""))),
         )
 
     def test_auto_twin(self) -> None:

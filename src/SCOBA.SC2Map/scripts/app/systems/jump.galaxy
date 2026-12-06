@@ -252,6 +252,11 @@ bool gf_JumpPress (int lp_player) {
     unit lv_hero = gv_tPSUNIT[lp_player];
 
     gv_jumpPresses[lp_player] += 1;
+    // A driven squad member has no jump (REQ-SQUAD R-SQUAD-15).
+    if (gv_squadLimited[lp_player]) {
+        gv_jumpRejects[lp_player] += 1;
+        return false;
+    }
     if (UnitIsValid(lv_hero) && UnitIsAlive(lv_hero) && gf_JumpAirborne(lp_player) && gv_jumpUnit[lp_player] == lv_hero && gf_JumpAirPress(lp_player)) {
         return true;
     }

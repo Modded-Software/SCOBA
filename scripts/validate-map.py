@@ -36,6 +36,7 @@ from mapgen.melee_map import check as check_melee_map
 from mapgen.player_slots import check as check_player_slots
 from mapgen.player_slots import check_script as check_roster_script
 from mapgen.resources.build import check as check_resources
+from mapgen.squad_attack_status import check as check_squad_attack_status
 from mapgen.zone_flag import check as check_zone_flag
 from validate_assets import (
     check_actor_events,
@@ -54,6 +55,7 @@ def check_data(map_dir: Path) -> None:
     check_skybox_flip(map_dir)
     check_footfall_fx(map_dir)
     check_actor_events(map_dir)
+    fail_all(check_squad_attack_status(map_dir))
 
 
 def check_models(map_dir: Path, script: str) -> None:

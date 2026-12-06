@@ -112,10 +112,54 @@ void gf_ToggleSet (unit lp_unit, string lp_abil, string lp_behavior, bool lp_on)
     }
 }
 
+// The Weapon Attack button of lp_unit: the hero's, or a member's copy. A
+// hero whose parent unit is on the member list (the Viking hero) has both;
+// the hero's own wins.
+string gf_AttackAbil (unit lp_unit) {
+    if (UnitAbilityExists(lp_unit, c_HERO_ATTACK_ABIL)) {
+        return c_HERO_ATTACK_ABIL;
+    }
+    return c_SQUAD_ATTACK_ABIL;
+}
+
+bool gf_AttackAutoCastOn (unit lp_unit) {
+    return UnitCheckAbilCmdState(lp_unit, AbilityCommand(gf_AttackAbil(lp_unit), 0), c_cmdStateIsAutoCast);
+}
+
+// Attack auto/single is the Weapon Attack button's autocast. The script's
+// own switches keep the autocast in step (gt_AttackAutoCast does the
+// reverse for a right click on the button).
 void gf_AttackSingleSet (unit lp_unit, bool lp_single) {
     gf_ToggleSet(lp_unit, c_SCOBA_ATTACK_TOGGLE, c_SCOBA_SINGLE_BEHAVIOR, lp_single);
+    if (UnitIsValid(lp_unit) && gf_AttackAutoCastOn(lp_unit) == lp_single) {
+        UnitIssueOrder(lp_unit, OrderSetAutoCast(AbilityCommand(gf_AttackAbil(lp_unit), 0), !lp_single), c_orderQueueAddToFront);
+    }
+}
+
+// A right click on the Weapon Attack button (hero or member copy) turned
+// its autocast on or off: Attack auto or single for that unit.
+bool gt_AttackAutoCast_Func (bool testConds, bool runActions) {
+    unit lv_u = EventUnit();
+
+    if (!runActions || !UnitIsValid(lv_u)) {
+        return true;
+    }
+    gv_attackAutoCastChanges += 1;
+    gf_ToggleSet(lv_u, c_SCOBA_ATTACK_TOGGLE, c_SCOBA_SINGLE_BEHAVIOR, !gf_AttackAutoCastOn(lv_u));
+    return true;
+}
+
+void gt_AttackAutoCast_Init () {
+    trigger lv_t = TriggerCreate("gt_AttackAutoCast_Func");
+
+    TriggerAddEventUnitAbilityAutoCastChange(lv_t, null, AbilityCommand(c_HERO_ATTACK_ABIL, 0), c_unitAbilAutoCastChangeAll, false);
+    TriggerAddEventUnitAbilityAutoCastChange(lv_t, null, AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), c_unitAbilAutoCastChangeAll, false);
 }
 
 void gf_ChaseStandSet (unit lp_unit, bool lp_stand) {
+    if (!UnitAbilityExists(lp_unit, c_SCOBA_CHASE_TOGGLE)) {
+        gf_ToggleSet(lp_unit, c_SQUAD_CHASE_TOGGLE, c_SCOBA_STAND_BEHAVIOR, lp_stand);
+        return;
+    }
     gf_ToggleSet(lp_unit, c_SCOBA_CHASE_TOGGLE, c_SCOBA_STAND_BEHAVIOR, lp_stand);
 }

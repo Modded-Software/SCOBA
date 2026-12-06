@@ -11,6 +11,8 @@ from testkit.profiles.progress import spec as progress
 
 def pool_row(t: str, life: int, life_max: int, energy: int, energy_max: int) -> BankSection:
     """One gf_PgPoolRow: the unit's pools x 1000, and bars that show them."""
+    hp = life / life_max
+    nrg = energy / energy_max
     return {
         f"{t}Life1000": life * 1000,
         f"{t}LifeMax1000": life_max * 1000,
@@ -20,6 +22,12 @@ def pool_row(t: str, life: int, life_max: int, energy: int, energy_max: int) -> 
         f"{t}BarHpMax": life_max,
         f"{t}BarNrgCur": energy,
         f"{t}BarNrgMax": energy_max,
+        f"{t}BarHpR": int(30 + 70 * (1.0 - hp)),
+        f"{t}BarHpG": int(100 * hp),
+        f"{t}BarHpB": int(30 * hp),
+        f"{t}BarNrgR": int(20 * nrg),
+        f"{t}BarNrgG": int(60 * nrg),
+        f"{t}BarNrgB": int(100 * nrg),
     }
 
 
@@ -73,6 +81,11 @@ class ProgressStatPoolCheckTests(unittest.TestCase):
     def test_bar_with_the_data_max_fails(self) -> None:
         # Operator 2026-11-30: 101/100 after one max HP point.
         self.assertGreater(self.failures(pool_section(fullBarHpMax=100)), 0)
+
+    def test_a_fill_tint_that_ignores_the_share_fails(self) -> None:
+        # Negative: half life still green, half energy still full blue.
+        self.assertGreater(self.failures(pool_section(halfBarHpR=30, halfBarHpG=100)), 0)
+        self.assertGreater(self.failures(pool_section(halfBarNrgB=100)), 0)
 
     def test_energy_bar_with_the_data_max_fails(self) -> None:
         self.assertGreater(self.failures(pool_section(energyBarNrgMax=100)), 0)

@@ -190,6 +190,10 @@ intro-shots: ## Regenerate the intro shot table (ARGS=--check)
 cinematic-expansion: ## Apply the optional cinematic expansion set to the built map (ARGS="--map <folder>" | "--off" | "--check")
 	$(PATHS) $(PYMOD) cinematic_expansion $(ARGS)
 
+.PHONY: squad-attack-units
+squad-attack-units: ## Rewrite scripts/data/squad_attack_units.json, the melee units that get the squad Attack button, from the stock data (ARGS=--check)
+	$(PATHS) $(PYMOD) mapgen.squad_attack_status $(ARGS)
+
 .PHONY: host-test
 host-test: ## Run the named host test modules, no map rebuild (ARGS="testkit.tests.textures.test_edits ...")
 	test -n "$(ARGS)" || { echo "ERROR: name the test modules: make host-test ARGS=<module>" >&2; exit 1; }

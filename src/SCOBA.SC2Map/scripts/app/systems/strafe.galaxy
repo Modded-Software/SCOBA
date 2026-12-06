@@ -49,6 +49,10 @@ void gf_StrafeHoldSync (int lp_player) {
     if (gf_ControlRegular(lp_player)) {
         lv_on = false;
     }
+    // A controlled squad member has no strafe either (R-SQUAD-8).
+    if (gv_squadLimited[lp_player]) {
+        lv_on = false;
+    }
     gf_StrafeHoldSet(lp_player, lv_on);
 }
 
@@ -161,6 +165,6 @@ void gf_AimMoveStop (int lp_player) {
     if (!UnitIsValid(lv_hero)) {
         return;
     }
-    UnitIssueOrder(lv_hero, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    UnitIssueOrder(lv_hero, gf_MoveStopOrder(lv_hero), c_orderQueueReplace);
 }
 

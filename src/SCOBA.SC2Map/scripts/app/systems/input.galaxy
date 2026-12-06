@@ -33,7 +33,10 @@ bool gt_OrderCancel_Func (bool testConds, bool runActions) {
     if (gf_InputHeld(EventPlayer())) {
         return true;
     }
-    if (gv_sCOBAOrderMode[lv_player] == true) {
+    if (gv_squadLimited[lv_player]) {
+        gf_SquadRestore(lv_player);
+    }
+    else if (gv_sCOBAOrderMode[lv_player] == true) {
         gf_OrderExit(lv_player);
     }
     else if (gf_IsHeroPlayer(lv_player) && !gf_TpsActive(lv_player)) {
@@ -61,6 +64,9 @@ bool gt_OrderButton_Func (bool testConds, bool runActions) {
     }
     if (EventDialogControl() == gv_sCOBAOrderButton) {
         gf_OrderPress(lv_player);
+    }
+    else if (EventDialogControl() == gv_sCOBAControlButton) {
+        gf_SquadControl(lv_player, gv_unitTarget[lv_player]);
     }
     return true;
 }

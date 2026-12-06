@@ -1,0 +1,354 @@
+// Module: ui/squad_portraits
+// The squad's screen part (REQ-SQUAD): a vertical line of portrait buttons
+// near the left edge, and the replace and kick dialogs. The state and the
+// rules live in systems/squad. The Attack & Cooldown indicator is the
+// controlled unit's command-card button; there is no floating dialog (R-SQUAD-10).
+
+const int c_SQP_SIZE = 52;
+const int c_SQP_STEP = 58;
+// Left margin matches the health bars (ui/player_bars: dialog x 10).
+const int c_SQP_MARGIN = 10;
+// The strip sits just above the minimap (operator 2026-12-06): the map's
+// top is 312 above the bottom edge, its frame 6 more (ScobaMinimap.SC2Layout),
+// then a 6 px gap.
+const int c_SQP_ABOVE_MAP = 324;
+const string c_SQP_WHITE = "Assets\\Textures\\white.dds";
+const int c_SQP_INLAY = 6;
+// Locked seat: a dim "+" of two white bars inside the button (operator).
+const int c_SQP_PLUS_LEN = 22;
+const int c_SQP_PLUS_W = 4;
+// Layers: backing, button, then icon and "+" on top (as the upgrades card).
+const int c_SQP_Z_BACK = 514;
+const int c_SQP_Z_BUTTON = 515;
+const int c_SQP_Z_ICON = 516;
+// Almost transparent seat backgrounds; the buttons and the "+" stay solid
+// (operator 2026-12-06). Transparency in percent, 100 = invisible, set
+// with DialogControlFadeTransparency. A colour alpha drew the backing solid
+// black (operator screenshot 2026-12-06).
+const fixed c_SQP_BACK_TRANSP = 90.0;
+const fixed c_SQP_SOLID = 0.0;
+// The seat buttons at half transparency (operator 2026-12-06: "50% opaque
+// to see how that looks").
+const fixed c_SQP_BUTTON_TRANSP = 50.0;
+
+int[16] gv_sqpDlg;
+int[16][6] gv_sqpBtn;
+int[16][6] gv_sqpIconCtl;
+int[16][6] gv_sqpPlusH;
+int[16][6] gv_sqpPlusV;
+string[16][6] gv_sqpIcon;      // the seat's last written key: hover lines and icon
+int[16] gv_sqpTipWrites;       // hover writes, for tests
+int[16] gv_sqpBuyDlg;
+int[16] gv_sqpBuyBtn;
+int[16] gv_sqpBuyCancel;
+int[16] gv_sqpReplaceDlg;
+int[16][6] gv_sqpReplaceBtn;
+int[16] gv_sqpUnlockBtn;
+int[16] gv_sqpReplaceCancel;
+int[16] gv_sqpKickDlg;
+int[16][8] gv_sqpKickBtn;
+int[16] gv_sqpKickCancel;
+trigger gt_SquadPortraitsClick;
+
+string gf_SqpUnitIcon (int lp_player, unit lp_u) {
+    string lv_actor = gf_UnitActorId(lp_u);
+
+    if (CatalogEntryIsValid(c_gameCatalogActor, lv_actor)) {
+        return CatalogFieldValueGet(c_gameCatalogActor, lv_actor, "UnitIcon", lp_player);
+    }
+    return "";
+}
+
+// A white.dds image at lp_z and lp_transp percent: the backing and the "+" bars.
+int gf_SqpBar (int lp_player, int lp_w, int lp_h, int lp_x, int lp_y, color lp_color, int lp_z, fixed lp_transp) {
+    libNtve_gf_CreateDialogItemImage(gv_sqpDlg[lp_player], lp_w, lp_h, c_anchorTopLeft, lp_x, lp_y, StringToText(""), c_SQP_WHITE, c_triggerImageTypeNormal, false, lp_color, c_triggerBlendModeNormal);
+    libNtve_gf_SetDialogItemRenderPriority(DialogControlLastCreated(), lp_z, PlayerGroupSingle(lp_player));
+    DialogControlFadeTransparency(DialogControlLastCreated(), PlayerGroupSingle(lp_player), 0.0, lp_transp);
+    return DialogControlLastCreated();
+}
+
+void gf_SquadPortraitsCreate (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_i;
+    int lv_y;
+    int lv_mid;
+
+    DialogCreate(c_SQP_SIZE + 8, c_SQUAD_SLOTS * c_SQP_STEP + 8, c_anchorBottomLeft, c_SQP_MARGIN, c_SQP_ABOVE_MAP, false);
+    gv_sqpDlg[lp_player] = DialogLastCreated();
+    DialogSetImageVisible(DialogLastCreated(), false);
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        lv_y = 4 + lv_i * c_SQP_STEP;
+        lv_mid = (c_SQP_SIZE - c_SQP_PLUS_W) / 2;
+        // A dark backing under every seat: the unhovered button has a face.
+        gf_SqpBar(lp_player, c_SQP_SIZE - 4, c_SQP_SIZE - 4, 6, lv_y + 2, Color(4, 8, 6), c_SQP_Z_BACK, c_SQP_BACK_TRANSP);
+        // The button keeps its default border and hover; the icon and the
+        // "+" are separate images layered inside it (as the upgrades card).
+        // The button alone is translucent: the icon stays at full colour.
+        libNtve_gf_CreateDialogItemButton(gv_sqpDlg[lp_player], c_SQP_SIZE, c_SQP_SIZE, c_anchorTopLeft, 4, lv_y, StringToText(""), StringToText(""), "");
+        gv_sqpBtn[lp_player][lv_i] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemRenderPriority(gv_sqpBtn[lp_player][lv_i], c_SQP_Z_BUTTON, lv_one);
+        DialogControlFadeTransparency(gv_sqpBtn[lp_player][lv_i], lv_one, 0.0, c_SQP_BUTTON_TRANSP);
+        libNtve_gf_CreateDialogItemImage(gv_sqpDlg[lp_player], c_SQP_SIZE - (c_SQP_INLAY * 2), c_SQP_SIZE - (c_SQP_INLAY * 2), c_anchorTopLeft, 4 + c_SQP_INLAY, lv_y + c_SQP_INLAY, StringToText(""), c_SQP_WHITE, c_triggerImageTypeNormal, false, Color(100, 100, 100), c_triggerBlendModeNormal);
+        gv_sqpIconCtl[lp_player][lv_i] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemRenderPriority(gv_sqpIconCtl[lp_player][lv_i], c_SQP_Z_ICON, lv_one);
+        DialogControlSetVisible(gv_sqpIconCtl[lp_player][lv_i], lv_one, false);
+        gv_sqpPlusH[lp_player][lv_i] = gf_SqpBar(lp_player, c_SQP_PLUS_LEN, c_SQP_PLUS_W, 4 + (c_SQP_SIZE - c_SQP_PLUS_LEN) / 2, lv_y + lv_mid, Color(100, 100, 100), c_SQP_Z_ICON, c_SQP_SOLID);
+        gv_sqpPlusV[lp_player][lv_i] = gf_SqpBar(lp_player, c_SQP_PLUS_W, c_SQP_PLUS_LEN, 4 + lv_mid, lv_y + (c_SQP_SIZE - c_SQP_PLUS_LEN) / 2, Color(100, 100, 100), c_SQP_Z_ICON, c_SQP_SOLID);
+    }
+    DialogSetVisible(gv_sqpDlg[lp_player], lv_one, true);
+
+    // The locked seat confirm: the price on Buy, and Cancel (operator).
+    DialogCreate(320, 76, c_anchorCenter, 0, 0, false);
+    gv_sqpBuyDlg[lp_player] = DialogLastCreated();
+    DialogSetImageVisible(DialogLastCreated(), false);
+    libNtve_gf_CreateDialogItemButton(gv_sqpBuyDlg[lp_player], 300, 26, c_anchorTopLeft, 10, 10, StringToText(""), StringToText("Unlock seat"), "");
+    gv_sqpBuyBtn[lp_player] = DialogControlLastCreated();
+    libNtve_gf_CreateDialogItemButton(gv_sqpBuyDlg[lp_player], 300, 26, c_anchorTopLeft, 10, 40, StringToText(""), StringToText("Cancel"), "");
+    gv_sqpBuyCancel[lp_player] = DialogControlLastCreated();
+    DialogSetVisible(gv_sqpBuyDlg[lp_player], lv_one, false);
+
+    DialogCreate(320, 256, c_anchorCenter, 0, 0, false);
+    gv_sqpReplaceDlg[lp_player] = DialogLastCreated();
+    DialogSetImageVisible(DialogLastCreated(), false);
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        libNtve_gf_CreateDialogItemButton(gv_sqpReplaceDlg[lp_player], 300, 26, c_anchorTopLeft, 10, 10 + lv_i * 30, StringToText(""), StringToText(""), "");
+        gv_sqpReplaceBtn[lp_player][lv_i] = DialogControlLastCreated();
+    }
+    libNtve_gf_CreateDialogItemButton(gv_sqpReplaceDlg[lp_player], 300, 26, c_anchorTopLeft, 10, 190, StringToText(""), StringToText("Unlock seat"), "");
+    gv_sqpUnlockBtn[lp_player] = DialogControlLastCreated();
+    libNtve_gf_CreateDialogItemButton(gv_sqpReplaceDlg[lp_player], 300, 26, c_anchorTopLeft, 10, 220, StringToText(""), StringToText("Cancel"), "");
+    gv_sqpReplaceCancel[lp_player] = DialogControlLastCreated();
+    DialogSetVisible(gv_sqpReplaceDlg[lp_player], PlayerGroupSingle(lp_player), false);
+
+    DialogCreate(320, 268, c_anchorCenter, 0, 0, false);
+    gv_sqpKickDlg[lp_player] = DialogLastCreated();
+    DialogSetImageVisible(DialogLastCreated(), false);
+    for (lv_i = 0; lv_i < c_SQUAD_BENCH; lv_i += 1) {
+        libNtve_gf_CreateDialogItemButton(gv_sqpKickDlg[lp_player], 300, 26, c_anchorTopLeft, 10, 10 + lv_i * 28, StringToText(""), StringToText(""), "");
+        gv_sqpKickBtn[lp_player][lv_i] = DialogControlLastCreated();
+    }
+    libNtve_gf_CreateDialogItemButton(gv_sqpKickDlg[lp_player], 300, 26, c_anchorTopLeft, 10, 234, StringToText(""), StringToText("Cancel"), "");
+    gv_sqpKickCancel[lp_player] = DialogControlLastCreated();
+    DialogSetVisible(gv_sqpKickDlg[lp_player], PlayerGroupSingle(lp_player), false);
+}
+
+// A key in the gold of a stock tooltip key, inside a description.
+string gf_SqpKey (string lp_key) {
+    return "<c val=\"" + c_TIP_KEY_COLOR + "\">" + lp_key + "</c>";
+}
+
+// A price as the upgrade card shows it: the wallet's icons, and in red what
+// the player is short of.
+string gf_SqpCostLines (int lp_player, int lp_min, int lp_gas) {
+    string lv_s = gf_TipLine(gf_WalletResourceText(lp_player, "", lp_min, lp_gas, c_TIP_ICON_SIZE));
+
+    if (PlayerGetPropertyInt(lp_player, c_playerPropMinerals) < lp_min) {
+        return lv_s + gf_TipWarn("Not enough minerals");
+    }
+    if (PlayerGetPropertyInt(lp_player, c_playerPropVespene) < lp_gas) {
+        return lv_s + gf_TipWarn("Not enough gas");
+    }
+    return lv_s;
+}
+
+// The hover of a seat in the look of the ability and upgrade panels
+// (ui/tooltips, R-UI-10): the name; the level, state and price as sub
+// lines; what a click does as the description. A unit seat's name is the
+// unit's own; gv_sqpTipType carries its type, gv_sqpTipTitle the others'.
+string[16] gv_sqpTipType;
+string[16] gv_sqpTipTitle;
+
+string gf_SqpTipLines (int lp_player, int lp_i) {
+    unit lv_u = gv_squadMember[lp_player][lp_i];
+    int lv_level = gv_squadLevel[lp_player][lp_i];
+    string lv_seat = gf_TipLine("Seat " + IntToString(lp_i + 1) + " of " + IntToString(c_SQUAD_SLOTS));
+
+    gv_sqpTipType[lp_player] = "";
+    gv_sqpTipTitle[lp_player] = "";
+    if (lp_i >= gv_squadOpen[lp_player]) {
+        gv_sqpTipTitle[lp_player] = "Locked Seat";
+        return lv_seat + gf_SqpCostLines(lp_player, gf_SquadNextMin(lp_player), gf_SquadNextGas(lp_player)) + gf_TipBody("Buy a seat to field one more squad member. Seats open in order.<n/>" + gf_SqpKey("Click") + ": open the next seat.");
+    }
+    if (gv_squadDead[lp_player][lp_i]) {
+        gv_sqpTipType[lp_player] = gv_squadType[lp_player][lp_i];
+        return gf_TipLine("Level " + IntToString(lv_level)) + gf_TipWarn("Dead") + gf_SqpCostLines(lp_player, gf_SquadReviveMin(lv_level), gf_SquadReviveGas(lv_level)) + gf_TipBody(gf_SqpKey("Click") + ": revive it where it fell, at its level.");
+    }
+    if (UnitIsValid(lv_u)) {
+        gv_sqpTipType[lp_player] = UnitGetType(lv_u);
+        lv_seat = gf_TipLine("Level " + IntToString(lv_level) + "     XP " + IntToString(gv_squadXp[lp_player][lp_i]) + " / " + IntToString(gf_XpLevelCost(lv_level)));
+        if (gv_squadLimited[lp_player] && gv_tPSUNIT[lp_player] == lv_u) {
+            lv_seat = lv_seat + gf_TipLine(gf_SqpKey("Under your control"));
+        }
+        return lv_seat + gf_TipBody(gf_SqpKey("Click") + ": make it your target.<n/>" + gf_SqpKey("Ctrl + click") + ": take control of it.<n/>" + gf_SqpKey("Ctrl + C") + ": back to your hero.");
+    }
+    gv_sqpTipTitle[lp_player] = "Empty Seat";
+    return lv_seat + gf_TipBody("Hire a unit with " + gf_SqpKey("Order") + " to fill this seat.");
+}
+
+text gf_SqpTipText (int lp_player, string lp_lines) {
+    if (gv_sqpTipType[lp_player] != "") {
+        return gf_TipTitleText(UnitTypeGetName(gv_sqpTipType[lp_player]), "") + StringToText(lp_lines);
+    }
+    return StringToText(gf_TipTitle(gv_sqpTipTitle[lp_player], "") + lp_lines);
+}
+
+void gf_SquadPortraitsApply (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_i;
+    unit lv_u;
+    string lv_icon;
+    string lv_key;
+    string lv_tip;
+    color lv_color;
+    bool lv_locked;
+
+    if (gv_sqpDlg[lp_player] == c_invalidDialogId) {
+        return;
+    }
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        lv_u = gv_squadMember[lp_player][lv_i];
+        lv_color = Color(100, 100, 100);
+        lv_icon = "";
+        lv_locked = lv_i >= gv_squadOpen[lp_player];
+        lv_tip = gf_SqpTipLines(lp_player, lv_i);
+        // Locked seat: the button and a dim "+", no icon. An empty unlocked
+        // seat: the bare button on its backing, hover only.
+        if (!lv_locked && gv_squadDead[lp_player][lv_i]) {
+            lv_icon = gf_SqpUnitIcon(lp_player, lv_u);
+            lv_color = Color(45, 45, 45);
+        }
+        else if (!lv_locked && UnitIsValid(lv_u)) {
+            lv_icon = gf_SqpUnitIcon(lp_player, lv_u);
+        }
+        // The engine is written only when the seat changes: a write each
+        // tick for every seat of every player slowed the game (the hurt
+        // suite went from 76 s to over 5 min, run 20261206-190456).
+        lv_key = gv_sqpTipType[lp_player] + "|" + gv_sqpTipTitle[lp_player] + "|" + lv_tip + "|" + lv_icon;
+        if (lv_key == gv_sqpIcon[lp_player][lv_i]) {
+            continue;
+        }
+        gv_sqpIcon[lp_player][lv_i] = lv_key;
+        gv_sqpTipWrites[lp_player] += 1;
+        libNtve_gf_SetDialogItemTooltip(gv_sqpBtn[lp_player][lv_i], gf_SqpTipText(lp_player, lv_tip), lv_one);
+        DialogControlSetVisible(gv_sqpPlusH[lp_player][lv_i], lv_one, lv_locked);
+        DialogControlSetVisible(gv_sqpPlusV[lp_player][lv_i], lv_one, lv_locked);
+        DialogControlSetVisible(gv_sqpIconCtl[lp_player][lv_i], lv_one, lv_icon != "");
+        if (lv_icon != "") {
+            libNtve_gf_SetDialogItemImage(gv_sqpIconCtl[lp_player][lv_i], lv_icon, lv_one);
+            libNtve_gf_SetDialogItemColor(gv_sqpIconCtl[lp_player][lv_i], lv_color, lv_one);
+        }
+    }
+}
+
+void gf_SquadAskShow (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_i;
+    unit lv_u;
+
+    if (gv_squadAsk[lp_player] == c_SQUAD_ASK_REPLACE) {
+        for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+            lv_u = gv_squadMember[lp_player][lv_i];
+            if (UnitIsValid(lv_u)) {
+                libNtve_gf_SetDialogItemText(gv_sqpReplaceBtn[lp_player][lv_i], StringToText("Replace " + UnitGetType(lv_u)), lv_one);
+            }
+            else {
+                libNtve_gf_SetDialogItemText(gv_sqpReplaceBtn[lp_player][lv_i], StringToText("Empty seat"), lv_one);
+            }
+        }
+        libNtve_gf_SetDialogItemText(gv_sqpUnlockBtn[lp_player], StringToText("Unlock seat: " + IntToString(gf_SquadNextMin(lp_player)) + " minerals, " + IntToString(gf_SquadNextGas(lp_player)) + " gas"), lv_one);
+        DialogSetVisible(gv_sqpReplaceDlg[lp_player], lv_one, true);
+        DialogSetVisible(gv_sqpKickDlg[lp_player], lv_one, false);
+    }
+    else if (gv_squadAsk[lp_player] == c_SQUAD_ASK_KICK) {
+        for (lv_i = 0; lv_i < c_SQUAD_BENCH; lv_i += 1) {
+            lv_u = gv_squadBench[lp_player][lv_i];
+            if (UnitIsValid(lv_u)) {
+                libNtve_gf_SetDialogItemText(gv_sqpKickBtn[lp_player][lv_i], StringToText("Kick " + UnitGetType(lv_u)), lv_one);
+            }
+            else {
+                libNtve_gf_SetDialogItemText(gv_sqpKickBtn[lp_player][lv_i], StringToText("Empty bench slot"), lv_one);
+            }
+        }
+        DialogSetVisible(gv_sqpKickDlg[lp_player], lv_one, true);
+        DialogSetVisible(gv_sqpReplaceDlg[lp_player], lv_one, false);
+    }
+    else if (gv_squadAsk[lp_player] == c_SQUAD_ASK_BUY) {
+        libNtve_gf_SetDialogItemText(gv_sqpBuyBtn[lp_player], StringToText("Unlock seat: " + IntToString(gf_SquadNextMin(lp_player)) + " minerals, " + IntToString(gf_SquadNextGas(lp_player)) + " gas"), lv_one);
+        DialogSetVisible(gv_sqpBuyDlg[lp_player], lv_one, true);
+    }
+}
+
+void gf_SquadAskHide (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+
+    DialogSetVisible(gv_sqpReplaceDlg[lp_player], lv_one, false);
+    DialogSetVisible(gv_sqpKickDlg[lp_player], lv_one, false);
+    DialogSetVisible(gv_sqpBuyDlg[lp_player], lv_one, false);
+}
+
+// The controlled member's command card: no Stop and no stock Attack; the
+// Attack & Cooldown button (the hero's, given by the build) is the indicator
+// (R-SQUAD-9, 10). Its ring is the button's own cost cooldown. The weapon's
+// cooldown left is kept for tests (gv_squadAttackCdMs).
+void gf_SquadAttackApply (int lp_player) {
+    gv_squadAttackCdMs[lp_player] = gf_SquadAttackCdMs(lp_player);
+}
+
+bool gt_SquadPortraitsClick_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+    int lv_i;
+
+    if (!runActions || gf_InputHeld(lv_p)) {
+        return true;
+    }
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (EventDialogControl() == gv_sqpBtn[lv_p][lv_i]) {
+            if (lv_i >= gv_squadOpen[lv_p]) {
+                gf_SquadBuyAsk(lv_p);
+            }
+            else if (gv_squadDead[lv_p][lv_i]) {
+                gf_SquadRevive(lv_p, lv_i);
+            }
+            else if (gv_squadCtrlHeld[lv_p]) {
+                gf_SquadControl(lv_p, gv_squadMember[lv_p][lv_i]);
+            }
+            else if (UnitIsValid(gv_squadMember[lv_p][lv_i])) {
+                gf_UnitTargetSet(lv_p, gv_squadMember[lv_p][lv_i]);
+            }
+            return true;
+        }
+        if (EventDialogControl() == gv_sqpReplaceBtn[lv_p][lv_i]) {
+            gf_SquadReplace(lv_p, lv_i);
+            return true;
+        }
+    }
+    for (lv_i = 0; lv_i < c_SQUAD_BENCH; lv_i += 1) {
+        if (EventDialogControl() == gv_sqpKickBtn[lv_p][lv_i]) {
+            gf_SquadKick(lv_p, lv_i);
+            return true;
+        }
+    }
+    if (EventDialogControl() == gv_sqpUnlockBtn[lv_p]) {
+        gf_SquadUnlock(lv_p);
+        return true;
+    }
+    if (EventDialogControl() == gv_sqpBuyBtn[lv_p]) {
+        gf_SquadBuyConfirm(lv_p);
+        return true;
+    }
+    if (EventDialogControl() == gv_sqpReplaceCancel[lv_p] || EventDialogControl() == gv_sqpKickCancel[lv_p] || EventDialogControl() == gv_sqpBuyCancel[lv_p]) {
+        gf_SquadCancel(lv_p);
+        return true;
+    }
+    return true;
+}
+
+void gt_SquadPortraits_Init () {
+    int lv_p;
+
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        gf_SquadPortraitsCreate(lv_p);
+    }
+    gt_SquadPortraitsClick = TriggerCreate("gt_SquadPortraitsClick_Func");
+    TriggerAddEventDialogControl(gt_SquadPortraitsClick, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeClick);
+}

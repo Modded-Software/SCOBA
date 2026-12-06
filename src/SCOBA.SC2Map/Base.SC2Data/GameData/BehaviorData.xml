@@ -583,6 +583,13 @@
         <BehaviorCategories index="Permanent" value="1"/>
         <EditorCategories value="AbilityorEffectType:Units"/>
     </CBehaviorBuff>
+    <!-- A squad member the player drives (REQ-SQUAD R-SQUAD-10): the
+         requirement SCOBASquadDriven shows its Attack button. -->
+    <CBehaviorBuff id="SCOBASquadDriven">
+        <InfoFlags index="Hidden" value="1"/>
+        <BehaviorCategories index="Permanent" value="1"/>
+        <EditorCategories value="AbilityorEffectType:Units"/>
+    </CBehaviorBuff>
     <CBehaviorBuff id="SCOBARightClickStandBehavior">
         <InfoFlags index="Hidden" value="1"/>
         <BehaviorCategories index="Permanent" value="1"/>

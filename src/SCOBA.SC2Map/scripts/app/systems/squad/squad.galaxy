@@ -1,0 +1,479 @@
+// Module: systems/squad/squad
+// Squad mechanics (REQ-SQUAD). Hired units join a squad of up to 6 seats,
+// 2 open at the start; the other 4 cost minerals and gas. A full squad
+// asks the player whom to replace; the replaced member waits on a bench
+// of 8; a full bench asks the player to kick one. Portraits on the left
+// target a member, Ctrl + click controls it (limited TPS), Ctrl + C
+// restores the hero. The state lives here; the dialogs and portraits in
+// ui/squad_portraits.
+
+const int c_SQUAD_SLOTS = 6;
+const int c_SQUAD_BENCH = 8;
+const int c_SQUAD_OPEN_START = 2;
+const int c_SQUAD_PLAYERS = 16;
+// The locked seats, in order (operator 2026-12-06). Four seats are locked;
+// the fifth price is the operator's next step, past the squad cap.
+int gf_SquadSeatMin (int lp_i) {
+    if (lp_i == 0) { return 1000; }
+    if (lp_i == 1) { return 2500; }
+    if (lp_i == 2) { return 5000; }
+    if (lp_i == 3) { return 10000; }
+    return 25000;
+}
+
+int gf_SquadSeatGas (int lp_i) {
+    return gf_SquadSeatMin(lp_i);
+}
+// Revive: 50 minerals and 10 gas per the member's level (agent choice).
+const int c_SQUAD_REVIVE_MIN = 50;
+const int c_SQUAD_REVIVE_GAS = 10;
+const int c_SQUAD_ASK_NONE = 0;
+const int c_SQUAD_ASK_REPLACE = 1;
+const int c_SQUAD_ASK_KICK = 2;
+// A locked seat was clicked: the confirm dialog shows its price (operator).
+const int c_SQUAD_ASK_BUY = 3;
+const fixed c_SQUAD_TICK = 0.1;
+
+trigger gt_SquadTick;
+trigger gt_SquadCtrlDown;
+trigger gt_SquadCtrlUp;
+trigger gt_SquadControlKey;
+
+int gf_SquadSlotOf (int lp_player, unit lp_u) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (gv_squadMember[lp_player][lv_i] == lp_u) {
+            return lv_i;
+        }
+    }
+    return -1;
+}
+
+int gf_SquadBenchOf (int lp_player, unit lp_u) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_SQUAD_BENCH; lv_i += 1) {
+        if (gv_squadBench[lp_player][lv_i] == lp_u) {
+            return lv_i;
+        }
+    }
+    return -1;
+}
+
+bool gf_SquadHired (unit lp_u) {
+    return UnitIsValid(lp_u) && (UnitGetCustomValue(lp_u, c_HIRE_MARK) > 0.0);
+}
+
+bool gf_SquadInList (int lp_player, unit lp_u) {
+    return (gf_SquadSlotOf(lp_player, lp_u) >= 0) || (gf_SquadBenchOf(lp_player, lp_u) >= 0);
+}
+
+int gf_SquadFreeSlot (int lp_player) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < gv_squadOpen[lp_player]; lv_i += 1) {
+        if (!UnitIsValid(gv_squadMember[lp_player][lv_i])) {
+            return lv_i;
+        }
+    }
+    return -1;
+}
+
+int gf_SquadFreeBench (int lp_player) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_SQUAD_BENCH; lv_i += 1) {
+        if (!UnitIsValid(gv_squadBench[lp_player][lv_i])) {
+            return lv_i;
+        }
+    }
+    return -1;
+}
+
+int gf_SquadCount (int lp_player) {
+    int lv_i;
+    int lv_n = 0;
+
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (UnitIsValid(gv_squadMember[lp_player][lv_i])) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+int gf_SquadBenchCount (int lp_player) {
+    int lv_i;
+    int lv_n = 0;
+
+    for (lv_i = 0; lv_i < c_SQUAD_BENCH; lv_i += 1) {
+        if (UnitIsValid(gv_squadBench[lp_player][lv_i])) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+// The cost of the next locked seat, 0 when all six are open.
+int gf_SquadNextMin (int lp_player) {
+    int lv_i = gv_squadOpen[lp_player] - c_SQUAD_OPEN_START;
+
+    if (lv_i < 0 || lv_i >= c_SQUAD_SLOTS - c_SQUAD_OPEN_START) {
+        return 0;
+    }
+    return gf_SquadSeatMin(lv_i);
+}
+
+int gf_SquadNextGas (int lp_player) {
+    int lv_i = gv_squadOpen[lp_player] - c_SQUAD_OPEN_START;
+
+    if (lv_i < 0 || lv_i >= c_SQUAD_SLOTS - c_SQUAD_OPEN_START) {
+        return 0;
+    }
+    return gf_SquadSeatGas(lv_i);
+}
+
+int gf_SquadReviveMin (int lp_level) {
+    return c_SQUAD_REVIVE_MIN * lp_level;
+}
+
+int gf_SquadReviveGas (int lp_level) {
+    return c_SQUAD_REVIVE_GAS * lp_level;
+}
+
+// A hired unit joins: a free open seat, else the player picks a member to
+// replace (R-SQUAD-4). The hire itself is already paid (systems/hire).
+void gf_SquadJoin (int lp_player, unit lp_u) {
+    int lv_slot = gf_SquadFreeSlot(lp_player);
+
+    if (!gf_SquadHired(lp_u) || gf_SquadInList(lp_player, lp_u)) {
+        return;
+    }
+    if (lv_slot >= 0) {
+        gv_squadMember[lp_player][lv_slot] = lp_u;
+        gv_squadJoins[lp_player] += 1;
+        gf_SquadRecord(lp_player, lv_slot, lp_u);
+        gf_SquadPortraitsApply(lp_player);
+        return;
+    }
+    gv_squadPending[lp_player] = lp_u;
+    gv_squadAsk[lp_player] = c_SQUAD_ASK_REPLACE;
+    gf_SquadAskShow(lp_player);
+}
+
+// A member onto the bench; a full bench asks the player to kick one.
+void gf_SquadBenchAdd (int lp_player, unit lp_u) {
+    int lv_slot = gf_SquadFreeBench(lp_player);
+
+    if (lv_slot >= 0) {
+        gv_squadBench[lp_player][lv_slot] = lp_u;
+        gf_SquadPortraitsApply(lp_player);
+        return;
+    }
+    gv_squadPending[lp_player] = lp_u;
+    gv_squadAsk[lp_player] = c_SQUAD_ASK_KICK;
+    gf_SquadAskShow(lp_player);
+}
+
+// The picked member leaves for the bench; the pending hire takes its seat.
+void gf_SquadReplace (int lp_player, int lp_slot) {
+    unit lv_old;
+
+    if (gv_squadAsk[lp_player] != c_SQUAD_ASK_REPLACE || lp_slot < 0 || lp_slot >= gv_squadOpen[lp_player]) {
+        return;
+    }
+    lv_old = gv_squadMember[lp_player][lp_slot];
+    gv_squadMember[lp_player][lp_slot] = gv_squadPending[lp_player];
+    gf_SquadRecord(lp_player, lp_slot, gv_squadPending[lp_player]);
+    gv_squadPending[lp_player] = null;
+    gv_squadAsk[lp_player] = c_SQUAD_ASK_NONE;
+    gv_squadReplaces[lp_player] += 1;
+    gf_SquadAskHide(lp_player);
+    gf_SquadPortraitsApply(lp_player);
+    if (UnitIsValid(lv_old)) {
+        gf_SquadBenchAdd(lp_player, lv_old);
+    }
+}
+
+// The picked bench member leaves the list; the unit stays the player's.
+void gf_SquadKick (int lp_player, int lp_slot) {
+    unit lv_wait;
+
+    if (gv_squadAsk[lp_player] != c_SQUAD_ASK_KICK || lp_slot < 0 || lp_slot >= c_SQUAD_BENCH) {
+        return;
+    }
+    gv_squadBench[lp_player][lp_slot] = null;
+    gv_squadKicks[lp_player] += 1;
+    lv_wait = gv_squadPending[lp_player];
+    gv_squadPending[lp_player] = null;
+    gv_squadAsk[lp_player] = c_SQUAD_ASK_NONE;
+    gf_SquadAskHide(lp_player);
+    if (UnitIsValid(lv_wait)) {
+        gf_SquadBenchAdd(lp_player, lv_wait);
+    }
+    gf_SquadPortraitsApply(lp_player);
+}
+
+// Pay for the next locked seat and open it. Seats open in order.
+bool gf_SquadBuySeat (int lp_player) {
+    int lv_min = gf_SquadNextMin(lp_player);
+    int lv_gas = gf_SquadNextGas(lp_player);
+
+    if (lv_min <= 0) {
+        return false;
+    }
+    if (PlayerGetPropertyInt(lp_player, c_playerPropMinerals) < lv_min || PlayerGetPropertyInt(lp_player, c_playerPropVespene) < lv_gas) {
+        UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText("Not enough minerals or gas"));
+        return false;
+    }
+    PlayerModifyPropertyInt(lp_player, c_playerPropMinerals, c_playerPropOperSubtract, lv_min);
+    PlayerModifyPropertyInt(lp_player, c_playerPropVespene, c_playerPropOperSubtract, lv_gas);
+    gv_squadLastMin[lp_player] = lv_min;
+    gv_squadLastGas[lp_player] = lv_gas;
+    gv_squadOpen[lp_player] += 1;
+    gv_squadUnlocks[lp_player] += 1;
+    return true;
+}
+
+// A locked seat portrait was clicked: confirm the price first (operator).
+void gf_SquadBuyAsk (int lp_player) {
+    if (gv_squadAsk[lp_player] != c_SQUAD_ASK_NONE || gf_SquadNextMin(lp_player) <= 0) {
+        return;
+    }
+    gv_squadAsk[lp_player] = c_SQUAD_ASK_BUY;
+    gf_SquadAskShow(lp_player);
+}
+
+// The confirm dialog's Buy: open the seat, close the dialog.
+bool gf_SquadBuyConfirm (int lp_player) {
+    bool lv_ok;
+
+    if (gv_squadAsk[lp_player] != c_SQUAD_ASK_BUY) {
+        return false;
+    }
+    lv_ok = gf_SquadBuySeat(lp_player);
+    gv_squadAsk[lp_player] = c_SQUAD_ASK_NONE;
+    gf_SquadAskHide(lp_player);
+    gf_SquadPortraitsApply(lp_player);
+    return lv_ok;
+}
+
+// Buy the next locked seat and seat the pending hire there.
+bool gf_SquadUnlock (int lp_player) {
+    int lv_slot = gv_squadOpen[lp_player];
+
+    if (gv_squadAsk[lp_player] != c_SQUAD_ASK_REPLACE) {
+        return false;
+    }
+    if (!gf_SquadBuySeat(lp_player)) {
+        return false;
+    }
+    gv_squadMember[lp_player][lv_slot] = gv_squadPending[lp_player];
+    gf_SquadRecord(lp_player, lv_slot, gv_squadPending[lp_player]);
+    gv_squadPending[lp_player] = null;
+    gv_squadAsk[lp_player] = c_SQUAD_ASK_NONE;
+    gf_SquadAskHide(lp_player);
+    gf_SquadPortraitsApply(lp_player);
+    return true;
+}
+
+void gf_SquadCancel (int lp_player) {
+    gv_squadPending[lp_player] = null;
+    gv_squadAsk[lp_player] = c_SQUAD_ASK_NONE;
+    gf_SquadAskHide(lp_player);
+}
+
+// The body the player leaves: the same cleanup as the hero switch. No aim,
+// strafe, order mode, UI target or pending shot carries over; the body
+// loses direct control and stops where it stands (operator 2026-12-06).
+void gf_SquadRelease (int lp_player) {
+    unit lv_old = gv_tPSUNIT[lp_player];
+
+    gf_AimEnd(lp_player);
+    gf_StrafeHoldSet(lp_player, false);
+    if (gv_sCOBAOrderMode[lp_player]) {
+        gf_OrderExit(lp_player);
+    }
+    gf_PncCancel(lp_player);
+    gv_tpsShotKind[lp_player] = c_TPS_SHOT_NONE;
+    gv_tpsShotTarget[lp_player] = null;
+    gv_unitHighlight[lp_player] = null;
+    gf_AnimReset(lp_player);
+    if (!UnitIsValid(lv_old)) {
+        return;
+    }
+    UnitBehaviorRemove(lv_old, "UnitDirectControl", 1);
+    if (gf_SquadHired(lv_old)) {
+        UnitBehaviorRemove(lv_old, c_SCOBA_TPS_BEHAVIOR, 1);
+        // Its buttons go; its stock buttons come back (data requirement
+        // SCOBASquadCardHide); Chase back to Move.
+        gf_ChaseStandSet(lv_old, false);
+        UnitBehaviorRemove(lv_old, c_SQUAD_DRIVEN, c_unitBehaviorCountAll);
+    }
+    UnitIssueOrder(lv_old, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+}
+
+// The camera moves to lp_new. A follow adds to the engine's group, so the
+// old body must leave it, or the camera follows the middle of both (squad
+// run 20261206-171231). Removing only the old body left the camera behind
+// the walking member (run 20261206-172304). Pan before the stop left the
+// camera target 2.5 off the member until the refollow watchdog (run
+// 20261206-173411): stop every follow, then pan, then follow the new body.
+void gf_SquadFollowSwap (int lp_player, unit lp_new) {
+    gf_CameraFollowStop(lp_player);
+    CameraPan(lp_player, UnitGetPosition(lp_new), 0.0, -1, 10.0, false);
+    CameraFollowUnitGroup(lp_player, libNtve_gf_ConvertUnitToUnitGroup(lp_new), true, false);
+}
+
+// A member bind: direct control and a camera that follows the member at
+// its own arm and height, but none of the hero's stats, skills, upgrades
+// or forced Point&Click. The member keeps its own build and actors
+// (R-SQUAD-6, 8). gv_heroActive stays the hero: the member is no body of
+// the developer hero switch.
+void gf_SquadBindMember (int lp_player, unit lp_u) {
+    gv_tPSUNIT[lp_player] = lp_u;
+    gf_CombatSyncRoot(lp_player);
+    gf_AnimReset(lp_player);
+    UnitBehaviorRemove(lp_u, "UnitDirectControl", 1);
+    UnitBehaviorAdd(lp_u, "UnitDirectControl", lp_u, 1);
+    UnitSetState(lp_u, c_unitStateStatusBar, false);
+    // Pan and follow first, the blended arm after: a pan inside the arm
+    // blend sent the camera target to (12, 8) every loop (squad_bisect,
+    // run 20261206-181913). The hero return uses the same order.
+    gf_SquadFollowSwap(lp_player, lp_u);
+    CameraSetValue(lp_player, c_cameraValueDistance, gf_CameraArm(lp_u), 0.5, -1, 10);
+    gv_cameraDistanceDesired[lp_player] = gf_CameraArm(lp_u);
+    gf_CameraHeightApply(lp_player, 0.5);
+    CameraUseHeightSmoothing(lp_player, false);
+    gf_ControlApply(lp_player);
+    UnitClearSelection(lp_player);
+    UnitSelect(lp_u, lp_player, true);
+}
+
+// Limited TPS of a hired unit (R-SQUAD-7, 8): the same bind as a hero body,
+// but the unit keeps its own actors, weapons and lack of hero mobility.
+void gf_SquadControl (int lp_player, unit lp_u) {
+    if (!gf_SquadHired(lp_u) || UnitGetOwner(lp_u) != lp_player || !UnitIsAlive(lp_u)) {
+        return;
+    }
+    if (gv_squadLimited[lp_player] && gv_tPSUNIT[lp_player] == lp_u) {
+        return;
+    }
+    if (!gv_squadLimited[lp_player]) {
+        gv_squadHero[lp_player] = gv_tPSUNIT[lp_player];
+    }
+    gf_SquadRelease(lp_player);
+    gv_squadLimited[lp_player] = true;
+    gf_SquadBindMember(lp_player, lp_u);
+    gv_squadControls[lp_player] += 1;
+    // The Attack button takes the Move slot, the Chase toggle the attack
+    // slot. The Move, Hold, Stop and Attack buttons hide by the data
+    // requirement SCOBASquadCardHide; the abilities stay, so WASD still
+    // moves (R-SQUAD-10, 12, 13). Attack auto/single follows the button's
+    // autocast (R-SQUAD-14).
+    UnitBehaviorAdd(lp_u, c_SQUAD_DRIVEN, lp_u, 1);
+    gf_AttackSingleSet(lp_u, !UnitCheckAbilCmdState(lp_u, AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), c_cmdStateIsAutoCast));
+    // An arbitrary unit has no SCOBATPSToggle ability: give it the TPS
+    // behavior directly and apply the mode (R-SQUAD-7).
+    UnitBehaviorAdd(lp_u, c_SCOBA_TPS_BEHAVIOR, lp_u, 1);
+    gf_ControlModeApply(lp_player);
+    gf_SquadPortraitsApply(lp_player);
+}
+
+void gf_SquadRestore (int lp_player) {
+    unit lv_hero = gv_squadHero[lp_player];
+
+    if (!gv_squadLimited[lp_player] || !UnitIsValid(lv_hero)) {
+        return;
+    }
+    gf_SquadRelease(lp_player);
+    gv_squadLimited[lp_player] = false;
+    // Pan before the bind's blended arm (see gf_SquadBindMember).
+    gf_SquadFollowSwap(lp_player, lv_hero);
+    gf_HeroBindPlayer(lp_player, lv_hero);
+    gv_squadRestores[lp_player] += 1;
+    UnitAbilityShow(lv_hero, "stop", true);
+    gf_ControlModeApply(lp_player);
+    gf_SquadPortraitsApply(lp_player);
+}
+
+// One attack of the controlled unit on the current target (R-SQUAD-9).
+void gf_SquadAttack (int lp_player) {
+    unit lv_u = gv_tPSUNIT[lp_player];
+    unit lv_target = gv_unitTarget[lp_player];
+
+    if (!gv_squadLimited[lp_player] || !UnitIsValid(lv_u)) {
+        return;
+    }
+    if (!UnitIsValid(lv_target)) {
+        UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText("No target"));
+        return;
+    }
+    UnitIssueOrder(lv_u, OrderTargetingUnit(AbilityCommand("attack", 0), lv_target), c_orderQueueReplace);
+}
+
+// The controlled unit's own first weapon cooldown left, ms (R-SQUAD-9).
+int gf_SquadAttackCdMs (int lp_player) {
+    unit lv_u = gv_tPSUNIT[lp_player];
+
+    if (!UnitIsValid(lv_u) || UnitWeaponCount(lv_u) < 1) {
+        return 0;
+    }
+    return FixedToInt(UnitWeaponPeriodRemaining(lv_u, 1) * 1000.0);
+}
+
+bool gt_SquadTick_Func (bool testConds, bool runActions) {
+    int lv_p;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        gf_SquadPortraitsApply(lv_p);
+        gf_SquadAttackApply(lv_p);
+    }
+    return true;
+}
+
+bool gt_SquadCtrlDown_Func (bool testConds, bool runActions) {
+    if (runActions) {
+        gv_squadCtrlHeld[EventPlayer()] = true;
+    }
+    return true;
+}
+
+bool gt_SquadCtrlUp_Func (bool testConds, bool runActions) {
+    if (runActions) {
+        gv_squadCtrlHeld[EventPlayer()] = false;
+    }
+    return true;
+}
+
+// Ctrl + O: control the hired target (R-SQUAD-4).
+bool gt_SquadControlKey_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (!runActions || gf_InputHeld(lv_p)) {
+        return true;
+    }
+    gf_SquadControl(lv_p, gv_unitTarget[lv_p]);
+    return true;
+}
+
+void gt_Squad_Init () {
+    int lv_p;
+
+    for (lv_p = 0; lv_p < c_SQUAD_PLAYERS; lv_p += 1) {
+        gv_squadOpen[lv_p] = c_SQUAD_OPEN_START;
+        gv_squadAsk[lv_p] = c_SQUAD_ASK_NONE;
+    }
+    gt_SquadTick = TriggerCreate("gt_SquadTick_Func");
+    TriggerAddEventTimePeriodic(gt_SquadTick, c_SQUAD_TICK, c_timeGame);
+    gt_SquadCtrlDown = TriggerCreate("gt_SquadCtrlDown_Func");
+    TriggerAddEventKeyPressed(gt_SquadCtrlDown, c_playerAny, c_keyControl, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_SquadCtrlUp = TriggerCreate("gt_SquadCtrlUp_Func");
+    TriggerAddEventKeyPressed(gt_SquadCtrlUp, c_playerAny, c_keyControl, false, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_SquadControlKey = TriggerCreate("gt_SquadControlKey_Func");
+    TriggerAddEventKeyPressed(gt_SquadControlKey, c_playerAny, c_keyO, true, c_keyModifierStateIgnore, c_keyModifierStateRequire, c_keyModifierStateIgnore);
+}

@@ -72,7 +72,7 @@ Out of scope:
 | R-PROG-12 | Random: a point MUST go to one of the five stats, each with the same chance. |
 | R-PROG-13 | The stats panel MUST show, per stat: its icon, its name, its value now with the percent its points give, and a "+" button. |
 | R-PROG-14 | A click with 0 points, or on a row that does not exist, MUST spend nothing. |
-| R-PROG-15 | A max HP point MUST raise the hero's life pool, and a max energy point its energy pool: the hero can hold the new max. The hero's life and energy bars and the target bar MUST show the unit's max now instead of its data value. A bar MUST NOT read more than its max (operator 2026-11-30: `101/100` after one max HP point). A point MUST NOT fill the pool and MUST NOT take from it. |
+| R-PROG-15 | A max HP point MUST raise the hero's life pool, and a max energy point its energy pool: the hero can hold the new max. The hero's life and energy bars and the target bar MUST show the unit's max now instead of its data value. A bar MUST NOT read more than its max (operator 2026-11-30: `101/100` after one max HP point). A point MUST NOT fill the pool and MUST NOT take from it. The fill tint follows R-PROG-91. |
 | R-PROG-16 | The stat points are the player's. Every stat MUST hold on the body the player plays, from the moment it is bound: at the start, after a hero switch, after a hero return. With no points the body MUST have its data values. |
 | R-PROG-17 | Movement speed points MUST join every other change of the hero's speed instead of replacing it (operator 2026-11-30: the slow walk no longer slowed the hero). A hero with points MUST slow walk at the slow walk's share of its speed with those points (REQ-SLOW-WALK R-SLOW-23). No script MUST write the movement speed property of a hero. |
 
@@ -150,6 +150,8 @@ starting values, accepted with the plan; playtests tune them.
 | R-PROG-88 | The row rule of R-PROG-67 (one slot and key per row: Q E R F V, bottom row) MUST hold for all four trees on Tosh and Kerrigan. The ultimates MUST share one more slot and key, used by no row skill and no other hero command (agent; the slot is chosen from the data sheet). |
 | R-PROG-89 | Tosh and Kerrigan MUST both be able to cast all 24 skills. |
 | R-PROG-90 | Operator: a skill's power MUST NOT grow with the hero's level. Unit and point targets MUST keep the stock SC2 cursor targeting. |
+| R-PROG-91 | The remaining life in the HUD bar MUST turn progressively from green to red as life falls, and the remaining energy MUST fade progressively to black as it is spent (operator 2026-12-06). The empty part of a bar keeps its background. |
+| R-PROG-92 | The Psi Barrier bubble around the hero MUST be half its stock size (operator 2026-12-06). |
 
 ### 3.8 Kill line
 

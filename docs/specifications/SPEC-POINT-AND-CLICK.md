@@ -99,9 +99,14 @@ The `RazorTalons` damage checks were removed on operator order.
 
 - Behavior `SCOBAAttackSingle` marks Attack `single`. It carries `Passive`
   (F1) and disables the three auto weapons (5.2). [tested]
-- The toggle ability `SCOBAAutoAttackToggle` toggles that behavior. The `On`
-  command face reads `Attack: Auto`, the `Off` face reads `Attack: Single`.
-  Each face names the current state. [built]
+- The toggle ability `SCOBAAutoAttackToggle` toggles that behavior. It has
+  no card button since 2026-12-06 (R-PNC-49a): slot 3 is empty.
+  `SCOBAAutoAttackStatus` has `AutoCast`; a right click on it toggles the
+  autocast, and `gt_AttackAutoCast` (systems/combat_fsm) sets the behavior
+  to the opposite. `gf_AttackSingleSet` sets the autocast back. Its
+  `AutoCastFilters` exclude every target, so the engine never casts it.
+  [tested] `squad/squad_card`. The autocast ring look is [operator].
+  `mapgen/checks/hero_data` fails a card button for the toggle.
 - Switching to `single` applies `SCOBAAttackEnd` (F2). [tested]
   `auto_to_single`
 - Attack `auto` uses engine acquisition: `DefaultAcquireLevel=Offensive` on
@@ -654,10 +659,11 @@ hits, a real keyboard and mouse, holds longer than 2 s, the jump key.
 `ButtonData.xml` [built]:
 
 - `SCOBAControlPNC`: `Controls: WASD / Point & Click`.
-- `SCOBAAutoAttackOn` / `Off`: `Attack: Auto` / `Attack: Single`.
+- `SCOBAAutoAttackOn` / `Off`: `Attack: Auto` / `Attack: Single`. No card
+  shows them since 2026-12-06 (R-PNC-49a).
+- `SCOBAAutoAttackStatus` tooltip names the right click: Attack auto on/off.
 - `SCOBARightClickMove` / `Stand`: `Chase: Move` / `Chase: Stand`.
-- The `Weapon Attack` tooltip says the button is disabled while the weapon
-  recharges. No test shows that. [planned]
+
 
 Ability ids keep their names. New code uses `Pnc`.
 

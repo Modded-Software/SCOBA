@@ -48,6 +48,7 @@ from mapgen.spore_scale import (
     scale_spores,
     slow_psi_destroyer_animations,
 )
+from mapgen.squad_attack_status import apply as apply_squad_attack_status
 from mapgen.waterfeatures.build import apply_water_features
 from mapgen.zone_flag import apply as apply_zone_flag
 from project_root import project_root
@@ -366,6 +367,9 @@ def add_content(src: Path, dst: Path) -> None:
     if switched_on("WATER_SPLASHES"):
         apply_water_splashes(dst)
     apply_attack_cooldown_link(dst)
+    # R-SQUAD-10: the Attack button on every melee unit, shown only while
+    # the unit is a driven squad member.
+    apply_squad_attack_status(dst)
     for generate in (
         generate_character_anim,
         generate_slow_deaths,

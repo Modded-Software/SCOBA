@@ -1,5 +1,15 @@
 // Module: ui/player_bars
 
+// The fill colours at full and at empty (operator 2026-12-06): life goes
+// green to red, energy fades to black. Percent per channel.
+const fixed c_PB_HP_R_FULL = 30.0;
+const fixed c_PB_HP_G_FULL = 100.0;
+const fixed c_PB_HP_B_FULL = 30.0;
+const fixed c_PB_HP_R_EMPTY = 100.0;
+const fixed c_PB_NRG_R_FULL = 20.0;
+const fixed c_PB_NRG_G_FULL = 60.0;
+const fixed c_PB_NRG_B_FULL = 100.0;
+
 // Info lines centred below the XP bar: reinforcement countdown, total game time.
 // Same x and width as the XP bar (56, 410) inside a dialog of the XP dialog's width.
 int gv_pbInfoDlg;
@@ -81,6 +91,10 @@ void gf_PlayerBarsUpdate () {
     unit lv_unit;
     string lv_icon;
     string lv_actor;
+    fixed lv_share;
+    int lv_r;
+    int lv_g;
+    int lv_b;
 
     for (lv_player = 1; lv_player <= 6; lv_player += 1) {
         lv_unit = gv_tPSUNIT[lv_player];
@@ -109,6 +123,16 @@ void gf_PlayerBarsUpdate () {
         lv_width = MinI(410, ((410 * lv_cur) / lv_max));
         DialogControlSetSize(gv_pbHpFill[lv_player], PlayerGroupSingle(lv_player), lv_width, 20);
         libNtve_gf_SetDialogItemText(gv_pbHpText[lv_player], StringToText(IntToString(lv_cur) + "/" + IntToString(lv_max)), PlayerGroupSingle(lv_player));
+        // The remaining life turns from green to red as it falls (operator
+        // 2026-12-06). The empty part of the bar keeps its dark background.
+        lv_share = IntToFixed(lv_cur) / IntToFixed(lv_max);
+        lv_r = FixedToInt(c_PB_HP_R_FULL + (c_PB_HP_R_EMPTY - c_PB_HP_R_FULL) * (1.0 - lv_share));
+        lv_g = FixedToInt(c_PB_HP_G_FULL * lv_share);
+        lv_b = FixedToInt(c_PB_HP_B_FULL * lv_share);
+        gv_pbHpTintR[lv_player] = lv_r;
+        gv_pbHpTintG[lv_player] = lv_g;
+        gv_pbHpTintB[lv_player] = lv_b;
+        libNtve_gf_SetDialogItemColor(gv_pbHpFill[lv_player], Color(IntToFixed(lv_r), IntToFixed(lv_g), IntToFixed(lv_b)), PlayerGroupSingle(lv_player));
 
         lv_cur = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropEnergy, c_unitPropCurrent));
         lv_max = FixedToInt(UnitGetPropertyFixed(lv_unit, c_unitPropEnergyMax, c_unitPropCurrent));
@@ -120,6 +144,16 @@ void gf_PlayerBarsUpdate () {
         lv_width = MinI(410, ((410 * lv_cur) / lv_max));
         DialogControlSetSize(gv_pbNrgFill[lv_player], PlayerGroupSingle(lv_player), lv_width, 20);
         libNtve_gf_SetDialogItemText(gv_pbNrgText[lv_player], StringToText(IntToString(lv_cur) + "/" + IntToString(lv_max)), PlayerGroupSingle(lv_player));
+        // The remaining energy fades to black as it is spent (operator
+        // 2026-12-06): every channel times the remaining share.
+        lv_share = IntToFixed(lv_cur) / IntToFixed(lv_max);
+        lv_r = FixedToInt(c_PB_NRG_R_FULL * lv_share);
+        lv_g = FixedToInt(c_PB_NRG_G_FULL * lv_share);
+        lv_b = FixedToInt(c_PB_NRG_B_FULL * lv_share);
+        gv_pbNrgTintR[lv_player] = lv_r;
+        gv_pbNrgTintG[lv_player] = lv_g;
+        gv_pbNrgTintB[lv_player] = lv_b;
+        libNtve_gf_SetDialogItemColor(gv_pbNrgFill[lv_player], Color(IntToFixed(lv_r), IntToFixed(lv_g), IntToFixed(lv_b)), PlayerGroupSingle(lv_player));
 
         lv_xpMax = gf_XpLevelCost(gv_lEVEL[lv_player]);
         if (lv_xpMax < 1) {

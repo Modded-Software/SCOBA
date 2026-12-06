@@ -270,4 +270,17 @@ void gf_PgHire () {
     Wait(0.25, c_timeGame);
     gf_PgHireRow(lv_s, "clear", lv_u);
     UnitRemove(lv_u);
+    // An SCV of player 9 is hireable (REQ-SQUAD R-SQUAD-16): offered, then
+    // hired with the money. Negative: a Supply Depot (a structure) is not.
+    lv_u = gf_PgUnit("SCV", 9, PointWithOffset(gv_dbgAnchor, 4.0, 2.0));
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, gf_HireMinerals(lv_u));
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, gf_HireVespene(lv_u));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "scvCheck", gf_HireCheck(1, lv_u));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "scvHired", gf_HireExecute(1, lv_u));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "scvOwner", UnitGetOwner(lv_u));
+    UnitRemove(lv_u);
+    lv_u = gf_PgUnit("SupplyDepot", 9, PointWithOffset(gv_dbgAnchor, 8.0, 2.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "depotCheck", gf_HireCheck(1, lv_u));
+    UnitRemove(lv_u);
+    BankSave(gv_dbgBank);
 }

@@ -332,5 +332,45 @@
         </Cost>
         <EditorCategories value="AbilityorEffectType:Units"/>
         <CmdButtonArray index="Execute" DefaultButtonFace="SCOBAAutoAttackStatus"/>
+        <!-- Right click on the button toggles autocast: on is Attack auto,
+             off is Attack single (systems/combat_attack gt_AttackAutoCast).
+             The engine never casts it: the filters exclude every target. -->
+        <Flags index="AutoCast" value="1"/>
+        <AutoCastFilters value="-;Self,Player,Ally,Neutral,Enemy"/>
+        <AutoCastRange value="0"/>
     </CAbilEffectTarget>
+    <!-- The squad member's copy of the Chase toggle (REQ-SQUAD R-SQUAD-13):
+         in the hero's slot, shown only on a driven member. -->
+    <CAbilBehavior id="SCOBASquadChaseToggle" parent="SCOBARightClickToggle">
+        <CmdButtonArray index="On" DefaultButtonFace="SCOBARightClickMove" State="Restricted" Requirements="SCOBASquadDriven">
+            <Flags index="ToSelection" value="1"/>
+        </CmdButtonArray>
+        <CmdButtonArray index="Off" DefaultButtonFace="SCOBARightClickStand" State="Restricted" Requirements="SCOBASquadDriven">
+            <Flags index="ToSelection" value="1"/>
+        </CmdButtonArray>
+    </CAbilBehavior>
+    <!-- The squad member's copy (REQ-SQUAD R-SQUAD-10). The build gives it to
+         every melee unit (mapgen/squad_attack_status). Shown and usable only
+         with the SCOBASquadDriven behavior; the hero's original is unchanged. -->
+    <CAbilEffectTarget id="SCOBASquadAttackStatus" parent="SCOBAAutoAttackStatus">
+        <Cost index="0">
+            <Cooldown Link="Abil/SCOBASquadAttackStatus" Location="Ability" TimeUse="1"/>
+        </Cost>
+        <CmdButtonArray index="Execute" DefaultButtonFace="SCOBAAutoAttackStatus" State="Restricted" Requirements="SCOBASquadDriven"/>
+    </CAbilEffectTarget>
+    <!-- Stock buttons hidden on a driven member (R-SQUAD-12). A command
+         hidden by a requirement refuses every order, script orders too
+         (squad run 20261206-221107), and a unit may have one CAbilMove only
+         (run 20261206-221614). So Move stays shown: WASD moves with it
+         (R-SQUAD-15). Hold and Stop hide; the script stops a driven member
+         with a move to where it stands (systems/movement gf_MoveStopOrder). -->
+    <CAbilMove id="move">
+        <CmdButtonArray index="HoldPos" Requirements="SCOBASquadCardHide"/>
+    </CAbilMove>
+    <CAbilStop id="stop">
+        <CmdButtonArray index="Stop" Requirements="SCOBASquadCardHide"/>
+    </CAbilStop>
+    <CAbilAttack id="attack">
+        <CmdButtonArray index="Execute" Requirements="SCOBASquadCardHide"/>
+    </CAbilAttack>
 </Catalog>

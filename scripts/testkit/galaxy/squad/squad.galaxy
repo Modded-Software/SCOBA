@@ -1,0 +1,502 @@
+// Squad test profile (REQ-SQUAD). Unit-style: call the squad functions
+// directly on spawned own units, bank the engine state and the counters.
+
+trigger gt_SquadTest;
+
+void gf_SquadTestUi ();  // galaxy/squad_ui
+
+void gf_SquadTestReset () {
+    int lv_i;
+
+    if (gv_squadLimited[1]) {
+        gf_SquadRestore(1);
+    }
+    gf_SquadAskHide(1);
+    gf_UnitTargetSet(1, null);
+    gf_DbgClearEnemies();
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (UnitIsValid(gv_squadMember[1][lv_i])) {
+            UnitRemove(gv_squadMember[1][lv_i]);
+        }
+        gv_squadMember[1][lv_i] = null;
+        gv_squadLevel[1][lv_i] = 0;
+        gv_squadXp[1][lv_i] = 0;
+        gv_squadType[1][lv_i] = "";
+        gv_squadDead[1][lv_i] = false;
+    }
+    for (lv_i = 0; lv_i < c_SQUAD_BENCH; lv_i += 1) {
+        if (UnitIsValid(gv_squadBench[1][lv_i])) {
+            UnitRemove(gv_squadBench[1][lv_i]);
+        }
+        gv_squadBench[1][lv_i] = null;
+    }
+    gv_squadOpen[1] = c_SQUAD_OPEN_START;
+    gv_squadPending[1] = null;
+    gv_squadAsk[1] = c_SQUAD_ASK_NONE;
+    gv_squadLimited[1] = false;
+    gv_squadHero[1] = null;
+    gv_squadJoins[1] = 0;
+    gv_squadReplaces[1] = 0;
+    gv_squadKicks[1] = 0;
+    gv_squadUnlocks[1] = 0;
+    gv_squadControls[1] = 0;
+    gv_squadRestores[1] = 0;
+    gv_squadLevelUps[1] = 0;
+    gv_squadDeaths[1] = 0;
+    gv_squadRevives[1] = 0;
+    gv_squadLastMin[1] = 0;
+    gv_squadLastGas[1] = 0;
+    gv_squadTargetKeeps[1] = 0;
+    gf_SquadPortraitsApply(1);
+}
+
+// The hero while a member is driven; else the bound body.
+unit gf_SquadTestHero () {
+    if (UnitIsValid(gv_squadHero[1])) {
+        return gv_squadHero[1];
+    }
+    return gv_tPSUNIT[1];
+}
+
+// Engine state of the bind: direct control, orders, camera, UI target.
+void gf_SquadTestSnapBind (string lp_section, string lp_tag) {
+    unit lv_hero = gf_SquadTestHero();
+    unit lv_m = gv_squadMember[1][0];
+
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "HeroDirect", UnitHasBehavior(lv_hero, "UnitDirectControl"));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "HeroOrders", UnitOrderCount(lv_hero));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "CamFollowsHero", UnitGroupHasUnit(CameraFollowUnitGroupGet(1), lv_hero));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "TargetNull", !UnitIsValid(gv_unitTarget[1]));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "TargetIsMember0", UnitIsValid(lv_m) && gv_unitTarget[1] == lv_m);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "TargetKeeps", gv_squadTargetKeeps[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamDist100", FixedToInt(CameraGetDistance(1) * 100.0));
+    // Raw points: where the camera target and the bodies are.
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamX", FixedToInt(PointGetX(CameraGetTarget(1))));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamY", FixedToInt(PointGetY(CameraGetTarget(1))));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "HeroX", FixedToInt(PointGetX(UnitGetPosition(lv_hero))));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "HeroY", FixedToInt(PointGetY(UnitGetPosition(lv_hero))));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "FollowCount", UnitGroupCount(CameraFollowUnitGroupGet(1), c_unitCountAll));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamMoves", gv_cAMDBGCOUNT[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamMoveLast", gv_cAMDBGLAST[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamRefollows", gv_camRefollows[1]);
+    if (UnitIsValid(lv_m)) {
+        BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "MemberDirect", UnitHasBehavior(lv_m, "UnitDirectControl"));
+        BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamArm100", FixedToInt(gf_CameraArm(lv_m) * 100.0));
+        BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamToMember100", FixedToInt(DistanceBetweenPoints(CameraGetTarget(1), UnitGetPosition(lv_m)) * 100.0));
+        BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "MemberX", FixedToInt(PointGetX(UnitGetPosition(lv_m))));
+        BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "MemberY", FixedToInt(PointGetY(UnitGetPosition(lv_m))));
+    }
+    BankSave(gv_dbgBank);
+}
+
+// The portrait column's controls: "+" on locked seats only, icons on members.
+void gf_SquadTestSnapUi (string lp_section, string lp_tag) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Plus" + IntToString(lv_i), DialogControlIsVisible(gv_sqpPlusH[1][lv_i], 1) && DialogControlIsVisible(gv_sqpPlusV[1][lv_i], 1));
+        BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Icon" + IntToString(lv_i), DialogControlIsVisible(gv_sqpIconCtl[1][lv_i], 1));
+    }
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "BuyDlg", DialogIsVisible(gv_sqpBuyDlg[1], 1));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Minerals", PlayerGetPropertyInt(1, c_playerPropMinerals));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Gas", PlayerGetPropertyInt(1, c_playerPropVespene));
+    BankSave(gv_dbgBank);
+}
+
+unit gf_SquadTestMarine (fixed lp_dx) {
+    unit lv_u;
+    point lv_at = PointWithOffsetPolar(UnitGetPosition(gv_tPSUNIT[1]), lp_dx, CameraGetYaw(1));
+
+    UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, 1, lv_at, 0.0);
+    lv_u = UnitLastCreated();
+    UnitSetCustomValue(lv_u, c_HIRE_MARK, 1.0);
+    return lv_u;
+}
+
+void gf_SquadTestSnap (string lp_section, string lp_tag) {
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Open", gv_squadOpen[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Ask", gv_squadAsk[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Count", gf_SquadCount(1));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "BenchCount", gf_SquadBenchCount(1));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Joins", gv_squadJoins[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Replaces", gv_squadReplaces[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Kicks", gv_squadKicks[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Unlocks", gv_squadUnlocks[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Controls", gv_squadControls[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Restores", gv_squadRestores[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LevelUps", gv_squadLevelUps[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Deaths", gv_squadDeaths[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Revives", gv_squadRevives[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LastMin", gv_squadLastMin[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LastGas", gv_squadLastGas[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Limited", gv_squadLimited[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Regular", gf_ControlRegular(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Tps", gf_TpsActive(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Member0Valid", UnitIsValid(gv_squadMember[1][0]));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Member0Dead", gv_squadDead[1][0]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Level0", gv_squadLevel[1][0]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "BoundIsMember0", gv_tPSUNIT[1] == gv_squadMember[1][0]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "CamFollowsMember0", UnitIsValid(gv_squadMember[1][0]) && UnitGroupHasUnit(CameraFollowUnitGroupGet(1), gv_squadMember[1][0]));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "SForward", gv_fORWARD[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "SBackward", gv_bACKWARD[1]);
+    if (UnitIsValid(gv_squadMember[1][0])) {
+        BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LifeMax0", FixedToInt(UnitGetPropertyFixed(gv_squadMember[1][0], c_unitPropLifeMax, c_unitPropCurrent)));
+        BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "AttackOrder0", UnitOrderHasAbil(gv_squadMember[1][0], "attack"));
+        BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "StopHidden0", UnitCheckAbilCmdState(gv_squadMember[1][0], AbilityCommand("stop", 0), c_cmdStateHidden));
+    }
+    BankSave(gv_dbgBank);
+}
+
+void gf_SquadTestWasdRaw (unit lp_u, string lp_tag) {
+    string lv_s = "squad_wasd";
+
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "Steps", gv_moveSteps[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "Held", gf_MovementKeyHeld(1));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "InputHeld", gf_InputHeld(1));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "StrafeActive", gf_StrafeMoveActive(1));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "Bound", gv_tPSUNIT[1] == lp_u);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "MoveOrder", UnitOrderHasAbil(lp_u, "move"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "Orders", UnitOrderCount(lp_u));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "MoveHidden", UnitCheckAbilCmdState(lp_u, AbilityCommand("move", 0), c_cmdStateHidden));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "MoveDisabled", UnitCheckAbilCmdState(lp_u, AbilityCommand("move", 0), c_cmdStateDisabled));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "HoldHidden", UnitCheckAbilCmdState(lp_u, AbilityCommand("move", 2), c_cmdStateHidden));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "StopHidden", UnitCheckAbilCmdState(lp_u, AbilityCommand("stop", 0), c_cmdStateHidden));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "Stand", UnitBehaviorCount(lp_u, c_SCOBA_STAND_BEHAVIOR));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "Root", UnitBehaviorCount(lp_u, "SCOBAStandRoot"));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "Speed1000", FixedToInt(1000.0 * gf_MoveSpeed(lp_u)));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "Limited", gv_squadLimited[1]);
+}
+
+void gf_SquadTestWasd (unit lp_u) {
+    string lv_s = "squad_wasd";
+    point lv_at = UnitGetPosition(lp_u);
+    int lv_ok;
+
+    gf_SquadTestWasdRaw(lp_u, "t0");
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
+    Wait(0.1, c_timeGame);
+    gf_SquadTestWasdRaw(lp_u, "t1");
+    Wait(1.4, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "Moved1000", FixedToInt(1000.0 * DistanceBetweenPoints(lv_at, UnitGetPosition(lp_u))));
+    gf_SquadTestWasdRaw(lp_u, "t2");
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    Wait(0.5, c_timeGame);
+    // Negative: released, the member stands (stop on a hidden Stop).
+    lv_at = UnitGetPosition(lp_u);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "StopDrift1000", FixedToInt(1000.0 * DistanceBetweenPoints(lv_at, UnitGetPosition(lp_u))));
+    // Raw: a direct script move order on the same unit, for comparison.
+    lv_at = UnitGetPosition(lp_u);
+    lv_ok = 0;
+    if (UnitIssueOrder(lp_u, OrderTargetingPoint(AbilityCommand("move", 0), PointWithOffsetPolar(lv_at, 3.0, 0.0)), c_orderQueueReplace)) {
+        lv_ok = 1;
+    }
+    Wait(1.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "DirectOk", lv_ok);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "DirectMoved1000", FixedToInt(1000.0 * DistanceBetweenPoints(lv_at, UnitGetPosition(lp_u))));
+    // Control case: without the driven behavior the Show requirement passes.
+    UnitBehaviorRemove(lp_u, c_SQUAD_DRIVEN, c_unitBehaviorCountAll);
+    Wait(0.1, c_timeGame);
+    lv_at = UnitGetPosition(lp_u);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "OffMoveHidden", UnitCheckAbilCmdState(lp_u, AbilityCommand("move", 0), c_cmdStateHidden));
+    UnitIssueOrder(lp_u, OrderTargetingPoint(AbilityCommand("move", 0), PointWithOffsetPolar(lv_at, 3.0, 180.0)), c_orderQueueReplace);
+    Wait(1.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "OffMoved1000", FixedToInt(1000.0 * DistanceBetweenPoints(lv_at, UnitGetPosition(lp_u))));
+    UnitBehaviorAdd(lp_u, c_SQUAD_DRIVEN, lp_u, 1);
+    // Jump on the driven member: refused, no jump started (R-SQUAD-15).
+    lv_ok = gv_jumpStarts[1];
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "JumpOk", gf_JumpPress(1));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "JumpStarts", gv_jumpStarts[1] - lv_ok);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "JumpPhaseNone", gv_jumpPhase[1] == c_JUMP_NONE);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "Ready", 1);
+    BankSave(gv_dbgBank);
+}
+
+bool gt_SquadTest_Func (bool testConds, bool runActions) {
+    unit lv_a;
+    unit lv_b;
+    unit lv_c;
+    unit lv_enemy;
+    int lv_i;
+    int lv_lifeBase;
+    int lv_max;
+    int lv_lost;
+    int lv_d;
+    int lv_refollow;
+    point lv_heroAt;
+    point lv_heroAt2;
+    int lv_v;
+    int lv_bad;
+
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBASQUAD", 1);
+    gv_bINPUTLOG = false;
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    BankValueSetFromString(gv_dbgBank, "meta", "profile", "squad");
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    BankSave(gv_dbgBank);
+
+    // join: two free seats take two hires.
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    lv_b = gf_SquadTestMarine(4.0);
+    gf_SquadJoin(1, lv_a);
+    gf_SquadJoin(1, lv_b);
+    Wait(0.2, c_timeGame);
+    gf_SquadTestSnap("squad_join", "t0");
+    BankValueSetFromInt(gv_dbgBank, "squad_join", "Ready", 1);
+    BankSave(gv_dbgBank);
+
+    // replace: a third hire asks, the picked seat goes to the bench.
+    lv_c = gf_SquadTestMarine(5.0);
+    gf_SquadJoin(1, lv_c);
+    gf_SquadTestSnap("squad_replace", "ask");
+    gf_SquadReplace(1, 0);
+    Wait(0.2, c_timeGame);
+    gf_SquadTestSnap("squad_replace", "t0");
+
+    // seat buy: open the next seat with the pending hire.
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    lv_b = gf_SquadTestMarine(4.0);
+    lv_c = gf_SquadTestMarine(5.0);
+    gf_SquadJoin(1, lv_a);
+    gf_SquadJoin(1, lv_b);
+    gf_SquadJoin(1, lv_c);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperAdd, 5000);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperAdd, 5000);
+    gf_SquadUnlock(1);
+    Wait(0.2, c_timeGame);
+    gf_SquadTestSnap("squad_unlock", "t0");
+
+    // buy: a locked seat click asks; Cancel changes nothing; Buy pays and
+    // opens one seat; a poor player opens none (negatives).
+    gf_SquadTestReset();
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 5000);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 5000);
+    Wait(0.2, c_timeGame);
+    gf_SquadTestSnapUi("squad_buy", "t0");
+    gf_SquadBuyAsk(1);
+    gf_SquadTestSnap("squad_buy", "ask");
+    gf_SquadTestSnapUi("squad_buy", "ask");
+    gf_SquadCancel(1);
+    gf_SquadTestSnap("squad_buy", "cancel");
+    gf_SquadTestSnapUi("squad_buy", "cancel");
+    gf_SquadBuyAsk(1);
+    gf_SquadBuyConfirm(1);
+    Wait(0.2, c_timeGame);
+    gf_SquadTestSnap("squad_buy", "paid");
+    gf_SquadTestSnapUi("squad_buy", "paid");
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 0);
+    gf_SquadBuyAsk(1);
+    gf_SquadBuyConfirm(1);
+    Wait(0.2, c_timeGame);
+    gf_SquadTestSnap("squad_buy", "poor");
+    gf_SquadTestSnapUi("squad_buy", "poor");
+
+    // kick: a full bench asks, the picked slot frees.
+    gf_SquadTestReset();
+    for (lv_i = 0; lv_i < c_SQUAD_BENCH; lv_i += 1) {
+        gv_squadBench[1][lv_i] = gf_SquadTestMarine(6.0 + IntToFixed(lv_i));
+    }
+    lv_a = gf_SquadTestMarine(3.0);
+    gf_SquadBenchAdd(1, lv_a);
+    gf_SquadTestSnap("squad_kick", "ask");
+    gf_SquadKick(1, 0);
+    Wait(0.2, c_timeGame);
+    gf_SquadTestSnap("squad_kick", "t0");
+
+    // control and restore: limited TPS binds the member, Ctrl+C the hero.
+    // The member is the UI target first: the bind must clear it.
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    gf_SquadJoin(1, lv_a);
+    gf_UnitTargetSet(1, lv_a);
+    gf_SquadControl(1, lv_a);
+    gf_SquadTestSnapBind("squad_control", "now");
+    Wait(0.6, c_timeGame);
+    gf_SquadTestSnap("squad_control", "t0");
+    gf_SquadTestSnapBind("squad_control", "t0");
+    gf_SquadRestore(1);
+    Wait(0.6, c_timeGame);
+    gf_SquadTestSnap("squad_restore", "t0");
+    gf_SquadTestSnapBind("squad_restore", "t0");
+
+    // camera: the member walks, an enemy attacks it. The camera stays on
+    // the member, the hero holds, the UI target stays the player's.
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    UnitSetPropertyFixed(lv_a, c_unitPropLifeMax, 5000.0);
+    UnitSetPropertyFixed(lv_a, c_unitPropLife, 5000.0);
+    gf_SquadJoin(1, lv_a);
+    gf_SquadControl(1, lv_a);
+    Wait(0.6, c_timeGame);
+    lv_heroAt = UnitGetPosition(gf_SquadTestHero());
+    lv_refollow = gv_camRefollows[1];
+    lv_enemy = gf_DbgSpawnOne("squad_camera", 0.0, 500.0);
+    UnitSetPosition(lv_enemy, PointWithOffsetPolar(UnitGetPosition(lv_a), 2.0, CameraGetYaw(1) + 180.0), false);
+    UnitSetState(lv_enemy, c_unitStateStunned, false);
+    UnitIssueOrder(lv_enemy, OrderTargetingUnit(AbilityCommand("attack", 0), lv_a), c_orderQueueReplace);
+    UnitIssueOrder(lv_a, OrderTargetingPoint(AbilityCommand("move", 0), PointWithOffsetPolar(UnitGetPosition(lv_a), 6.0, CameraGetYaw(1))), c_orderQueueReplace);
+    lv_max = 0;
+    lv_lost = 0;
+    lv_heroAt2 = UnitGetPosition(lv_a);
+    for (lv_i = 0; lv_i < 12; lv_i += 1) {
+        Wait(0.25, c_timeGame);
+        lv_d = FixedToInt(DistanceBetweenPoints(CameraGetTarget(1), UnitGetPosition(lv_a)) * 100.0);
+        if (lv_d > lv_max) {
+            lv_max = lv_d;
+        }
+        if (!UnitGroupHasUnit(CameraFollowUnitGroupGet(1), lv_a) || gv_tPSUNIT[1] != lv_a) {
+            lv_lost += 1;
+        }
+        if (gv_camRefollows[1] != lv_refollow) {
+            BankValueSetFromInt(gv_dbgBank, "squad_camera", "RefollowTick" + IntToString(lv_i), gv_camRefollowReason[1]);
+            BankValueSetFromInt(gv_dbgBank, "squad_camera", "RefollowCamTo100_" + IntToString(lv_i), lv_d);
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, "squad_camera", "CamToMemberMax100", lv_max);
+    BankValueSetFromInt(gv_dbgBank, "squad_camera", "FollowLost", lv_lost);
+    BankValueSetFromInt(gv_dbgBank, "squad_camera", "Refollows", gv_camRefollows[1] - lv_refollow);
+    BankValueSetFromInt(gv_dbgBank, "squad_camera", "MemberWalked100", FixedToInt(DistanceBetweenPoints(lv_heroAt2, UnitGetPosition(lv_a)) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, "squad_camera", "RefollowReason", gv_camRefollowReason[1]);
+    BankValueSetFromInt(gv_dbgBank, "squad_camera", "HeroMoved100", FixedToInt(DistanceBetweenPoints(lv_heroAt, UnitGetPosition(gf_SquadTestHero())) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, "squad_camera", "MemberLife", FixedToInt(UnitGetPropertyFixed(lv_a, c_unitPropLife, c_unitPropCurrent)));
+    gf_SquadTestSnap("squad_camera", "t0");
+    gf_SquadTestSnapBind("squad_camera", "t0");
+    gf_DbgClearEnemies();
+    gf_SquadRestore(1);
+
+    // Baseline: the hero walks the same 6, the same camera reading. Shows
+    // whether CameraGetTarget tracks a direct-control body at all.
+    Wait(0.6, c_timeGame);
+    lv_heroAt = UnitGetPosition(gv_tPSUNIT[1]);
+    lv_refollow = gv_camRefollows[1];
+    UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    lv_max = 0;
+    for (lv_i = 0; lv_i < 12; lv_i += 1) {
+        UnitSetPosition(gv_tPSUNIT[1], PointWithOffsetPolar(lv_heroAt, 0.5 * IntToFixed(lv_i + 1), CameraGetYaw(1)), true);
+        Wait(0.25, c_timeGame);
+        lv_d = FixedToInt(DistanceBetweenPoints(CameraGetTarget(1), UnitGetPosition(gv_tPSUNIT[1])) * 100.0);
+        if (lv_d > lv_max) {
+            lv_max = lv_d;
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, "squad_camera_hero", "CamToHeroMax100", lv_max);
+    BankValueSetFromInt(gv_dbgBank, "squad_camera_hero", "CamToHeroEnd100", lv_d);
+    BankValueSetFromInt(gv_dbgBank, "squad_camera_hero", "HeroWalked100", FixedToInt(DistanceBetweenPoints(lv_heroAt, UnitGetPosition(gv_tPSUNIT[1])) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, "squad_camera_hero", "Refollows", gv_camRefollows[1] - lv_refollow);
+    BankSave(gv_dbgBank);
+    UnitSetPosition(gv_tPSUNIT[1], gv_dbgAnchor, false);
+
+    // Camera read probe (raw data, no assertion): CameraGetTarget reads
+    // (12, 8) after any arm change, the hero's too (bisect runs
+    // 20261206-181913 to 183020). 0: the hero, arm unchanged; 1: the hero,
+    // arm 1.88; 2: full member control (arm 1.88).
+    for (lv_v = 0; lv_v < 3; lv_v += 1) {
+        gf_SquadTestReset();
+        lv_a = gf_SquadTestMarine(3.0);
+        gf_SquadJoin(1, lv_a);
+        Wait(0.2, c_timeGame);
+        if (lv_v == 2) {
+            gf_SquadControl(1, lv_a);
+        }
+        else {
+            lv_a = gv_tPSUNIT[1];
+            if (lv_v == 1) {
+                CameraSetValue(1, c_cameraValueDistance, 1.88, 0.5, -1, 10);
+            }
+        }
+        lv_bad = 0;
+        for (lv_i = 0; lv_i < 8; lv_i += 1) {
+            Wait(0.0625, c_timeGame);
+            if (DistanceBetweenPoints(CameraGetTarget(1), UnitGetPosition(lv_a)) > 40.0) {
+                lv_bad += 1;
+            }
+        }
+        BankValueSetFromInt(gv_dbgBank, "squad_camread", "Off" + IntToString(lv_v), lv_bad);
+        BankSave(gv_dbgBank);
+        CameraSetValue(1, c_cameraValueDistance, 1.5, 0.0, -1, 10);
+    }
+    gf_SquadTestReset();
+
+    // S walks toward the camera: no backpedal while limited (R-SQUAD-11).
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    gf_SquadJoin(1, lv_a);
+    gf_SquadControl(1, lv_a);
+    Wait(0.6, c_timeGame);
+    gv_kEYBACKWARD[1] = true;
+    gv_kEYFORWARD[1] = false;
+    gf_MoveKeysApply(1);
+    gf_SquadTestSnap("squad_sforward", "t0");
+    gv_kEYBACKWARD[1] = false;
+    gf_MoveKeysApply(1);
+    gf_SquadRestore(1);
+
+    // wasd: W through the key path moves the driven member (R-SQUAD-15).
+    // Raw guard state too, so a failure shows which guard held it.
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    gf_SquadJoin(1, lv_a);
+    gf_SquadControl(1, lv_a);
+    Wait(0.6, c_timeGame);
+    gf_SquadTestWasd(lv_a);
+    gf_SquadRestore(1);
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    gf_SquadJoin(1, lv_a);
+    gf_SquadControl(1, lv_a);
+    Wait(0.6, c_timeGame);
+    lv_enemy = gf_DbgSpawnOne("squad_attack", 0.0, 500.0);
+    UnitSetPosition(lv_enemy, PointWithOffsetPolar(UnitGetPosition(lv_a), 3.0, CameraGetYaw(1)), false);
+    gf_UnitTargetSet(1, lv_enemy);
+    BankValueSetFromInt(gv_dbgBank, "squad_attack", "EnemyLife0", FixedToInt(UnitGetPropertyFixed(lv_enemy, c_unitPropLife, c_unitPropCurrent)));
+    gf_SquadAttack(1);
+    Wait(0.3, c_timeGame);
+    gf_SquadTestSnap("squad_attack", "t0");
+    Wait(0.7, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, "squad_attack", "EnemyLife1", FixedToInt(UnitGetPropertyFixed(lv_enemy, c_unitPropLife, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, "squad_attack", "Single", UnitBehaviorCount(lv_a, c_SCOBA_SINGLE_BEHAVIOR));
+    gf_DbgClearEnemies();
+    gf_SquadRestore(1);
+
+    // level: XP levels the member and raises its life along the build.
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    gf_SquadJoin(1, lv_a);
+    lv_lifeBase = FixedToInt(UnitGetPropertyFixed(lv_a, c_unitPropLifeMax, c_unitPropCurrent));
+    BankValueSetFromInt(gv_dbgBank, "squad_level", "LifeBase", lv_lifeBase);
+    gf_SquadMemberXp(1, 0, gf_XpLevelCost(0) + gf_XpLevelCost(1));
+    Wait(0.2, c_timeGame);
+    gf_SquadTestSnap("squad_level", "t0");
+
+    // revive: a dead member rebuilds for its level cost.
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    gf_SquadJoin(1, lv_a);
+    gf_SquadMemberXp(1, 0, gf_XpLevelCost(0));
+    UnitKill(lv_a);
+    Wait(0.5, c_timeGame);
+    gf_SquadTestSnap("squad_revive", "dead");
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperAdd, 5000);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperAdd, 5000);
+    gf_SquadRevive(1, 0);
+    Wait(0.5, c_timeGame);
+    gf_SquadTestSnap("squad_revive", "t0");
+
+    gf_SquadTestUi();
+
+    gf_SquadTestReset();
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_SquadTest_Init () {
+    gt_SquadTest = TriggerCreate("gt_SquadTest_Func");
+    TriggerAddEventMapInit(gt_SquadTest);
+}

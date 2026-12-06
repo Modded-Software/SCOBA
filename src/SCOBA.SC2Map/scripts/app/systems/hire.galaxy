@@ -11,7 +11,7 @@ const int c_HIRE_OWN = 3;           // already the buyer's unit
 const int c_HIRE_NOT_AI = 4;        // owner has no base AI
 const int c_HIRE_NOT_ALLY = 5;
 const int c_HIRE_SCRIPT = 6;        // a script unit (waves, medics, ...)
-const int c_HIRE_KIND = 7;          // structure, worker, hero, no cost
+const int c_HIRE_KIND = 7;          // structure, hero, no cost
 const int c_HIRE_POOR = 8;
 
 int[16] gv_hireCount;               // hires per player (tests)
@@ -51,7 +51,9 @@ int gf_HireCheck (int lp_player, unit lp_unit) {
         return c_HIRE_SCRIPT;
     }
     lv_type = UnitGetType(lp_unit);
-    if (UnitTypeTestAttribute(lv_type, c_unitAttributeStructure) || UnitTypeTestFlag(lv_type, c_unitFlagWorker)) {
+    // Workers are hireable (operator 2026-12-06). A worker on gas or repair
+    // work is script controlled and refused above.
+    if (UnitTypeTestAttribute(lv_type, c_unitAttributeStructure)) {
         return c_HIRE_KIND;
     }
     if (gf_HeroPlayerFromUnit(lp_unit) != 0 || (gf_HireMinerals(lp_unit) + gf_HireVespene(lp_unit)) <= 0) {
@@ -90,6 +92,7 @@ bool gf_HireExecute (int lp_player, unit lp_unit) {
     UnitSetOwner(lp_unit, lp_player, true);
     UnitSetCustomValue(lp_unit, c_HIRE_MARK, 1.0);
     gv_hireCount[lp_player] += 1;
+    gf_SquadJoin(lp_player, lp_unit);
     gf_HireButtonApply(lp_player);
     return true;
 }
@@ -116,6 +119,8 @@ void gf_HireButtonApply (int lp_player) {
     libNtve_gf_SetDialogItemText(gv_sCOBAOrderButton, StringToText(lv_label), PlayerGroupSingle(lp_player));
     libNtve_gf_SetDialogItemTooltip(gv_sCOBAOrderButton, lv_tip, PlayerGroupSingle(lp_player));
     libNtve_gf_SetDialogItemText(gv_sCOBAOrderCost, StringToText(lv_cost), PlayerGroupSingle(lp_player));
+    DialogControlSetVisible(gv_sCOBAControlButton, PlayerGroupSingle(lp_player), lv_own && gf_SquadHired(lv_unit));
+    DialogControlSetVisible(gv_sCOBAControlUnderline, PlayerGroupSingle(lp_player), lv_own && gf_SquadHired(lv_unit));
     DialogSetVisible(gv_sCOBAOrderDialog, PlayerGroupSingle(lp_player), lv_own || lv_hire);
 }
 

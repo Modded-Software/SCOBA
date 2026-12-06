@@ -100,6 +100,7 @@ Implementation lives in
 | R-PNC-45 | The `Weapon Attack` command-card button MUST stay. Pressing it and clicking an enemy MUST act exactly as a right click on that enemy. |
 | R-PNC-46 | The `Weapon Attack` button MUST show the hero attack cooldown as the cooldown clock. The clock MUST start with every shot, however the shot was started, and MUST end when the weapon is ready. It MUST be driven by game data. Script MUST NOT set or time it. |
 | R-PNC-47 | At map start the Attack toggle MUST be `single` and the Chase toggle MUST be `stand`. |
+| R-PNC-49a | The Attack toggle MUST be the `Weapon Attack` button's autocast: a right click on the button toggles it; autocast on is `auto`. There MUST be no separate Attack toggle button; its slot stays empty. The engine MUST NOT cast the button on its own (operator 2026-12-06, REQ-SQUAD R-SQUAD-14). This replaces the Attack button labels of R-PNC-74 and AC-PNC-31..33. |
 | R-PNC-48 | Each toggle button MUST show the current state of its toggle. The button and the hero MUST agree at map start, after every toggle, after a hero switch, and after a mode switch. |
 
 ### 3.6 Chase toggle and movement

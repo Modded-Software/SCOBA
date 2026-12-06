@@ -278,7 +278,7 @@ def check_bounty_wave(checks: Checks) -> None:
 
 # --- hire ---------------------------------------------------------------
 
-HIRE_OK, HIRE_OWN, HIRE_POOR = 0, 3, 8  # systems/hire c_HIRE_*
+HIRE_OK, HIRE_OWN, HIRE_KIND, HIRE_POOR = 0, 3, 7, 8  # systems/hire c_HIRE_*
 
 
 def check_hire(checks: Checks) -> None:
@@ -322,3 +322,8 @@ def check_hire(checks: Checks) -> None:
     checks.eq(s, "own", "Button", "Order")
     checks.eq(s, "own", "Cost", "")
     checks.false(s, "clear", "Dialog")
+    # R-SQUAD-16: an SCV is hireable and hired. Negative: a structure is not.
+    checks.eq(s, "", "scvCheck", HIRE_OK)
+    checks.true(s, "", "scvHired")
+    checks.eq(s, "", "scvOwner", 1)
+    checks.eq(s, "", "depotCheck", HIRE_KIND)

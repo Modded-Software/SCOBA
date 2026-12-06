@@ -36,6 +36,11 @@ int gf_SceneDialog (int lp_player, int lp_i) {
     if (lp_i == 13) { return gv_sCOBAOrderDialog; }
     if (lp_i == 14) { return gv_walletDialog; }
     if (lp_i == 15) { return gv_upgDialog; }
+    // The squad strip and its dialogs (REQ-SQUAD, operator 2026-12-06).
+    if (lp_i == 16) { return gv_sqpDlg[lp_player]; }
+    if (lp_i == 17) { return gv_sqpBuyDlg[lp_player]; }
+    if (lp_i == 18) { return gv_sqpReplaceDlg[lp_player]; }
+    if (lp_i == 19) { return gv_sqpKickDlg[lp_player]; }
     return c_invalidDialogId;
 }
 

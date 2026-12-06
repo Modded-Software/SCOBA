@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="us-ascii"?>
+<Catalog>
+    <!-- Stacks of SCOBASquadDriven on the unit that asks. -->
+    <CRequirementCountBehavior id="SCOBASquadDrivenCount">
+        <Count Link="SCOBASquadDriven" State="CompleteOnlyAtUnit"/>
+    </CRequirementCountBehavior>
+    <CRequirementNot id="SCOBASquadNotDriven">
+        <OperandArray index="0" value="SCOBASquadDrivenCount"/>
+    </CRequirementNot>
+</Catalog>

@@ -1,0 +1,274 @@
+// Squad test profile, part 2 (REQ-SQUAD): the Attack & Cooldown button the
+// build gives every melee unit, the seat hovers, the translucent seats and
+// the strip hidden in scenes and cinematic mode. Called from
+// gt_SquadTest_Func (galaxy/squad.galaxy).
+
+const int c_SQT_SCENE = 64;  // the harness's own scene owner bit
+
+// Executes of the member button, by unit (the Use half of its requirement),
+// and its cooldown seen at the last execute (raw).
+unit gv_sqtA;
+unit gv_sqtB;
+int gv_sqtExecA;
+int gv_sqtExecB;
+int gv_sqtExecCdMs = -1;
+int gv_sqtExecHero;
+
+bool gt_SquadTestExec_Func (bool testConds, bool runActions) {
+    if (EventUnit() == gv_sqtA) {
+        gv_sqtExecA += 1;
+    }
+    if (EventUnit() == gv_sqtB) {
+        gv_sqtExecB += 1;
+    }
+    if (EventUnit() == gf_SquadTestHero()) {
+        gv_sqtExecHero += 1;
+        return true;
+    }
+    gv_sqtExecCdMs = FixedToInt(UnitAbilityGetCooldown(EventUnit(), c_SQUAD_ATTACK_ABIL, c_SQUAD_ATTACK_CD) * 1000.0);
+    return true;
+}
+
+// Every command state bit of the Attack button of lp_u (raw, for failures).
+int gf_SquadTestCmdMask (unit lp_u, string lp_abil) {
+    int lv_bit;
+    int lv_mask = 0;
+
+    for (lv_bit = 0; lv_bit < 20; lv_bit += 1) {
+        if (UnitCheckAbilCmdState(lp_u, AbilityCommand(lp_abil, 0), 1 << lv_bit)) {
+            lv_mask = lv_mask | (1 << lv_bit);
+        }
+    }
+    return lv_mask;
+}
+
+void gf_SquadTestSnapButton (string lp_s, string lp_t, unit lp_a, unit lp_b, unit lp_enemy) {
+    unit lv_hero = gf_SquadTestHero();
+
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "AHas", UnitAbilityExists(lp_a, c_SQUAD_ATTACK_ABIL));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "AHidden", UnitCheckAbilCmdState(lp_a, AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), c_cmdStateHidden));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AMask", gf_SquadTestCmdMask(lp_a, c_SQUAD_ATTACK_ABIL));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "BHas", UnitAbilityExists(lp_b, c_SQUAD_ATTACK_ABIL));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "BHidden", UnitCheckAbilCmdState(lp_b, AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), c_cmdStateHidden));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ADriven", UnitBehaviorCount(lp_a, c_SQUAD_DRIVEN));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "AAttackHidden", UnitCheckAbilCmdState(lp_a, AbilityCommand("attack", 0), c_cmdStateHidden));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "AStopHidden", UnitCheckAbilCmdState(lp_a, AbilityCommand("stop", 0), c_cmdStateHidden));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HeroHidden", UnitCheckAbilCmdState(lv_hero, AbilityCommand("SCOBAAutoAttackStatus", 0), c_cmdStateHidden));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HeroHasMember", UnitAbilityExists(lv_hero, c_SQUAD_ATTACK_ABIL));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ButtonCdMs", FixedToInt(UnitAbilityGetCooldown(lp_a, c_SQUAD_ATTACK_ABIL, c_SQUAD_ATTACK_CD) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "WeaponCdMs", FixedToInt(UnitWeaponPeriodRemaining(lp_a, 1) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ButtonAttacks", gv_squadButtonAttacks[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "AttackOrder", UnitOrderHasAbil(lp_a, "attack"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AExec", gv_sqtExecA);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BExec", gv_sqtExecB);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ExecCdMs", gv_sqtExecCdMs);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HeroAbilCdMs", FixedToInt(UnitAbilityGetCooldown(lp_a, c_SQUAD_ATTACK_ABIL, "Abil/SCOBAAutoAttackStatus") * 1000.0));
+    if (UnitIsValid(lp_enemy)) {
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "EnemyLife", FixedToInt(UnitGetPropertyFixed(lp_enemy, c_unitPropLife, c_unitPropCurrent)));
+    }
+    BankSave(gv_dbgBank);
+}
+
+// The button: on the Marine from the build, hidden until it is driven;
+// driven, it replaces the stock attack; a press attacks with the Marine's
+// weapon; the button's own cooldown runs; release hides it.
+// Negatives: an undriven Marine and the hero's own button do not change.
+void gf_SquadTestButton () {
+    string lv_s = "squad_button";
+    unit lv_a;
+    unit lv_b;
+    unit lv_enemy;
+
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    lv_b = gf_SquadTestMarine(4.0);
+    gv_sqtA = lv_a;
+    gv_sqtB = lv_b;
+    gf_SquadJoin(1, lv_a);
+    lv_enemy = gf_DbgSpawnOne(lv_s, 0.0, 500.0);
+    UnitSetPosition(lv_enemy, PointWithOffsetPolar(UnitGetPosition(lv_a), 3.0, CameraGetYaw(1)), false);
+    Wait(0.2, c_timeGame);
+    // The requirement's Use half: an undriven Marine's press is refused.
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "t0AOrderOk", UnitIssueOrder(lv_a, OrderTargetingUnit(AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), lv_enemy), c_orderQueueReplace));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "t0BOrderOk", UnitIssueOrder(lv_b, OrderTargetingUnit(AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), lv_enemy), c_orderQueueReplace));
+    UnitIssueOrder(lv_a, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    UnitIssueOrder(lv_b, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    UnitSetPropertyFixed(lv_enemy, c_unitPropLife, 500.0);
+    gf_SquadTestSnapButton(lv_s, "t0", lv_a, lv_b, null);
+    gf_SquadControl(1, lv_a);
+    Wait(0.6, c_timeGame);
+    gf_SquadTestSnapButton(lv_s, "driven", lv_a, lv_b, null);
+    UnitSetPosition(lv_enemy, PointWithOffsetPolar(UnitGetPosition(lv_a), 3.0, CameraGetYaw(1)), false);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "EnemyLife0", FixedToInt(UnitGetPropertyFixed(lv_enemy, c_unitPropLife, c_unitPropCurrent)));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "drivenAOrderOk", UnitIssueOrder(lv_a, OrderTargetingUnit(AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), lv_enemy), c_orderQueueReplace));
+    Wait(0.25, c_timeGame);
+    gf_SquadTestSnapButton(lv_s, "pressed", lv_a, lv_b, lv_enemy);
+    Wait(0.25, c_timeGame);
+    gf_SquadTestSnapButton(lv_s, "later", lv_a, lv_b, lv_enemy);
+    gf_DbgClearEnemies();
+    gf_SquadRestore(1);
+    Wait(0.3, c_timeGame);
+    gf_SquadTestSnapButton(lv_s, "released", lv_a, lv_b, null);
+}
+
+bool gf_SquadTestHas (string lp_s, string lp_part) {
+    return StringFind(lp_s, lp_part, c_stringCase) != c_stringNotFound;
+}
+
+// The seat hovers: the styled title and lines of ui/tooltips, the price
+// with its icons, the red line only when poor, the control line only while
+// driven, and no write while nothing changes.
+void gf_SquadTestTips () {
+    string lv_s = "squad_tip";
+    unit lv_a;
+    int lv_writes;
+
+    gf_SquadTestReset();
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 50000);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 50000);
+    lv_a = gf_SquadTestMarine(3.0);
+    gf_SquadJoin(1, lv_a);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "MemberName", gf_SquadTestHas(gv_sqpIcon[1][0], "Marine||"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "MemberLevel", gf_SquadTestHas(gv_sqpIcon[1][0], "Level 0"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "MemberKeys", gf_SquadTestHas(gv_sqpIcon[1][0], "Ctrl + click"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "MemberStyled", gf_SquadTestHas(gv_sqpIcon[1][0], c_TIP_STYLE_SUB) && gf_SquadTestHas(gv_sqpIcon[1][0], c_TIP_STYLE_BODY));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "MemberControlIdle", gf_SquadTestHas(gv_sqpIcon[1][0], "Under your control"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "EmptyTitle", gf_SquadTestHas(gv_sqpIcon[1][1], "|Empty Seat|"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "LockedTitle", gf_SquadTestHas(gv_sqpIcon[1][2], "|Locked Seat|"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "LockedSeat", gf_SquadTestHas(gv_sqpIcon[1][2], "Seat 3 of 6"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "LockedIcons", gf_SquadTestHas(gv_sqpIcon[1][2], c_WALLET_ICON_MINERALS));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "LockedPrice", gf_SquadTestHas(gv_sqpIcon[1][2], " 1000"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "RichWarn", gf_SquadTestHas(gv_sqpIcon[1][2], "Not enough"));
+    lv_writes = gv_sqpTipWrites[1];
+    Wait(1.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "IdleWrites", gv_sqpTipWrites[1] - lv_writes);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 0);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "PoorWarn", gf_SquadTestHas(gv_sqpIcon[1][2], "Not enough minerals"));
+    gf_SquadControl(1, lv_a);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "MemberControlDriven", gf_SquadTestHas(gv_sqpIcon[1][0], "Under your control"));
+    gf_SquadRestore(1);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "MemberControlBack", gf_SquadTestHas(gv_sqpIcon[1][0], "Under your control"));
+    BankSave(gv_dbgBank);
+}
+
+void gf_SquadTestSnapStrip (string lp_s, string lp_t) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Strip", DialogIsVisible(gv_sqpDlg[1], 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "BuyDlg", DialogIsVisible(gv_sqpBuyDlg[1], 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Scene", gf_SceneActive(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Cine", gf_CineOn(1));
+    BankSave(gv_dbgBank);
+}
+
+// The strip and its dialogs go in a scene (intro, drop) and in cinematic
+// mode, and come back after.
+void gf_SquadTestScene () {
+    string lv_s = "squad_scene";
+
+    gf_SquadTestReset();
+    Wait(0.2, c_timeGame);
+    gf_SquadTestSnapStrip(lv_s, "t0");
+    gf_SquadBuyAsk(1);
+    gf_SceneEnter(1, c_SQT_SCENE);
+    Wait(0.3, c_timeGame);
+    gf_SquadTestSnapStrip(lv_s, "scene");
+    gf_SceneLeave(1, c_SQT_SCENE);
+    Wait(0.3, c_timeGame);
+    gf_SquadTestSnapStrip(lv_s, "left");
+    gf_SquadCancel(1);
+    gf_CineSet(1, true);
+    Wait(0.3, c_timeGame);
+    gf_SquadTestSnapStrip(lv_s, "cine");
+    gf_CineSet(1, false);
+    Wait(0.3, c_timeGame);
+    gf_SquadTestSnapStrip(lv_s, "back");
+}
+
+bool gf_SquadTestHid (unit lp_u, string lp_abil, int lp_cmd) {
+    return UnitCheckAbilCmdState(lp_u, AbilityCommand(lp_abil, lp_cmd), c_cmdStateHidden);
+}
+
+void gf_SquadTestSnapCard (string lp_s, string lp_t, unit lp_a) {
+    unit lv_hero = gf_SquadTestHero();
+
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "MoveHidden", gf_SquadTestHid(lp_a, "move", 0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HoldHidden", gf_SquadTestHid(lp_a, "move", 2));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "StopHidden", gf_SquadTestHid(lp_a, "stop", 0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "AttackHidden", gf_SquadTestHid(lp_a, "attack", 0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "StatusHidden", gf_SquadTestHid(lp_a, c_SQUAD_ATTACK_ABIL, 0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "ChaseShown", !gf_SquadTestHid(lp_a, c_SQUAD_CHASE_TOGGLE, 0) || !gf_SquadTestHid(lp_a, c_SQUAD_CHASE_TOGGLE, 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HasChase", UnitAbilityExists(lp_a, c_SQUAD_CHASE_TOGGLE));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HasAutoToggle", UnitAbilityExists(lp_a, c_SCOBA_ATTACK_TOGGLE));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Stand", UnitBehaviorCount(lp_a, c_SCOBA_STAND_BEHAVIOR));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Single", UnitBehaviorCount(lp_a, c_SCOBA_SINGLE_BEHAVIOR));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "AutoCast", UnitCheckAbilCmdState(lp_a, AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), c_cmdStateIsAutoCast));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "CanAutoCast", UnitCheckAbilCmdState(lp_a, AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), c_cmdStateCanAutoCast));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Refused", gv_chaseRefused[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AExec", gv_sqtExecA);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HeroExec", gv_sqtExecHero);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "CastChanges", gv_attackAutoCastChanges);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HeroSingle", UnitBehaviorCount(lv_hero, c_SCOBA_SINGLE_BEHAVIOR));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HeroAutoCast", UnitCheckAbilCmdState(lv_hero, AbilityCommand(c_HERO_ATTACK_ABIL, 0), c_cmdStateIsAutoCast));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HeroHasChase", UnitAbilityExists(lv_hero, c_SQUAD_CHASE_TOGGLE));
+    BankSave(gv_dbgBank);
+}
+
+// The driven card (R-SQUAD-10, 12, 13, 14): no Move, Hold, Stop or Attack; the
+// Weapon Attack and Chase buttons; Chase Stand kept; Attack auto/single by
+// the button's autocast, on the member and the hero, both ways; the engine
+// never casts the button itself. Release gives the stock card back.
+void gf_SquadTestCard () {
+    string lv_s = "squad_card";
+    unit lv_a;
+    unit lv_hero = gf_SquadTestHero();
+    unit lv_enemy;
+    point lv_at;
+
+    gf_SquadTestReset();
+    lv_a = gf_SquadTestMarine(3.0);
+    gv_sqtA = lv_a;
+    gf_SquadJoin(1, lv_a);
+    Wait(0.3, c_timeGame);
+    gf_SquadTestSnapCard(lv_s, "t0", lv_a);
+    gf_SquadControl(1, lv_a);
+    Wait(0.5, c_timeGame);
+    gf_SquadTestSnapCard(lv_s, "driven", lv_a);
+    gf_ChaseStandSet(lv_a, true);
+    Wait(0.5, c_timeGame);
+    gf_SquadTestSnapCard(lv_s, "stand", lv_a);
+    // A right click on the button is an autocast order.
+    UnitIssueOrder(lv_a, OrderSetAutoCast(AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), true), c_orderQueueAddToFront);
+    lv_enemy = gf_DbgSpawnOne(lv_s, 0.0, 500.0);
+    lv_at = UnitGetPosition(lv_a);
+    UnitSetPosition(lv_enemy, PointWithOffsetPolar(lv_at, 3.0, CameraGetYaw(1)), false);
+    Wait(1.5, c_timeGame);
+    gf_SquadTestSnapCard(lv_s, "auto", lv_a);
+    gf_DbgClearEnemies();
+    UnitIssueOrder(lv_a, OrderSetAutoCast(AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), false), c_orderQueueAddToFront);
+    Wait(0.5, c_timeGame);
+    gf_SquadTestSnapCard(lv_s, "single", lv_a);
+    gf_SquadRestore(1);
+    Wait(0.5, c_timeGame);
+    gf_SquadTestSnapCard(lv_s, "released", lv_a);
+    // The hero: the same autocast, and the script's switch sets it back.
+    UnitIssueOrder(lv_hero, OrderSetAutoCast(AbilityCommand(c_HERO_ATTACK_ABIL, 0), true), c_orderQueueAddToFront);
+    Wait(0.5, c_timeGame);
+    gf_SquadTestSnapCard(lv_s, "heroauto", lv_a);
+    gf_AttackSingleSet(lv_hero, true);
+    Wait(0.5, c_timeGame);
+    gf_SquadTestSnapCard(lv_s, "herosingle", lv_a);
+}
+
+void gf_SquadTestUi () {
+    trigger lv_t = TriggerCreate("gt_SquadTestExec_Func");
+
+    TriggerAddEventUnitAbility(lv_t, null, AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), c_unitAbilStageExecute, false);
+    TriggerAddEventUnitAbility(lv_t, null, AbilityCommand(c_HERO_ATTACK_ABIL, 0), c_unitAbilStageExecute, false);
+    gf_SquadTestButton();
+    gf_SquadTestCard();
+    gf_SquadTestTips();
+    gf_SquadTestScene();
+}

@@ -46,6 +46,7 @@ PROFILE_MAPS = {
     "upgrades": "SCOBA256_upgrades.SC2Map",
     "zones": "SCOBA256_zones.SC2Map",
     "hurt": "SCOBA256_hurt.SC2Map",
+    "squad": "SCOBA256_squad.SC2Map",
 }
 
 
@@ -95,4 +96,5 @@ PROFILE_BANKS = {
     "upgrades": ("SCOBAUPGRADES", "SCOBAUPGSAVE"),
     "zones": ("SCOBAZONES",),
     "hurt": ("SCOBAHURT",),
+    "squad": ("SCOBASQUAD",),
 }

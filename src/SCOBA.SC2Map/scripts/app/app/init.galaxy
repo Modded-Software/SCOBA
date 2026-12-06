@@ -111,6 +111,7 @@ bool gt_MapInit_Func (bool testConds, bool runActions) {
     BankValueSetFromString(lv_bank, "Debug", "Build", c_SCOBA_BUILD_STAMP);
     BankSave(lv_bank);
     gt_ToggleCommands_Init();
+    gt_AttackAutoCast_Init();
     gf_HeroSwitchInit();
     // The save of each seat goes onto its hero (R-PROG-52). After the bind
     // and the default abilities: the saved skills are picked again on it.

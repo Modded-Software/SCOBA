@@ -83,9 +83,11 @@ first values.
 | --- | --- | --- |
 | O-HURT-1 | A hit on the hero shakes the camera slightly (R-HURT-1, 2): a small hit is felt, a big hit is stronger, neither spoils the aim; rapid hits do not add up to a rattle. The shake leans with the direction of the hit: a hit from the side tilts the view, one from ahead or behind jolts it up and down. | pending operator look |
 | O-HURT-2 | The blur at low health (R-DOF-8): none at 60 % life, growing to 15 %; at the lowest only a band around the hero is sharp; the game is still playable. Also while aiming. | pending operator look |
-| O-HURT-3 | The overlays (R-HURT-5, 6): blood for Tosh, cracked glass for the Viking; three full-screen stages from 60 % to 15 % life, blood handing one to the next and the cracks adding up; the blood is as dark as the game's own ground blood and the middle of the screen stays readable; none in cinematic mode. | pending operator look |
+| O-HURT-3 | The overlays (R-HURT-5, 6): blood for Tosh, cracked glass for the Viking; three full-screen stages from 60 % to 15 % life, blood handing one to the next and the cracks adding up; the blood is as dark as the game's own ground blood and the middle of the screen stays readable; none in cinematic mode. | closed (operator 2026-12-06, manual look) |
 | O-HURT-4 | The hit arc (R-HURT-8): a red arc around the screen centre on the side the attacker is on as the camera sees it (ahead: top; behind: bottom; left and right the right way round); it fades with the shake. | pending operator look |
 | O-BLOOD-1 | Ground blood (R-BLOOD-1 withdrawn, R-BLOOD-2): flat splats on the ground around a hit biological unit; no fountain from our script. The stock weapon hit blood stays (operator 2026-12-06). | pending operator look |
+| O-PROG-37 | The HUD bar tints (R-PROG-91): life green at full and red when nearly dead, energy blue at full and black when spent; the steps read as a smooth change, and the numbers stay readable. | closed (operator 2026-12-06, manual look) |
+| O-PSI-1 | The Psi Barrier bubble (R-PROG-92) is half its old size around the hero and still covers it. | closed (operator 2026-12-06, manual look) |
 
 ## UI panels (from REQ-UI-PANELS)
 

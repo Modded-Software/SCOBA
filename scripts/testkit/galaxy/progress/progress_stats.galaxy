@@ -177,6 +177,12 @@ void gf_PgPoolRow (string lp_s, string lp_t) {
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarHpMax", gv_pbHpMax[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarNrgCur", gv_pbNrgCur[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarNrgMax", gv_pbNrgMax[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarHpR", gv_pbHpTintR[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarHpG", gv_pbHpTintG[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarHpB", gv_pbHpTintB[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarNrgR", gv_pbNrgTintR[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarNrgG", gv_pbNrgTintG[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BarNrgB", gv_pbNrgTintB[1]);
     BankSave(gv_dbgBank);
 }
 

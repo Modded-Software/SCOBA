@@ -121,6 +121,12 @@ The pools and their bars (R-PROG-15):
   `c_unitPropLifeMax` / `c_unitPropEnergyMax` at `c_unitPropCurrent`. The
   fill is never wider than the bar. `gv_pbHpCur/Max`, `gv_pbNrgCur/Max`
   hold what it showed, for the tests.
+- The fill tint follows the remaining share (operator 2026-12-06): life
+  from green (30, 100, 30) to red (100, 0, 0), energy from blue
+  (20, 60, 100) to black, each channel linear in the share
+  (`c_PB_HP_*`, `c_PB_NRG_*`). `gv_pbHpTintR/G/B`, `gv_pbNrgTintR/G/B`
+  hold the last sent tint; `stat_pool` checks them within 1 (FixedToInt
+  truncates). The empty part of the bar keeps its dark background.
 - `ui/boss_bar.galaxy` `gf_BossBarUpdate` (the target bar): the same read.
   `gv_bossBarCur/Max` hold what it showed.
 - `app/init.galaxy`: the old boss bars (hidden) get the same read.
@@ -178,6 +184,9 @@ Hire (`systems/hire.galaxy`, `systems/orders.galaxy`):
 - `gf_HireButtonApply(player)`: "Hire" and the cost text for a unit to hire,
   "Order" and no cost for an own unit (R-PROG-30). The texts are kept in
   `gv_hireButtonText`, `gv_hireCostText` for the tests.
+- `gf_HireCheck`: an allied base-AI unit with a cost; structures, heroes
+  and script units are refused. Workers (SCVs) are hireable (REQ-SQUAD R-SQUAD-16); a
+  worker on gas or repair work is script controlled and refused.
 
 ## 5. Weapon damage and damage numbers
 
@@ -294,7 +303,7 @@ One file per subject, with the same stem on each side:
 | `stat_regen` | R-PROG-11 | 50 points: 6 HP/s at 100 max HP, 8.5 at 150. The engine heals in a 2 s window. No point: the base alone, 1 HP/s. Negative: not 2 HP/s. |
 | `stat_nocap` | R-PROG-10, 14 | 120 points in max HP: 220. Negative: a row outside 0..5 and a click at 0 points spend nothing. |
 | `stat_random` | R-PROG-12 | 40 Random points: all land in the five stats, in more than one. |
-| `stat_pool` | R-PROG-15 | The hero's life and energy, their max, and what the HUD bars showed. One max HP point at full life: max 101, bar max 101. Ten points at half life, then ten in energy: max 110; the value did not drop and is not filled. Filled: 110 of each. The target bar on a Marine whose max was raised to 90: `90/90`, then `30/90`. Negative: no bar above its max; HP points leave the energy and energy points the life; the Marine's data max stays 45. Raw: the life after each step (O-PROG-14). |
+| `stat_pool` | R-PROG-15 | The hero's life and energy, their max, and what the HUD bars showed. One max HP point at full life: max 101, bar max 101. Ten points at half life, then ten in energy: max 110; the value did not drop and is not filled. Filled: 110 of each. The fill tint at every row: life green to red and energy to black by the remaining share, within 1. The target bar on a Marine whose max was raised to 90: `90/90`, then `30/90`. Negative: no bar above its max; HP points leave the energy and energy points the life; the Marine's data max stays 45; a tint that ignores the share fails. Raw: the life after each step (O-PROG-14). |
 | `stat_switch` | R-PROG-16, 17 | Ten points each in max HP, HP regen and speed, then a switch to Kerrigan: her engine values hold them, she has ten speed stacks, her bar max is 110. Negative: with the points cleared she has her data values and no stack, and so has Tosh after the switch back (he had 110 when left). |
 | `xp_near`, `xp_mid`, `xp_far` | R-PROG-5, 6, 7 | The hero kills a Zergling with 400 life 10, 50 and 100 away: 50, about 27 and 4 or 5 XP (the award is checked against the banked factor, to 1 XP). Negative: near is not the old 800; far is not 0. |
 | `xp_floor` | R-PROG-7 | A Zergling with 35 life, 100 away: the formula gives 0.44, the award is 1. |
@@ -687,6 +696,10 @@ Status: in work. Order of the work:
    a stock unit name), Mind Blast, Time Warp, Nano Repair, Blink, Psionic
    Storm, Stunning Blast, Berserk, Cloak, Implosion, Vortex, Summon
    Companion, Shadow Veil, Nuclear Strike, Psionic Shockwave.
+   The Psi Barrier bubble (the shield visual of a hero with shields) is
+   half size (R-PROG-92, operator 2026-12-06): `ActorData.xml` overrides
+   `ProtossShieldFull` and `ProtossShieldFacer` with radius 0.35..1.0 and
+   damage scale 2.5..22.5 (stock 0.7..2.0 and 5..45). The look is O-PSI-1.
 5. Command card (R-PROG-88): row N of every tree at row 2, column N-1,
    keys Q E R F V; the ultimates at row 1, column 4, key C. Kerrigan's
    `Apocalypse` moved from row 1, column 4 to column 3, so the ultimates'

@@ -57,9 +57,9 @@ void gf_HeroApplyToggles (unit lp_unit) {
     UnitAbilityShow(lp_unit, "SCOBAAutoAttackStatus", true);
     UnitAbilityEnable(lp_unit, "SCOBAAutoAttackToggle", true);
     UnitAbilityShow(lp_unit, "SCOBAAutoAttackToggle", true);
-    // TPS for heroes only (gf_ControlRegular).
-    UnitAbilityEnable(lp_unit, "SCOBATPSToggle", gf_UnitIsHero(lp_unit));
-    UnitAbilityShow(lp_unit, "SCOBATPSToggle", gf_UnitIsHero(lp_unit));
+    // TPS for heroes and hired squad members (gf_ControlRegular, R-SQUAD-7).
+    UnitAbilityEnable(lp_unit, "SCOBATPSToggle", gf_UnitIsHero(lp_unit) || gf_SquadHired(lp_unit));
+    UnitAbilityShow(lp_unit, "SCOBATPSToggle", gf_UnitIsHero(lp_unit) || gf_SquadHired(lp_unit));
     // Chase toggle: heroes only. Enabled on all, so script can force Move.
     UnitAbilityEnable(lp_unit, "SCOBARightClickToggle", true);
     UnitAbilityShow(lp_unit, "SCOBARightClickToggle", gf_UnitIsHero(lp_unit));
@@ -134,6 +134,10 @@ void gf_HeroSwitchTo (unit lp_target) {
     fixed lv_facing;
 
     if (!gv_heroSwitchReady) {
+        return;
+    }
+    // A controlled squad member: Ctrl + C first (REQ-SQUAD).
+    if (gv_squadLimited[1]) {
         return;
     }
     // A dead hero waits for its pod: no switch (R-DROP-7).
