@@ -4,6 +4,7 @@
 trigger gt_SquadTest;
 
 void gf_SquadTestUi ();  // galaxy/squad_ui
+void gf_SquadTestWalk ();  // galaxy/squad/squad_walk
 
 void gf_SquadTestReset () {
     int lv_i;
@@ -258,6 +259,13 @@ bool gt_SquadTest_Func (bool testConds, bool runActions) {
     Wait(0.2, c_timeGame);
     gf_SquadTestSnap("squad_replace", "t0");
 
+    // seat prices: each locked seat's hover names its own price (R-SQUAD-3).
+    gf_SquadTestReset();
+    for (lv_i = c_SQUAD_OPEN_START; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        BankValueSetFromString(gv_dbgBank, "squad_price", "Tip" + IntToString(lv_i), gf_SqpTipLines(1, lv_i));
+    }
+    BankSave(gv_dbgBank);
+
     // seat buy: open the next seat with the pending hire.
     gf_SquadTestReset();
     lv_a = gf_SquadTestMarine(3.0);
@@ -423,19 +431,8 @@ bool gt_SquadTest_Func (bool testConds, bool runActions) {
     }
     gf_SquadTestReset();
 
-    // S walks toward the camera: no backpedal while limited (R-SQUAD-11).
-    gf_SquadTestReset();
-    lv_a = gf_SquadTestMarine(3.0);
-    gf_SquadJoin(1, lv_a);
-    gf_SquadControl(1, lv_a);
-    Wait(0.6, c_timeGame);
-    gv_kEYBACKWARD[1] = true;
-    gv_kEYFORWARD[1] = false;
-    gf_MoveKeysApply(1);
-    gf_SquadTestSnap("squad_sforward", "t0");
-    gv_kEYBACKWARD[1] = false;
-    gf_MoveKeysApply(1);
-    gf_SquadRestore(1);
+    // walk: W, S, D and S while aiming on a driven member (R-SQUAD-11).
+    gf_SquadTestWalk();
 
     // wasd: W through the key path moves the driven member (R-SQUAD-15).
     // Raw guard state too, so a failure shows which guard held it.

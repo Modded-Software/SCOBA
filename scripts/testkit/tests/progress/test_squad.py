@@ -214,9 +214,18 @@ class HooksTest(unittest.TestCase):
         text = galaxy_source.read(APP / "systems" / "hero_switch.galaxy")
         self.assertIn("gf_UnitIsHero(lp_unit) || gf_SquadHired(lp_unit)", text)
 
-    def test_s_walks_toward_the_camera(self) -> None:
+    def test_s_turns_a_driven_member_to_the_camera(self) -> None:
         text = galaxy_source.read(APP / "systems" / "movement.galaxy")
-        self.assertIn("lv_w = lv_w || lv_s;", text)
+        # R-SQUAD-11: S stays backward (yaw + 180); the member takes the free
+        # walk, which faces the walk direction, even while aiming.
+        self.assertNotIn("lv_w = lv_w || lv_s;", text)
+        tick = galaxy_source.body(text, "void gf_MoveTick (int lp_player) {")
+        self.assertIn("gf_StrafeMoveActive(lp_player) && !gv_squadLimited[lp_player]", tick)
+        turn = galaxy_source.read(APP / "systems" / "animation_turn.galaxy")
+        facing = galaxy_source.body(turn, "void gf_AnimFacingTick (int lp_player) {")
+        self.assertLess(facing.index("if (gv_squadLimited[lp_player]) {"), facing.index("CameraGetYaw(lp_player)"))
+        aim = galaxy_source.body(galaxy_source.read(APP / "systems" / "aim.galaxy"), "void gf_AimEnd (int lp_player) {")
+        self.assertIn("!gv_squadLimited[lp_player]", aim)
 
     def test_a_controlled_member_never_strafes(self) -> None:
         text = galaxy_source.read(APP / "systems" / "strafe.galaxy")
@@ -371,6 +380,10 @@ class PortraitsTest(unittest.TestCase):
         self.assertIn("gf_TipTitleText(UnitTypeGetName(gv_sqpTipType[lp_player])", tip)
         cost = galaxy_source.body(portraits(), "string gf_SqpCostLines (int lp_player, int lp_min, int lp_gas) {")
         self.assertIn("gf_WalletResourceText(lp_player", cost)
+        # Each locked seat shows its own price (R-SQUAD-3). Negative: never
+        # the next seat's price on every locked seat.
+        self.assertIn("gf_SquadSeatMin(lp_i - c_SQUAD_OPEN_START)", lines)
+        self.assertNotIn("gf_SquadNextMin(", lines)
         # Negative: no plain one-line hover left.
         self.assertNotIn('"Locked seat: "', portraits())
         self.assertNotIn('". Click: target. Ctrl + click: control."', portraits())

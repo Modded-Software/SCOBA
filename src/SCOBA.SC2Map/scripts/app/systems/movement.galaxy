@@ -118,11 +118,6 @@ void gf_MoveKeysApply (int lp_player) {
         lv_a = false;
         lv_d = false;
     }
-    // A controlled squad member walks toward the camera on S (R-SQUAD-8).
-    if (gv_squadLimited[lp_player]) {
-        lv_w = lv_w || lv_s;
-        lv_s = false;
-    }
     if (lv_w && lv_s) {
         lv_w = !gv_keyBackLast[lp_player];
         lv_s = gv_keyBackLast[lp_player];
@@ -184,7 +179,10 @@ void gf_MoveTick (int lp_player) {
     if (gf_InputHeld(lp_player) || !gf_MovementKeyHeld(lp_player)) {
         return;
     }
-    if (gf_StrafeMoveActive(lp_player)) {
+    // A driven squad member always takes the free walk: the camera gives the
+    // frame, the unit faces its walk direction; S turns it to the camera and
+    // walks it there, aiming or not (R-SQUAD-11).
+    if (gf_StrafeMoveActive(lp_player) && !gv_squadLimited[lp_player]) {
         gv_moveSteps[lp_player] += 1;
         gf_AimMoveStep(lp_player, gf_AnimInputHeading(lp_player));
         return;

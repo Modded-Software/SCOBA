@@ -153,7 +153,7 @@ void gf_AimEnd (int lp_player) {
     if (!gf_MovementKeyHeld(lp_player)) {
         gf_AimMoveStop(lp_player);
     }
-    if (UnitIsValid(gv_tPSUNIT[lp_player])) {
+    if (UnitIsValid(gv_tPSUNIT[lp_player]) && !gv_squadLimited[lp_player]) {
         gf_UnitTurn(gv_tPSUNIT[lp_player], CameraGetYaw(lp_player), c_ANIM_AIM_TURN_DURATION);
     }
     gv_aIMACTIVE[lp_player] = false;

@@ -29,11 +29,13 @@ def map_spec() -> TestMapSpec:
             ROOT / "scripts" / "testkit" / "galaxy" / "common.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "squad" / "squad.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "squad" / "squad_ui.galaxy",
+            ROOT / "scripts" / "testkit" / "galaxy" / "squad" / "squad_walk.galaxy",
         ),
         galaxy_includes=(
             "scripts/test/squad/common",
             "scripts/test/squad/squad",
             "scripts/test/squad/squad_ui",
+            "scripts/test/squad/squad_walk",
         ),
         init_calls=("gt_SquadTest_Init();",),
     )
@@ -76,6 +78,13 @@ def _check_seats(checks: Checks) -> None:
     checks.eq("squad_replace", "t0", "Count", 2)
 
     # seat buy: the next seat costs 1000/1000 and seats the pending hire.
+    # Each locked seat shows its own price; four seats, four prices (R-SQUAD-3).
+    prices = ("1000", "2500", "5000", "10000")
+    tips = [checks.text("squad_price", "", f"Tip{i}") or "" for i in range(2, 6)]
+    for i, (tip, price) in enumerate(zip(tips, prices, strict=True)):
+        _report(checks, f"squad_price seat {i + 3} costs {price}", price in tip, tip[:160])
+    distinct = len(set(tips))
+    _report(checks, "squad_price a different price per seat", distinct == len(prices), f"{distinct} distinct")
     checks.eq("squad_unlock", "t0", "Unlocks", 1)
     checks.eq("squad_unlock", "t0", "Open", 3)
     checks.eq("squad_unlock", "t0", "LastMin", 1000)
@@ -142,6 +151,59 @@ WASD_RAW = (
 )
 
 
+WALK_RAW = ("Yaw", "YawEnd", "Facing0", "Facing", "FacingRest", "Bearing", "Dist1000", "Fwd", "Back", "Strafe", "Aim")
+WALK_MIN_1000 = 1500  # a Marine walks about 4.3 in 1.5 s; the floor is wide
+WALK_TOL = 30.0  # degrees, for the travel bearing and the facing
+
+
+def _angle_off(a: float, b: float) -> float:
+    return abs((a - b + 180.0) % 360.0 - 180.0)
+
+
+def _walk_dir(checks: Checks, tag: str, offset: float, faces: bool) -> None:
+    """The travel bearing (and the facing) of one case within WALK_TOL of yaw + offset."""
+    s = "squad_walk"
+    yaw = checks.num(s, tag, "Yaw")
+    bearing = checks.num(s, tag, "Bearing")
+    facing = checks.num(s, tag, "Facing")
+    checks.gt(s, tag, "Dist1000", WALK_MIN_1000)
+    want = None if yaw is None else (yaw + offset) % 360.0
+    off = None if want is None or bearing is None else _angle_off(bearing, want)
+    name = f"{s} {tag} walks yaw{offset:+.0f}"
+    _report(checks, name, off is not None and off <= WALK_TOL, f"want={want} got={bearing}")
+    if not faces:
+        return
+    off = None if want is None or facing is None else _angle_off(facing, want)
+    name = f"{s} {tag} faces yaw{offset:+.0f}"
+    _report(checks, name, off is not None and off <= WALK_TOL, f"want={want} got={facing}")
+    rest = checks.num(s, tag, "FacingRest")
+    off = None if want is None or rest is None else _angle_off(rest, want)
+    _report(checks, f"{s} {tag} keeps the facing", off is not None and off <= WALK_TOL, f"want={want} got={rest}")
+
+
+def _check_walk(checks: Checks) -> None:
+    # Driven member (R-SQUAD-11): the camera gives the frame, the unit faces
+    # its walk. W along yaw, S toward the camera (yaw + 180), D right (yaw - 90).
+    s = "squad_walk"
+    for tag in ("w", "s", "d", "aims", "hero"):
+        checks.raw(s, tag, WALK_RAW)
+    _walk_dir(checks, "w", 0.0, True)
+    _walk_dir(checks, "s", 180.0, True)
+    _walk_dir(checks, "d", -90.0, True)
+    # Aiming locks nothing: S still turns the unit to the camera.
+    checks.true(s, "aims", "Aim")
+    _walk_dir(checks, "aims", 180.0, True)
+    # Negative: S is backward, never merged into forward. The aim case's
+    # facing check above is the negative of the hero's strafe step (it
+    # would face the camera yaw).
+    for tag in ("s", "aims"):
+        checks.true(s, tag, "Back")
+        checks.false(s, tag, "Fwd")
+    # The hero: S still walks back toward the camera (facing raw, mode as set).
+    checks.true(s, "hero", "Back")
+    _walk_dir(checks, "hero", 180.0, False)
+
+
 def _check_control(checks: Checks) -> None:
     # control: limited TPS (no regular control), bound to the member, stop hidden.
     checks.true("squad_control", "t0", "Limited")
@@ -161,9 +223,7 @@ def _check_control(checks: Checks) -> None:
     checks.false("squad_control", "t0", "TargetIsMember0")
     _close(checks, ("squad_control", "t0"), ("CamDist100", "CamArm100"), ARM_TOL_100)
 
-    # S toward the camera: forward set, backward clear (R-SQUAD-11).
-    checks.true("squad_sforward", "t0", "SForward")
-    checks.false("squad_sforward", "t0", "SBackward")
+    _check_walk(checks)
 
     # wasd: W through the key path moves the driven member (R-SQUAD-15).
     # Marine speed 3.15 for 1.4 s is about 4.4; the floor 1.5 is wide.

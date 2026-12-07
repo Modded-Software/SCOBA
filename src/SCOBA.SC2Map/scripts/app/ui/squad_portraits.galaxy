@@ -167,7 +167,8 @@ string gf_SqpTipLines (int lp_player, int lp_i) {
     gv_sqpTipTitle[lp_player] = "";
     if (lp_i >= gv_squadOpen[lp_player]) {
         gv_sqpTipTitle[lp_player] = "Locked Seat";
-        return lv_seat + gf_SqpCostLines(lp_player, gf_SquadNextMin(lp_player), gf_SquadNextGas(lp_player)) + gf_TipBody("Buy a seat to field one more squad member. Seats open in order.<n/>" + gf_SqpKey("Click") + ": open the next seat.");
+        // This seat's own price: seats open in order, each one dearer (R-SQUAD-3).
+        return lv_seat + gf_SqpCostLines(lp_player, gf_SquadSeatMin(lp_i - c_SQUAD_OPEN_START), gf_SquadSeatGas(lp_i - c_SQUAD_OPEN_START)) + gf_TipBody("Buy a seat to field one more squad member. Seats open in order.<n/>" + gf_SqpKey("Click") + ": open the next seat.");
     }
     if (gv_squadDead[lp_player][lp_i]) {
         gv_sqpTipType[lp_player] = gv_squadType[lp_player][lp_i];

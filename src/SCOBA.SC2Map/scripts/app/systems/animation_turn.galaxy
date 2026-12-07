@@ -38,6 +38,11 @@ void gf_AnimFacingTick (int lp_player) {
     if (!UnitIsValid(lv_hero)) {
         return;
     }
+    // A driven squad member keeps the facing of its last walk: no turn to
+    // the camera, aiming or not (R-SQUAD-11).
+    if (gv_squadLimited[lp_player]) {
+        return;
+    }
     if (gv_aIMACTIVE[lp_player]) {
         if (gf_MovementKeyHeld(lp_player)) {
             return;

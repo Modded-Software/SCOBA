@@ -1,0 +1,76 @@
+// Squad walk scenarios (REQ-SQUAD R-SQUAD-11): on a driven member the
+// camera gives the frame and the unit faces its walk direction. W walks
+// along the camera yaw, S turns the unit to the camera and walks it there,
+// D walks to the right, aiming or not. Each case: a fresh driven Marine,
+// one key held 1.5 game s through the key path, then the travel bearing,
+// the distance and the facing are banked with the camera yaw. Called from
+// gt_SquadTest_Func (galaxy/squad/squad.galaxy).
+
+void gf_SquadWalkRelease () {
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    gf_MoveKeySet(1, c_MOVE_KEY_BACK, false);
+    gf_MoveKeySet(1, c_MOVE_KEY_LEFT, false);
+    gf_MoveKeySet(1, c_MOVE_KEY_RIGHT, false);
+}
+
+// One case on the bound unit lp_u: hold lp_key, bank the result as lp_tag.
+void gf_SquadWalkCase (unit lp_u, string lp_tag, int lp_key, bool lp_aim) {
+    string lv_s = "squad_walk";
+    point lv_at;
+
+    if (lp_aim) {
+        gf_AimBegin(1);
+        Wait(0.3, c_timeGame);
+    }
+    lv_at = UnitGetPosition(lp_u);
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "Yaw", FixedToInt(CameraGetYaw(1)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "Facing0", FixedToInt(UnitGetFacing(lp_u)));
+    gf_MoveKeySet(1, lp_key, true);
+    Wait(0.2, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "Fwd", gv_fORWARD[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "Back", gv_bACKWARD[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "Strafe", gf_StrafeMoveActive(1));
+    Wait(1.3, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "Dist1000", FixedToInt(1000.0 * DistanceBetweenPoints(lv_at, UnitGetPosition(lp_u))));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "Bearing", FixedToInt(AngleBetweenPoints(lv_at, UnitGetPosition(lp_u))));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "Facing", FixedToInt(UnitGetFacing(lp_u)));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "YawEnd", FixedToInt(CameraGetYaw(1)));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, lp_tag + "Aim", gv_aIMACTIVE[1]);
+    gf_SquadWalkRelease();
+    Wait(0.5, c_timeGame);
+    // Released: the unit keeps the facing of its walk (no turn back to the camera).
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_tag + "FacingRest", FixedToInt(UnitGetFacing(lp_u)));
+    if (lp_aim) {
+        gf_AimEnd(1);
+        Wait(0.3, c_timeGame);
+    }
+    BankSave(gv_dbgBank);
+}
+
+void gf_SquadWalkDriven (string lp_tag, int lp_key, bool lp_aim) {
+    unit lv_u;
+
+    gf_SquadTestReset();
+    lv_u = gf_SquadTestMarine(3.0);
+    gf_SquadJoin(1, lv_u);
+    gf_SquadControl(1, lv_u);
+    Wait(0.6, c_timeGame);
+    gf_SquadWalkCase(lv_u, lp_tag, lp_key, lp_aim);
+    gf_SquadRestore(1);
+    Wait(0.3, c_timeGame);
+}
+
+void gf_SquadTestWalk () {
+    string lv_s = "squad_walk";
+
+    gf_SquadWalkDriven("w", c_MOVE_KEY_FWD, false);
+    gf_SquadWalkDriven("s", c_MOVE_KEY_BACK, false);
+    gf_SquadWalkDriven("d", c_MOVE_KEY_RIGHT, false);
+    gf_SquadWalkDriven("aims", c_MOVE_KEY_BACK, true);
+    // The hero is unchanged: S is backward there (raw facing, mode as set).
+    gf_SquadTestReset();
+    Wait(0.3, c_timeGame);
+    gf_SquadWalkCase(gv_tPSUNIT[1], "hero", c_MOVE_KEY_BACK, false);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "Ready", 1);
+    BankSave(gv_dbgBank);
+}

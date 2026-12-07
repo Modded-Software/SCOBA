@@ -79,8 +79,14 @@ seat reaches it. Revive: `gf_SquadReviveMin(level) = 50 × level`,
   `gv_squadTargetKeeps`); the developer Alt hero switch is blocked.
 - `gf_ControlRegular` returns false while limited, so the member is not
   forced to Point&Click. `gf_HeroApplyToggles` enables `SCOBATPSToggle` for
-  heroes and hired units. Strafe is off while limited. S walks toward the
-  camera (`gf_MoveKeysApply`: `lv_w = lv_w || lv_s; lv_s = false`).
+  heroes and hired units. Strafe is off while limited.
+- Walk (R-SQUAD-11): the camera gives the frame, the member faces its walk.
+  `gf_MoveTick` always takes the free walk while limited (aim's strafe step
+  would turn it to the camera yaw), so `gf_MoveStep` heads and turns it to
+  `gf_AnimInputHeading`: W yaw, S yaw + 180 (it turns to the camera), A/D
+  yaw ± 90, diagonals ± 45. `gf_AnimFacingTick` and `gf_AimEnd` skip the
+  turn to the camera while limited, so a stopped member keeps its facing.
+  Scenario `squad_walk` (`galaxy/squad/squad_walk.galaxy`).
 - The member keeps its own actors and weapons; no hero split-body animation
   or mobility is added (R-SQUAD-8). `gf_SquadBindMember` binds direct
   control and a camera that follows the member (`CameraFollowUnitGroup`),
