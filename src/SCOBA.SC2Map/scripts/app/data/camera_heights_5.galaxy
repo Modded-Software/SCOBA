@@ -83,10 +83,10 @@ void gf_CamHeightLoad5 () {
     gf_CamHeightType("StarShipAdun_JumpPadDoorW", 3.0922);
     gf_CamHeightType("Stargate", 3.8595);
     gf_CamHeightType("StargateWarp", 3.8595);
-    gf_CamHeightType("Starport", 2.4700);
-    gf_CamHeightType("StarportReactor", 1.2526);
-    gf_CamHeightType("StarportTechLab", 1.6601);
-    gf_CamHeightType("StarportTechReactor", 0.9411);
+    gf_CamHeightType("Starport", 7.4098);
+    gf_CamHeightType("StarportReactor", 3.7577);
+    gf_CamHeightType("StarportTechLab", 4.9804);
+    gf_CamHeightType("StarportTechReactor", 2.8231);
     gf_CamHeightType("StarshipHoldingPenLargeUnit", 2.8262);
     gf_CamHeightType("StarshipHoldingPenUnit", 2.2692);
     gf_CamHeightType("StarshipVentdoorUnit", 2.3867);
@@ -98,9 +98,9 @@ void gf_CamHeightLoad5 () {
     gf_CamHeightType("StukovReviveCocoon", 1.5081);
     gf_CamHeightType("SunkenColony", 1.3885);
     gf_CamHeightType("SuperWarpGate", 1.8965);
-    gf_CamHeightType("SupplyDepot", 2.7868);
+    gf_CamHeightType("SupplyDepot", 2.3888);
     gf_CamHeightType("SupplyDepotDrop", 0.7963);
-    gf_CamHeightType("SupplyDepotLowered", 2.7868);
+    gf_CamHeightType("SupplyDepotLowered", 2.3888);
     gf_CamHeightType("Swann", 1.2587);
     gf_CamHeightType("SwarmHost", 1.9318);
     gf_CamHeightType("SwarmHostBurrowed", 1.9318);
@@ -137,8 +137,8 @@ void gf_CamHeightLoad5 () {
     gf_CamHeightType("Tassadar", 1.6055);
     gf_CamHeightType("TaurenOuthouse", 1.5543);
     gf_CamHeightType("TaurenSpaceMarine", 1.8132);
-    gf_CamHeightType("TechLab", 1.6601);
-    gf_CamHeightType("TechReactor", 0.9411);
+    gf_CamHeightType("TechLab", 4.9804);
+    gf_CamHeightType("TechReactor", 2.8231);
     gf_CamHeightType("Tempest", 1.4990);
     gf_CamHeightType("TempestPurifier", 1.4990);
     gf_CamHeightType("TemplarArchive", 1.7059);

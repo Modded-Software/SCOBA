@@ -133,6 +133,8 @@ bool gt_MapInit_Func (bool testConds, bool runActions) {
     // The AI runs in the intro too.
     gf_WalletInit();
     gf_BaseAiInit();
+    // Pre-built Supply Depots for the played Terran seats (R-BASE-39).
+    gf_SeatDepotsInit();
     // The hero is bound and the dialogs exist: the intro loop starts.
     gf_IntroStart();
     return true;

@@ -43,7 +43,7 @@ Implementation lives in [SPEC-SLOW-WALK](../specifications/SPEC-SLOW-WALK.md).
 
 | ID | Requirement |
 | --- | --- |
-| R-SLOW-1 | A press of Caps Lock MUST turn the slow walk on for Tosh; it MUST stay on with no key held. The next press MUST turn it off (operator 2026-12-05; held Shift before). It MUST work in TPS and in Point & Click. |
+| R-SLOW-1 | A press of Caps Lock MUST turn the slow walk on for Tosh; it MUST stay on with no key held. The next press MUST turn it off (operator 2026-12-05; held Shift before). It MUST work in TPS and in Point & Click. One press MUST switch exactly once: repeated key-down events of the same press MUST NOT switch it again (operator 2026-12-07: one press flipped the walk mode without end). |
 | R-SLOW-2 | During the slow walk, Tosh's travel speed MUST be 30 % of normal speed (engine travel 0.25 to 0.35 of the same move without the slow walk). Operator 2026-11-22; was 40 % (2026-11-21), before that 50 %. |
 | R-SLOW-3 | After it is switched off, the travel speed MUST be back to normal speed (0.95 to 1.05) when the R-SLOW-21 ramp ends, 1 s after the switch off (operator 2026-11-21; was within 0.25 s). |
 | R-SLOW-4 | The slow walk MUST NOT change orders, facing, the move direction, backpedal, strafe, aim, or attacks. Only the speed and the leg clips change. |

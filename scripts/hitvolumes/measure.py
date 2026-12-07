@@ -28,6 +28,7 @@ usage: make measure-hit-volumes [ARGS="--print --map FOLDER --jobs N"]
 from __future__ import annotations
 
 import argparse
+import multiprocessing
 import os
 import re
 import sys
@@ -119,7 +120,9 @@ def shapes_by_file(files: dict[str, list[Vec3]], jobs: int) -> dict[tuple[str, V
     if jobs <= 1:
         results = [file_shapes(t) for t in tasks]
     else:
-        with ProcessPoolExecutor(max_workers=jobs) as pool:
+        # forkserver: a fork of a threaded process (a parallel test worker)
+        # can deadlock; the results are the same.
+        with ProcessPoolExecutor(max_workers=jobs, mp_context=multiprocessing.get_context("forkserver")) as pool:
             results = list(pool.map(file_shapes, tasks, chunksize=4))
     out: dict[tuple[str, Vec3], Measured | Unreadable] = {}
     for (path, scales), got in zip(tasks, results, strict=True):

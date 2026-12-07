@@ -1,0 +1,54 @@
+// Module: systems/base/seat_depots
+// Pre-built Supply Depots for the human seats (REQ-BASE-AI R-BASE-39,
+// operator 2026-12-07): at map init each played Terran seat gets two, one
+// beside each of its lane AI owner's two placed depots (R-BASE-29). Supply
+// stays the 200 rule (gf_BaseAiSupplyInit); the depots are the seat's own
+// structures, as the AI's are.
+
+const string c_SEAT_DEPOT = "SupplyDepot";
+const fixed c_SEAT_DEPOT_GAP = 4.0;  // one 4x4 depot width from the AI depot centre, away from the AI hall
+const int c_SEAT_DEPOT_PER_AI = 1;   // one beside each AI depot: two per seat
+
+int[16] gv_seatDepots;               // depots made per seat (tests)
+
+// The AI owner's placed depots, alive.
+unitgroup gf_SeatDepotsOfOwner (int lp_owner) {
+    return UnitGroup(c_SEAT_DEPOT, lp_owner, RegionEntireMap(), UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32))), 0);
+}
+
+// Two depots for lp_seat beside its lane owner's depots. The engine's
+// placement search moves a blocked point to the nearest free cells.
+void gf_SeatDepotsCreate (int lp_seat) {
+    int lv_owner = gf_RosterOwner(gf_RosterLaneOf(lp_seat));
+    unitgroup lv_ai;
+    unit lv_d;
+    point lv_at;
+    point lv_from = PlayerStartLocation(lv_owner);
+    int lv_i;
+
+    if (lv_owner <= 0) {
+        return;
+    }
+    lv_ai = gf_SeatDepotsOfOwner(lv_owner);
+    for (lv_i = 1; lv_i <= UnitGroupCount(lv_ai, c_unitCountAll); lv_i += 1) {
+        lv_d = UnitGroupUnit(lv_ai, lv_i);
+        lv_at = PointWithOffsetPolar(UnitGetPosition(lv_d), c_SEAT_DEPOT_GAP, AngleBetweenPoints(lv_from, UnitGetPosition(lv_d)));
+        UnitCreate(c_SEAT_DEPOT_PER_AI, c_SEAT_DEPOT, 0, lp_seat, lv_at, UnitGetFacing(lv_d));
+        if (UnitIsValid(UnitLastCreated()) && UnitGetOwner(UnitLastCreated()) == lp_seat) {
+            gv_seatDepots[lp_seat] += 1;
+        }
+    }
+}
+
+// Map init: every played Terran seat (humans play Terran only, O-ROSTER-1).
+void gf_SeatDepotsInit () {
+    int lv_lane;
+    int lv_seat;
+
+    for (lv_lane = 1; lv_lane <= c_ROSTER_LANES; lv_lane += 1) {
+        lv_seat = gf_RosterSeat(lv_lane);
+        if (gf_RosterHumanSeat(lv_lane) && gf_RosterPlayed(lv_seat) && gv_seatDepots[lv_seat] == 0) {
+            gf_SeatDepotsCreate(lv_seat);
+        }
+    }
+}

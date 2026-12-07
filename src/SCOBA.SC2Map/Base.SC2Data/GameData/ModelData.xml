@@ -6,10 +6,6 @@
         <Model value="Assets\Skyboxes\AiurSkyboxFlipped\AiurSkyboxFlipped.m3"/>
         <EditorCategories value="Race:Neutral"/>
     </CModel>
-    <CModel id="Armory">
-        <ScaleMax value="2.000000,2.000000,2.000000"/>
-        <ScaleMin value="2.000000,2.000000,2.000000"/>
-    </CModel>
     <CModel id="Battlecruiser">
         <!-- shows Battlecruiser_Remastered --> <!-- classic skins -->
         <Model value="Assets\Units\Terran\Battlecruiser_Remastered\Battlecruiser_Remastered.m3"/> <!-- classic skins -->

@@ -12,6 +12,7 @@ import time
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict
 
@@ -54,6 +55,8 @@ def disable_bell() -> None:
 
 
 class TestContext:
+    __test__ = False  # a run's state, not a pytest test class
+
     def __init__(self, run_dir: Path, frames: FrameCollector) -> None:
         self.run_dir = run_dir
         self.frames = frames
@@ -76,6 +79,7 @@ WaitHook = Callable[[TestContext, float], None]
 
 
 class TestRunSpec(BaseModel):
+    __test__: ClassVar[bool] = False  # a run's settings, not a pytest test class
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     profile: str

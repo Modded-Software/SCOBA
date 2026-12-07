@@ -203,7 +203,7 @@ void gf_CamHeightLoad3 () {
     gf_CamHeightType("RaynorCommando", 1.2023);
     gf_CamHeightType("RaynorLab", 1.2208);
     gf_CamHeightType("RaynorsRaidersDropship", 1.8242);
-    gf_CamHeightType("Reactor", 1.2526);
+    gf_CamHeightType("Reactor", 3.7577);
     gf_CamHeightType("Reaper", 0.5243);
     gf_CamHeightType("ReaperPlaceholder", 0.5243);
     gf_CamHeightType("ReaperPlacement", 0.5243);
@@ -212,8 +212,8 @@ void gf_CamHeightLoad3 () {
     gf_CamHeightType("RedstoneLavaCritterBurrowed", 0.3848);
     gf_CamHeightType("RedstoneLavaCritterInjured", 0.3848);
     gf_CamHeightType("RedstoneLavaCritterInjuredBurrowed", 0.3848);
-    gf_CamHeightType("Refinery", 4.9421);
-    gf_CamHeightType("RefineryPipes", 4.9421);
+    gf_CamHeightType("Refinery", 7.4131);
+    gf_CamHeightType("RefineryPipes", 7.4131);
     gf_CamHeightType("RefineryRich", 2.4710);
     gf_CamHeightType("RenegadeMissileTurret", 1.9339);
     gf_CamHeightType("Replicant", 1.4549);

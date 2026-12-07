@@ -23,14 +23,9 @@
         <Inherits index="BaseModelScale" value="1"/>
         <Inherits index="Scale" value="1"/>
     </CActorSelection>
-    <!--                                                                                         -->
-    <!-- Armory ................................................................................ -->
-    <!--                                                                                         -->
-    <CActorUnit id="Armory">
-        <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-        <Scale value="1.500000,1.500000,2.000000"/>
-    </CActorUnit>
+    <!-- Terran buildings (REQ-UNIT-SCALE): scale, animation speed and death
+         speed come from scripts/mapgen/unitscale at build time. A value
+         here for a field the tool owns fails the build (R-USC-10). -->
     <!--                                                                                         -->
     <!-- Auto Turret ........................................................................... -->
     <!--                                                                                         -->
@@ -67,27 +62,6 @@
     </CActorUnit>
     <!-- Decals and Clan flags -->
     <!-- Terran -->
-    <CActorUnit id="CommandCenter">
-        <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-        <!-- x1.2 (operator 2026-11-19): small units fit under it. -->
-        <Scale value="3.600000,3.600000,4.200000"/>
-    </CActorUnit>
-    <!-- Same scale as the Command Center (operator 2026-11-20); footprints.config.HALL_UNITS. -->
-    <CActorUnit id="OrbitalCommand">
-        <Scale value="3.600000,3.600000,4.200000"/>
-    </CActorUnit>
-    <CActorUnit id="PlanetaryFortress">
-        <Scale value="3.600000,3.600000,4.200000"/>
-    </CActorUnit>
-    <!--                                                                                         -->
-    <!-- Engineering Bay ....................................................................... -->
-    <!--                                                                                         -->
-    <CActorUnit id="EngineeringBay">
-        <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-        <Scale value="1.500000,1.500000,2.000000"/>
-    </CActorUnit>
     <CActorUnit id="Firebat">
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
         <WalkAnimMoveSpeed value="2.812500"/>
@@ -333,14 +307,6 @@
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
         <Scale value="2.000000"/>
     </CActorUnit>
-    <!--                                                                                         -->
-    <!-- Sensor Tower .......................................................................... -->
-    <!--                                                                                         -->
-    <CActorUnit id="SensorTower">
-        <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-        <Scale value="4.000000,4.000000,8.000000"/>
-    </CActorUnit>
     <CActorAction id="SiegeBreakerSiegedAttack">
         <ShieldRippleScaleFactor value="2.000000"/>
     </CActorAction>
@@ -381,15 +347,6 @@
     <CActorUnit id="Stalker">
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
         <Scale value="1.500000"/>
-    </CActorUnit>
-    <CActorUnit id="SupplyDepot">
-        <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-        <Scale value="2.500000,2.500000,3.500000"/>
-        <!--DeathArray index="Normal" SoundLink=""/-->
-    </CActorUnit>
-    <CActorUnit id="SupplyDepotLowered">
-        <Scale value="2.500000,2.500000,3.500000"/>
     </CActorUnit>
     <!--                                                                                         -->
     <!-- Terran Drop Pod (Art) ................................................................. -->
@@ -578,27 +535,9 @@
         <RandomScaleRange value="4.000000,6.000000"/>
         <Scale value="1.000000,1.000000,1.400000"/>
     </CActorDoodad>
-    <CActorUnit id="Barracks">
-        <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-    </CActorUnit>
-    <CActorUnit id="BarracksTechLab">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-    </CActorUnit>
-    <CActorUnit id="Bunker">
-        <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-    </CActorUnit>
     <CActorUnit id="DukesRevenge">
         <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
         <DeathArray index="Normal" ModelLink="BattlecruiserLokiDeathSlow" SoundLink=""/>
-    </CActorUnit>
-    <CActorUnit id="Factory">
-        <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-    </CActorUnit>
-    <CActorUnit id="FactoryTechLab">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
     </CActorUnit>
     <CActorUnit id="Goliath">
         <!-- Death speed lives in the model: a unit-actor time scale never reaches the death model. -->
@@ -819,12 +758,8 @@
     <CActorUnit id="VespeneGeyser">
         <Scale value="2.000000"/>
     </CActorUnit>
-    <CActorUnit id="Refinery">
-        <Scale value="2.000000"/>
-    </CActorUnit>
-    <CActorUnit id="AutomatedRefinery">
-        <Scale value="2.000000"/>
-    </CActorUnit>
+    <!-- Refineries: scale 3 from scripts/mapgen/unitscale (REQ-UNIT-SCALE);
+         their footprints and radii stay 6x6 (R-BASE-35). -->
     <CActorUnit id="Extractor">
         <Scale value="2.000000"/>
     </CActorUnit>

@@ -223,6 +223,8 @@ class BlockerTests(unittest.TestCase):
 FIXTURE_SPORES = ("SporeCannon", "SporeCrawler")
 
 
+# The fixture slices (DATA) hold the hall model only, so only the halls are measured here.
+@mock.patch.object(config, "MEASURED_UNITS", config.HALL_UNITS)
 class LiveConfigTests(unittest.TestCase):
     def test_no_unit_gets_a_spore_blocker(self) -> None:
         # Operator 2026-12-01: the map's spore units are drawn at stock scale.
@@ -239,6 +241,7 @@ class LiveConfigTests(unittest.TestCase):
 
 # The spore mechanism stays generic; these cases run it on fixture spores.
 @mock.patch.object(config, "SPORE_UNITS", FIXTURE_SPORES)
+@mock.patch.object(config, "MEASURED_UNITS", config.HALL_UNITS)
 class ApplyTests(unittest.TestCase):
     @mock.patch.object(config, "HALL_FOOTPRINTS_ON", True)
     def test_retypes_and_generates(self) -> None:

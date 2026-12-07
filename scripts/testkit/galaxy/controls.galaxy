@@ -70,12 +70,54 @@ void gf_ControlsSnap (string lp_section, string lp_tag) {
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "MoveTarget", FixedToInt(c_ANIM_MOVE_TARGET * 100.0 + 0.5));
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "MoveRetarget", FixedToInt(c_ANIM_MOVE_RETARGET * 100.0 + 0.5));
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "MoveTick", FixedToInt(c_ANIM_MOVE_TICK * 1000.0 + 0.5));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "MouseLeft", gv_mOUSELEFT[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "MouseRight", gv_mOUSERIGHT[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "HoldStrafe", gv_holdStrafe[1]);
     gf_ControlsTargetKey(lp_section, lp_tag);
     BankSave(gv_dbgBank);
 }
 
 void gf_ControlsToggle (int lp_command) {
     UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("SCOBATPSToggle", lp_command)), c_orderQueueReplace);
+}
+
+// R-TPS-93: in the TPS free cursor a left hold turns the camera, a right
+// hold the camera and the hero, as in Point & Click. The drag threshold is
+// the orbit start trigger's flag (no mouse-moved event from the harness).
+void gf_ControlsFreeOrbit () {
+    string lv_s = "controls_free_orbit";
+
+    gf_TpsMouseDown(1, gv_aBILITYCAMERA);
+    gf_TpsMouseUp(1, gv_aBILITYCAMERA);
+    gf_ControlsSnap(lv_s, "t0");
+    // Left hold: camera only (negative: the hero keeps its facing).
+    gf_TpsMouseDown(1, gv_mOUSECURSOR);
+    gv_lEFTORBIT[1] = true;
+    gf_ControlApply(1);
+    Wait(0.1, c_timeGame);  // the strafe flag follows on the 0.05 s turn tick
+    gf_ControlsSnap(lv_s, "tleft");
+    CameraSetValue(1, c_cameraValueYaw, CameraGetYaw(1) + 40.0, 0.0, -1, 10);
+    Wait(0.5, c_timeGame);
+    gf_ControlsSnap(lv_s, "tleftturn");
+    gf_TpsMouseUp(1, gv_mOUSECURSOR);
+    gf_ControlsSnap(lv_s, "tleftup");
+    // Right press: no aim (R-TPS-35); before the drag nothing turns.
+    gf_TpsMouseDown(1, gv_fIRE);
+    gf_ControlsSnap(lv_s, "trightpress");
+    gv_rIGHTORBIT[1] = true;
+    gf_ControlApply(1);
+    CameraSetValue(1, c_cameraValueYaw, CameraGetYaw(1) + 40.0, 0.0, -1, 10);
+    Wait(0.5, c_timeGame);
+    gf_ControlsSnap(lv_s, "tright");
+    gf_TpsMouseUp(1, gv_fIRE);
+    Wait(0.1, c_timeGame);
+    gf_ControlsSnap(lv_s, "trightup");
+    // Leaving the free cursor with a hold down ends the hold.
+    gf_TpsMouseDown(1, gv_mOUSECURSOR);
+    gf_TpsMouseDown(1, gv_aBILITYCAMERA);
+    gf_TpsMouseUp(1, gv_aBILITYCAMERA);
+    gf_ControlsSnap(lv_s, "texit");
+    gf_TpsMouseUp(1, gv_mOUSECURSOR);
 }
 
 bool gt_ControlsTest_Func (bool testConds, bool runActions) {
@@ -185,6 +227,7 @@ bool gt_ControlsTest_Func (bool testConds, bool runActions) {
     gf_TpsMouseDown(1, gv_aBILITYCAMERA);
     gf_TpsMouseUp(1, gv_aBILITYCAMERA);
     gf_ControlsSnap("controls_middle_release", "t0000");
+    gf_ControlsFreeOrbit();
 
     // R-PNC-45 with R-TPS-81: a middle click frees the cursor, and the
     // Weapon Attack command then acts as in PNC. The enemy stands in range,

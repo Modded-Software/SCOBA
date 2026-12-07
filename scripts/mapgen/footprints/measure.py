@@ -29,7 +29,7 @@ from hitvolumes.resolve import GameData, stock_entries
 from project_root import project_root
 from vendor.m3addon import m3
 
-from .config import HALL_UNITS
+from .config import LEG_UNITS, MEASURED_UNITS
 from .slices import Segment, Slices, SliceSet
 
 ROOT = project_root()
@@ -58,7 +58,13 @@ MODELS = {
 # the ground (operator 2026-11-19: "weird flying strip patterns that have
 # nothing to do with the round geometry of the 4 feet"). The classic model
 # stands on Leg1..3, LegPlate and LegPlate2; Stand does not move them.
-MODEL_BONES = {"CommandCenter": "Leg"}
+MODEL_BONES = {
+    "CommandCenter": "Leg",
+    # The parts that reach z 0 (make measure-footprints ARGS=--bones,
+    # 2026-12-07): the Barracks' four pads, the Starport's six feet.
+    "Barracks": "Barracks_Pad_",
+    "Starport": "Starport_Foot_",
+}
 # Hall group -> file name of the sliced model, in lower case. The unit must show it.
 HALL_FILES = {"CommandCenter": "commandcenter_remastered.m3"}
 # Model-space slice heights. Feet height (world 0.05-0.35) over the placed
@@ -216,12 +222,20 @@ def variation_of(path: Path) -> int:
     return int(match.group(1)) if match else 0
 
 
-def model_scales(scratch: Path) -> dict[str, list[float]]:
-    """ModelData ScaleMax of each HALL_UNITS unit along the Void Story stack.
+def m3_pattern(m3_path: str) -> str:
+    """The CASC path regex of one data stack model file."""
+    name = m3_path.replace("\\", "/").lower()
+    return ".".join(re.escape(part) for part in name.split("/")) + "$"
+
+
+def model_scales(scratch: Path) -> tuple[dict[str, list[float]], dict[str, str]]:
+    """ModelData ScaleMax of each measured unit along the Void Story stack,
+    and the CASC pattern of each leg group's model.
 
     The engine draws actor Scale x model scale: the CC model has ScaleMax 0.8
     (liberty CommandCenterBase), so cells at actor scale alone sat 25% too far
-    out (operator 2026-11-19). The resolved m3 must be the sliced one.
+    out (operator 2026-11-19). A hall's resolved m3 must be the sliced one;
+    a leg group (LEG_UNITS) slices the model the stack resolves.
     """
     casc = Casc()
     stock = scratch / "stock"
@@ -229,16 +243,27 @@ def model_scales(scratch: Path) -> dict[str, list[float]]:
     casc.extract([p for p in casc.find(sorted(wanted)) if p in wanted], stock)
     game = GameData(stock, workpaths.path("SC2_BUILT_MAP"))
     out: dict[str, list[float]] = {}
-    for unit, group in sorted(HALL_UNITS.items()):
+    patterns: dict[str, str] = {}
+    for unit, group in sorted(MEASURED_UNITS.items()):
         res = game.resolve(unit)
         if res is None:
             raise NoDataModel(unit)
         # The data stack is read without the copies of the HD step (hdtex.sc2.packaged).
         name = res.m3.replace("\\", "/").lower().rsplit("/", 1)[-1]
-        if name != HALL_FILES[group]:
+        if unit in LEG_UNITS:
+            patterns[group] = m3_pattern(res.m3)
+        elif name != HALL_FILES[group]:
             raise NotSliced(unit, res.m3, group)
         out[group] = [round(s, 4) for s in res.model_scale]
-    return out
+    return out, patterns
+
+
+def print_bones(group: str, files: list[Path]) -> None:
+    """Every bone that owns triangles: count and lowest model-space z (--bones)."""
+    for path in files:
+        for name, tris in sorted(bone_triangles(path, "").items()):
+            low = min(p[2] for t in tris for p in t)
+            print(f"{group} {path.name} bone={name} triangles={len(tris)} zmin={low:.4f}")
 
 
 def _group_slices(group: str, files: list[Path], show: bool) -> dict[str, SliceSet]:
@@ -259,18 +284,24 @@ def _group_slices(group: str, files: list[Path], show: bool) -> dict[str, SliceS
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--print", action="store_true", help="print segment counts per model")
+    parser.add_argument("--bones", action="store_true", help="print the bones of each model; write nothing")
     args = parser.parse_args()
     models: dict[str, dict[str, SliceSet]] = {}
     with tempfile.TemporaryDirectory(prefix="fpmeasure-", dir=workpaths.path("SC2_TMP")) as scratch:
-        model_scale = model_scales(Path(scratch))
+        model_scale, leg_patterns = model_scales(Path(scratch))
         if args.print:
             print(f"model_scale {model_scale}")
-        for group, pattern in MODELS.items():
+        for group, pattern in {**MODELS, **leg_patterns}.items():
             files = extract(pattern, Path(scratch) / group)
             if not files:
                 print(f"{group}: no model matched {pattern}", file=sys.stderr)
                 return 1
+            if args.bones:
+                print_bones(group, files)
+                continue
             models[group] = _group_slices(group, files, args.print)
+    if args.bones:
+        return 0
     data = Slices(slice_step=SLICE_STEP, slice_count=SLICE_COUNT, models=models, model_scale=model_scale)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data.model_dump(), separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")

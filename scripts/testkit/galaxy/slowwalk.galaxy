@@ -442,6 +442,9 @@ void gf_SwKeysWait () {
     BankSave(gv_dbgBank);
 }
 
+void gf_SwCapsRaw (string lp_s);    // testkit/galaxy/slowwalk/slowwalk_caps.galaxy
+void gf_SwCaps ();
+
 bool gt_SlowWalkTest_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
@@ -461,9 +464,11 @@ bool gt_SlowWalkTest_Func (bool testConds, bool runActions) {
     BankSave(gv_dbgBank);
     if (gf_DbgGroup("walk")) {
         gf_SwKeysWait();
+        gf_SwCapsRaw("slow_keys");
         gf_SwWalk("slow_free", c_SW_FREE);
         gf_SwWalk("slow_pnc", c_SW_PNC);
         gf_SwToggle();
+        gf_SwCaps();
     }
     if (gf_DbgGroup("mode")) {
         gf_SwWalk("slow_strafe", c_SW_STRAFE);

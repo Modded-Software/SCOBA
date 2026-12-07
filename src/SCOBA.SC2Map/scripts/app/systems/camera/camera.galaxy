@@ -256,6 +256,15 @@ bool gt_CursorStart_Func (bool testConds, bool runActions) {
     }
 
     if (gf_TpsActive(lv_localPlayer)) {
+        // The press position for a free-cursor hold's drag threshold (R-TPS-93).
+        if (EventMouseClickedButton() == gv_mOUSECURSOR) {
+            gv_mOUSELEFTPRESSXUI[lv_localPlayer] = EventMouseClickedPosXUI();
+            gv_mOUSELEFTPRESSYUI[lv_localPlayer] = EventMouseClickedPosYUI();
+        }
+        else if (EventMouseClickedButton() == gv_fIRE) {
+            gv_mOUSERIGHTPRESSXUI[lv_localPlayer] = EventMouseClickedPosXUI();
+            gv_mOUSERIGHTPRESSYUI[lv_localPlayer] = EventMouseClickedPosYUI();
+        }
         gf_TpsMouseDown(lv_localPlayer, EventMouseClickedButton());
         return true;
     }
@@ -358,6 +367,8 @@ bool gt_LeftOrbitStart_Func (bool testConds, bool runActions) {
         gv_lEFTORBIT[lv_player] = true;
         gv_rOTATECAMERA[lv_player] = true;
         gf_ControlSendRelative(lv_player, true);
+        // Rotate flags and cursor by the mode's rule (TPS free cursor too).
+        gf_ControlApply(lv_player);
     }
     return true;
 }
@@ -392,6 +403,8 @@ bool gt_RightOrbitStart_Func (bool testConds, bool runActions) {
         gv_rIGHTORBIT[lv_player] = true;
         gv_rOTATEUNIT[lv_player] = true;
         gf_ControlSendRelative(lv_player, true);
+        // Rotate flags and cursor by the mode's rule (TPS free cursor too).
+        gf_ControlApply(lv_player);
     }
     return true;
 }
@@ -413,7 +426,9 @@ bool gt_CameraTurnTick_Func (bool testConds, bool runActions) {
             continue;
         }
         gf_StrafeHoldSync(lv_player);
-        if (!gf_StrafeHoldMoving(lv_player) && (gv_holdStrafe[lv_player] || (!gf_TpsActive(lv_player) && gv_rOTATEUNIT[lv_player])) && UnitIsValid(gv_tPSUNIT[lv_player])) {
+        // Point & Click, and the TPS free cursor (R-TPS-93): a right hold
+        // turns the hero to the camera.
+        if (!gf_StrafeHoldMoving(lv_player) && (gv_holdStrafe[lv_player] || ((!gf_TpsActive(lv_player) || gv_mOUSEMIDDLE[lv_player]) && gv_rOTATEUNIT[lv_player])) && UnitIsValid(gv_tPSUNIT[lv_player])) {
             gf_TurnToYaw(lv_player, CameraGetYaw(lv_player));
         }
         else if (!gf_TpsActive(lv_player) && !gv_aIMACTIVE[lv_player]) {

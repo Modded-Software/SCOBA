@@ -379,7 +379,7 @@ void gf_CamHeightLoad4 () {
     gf_CamHeightType("SecurityGateStraightVerticalLF", 1.9626);
     gf_CamHeightType("Selendis", 0.9848);
     gf_CamHeightType("SelendisInterceptor", 0.3598);
-    gf_CamHeightType("SensorTower", 27.5842);
+    gf_CamHeightType("SensorTower", 10.3440);
     gf_CamHeightType("Sentry", 1.2127);
     gf_CamHeightType("SentryAiur", 1.2127);
     gf_CamHeightType("SentryGun", 0.6078);

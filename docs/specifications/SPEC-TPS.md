@@ -131,6 +131,8 @@ not repeated here.
 | R-TPS-82 | [tested] | `tps` group `target` |
 | R-TPS-83 | [tested] flags after leaving TPS | `tend` of every `tps` scenario |
 | R-TPS-90 | [untested] Tosh, Kerrigan, SCV: applied target height, desired arm, engine camera distance, aim pick eye height; the heights equal the generator's. No unit and a type without a height row are not known (`gf_CameraHeightKnown`, section `cam_known`); asking their height stops with a script error. The framing itself is [operator] (AC-TPS-25). Viking flying and after the landing morph: applied height = its form's offset (+ flight), arm 6. | `combat` group `camheight`; no run of the current code |
+| R-TPS-92 | [built] `systems/hero_cursor.galaxy`: `c_unitStateCursorable` off on `gv_tPSUNIT[p]`, on while `TriggerAddEventTargetModeUpdate` (any player, any command) reports `c_targetModeStateOn`; a 0.1 s tick and the event apply it; the previous controlled unit gets it back. Engine assumptions, unconfirmed: a non-cursorable unit stays selected and the click passes through it; a null abilcmd in the event means every command. No in-game test yet (operator 2026-12-07: no in-game runs). A program can read the state (`UnitTestState` Cursorable, `gv_heroCursorTargetMode`, `gv_heroCursorModeEvents`); the click-through feel is an operator check. | none |
+| R-TPS-93 | [built] `systems/controls.galaxy`: `gf_TpsMouseDown/Up` start and end a Point & Click hold in the free cursor (`gf_TpsFreeHoldDown/Up`; the press position from `gt_CursorStart`); the orbit start triggers re-run `gf_ControlApply`; its free-cursor branch: `gv_rOTATECAMERA` = left orbit or right orbit, `gv_rOTATEUNIT` = right orbit, mouse look while either, cursor shown while neither; `gt_CameraTurnTick` turns the hero on the right orbit; `gf_StrafeHoldSync` strafes on it; the middle toggle clears the holds (`gf_TpsFreeHoldsClear`). Test written and never run (operator 2026-12-07: no in-game runs): `controls` scenario `controls_free_orbit`, the drag threshold set as the orbit trigger sets it. Engine assumption, unconfirmed: mouse look on hides the cursor and keeps its place. Drag feel: operator check. | none |
 
 ## 5. Design
 
@@ -524,8 +526,8 @@ not repeated here.
 
 - One ray for the reticle, the status bar, the shot and the crosshair ground
   point: `gf_AimPickRay`. Origin `gf_AimCameraFocus` (hero, or the shoulder
-  proxy while aiming) at hero height + `gf_CameraTargetOffset` (0.9 for
-  Tosh, 5.10);
+  proxy while aiming) at hero height + `gf_CameraTargetOffset` (0.947 for
+  Tosh: 0.9 plus 5 % of his height, 5.10);
   direction from the camera yaw and pitch (T13). The old origin, 0.5 aside
   and 1.5 high, never hit a Zergling the engine hovered.
 - The ray starts inside the hero; the pick skips the player's own hero.
@@ -652,8 +654,11 @@ not repeated here.
   when it is stale. `main` loads it into a data table (`gf_CamHeightLoad`).
 - `systems/camera/camera_height.galaxy`: `gf_CameraHeightKnown` (a valid unit whose type has a row), `gf_CameraUnitHeight` (stops with a script error
   for no unit or a type without a row, through `gf_CamHeightFail`), `gf_CameraHeightScale` = height /
-  reference, `gf_CameraTargetOffset` = 0.9 x scale, `gf_CameraArm` = 1.5 x
-  scale.
+  reference, `gf_CameraTargetOffset` = 0.9 x scale + 0.05 x height
+  (`c_SCOBA_CAMERA_TARGET_LIFT_FRAC`, every unit; operator 2026-12-07:
+  fixed +0.5, then +0.2, too high; then a share of the measured height,
+  13.5 %, 10 %, then 5 %: Tosh +0.047; the pod drop shot keeps the base 0.9),
+  `gf_CameraArm` = 1.5 x scale.
 - Users: `gf_CameraHeightApply` (base of the applied height, then quake,
   jump, drop, flight), `gf_HeroApplyCamera` and map init (arm and height),
   `gf_AimPickRay` (eye height), the collision clamp (`gv_mARINE` 1.35 x

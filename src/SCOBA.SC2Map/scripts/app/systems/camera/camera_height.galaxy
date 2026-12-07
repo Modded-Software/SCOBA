@@ -51,9 +51,10 @@ fixed gf_CameraHeightScale (unit lp_unit) {
     return gf_CameraUnitHeight(lp_unit) / c_CAM_HEIGHT_REFERENCE;
 }
 
-// The camera target height above the unit's ground point.
+// The camera target height above the unit's ground point: the scaled base
+// plus a share of the unit's measured height.
 fixed gf_CameraTargetOffset (unit lp_unit) {
-    return c_SCOBA_CAMERA_HEIGHT_OFFSET * gf_CameraHeightScale(lp_unit);
+    return c_SCOBA_CAMERA_HEIGHT_OFFSET * gf_CameraHeightScale(lp_unit) + c_SCOBA_CAMERA_TARGET_LIFT_FRAC * gf_CameraUnitHeight(lp_unit);
 }
 
 // The default camera arm for the unit.

@@ -102,22 +102,43 @@ ACTIONS=(
     "w1280|Instant Launch 1280x800 Borderless|launch-built|1280x800b"
     "w1920|Instant Launch 1920x1200 Borderless|launch-built|1920x1200b"
 )
+# The SCOBA FG entry offers 720p, 1080p and 1200p, named by their height
+# (operator 2026-12-07). 720p and 1080p are its own actions. 1200p is the
+# `w1920` action of every entry, under a name with the height.
+FG_ACTIONS=(
+    "built|Instant Launch (no build)|launch-built|1920x1080"
+    "p720|Instant Launch 720p (1280x720) Borderless|launch-built|1280x720b"
+    "w1280|Instant Launch 1280x800 Borderless|launch-built|1280x800b"
+    "p1080|Instant Launch 1080p (1920x1080) Borderless|launch-built|1920x1080b"
+    "w1920|Instant Launch 1200p (1920x1200) Borderless|launch-built|1920x1200b"
+)
 
-action_ids=""
-action_names=""
-for action in "${ACTIONS[@]}"; do
-    action_ids="$action_ids${action%%|*};"
-    IFS='|' read -r _id action_name _entry _window <<<"$action"
-    action_names="${action_names:+$action_names, }$action_name"
-done
+# The `Actions=` value of the given actions: every id, each closed by `;`.
+action_ids() {
+    local action ids=""
+    for action in "$@"; do
+        ids="$ids${action%%|*};"
+    done
+    printf '%s\n' "$ids"
+}
+
+# The names of the given actions, for the comment of their entry.
+action_names() {
+    local action name names="" _id _entry _window
+    for action in "$@"; do
+        IFS='|' read -r _id name _entry _window <<<"$action"
+        names="${names:+$names, }$name"
+    done
+    printf '%s\n' "$names"
+}
 
 # GNOME Shell keeps its cached app object while the name, comment, command,
 # icon, and file stay the same (app_is_stale in shell-app-system.c). It does
 # not compare Actions, so a change of the menu alone never shows. The
 # comment names the menu entries, so a new menu makes the cache stale.
-COMMENT="Launch the SCOBA StarCraft II custom map. Right-click: $action_names"
-FG_COMMENT="Launch the SCOBA StarCraft II custom map with lsfg-vk frame generation (2x, performance mode, game on GPU $GAME_GPU, frame generation on GPU $FG_GPU). Right-click: $action_names"
-CRT_COMMENT="Launch the SCOBA StarCraft II custom map wrapped in ReShade with the CRT_Royale shader (crt-royale). Right-click: $action_names"
+COMMENT="Launch the SCOBA StarCraft II custom map. Right-click: $(action_names "${ACTIONS[@]}")"
+FG_COMMENT="Launch the SCOBA StarCraft II custom map with lsfg-vk frame generation (2x, performance mode, game on GPU $GAME_GPU, frame generation on GPU $FG_GPU). Right-click: $(action_names "${FG_ACTIONS[@]}")"
+CRT_COMMENT="Launch the SCOBA StarCraft II custom map wrapped in ReShade with the CRT_Royale shader (crt-royale). Right-click: $(action_names "${ACTIONS[@]}")"
 GAME_ENV=""
 [ -z "${SCOBA_GAME_GPU:-}" ] || GAME_ENV="SCOBA_GAME_GPU=\"$GAME_GPU\""
 FG_ENV="LSFGVK_ENV=\"1\" LSFGVK_MULTIPLIER=\"2\" LSFGVK_PERFORMANCE_MODE=\"1\""
@@ -127,12 +148,16 @@ CRT_ENV="SCOBA_RESHADE=\"1\""
 [ -z "${SCOBA_RESHADE_HOME:-}" ] || CRT_ENV="$CRT_ENV SCOBA_RESHADE_HOME=\"$RESHADE_HOME\""
 CRT_ENV="${GAME_ENV:+$GAME_ENV }$CRT_ENV"
 
+# Write one desktop entry: file name, name, comment, extra environment,
+# then its right-click actions.
 write_desktop() {
     local app_id="$1"
     local app_name="$2"
     local comment="$3"
     local extra_env="$4"
+    shift 4
     local file="$APPS_DIR/$app_id"
+    local action action_id action_name entry window
 
     {
         printf '[Desktop Entry]\nName=%s\nComment=%s\nExec=%s\nPath=%s\nIcon=%s\nTerminal=false\nType=Application\nCategories=Game;StrategyGame;\nStartupNotify=true\nStartupWMClass=StarCraft II.exe\nActions=%s\n' \
@@ -141,8 +166,8 @@ write_desktop() {
             "$(launch_exec "launch" "$extra_env")" \
             "$ROOT_DIR" \
             "$ICON_NAME" \
-            "$action_ids"
-        for action in "${ACTIONS[@]}"; do
+            "$(action_ids "$@")"
+        for action in "$@"; do
             IFS='|' read -r action_id action_name entry window <<<"$action"
             printf '\n[Desktop Action %s]\nName=%s\nExec=%s\n' \
                 "$action_id" \
@@ -154,9 +179,9 @@ write_desktop() {
     chmod +x "$file"
 }
 
-write_desktop "$APP_ID" "$APP_NAME" "$COMMENT" "$GAME_ENV"
-write_desktop "$FG_APP_ID" "$FG_APP_NAME" "$FG_COMMENT" "$FG_ENV"
-write_desktop "$CRT_APP_ID" "$CRT_APP_NAME" "$CRT_COMMENT" "$CRT_ENV"
+write_desktop "$APP_ID" "$APP_NAME" "$COMMENT" "$GAME_ENV" "${ACTIONS[@]}"
+write_desktop "$FG_APP_ID" "$FG_APP_NAME" "$FG_COMMENT" "$FG_ENV" "${FG_ACTIONS[@]}"
+write_desktop "$CRT_APP_ID" "$CRT_APP_NAME" "$CRT_COMMENT" "$CRT_ENV" "${ACTIONS[@]}"
 
 if command -v desktop-file-validate; then
     for file in "$APPS_DIR/$APP_ID" "$APPS_DIR/$FG_APP_ID" "$APPS_DIR/$CRT_APP_ID"; do

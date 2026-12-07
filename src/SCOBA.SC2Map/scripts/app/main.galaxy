@@ -28,6 +28,7 @@ include "scripts/app/data/base_sites"
 include "scripts/app/systems/base/base_sites"
 include "scripts/app/systems/base/base_gas"
 include "scripts/app/systems/base/base_ai"
+include "scripts/app/systems/base/seat_depots"
 include "scripts/app/app/init"
 include "scripts/app/app/alliances"
 include "scripts/app/systems/hit_volumes"
@@ -83,6 +84,7 @@ include "scripts/app/systems/movement"
 include "scripts/app/systems/strafe"
 include "scripts/app/systems/orders"
 include "scripts/app/systems/selection"
+include "scripts/app/systems/hero_cursor"
 include "scripts/app/systems/spawns"
 include "scripts/app/systems/scenery"
 include "scripts/app/systems/hero_drop"
@@ -155,6 +157,7 @@ void main () {
     gt_UnitSelection_Init();
     gt_NewUnitSelection_Init();
     gt_KeepHeroSelected_Init();
+    gt_HeroCursor_Init();
     gt_HeroReselectOnSelect_Init();
     gt_UnitHighlightOn_Init();
     gt_UnitHighlightOff_Init();

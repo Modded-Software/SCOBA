@@ -62,6 +62,8 @@ actions:
   herodrop [group]       rebuild, build hero drop test map, run one scenario group
                          (main, alive, loop, seat2, leave, wave) or all; only wave fires the real wave
   roster                 rebuild, build roster test map, run it (seats, owners, alliances)
+  unitscale [group]      rebuild, build unit scale test map, run one scenario group
+                         (stats, acquire) or the full suite; only on the operator's word
   podbirth               rebuild, build pod Birth test map, run it
   aimdof                 rebuild, sweep 10 aim near-DOF datapoints (operator check)
   skyduel                rebuild, check the three MengskBC spots and heights, Leviathan hidden
@@ -227,8 +229,11 @@ case "$ACTION" in
     build)
         ;;
     host-tests)
-        PYTHONPATH="$ROOT_DIR/scripts" run_python -m unittest discover \
-            -s "$ROOT_DIR/scripts/testkit/tests" -t "$ROOT_DIR/scripts" -v
+        # In parallel (pytest-xdist, operator 2026-12-07). Settings:
+        # [tool.pytest.ini_options] in pyproject.toml.
+        cd "$ROOT_DIR/scripts"
+        PYTHONPATH="$ROOT_DIR/scripts" run_python -m pytest \
+            -n "${SC2_TEST_JOBS:-auto}" -q "$ROOT_DIR/scripts/testkit/tests"
         ;;
     launch)
         export SC2_MAP_SOURCE="$FRESH_MAP"
@@ -238,7 +243,7 @@ case "$ACTION" in
         export SC2_MAP_SOURCE="$FRESH_MAP"
         exec bash "$ROOT_DIR/scripts/launch-and-check.sh"
         ;;
-    combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|zones|hurt|defenses)
+    combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|zones|hurt|defenses|unitscale)
         export SC2_TEST_GROUP="${1:-all}"
         run_profile "$ACTION"
         ;;

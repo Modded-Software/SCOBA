@@ -32,7 +32,8 @@ No test here clicked a dock icon.
 | R-DLG-15 | [host] | `test_install_dock_icon`: both installers fail before writing an entry. `test_deps`: `launch-dialog` is OK, or OPTIONAL with the reason. `make deps-check` on this machine: `OK launch-dialog gjs 18002, GTK 4.14.5, libadwaita 1.5.0` |
 | R-DLG-16 | [host] | `test_launch_dialog` `test_check_loads_the_toolkit` |
 | R-DLG-17 | [host] | `test_install_dock_icon` `test_the_two_sizes_are_borderless_and_the_rest_is_not`; `test_sc2_configure` `test_launch_sets_the_frame_on_every_launch`. Entries reprovisioned 2026-12-02. That the frame goes is AC-DLG-6, an operator check. |
-| AC-DLG-1, 3, 4, 5 | [operator] | Not checked |
+| R-DLG-18 | [host] [operator] | `test_install_dock_icon`, run 2026-12-07, 24 tests, OK: `test_the_fg_entry_offers_720p_1080p_and_1200p_with_frame_generation_on_gpu0` (names, sizes, no frame, the frame generation switch, no GPU written; negative: `SCOBA` and `SCOBA CRT` get neither the actions nor the names), `test_fg_default_is_gpu0_with_the_game_on_gpu1`, `test_default_entries_leave_gpu_choice_to_the_launcher` (negative: frame generation is not on the game's GPU), `test_one_gpu_for_the_game_and_frame_generation_fails_before_writing_entries`, `test_a_frame_generation_gpu_with_no_render_node_fails_before_writing_entries`. With a wrong default forced (`SC2_DEFAULT_FG_GPU=0000:09:00.0`) 13 of the 24 tests fail. Entries reprovisioned 2026-12-07 15:02, installer log: game GPU `0000:09:00.0`, frame-generation GPU `0000:03:00.0`; `scoba.desktop` and `scoba-crt.desktop` came out byte for byte as before. No launch with this setup was checked: the sizes, the frames and the GPU load are AC-DLG-7, an operator check. |
+| AC-DLG-1, 3, 4, 5, 7 | [operator] | Not checked |
 
 ## 2. Facts
 
@@ -138,6 +139,36 @@ Right-click actions of `SCOBA` and `SCOBA FG` (operator 2026-11-20 and
 | `built` | Instant Launch (no build) | 1920x1080, framed |
 | `w1280` | Instant Launch 1280x800 Borderless | 1280x800, no frame |
 | `w1920` | Instant Launch 1920x1200 Borderless | 1920x1200, no frame |
+
+`SCOBA CRT` has the same three. `SCOBA FG` has five (R-DLG-18, operator
+2026-12-07), `FG_ACTIONS` in the installer, each `launch-built`:
+
+| Action | Name | Window |
+| --- | --- | --- |
+| `built` | Instant Launch (no build) | 1920x1080, framed |
+| `p720` | Instant Launch 720p (1280x720) Borderless | 1280x720, no frame |
+| `w1280` | Instant Launch 1280x800 Borderless | 1280x800, no frame |
+| `p1080` | Instant Launch 1080p (1920x1080) Borderless | 1920x1080, no frame |
+| `w1920` | Instant Launch 1200p (1920x1200) Borderless | 1920x1200, no frame |
+
+GPUs of `SCOBA FG` (R-DLG-18): `env/gpu-env.sh` defaults the game to
+`0000:09:00.0`, GPU 1, and frame generation to `0000:03:00.0`, GPU 0. The
+entry writes no GPU unless `SCOBA_GAME_GPU` or `SCOBA_FG_GPU` is set at
+install time; the launcher exports `LSFGVK_GPU` when `LSFGVK_ENV` is set.
+The installer refuses one GPU for both. Frame generation is lsfg-vk. With
+`LSFGVK_GPU` other than the game's PCI address, the layer's local patch
+runs frame generation on that GPU ([read] `../lsfg-vk`
+`lsfg-vk-layer/src/wrapper.cpp`, `gpuOverride`) and logs `Frame generation
+requested on '<FG GPU>', application renders on '<game GPU>'`. The
+installed layer holds the patch's strings and loads on the host with the
+entry's environment (`vulkaninfo`, 2026-12-07: version
+`2.0.0.r16.g21fbd1b`, multiplier 2, performance mode).
+
+Measured 2026-12-07 on a wrong setup, both on GPU 1 (the agent misread
+the operator; since put right): the game's process used 90 % of the
+render engine of GPU 1, a second device of the same process 8 %, and
+GPU 0 nothing (`/proc/<pid>/fdinfo`, 10 s). No launch with the right
+setup was measured.
 
 The click on the icon builds and launches 1920x1080, framed. The window is
 `SC2_WINDOW_WIDTH`, `SC2_WINDOW_HEIGHT` and `SC2_BORDERLESS` in the entry's

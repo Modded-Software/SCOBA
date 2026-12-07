@@ -5,9 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import math
-import tempfile
 import unittest
-from pathlib import Path
 from typing import ClassVar
 from unittest import mock
 
@@ -23,6 +21,7 @@ from testkit.profiles import waterfeat as wf
 from testkit.profiles import waterfeat_orbit as wfo
 from testkit.profiles import waterfeat_scene as wfs
 from testkit.runner import TestContext
+from testkit.tests.tempdirs import temp_dir
 
 PIPE_FACING = 270.0  # the authored facing the agreeing game reports
 WALK_STEPS = 200  # path samples of the agreeing walk
@@ -133,7 +132,7 @@ class ProfileTest(unittest.TestCase):
 
     def shots(self) -> TestContext:
         """A host that took every screenshot on time."""
-        folder = Path(tempfile.mkdtemp())
+        folder = temp_dir(self)
         ctx = TestContext(folder, FrameCollector(folder))
         taken: dict[str, list[tuple[float, str]]] = {}
         for i in range(len(self.scene.sites)):

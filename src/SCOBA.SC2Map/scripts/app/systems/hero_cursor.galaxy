@@ -1,0 +1,75 @@
+// Module: systems/hero_cursor
+// The controlled unit (gv_tPSUNIT) takes no cursor pick (operator
+// 2026-12-07, REQ-TPS R-TPS-92): a click on its model selects, targets,
+// aims or shoots through it. Only while the player is in the engine's
+// target mode (an ability button pressed, its target asked) is it
+// cursorable, so an ability can target it. The script picks already skip
+// it (gf_AimPickScan, gf_UnitTargetValid, gf_UnitTargetAtPoint). It stays
+// selected: the command card needs it (systems/selection).
+
+const int c_HERO_CURSOR_PLAYERS = 16;
+const fixed c_HERO_CURSOR_PERIOD = 0.1;   // game s, as gt_KeepHeroSelected
+
+trigger gt_HeroCursorTick;
+trigger gt_HeroCursorTargetMode;
+bool[c_HERO_CURSOR_PLAYERS] gv_heroCursorTargetMode;  // engine target mode on
+unit[c_HERO_CURSOR_PLAYERS] gv_heroCursorUnit;        // the unit made uncursorable
+int gv_heroCursorModeEvents;                          // target mode events (tests)
+
+// The controlled unit is cursorable only in target mode.
+bool gf_HeroCursorWanted (int lp_player) {
+    return gv_heroCursorTargetMode[lp_player];
+}
+
+void gf_HeroCursorApply (int lp_player) {
+    unit lv_u;
+
+    if (lp_player < 1 || lp_player >= c_HERO_CURSOR_PLAYERS) {
+        return;
+    }
+    lv_u = gv_tPSUNIT[lp_player];
+    // A unit that is no longer the controlled one gets the cursor back.
+    if (gv_heroCursorUnit[lp_player] != lv_u && UnitIsValid(gv_heroCursorUnit[lp_player])) {
+        UnitSetState(gv_heroCursorUnit[lp_player], c_unitStateCursorable, true);
+    }
+    gv_heroCursorUnit[lp_player] = lv_u;
+    if (!UnitIsValid(lv_u)) {
+        return;
+    }
+    UnitSetState(lv_u, c_unitStateCursorable, gf_HeroCursorWanted(lp_player));
+}
+
+bool gt_HeroCursorTick_Func (bool testConds, bool runActions) {
+    int lv_p;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = 1; lv_p <= 6; lv_p += 1) {
+        gf_HeroCursorApply(lv_p);
+    }
+    return true;
+}
+
+// Engine target mode on or off, for any command (null: every abilcmd).
+bool gt_HeroCursorTargetMode_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (!runActions) {
+        return true;
+    }
+    if (lv_p < 1 || lv_p >= c_HERO_CURSOR_PLAYERS) {
+        return true;
+    }
+    gv_heroCursorModeEvents += 1;
+    gv_heroCursorTargetMode[lv_p] = EventTargetModeState() == c_targetModeStateOn;
+    gf_HeroCursorApply(lv_p);
+    return true;
+}
+
+void gt_HeroCursor_Init () {
+    gt_HeroCursorTick = TriggerCreate("gt_HeroCursorTick_Func");
+    TriggerAddEventTimePeriodic(gt_HeroCursorTick, c_HERO_CURSOR_PERIOD, c_timeGame);
+    gt_HeroCursorTargetMode = TriggerCreate("gt_HeroCursorTargetMode_Func");
+    TriggerAddEventTargetModeUpdate(gt_HeroCursorTargetMode, c_playerAny, null, c_targetModeStateAny);
+}

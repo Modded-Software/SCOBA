@@ -20,7 +20,7 @@ from testkit.runner import TestContext, TestRunSpec
 
 from .bank_checks import _report
 from .registry import PROFILE_BANKS, profile_output
-from .slowwalk_keys import check_keys, check_toggle, on_ready
+from .slowwalk_keys import check_caps, check_keys, check_toggle, on_ready
 from .slowwalk_spec import (
     ARM,
     ARM_BACK,
@@ -82,10 +82,12 @@ def map_spec() -> TestMapSpec:
         galaxy_files=(
             ROOT / "scripts" / "testkit" / "galaxy" / "common.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "slowwalk.galaxy",
+            ROOT / "scripts" / "testkit" / "galaxy" / "slowwalk" / "slowwalk_caps.galaxy",
         ),
         galaxy_includes=(
             "scripts/test/slowwalk/common",
             "scripts/test/slowwalk/slowwalk",
+            "scripts/test/slowwalk/slowwalk_caps",
         ),
         init_calls=(f'gv_dbgGroup = "{selected_group()}";', "gt_SlowWalkTest_Init();"),
     )
@@ -450,6 +452,7 @@ CHECKS = {
     "slow_free": check_free,
     "slow_pnc": check_pnc,
     "slow_toggle": check_toggle,
+    "slow_caps": check_caps,
     "slow_strafe": check_strafe,
     "slow_back": check_back,
     "slow_aim": check_aim,

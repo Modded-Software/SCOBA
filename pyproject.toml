@@ -16,4 +16,18 @@ dependencies = [
 dev = [
     "mypy==2.3.1",
     "ruff==0.16.8",
+    # Host tests in parallel (operator 2026-12-07); runs the unittest cases.
+    "pytest==9.2.0",
+    "pytest-xdist==3.8.0",
+]
+
+[tool.pytest.ini_options]
+# The host tests (scripts/testkit/tests): unittest cases, run by pytest in
+# parallel (scripts/playtest.sh host-tests). The cache would write into the
+# repository. A collection or config warning is an error.
+testpaths = ["scripts/testkit/tests"]
+addopts = "-p no:cacheprovider"
+filterwarnings = [
+    "error::pytest.PytestCollectionWarning",
+    "error::pytest.PytestConfigWarning",
 ]

@@ -70,7 +70,7 @@ void gf_TpsPickAim (string lp_section, string lp_tag, unit lp_unit, fixed lp_mx,
     lv_z = PointGetHeight(lv_at) + UnitGetHeight(lp_unit) + lp_mz;
     for (lv_i = 0; lv_i < 3; lv_i += 1) {
         lv_from = gf_AimCameraFocus(1);
-        lv_eye = PointGetHeight(UnitGetPosition(gv_tPSUNIT[1])) + c_SCOBA_CAMERA_HEIGHT_OFFSET;
+        lv_eye = PointGetHeight(UnitGetPosition(gv_tPSUNIT[1])) + gf_CameraTargetOffset(gv_tPSUNIT[1]);
         CameraSetValue(1, c_cameraValueYaw, AngleBetweenPoints(lv_from, lv_to), 0.0, -1, 10);
         CameraSetValue(1, c_cameraValuePitch, ATan2(lv_eye - lv_z, DistanceBetweenPoints(lv_from, lv_to)), 0.0, -1, 10);
         Wait(0.2, c_timeGame);

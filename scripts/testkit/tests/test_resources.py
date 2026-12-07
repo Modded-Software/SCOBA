@@ -16,6 +16,8 @@ import workpaths
 from flora.terrain import Terrain
 from mapgen.resources import config, fit, sites
 from mapgen.resources.build import PILE
+from mapgen.unitscale import config as unitscale_config
+from mapgen.unitscale.entries import Plan
 from project_root import project_root
 from testkit.profiles.baseai import baseai_scan
 from testkit.tests.built_map import BuiltMapCase
@@ -212,6 +214,17 @@ class ScriptTest(unittest.TestCase):
 
 GAME = ROOT / "src" / "SCOBA.SC2Map" / "Base.SC2Data" / "GameData"
 GAS_BUILDINGS = ("Refinery", "AutomatedRefinery", "Extractor", "AutomatedExtractor")
+# Refineries are drawn at 3x stock; their footprints stay 6x6 (operator 2026-12-07).
+# The unit scale tool writes their Scale (R-USC-36); src has none.
+REFINERIES = ("Refinery", "AutomatedRefinery")
+REFINERY_SCALE = "3.000000,3.000000,3.000000"
+
+
+def _planned(cls: str, ident: str, tag: str) -> list[str]:
+    """The values the unit scale plan writes for one field of one entry."""
+    plan = Plan.model_validate_json(unitscale_config.PLAN.read_text(encoding="utf-8"))
+    fields = [f for e in plan.entries if (e.cls, e.id) == (cls, ident) for f in e.fields if f.tag == tag]
+    return [f.attr("value") or "" for f in fields]
 
 
 def _entry(name: str, tag: str, ident: str) -> str:
@@ -298,9 +311,18 @@ class GasSizeTest(unittest.TestCase):
             for field in ("Radius", "SeparationRadius", "MinimapRadius"):
                 self.assertIn(f'<{field} value="3"/>', body, (unit, field))
 
-    def test_the_models_are_drawn_at_twice_the_size(self) -> None:
-        for actor in ("VespeneGeyser", *GAS_BUILDINGS):
-            self.assertIn('<Scale value="2.000000"/>', _entry("ActorData.xml", "CActorUnit", actor), actor)
+    def test_the_models_are_drawn_at_their_scale(self) -> None:
+        for actor in GAS_BUILDINGS:
+            if actor in REFINERIES:
+                self.assertEqual(_planned("CActorUnit", actor, "Scale"), [REFINERY_SCALE], actor)
+                # Negative: no hand Scale in src for the tool to stack on (R-USC-10).
+                text = (GAME / "ActorData.xml").read_text(encoding="utf-8")
+                own = re.findall(rf'<CActorUnit id="{actor}"[^>]*>(.*?)</CActorUnit>', text, re.DOTALL)
+                self.assertFalse(any("<Scale " in body for body in own), actor)
+            else:
+                self.assertIn('<Scale value="2.000000"/>', _entry("ActorData.xml", "CActorUnit", actor), actor)
+                self.assertEqual(_planned("CActorUnit", actor, "Scale"), [], actor)
+        self.assertIn('<Scale value="2.000000"/>', _entry("ActorData.xml", "CActorUnit", "VespeneGeyser"))
         self.assertIn('<Scale value="2.000000"/>', _entry("ActorData.xml", "CActorSplat", "VespeneGeyserSplat"))
 
 

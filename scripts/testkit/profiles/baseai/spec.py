@@ -8,6 +8,7 @@ The groups and their checks:
   gas     baseai_gas.py     6x6 geysers (R-BASE-35), the map's gas orders (R-BASE-36)
   mode    baseai_mode.py    the lane mode (R-BASE-37): middle only or 3v3
   repair  baseai_repair.py  the lane turret repair (R-BASE-38)
+  depots  baseai_depots.py  the seat Supply Depots (R-BASE-39)
 Switches: baseai_env.py. Data patches: baseai_patch.py, baseai_scan.py.
 """
 
@@ -24,6 +25,7 @@ from testkit.profiles.registry import PROFILE_BANKS, profile_output
 from testkit.runner import TestContext, TestRunSpec
 
 from . import baseai_patch
+from .baseai_depots import check_depots
 from .baseai_env import (
     ALL_GROUPS,
     GROUPS,
@@ -60,6 +62,7 @@ HARNESS = (
     "baseai_gas_main",
     "baseai_mode",
     "baseai_repair",
+    "baseai_depots",
 )
 
 CHECKS = {
@@ -70,6 +73,7 @@ CHECKS = {
     "gas": check_gas,
     "mode": check_mode,
     "repair": check_repair,
+    "depots": check_depots,
 }
 
 

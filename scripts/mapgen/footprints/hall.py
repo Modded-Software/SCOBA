@@ -240,12 +240,13 @@ def hall_footprint_xml(hall: Hall) -> str:
 
 
 def hall_footprints(data: Slices, actor_text: str) -> dict[str, Hall]:
-    """Unit -> its rows, at the unit's drawn scale (hall_scale)."""
+    """Unit -> its rows, at the unit's drawn scale (hall_scale): the halls and
+    the liftables (config.MEASURED_UNITS)."""
     if not config.HALL_FOOTPRINTS_ON:
         return {}
     return {
         unit: hall_shape(data, model, hall_scale(data, actor_text, unit, model))
-        for unit, model in sorted(config.HALL_UNITS.items())
+        for unit, model in sorted(config.MEASURED_UNITS.items())
     }
 
 
@@ -261,7 +262,7 @@ def check_halls(footprints: dict[str, str], units: dict[str, str], data: Slices,
         body = units.get(unit)
         fp = None if body is None else re.search(r'<Footprint value="([^"]+)"/>', body)
         if fp is None or fp.group(1) != want or want not in footprints:
-            problems.append(f"{unit} has no measured hall footprint")
+            problems.append(f"{unit} has no measured leg footprint")
         elif footprints[want].count(f'<Rows value="{hall.cells[0]}"/>') < FOOTPRINT_LAYERS:
             problems.append(f"{unit} hall footprint rows differ from the measured model")
     return problems

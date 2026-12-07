@@ -1,0 +1,46 @@
+{
+  "active": ["terran_buildings_x3"],
+  "profiles": {
+    "terran_buildings_x3": {
+      "requirement": "REQ-UNIT-SCALE R-USC-30 to R-USC-36 (operator 2026-12-07)",
+      "factors": {"visual": 3, "footprint": 2, "cost": 3, "life": 3, "energy": 3, "weapon": 3, "anim": 2, "death": 6},
+      "units": {
+        "CommandCenter": {"visual": [3.6, 3.6, 4.2], "life": 6, "legs": true, "placement_owner": "R-BASE-30: FootprintSCOBAHall1x1", "base": {"Food": 15}},
+        "OrbitalCommand": {"visual": [3.6, 3.6, 4.2], "life": 6, "legs": true, "placement_owner": "R-BASE-30: FootprintSCOBAHall1x1", "base": {"Food": 15}},
+        "PlanetaryFortress": {"visual": [3.6, 3.6, 4.2], "life": 6, "legs": true, "placement_owner": "R-BASE-30: FootprintSCOBAHall1x1", "base": {"Food": 15}},
+        "SupplyDepot": {},
+        "Refinery": {"footprint_owner": "R-BASE-35: the 6x6 geyser footprint and radii"},
+        "AutomatedRefinery": {"footprint_owner": "R-BASE-35: the 6x6 geyser footprint and radii"},
+        "Barracks": {"legs": true},
+        "Factory": {},
+        "Starport": {"legs": true},
+        "TechLab": {},
+        "Reactor": {},
+        "BarracksTechLab": {},
+        "BarracksReactor": {},
+        "FactoryTechLab": {},
+        "FactoryReactor": {},
+        "StarportTechLab": {},
+        "StarportReactor": {},
+        "EngineeringBay": {},
+        "Armory": {},
+        "Bunker": {},
+        "MissileTurret": {},
+        "SensorTower": {},
+        "GhostAcademy": {},
+        "FusionCore": {},
+        "InfestedCC": {"visual": [3.6, 3.6, 4.2], "life": 6},
+        "InfestedSupply": {},
+        "InfestedRefinery": {},
+        "InfestedBarracks": {},
+        "InfestedFactory": {},
+        "InfestedStarport": {},
+        "InfestedEngBay": {},
+        "InfestedArmory": {},
+        "InfestedBunker": {},
+        "InfestedMissileTurret": {},
+        "InfestedMercHaven": {}
+      }
+    }
+  }
+}

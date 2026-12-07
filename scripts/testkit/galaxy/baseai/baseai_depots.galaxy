@@ -1,0 +1,109 @@
+// Test harness: baseai group "depots", the seat Supply Depots (R-BASE-39,
+// systems/base/seat_depots). Map init (one client: seat 1 played): seat 1
+// owns two depots near its lane owner's two; seats 2 to 6 own none. Then
+// seat 2 is played by the harness and the init runs again: seat 2 gets two,
+// seat 1 keeps two (no doubles), seat 3 and the Zerg seats none.
+
+const int c_BD_INIT_WAIT = 20;       // game s at most for the map init
+
+// Depots of lp_p, alive, engine count.
+unitgroup gf_BdDepots (int lp_p) {
+    return UnitGroup(c_SEAT_DEPOT, lp_p, RegionEntireMap(), UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32))), 0);
+}
+
+// Largest distance x100 from a seat depot to its nearest owner depot.
+int gf_BdFar100 (unitgroup lp_seat, unitgroup lp_ai) {
+    int lv_i;
+    int lv_j;
+    fixed lv_d;
+    fixed lv_near;
+    fixed lv_far = 0.0;
+
+    for (lv_i = 1; lv_i <= UnitGroupCount(lp_seat, c_unitCountAll); lv_i += 1) {
+        lv_near = 9999.0;
+        for (lv_j = 1; lv_j <= UnitGroupCount(lp_ai, c_unitCountAll); lv_j += 1) {
+            lv_d = DistanceBetweenPoints(UnitGetPosition(UnitGroupUnit(lp_seat, lv_i)), UnitGetPosition(UnitGroupUnit(lp_ai, lv_j)));
+            if (lv_d < lv_near) {
+                lv_near = lv_d;
+            }
+        }
+        if (lv_near > lv_far) {
+            lv_far = lv_near;
+        }
+    }
+    return FixedToInt(lv_far * 100.0);
+}
+
+// Smallest distance x100 between any two depots of both groups (overlap).
+int gf_BdGap100 (unitgroup lp_a, unitgroup lp_b) {
+    unitgroup lv_all = UnitGroupEmpty();
+    int lv_i;
+    int lv_j;
+    fixed lv_d;
+    fixed lv_min = 9999.0;
+
+    UnitGroupAddUnitGroup(lv_all, lp_a);
+    UnitGroupAddUnitGroup(lv_all, lp_b);
+    for (lv_i = 1; lv_i <= UnitGroupCount(lv_all, c_unitCountAll); lv_i += 1) {
+        for (lv_j = lv_i + 1; lv_j <= UnitGroupCount(lv_all, c_unitCountAll); lv_j += 1) {
+            lv_d = DistanceBetweenPoints(UnitGetPosition(UnitGroupUnit(lv_all, lv_i)), UnitGetPosition(UnitGroupUnit(lv_all, lv_j)));
+            if (lv_d < lv_min) {
+                lv_min = lv_d;
+            }
+        }
+    }
+    return FixedToInt(lv_min * 100.0);
+}
+
+// Every seat 1 to 6: engine count, script count, distance, gap, life, positions.
+void gf_BdSnap (string lp_s, string lp_k) {
+    int lv_lane;
+    int lv_p;
+    int lv_i;
+    unitgroup lv_g;
+    unitgroup lv_ai;
+    string lv_at;
+    int lv_life = 0;
+
+    for (lv_lane = 1; lv_lane <= c_ROSTER_LANES; lv_lane += 1) {
+        lv_p = gf_RosterSeat(lv_lane);
+        lv_g = gf_BdDepots(lv_p);
+        lv_ai = gf_BdDepots(gf_RosterOwner(lv_lane));
+        lv_at = "";
+        lv_life = 0;
+        for (lv_i = 1; lv_i <= UnitGroupCount(lv_g, c_unitCountAll); lv_i += 1) {
+            lv_at = lv_at + gf_BaXY100(UnitGetPosition(UnitGroupUnit(lv_g, lv_i))) + ";";
+            if (UnitGetPropertyFixed(UnitGroupUnit(lv_g, lv_i), c_unitPropLifePercent, c_unitPropCurrent) >= 100.0) {
+                lv_life += 1;
+            }
+        }
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "P" + IntToString(lv_p) + "Count", UnitGroupCount(lv_g, c_unitCountAlive));
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "P" + IntToString(lv_p) + "Made", gv_seatDepots[lv_p]);
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "P" + IntToString(lv_p) + "FullLife", lv_life);
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "P" + IntToString(lv_p) + "AiCount", UnitGroupCount(lv_ai, c_unitCountAlive));
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "P" + IntToString(lv_p) + "Far100", gf_BdFar100(lv_g, lv_ai));
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "P" + IntToString(lv_p) + "Gap100", gf_BdGap100(lv_g, lv_ai));
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "P" + IntToString(lv_p) + "Played", gf_BaFlagInt(gf_RosterPlayed(lv_p)));
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "P" + IntToString(lv_p) + "At", lv_at);
+    }
+}
+
+void gf_BdDepotsGroup () {
+    string lv_s = "ba_depots";
+    int lv_wait = 0;
+
+    while (gv_seatDepots[1] == 0 && lv_wait < c_BD_INIT_WAIT) {
+        Wait(1.0, c_timeGame);
+        lv_wait += 1;
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "initWait", lv_wait);
+    gf_BdSnap(lv_s, "init");
+    BankSave(gv_dbgBank);
+
+    // Seat 2 played by the harness, the init again.
+    gf_RosterPlay(2, true);
+    gf_SeatDepotsInit();
+    Wait(1.0, c_timeGame);
+    gf_BdSnap(lv_s, "again");
+    BankSave(gv_dbgBank);
+}

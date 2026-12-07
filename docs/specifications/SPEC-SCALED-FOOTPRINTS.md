@@ -132,6 +132,21 @@ Fit checks (R-FP-07), against the eroded mesh: covered ≥ `MIN_MESH_COVERED`
   `config.HALL_FOOTPRINTS_ON` switches the hall footprints: off, the build
   writes none, `check_halls` checks none, and the Command Center keeps
   `FootprintSCOBAHall1x1` and blocks no pathing.
+- **2026-12-07: liftables (REQ-UNIT-SCALE R-USC-20, R-USC-33).** The
+  actor scales now come from the unit scale tool (`mapgen/unitscale`),
+  which runs before this step; the hand `Scale` lines left src.
+  `config.LEG_UNITS`: Barracks (bones `Barracks_Pad_*`, four pads) and
+  Starport (`Starport_Foot_*`, six feet), drawn at actor 3 x model 0.85
+  and 0.8. `config.MEASURED_UNITS` = halls + liftables; `hall_footprints`
+  and `check_halls` cover them all (the one-scale check stays on the
+  halls). A liftable's model is the one the data stack resolves
+  (`measure.m3_pattern`). `make measure-footprints ARGS=--bones` lists
+  each model's bones with the lowest z, to pick the ground parts. Facing
+  225 as the CC (stock Facing 315 for all three): assumed, unconfirmed.
+  The Factory is not measured (REQ-UNIT-SCALE O-USC-11): its base meets
+  the ground in two corner cells only; it keeps the 2x solid footprint.
+  The placement footprints are the tool's 2x copies; the flying forms
+  have none.
 - Halls (R-FP-10, `config.HALL_UNITS`): `CommandCenter`, model
   `CommandCenter` (`CommandCenterEx1.m3`, measured as group
   `CommandCenter`). The scale is the drawn scale (`hall_scale`): the x of

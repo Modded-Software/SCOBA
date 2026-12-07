@@ -13,7 +13,7 @@ from mapgen.base_mode import MODES
 
 from .baseai_scan import SCAN_ENV
 
-GROUPS = ("probe", "macro", "flight", "hall", "gas", "mode", "repair")
+GROUPS = ("probe", "macro", "flight", "hall", "gas", "mode", "repair", "depots")
 # "all" runs these; macro (about 5 min, waves on) and gas (about 4 min) run by name only.
 ALL_GROUPS = ("probe", "hall")
 

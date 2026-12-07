@@ -70,9 +70,41 @@ def check_toggle(checks: Checks) -> None:
     checks.eq(s, "", "toggles", 2)
 
 
+def check_caps(checks: Checks) -> None:
+    """slow_caps: the Caps Lock edges (operator 2026-12-07: one press flipped
+    the mode without end). Engine state: the slow buff."""
+    s = "slow_caps"
+    keys = ("Key", "Toggles", "Downs", "Repeats", "Ups", "UpToggles", "Buff")
+    for tag in ("rep", "short", "off", "lockOn", "lockOff", "held"):
+        checks.raw(s, tag, keys)
+    # Five downs of one press: one toggle, four dropped, on.
+    checks.eq(s, "rep", "Toggles", 1)
+    checks.eq(s, "rep", "Repeats", 4)
+    checks.true(s, "rep", "Key")
+    checks.eq(s, "rep", "Buff", 1)
+    # Negative: its short release toggles nothing.
+    checks.true(s, "short", "Key")
+    checks.eq(s, "short", "UpToggles", 0)
+    # The next press: off.
+    checks.false(s, "off", "Key")
+    checks.eq(s, "off", "Toggles", 2)
+    checks.eq(s, "off", "Buff", 0)
+    # A lock reported as held: on, repeats dropped, off at the late release.
+    checks.true(s, "lockOn", "Key")
+    checks.eq(s, "lockOn", "Toggles", 3)
+    checks.false(s, "lockOff", "Key")
+    checks.eq(s, "lockOff", "UpToggles", 1)
+    checks.eq(s, "lockOff", "Buff", 0)
+    # Negative: a held-back release toggles nothing.
+    checks.true(s, "held", "Key")
+    checks.eq(s, "held", "UpToggles", 1)
+
+
 def check_keys(checks: Checks) -> None:
     s = "slow_keys"
     checks.raw(s, "", ("dashWait8", "upWait8", "dashRefused"))
+    # The raw Caps Lock edges the engine sent (unconfirmed engine behaviour).
+    checks.raw(s, "", ("capsDowns", "capsRepeats", "capsUps", "capsUpToggles"))
     checks.eq(s, "", "rank", 1)
     checks.eq(s, "", "toggles", 2)
     checks.true(s, "", "slowSeen")

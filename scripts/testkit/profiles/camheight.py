@@ -1,7 +1,8 @@
 """Camera by unit height (R-TPS-90), the combat group `camheight`.
 
 Each section is one bound unit. The target height and the arm scale with the
-unit's measured height against Tosh: offset = 0.9 * h / h_tosh,
+unit's measured height against Tosh: offset = 0.9 * h / h_tosh + 0.05 * h
+(the lift, a share of the unit's height, operator 2026-12-07),
 arm = 1.5 * h / h_tosh. The heights must equal the generator's.
 Values are thousandths.
 """
@@ -16,6 +17,8 @@ from testkit.checks import Checks
 from .bank_checks import _report
 
 BASE_OFFSET = 0.9
+LIFT_FRAC = 0.05  # c_SCOBA_CAMERA_TARGET_LIFT_FRAC, of the unit's height
+TOSH_HEIGHT1000 = 930.5  # CAMERA_HEIGHT pin of ToshSCOBA (camera_heights.py)
 BASE_ARM = 1.5
 # FixedToInt truncates the thousandths; fixed math rounds at 1/4096.
 TOL = 10
@@ -25,7 +28,7 @@ HEIGHT_TOL = 2
 DIST_TOL = 50
 # Tosh's fixed offset and arm, the old 2.5 arm, and how far a value must
 # stand off them to count as another (thousandths).
-TOSH_OFFSET1000 = 900
+TOSH_OFFSET1000 = 900 + LIFT_FRAC * TOSH_HEIGHT1000
 TOSH_ARM1000 = 1500
 OLD_ARM1000 = 2500
 APART1000 = 100
@@ -37,6 +40,11 @@ FULL_ARM1000 = 6000
 
 def _want(height1000: float, ref1000: float, base: float) -> float:
     return base * 1000.0 * height1000 / ref1000
+
+
+def _offset(height1000: float, ref1000: float) -> float:
+    """The camera target offset: the scaled base plus the height share."""
+    return _want(height1000, ref1000, BASE_OFFSET) + LIFT_FRAC * height1000
 
 
 VIKING_ARM = 6000  # c_HERO_VIKING_CAM_DIST: the Viking keeps its own arm
@@ -57,7 +65,7 @@ def _unit(checks: Checks, section: str, unit_type: str, table: dict[str, float],
     if parts is None or ground is None:
         return
     applied = checks.num(section, "", "applied1000")
-    want = _want(h, ref, BASE_OFFSET) + parts
+    want = _offset(h, ref) + parts
     ok = applied is not None and abs(applied - want) <= TOL
     _report(checks, f"{section} target height", ok, f"applied={applied} want={want:.0f} parts={parts}")
     desired = checks.num(section, "", "desired1000")
@@ -72,7 +80,7 @@ def _unit(checks: Checks, section: str, unit_type: str, table: dict[str, float],
     _report(checks, f"{section} engine distance", ok, f"engine={engine} goal={goal:.0f} safe={safe}")
     # The aim pick eye uses the same offset.
     pick = checks.num(section, "", "pickOz1000")
-    ok = pick is not None and abs(pick - ground - _want(h, ref, BASE_OFFSET)) <= TOL
+    ok = pick is not None and abs(pick - ground - _offset(h, ref)) <= TOL
     _report(checks, f"{section} pick eye height", ok, f"pick={pick} ground={ground}")
 
 
@@ -96,7 +104,7 @@ def check_camheight(checks: Checks) -> None:
     # Negative: Kerrigan is not on Tosh's fixed values, nor the old 2.5 arm.
     applied = checks.num("cam_kerrigan", "", "applied1000")
     ok = applied is not None and applied > TOSH_OFFSET1000 + APART1000
-    _report(checks, "cam_kerrigan not the fixed 0.9", ok, f"applied={applied}")
+    _report(checks, "cam_kerrigan not Tosh's fixed offset", ok, f"applied={applied}")
     desired = checks.num("cam_kerrigan", "", "desired1000")
     ok = desired is not None and abs(desired - OLD_ARM1000) > APART1000 and desired > TOSH_ARM1000 + APART1000
     _report(checks, "cam_kerrigan not the fixed 1.5 or 2.5 arm", ok, f"desired={desired}")
@@ -105,10 +113,11 @@ def check_camheight(checks: Checks) -> None:
     checks.eq("cam_viking_land", "", "typeBefore", "SCOBAVikingHero")
     _unit(checks, "cam_viking_land", "SCOBAVikingHeroAssault", table, VIKING_ARM)
     # Landed: no flight part left, and the base is the landed form's
-    # (negative: not Tosh's 0.9, not sunk to the ground).
+    # (negative: not Tosh's offset, not sunk to the ground).
     checks.eq("cam_viking_land", "", "parts1000", 0)
     applied = checks.num("cam_viking_land", "", "applied1000")
-    want = 1000.0 * BASE_OFFSET * table["SCOBAVikingHeroAssault"] / table["ToshSCOBA"]
+    landed = table["SCOBAVikingHeroAssault"]
+    want = 1000.0 * BASE_OFFSET * landed / table["ToshSCOBA"] + LIFT_FRAC * 1000.0 * landed
     ok = applied is not None and abs(applied - want) <= TOL and applied > LANDED_MIN1000
     _report(checks, "cam_viking_land camera at the landed height", ok, f"applied={applied} want={want:.0f}")
 

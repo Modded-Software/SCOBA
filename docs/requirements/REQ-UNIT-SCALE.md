@@ -1,0 +1,81 @@
+# REQ-UNIT-SCALE: Unit and Structure Scale Tool
+
+**Date:** 2026-12-07
+**Status:** Stated by the operator on 2026-12-07. Planned. Nothing built.
+Open decisions: section 5. Design and plan:
+[SPEC-UNIT-SCALE](../specifications/SPEC-UNIT-SCALE.md).
+
+## 1. Scope
+
+A reusable build tool scales a unit or a structure by a set of factors. It
+changes the map data in the build only, from the stock values. The first
+user is a proof of concept (POC): every stock melee Terran building.
+
+Operator request, 2026-12-07 (paraphrased): a reusable tool that scales a
+unit or structure visually; enlarges its radius or footprint; raises its
+cost (with supply), life and energy; raises its weapon range and damage;
+slows its animations, and its death animation by a separate factor; and
+applies all of it to every linked model (birth, death, placement, and the
+rest).
+
+## 2. Tool requirements
+
+| ID | Requirement |
+|---|---|
+| R-USC-1 | The tool MUST take, per unit type, seven factors: visual scale, footprint (radius) scale, cost and supply, life and energy, weapon range and damage, animation slowdown, and a separate death animation slowdown. |
+| R-USC-2 | Every factor MUST apply to the stock value of the unit type (the resolved stock data stack). Applied twice, the result MUST be the same (no compounding). |
+| R-USC-3 | Visual scale MUST multiply the unit actor's model scale. |
+| R-USC-4 | Footprint scale MUST multiply each side of the pathing and placement footprints (2x = 4x the area). Radius, inner radius, separation radius and minimap radius MUST scale by the same factor. |
+| R-USC-5 | Cost scale MUST multiply the mineral and gas cost, and the supply the unit costs or provides. A morph or upgrade into the unit (Orbital Command, Planetary Fortress) MUST cost its scaled amount. |
+| R-USC-6 | Life scale MUST multiply life (start and max) and energy (start and max). |
+| R-USC-7 | Weapon scale MUST multiply the range and the damage of every weapon of the unit, through the weapon's effect chain. Splash and area radii MUST scale with the range. Sight, armor and build time stay stock. |
+| R-USC-8 | Animation slowdown MUST slow every animation of the unit's models by its factor. Death slowdown MUST slow the death animation by its own factor, all parts of it (mesh, particles, ribbons, lights) in sync. |
+| R-USC-9 | Every factor MUST reach every linked entry: the morph and lifted forms, the lowered depot, add-ons, the construction (birth) model, the placement ghost, the death and wreck models, splats and shadows, selection and status bar size. The tool MUST report every entry it changed and every linked entry it left unchanged, with the reason. |
+| R-USC-10 | The tool MUST own the fields it sets. A hand value for an owned field in `src/SCOBA.SC2Map` MUST fail the build. |
+| R-USC-11 | The tool MUST be deterministic and run as a map build step. It MUST never edit `src/SCOBA.SC2Map` or `$SC2_OUT` by hand (AGENTS.md Build). |
+| R-USC-12 | Every value the tool writes MUST be checkable by a host test from the built map's XML: wanted value = stock value x factor. |
+| R-USC-13 | Generated data that depends on unit size (hit volumes, camera heights, footprint slices, base sites) MUST be rebuilt or fail its freshness check after a scale change. |
+| R-USC-14 | Weapon scale MUST also raise every range that gates the weapon, for any unit (operator 2026-12-07: generic). The tool MUST find these fields from the unit's weapons and their effects by field kind: weapon range, minimum scan range, and the acquire range the unit uses to pick targets. A per-unit list MUST NOT be needed. |
+
+## 3. Leg footprints
+
+| ID | Requirement |
+|---|---|
+| R-USC-20 | Operator 2026-12-07 (paraphrased): liftable buildings get no footprint and use the leg blocker logic instead. A liftable building and the halls MUST get no solid footprint. Their pathing MUST be blocked only where the scaled model meets the ground (its legs), measured from the model at its scale (as R-FP-10 does for the Command Center today). |
+| R-USC-21 | Units MUST walk under such a building between its legs. A building MUST still be placeable only on clear ground of its scaled size. |
+
+## 4. The POC
+
+| ID | Requirement |
+|---|---|
+| R-USC-30 | The set: Command Center, Orbital Command, Planetary Fortress (and the flying forms), Supply Depot (and lowered), Refinery (and Automated Refinery), Barracks, Factory, Starport (and flying forms), the Tech Labs and Reactors, Engineering Bay, Armory, Bunker, Missile Turret, Sensor Tower, Ghost Academy, Fusion Core. The infested buildings too: Infested Command Center (hall visual and life), Supply, Refinery, Barracks, Factory, Starport, Engineering Bay, Armory, Bunker, Missile Turret, Merc Haven (O-USC-8). Map and campaign structures (Auto Turret, Perdition Turret, Korhal turret) are out. |
+| R-USC-31 | Factors: visual 3x, footprint 2x, cost and supply 3x, life and energy 3x, weapon range and damage 3x, animations 2x slower, death 6x slower. |
+| R-USC-32 | Halls (Command Center, Orbital Command, Planetary Fortress): visual as today, 3.6 x 3.6 x 4.2 (operator 2026-12-07: keep 3.6); life and energy 6x (Command Center 9000, operator 2026-12-07); no solid footprint, legs (R-USC-20). The other factors as R-USC-31. |
+| R-USC-33 | Liftable buildings (Barracks, Factory, Starport, Command Center, Orbital Command): legs (R-USC-20) in place of the 2x footprint. Factory: see O-USC-11. |
+| R-USC-34 | Supply: what a building provides MUST be 3x (operator 2026-12-07). |
+| R-USC-35 | Add-ons MUST get the same factors as the other buildings, and their attach offset MUST move with the parent's 2x footprint (operator 2026-12-07). |
+| R-USC-36 | The tool replaces the hand tweaks of these buildings (operator 2026-12-07: replace). Their old scales, footprints and time scales leave `src/SCOBA.SC2Map`. |
+
+## 5. Decisions (operator 2026-12-07)
+
+| ID | Question | Answer |
+|---|---|---|
+| O-USC-1 | Weapon splash and area radii: 3x with the range? | Yes (R-USC-7) |
+| O-USC-2 | Sight, armor, build time: unchanged? | Yes, unchanged |
+| O-USC-3 | Command Center life: hand 15000 today, stock 1500. | Halls get 6x life: Command Center 9000 (R-USC-32) |
+| O-USC-4 | Halls visual. | Keep 3.6 (3.6 x 3.6 x 4.2 as today) |
+| O-USC-5 | Does weapon range also scale the acquire range? | Yes, and generic in the tool for any unit (R-USC-14) |
+| O-USC-6 | In-game tests: when may they run? | Only on the operator's word |
+| O-USC-7 | Is weapon `MinScanRange` the acquire range, or does a unit field gate it too? | Find out by an in-game test (R-USC-14) |
+| O-USC-8 | Weapons and models shared with the infested buildings. | Scale the base weapon (`LongboltMissile`); scale all infested buildings too (R-USC-30) |
+| O-USC-9 | Halls: energy 3x? Command Center supply from the map's 15 (gives 45)? Death models with the unit scale (A1)? | Yes to each; A1 by operator look |
+| O-USC-10 | Host tests too slow. | pytest-xdist first; isolate tests where it breaks state; audit the tests |
+| O-USC-11 | The Factory model has no legs: at feet height only two corner cells of its base meet the ground, under a body 0.5 high (`make measure-footprints ARGS=--bones`, 2026-12-07). Leg blocking would let units walk through it. | Open. Built now with a solid 2x footprint; the operator decides |
+
+## 6. Acceptance (operator checks)
+
+| ID | Check |
+|---|---|
+| AC-USC-1 | The buildings look 3x (halls 3.6x), the add-ons sit on their parent. |
+| AC-USC-2 | Construction, placement ghost, lift, land, lower and death look whole: no stock-size part. |
+| AC-USC-3 | Animations look 2x slower, deaths 6x slower, in sync. |

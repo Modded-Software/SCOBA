@@ -18,6 +18,10 @@ CATALOGS = {
     "effect": ("effectdata.xml", "EffectData.xml", "CEffect"),
     "behavior": ("behaviordata.xml", "BehaviorData.xml", "CBehavior"),
     "unit": ("unitdata.xml", "UnitData.xml", "CUnit"),
+    "actor": ("actordata.xml", "ActorData.xml", "CActor"),
+    "model": ("modeldata.xml", "ModelData.xml", "CModel"),
+    "weapon": ("weapondata.xml", "WeaponData.xml", "CWeapon"),
+    "footprint": ("footprintdata.xml", "FootprintData.xml", "CFootprint"),
 }
 
 
@@ -59,6 +63,14 @@ class Stack:
         els = self.entries.get(ident, [])
         return els[-1].tag if els else ""
 
+    def attr(self, ident: str, name: str) -> str | None:
+        """The nearest value of an attribute on the entry itself (`unit`, `unitName`)."""
+        for el in self.chain(ident):
+            value = el.get(name)
+            if value is not None:
+                return value
+        return None
+
     def first(self, ident: str, path: str, attr: str = "value") -> str | None:
         """The nearest value of `attr` at `path` (ElementTree path)."""
         for el in self.chain(ident):
@@ -97,7 +109,8 @@ class CatalogMissing(SheetError, FileNotFoundError):
         super().__init__(f'stock catalog missing: {path} (make game-res ARGS="extract ...")')
 
 
-def load(stock_dir: Path, map_dir: Path, key: str) -> Stack:
+def load(stock_dir: Path, map_dir: Path | None, key: str) -> Stack:
+    """The stock stack, then the map's own catalog; map_dir None: stock only."""
     stock_name, map_name, prefix = CATALOGS[key]
     parser = ET.XMLParser(target=ET.TreeBuilder(insert_pis=False))
     roots: list[ET.Element] = []
@@ -107,7 +120,7 @@ def load(stock_dir: Path, map_dir: Path, key: str) -> Stack:
             raise CatalogMissing(path)
         roots.append(ET.parse(path, parser).getroot())
         parser = ET.XMLParser(target=ET.TreeBuilder(insert_pis=False))
-    own = own_catalog(map_dir, map_name)
+    own = None if map_dir is None else own_catalog(map_dir, map_name)
     if own is not None:
         roots.append(ET.fromstring(own))
     return Stack(roots, prefix)

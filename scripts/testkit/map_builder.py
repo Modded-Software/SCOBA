@@ -6,6 +6,7 @@ import shutil
 import struct
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -23,6 +24,7 @@ CLIP_METRICS_BANK = "SCOBACLIPMETRICS"
 class TestMapSpec(BaseModel):
     """How one profile's test map is built from the expanded map."""
 
+    __test__: ClassVar[bool] = False  # not a pytest test class
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     profile: str

@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from pathlib import Path
 
 import numpy as np
 
@@ -17,6 +15,7 @@ from mapgen import spore_scale
 from mapgen.waterfeatures import build, config, ground, paint
 from mapgen.waterfeatures import plan as planner
 from mapgen.waterfeatures import sites as site_finder
+from testkit.tests.tempdirs import temp_dir
 from testkit.tests.water.water_fixtures import (
     DIRT_SLOT,
     GRASS_SLOT,
@@ -117,7 +116,7 @@ class ObjectsTest(unittest.TestCase):
             self.assertEqual((sx, sy), (sz, sz))  # negative: a rock is never stretched
             self.assertEqual([f.get("Index") for f in el], list(config.FLAGS))
         # Preload: the rock with the variations placed.
-        folder = Path(tempfile.mkdtemp())
+        folder = temp_dir(self)
         (folder / "Preload.xml").write_bytes(b"<Preload>\r\n</Preload>\r\n")
         build.update_preload(folder / "Preload.xml", out)
         used = ",".join(str(v) for v in sorted({r.variation for r in self.plan.rocks}))
@@ -134,13 +133,13 @@ class ObjectsTest(unittest.TestCase):
         )
 
     def test_rise_depends_on_the_lift_step(self) -> None:
-        folder = Path(tempfile.mkdtemp())
+        folder = temp_dir(self)
         self.assertAlmostEqual(build.doodad_rise(folder), flora_config.GROUND_LIFT - flora_config.DOODAD_LIFT)
         (folder / ".doodads_lifted").write_text("x", encoding="utf-8")
         self.assertAlmostEqual(build.doodad_rise(folder), flora_config.GROUND_LIFT)
 
     def test_preload_lists_placed_types(self) -> None:
-        folder = Path(tempfile.mkdtemp())
+        folder = temp_dir(self)
         (folder / "Preload.xml").write_bytes(
             b'<Preload>\r\n<Actor id="RockWaterfall" Variations="2"/>\r\n<Unit id="X"/>\r\n</Preload>\r\n'
         )
@@ -159,14 +158,14 @@ class ObjectsTest(unittest.TestCase):
 class ApplyTest(unittest.TestCase):
     def setUp(self) -> None:
         self.vz = hills()
-        self.map = write_map(Path(tempfile.mkdtemp()) / "map", self.vz, unit_xml())
+        self.map = write_map(temp_dir(self) / "map", self.vz, unit_xml())
 
     def applied(self) -> tuple[str, planner.Plan]:
         """Apply the step to the map; also plan the same map from scratch, for comparison."""
         text = build.apply_water_features(self.map, MODELS)
         old = np.rint(self.vz / SCALE) * SCALE
         plan = planner.make(
-            ground.vertex_z(write_map(Path(tempfile.mkdtemp()) / "ref", self.vz, unit_xml())),
+            ground.vertex_z(write_map(temp_dir(self) / "ref", self.vz, unit_xml())),
             site_finder.find(RECTS, mouths_of(old)),
             MODELS,
         )
@@ -268,7 +267,7 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual({p.name: p.read_bytes() for p in self.map.iterdir() if p.is_file()}, before)
 
     def test_no_pipe_unit_fails_and_writes_nothing(self) -> None:  # negative case
-        folder = write_map(Path(tempfile.mkdtemp()) / "map", self.vz, unit_xml(kind="SensorTower"))
+        folder = write_map(temp_dir(self) / "map", self.vz, unit_xml(kind="SensorTower"))
         before = {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}
         with self.assertRaises(ValueError):
             build.apply_water_features(folder, MODELS)

@@ -104,8 +104,10 @@ class InstallDockIconTest(unittest.TestCase):
         self.assertNotIn("SCOBA_GAME_GPU", fg)
         self.assertNotIn("SCOBA_FG_GPU", fg)
         self.assertIn('LSFGVK_ENV="1"', fg)
+        # The game on GPU 1, frame generation on GPU 0 (operator 2026-12-07).
         self.assertIn("game on GPU 0000:09:00.0", fg)
         self.assertIn("frame generation on GPU 0000:03:00.0", fg)
+        self.assertNotIn("frame generation on GPU 0000:09:00.0", fg)  # negative: not on the game's GPU
 
     def test_install_time_gpu_override_is_written_to_every_entry(self) -> None:
         result = self.run_installer(SCOBA_GAME_GPU="0000:03:00.0", SCOBA_FG_GPU="0000:09:00.0")
@@ -114,12 +116,32 @@ class InstallDockIconTest(unittest.TestCase):
         fg = (self.apps / "scoba-fg.desktop").read_text(encoding="utf-8")
         crt = (self.apps / "scoba-crt.desktop").read_text(encoding="utf-8")
         self.assertEqual(plain.count('SCOBA_GAME_GPU="0000:03:00.0"'), 4)  # the entry and its three actions
-        self.assertEqual(fg.count('SCOBA_GAME_GPU="0000:03:00.0"'), 4)
+        self.assertEqual(fg.count('SCOBA_GAME_GPU="0000:03:00.0"'), 6)  # the entry and its five actions
         self.assertEqual(crt.count('SCOBA_GAME_GPU="0000:03:00.0"'), 4)
-        self.assertEqual(fg.count('SCOBA_FG_GPU="0000:09:00.0"'), 4)
+        self.assertEqual(fg.count('SCOBA_FG_GPU="0000:09:00.0"'), 6)
         self.assertNotIn("pci-0000_03_00_0", plain)  # negative: provisioner does not pin DRI
         self.assertIn("game on GPU 0000:03:00.0", fg)
         self.assertIn("frame generation on GPU 0000:09:00.0", fg)
+
+    def test_one_gpu_for_the_game_and_frame_generation_fails_before_writing_entries(self) -> None:
+        result = self.run_installer(SCOBA_FG_GPU="0000:09:00.0")  # the game's default GPU
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "game GPU and frame-generation GPU are both 0000:09:00.0",
+            result.stdout + result.stderr,
+        )
+        self.assertFalse((self.apps / "scoba.desktop").exists())
+        self.assertFalse((self.apps / "scoba-fg.desktop").exists())
+
+    def test_a_frame_generation_gpu_with_no_render_node_fails_before_writing_entries(self) -> None:
+        result = self.run_installer(SCOBA_FG_GPU="0000:0a:00.0")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            f"frame-generation GPU render node not found: {self.drm}/pci-0000:0a:00.0-render",
+            result.stdout + result.stderr,
+        )
+        self.assertFalse((self.apps / "scoba.desktop").exists())
+        self.assertFalse((self.apps / "scoba-fg.desktop").exists())
 
     def test_plain_entry_has_no_frame_generation(self) -> None:
         result = self.run_installer()
@@ -151,26 +173,70 @@ class InstallDockIconTest(unittest.TestCase):
         crt = (self.apps / "scoba-crt.desktop").read_text(encoding="utf-8")
         self.assertEqual(crt.count(f'SCOBA_RESHADE_HOME="{self.reshade}"'), 4)
 
+    BASE_MENU = "Actions=built;w1280;w1920;\n"
+    BASE_NAMES = (
+        "Right-click: Instant Launch (no build), Instant Launch 1280x800 Borderless, "
+        "Instant Launch 1920x1200 Borderless\n"
+    )
+    FG_MENU = "Actions=built;p720;w1280;p1080;w1920;\n"
+    FG_NAMES = (
+        "Right-click: Instant Launch (no build), Instant Launch 720p (1280x720) Borderless, "
+        "Instant Launch 1280x800 Borderless, Instant Launch 1080p (1920x1080) Borderless, "
+        "Instant Launch 1200p (1920x1200) Borderless\n"
+    )
+
     def test_the_actions_are_instant_launches_and_no_entry_picks_textures(self) -> None:
         result = self.run_installer()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        for name in ("scoba.desktop", "scoba-fg.desktop", "scoba-crt.desktop"):
+        for name, menu, names, count in (
+            ("scoba.desktop", self.BASE_MENU, self.BASE_NAMES, 3),
+            ("scoba-fg.desktop", self.FG_MENU, self.FG_NAMES, 5),
+            ("scoba-crt.desktop", self.BASE_MENU, self.BASE_NAMES, 3),
+        ):
             entry = (self.apps / name).read_text(encoding="utf-8")
-            self.assertIn("Actions=built;w1280;w1920;\n", entry)
-            self.assertEqual(entry.count("[Desktop Action "), 3, name)
-            self.assertEqual(entry.count('launch-dialog.sh" launch-built\n'), 3, name)
+            self.assertIn(menu, entry, name)
+            self.assertEqual(entry.count("[Desktop Action "), count, name)
+            self.assertEqual(entry.count('launch-dialog.sh" launch-built\n'), count, name)
             self.assertIn('launch-dialog.sh" launch\n', entry)
-            self.assertIn(
-                "Right-click: Instant Launch (no build), Instant Launch 1280x800 Borderless, "
-                "Instant Launch 1920x1200 Borderless",
-                entry,
-            )
+            self.assertIn(names, entry, name)
             self.assertNotIn("HD_TEXTURES", entry)  # negative: the build takes its textures from the store
             self.assertNotIn("Textures", entry)
 
     def action_exec(self, entry: str, action: str) -> str:
         block = entry.split(f"[Desktop Action {action}]\n", 1)[1]
         return next(line for line in block.splitlines() if line.startswith("Exec="))
+
+    def action_name(self, entry: str, action: str) -> str:
+        block = entry.split(f"[Desktop Action {action}]\n", 1)[1]
+        return next(line for line in block.splitlines() if line.startswith("Name="))
+
+    def test_the_fg_entry_offers_720p_1080p_and_1200p_with_frame_generation_on_gpu0(self) -> None:
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        fg = (self.apps / "scoba-fg.desktop").read_text(encoding="utf-8")
+        for action, label, width, height in (
+            ("p720", "720p (1280x720)", "1280", "720"),
+            ("p1080", "1080p (1920x1080)", "1920", "1080"),
+            ("w1920", "1200p (1920x1200)", "1920", "1200"),
+        ):
+            self.assertEqual(self.action_name(fg, action), f"Name=Instant Launch {label} Borderless")
+            line = self.action_exec(fg, action)
+            self.assertIn(f'SC2_WINDOW_WIDTH="{width}" SC2_WINDOW_HEIGHT="{height}" SC2_BORDERLESS="1"', line)
+            self.assertIn('LSFGVK_ENV="1" LSFGVK_MULTIPLIER="2" LSFGVK_PERFORMANCE_MODE="1"', line)
+            self.assertTrue(line.endswith(" launch-built"), line)
+            # The launcher picks the GPUs: its defaults put the game on GPU 1 and frame generation on GPU 0.
+            self.assertNotIn("SCOBA_GAME_GPU", line)
+            self.assertNotIn("SCOBA_FG_GPU", line)
+            self.assertNotIn("LSFGVK_GPU", line)
+        # Negative: the plain and the CRT entry get neither the two new actions nor the new name.
+        for name in ("scoba.desktop", "scoba-crt.desktop"):
+            entry = (self.apps / name).read_text(encoding="utf-8")
+            self.assertNotIn("[Desktop Action p720]", entry, name)
+            self.assertNotIn("[Desktop Action p1080]", entry, name)
+            self.assertNotIn("720p", entry, name)
+            self.assertNotIn("1080p", entry, name)
+            self.assertNotIn("1200p", entry, name)
+            self.assertEqual(self.action_name(entry, "w1920"), "Name=Instant Launch 1920x1200 Borderless")
 
     def test_the_two_sizes_are_borderless_and_the_rest_is_not(self) -> None:
         result = self.run_installer()
@@ -192,19 +258,20 @@ class InstallDockIconTest(unittest.TestCase):
         result = self.run_installer(SCOBA_GAME_GPU="0000:03:00.0", SCOBA_FG_GPU="0000:09:00.0")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         root = project_root()
-        for name, extra in (
-            ("scoba.desktop", ""),
+        for name, extra, actions in (
+            ("scoba.desktop", "", 3),
             (
                 "scoba-fg.desktop",
                 'LSFGVK_ENV="1" LSFGVK_MULTIPLIER="2" LSFGVK_PERFORMANCE_MODE="1" SCOBA_FG_GPU="0000:09:00.0" ',
+                5,
             ),
-            ("scoba-crt.desktop", 'SCOBA_RESHADE="1" '),
+            ("scoba-crt.desktop", 'SCOBA_RESHADE="1" ', 3),
         ):
             lines = [
                 line for line in (self.apps / name).read_text(encoding="utf-8").splitlines() if line.startswith("Exec=")
             ]
-            self.assertEqual(len(lines), 4, name)  # the entry and its three actions
-            for line, action in zip(lines, ("launch", "launch-built", "launch-built", "launch-built"), strict=True):
+            self.assertEqual(len(lines), 1 + actions, name)  # the entry and its actions
+            for line, action in zip(lines, ("launch", *("launch-built",) * actions), strict=True):
                 self.assertTrue(line.endswith(f' bash "{root}/scripts/launch-dialog.sh" {action}'), line)
                 # The dialog hands its environment to the build and the launch.
                 for kept in (
@@ -362,7 +429,12 @@ class GpuEnvTest(unittest.TestCase):
     def test_explicit_dri_prime_is_kept(self) -> None:
         self.assertEqual(self.run_env(DRI_PRIME="1")[0], "1")
 
-    def test_fg_defaults_to_gpu0_only_when_fg_is_on(self) -> None:
+    def test_fg_default_is_gpu0_with_the_game_on_gpu1(self) -> None:
+        # Operator 2026-12-07: the game on GPU 1, frame generation on GPU 0.
+        self.assertEqual(self.run_env(LSFGVK_ENV="1"), ("pci-0000_09_00_0", "0000:03:00.0"))
+
+    def test_fg_gpu_is_set_only_when_fg_is_on(self) -> None:
+        self.assertEqual(self.run_env(), ("pci-0000_09_00_0", ""))  # negative: no FG, no FG GPU
         self.assertEqual(self.run_env(SCOBA_FG_GPU="0000:09:00.0"), ("pci-0000_09_00_0", ""))
         self.assertEqual(self.run_env(LSFGVK_ENV="1", SCOBA_FG_GPU="0000:09:00.0")[1], "0000:09:00.0")
 

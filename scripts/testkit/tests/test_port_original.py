@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import struct
 import sys
-import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
@@ -14,6 +13,7 @@ from unittest import mock
 from mapgen import port_original_objects as objs
 from mapgen import port_original_terrain as terr
 from records import Frozen
+from testkit.tests.tempdirs import temp_dir
 from testkit.tests.xmlread import attr, child
 
 HEAD = '<?xml version="1.0" encoding="utf-8"?>\r\n<PlacedObjects Version="27">\r\n'
@@ -42,7 +42,7 @@ def ids(path: Path) -> dict[str, ET.Element]:
 
 class PortObjectsTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = temp_dir(self)
         self.base = write_map(self.tmp / "base", HEAD + UNIT_A + TREE_B + RAIN_C + TAIL)
         self.src = self.tmp / "src_Objects"
         self.src.write_bytes((HEAD + UNIT_A + TREE_B + RAIN_C + SRC_ONLY + TAIL).encode("utf-8"))
@@ -168,7 +168,7 @@ def write_terrain(folder: Path, terrain: Terrain) -> Path:
 
 class PortTerrainTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = temp_dir(self)
         self.base = write_terrain(self.tmp / "base", Terrain(height=b"old", bias="1.0"))
         self.edited = write_terrain(
             self.tmp / "edited",

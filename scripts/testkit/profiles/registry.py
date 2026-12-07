@@ -47,6 +47,7 @@ PROFILE_MAPS = {
     "zones": "SCOBA256_zones.SC2Map",
     "hurt": "SCOBA256_hurt.SC2Map",
     "squad": "SCOBA256_squad.SC2Map",
+    "unitscale": "SCOBA256_unitscale.SC2Map",
 }
 
 
@@ -97,4 +98,5 @@ PROFILE_BANKS = {
     "zones": ("SCOBAZONES",),
     "hurt": ("SCOBAHURT",),
     "squad": ("SCOBASQUAD",),
+    "unitscale": ("SCOBAUNITSCALE",),
 }

@@ -58,6 +58,7 @@ Out of scope:
 | R-DLG-15 | The installers MUST fail before they write an entry when the dialog cannot load. `make deps-check` MUST report the dialog's toolkit. |
 | R-DLG-16 | The dialog MUST use what GNOME ships: `gjs`, GTK 4 and libadwaita. |
 | R-DLG-17 | Operator 2026-12-02: the right-click menu of `SCOBA` and `SCOBA FG` MUST offer two more instant launches (no build), one at 1280x800 and one at 1920x1200, both in a window with no frame. The other entries MUST keep the framed 1920x1080 window. |
+| R-DLG-18 | Operator 2026-12-07: the right-click menu of `SCOBA FG` MUST include instant launches (no build) at 720p (1280x720), 1080p (1920x1080) and 1200p (1920x1200), with the game on GPU 1 (`0000:09:00.0`) and frame generation on GPU 0 (`0000:03:00.0`), the defaults. The agent's reading (the operator's words are only the line above): the three launches have no frame, as the sizes of R-DLG-17; 1200p is the 1920x1200 launch of R-DLG-17 under a name with its height; the 1280x800 launch and `Instant Launch (no build)` stay; `SCOBA` and `SCOBA CRT` keep their menu. |
 
 ## 4. Acceptance
 
@@ -69,6 +70,7 @@ Out of scope:
 | AC-DLG-4 | The dialog looks like a GNOME window and reads well: layout, colours, the spinner, the banner. Operator check. |
 | AC-DLG-5 | The dialog window sits under the icon that was clicked in the dock. Operator check. |
 | AC-DLG-6 | The two borderless entries open the game at their size with no frame or title bar; a later plain launch has its frame again (R-DLG-17). Operator check. The entries and their environment are host-tested (`test_install_dock_icon`). |
+| AC-DLG-7 | Each of the 720p, 1080p and 1200p launches of `SCOBA FG` opens the game at its size with no frame, with more frames shown than the game renders, the game's load is on GPU 1 and the frame generation load is on GPU 0 (R-DLG-18). Operator check. The entries and their environment are host-tested (`test_install_dock_icon`). |
 
 ## 5. Open points
 

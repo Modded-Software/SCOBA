@@ -28,6 +28,7 @@ from mapgen.footprints.hall import (
     hall_shape,
     hall_sub_rows,
 )
+from mapgen.footprints.measure import m3_pattern
 from mapgen.footprints.raster import Polygon
 from mapgen.footprints.slices import Slices, load_slices
 from records import replaced
@@ -87,6 +88,7 @@ class HallScaleTests(unittest.TestCase):
             hall_scale(with_model_scale({"CommandCenter": [1, 2, 1]}), self.ACTOR, "CommandCenter", "CommandCenter")
 
 
+@mock.patch.object(config, "MEASURED_UNITS", config.HALL_UNITS)  # the fixture slices hold the hall only
 class SyntheticHallTests(unittest.TestCase):
     def test_four_legs_and_an_open_middle(self) -> None:
         cells = hall_cells(DATA, "CommandCenter", 1.0, 0.0)
@@ -145,7 +147,7 @@ class SyntheticHallTests(unittest.TestCase):
             # Negative: the link back to the 1x1 is flagged.
             (game / "UnitData.xml").write_text(units.replace(want, "FootprintSCOBAHall1x1"), encoding="utf-8")
             self.assertTrue(
-                any("CommandCenter has no measured hall footprint" in p for p in check_scaled_footprints(root, DATA))
+                any("CommandCenter has no measured leg footprint" in p for p in check_scaled_footprints(root, DATA))
             )
 
 
@@ -226,9 +228,10 @@ class MeasuredHallTests(unittest.TestCase):
         # R-FP-10 (operator 2026-11-20): CC, Orbital Command, Planetary Fortress.
         self.assertEqual(sorted(config.HALL_UNITS), ["CommandCenter", "OrbitalCommand", "PlanetaryFortress"])
         actors = "".join(f'<CActorUnit id="{u}"><Scale value="3.6,3.6,4.2"/></CActorUnit>' for u in config.HALL_UNITS)
+        actors += "".join(f'<CActorUnit id="{u}"><Scale value="3,3,3"/></CActorUnit>' for u in config.LEG_UNITS)
         halls = hall_footprints(self.SLICES, actors)
-        self.assertEqual(len({hall_footprint_id(h) for h in halls.values()}), 1)
-        self.assertEqual(sorted(halls), sorted(config.HALL_UNITS))
+        self.assertEqual(len({hall_footprint_id(halls[u]) for u in config.HALL_UNITS}), 1)
+        self.assertEqual(sorted(halls), sorted(config.MEASURED_UNITS))
         units = {u: f'<Footprint value="{hall_footprint_id(h)}"/>' for u, h in halls.items()}
         prints = {hall_footprint_id(h): hall_footprint_xml(h) for h in halls.values()}
         self.assertEqual(check_halls(prints, units, self.SLICES, actors), [])
@@ -236,16 +239,51 @@ class MeasuredHallTests(unittest.TestCase):
         small = actors.replace('id="OrbitalCommand"><Scale value="3.6,3.6,4.2"/>', 'id="OrbitalCommand">')
         self.assertTrue(any("different actor scales" in p for p in check_halls(prints, units, self.SLICES, small)))
         units["OrbitalCommand"] = '<Footprint value="FootprintSCOBAHall1x1"/>'
-        self.assertIn("OrbitalCommand has no measured hall footprint", check_halls(prints, units, self.SLICES, actors))
+        self.assertIn("OrbitalCommand has no measured leg footprint", check_halls(prints, units, self.SLICES, actors))
         # Negative: a hall unit with no UnitData entry is flagged too.
         del units["PlanetaryFortress"]
-        self.assertIn(
-            "PlanetaryFortress has no measured hall footprint", check_halls(prints, units, self.SLICES, actors)
-        )
+        problems = check_halls(prints, units, self.SLICES, actors)
+        self.assertIn("PlanetaryFortress has no measured leg footprint", problems)
 
     def test_slices_are_per_leg_bone(self) -> None:
         parts = self.SLICES.models["CommandCenter"]
         self.assertEqual(sorted(parts), ["Leg1", "Leg2", "Leg3", "LegPlate", "LegPlate2"])
+
+
+class MeasuredLegTests(unittest.TestCase):
+    """R-USC-20, R-USC-33: the Barracks stands on four pads, the Starport on
+    six feet, at the drawn scale (actor 3 x model scale). The Factory has no
+    legs and keeps a solid footprint (not measured)."""
+
+    SLICES: ClassVar[Slices]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.SLICES = load_slices()
+
+    def test_the_liftables_are_measured_and_the_factory_is_not(self) -> None:
+        self.assertEqual(config.LEG_UNITS, {"Barracks": "Barracks", "Starport": "Starport"})
+        self.assertEqual(sorted(self.SLICES.models["Barracks"]), [f"Barracks_Pad_0{i}" for i in range(1, 5)])
+        self.assertEqual(
+            sorted(self.SLICES.models["Starport"]), [f"Bldg_Terran_Starport_Foot_0{i}" for i in range(1, 7)]
+        )
+        # Negative: no Factory slices, so the Factory cannot get a leg footprint.
+        self.assertNotIn("Factory", self.SLICES.models)
+
+    def test_one_piece_per_foot_and_the_middle_open(self) -> None:
+        actors = "".join(f'<CActorUnit id="{u}"><Scale value="3.6,3.6,4.2"/></CActorUnit>' for u in config.HALL_UNITS)
+        actors += "".join(f'<CActorUnit id="{u}"><Scale value="3,3,3"/></CActorUnit>' for u in config.LEG_UNITS)
+        legs = hall_footprints(self.SLICES, actors)
+        for unit, feet in (("Barracks", 4), ("Starport", 6)):
+            self.assertEqual(len(hall_polygons(legs[unit].sub)), feet, unit)
+            # Negative: nothing blocks the centre cell.
+            self.assertNotIn((0, 0), blocked(legs[unit].cells), unit)
+
+    def test_a_leg_model_pattern_matches_its_storage_path(self) -> None:
+        pattern = m3_pattern("Assets\\Buildings\\Terran\\Barracks\\Barracks.m3")
+        self.assertRegex("mods/liberty.sc2mod/base.sc2assets/assets/buildings/terran/barracks/barracks.m3", pattern)
+        # Negative: another model in the same folder.
+        self.assertNotRegex("assets/buildings/terran/barracks/barracksdeath.m3", pattern)
 
 
 if __name__ == "__main__":

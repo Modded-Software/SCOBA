@@ -94,8 +94,6 @@
                 <Column value="0"/>
             </LayoutButtons>
         </CardLayouts>
-        <Footprint value="Footprint6x6Contour"/>
-        <PlacementFootprint value="Footprint6x6"/>
     </CUnit>
     <CUnit id="AutoTurret">
         <LifeStart value="2000"/>
@@ -174,26 +172,16 @@
          Place layer, no NearResources check. Units walk under the hall; it
          may stand on a mineral field; legs: systems/base/hall_legs. The
          morphs use the same. -->
+    <!-- Life, cost and supply: scripts/mapgen/unitscale (REQ-UNIT-SCALE). -->
     <CUnit id="CommandCenter">
-        <LifeStart value="15000"/>
-        <LifeMax value="15000"/>
-        <Food value="15"/>
         <Footprint value="FootprintSCOBAHall1x1"/>
         <PlacementFootprint value="FootprintSCOBAHall1x1"/>
-    </CUnit>
-    <CUnit id="CommandCenterFlying">
-        <Food value="15"/>
     </CUnit>
     <CUnit id="OrbitalCommand">
-        <Food value="15"/>
         <Footprint value="FootprintSCOBAHall1x1"/>
         <PlacementFootprint value="FootprintSCOBAHall1x1"/>
     </CUnit>
-    <CUnit id="OrbitalCommandFlying">
-        <Food value="15"/>
-    </CUnit>
     <CUnit id="PlanetaryFortress">
-        <Food value="15"/>
         <Footprint value="FootprintSCOBAHall1x1"/>
         <PlacementFootprint value="FootprintSCOBAHall1x1"/>
     </CUnit>
@@ -653,10 +641,6 @@
             <LayoutButtons index="6" removed="1"/>
         </CardLayouts>
     </CUnit>
-    <CUnit id="SensorTower">
-        <Footprint value="Footprint4x4"/>
-        <PlacementFootprint value="Footprint4x4Contour"/>
-    </CUnit>
     <!-- Map defenses (operator 2026-12-01): the Sunken Colony (ground) and
          the Spore Cannon (air) carry the stats the Spine and Spore Crawler
          overrides had; both crawlers are stock again. Weapons: WeaponData.xml. -->
@@ -667,13 +651,6 @@
     <CUnit id="SporeCannon">
         <LifeStart value="2000"/>
         <LifeMax value="2000"/>
-    </CUnit>
-    <CUnit id="SupplyDepot">
-        <Footprint value="Footprint4x4DepotContour"/>
-        <PlacementFootprint value="Footprint4x4Depot"/>
-    </CUnit>
-    <CUnit id="SupplyDepotLowered">
-        <Footprint value="Footprint4x4Underground"/>
     </CUnit>
     <CUnit id="Thor">
         <Radius value="3"/>

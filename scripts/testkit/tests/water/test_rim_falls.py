@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 import struct
-import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -19,6 +18,7 @@ from mapgen.waterfeatures import build as water_build
 from mapgen.waterfeatures import ground
 from mapgen.waterfeatures.compose import Placement
 from mapgen.waterfeatures.models import rotation_facing, turned
+from testkit.tests.tempdirs import temp_dir
 from testkit.tests.water.water_fixtures import attr, child, floats
 
 MODELS = models_mod.load()
@@ -374,13 +374,13 @@ class ModelsTest(unittest.TestCase):
 class ApplyTest(unittest.TestCase):
     def setUp(self) -> None:
         self.vz = bowl()
-        self.map = write_map(Path(tempfile.mkdtemp()) / "map", self.vz)
+        self.map = write_map(temp_dir(self) / "map", self.vz)
         self.pathing = (self.map / "CellAttribute_Pnp").read_bytes()
         self.text = build.apply_rim_falls(self.map, MODELS)
 
     def test_apply_writes_the_plan(self) -> None:
         self.assertEqual((self.map / config.MARKER).read_text(encoding="utf-8"), self.text)
-        ref = write_map(Path(tempfile.mkdtemp()) / "ref", self.vz)
+        ref = write_map(temp_dir(self) / "ref", self.vz)
         old = ground.vertex_z(ref)
         objects = (ref / "Objects").read_text(encoding="utf-8")
         plan = build.make(old, site_finder.find(old, site_finder.placed_points(objects), []), MODELS)
@@ -443,13 +443,13 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(((self.map / "Objects").read_bytes(), (self.map / "t3HeightMap").read_bytes()), before)
 
     def test_two_builds_are_identical(self) -> None:
-        other = write_map(Path(tempfile.mkdtemp()) / "other", self.vz)
+        other = write_map(temp_dir(self) / "other", self.vz)
         build.apply_rim_falls(other, MODELS)
         for name in ("Objects", "t3HeightMap", config.MARKER, "Preload.xml"):
             self.assertEqual((other / name).read_bytes(), (self.map / name).read_bytes(), name)
 
     def test_a_map_without_a_rim_fails_and_writes_nothing(self) -> None:  # negative
-        flat = write_map(Path(tempfile.mkdtemp()) / "flat", np.full((N, N), 5.0))
+        flat = write_map(temp_dir(self) / "flat", np.full((N, N), 5.0))
         before = (flat / "Objects").read_bytes()
         with self.assertRaisesRegex(ValueError, "rim falls failed"):
             build.apply_rim_falls(flat, MODELS)

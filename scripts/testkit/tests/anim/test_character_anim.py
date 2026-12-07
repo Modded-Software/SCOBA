@@ -287,9 +287,14 @@ class SlowWalkTest(unittest.TestCase):
         text = app_text("systems", "input.galaxy")
         self.assertIn("TriggerAddEventKeyPressed(gt_SlowKeyDown, c_playerAny, gv_sLOWWALK, true,", text)
         self.assertIn("gf_SlowWalkSet(lp_player, !gv_slowKey[lp_player]);", text)
-        # Negative: a toggle has no release trigger.
-        self.assertNotIn("gv_sLOWWALK, false,", text)
-        self.assertNotIn("gt_SlowKeyUp", app_text("core", "slow_walk.galaxy"))
+        # Edges (operator 2026-12-07: one press flipped the mode without end):
+        # the release is tracked, a repeated down is dropped.
+        self.assertIn("TriggerAddEventKeyPressed(gt_SlowKeyUp, c_playerAny, gv_sLOWWALK, false,", text)
+        down = must_search(r"void gf_SlowCapsDown \(int lp_player\) \{(.*?)\n\}", text, re.DOTALL).group(1)
+        self.assertLess(down.index("gv_slowCapsRepeats"), down.index("gf_SlowWalkToggle"))
+        # Negative: the down trigger never toggles directly.
+        body = must_search(r"bool gt_SlowKeyDown_Func \(.*?\n\}", text, re.DOTALL).group(0)
+        self.assertNotIn("gf_SlowWalkToggle", body)
 
     def test_alt_digit_keys_unchanged(self) -> None:
         # R-SLOW-7: hero switch and hall paint still require Alt.

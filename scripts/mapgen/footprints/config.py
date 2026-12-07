@@ -60,6 +60,15 @@ FLATTEN_UNITS = ("VespeneGeyser",)
 # (operator 2026-11-20; check_halls). Before, the Orbital Command and the
 # Planetary Fortress kept FootprintSCOBAHall1x1 and blocked nothing.
 HALL_UNITS = {"CommandCenter": "CommandCenter", "OrbitalCommand": "CommandCenter", "PlanetaryFortress": "CommandCenter"}
+# Liftable buildings with a measured leg footprint (R-USC-20, R-USC-33):
+# unit -> measured model group. The model is the one the data stack
+# resolves for the unit (measure.py); the flying forms have no footprint.
+# The Factory stands on no legs: only two corner cells of its base reach the
+# feet height, under a body 0.5 high; it keeps a solid 2x footprint
+# (unit scale tool; 2026-12-07, measured with ARGS=--bones).
+LEG_UNITS = {"Barracks": "Barracks", "Starport": "Starport"}
+# Every unit with a measured leg footprint.
+MEASURED_UNITS = {**HALL_UNITS, **LEG_UNITS}
 # The map shows the classic Command Center model (scripts/hdtex/sc2/classic_skins.py).
 # The legs are still those measured on the stock model: operator 2026-11-20,
 # "it's got pretty much the same 4 legs, enable pathblocking". Off: the hall
@@ -75,6 +84,9 @@ HALL_SUBCELLS = 2
 # footprint is not turned, so the turn is baked into the hall footprint.
 # Operator 2026-11-19: the unturned feet sat 45 degrees off the drawn ones.
 HALL_FACING = {"CommandCenter": 225.0}
+# The liftables have the same stock Facing 315 as the CC (liberty UnitData);
+# assumed drawn at the same engine facing 225. Unconfirmed in game.
+HALL_FACING.update(dict.fromkeys(LEG_UNITS.values(), 225.0))
 # Facing at which a model is drawn as authored (the default unit Facing).
 MODEL_FORWARD = 270.0
 FOOTPRINT_PREFIX = "FootprintScoba"

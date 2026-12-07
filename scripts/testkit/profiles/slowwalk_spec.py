@@ -9,7 +9,7 @@ from project_root import project_root
 SLOW_CORE = project_root() / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "core" / "slow_walk.galaxy"
 GROUPS = ("walk", "mode", "hero", "stat", "jump")
 SECTIONS = {
-    "walk": ("slow_keys", "slow_free", "slow_pnc", "slow_toggle"),
+    "walk": ("slow_keys", "slow_free", "slow_pnc", "slow_toggle", "slow_caps"),
     "mode": ("slow_strafe", "slow_back", "slow_aim"),
     "hero": ("slow_kerrigan", "slow_kerrigan_aim", "slow_switch", "slow_intro"),
     "stat": ("slow_stat",),

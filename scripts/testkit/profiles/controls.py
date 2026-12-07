@@ -95,6 +95,74 @@ def _facing(checks: Checks, section: str, tag: str) -> None:
         checks.between(section, tag, "UnitFacing", yaw - FACING_TOL, yaw + FACING_TOL)
 
 
+def _turned(checks: Checks, section: str, a: str, b: str) -> float | None:
+    """Degrees the unit facing changed between two tags, wrapped to 0..180."""
+    fa = checks.num(section, a, "UnitFacing")
+    fb = checks.num(section, b, "UnitFacing")
+    if fa is None or fb is None:
+        return None
+    return abs((fb - fa + 180.0) % 360.0 - 180.0)
+
+
+def _free_orbit(checks: Checks) -> None:
+    """R-TPS-93: Point & Click holds in the TPS free cursor."""
+    s = "controls_free_orbit"
+    keys = (
+        "MiddleHold",
+        "CursorVisible",
+        "ControlRelative",
+        "RotateUnit",
+        "RotateCamera",
+        "AimActive",
+        "MouseLeft",
+        "MouseRight",
+        "HoldStrafe",
+        "CameraYaw",
+        "UnitFacing",
+    )
+    for tag in ("t0", "tleft", "tleftturn", "tleftup", "trightpress", "tright", "trightup", "texit"):
+        checks.raw(s, tag, keys)
+    # Free cursor, no hold: cursor shown, no mouse look (negative).
+    checks.true(s, "t0", "MiddleHold")
+    checks.true(s, "t0", "CursorVisible")
+    checks.eq(s, "t0", "ControlRelative", 0)
+    checks.eq(s, "t0", "RotateCamera", 0)
+    # Left hold: camera turns, cursor hidden; the hero does not turn.
+    checks.eq(s, "tleft", "RotateCamera", 1)
+    checks.eq(s, "tleft", "RotateUnit", 0)
+    checks.eq(s, "tleft", "ControlRelative", 1)
+    checks.false(s, "tleft", "CursorVisible")
+    checks.false(s, "tleft", "HoldStrafe")
+    turned = _turned(checks, s, "tleft", "tleftturn")
+    _report(checks, f"{s} left hold keeps the hero facing", turned is not None and turned <= FACING_TOL, f"{turned}")
+    # Release: cursor back, mouse look off.
+    checks.true(s, "tleftup", "CursorVisible")
+    checks.eq(s, "tleftup", "ControlRelative", 0)
+    checks.eq(s, "tleftup", "RotateCamera", 0)
+    # Right press: no aim, nothing turns before the drag (negative).
+    checks.eq(s, "trightpress", "AimActive", 0)
+    checks.eq(s, "trightpress", "RotateUnit", 0)
+    checks.true(s, "trightpress", "CursorVisible")
+    # Right hold: camera and hero turn, strafe on, cursor hidden, no aim.
+    checks.eq(s, "tright", "RotateUnit", 1)
+    checks.eq(s, "tright", "RotateCamera", 1)
+    checks.eq(s, "tright", "ControlRelative", 1)
+    checks.false(s, "tright", "CursorVisible")
+    checks.true(s, "tright", "HoldStrafe")
+    checks.eq(s, "tright", "AimActive", 0)
+    _facing(checks, s, "tright")
+    # Release: back to the free cursor.
+    checks.true(s, "trightup", "CursorVisible")
+    checks.eq(s, "trightup", "ControlRelative", 0)
+    checks.false(s, "trightup", "HoldStrafe")
+    checks.eq(s, "trightup", "AimActive", 0)
+    # Leaving the free cursor ends a hold: TPS mouse look, cursor hidden.
+    checks.false(s, "texit", "MiddleHold")
+    checks.false(s, "texit", "MouseLeft")
+    checks.eq(s, "texit", "ControlRelative", 1)
+    checks.false(s, "texit", "CursorVisible")
+
+
 def _pnc_move(checks: Checks) -> None:
     hold = (checks.num("controls_pnc_hold", "t0800", "HeroX"), checks.num("controls_pnc_hold", "t0800", "HeroY"))
     move = (checks.num("controls_pnc_move", "t1500", "HeroX"), checks.num("controls_pnc_move", "t1500", "HeroY"))
@@ -159,6 +227,7 @@ def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("controls_default", "t0000", "RotateCamera", 0)
     _pnc(checks)
     _modes(checks)
+    _free_orbit(checks)
     # The aim camera offset is asserted in the tps profile (tps_aim
     # AnchorRight100). CameraGetTarget is not used here: it read (12, 8) in
     # every snapshot of controls/20261114-210626 while the hero stood near

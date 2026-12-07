@@ -147,13 +147,15 @@ action rebuilds the map first.
 | Command | Does |
 | --- | --- |
 | `scripts/playtest.sh build` | Rebuild and validate the map (`SC2_BUILT_MAP`). |
-| `scripts/playtest.sh host-tests` | Rebuild, then run the Python `unittest` suite for the tooling. |
+| `scripts/playtest.sh host-tests` | Rebuild, then run the Python `unittest` suite for the tooling with pytest in parallel (`pytest-xdist`, `SC2_TEST_JOBS`, default one job per core). Settings: `[tool.pytest.ini_options]` in `pyproject.toml`. |
 | `scripts/playtest.sh launch` | Rebuild, then launch the map. |
 | `scripts/playtest.sh combat` | Run the full Point & Click suite, about three minutes. |
 | `scripts/playtest.sh combat <group>` | Run one group, about one minute. Groups: `idle`, `single`, `auto`, `cancel`, `wasd`, `hold`, `button`, `switch`, `kerrigan`. |
 | `scripts/playtest.sh pncprobe` | Run the engine probes. |
 | `scripts/playtest.sh launch-check` | Rebuild, launch the map, and check the game logs. |
 | `make host-tests` | The same as `scripts/playtest.sh host-tests`. |
+| `make host-test ARGS="<modules>"` | Run the named test modules with `unittest`, no rebuild. |
+| `scripts/playtest.sh unitscale [group]` | The unit scale in-game test (`stats`, `acquire`); only on the operator's word. |
 | `make measure-hit-volumes`, `measure-footprints`, `measure-rim-falls`, `measure-water-features`, `classic-skins` | The measuring tools; they write the committed data under `scripts/data/` or `src/`. `ARGS=` passes options. |
 | `make map-stage OUT=<folder>` | Expand the map into a folder without checks, to measure a changed map. |
 
@@ -214,9 +216,10 @@ root. Every start, stop and restart goes through the playbook.
 
 `scripts/install-dock-icon.sh` provisions the plain `SCOBA` entry,
 `SCOBA FG` and `SCOBA CRT`. All put the game on GPU `0000:09:00.0` by
-default. The FG entry also puts lsfg-vk frame generation on GPU
-`0000:03:00.0`. The CRT entry wraps the game in ReShade with the
-crt-royale shader (`make install-reshade`,
+default (GPU 1). The FG entry also puts lsfg-vk frame generation on GPU
+`0000:03:00.0` (GPU 0). Its right-click menu adds borderless instant
+launches at 720p, 1080p and 1200p. The CRT entry wraps the game in ReShade
+with the crt-royale shader (`make install-reshade`,
 [SPEC-RESHADE-CRT](docs/specifications/SPEC-RESHADE-CRT.md)).
 
 Set `SCOBA_GAME_GPU` or `SCOBA_FG_GPU` to change either GPU. The launch

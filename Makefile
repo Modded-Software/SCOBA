@@ -194,6 +194,10 @@ cinematic-expansion: ## Apply the optional cinematic expansion set to the built 
 squad-attack-units: ## Rewrite scripts/data/squad_attack_units.json, the melee units that get the squad Attack button, from the stock data (ARGS=--check)
 	$(PATHS) $(PYMOD) mapgen.squad_attack_status $(ARGS)
 
+.PHONY: unit-scale
+unit-scale: ## Rewrite scripts/data/unit_scale_plan.json, the unit scale plan, from scripts/data/unit_scale.json and the stock data (ARGS="--check" | "--report <file>")
+	$(PATHS) $(PYMOD) mapgen.unitscale $(ARGS)
+
 .PHONY: host-test
 host-test: ## Run the named host test modules, no map rebuild (ARGS="testkit.tests.textures.test_edits ...")
 	test -n "$(ARGS)" || { echo "ERROR: name the test modules: make host-test ARGS=<module>" >&2; exit 1; }
