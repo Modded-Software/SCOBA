@@ -55,19 +55,71 @@ CHASE_ON = f'AbilCmd="{CHASE},On"'
 CHASE_OFF = f'AbilCmd="{CHASE},Off"'
 
 
-def lines(indent: str = "        ") -> list[str]:
+MOVE_CMD = "move,Move"
+MoveCard = dict[str, str]  # index, Face, Row, Column of the inherited Move button
+
+
+def card_buttons(stack: Stack, ident: str) -> list[ET.Element | None]:
+    """The first card's buttons as the unit inherits them, farthest first.
+
+    A plain LayoutButtons appends; one with an index replaces that entry;
+    `removed="1"` drops it (None keeps the positions).
+    """
+    out: list[ET.Element | None] = []
+    for el in reversed(stack.chain(ident)):
+        for card in el.findall("CardLayouts"):
+            if card.get("index") not in (None, "0"):
+                continue
+            for button in card.findall("LayoutButtons"):
+                index = button.get("index")
+                if index is None:
+                    out.append(button)
+                    continue
+                pos = int(index)
+                out.extend([None] * (pos + 1 - len(out)))
+                out[pos] = None if button.get("removed") == "1" else button
+    return out
+
+
+def move_card(stack: Stack, ident: str) -> MoveCard | None:
+    """The inherited Move button at row 0, column 0, if the unit has one."""
+    for pos, button in enumerate(card_buttons(stack, ident)):
+        if button is None or button.get("AbilCmd") != MOVE_CMD:
+            continue
+        if (button.get("Row"), button.get("Column")) != ("0", "0"):
+            continue
+        return {"index": str(pos), "Face": button.get("Face") or "Move", "Row": "0", "Column": "0"}
+    return None
+
+
+def lines(move: MoveCard | None = None, indent: str = "        ") -> list[str]:
     """The children each listed unit gets.
 
     The attack sits in the Move slot (column 0), the Chase toggle in the
     hero's slot (column 4, the stock attack's). Both are hidden unless
     driven. Attack auto/single has no button: it is the attack's autocast.
+
+    Two buttons in one slot: the engine draws the earlier one that is shown
+    (squad run 20261206-222136: the stock Move, entry 0, drew over the
+    appended attack). So the attack replaces the inherited Move entry, and
+    Move is appended after it, in the same slot. Move stays on the card and
+    shown: a command hidden by a requirement refuses WASD orders (run
+    20261206-221107). Undriven, the attack is hidden and Move draws.
     """
+    attack = f'Face="{FACE}" Type="AbilCmd" {MARKER} Row="0" Column="0"'
+    card = [f"{indent}    <LayoutButtons {attack}/>"]
+    if move is not None:
+        again = f'Face="{move["Face"]}" Type="AbilCmd" AbilCmd="{MOVE_CMD}" Row="0" Column="0"'
+        card = [
+            f'{indent}    <LayoutButtons index="{move["index"]}" {attack}/>',
+            f"{indent}    <LayoutButtons {again}/>",
+        ]
     return [
         f'{indent}<AbilArray Link="{ABIL}"/>',
         f'{indent}<AbilArray Link="{ATTACK_TOGGLE}"/>',
         f'{indent}<AbilArray Link="{CHASE}"/>',
         f'{indent}<CardLayouts index="0">',
-        f'{indent}    <LayoutButtons Face="{FACE}" Type="AbilCmd" {MARKER} Row="0" Column="0"/>',
+        *card,
         f'{indent}    <LayoutButtons Face="SCOBARightClickMove" Type="AbilCmd" {CHASE_ON} Row="0" Column="4"/>',
         f'{indent}    <LayoutButtons Face="SCOBARightClickStand" Type="AbilCmd" {CHASE_OFF} Row="0" Column="4"/>',
         f"{indent}</CardLayouts>",
@@ -156,6 +208,17 @@ def generate(stock_dir: Path, root: Path) -> list[str]:
     return sorted(ident for ident in kept if not kept.intersection(ancestors(stack, ident)))
 
 
+def generate_moves(stock_dir: Path, root: Path, units: list[str]) -> dict[str, MoveCard]:
+    """The inherited Move button of each listed unit that has one in (0, 0)."""
+    stack = load(stock_dir, root / "src" / "SCOBA.SC2Map", "unit")
+    out: dict[str, MoveCard] = {}
+    for ident in units:
+        move = move_card(stack, ident)
+        if move is not None:
+            out[ident] = move
+    return out
+
+
 class BadUnitList(SystemExit):
     def __init__(self, path: Path) -> None:
         super().__init__(f"{path}: units must be a list of unit ids")
@@ -170,8 +233,19 @@ def read_list(root: Path | None = None) -> list[str]:
     return units
 
 
-def list_text(units: list[str]) -> str:
-    body = {"source": "scripts/mapgen/squad_attack_status.py (make squad-attack-units)", "units": units}
+def read_moves(root: Path | None = None) -> dict[str, MoveCard]:
+    """Per unit, the inherited Move button the attack takes the place of."""
+    data = json.loads(((root or project_root()) / UNIT_LIST).read_text(encoding="utf-8"))
+    moves_by_unit: dict[str, MoveCard] = data.get("move_cards", {})
+    return moves_by_unit
+
+
+def list_text(units: list[str], moves_by_unit: dict[str, MoveCard] | None = None) -> str:
+    body = {
+        "source": "scripts/mapgen/squad_attack_status.py (make squad-attack-units)",
+        "units": units,
+        "move_cards": moves_by_unit or {},
+    }
     return json.dumps(body, indent=2) + "\n"
 
 
@@ -190,11 +264,11 @@ def entry_span(text: str, ident: str) -> tuple[int, int] | None:
     return match.start(), close + len("</CUnit>")
 
 
-def patch_unit(text: str, ident: str) -> str:
+def patch_unit(text: str, ident: str, move: MoveCard | None = None) -> str:
     eol = newline(text)
     span = entry_span(text, ident)
     if span is None:
-        block = eol.join([f'    <CUnit id="{ident}">', *lines(), "    </CUnit>"]) + eol
+        block = eol.join([f'    <CUnit id="{ident}">', *lines(move), "    </CUnit>"]) + eol
         end = text.rindex("</Catalog>")
         return text[:end] + block + text[end:]
     start, end = span
@@ -205,13 +279,14 @@ def patch_unit(text: str, ident: str) -> str:
         entry = entry[:-2] + ">" + eol + "    </CUnit>"
     close = entry.rindex("</CUnit>")
     head = entry[:close].rstrip(" \t")
-    new = head + eol.join(lines()) + eol + "    " + entry[close:]
+    new = head + eol.join(lines(move)) + eol + "    " + entry[close:]
     return text[:start] + new + text[end:]
 
 
-def patch(text: str, units: list[str]) -> str:
+def patch(text: str, units: list[str], moves_by_unit: dict[str, MoveCard] | None = None) -> str:
+    found = read_moves() if moves_by_unit is None else moves_by_unit
     for ident in units:
-        text = patch_unit(text, ident)
+        text = patch_unit(text, ident, found.get(ident))
     return text
 
 
@@ -251,11 +326,21 @@ def ability_problems(abil_text: str) -> list[str]:
 def check(map_dir: Path) -> list[str]:
     text = (Path(map_dir) / UNIT_DATA).read_text(encoding="utf-8")
     problems = ability_problems((Path(map_dir) / ABIL_DATA).read_text(encoding="utf-8"))
+    found = read_moves()
     for ident in read_list():
         span = entry_span(text, ident)
         body = "" if span is None else text[span[0] : span[1]]
         if MARKER not in body or CHASE_OFF not in body:
             problems.append(f"squad attack status: {ident} has no {ABIL} or {CHASE} button")
+            continue
+        move = found.get(ident)
+        if move is None:
+            continue
+        # The attack takes the Move entry's place; Move comes after it.
+        taken = f'index="{move["index"]}" Face="{FACE}" Type="AbilCmd" {MARKER}'
+        appended = f'AbilCmd="{MOVE_CMD}" Row="0" Column="0"'
+        if taken not in body or appended not in body or body.index(taken) > body.index(appended):
+            problems.append(f"squad attack status: {ident} attack must replace Move entry {move['index']}")
     return problems
 
 
@@ -264,8 +349,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--check", action="store_true", help="fail when the list differs from the stock data")
     args = parser.parse_args(argv[1:])
     root = project_root()
-    units = generate(workpaths.path("SC2RES") / "extract", root)
-    text = list_text(units)
+    stock = workpaths.path("SC2RES") / "extract"
+    units = generate(stock, root)
+    text = list_text(units, generate_moves(stock, root, units))
     path = root / UNIT_LIST
     if args.check:
         if path.read_text(encoding="utf-8") != text:

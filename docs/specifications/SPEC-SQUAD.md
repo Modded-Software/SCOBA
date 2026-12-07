@@ -123,9 +123,18 @@ Engine limits, measured: a command hidden by a requirement refuses every
 order, script orders too (squad run `20261206-221107`: hidden Move, 0
 moved; the same order without the behavior moved 3.0). A unit may have one
 `CAbilMove` only (run `20261206-221614`, `Alerts.txt`: "Too many CAbilMove
-abilities"). So the Move button stays shown on a driven member and WASD
-moves with it (R-SQUAD-15). This departs from R-SQUAD-12 ("no Move
-button"); it awaits the operator. A hidden Stop refuses orders too: the
+abilities"). So Move's command stays shown and WASD moves with it
+(R-SQUAD-15). Its button leaves the card by slot order: of two shown
+buttons in one slot the engine draws the earlier entry (run
+`20261206-222136`: the stock Move, entry 0, drew over the appended
+attack). The build replaces the inherited `move,Move` entry in (0, 0) with
+the attack button and appends Move after it in the same slot
+(`card_buttons`, `move_card`; the entry index per unit is in
+`squad_attack_units.json` `move_cards`, 384 units). Driven: the attack is
+shown and draws in the Move slot (R-SQUAD-12). Undriven: the attack is
+hidden and Move draws. The build check fails a unit whose attack does not
+take the Move entry or comes after the appended Move. Which button draws
+is an operator check: no native reads the card. A hidden Stop refuses orders too: the
 script stops a driven member with a `move` to where it stands
 (`gf_MoveStopOrder`, `systems/movement`). Patrol stays on the card.
 A driven member has no jump: `gf_JumpPress` rejects the press while

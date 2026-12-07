@@ -13,6 +13,7 @@ from pathlib import Path
 import workpaths
 from mapgen import squad_attack_status as sas
 from project_root import project_root
+from skillsheet.stack import Stack
 from testkit import galaxy_source
 
 ROOT = project_root()
@@ -82,6 +83,39 @@ class PatchTest(unittest.TestCase):
         # (it gates nothing, run 20261206-202852).
         self.assertFalse(any("SCOBAAutoAttackToggle," in line for line in lines))
         self.assertFalse(any("Requirements=" in line for line in lines))
+
+    def test_the_attack_takes_the_move_entry_and_move_comes_after(self) -> None:
+        move = {"index": "3", "Face": "Move", "Row": "0", "Column": "0"}
+        card = [line.strip() for line in sas.lines(move) if "<LayoutButtons" in line]
+        self.assertTrue(card[0].startswith('<LayoutButtons index="3" Face="SCOBAAutoAttackStatus"'), card[0])
+        self.assertIn(sas.MARKER, card[0])
+        self.assertEqual(card[1], '<LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="move,Move" Row="0" Column="0"/>')
+        # Negative: without a Move entry nothing is replaced and no Move added.
+        plain = [line for line in sas.lines() if "<LayoutButtons" in line]
+        self.assertFalse(any("index=" in line or "move,Move" in line for line in plain))
+
+    def test_the_marine_move_is_entry_zero_and_kept_on_the_card(self) -> None:
+        moves = sas.read_moves()
+        self.assertEqual(moves["Marine"]["index"], "0")
+        out = entry(sas.patch(unit_data(), ["Marine"]), "Marine")
+        self.assertLess(out.index('index="0" Face="SCOBAAutoAttackStatus"'), out.index('AbilCmd="move,Move"'))
+        # Every listed unit with a Move in (0, 0) is in the list's move cards.
+        self.assertGreater(len(moves), 300)
+        self.assertTrue(set(moves) <= set(sas.read_list()))
+
+    def test_card_buttons_append_replace_and_remove(self) -> None:
+        root = ET.fromstring(
+            "<Catalog>"
+            '<CUnit id="P"><CardLayouts><LayoutButtons AbilCmd="stop,Stop"/>'
+            '<LayoutButtons AbilCmd="move,Move" Row="0" Column="0"/></CardLayouts></CUnit>'
+            '<CUnit id="C" parent="P"><CardLayouts index="0"><LayoutButtons index="0" removed="1"/>'
+            '<LayoutButtons AbilCmd="attack,Execute"/></CardLayouts></CUnit>'
+            "</Catalog>"
+        )
+        stack = Stack([root], "CUnit")
+        cmds = [None if b is None else b.get("AbilCmd") for b in sas.card_buttons(stack, "C")]
+        self.assertEqual(cmds, [None, "move,Move", "attack,Execute"])
+        self.assertEqual(sas.move_card(stack, "C"), {"index": "1", "Face": "Move", "Row": "0", "Column": "0"})
 
     def test_patch_is_idempotent_and_keeps_the_map_entries(self) -> None:
         units = sas.read_list()
