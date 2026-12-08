@@ -60,6 +60,7 @@ DIALOG="$ROOT_DIR/scripts/launch-dialog.sh"
 [ -f "$LSFG_LIB" ] || fail "lsfg-vk library not found: $LSFG_LIB"
 [ -f "$RESHADE_HOME/ReShade64.dll" ] && [ -f "$RESHADE_HOME/game/ReShadePreset.ini" ] \
     || fail "reshade install not found: $RESHADE_HOME (run: make install-reshade)"
+# The entries pin the uv found on PATH, whatever UV_BIN the caller has.
 if ! UV_BIN="$(command -v uv)"; then
     fail "uv not found"
 fi

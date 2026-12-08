@@ -112,7 +112,7 @@ def unit_section(**changes: BankValue) -> BankSection:
             "badSound": kill_line.NO_SOUND,
             "badValid": False,
             "badSaid": False,
-            "sets": 4,
+            "sets": 2,
             "marineSound": "",
             "heroSaid": True,
         },
@@ -311,7 +311,7 @@ class KillLineUnitCheckTests(Scenario):
         self.assertGreater(self.failures(unit_section(badValid=True)), 0)
 
     def test_table_left_with_the_harness_row_fails(self) -> None:
-        self.assertGreater(self.failures(unit_section(sets=5, marineSound=kill_line.NO_SOUND)), 0)
+        self.assertGreater(self.failures(unit_section(sets=3, marineSound=kill_line.NO_SOUND)), 0)
 
     def test_hero_that_says_nothing_fails(self) -> None:
         section = unit_section(heroSaid=False, **row("hero", 1, mute=2))

@@ -5,7 +5,7 @@ Real ground is on by default. Asserts:
 - grid: WorldHeight ground equals the render ground at every sample;
   negative: the engine ground is not flat (its range follows the render's);
 - spots: a Marine stands on the render ground on hills and in valleys;
-- viking: the hero Viking's height above the ground is the same over a
+- viking: the Alt+4 test Viking's height above the ground is the same over a
   valley and a hill, so its absolute height follows the terrain; the camera
   part is the flight height.
 Raw values and a linear fit (engine = k * render + c) are printed, so a
@@ -21,8 +21,9 @@ import numpy as np
 
 import workpaths
 from flora import terrain as terrain_mod
+from mapbuild.terrain import built_ground_offset
 from project_root import project_root
-from terrain import sync_height
+from terrain import ground
 from testkit.bank import BankData
 from testkit.checks import Checks
 from testkit.map_builder import TestMapSpec
@@ -66,7 +67,7 @@ def grid_points() -> list[tuple[float, float]]:
 
 def spots() -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
     """Highest and lowest pathable dry cell centres, apart from each other."""
-    t = terrain_mod.load(built_path())
+    t = terrain_mod.load(built_path(), built_ground_offset())
     n = t.height.shape[0]
     cells = [
         (float(t.height[y, x]), x + 0.5, y + 0.5)
@@ -96,7 +97,7 @@ def points_galaxy() -> str:
     body += ["}", "", "void gf_GroundSpots () {"]
     for name, pts in (("high", high), ("low", low)):
         body += [f'    gf_GtMarine("{name}{k}", {x:.3f}, {y:.3f});' for k, (x, y) in enumerate(pts)]
-    body += ["    gf_HeroSwitchTo(gv_heroViking);", "    Wait(1.5, c_timeGame);"]
+    body += ["    gf_TestUnitTake(4);", "    Wait(1.5, c_timeGame);"]
     (lx, ly), (hx, hy) = low[0], high[0]
     body += [
         f'    gf_GtViking("vlow", {lx:.3f}, {ly:.3f});',
@@ -132,7 +133,7 @@ def on_ready(ctx: TestContext, data: BankData) -> None:
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
-    vz = sync_height.vertex_z(built_path())
+    vz = ground.vertex_z(built_path(), built_ground_offset())
     sync = (built_path() / "t3SyncHeightMap").exists()
     _report(checks, "built map has t3SyncHeightMap", sync, f"exists={sync}")
     _check_grid(checks, vz)
@@ -150,7 +151,7 @@ def _check_grid(checks: Checks, vz: np.ndarray) -> None:
         a = checks.need_num("grid", "", f"s{k}Air")
         if g is None or a is None:
             continue
-        host.append(sync_height.ground_at(vz, x, y))
+        host.append(ground.bilinear(vz, x, y))
         eng.append(g)
         air.append(a)
     host_a, eng_a = np.array(host), np.array(eng)
@@ -187,7 +188,7 @@ def _check_spot(checks: Checks, vz: np.ndarray, name: str) -> None:
         _report(checks, f"{name} marine read", False, "missing")
         return
     x, y, h = read
-    want = sync_height.ground_at(vz, x, y)
+    want = ground.bilinear(vz, x, y)
     g = checks.need_num(name, "", "ground")
     print(f"{name} render={want:.3f}")
     # UnitGetHeight is above the engine ground: a standing Marine reads 0.

@@ -11,9 +11,10 @@ from unittest import mock
 
 import numpy as np
 
-from flora.terrain import bilinear
+from mapbuild import reports
 from mapgen.rimfalls import config as rim_config
 from mapgen.waterfeatures import build, config
+from terrain.ground import bilinear
 from testkit.bank import BankData, BankSection
 from testkit.checks import Checks
 from testkit.frames import FrameCollector
@@ -42,7 +43,7 @@ class ProfileTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        if not (wfs.built_path() / build.MARKER).exists():
+        if not reports.path(wfs.built_path(), build.REPORT).exists():
             raise NoWaterFeatures
         cls.scene = wfs.scene()
         cls.samples = [wfs.samples(cls.scene, i) for i in range(len(cls.scene.sites))]

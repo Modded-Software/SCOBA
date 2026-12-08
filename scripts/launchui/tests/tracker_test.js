@@ -5,7 +5,19 @@ import {TARGET_GRACE, Tracker} from '../tracker.js';
 import {equal, ok, run, test} from './harness.js';
 
 const TS = '2026-11-26 15:28:14 ';
-const BUILD = ['expanding map', 'normalizing line endings', 'writing build stamp', 'validating map'];
+// The marker lines of the build layers, in order (SPEC-BUILD 3.2).
+const BUILD = [
+    'layer source: Copy the source map',
+    'layer terrain: Double the terrain to 256',
+    'layer data: Edit the catalogs and the script',
+    "layer assets: Make the map's models, textures and sounds",
+    'layer world: Place props, water, resources and flora',
+    'layer finish: Finish the map: occlusion, HD textures, engine ground',
+    'layer package: Stamp, line endings, manifest',
+    'layer validate: Validate the map',
+    'layer publish: Publish the built map',
+];
+const STEPS = BUILD.length + 1 + 3;
 const GAME = [`${TS}gpu: game pci-0000_09_00_0`, `${TS}stamp: a6bed90c74f4`, `${TS}launching SCOBA.SC2Map`];
 
 function states(tracker) {
@@ -34,12 +46,12 @@ test('classify: error, warning and plain lines', () => {
     // Negative: wine's own channel names and words that only hold the letters.
     equal(classify('0124:err:winediag:nodrv_CreateWindow'), 'plain', 'wine err');
     equal(classify('terrors of the ERRORS table'), 'plain', 'inside a word');
-    equal(classify('expanding map'), 'plain', 'marker');
+    equal(classify(BUILD[0]), 'plain', 'marker');
 });
 
 test('launch: every step in order, done when the target shows', () => {
     const {tracker, now} = launchToLastStep({});
-    equal(states(tracker), ['done', 'done', 'done', 'done', 'done', 'done', 'done', 'running'], 'before the target');
+    equal(states(tracker), [...Array(STEPS - 1).fill('done'), 'running'], 'before the target');
     equal(tracker.status, 'running', 'status');
     ok(tracker.wantsTarget, 'looks for the target in the last step');
     ok(!tracker.cancellable, 'the last step cannot be cancelled');
@@ -54,7 +66,7 @@ test('launch: every step in order, done when the target shows', () => {
 
 test('negative: a marker in the wrong source does not move the steps', () => {
     const tracker = new Tracker(ACTIONS['launch'], {}, 0);
-    tracker.feed('file', 'expanding map', 1);
+    tracker.feed('file', BUILD[0], 1);
     tracker.feed('pipe', GAME[2], 2);
     equal(tracker.index, 0, 'still the first step');
     ok(!tracker.wantsTarget, 'does not look for the target');
@@ -64,13 +76,14 @@ test('negative: a marker in the wrong source does not move the steps', () => {
 
 test('a marker past a missed one closes the steps between', () => {
     const tracker = new Tracker(ACTIONS['launch'], {}, 0);
-    equal(tracker.feed('pipe', 'validating map', 5), 'step', 'kind');
-    equal(states(tracker).slice(0, 5), ['done', 'done', 'done', 'done', 'running'], 'states');
+    // The world layer is the sixth step: prepare, then the layers.
+    equal(tracker.feed('pipe', BUILD[4], 5), 'step', 'kind');
+    equal(states(tracker).slice(0, 7), ['done', 'done', 'done', 'done', 'done', 'running', 'pending'], 'states');
 });
 
 test('build fails: failed, kept open, error line and advice', () => {
     const tracker = new Tracker(ACTIONS['launch'], {}, 0);
-    tracker.feed('pipe', 'expanding map', 1);
+    tracker.feed('pipe', BUILD[0], 1);
     equal(tracker.feed('pipe', 'ERROR: another build is running', 2), 'error', 'kind');
     tracker.childExited(1, 3);
     equal(tracker.status, 'failed', 'status');
@@ -78,7 +91,7 @@ test('build fails: failed, kept open, error line and advice', () => {
     equal(states(tracker).slice(0, 3), ['done', 'failed', 'pending'], 'states');
     equal(tracker.holdOpen, true, 'kept open');
     const summary = tracker.summary();
-    equal(summary.headline, 'Failed: Expand the map', 'headline');
+    equal(summary.headline, 'Failed: Copy the source map', 'headline');
     equal(summary.detail, 'ERROR: another build is running (exit code 1)', 'detail');
     equal(summary.hints, [
         'Another build is running. Wait for it to end, then retry.',
@@ -86,7 +99,7 @@ test('build fails: failed, kept open, error line and advice', () => {
     ], 'hints');
     // Negative: nothing after the failure changes it.
     tracker.targetSeen(4);
-    tracker.feed('pipe', 'validating map', 5);
+    tracker.feed('pipe', BUILD[7], 5);
     tracker.tick(500);
     equal(tracker.status, 'failed', 'still failed');
     equal(tracker.index, 1, 'still at the failed step');
@@ -94,7 +107,7 @@ test('build fails: failed, kept open, error line and advice', () => {
 
 test('build fails with no error word: the last line is shown', () => {
     const tracker = new Tracker(ACTIONS['launch'], {}, 0);
-    tracker.feed('pipe', 'expanding map', 1);
+    tracker.feed('pipe', BUILD[5], 1);
     tracker.feed('pipe', 'hd textures: 2 baked textures of scoba cannot be packaged:', 2);
     tracker.feed('pipe', 'glow_red1.dds: coarse_rmse 1.635 against 1.5; run: scripts/hd_textures.py unbake', 2);
     tracker.feed('pipe', '', 2);
@@ -159,11 +172,11 @@ test('negative: an error line after the start does not reopen the question', () 
 
 test('cancel: only before the last step', () => {
     const tracker = new Tracker(ACTIONS['launch'], {}, 0);
-    tracker.feed('pipe', 'expanding map', 1);
+    tracker.feed('pipe', BUILD[1], 1);
     ok(tracker.cancellable, 'a build can be cancelled');
     tracker.cancel(2);
     equal(tracker.status, 'cancelled', 'status');
-    equal(tracker.summary().headline, 'Cancelled: Expand the map', 'headline');
+    equal(tracker.summary().headline, 'Cancelled: Double the terrain to 256', 'headline');
     tracker.childExited(143, 3);
     equal(tracker.status, 'cancelled', 'the exit of the stopped command does not make it a failure');
     equal(tracker.summary().hints, [], 'no advice for a cancel');
@@ -186,11 +199,11 @@ test('progress: never back, time left only with measured steps', () => {
     for (const step of ACTIONS['launch'].steps)
         measured[step.id] = 10;
     const known = new Tracker(ACTIONS['launch'], measured, 0);
-    equal(known.progress(0).remaining, 80, 'eight steps of 10 s');
-    equal(known.progress(4).remaining, 76, 'four seconds in');
-    equal(known.progress(4).fraction, 0.05, 'fraction');
+    equal(known.progress(0).remaining, STEPS * 10, 'every step 10 s');
+    equal(known.progress(4).remaining, STEPS * 10 - 4, 'four seconds in');
+    equal(known.progress(6.5).fraction, 6.5 / (STEPS * 10), 'fraction');
     // A step that runs past its time holds just below its end.
-    equal(known.progress(1000).remaining, 70.5, 'held');
+    equal(known.progress(1000).remaining, (STEPS - 1) * 10 + 0.5, 'held');
 });
 
 test('editor: an error in its log file fails the first step', () => {

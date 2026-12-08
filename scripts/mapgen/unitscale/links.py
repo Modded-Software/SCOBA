@@ -22,7 +22,8 @@ from skillsheet.stack import Stack, load
 # Model entries with their token values (##Race##, ##Prefix##).
 type ModelFiles = Catalog
 
-KEYS = ("unit", "actor", "model", "weapon", "effect", "footprint", "abil")
+KEYS = ("unit", "actor", "model", "weapon", "effect", "footprint", "abil", "upgrade")
+UNIT_ID = re.compile(r'<CUnit\b[^>]*?\bid="([^"]+)"')
 CREATE_RE = re.compile(r"^\s*Create\s+([A-Za-z0-9_#]+)\s*$")
 BIRTH_RE = re.compile(r"\s*UnitBirth\.([A-Za-z0-9_]+)\s*(?:;|$)")
 TOKEN_RE = re.compile(r"##([A-Za-z]+)##")
@@ -65,7 +66,9 @@ def chain_links(stack: Stack, ident: str, tag: str) -> list[str]:
 class Data:
     """The stacks of every catalog the tool reads."""
 
-    def __init__(self, stacks: dict[str, Stack], files: ModelFiles | None = None) -> None:
+    def __init__(
+        self, stacks: dict[str, Stack], files: ModelFiles | None = None, map_units: frozenset[str] = frozenset()
+    ) -> None:
         self.unit = stacks["unit"]
         self.actor = stacks["actor"]
         self.model = stacks["model"]
@@ -73,13 +76,18 @@ class Data:
         self.effect = stacks["effect"]
         self.footprint = stacks["footprint"]
         self.abil = stacks["abil"]
+        self.upgrade = stacks.get("upgrade") or Stack([], "CUpgrade")
         self.files = files
+        # Unit ids the map's own UnitData.xml has an entry for.
+        self.map_units = map_units
 
     @classmethod
     def read(cls, stock_dir: Path, map_dir: Path | None) -> Data:
         own = None if map_dir is None else own_catalog(map_dir, MAP_CATALOGS["model"])
         files = Catalog(stock_paths(stock_dir, "model"), ("CModel",), own)
-        return cls({key: load(stock_dir, map_dir, key) for key in KEYS}, files)
+        units = None if map_dir is None else own_catalog(map_dir, MAP_CATALOGS["unit"])
+        map_units = frozenset(UNIT_ID.findall(units or ""))
+        return cls({key: load(stock_dir, map_dir, key) for key in KEYS}, files, map_units)
 
     # Units ---------------------------------------------------------------
 
@@ -268,6 +276,37 @@ class Data:
         for unit in self.unit.entries:
             for weapon in self.weapons(unit):
                 out.setdefault(weapon, set()).add(unit)
+        return out
+
+    # Abilities and missiles (R-USC-45) ----------------------------------
+
+    def abil_effects(self, abil: str) -> list[str]:
+        """The effect chain an ability starts: its Effect fields."""
+        start = [v for child in self.abil.children(abil, "Effect") if (v := child.get("value"))]
+        return self.effect_chain([v.replace("##id##", abil) for v in start])
+
+    @cached_property
+    def abil_users(self) -> dict[str, set[str]]:
+        out: dict[str, set[str]] = {}
+        for unit in self.unit.entries:
+            for abil in self.abils(unit):
+                out.setdefault(abil, set()).add(unit)
+        return out
+
+    def ammo_unit(self, effect: str) -> str | None:
+        """The missile unit a launch effect fires, or None."""
+        if not self.effect.cls(effect).startswith("CEffectLaunchMissile"):
+            return None
+        ammo = self.effect.first(effect, "AmmoUnit")
+        return ammo if ammo and ammo in self.unit.entries else None
+
+    @cached_property
+    def ammo_users(self) -> dict[str, set[str]]:
+        """Missile unit -> every launch effect that fires it."""
+        out: dict[str, set[str]] = {}
+        for effect in self.effect.entries:
+            if (ammo := self.ammo_unit(effect)) is not None:
+                out.setdefault(ammo, set()).add(effect)
         return out
 
     def effect_users(self, effects: set[str], skip: set[str]) -> dict[str, set[str]]:

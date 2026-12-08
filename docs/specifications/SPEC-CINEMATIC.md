@@ -46,7 +46,7 @@ Requirements: [REQ-CINEMATIC](../requirements/REQ-CINEMATIC.md).
   centre falls in it. A frame or a space of 2 is 1.8 pixels there and
   always holds one. Down to a screen 600 high.
 - The disc texture: `scripts/mapgen/cine_dot.py` makes it in the build
-  (`expand_map.py`): 4 x 4 texels, one DXT5 block, white, the disc in the
+  (step `assets/cinematic dot`): 4 x 4 texels, one DXT5 block, white, the disc in the
   alpha. The game data lists no plain disc texture.
   `mapgen.checks.tps_overlay.check_cine_texture` holds the built map to it.
 - `gf_CineReticleHookup` hooks the frame and the arms (`systems/aim`).

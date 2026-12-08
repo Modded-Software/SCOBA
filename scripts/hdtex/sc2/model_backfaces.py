@@ -22,23 +22,14 @@ as they are. The HD texture step copies it from there (hdtex.sc2.storage, the da
 
 from __future__ import annotations
 
-import argparse
-import shutil
-import tempfile
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from character_anim_assets import extract_model
 from footfall.fx import clone
 from hdtex.core.doc import Frozen
 from vendor.m3addon import m3
-
-MARKER = ".model_backfaces"
-# 3: the back shows the texture of the front, lit; 2: a dark gray texture;
-# 1: a colour layer, which the game drew in the colour of the owner.
-MARKER_VERSION = "3\n"
 
 # (CASC entry, target in the map: the game path of the same model).
 MODELS = (
@@ -47,6 +38,8 @@ MODELS = (
         Path("Assets") / "Doodads" / "PsiDisintegratorDoodad" / "PsiDisintegratorDoodad.m3",
     ),
 )
+# The stock models of MODELS (mapbuild/stock.py).
+STOCK = tuple(entry for entry, _target in MODELS)
 
 # The material of the backs: that of the fronts, but it casts no shadow (a
 # back lies in the plane of its front, and would shade it) and takes no click.
@@ -284,27 +277,7 @@ def generate_model(source: Path, target: Path) -> list[Found]:
     return found
 
 
-def generate(root: Path, force: bool) -> None:
-    marker = root / MARKER
-    if marker.exists() and not force and marker.read_text() == MARKER_VERSION:
-        return
-    temp_root = Path(tempfile.mkdtemp(prefix="backfaces-", dir=root.parent))
-    try:
-        for entry, target in MODELS:
-            generate_model(extract_model(entry, temp_root), root / target)
-        marker.write_text(MARKER_VERSION)
-    finally:
-        shutil.rmtree(temp_root)
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--map", type=Path, required=True)
-    parser.add_argument("--force", action="store_true")
-    args = parser.parse_args()
-    generate(args.map.resolve(), args.force)
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+def generate(root: Path, stock: Mapping[str, Path]) -> None:
+    """The models with backs into the map `root`, from the extracted `stock` (STOCK)."""
+    for entry, target in MODELS:
+        generate_model(stock[entry], root / target)

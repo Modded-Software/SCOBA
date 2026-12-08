@@ -78,6 +78,22 @@ done
 unset _paths_name
 export "${PATHS_ALL[@]}" SC2_MAP_NAME SC2_WINE_DRIVE SC2_WINE_USER TMPDIR
 
+# uv, as an absolute path in UV_BIN: UV_BIN when set, else uv on PATH.
+paths_uv() {
+    UV_BIN="${UV_BIN:-uv}"
+    if [ "${UV_BIN#/}" = "$UV_BIN" ]; then
+        UV_BIN="$(command -v "$UV_BIN")" || {
+            printf 'ERROR: uv not found\n' >&2
+            return 1
+        }
+    fi
+    [ -x "$UV_BIN" ] || {
+        printf 'ERROR: uv not executable: %s\n' "$UV_BIN" >&2
+        return 1
+    }
+    export UV_BIN
+}
+
 # Refuse a work folder on the repository's disk: the reason for SPEC-PATHS.
 paths_check_device() {
     local repo_dev name

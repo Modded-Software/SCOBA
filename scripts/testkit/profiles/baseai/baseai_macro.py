@@ -1,5 +1,5 @@
 """baseai macro group: all six owners under real conditions (waves on, the
-operator in the Alt+4 Wraith): growth, sites and expansions, Terran hall
+operator in the Alt+4 Viking): growth, sites and expansions, Terran hall
 footprints, the map's gas orders. Scenarios in
 scripts/testkit/galaxy/baseai/baseai_macro.galaxy."""
 
@@ -10,10 +10,9 @@ from mapgen.footprints.hall import hall_footprint_id
 from testkit.checks import Checks
 
 from .baseai_common import PLACED_DEPOTS, PLAYER_TYPE_COMPUTER, SNAP_KEYS, WORKERS, _ok, _raw, difficulty_of
-from .baseai_flight import check_flight
+from .baseai_flight import VIKING, check_flight, check_take
 from .baseai_hall import HALL_PLACE, check_legs, hall_rows, show_grid
 from .baseai_melee import check_growth, check_melee
-from .baseai_viking import check_viking_form
 
 # Lane owners (core/roster.galaxy, scripts/mapgen/player_slots.py): lane 1..6.
 MACRO_OWNERS = tuple(player_slots.LANES[lane][1] for lane in range(1, 7))
@@ -74,7 +73,7 @@ def check_hall_footprint(checks: Checks) -> None:
             check_legs(checks, s, k + "Hall", exact=False)
 
 
-SUPPLY_MAX = 200  # c_SUPPLY_MAX, systems/base/base_ai
+SUPPLY_MAX = 300  # c_SUPPLY_MAX, systems/base/base_ai (operator 2026-12-07)
 SITES = 12  # 4 jungles x 2 halls + 2 guarded camps x 2 (front, back)
 LINES = SITES + 6  # plus the six mains
 EXPANDERS_MIN = 3  # owners with a hall at a site by t480
@@ -140,30 +139,8 @@ def check_macro(checks: Checks) -> None:
     """All six owners under real conditions. Raw timeline first; then each
     owner must grow supply, finish a production structure and make units."""
     s = "ba_macro"
-    print(
-        f"{s} raw wraith: "
-        + " ".join(
-            f"{k}={checks.value(s, '', k)}"
-            for k in (
-                "switchWaitTicks",
-                "wraithValid",
-                "wraithType",
-                "switchReady",
-                "dropPending",
-                "activeBefore",
-                "toshValid",
-                "activeAfter",
-                "wraithTpsBefore",
-                "wraithTpsOrder",
-                "wraithHasToggle",
-                "wraithTpsBehavior",
-                "wraithIsTpsUnit",
-            )
-        )
-    )
-    checks.true(s, "", "wraithActive")
-    checks.eq(s, "", "wraithTps", False)  # regular unit: PNC only
-    check_viking_form(checks, s, "vikStart")
+    checks.raw(s, "", ("switchWaitTicks", "activeBefore"))
+    check_take(checks, s, "up", VIKING)
     check_flight(checks, s)
     check_hall_footprint(checks)
     check_sites(checks)

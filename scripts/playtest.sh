@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# The script may run from a file descriptor (/proc/self/fd/N): its own path
+# then names no project. SC2_PROJECT_ROOT, the working folder, then $0.
 if [ -n "${SC2_PROJECT_ROOT:-}" ] && [ -f "$SC2_PROJECT_ROOT/scripts/playtest.sh" ]; then
     ROOT_DIR="$SC2_PROJECT_ROOT"
 elif [ -f "$PWD/scripts/playtest.sh" ]; then
@@ -13,21 +15,9 @@ export SC2_PROJECT_ROOT="$ROOT_DIR"
 # shellcheck source=paths.sh
 source "$ROOT_DIR/scripts/paths.sh" || exit 1
 paths_check_device
+paths_uv
 OUT_DIR="$SC2_OUT"
 FRESH_MAP="$SC2_BUILT_MAP"
-PLAYTEST="$ROOT_DIR/scripts/playtest.sh"
-UV_BIN="${UV_BIN:-uv}"
-if [ "${UV_BIN#/}" = "$UV_BIN" ]; then
-    UV_BIN="$(command -v "$UV_BIN")" || {
-        printf 'ERROR: uv not found\n' >&2
-        exit 1
-    }
-fi
-[ -x "$UV_BIN" ] || {
-    printf 'ERROR: uv not executable: %s\n' "$UV_BIN" >&2
-    exit 1
-}
-export UV_BIN
 
 log() {
     printf '%s\n' "$*"
@@ -113,6 +103,8 @@ actions:
 environment:
   SC2_KEEP_OPEN=1        operator mode: check and write the summary as usual,
                          then leave StarCraft II running to play on
+  SC2_BUILD_PROFILE=1    the build writes one cProfile file per step into
+                         $SC2_OUT/build-profile
   paths                  env/paths.conf, read by scripts/paths.sh (SPEC-PATHS);
                          a variable set in the environment wins
 EOF
@@ -122,61 +114,18 @@ run_python() {
     "$UV_BIN" run python "$@"
 }
 
-profile_timeout() {
-    case "$1" in
-        aim) printf '%s\n' "${SC2_CASE_TIMEOUT:-150}" ;;
-        pncprobe) printf '%s\n' "${SC2_CASE_TIMEOUT:-180}" ;;
-        treepath) printf '%s\n' "${SC2_CASE_TIMEOUT:-240}" ;;
-        flora) printf '%s\n' "${SC2_CASE_TIMEOUT:-300}" ;;
-        crushtest) printf '%s\n' "${SC2_CASE_TIMEOUT:-240}" ;;
-        defenses) printf '%s\n' "${SC2_CASE_TIMEOUT:-150}" ;;
-        combat|tps)
-            if [ "${SC2_TEST_GROUP:-all}" = all ]; then
-                printf '%s\n' "${SC2_CASE_TIMEOUT:-420}"
-            elif [ "$1" = combat ] && [ "${SC2_TEST_GROUP:-all}" = keys ]; then
-                # Real keys and mouse from the host, about 100 s of them
-                # (key_combo, key_race). Run 20261127-170350 took 194 s
-                # in all without key_race.
-                printf '%s\n' "${SC2_CASE_TIMEOUT:-300}"
-            else
-                printf '%s\n' "${SC2_CASE_TIMEOUT:-90}"
-            fi
-            ;;
-        motion) printf '%s\n' "${SC2_CASE_TIMEOUT:-80}" ;;
-        jump) printf '%s\n' "${SC2_CASE_TIMEOUT:-90}" ;;
-        slowwalk) printf '%s\n' "${SC2_CASE_TIMEOUT:-120}" ;;
-        herodrop) printf '%s\n' "${SC2_CASE_TIMEOUT:-170}" ;;
-        roster) printf '%s\n' "${SC2_CASE_TIMEOUT:-90}" ;;
-        waterfeat) printf '%s\n' "${SC2_CASE_TIMEOUT:-150}" ;;
-        hdbake) printf '%s\n' "${SC2_CASE_TIMEOUT:-60}" ;;
-        podbirth) printf '%s\n' "${SC2_CASE_TIMEOUT:-90}" ;;
-        aimdof) printf '%s\n' "${SC2_CASE_TIMEOUT:-60}" ;;
-        ui) printf '%s\n' "${SC2_CASE_TIMEOUT:-90}" ;;
-        progress) printf '%s\n' "${SC2_CASE_TIMEOUT:-480}" ;;
-        zones) printf '%s\n' "${SC2_CASE_TIMEOUT:-180}" ;;
-        hurt) printf '%s\n' "${SC2_CASE_TIMEOUT:-120}" ;;
-        squad) printf '%s\n' "${SC2_CASE_TIMEOUT:-120}" ;;
-        upgrades)
-            # Nine groups, about 5 min of game time in all; the angel
-            # group alone waits for three pod drops.
-            if [ "${SC2_TEST_GROUP:-all}" = all ]; then
-                printf '%s\n' "${SC2_CASE_TIMEOUT:-480}"
-            else
-                printf '%s\n' "${SC2_CASE_TIMEOUT:-150}"
-            fi
-            ;;
-        intro) printf '%s\n' "${SC2_CASE_TIMEOUT:-240}" ;;
-        aircreep) printf '%s\n' "${SC2_CASE_TIMEOUT:-420}" ;;
-        baseai) printf '%s\n' "${SC2_CASE_TIMEOUT:-300}" ;;
-        pitch) printf '%s\n' "${SC2_CASE_TIMEOUT:-30}" ;;
-        aimfreeze) printf '%s\n' "${SC2_CASE_TIMEOUT:-20}" ;;
-        *) printf '%s\n' "${SC2_CASE_TIMEOUT:-40}" ;;
-    esac
+# A Python module of scripts/, as make's PYMOD runs it.
+run_module() {
+    (cd "$ROOT_DIR/scripts" && PYTHONPATH="$ROOT_DIR/scripts" "$UV_BIN" --project "$ROOT_DIR" run python -m "$@")
 }
 
 fresh_build() {
     log "fresh build: $ROOT_DIR/src/SCOBA.SC2Map"
-    SC2_PLAYTEST_ACTIVE=1 bash "$ROOT_DIR/scripts/build.sh"
+    if [ "${SC2_BUILD_PROFILE:-0}" = 1 ]; then
+        run_module mapbuild build --profile
+    else
+        run_module mapbuild build
+    fi
     [ -f "$FRESH_MAP/BuildStamp.txt" ] || fail "fresh build missing BuildStamp.txt"
     [ -f "$SC2_BUILD_STAMP" ] || fail "fresh build missing build stamp"
     log "fresh build stamp: $(cat "$SC2_BUILD_STAMP")"
@@ -185,26 +134,19 @@ fresh_build() {
     fi
 }
 
+# The profiles, their maps and timeouts: scripts/testkit/profiles/registry.py.
+testmap() {
+    run_python "$ROOT_DIR/scripts/testmap.py" "$@"
+}
+
 build_profile() {
-    local profile="$1"
-    case "$profile" in
-        combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|zones|hurt|squad|podbirth|aimdof|skyduel|ui|aim|motion|controls|pitch|aimfreeze|rungun|pncprobe|treepath|fprot|flora|crushtest|defenses|waterprobe|roster|ground|waterfeat|hdbake|loadwait|cinematic) ;;
-        *) fail "unknown profile: $profile" ;;
-    esac
-    log "building profile map: $profile"
-    run_python "$ROOT_DIR/scripts/testmap.py" build "$profile"
+    log "building profile map: $1"
+    testmap build "$1"
 }
 
 run_profile() {
-    local profile="$1"
-    local timeout_s
-    build_profile "$profile"
-    timeout_s="$(profile_timeout "$profile")"
-    launch_timeout_s="${SC2_LAUNCH_TIMEOUT:-60}"
-    log "running profile: $profile (launch ${launch_timeout_s}s, case ${timeout_s}s)"
-    SC2_CASE_TIMEOUT="$timeout_s" run_python "$ROOT_DIR/scripts/testmap.py" run "$profile" \
-        --launch-timeout "$launch_timeout_s" \
-        --case-timeout "$timeout_s"
+    build_profile "$1"
+    testmap run "$1" --launch-timeout "${SC2_LAUNCH_TIMEOUT:-60}"
 }
 
 ACTION="${1:-}"
@@ -223,6 +165,20 @@ if [ "$ACTION" = launch-built ]; then
     export SC2_MAP_SOURCE="$FRESH_MAP"
     exec bash "$ROOT_DIR/scripts/launch-scoba.sh"
 fi
+# Any other action is a test profile: a wrong name stops here, before the build.
+case "$ACTION" in
+    build|host-tests|launch|launch-check|picklog|dissolveview|dropview) ;;
+    build-profile|run-profile)
+        [ $# -ge 1 ] || fail "$ACTION needs a profile"
+        testmap check "$1"
+        ;;
+    *)
+        testmap check "$ACTION" || {
+            usage >&2
+            exit 2
+        }
+        ;;
+esac
 fresh_build
 
 case "$ACTION" in
@@ -231,9 +187,7 @@ case "$ACTION" in
     host-tests)
         # In parallel (pytest-xdist, operator 2026-12-07). Settings:
         # [tool.pytest.ini_options] in pyproject.toml.
-        cd "$ROOT_DIR/scripts"
-        PYTHONPATH="$ROOT_DIR/scripts" run_python -m pytest \
-            -n "${SC2_TEST_JOBS:-auto}" -q "$ROOT_DIR/scripts/testkit/tests"
+        run_module pytest -n "${SC2_TEST_JOBS:-auto}" "$ROOT_DIR/scripts/testkit/tests"
         ;;
     launch)
         export SC2_MAP_SOURCE="$FRESH_MAP"
@@ -243,13 +197,6 @@ case "$ACTION" in
         export SC2_MAP_SOURCE="$FRESH_MAP"
         exec bash "$ROOT_DIR/scripts/launch-and-check.sh"
         ;;
-    combat|tps|jump|slowwalk|intro|aircreep|baseai|herodrop|progress|upgrades|zones|hurt|defenses|unitscale)
-        export SC2_TEST_GROUP="${1:-all}"
-        run_profile "$ACTION"
-        ;;
-    podbirth|aimdof|skyduel|ui|aim|motion|controls|pitch|aimfreeze|rungun|pncprobe|treepath|fprot|flora|crushtest|waterprobe|roster|ground|waterfeat|hdbake|loadwait|cinematic)
-        run_profile "$ACTION"
-        ;;
     picklog)
         export SC2_TEST_GROUP=picklog
         build_profile pncprobe
@@ -257,26 +204,25 @@ case "$ACTION" in
         exec bash "$ROOT_DIR/scripts/launch-scoba.sh"
         ;;
     dissolveview)
-        PYTHONPATH="$ROOT_DIR/scripts" run_python -m testkit.profiles.dissolveview
+        run_module testkit.profiles.dissolveview
         export SC2_MAP_SOURCE="$OUT_DIR/SCOBA256_dissolveview.SC2Map"
         exec bash "$ROOT_DIR/scripts/launch-scoba.sh"
         ;;
     dropview)
-        PYTHONPATH="$ROOT_DIR/scripts" run_python -m testkit.profiles.dropview
+        run_module testkit.profiles.dropview
         export SC2_MAP_SOURCE="$OUT_DIR/SCOBA256_dropview.SC2Map"
         exec bash "$ROOT_DIR/scripts/launch-scoba.sh"
         ;;
     build-profile)
-        [ $# -ge 1 ] || fail "build-profile needs a profile"
         build_profile "$1"
         ;;
     run-profile)
-        [ $# -ge 1 ] || fail "run-profile needs a profile"
         run_profile "$1"
         ;;
     *)
-        usage >&2
-        fail "unknown action: $ACTION"
+        # A test profile (checked above); the word after it names its group.
+        export SC2_TEST_GROUP="${1:-all}"
+        run_profile "$ACTION"
         ;;
 esac
 

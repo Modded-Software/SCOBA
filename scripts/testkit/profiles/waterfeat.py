@@ -43,10 +43,10 @@ from pathlib import Path
 import numpy as np
 
 import workpaths
-from flora.terrain import bilinear
 from mapgen.rimfalls import config as rim_config
 from mapgen.waterfeatures import config
 from mapgen.waterfeatures.sites import Site
+from terrain.ground import bilinear
 from testkit.bank import BankData, BankSection, poll_bank
 from testkit.checks import Checks
 from testkit.map_builder import TestMapSpec

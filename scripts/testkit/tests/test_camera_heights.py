@@ -117,8 +117,11 @@ class CommittedTests(unittest.TestCase):
         self.assertIn("ToshSCOBA", table)
         self.assertIn("KerriganSCOBA", table)
         self.assertGreater(table["KerriganSCOBA"], table["ToshSCOBA"])
-        # The landed hero Viking (actor Scale 3) stands far above Tosh.
-        self.assertGreater(table["SCOBAVikingHeroAssault"], 3.0 * table["ToshSCOBA"])
+        # The landed stock Viking (the map's actor Scale 3) stands far above Tosh.
+        self.assertGreater(table["VikingAssault"], 3.0 * table["ToshSCOBA"])
+        # Negative: the custom Alt+4 Viking is gone (operator 2026-12-07).
+        self.assertNotIn("SCOBAVikingHero", table)
+        self.assertNotIn("SCOBAVikingHeroAssault", table)
         self.assertEqual(C.missing_bodies(galaxy.load_json()), [])
 
     def test_tosh_camera_kept_after_the_shrink(self) -> None:

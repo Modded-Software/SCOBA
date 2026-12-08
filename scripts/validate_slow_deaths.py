@@ -1,4 +1,4 @@
-"""Slow death model checks for scripts/validate-map.py."""
+"""Slow death model checks for scripts/mapbuild/validate.py."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from hdtex.sc2.packaged import HD_MODEL_DIR
 from mapgen.checks.report import fail
-from slow_death_assets import FAST_CLIPS, SLOW_DEATHS, SLOW_SIMULATIONS, event_names
+from mapgen.slow_death_assets import FAST_CLIPS, SLOW_DEATHS, SLOW_SIMULATIONS, event_names
 from vendor.m3addon import m3
 
 GAMEDATA = Path("Base.SC2Data") / "GameData"

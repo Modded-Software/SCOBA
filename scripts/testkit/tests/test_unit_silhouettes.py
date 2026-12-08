@@ -4,7 +4,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import doodad_occlusion as occ
+from mapgen import doodad_occlusion as occ
 from project_root import project_root
 from testkit.tests.xmlread import attr, child
 

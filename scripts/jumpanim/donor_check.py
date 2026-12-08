@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 from animation_tokens import normalized_animation_name
@@ -36,10 +37,10 @@ class DonorModel:
     """A built hero model with source-clip jump legs, and how its failures
     are reported."""
 
-    def __init__(self, map_dir: Path, key: str, fail: Fail) -> None:
+    def __init__(self, models: Mapping[Path, m3.MODL], key: str, fail: Fail) -> None:
         self.rig: HeroRig = HEROES[key]
         self.donor: DonorJump = DONOR_HEROES[key]
-        self.model = m3.loadModel(str(map_dir / self.rig.target))
+        self.model = models[self.rig.target]
         self.label = self.rig.target.name
         self.fail = fail
         model = self.model
@@ -131,8 +132,8 @@ class DonorModel:
         return end - start
 
 
-def check_hero(map_dir: Path, galaxy: str, key: str, fail: Fail) -> list[str]:
-    hero = DonorModel(map_dir, key, fail)
+def check_hero(models: Mapping[Path, m3.MODL], galaxy: str, key: str, fail: Fail) -> list[str]:
+    hero = DonorModel(models, key, fail)
     model, donor, label = hero.model, hero.donor, hero.label
     for phase in JUMP_PHASES:
         if normalized_animation_name(phase.name + " Leg") in hero.groups:
@@ -159,8 +160,8 @@ def check_hero(map_dir: Path, galaxy: str, key: str, fail: Fail) -> list[str]:
     ]
 
 
-def check_donors(map_dir: Path, galaxy: str, fail: Fail) -> list[str]:
+def check_donors(models: Mapping[Path, m3.MODL], galaxy: str, fail: Fail) -> list[str]:
     out: list[str] = []
     for key in DONOR_HEROES:
-        out.extend(check_hero(map_dir, galaxy, key, fail))
+        out.extend(check_hero(models, galaxy, key, fail))
     return out

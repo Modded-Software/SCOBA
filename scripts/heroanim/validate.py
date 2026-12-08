@@ -1,4 +1,4 @@
-"""Hero rig checks for scripts/validate-map.py (R-TPS-18, 19; SPEC-TPS 5.2).
+"""Hero rig checks for scripts/mapbuild/validate.py (R-TPS-18, 19; SPEC-TPS 5.2).
 
 Run on the built hero models: the torso pitch nods (it does not roll), the
 walk direction clips turn the legs as one body, and the aim pose breathes
@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from character_anim_assets import AIM_DIRECTIONS, AIM_PITCH_GROUP, AIM_PITCH_STEPS, MELEE_CLIP
-from character_anim_assets import bone_anim_ids as bone_ids
 from character_anim_m3 import Fail, Vec3, axis_vector
+from heroanim.assets import AIM_DIRECTIONS, AIM_PITCH_GROUP, AIM_PITCH_STEPS, MELEE_CLIP
+from heroanim.assets import bone_anim_ids as bone_ids
 from heroanim.lights import check_dark
 from heroanim.rig import HEROES, HeroRig, pitch_axis, rest_axis
 from heroanim.throw import AIM_LEGS, POSE_GROUP, POSE_MS, POSE_PRIORITY, THROW_CLIP, THROW_PRIORITY, pose_clip
@@ -339,10 +340,21 @@ def strafe_rig(key: str, rig: HeroRig) -> StrafeRig:
     )
 
 
-def check_heroes(map_dir: Path, galaxy: str, fail: Fail) -> None:
+def load_heroes(map_dir: Path, fail: Fail) -> dict[Path, m3.MODL]:
+    """Each built hero model, loaded once for every check of the validate layer. No check changes a model."""
+    models: dict[Path, m3.MODL] = {}
+    for rig in HEROES.values():
+        path = map_dir / rig.target
+        if not path.is_file():
+            fail(f"missing generated model: {rig.target}")
+        models[rig.target] = m3.loadModel(str(path))
+    return models
+
+
+def check_heroes(models: Mapping[Path, m3.MODL], galaxy: str, fail: Fail) -> None:
     check_throw_script(galaxy, fail)
     for key, rig in HEROES.items():
-        model = m3.loadModel(str(map_dir / rig.target))
+        model = models[rig.target]
         print(f"hero: {check_throw(model, key, rig, fail)}")
         print(f"hero: {check_nod(model, key, rig, fail)}")
         if rig.throw_source:

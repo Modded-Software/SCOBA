@@ -1,5 +1,5 @@
 {
-  "active": ["terran_buildings_x3"],
+  "active": ["terran_buildings_x3", "melee_units"],
   "profiles": {
     "terran_buildings_x3": {
       "requirement": "REQ-UNIT-SCALE R-USC-30 to R-USC-36 (operator 2026-12-07)",
@@ -40,6 +40,38 @@
         "InfestedBunker": {},
         "InfestedMissileTurret": {},
         "InfestedMercHaven": {}
+      }
+    },
+    "melee_units": {
+      "requirement": "REQ-UNIT-SCALE R-USC-40 to R-USC-49 (operator 2026-12-07)",
+      "select": {"ladder": "mods/voidmulti.sc2mod", "races": {"Terr": "Mechanical", "Zerg": ""}, "air": 2},
+      "shared": {"weapon GlaiveWurm": "SCOBAMutalisk loses its stock weapons when created (air_creep.galaxy)"},
+      "units": {
+        "Banshee": {"floor": {"Scale": 3.5, "Height": 8, "Death": 8}},
+        "Battlecruiser": {"floor": {"Scale": 16, "Height": 120, "WalkAnimMoveSpeed": 1, "Death": 8}},
+        "Hellion": {"floor": {"Scale": 2, "Death": 8}},
+        "Infestor": {"floor": {"Death": 8}},
+        "LurkerMP": {"floor": {"Scale": 2, "Death": 2}},
+        "Queen": {"floor": {"Scale": 2.5, "Speed": 2, "Radius": 3, "Death": 8}},
+        "Roach": {"floor": {"Scale": 2, "Radius": 1.5, "Death": 8}},
+        "SiegeTank": {"floor": {"Scale": 2.5, "Death": 2}},
+        "Thor": {"floor": {"Scale": 3, "Radius": 3, "Death": 8}},
+        "Ultralisk": {"floor": {"Scale": 2, "Radius": 2, "Death": 8}},
+        "Zergling": {"factor": 1.25, "floor": {"Scale": 1.25, "Radius": 0.75, "Death": 8}},
+        "ZerglingBurrowed": {"factor": 1.25},
+        "Baneling": {"factor": 1.25},
+        "BanelingBurrowed": {"factor": 1.25},
+        "BanelingCocoon": {"factor": 1.25},
+        "VikingFighter": {"factor": 3, "floor": {"Scale": 3, "Death": 2}},
+        "VikingAssault": {"factor": 3, "floor": {"Scale": 3, "Death": 2}},
+        "RavagerCocoon": {"factor": 3},
+        "LurkerMPEgg": {"factor": 3},
+        "BroodLordCocoon": {"factor": 8},
+        "Broodling": {"factor": 8},
+        "LocustMP": {"factor": 3},
+        "LocustMPFlying": {"factor": 3},
+        "InfestorTerran": {"factor": 2},
+        "InfestorTerranBurrowed": {"factor": 2}
       }
     }
   }

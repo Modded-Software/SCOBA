@@ -362,6 +362,7 @@ void gf_SquadControl (int lp_player, unit lp_u) {
     }
     if (!gv_squadLimited[lp_player]) {
         gv_squadHero[lp_player] = gv_tPSUNIT[lp_player];
+        gv_squadHeroTps[lp_player] = gf_TpsActive(lp_player);
     }
     gf_SquadRelease(lp_player);
     gv_squadLimited[lp_player] = true;
@@ -395,6 +396,8 @@ void gf_SquadRestore (int lp_player) {
     gv_squadRestores[lp_player] += 1;
     UnitAbilityShow(lv_hero, "stop", true);
     gf_ControlModeApply(lp_player);
+    // The hero's mode before the member was taken (operator 2026-12-07).
+    gf_ControlTpsKeep(lp_player, gv_squadHeroTps[lp_player]);
     gf_SquadPortraitsApply(lp_player);
 }
 

@@ -1,7 +1,7 @@
 """Files of a built map the water features read and write.
 
 Ground: t3HeightMap (HMAP, three u16 per vertex; z = (r0 + r1) x
-quantizeScale + offset, flora/terrain.py). Only r0 is written.
+quantizeScale + offset, terrain/ground.py). Only r0 is written.
 Pathing paint: CellAttribute_Pnp, one byte per cell, 255 = no pathing.
 """
 
@@ -13,8 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
-from flora.terrain import _scale, bilinear
-from terrain import sync_height
+from terrain import ground
+from terrain.ground import bilinear
 
 NO_PATH = 255
 HMAP_HEADER = 32  # bytes before the vertex records
@@ -46,9 +46,9 @@ class NoCatalogEnd(MapFileError):
         super().__init__("WaterData.xml has no </Catalog>")
 
 
-def vertex_z(map_dir: Path) -> np.ndarray:
+def vertex_z(map_dir: Path, offset: float) -> np.ndarray:
     """Absolute ground z per heightmap vertex, [y, x]. Vertex (x, y) is world (x, y)."""
-    return sync_height.vertex_z(Path(map_dir))
+    return ground.vertex_z(Path(map_dir), offset)
 
 
 def ground_at(vz: np.ndarray, x: float, y: float) -> float:
@@ -63,7 +63,7 @@ def write_vertex_z(map_dir: Path, old: np.ndarray, new: np.ndarray) -> int:
     if magic != b"HMAP" or (sy, sx) != new.shape or new.shape != old.shape:
         raise NotHeightMap(path, new.shape)
     records = np.frombuffer(data, dtype="<u2", offset=HMAP_HEADER, count=sx * sy * 3).reshape(sy, sx, 3).copy()
-    steps = np.rint((new - old) / _scale(Path(map_dir))).astype(int)
+    steps = np.rint((new - old) / ground.quantize_scale(Path(map_dir))).astype(int)
     changed = steps != 0
     value = records[..., 0].astype(int) + steps
     if value[changed].size and (value[changed].min() < 0 or value[changed].max() > U16_MAX):

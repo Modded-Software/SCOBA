@@ -149,6 +149,7 @@ class Sc2Game:
         self._storages: dict[str, Storage] = {}
         self._files: dict[str, modelindex.Models] = {}
         self._models: dict[str, dict[str, modelindex.Use]] = {}
+        self._ground: dict[str, list[terrain.Use]] = {}
         self._owners: dict[str, list[Owner]] = {}
 
     @property
@@ -190,10 +191,15 @@ class Sc2Game:
             }
         return self._models[dataset]
 
+    def ground(self, dataset: str) -> list[terrain.Use]:
+        """The dataset's terrain textures, read once for its textures and its package."""
+        if dataset not in self._ground:
+            self._ground[dataset] = terrain.uses(self.storage(dataset))
+        return self._ground[dataset]
+
     def textures(self, dataset: str) -> list[Texture]:
-        storage = self.storage(dataset)
         found: dict[str, Texture] = {}
-        for ground in terrain.uses(storage):
+        for ground in self.ground(dataset):
             if ground.origin is None:
                 role, reason = None, ABSENT
             elif len(ground.roles) > 1:
@@ -279,7 +285,12 @@ class Sc2Game:
         target: Path,
     ) -> dict[tuple[str, str], str]:
         packing = Packaging(
-            storage=self.storage(dataset), index=self.index, alone=alone, target=target, uses=self.model_uses(dataset)
+            storage=self.storage(dataset),
+            models=self.model_files(dataset),
+            ground=self.ground(dataset),
+            alone=alone,
+            target=target,
+            uses=self.model_uses(dataset),
         )
         return pack.package(packing, files, baked)
 

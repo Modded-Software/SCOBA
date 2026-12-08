@@ -7,10 +7,10 @@ import unittest
 import numpy as np
 
 from flora.hazard_paint import FULL
-from flora.terrain import bilinear
 from mapgen.waterfeatures import compose, config, ground, paint
 from mapgen.waterfeatures import plan as planner
 from mapgen.waterfeatures.sites import Site
+from terrain.ground import bilinear
 from testkit.tests.water.water_fixtures import (
     MODELS,
     WATER_BASE,

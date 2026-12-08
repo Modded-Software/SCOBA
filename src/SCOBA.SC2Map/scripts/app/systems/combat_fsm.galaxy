@@ -113,8 +113,8 @@ void gf_ToggleSet (unit lp_unit, string lp_abil, string lp_behavior, bool lp_on)
 }
 
 // The Weapon Attack button of lp_unit: the hero's, or a member's copy. A
-// hero whose parent unit is on the member list (the Viking hero) has both;
-// the hero's own wins.
+// hero whose parent unit is on the member list has both; the hero's own
+// wins.
 string gf_AttackAbil (unit lp_unit) {
     if (UnitAbilityExists(lp_unit, c_HERO_ATTACK_ABIL)) {
         return c_HERO_ATTACK_ABIL;

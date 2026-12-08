@@ -1,8 +1,9 @@
 # REQ-UNIT-SCALE: Unit and Structure Scale Tool
 
 **Date:** 2026-12-07
-**Status:** Stated by the operator on 2026-12-07. Planned. Nothing built.
-Open decisions: section 5. Design and plan:
+**Status:** Stated by the operator on 2026-12-07. Buildings (section 4)
+and ladder units (section 4a) implemented, unverified in game. Open
+decisions: section 5. Design and plan:
 [SPEC-UNIT-SCALE](../specifications/SPEC-UNIT-SCALE.md).
 
 ## 1. Scope
@@ -56,6 +57,25 @@ rest).
 | R-USC-35 | Add-ons MUST get the same factors as the other buildings, and their attach offset MUST move with the parent's 2x footprint (operator 2026-12-07). |
 | R-USC-36 | The tool replaces the hand tweaks of these buildings (operator 2026-12-07: replace). Their old scales, footprints and time scales leave `src/SCOBA.SC2Map`. |
 
+## 4a. Ladder units (operator 2026-12-07)
+
+Operator request, 2026-12-07 (paraphrased): scale the ladder Terran
+mechanical units and all ladder Zerg units. Ground units scale by their
+supply cost; air units by twice their supply cost, flying height included.
+
+| ID | Requirement |
+|---|---|
+| R-USC-40 | The roster MUST come from the data: the unit ids of the ladder mod (`mods/voidmulti.sc2mod`), Terran units with the Mechanical attribute and every Zerg unit, without structures, each costing supply. A per-unit list MUST NOT be needed. A unit with factor 1 (SCV, Drone) MUST stay unchanged. |
+| R-USC-41 | The factor of a ground unit MUST be its stock supply cost; of an air unit, twice its stock supply cost. Morph forms take the factor of the unit they come from. |
+| R-USC-42 | Fixed factors: Zergling and Baneling (and their burrowed forms and cocoon) 1.25; Viking 3 in both forms; Broodling 8 (Brood Lord); Locust 3 (Swarm Host); a cocoon or egg the factor of the unit it becomes. Overlord, Overseer, MULE, Larva, Egg and Changeling MUST stay unchanged. |
+| R-USC-43 | The factor MUST scale: visual, cost, supply, life, energy, weapon damage and range, speed, flying height, collision radius, sight and armor. |
+| R-USC-44 | Walk and attack animation pace, acceleration and build time MUST stay stock. The actor `WalkAnimMoveSpeed` MUST scale with the speed, so the stride matches the ground covered. |
+| R-USC-45 | Ability ranges and the damage and area of their effect chains, upgrade bonuses to a scaled field, and the look of the unit's missiles MUST scale by the factor. A map-wide range (500) MUST stay. |
+| R-USC-46 | The death MUST slow by the factor, never less than the unit's former hand death slowdown, now its `Death` profile floor. The tool MUST be the only owner: the script death tripling MUST leave these units, and no scaled unit actor MAY keep a hand `On UnitDeath` time scale (it stacked on the slow death copy, Roach 8 x 8; operator 2026-12-07). |
+| R-USC-47 | A former hand value in `src/SCOBA.SC2Map` MUST become a declared floor in the profile. Per field the larger of floor and scaled value wins (operator 2026-12-07: "rule only where bigger"). |
+| R-USC-48 | An entry shared with another unit MUST be scaled in place only when every other user is outside the ladder roster and absent from the map, or the profile declares why that user never shows it. Otherwise the entry MUST stay stock and be reported. An entry two scaled units reach with different factors MUST stay stock and be reported. A map unit that inherits from a scaled unit (SCOBAMutalisk) MUST keep the stock values. |
+| R-USC-49 | Every player's supply limit MUST be 300 (operator 2026-12-07). |
+
 ## 5. Decisions (operator 2026-12-07)
 
 | ID | Question | Answer |
@@ -70,6 +90,7 @@ rest).
 | O-USC-8 | Weapons and models shared with the infested buildings. | Scale the base weapon (`LongboltMissile`); scale all infested buildings too (R-USC-30) |
 | O-USC-9 | Halls: energy 3x? Command Center supply from the map's 15 (gives 45)? Death models with the unit scale (A1)? | Yes to each; A1 by operator look |
 | O-USC-10 | Host tests too slow. | pytest-xdist first; isolate tests where it breaks state; audit the tests |
+| O-USC-12 | Mutalisk weapon damage: the `GlaiveWurm` effect chain is also the air creep weapon (`SCOBAAirGlaive`, REQ-AIR-CREEP). | Open. Kept stock (R-USC-48); range scaled |
 | O-USC-11 | The Factory model has no legs: at feet height only two corner cells of its base meet the ground, under a body 0.5 high (`make measure-footprints ARGS=--bones`, 2026-12-07). Leg blocking would let units walk through it. | Open. Built now with a solid 2x footprint; the operator decides |
 
 ## 6. Acceptance (operator checks)
@@ -79,3 +100,4 @@ rest).
 | AC-USC-1 | The buildings look 3x (halls 3.6x), the add-ons sit on their parent. |
 | AC-USC-2 | Construction, placement ghost, lift, land, lower and death look whole: no stock-size part. |
 | AC-USC-3 | Animations look 2x slower, deaths 6x slower, in sync. |
+| AC-USC-4 | Ladder units look their factor; walking feet do not slide; missiles match the unit; deaths whole and slow. |

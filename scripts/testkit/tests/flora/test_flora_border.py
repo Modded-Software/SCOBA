@@ -53,7 +53,8 @@ class BorderTest(unittest.TestCase):
         t = bowl()
         for p in border.plan(t, OBJECTS):
             lift = config.SMALL_LIFT if p.scale < config.SMALL_SCALE else config.GROUND_LIFT
-            want = border.ground(t, p.x, p.y) + (lift if p.kind == border.BRAMBLE else 0.0)
+            # Trees carry the doodad lift: the lift step ran before flora (flora/lift.py).
+            want = border.ground(t, p.x, p.y) + (lift if p.kind == border.BRAMBLE else config.DOODAD_LIFT)
             self.assertAlmostEqual(p.z, want, places=6)
             # Negative case: never at the bowl floor (z 4) on the rim.
             self.assertGreater(p.z, 10.0)

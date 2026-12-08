@@ -2,10 +2,6 @@
 // Module: data/hit_volumes_18
 
 void gf_HvLoad18 () {
-    gf_HvType("XelNagaTempleDoorBurrowed", 29.5990, true);
-    gf_HvBox(-0.8783, -0.5614, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 16.4872, 16.4872, 16.4872);
-    gf_HvType("XelNagaTempleDoorLargeE", 15.1809, false);
-    gf_HvBox(-0.0957, 0.2169, 2.7199, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 8.5617, 5.7500, 6.9753);
     gf_HvType("XelNagaTempleDoorLargeN", 15.1809, false);
     gf_HvBox(-0.0957, 0.2169, 2.7199, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 0.0000, 0.0000, 0.0000, 1.0000, 8.5617, 5.7500, 6.9753);
     gf_HvType("XelNagaTempleDoorLargeNE", 15.1809, false);

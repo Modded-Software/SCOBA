@@ -202,7 +202,8 @@ class BalanceChecks(unittest.TestCase):
         self.assertEqual(checks.failures, 1)
 
     def test_wrong_key_fails(self) -> None:
-        self.assertEqual(run(bal.S_CARD, key20="T"), 1)
+        # The ultimates' old key C (operator 2026-12-07: now T).
+        self.assertEqual(run(bal.S_CARD, key20="C"), 1)
         self.assertEqual(run(bal.S_CARD, key9="Q"), 1)
 
 
@@ -252,6 +253,18 @@ class BalanceData(unittest.TestCase):
                 else:
                     want = rf'<{field} value="{value:g}"/>'
                 self.assertRegex(body, want, name)
+
+    def test_panel_labels_show_the_keys(self) -> None:
+        """The skill panel names the row keys and the ultimate key (operator
+        2026-12-07: the panel still showed R and C after the key move)."""
+        dialog = (MAP / "scripts" / "app" / "ui" / "abilities_dialog.galaxy").read_text(encoding="utf-8")
+        strings = (MAP / "enUS.SC2Data" / "LocalizedData" / "GameStrings.txt").read_text(encoding="utf-8-sig")
+        ids = dict(re.findall(r'lv_buttonText\[(\d)\] = StringExternal\("([^"]+)"\)', dialog))
+        label = r"^{}=.*\((\w)\)\r?$"
+        got = [must_search(label.format(re.escape(ids[str(i)])), strings, re.MULTILINE).group(1) for i in range(1, 7)]
+        self.assertEqual(got, [*bal.ROW_KEYS, bal.ULT_KEY])
+        # Negative: the unbound R is on no label.
+        self.assertNotIn("R", got)
 
 
 if __name__ == "__main__":

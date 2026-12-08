@@ -1,14 +1,15 @@
-"""Jump clip checks for scripts/validate-map.py (REQ-JUMP R-JUMP-10, 11, 16, 18)."""
+"""Jump clip checks for scripts/mapbuild/validate.py (REQ-JUMP R-JUMP-10, 11, 16, 18)."""
 
 from __future__ import annotations
 
 import math
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from pathlib import Path
 
 from animation_tokens import normalized_animation_name
-from character_anim_assets import AIM_DIRECTIONS
+from heroanim.assets import AIM_DIRECTIONS
 from jumpanim.bake import (
     AIR,
     APEX_MS,
@@ -458,11 +459,12 @@ def check_model_clips(model: m3.MODL, configured: list[tuple[str, str]], forbidd
             fail(f"{TOSH_MODEL} {name} animates non-leg bones: {bad}")
 
 
-def check_jump(map_dir: Path, galaxy: str) -> None:
+def check_jump(map_dir: Path, models: Mapping[Path, m3.MODL], galaxy: str) -> None:
+    """`models`: the built hero models (heroanim.validate.load_heroes)."""
     check_thump(map_dir, galaxy)
     print(f"jump: {check_camera(map_dir)}")
     configured = check_script_clips(galaxy)
-    model = m3.loadModel(str(map_dir / TOSH_MODEL))
+    model = models[TOSH_MODEL]
     forbidden = subtree(model, UPPER_ROOT)
     check_model_clips(model, configured, forbidden)
     # REQ-UPGRADES R-UPG-51: the dash legs, baked on the jump's Air pose.
@@ -473,5 +475,5 @@ def check_jump(map_dir: Path, galaxy: str) -> None:
     # REQ-SLOW-WALK: the slow walk clips live in the same model.
     for line in check_slow(model, galaxy, AIM_DIRECTIONS, forbidden, fail):
         print(f"slow: {line}")
-    for line in check_donors(map_dir, galaxy, fail):
+    for line in check_donors(models, galaxy, fail):
         print(f"jump: {line}")

@@ -6,8 +6,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import character_anim_assets as assets
 import workpaths
+from heroanim import assets
 from heroanim.rig import HEROES
 from vendor.m3addon import m3
 

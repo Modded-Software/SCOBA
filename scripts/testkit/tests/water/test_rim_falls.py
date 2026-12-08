@@ -10,14 +10,15 @@ from pathlib import Path
 
 import numpy as np
 
-from flora.terrain import bilinear
+from flora import config as flora_config
+from mapbuild import reports
 from mapgen.rimfalls import build, carve, compose, config
 from mapgen.rimfalls import models as models_mod
 from mapgen.rimfalls import sites as site_finder
-from mapgen.waterfeatures import build as water_build
 from mapgen.waterfeatures import ground
 from mapgen.waterfeatures.compose import Placement
 from mapgen.waterfeatures.models import rotation_facing, turned
+from terrain.ground import bilinear, calibrate
 from testkit.tests.tempdirs import temp_dir
 from testkit.tests.water.water_fixtures import attr, child, floats
 
@@ -376,16 +377,19 @@ class ApplyTest(unittest.TestCase):
         self.vz = bowl()
         self.map = write_map(temp_dir(self) / "map", self.vz)
         self.pathing = (self.map / "CellAttribute_Pnp").read_bytes()
-        self.text = build.apply_rim_falls(self.map, MODELS)
+        # The build's calibration step: once, before any step moves a tree.
+        self.offset = calibrate(self.map)
+        self.text = build.apply_rim_falls(self.map, self.offset, MODELS)
 
     def test_apply_writes_the_plan(self) -> None:
-        self.assertEqual((self.map / config.MARKER).read_text(encoding="utf-8"), self.text)
+        self.assertEqual(reports.read(self.map, config.REPORT), self.text)
+        self.assertFalse((self.map / config.REPORT).exists())  # negative: not in the map
         ref = write_map(temp_dir(self) / "ref", self.vz)
-        old = ground.vertex_z(ref)
+        old = ground.vertex_z(ref, calibrate(ref))
         objects = (ref / "Objects").read_text(encoding="utf-8")
         plan = build.make(old, site_finder.find(old, site_finder.placed_points(objects), []), MODELS)
         self.assertIn(f"groups={len(plan.groups)} ", self.text)
-        self.assertLess(np.abs(ground.vertex_z(self.map) - plan.ground).max(), 0.01)
+        self.assertLess(np.abs(ground.vertex_z(self.map, self.offset) - plan.ground).max(), 0.01)
         placed = ET.fromstring((self.map / "Objects").read_bytes())
         ids = [el.get("Id") for el in placed]
         self.assertEqual(len(ids), len(set(ids)))
@@ -398,7 +402,7 @@ class ApplyTest(unittest.TestCase):
         )
         self.assertEqual(kinds.count(config.ROCK), sum(len(g.rocks) for g in plan.groups))
         self.assertNotIn(config.ROCK_SOURCE, kinds)  # negative: no rock with the stock footprint
-        rise = water_build.doodad_rise(self.map)
+        rise = flora_config.GROUND_LIFT  # the doodad lift ran before the step: the final height
         written = {(el.get("Type"), el.get("Position")) for el in placed}
         for g in plan.groups:
             for p in g.falls:
@@ -437,24 +441,20 @@ class ApplyTest(unittest.TestCase):
         self.assertIn(f'<Actor id="{config.FALL}"/>', pre)
         ET.fromstring(pre)
 
-    def test_a_second_run_changes_nothing(self) -> None:
-        before = (self.map / "Objects").read_bytes(), (self.map / "t3HeightMap").read_bytes()
-        self.assertEqual(build.apply_rim_falls(self.map, MODELS), "")
-        self.assertEqual(((self.map / "Objects").read_bytes(), (self.map / "t3HeightMap").read_bytes()), before)
-
     def test_two_builds_are_identical(self) -> None:
         other = write_map(temp_dir(self) / "other", self.vz)
-        build.apply_rim_falls(other, MODELS)
-        for name in ("Objects", "t3HeightMap", config.MARKER, "Preload.xml"):
+        build.apply_rim_falls(other, calibrate(other), MODELS)
+        for name in ("Objects", "t3HeightMap", "Preload.xml"):
             self.assertEqual((other / name).read_bytes(), (self.map / name).read_bytes(), name)
+        self.assertEqual(reports.read(other, config.REPORT), reports.read(self.map, config.REPORT))
 
     def test_a_map_without_a_rim_fails_and_writes_nothing(self) -> None:  # negative
         flat = write_map(temp_dir(self) / "flat", np.full((N, N), 5.0))
         before = (flat / "Objects").read_bytes()
         with self.assertRaisesRegex(ValueError, "rim falls failed"):
-            build.apply_rim_falls(flat, MODELS)
+            build.apply_rim_falls(flat, calibrate(flat), MODELS)
         self.assertEqual((flat / "Objects").read_bytes(), before)
-        self.assertFalse((flat / config.MARKER).exists())
+        self.assertFalse(reports.path(flat, config.REPORT).exists())
 
 
 if __name__ == "__main__":

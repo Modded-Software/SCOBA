@@ -46,6 +46,8 @@ None open.
 | R-SQUAD-14 | Attack auto / single MUST be the Attack & Cooldown button's autocast, toggled by a right click on the button, for the hero and the controlled unit. The separate Attack auto/single button MUST be gone and its slot left empty. The engine MUST NOT cast the button on its own (operator 2026-12-06). | operator |
 | R-SQUAD-15 | The controlled unit MUST move with WASD: hiding its buttons MUST NOT take away its movement. The jump key MUST do nothing on a controlled unit (operator 2026-12-06). | operator |
 | R-SQUAD-16 | SCVs MUST be hireable, like any other allied base-AI unit with a cost (operator 2026-12-06). | operator |
+| R-SQUAD-17 | The return to the hero (Ctrl + C, a member's death) and the Alt hero switch MUST keep the control mode the player had on the hero: TPS stays TPS, Point & Click stays Point & Click. On the Alt+3 / Alt+4 test units, Alt+1 and Alt+2 MUST return to the hero and switch (operator 2026-12-07). | operator |
+| R-SQUAD-18 | No unit's command card button MUST use W, A, S or D, the movement keys: each such hotkey MUST move to a key of the hero line-up Q, E, C, F, V, by a script. The stock Attack and Stop keep theirs: a controlled unit has the Attack & Cooldown button in their place (R-SQUAD-10, 12). The hero row keys MUST be Q E C F V; R MUST stay unbound; the ultimates take T, Kerrigan's Apocalypse X (operator 2026-12-07). | operator |
 
 ## 3. Verification
 

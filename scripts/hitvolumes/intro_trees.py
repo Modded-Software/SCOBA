@@ -6,7 +6,7 @@ are ObjectDoodad ZerusTree* in Objects. Overlap: trunk distance below the
 sum of both canopies, canopy = CANOPY_PER_SCALE * scale (the estimate of
 flora/treevary.py). An overlapping map tree is removed from Objects.
 
-The step runs before the footprints and flora (expand_map.py): a removed
+The step runs before the footprints and flora (mapbuild/layers.py): a removed
 tree gets no blocker, and flora plans with the same trees its validator
 re-plans from. Flora's seeded scatter re-rolls when the tree set changes
 (about 2,400 doodads, operator 2026-11-21: accepted). problems() is the
@@ -22,6 +22,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from flora.treevary import CANOPY_PER_SCALE
+from mapbuild import document
 
 from . import intro_shots
 
@@ -139,13 +140,12 @@ def clear(text: str) -> tuple[str, list[Hit]]:
 
 def apply_intro_tree_clearing(map_dir: Path) -> int:
     """Remove the overlapping map trees from Objects. Returns the count."""
-    objects = Path(map_dir) / "Objects"
-    text, hits = clear(objects.read_text(encoding="utf-8"))
+    text, hits = clear(document.read(Path(map_dir), document.OBJECTS))
     for hit in hits:
         print(f"intro trees: removed {hit.line()}")
     print(f"intro trees: removed={len(hits)}")
     if hits:
-        objects.write_text(text, encoding="utf-8")
+        document.write(Path(map_dir), document.OBJECTS, text)
     return len(hits)
 
 

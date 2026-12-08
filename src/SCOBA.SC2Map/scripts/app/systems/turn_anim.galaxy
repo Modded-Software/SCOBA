@@ -59,8 +59,8 @@ void gf_TurnAnimConfig (string lp_type, string lp_anim, fixed lp_scale) {
     gv_turnAnimScale[lv_r] = lp_scale;
 }
 
+// No map rows since the custom Alt+4 Viking left (operator 2026-12-07).
 void gf_TurnAnimDefaults () {
-    gf_TurnAnimConfig("SCOBAVikingHeroAssault", "Walk", 0.5);
 }
 
 // lp_r: the unit's row (on), or -1 (off).

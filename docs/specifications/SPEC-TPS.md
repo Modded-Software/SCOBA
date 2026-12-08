@@ -130,7 +130,7 @@ not repeated here.
 | R-TPS-81 | [tested] attack command in the free-cursor state. A cursor left click in the free-cursor state is [built]. | `controls_attack` |
 | R-TPS-82 | [tested] | `tps` group `target` |
 | R-TPS-83 | [tested] flags after leaving TPS | `tend` of every `tps` scenario |
-| R-TPS-90 | [untested] Tosh, Kerrigan, SCV: applied target height, desired arm, engine camera distance, aim pick eye height; the heights equal the generator's. No unit and a type without a height row are not known (`gf_CameraHeightKnown`, section `cam_known`); asking their height stops with a script error. The framing itself is [operator] (AC-TPS-25). Viking flying and after the landing morph: applied height = its form's offset (+ flight), arm 6. | `combat` group `camheight`; no run of the current code |
+| R-TPS-90 | [untested] Tosh, Kerrigan, SCV: applied target height, desired arm, engine camera distance, aim pick eye height; the heights equal the generator's. No unit and a type without a height row are not known (`gf_CameraHeightKnown`, section `cam_known`); asking their height stops with a script error. The framing itself is [operator] (AC-TPS-25). Viking flying and after the stock `AssaultMode` (the Alt+4 test unit, a squad member): applied height = its form's offset (+ flight), arm by `gf_CameraArm`. | `combat` group `camheight`; no run of the current code |
 | R-TPS-92 | [built] `systems/hero_cursor.galaxy`: `c_unitStateCursorable` off on `gv_tPSUNIT[p]`, on while `TriggerAddEventTargetModeUpdate` (any player, any command) reports `c_targetModeStateOn`; a 0.1 s tick and the event apply it; the previous controlled unit gets it back. Engine assumptions, unconfirmed: a non-cursorable unit stays selected and the click passes through it; a null abilcmd in the event means every command. No in-game test yet (operator 2026-12-07: no in-game runs). A program can read the state (`UnitTestState` Cursorable, `gv_heroCursorTargetMode`, `gv_heroCursorModeEvents`); the click-through feel is an operator check. | none |
 | R-TPS-93 | [built] `systems/controls.galaxy`: `gf_TpsMouseDown/Up` start and end a Point & Click hold in the free cursor (`gf_TpsFreeHoldDown/Up`; the press position from `gt_CursorStart`); the orbit start triggers re-run `gf_ControlApply`; its free-cursor branch: `gv_rOTATECAMERA` = left orbit or right orbit, `gv_rOTATEUNIT` = right orbit, mouse look while either, cursor shown while neither; `gt_CameraTurnTick` turns the hero on the right orbit; `gf_StrafeHoldSync` strafes on it; the middle toggle clears the holds (`gf_TpsFreeHoldsClear`). Test written and never run (operator 2026-12-07: no in-game runs): `controls` scenario `controls_free_orbit`, the drag threshold set as the orbit trigger sets it. Engine assumption, unconfirmed: mouse look on hides the cursor and keeps its place. Drag feel: operator check. | none |
 
@@ -149,7 +149,7 @@ not repeated here.
 
 ### 5.2 Head tilt and lead (R-TPS-13, 14, 16)
 
-- `scripts/character_anim_assets.py` generates 99 static head-only clips,
+- `scripts/heroanim/assets.py` generates 99 static head-only clips,
   `Ready Cover 01` to `99`, from the `Stand` pose: a grid of 9 pitch steps
   (-30 to +30 degrees, 7.5 each; operator 2026-11-21, was +-15) by 11 yaw steps (-25 to +25, 5 degrees each). Clip
   number = (yaw step - 1) * 9 + pitch step. 99 is the two-digit token limit.
@@ -214,7 +214,7 @@ not repeated here.
   check (OPERATOR-CHECKS O-UPG-13).
 - `scripts/heroanim/rig.py` holds one `HeroRig` record per hero model
   (`HEROES`): bones, leg roots, aim pose clip, breathing. The bake
-  (`character_anim_assets.generate_model`) has no per-hero code. Turn axes
+  (`heroanim.assets.generate_model`) has no per-hero code. Turn axes
   are not configured: `pitch_axis` and `yaw_axis` read them from the rest
   pose (model forward -Y, up +Z, side X).
 - Torso pitch (R-TPS-14): the local axis of the pitch bone closest to model
@@ -579,7 +579,7 @@ not repeated here.
   `UnitBirth` creates (morph states such as ArchiveSealed). `CActorMissile`
   counts as a unit actor (Dehaka, KerriganVoid). A model with
   `VariationCount` uses its `_00` file.
-- Stale data (`hitvolumes/fresh.py`, called by validate-map through
+- Stale data (`hitvolumes/fresh.py`, called by `mapbuild/validate.py` through
   `galaxy.check_map`): each record keeps a key of the map's own inputs:
   actor and model entries on its chains, map actors that claim the type,
   and the bytes of a map m3. The build fails on a changed key or an
@@ -650,7 +650,7 @@ not repeated here.
   and one `gf_CamHeightType` call per type. `CAMERA_HEIGHT` pins a type's
   height: ToshSCOBA 0.9305 (operator 2026-11-21: Tosh actor scale 0.675,
   was 0.75, measured 0.8374; every camera unchanged). Host test
-  `test_tosh_camera_kept_after_the_shrink`. `--check` and validate-map fail
+  `test_tosh_camera_kept_after_the_shrink`. `--check` and `mapbuild/validate.py` fail
   when it is stale. `main` loads it into a data table (`gf_CamHeightLoad`).
 - `systems/camera/camera_height.galaxy`: `gf_CameraHeightKnown` (a valid unit whose type has a row), `gf_CameraUnitHeight` (stops with a script error
   for no unit or a type without a row, through `gf_CamHeightFail`), `gf_CameraHeightScale` = height /
@@ -663,11 +663,12 @@ not repeated here.
   jump, drop, flight), `gf_HeroApplyCamera` and map init (arm and height),
   `gf_AimPickRay` (eye height), the collision clamp (`gv_mARINE` 1.35 x
   scale; the old 2.3 for non-Tosh units is gone).
-- The Viking keeps the arm `c_HERO_VIKING_CAM_DIST` 6. Its target offset
-  follows the form: `SCOBAVikingHero` 2.9807 (offset 2.88, plus the flight
-  height), `SCOBAVikingHeroAssault` 4.1436 (offset 4.01). Both measured at
-  the in-game scale 2.55: actor `Scale` 3 x model `ScaleMax` 0.85 (`ScaleMin`
-  is the same 0.85, so the engine has no choice).
+- Operator 2026-12-07: the custom hero Viking and its arm
+  `c_HERO_VIKING_CAM_DIST` are removed. The Alt+4 test unit is a stock
+  `VikingFighter` taken as a squad member (`gf_SquadBindMember`): arm
+  `gf_CameraArm`, height by type like any bound unit. `VikingFighter`
+  2.9807 (offset 2.88, plus the flight height), `VikingAssault` 4.1436
+  (offset 4.01), at the map's actor `Scale` 3 x model `ScaleMax` 0.85.
 - A morph keeps the unit and changes its type. `gt_CameraMorphTick` (0.125
   s) writes the height again, over 0.5 s, when the bound unit's type differs
   from the type of the last write. Before, nothing wrote it after the
@@ -675,8 +676,8 @@ not repeated here.
   looked at the landed Viking's feet (operator 2026-11-19).
 - Build check (`camera_heights.check_map`): every bound unit type
   (`BODIES`) has a height, and every measured actor scale equals the map's
-  `ActorData` `Scale`. The JSON had no Viking types: it was measured before
-  they existed.
+  `ActorData` `Scale`. `BODIES` holds `VikingFighter` and `VikingAssault`
+  for the Alt+4 test unit.
 - Measured values: KerriganSCOBA 1.7813 (offset 1.72, arm 2.87; was 0.9 and
   2.5), SCV 1.0172 (offset 0.98, arm 1.64; was 0.9 and 2.5).
 - 2026-11-20: the SCV is the classic model at actor scale 2; its height
@@ -706,11 +707,11 @@ not repeated here.
 | `systems/targeting.galaxy` | The clicks: `gf_LeftClickTarget`, `gf_TpsLeftClick`, `gf_TpsLeftPress`. |
 | `systems/targeting/ui_target.galaxy` | The UI target: `gf_UnitTargetSet`, `gf_UnitTargetValid`, `gf_UnitTargetAtPoint`. |
 | `systems/animation_aim.galaxy` | Torso pitch tick, head tilt tick. |
-| `scripts/character_anim_assets.py` | Head clips, the split-body bake. |
+| `scripts/heroanim/assets.py` | Head clips, the split-body bake. |
 | `scripts/heroanim/` | Hero rig records and axes (`rig.py`), aim breathing (`breath.py`), build checks (`validate.py`). |
 | `scripts/walkanim/strafe.py` | Leg root turn of the walk direction clips and its check. |
-| `scripts/attack_cooldown_link.py` | Cooldown link on the three hero weapons. |
-| `scripts/mapgen/checks/aim_shot.py`, `scripts/validate-map.py` | Build checks. |
+| `scripts/mapgen/attack_cooldown_link.py` | Cooldown link on the three hero weapons. |
+| `scripts/mapgen/checks/aim_shot.py`, `scripts/mapbuild/validate.py` | Build checks. |
 
 ## 7. Tests
 
@@ -742,7 +743,7 @@ not repeated here.
 | `shot` | Per outcome: shots +1, life, proxy, effect name, cooldown and button clock one loop after the shot, hero position, one text of the right kind. Walking: one shot, the walk keeps its speed. Weapon ranges. | Click while the cooldown runs, click when not aiming: no shot, no text. Walking: never an attack order. Air proxy: not the hit effect. No late damage 2 s after a miss. |
 | `pick` | Medic head, Marine thigh and middle, Ultralisk front, Zergling at 18.5, Overseer body, Hive top, Marine before Hive, Thor chest with aim held (reticle, status bar, shot). | Above the Medic, beside the Marine and Zergling, behind the Ultralisk, under the Overseer, north of the Hive. |
 | `pose` | Attack `auto`, no aim: upper pose state and target pitch in every sample, standing and strafing; shots repeat; no bracket clear. | Aiming: hold off, aim state. Attack `single`: hold off at once, no shot. `single` with an enemy in range and in the arc: no pose. Torso pitch step 0. |
-| `combat camheight` | Tosh, Kerrigan, SCV, flying Viking, Viking after `SCOBAHeroAssaultMode` after a hero switch: height = generator's, applied height = 0.9 x scale, desired arm = 1.5 x scale (within 0.01), engine distance = arm or clamp (within 0.05), pick eye = ground + offset. Invalid unit: 0.9 and 1.5. Host: `test_camera_heights.py`. | Kerrigan is on none of 0.9, 1.5 or the old 2.5. Landed Viking: no flight part, height above 2. |
+| `combat camheight` | Tosh, Kerrigan, SCV, the Alt+4 flying Viking (`VikingFighter`), the Viking after the stock `AssaultMode` (`VikingAssault`), each after a switch: height = generator's, applied height = 0.9 x scale, desired arm = 1.5 x scale (within 0.01), engine distance = arm or clamp (within 0.05), pick eye = ground + offset. Invalid unit: 0.9 and 1.5. Host: `test_camera_heights.py`. | Kerrigan is on none of 0.9, 1.5 or the old 2.5. Landed Viking: no flight part, height above 2. |
 | `combat kerrigan` | 3 weapons: Psi Blast, its twin, `RazorTalonsAuto`; one Psi Blast effect per command at 1.2 and 3.0, with damage; a talons effect on its own in `auto` at 1.2. Breath: one sync per pitch clip play; the engine clip is 4 s and in step with the game clock. | No talons effect in `single`. No stock `RazorTalons`. No Poison Nova ability. No sync with a still camera. Tosh: no sync. |
 | `combat talons` | TPS left press without aim: enemies at 1.45 in front, at +-30 degrees and at 1.6 lose 50 in 2 damage events; ring of 8 at two facings: the two at +-22.5 are hit; with no enemy she swings and the 1 s cooldown starts; the attack bracket holds the 2 s clip at 2x the old rate (engine clip time over game time). | At 2.6, at +-90 degrees, behind, the other 6 of the ring: no damage. Presses inside the cooldown: no swing. Tosh, aiming, PNC: no swing. No pitch pose. |
 | `combat psiprobe` | One Psi Blast per case: the missile exists and reaches its target; the damage event names the target unit and lands there; an enemy loses 25; the engine's `ImpactLocation` is `TargetUnit`. `PsiBlastDamage` alone at the unit deals 25. | No Poison Nova ability, no nova hit. No talons effect. The proxy keeps its life. The damage effect alone launches no missile. |

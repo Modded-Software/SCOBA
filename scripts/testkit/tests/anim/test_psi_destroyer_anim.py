@@ -8,7 +8,6 @@ from pathlib import Path
 import workpaths
 from mapgen.spore_scale import (
     DEFAULT_ANIM_SPEED,
-    PSI_DESTROYER_ANIM_MARKER,
     PSI_DESTROYER_ANIM_SLOWDOWN,
     PSI_DESTROYER_MODELS,
     slow_model_animations,
@@ -131,19 +130,14 @@ class SlowPsiDestroyerTest(unittest.TestCase):
         self.assertEqual(PSI_DESTROYER_ANIM_SLOWDOWN, 10.0)
         self.assertEqual(PSI_DESTROYER_MODELS, ("PsiDecimator", "PsiDecimatorDeath"))
 
-    def test_models_are_slowed_and_marked(self) -> None:
+    def test_models_are_slowed(self) -> None:
         self.assertEqual(slow_psi_destroyer_animations(self.map_dir), 2)
         speeds = anim_speeds(self.models.read_text(encoding="utf-8"))
         for model_id in PSI_DESTROYER_MODELS:
             self.assertEqual(speeds[model_id], DEFAULT_ANIM_SPEED / PSI_DESTROYER_ANIM_SLOWDOWN, model_id)
         self.assertEqual(speeds["Mothership"], 0.25)
-        self.assertTrue((self.map_dir / PSI_DESTROYER_ANIM_MARKER).is_file())
-
-    def test_second_run_does_not_slow_again(self) -> None:
-        slow_psi_destroyer_animations(self.map_dir)
-        once = self.models.read_text(encoding="utf-8")
-        self.assertEqual(slow_psi_destroyer_animations(self.map_dir), 0)
-        self.assertEqual(self.models.read_text(encoding="utf-8"), once)
+        # Negative: no marker file in the map. The build runs the step once.
+        self.assertEqual([p.name for p in self.map_dir.iterdir()], [MODEL_DATA.parts[0]])
 
 
 class BuiltMapTest(unittest.TestCase):

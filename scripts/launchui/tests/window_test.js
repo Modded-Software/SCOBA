@@ -81,18 +81,20 @@ function clipboardText(win) {
     });
 }
 
-const BUILD = child => `echo "expanding map"\n(exec -a ${child} sleep 60) &\nwait`;
+// The marker of the terrain layer (scripts/mapbuild/layers.py).
+const TERRAIN = 'layer terrain: Double the terrain to 256';
+const BUILD = child => `echo "${TERRAIN}"\n(exec -a ${child} sleep 60) &\nwait`;
 
 test('Cancel stops the build and what it started; the dialog stays, Close closes it', async () => {
     const child = name('build');
     const win = open(BUILD(child), 'launch', child);
     try {
-        await until(() => win.tracker.current.id === 'expand' && pids(child).length === 1, 5000, 'the build runs');
+        await until(() => win.tracker.current.id === 'terrain' && pids(child).length === 1, 5000, 'the build runs');
         equal(buttons(win), {retry: false, lastBuild: false, main: 'Cancel'}, 'buttons while it builds');
         win.view.main.emit('clicked');
         await until(() => pids(child).length === 0, 5000, 'the build is stopped');
         equal(win.tracker.status, 'cancelled', 'status');
-        equal(win.view.status.label, 'Cancelled: Expand the map', 'headline');
+        equal(win.view.status.label, 'Cancelled: Double the terrain to 256', 'headline');
         equal(buttons(win), {retry: true, lastBuild: false, main: 'Close'}, 'buttons after');
         await sleep(3000);
         equal(win.closing, false, 'negative: it does not close by itself');
@@ -125,11 +127,11 @@ test('Retry runs the action again with a new log', async () => {
 });
 
 test('Launch Last Build is offered after a failed build step, and runs launch-built', async () => {
-    const text = 'echo "arg=$1"\nif [ "$1" = "launch" ]; then\n  echo "expanding map"\n  echo "ERROR: broken" >&2\n  exit 1\nfi\nexit 5';
+    const text = `echo "arg=$1"\nif [ "$1" = "launch" ]; then\n  echo "${TERRAIN}"\n  echo "ERROR: broken" >&2\n  exit 1\nfi\nexit 5`;
     const win = open(text, 'launch', name('none'));
     try {
         await until(() => win.tracker.status === 'failed', 5000, 'the build fails');
-        equal(win.tracker.current.id, 'expand', 'failed step');
+        equal(win.tracker.current.id, 'terrain', 'failed step');
         equal(buttons(win), {retry: true, lastBuild: true, main: 'Close'}, 'buttons after the build');
         win.view.lastBuild.emit('clicked');
         equal(win.action.id, 'launch-built', 'the action');
@@ -147,7 +149,7 @@ test('closing during a build asks first; Keep Running keeps it; a later close as
     const child = name('build');
     const win = open(BUILD(child), 'launch', child);
     try {
-        await until(() => win.tracker.current.id === 'expand' && pids(child).length === 1, 5000, 'the build runs');
+        await until(() => win.tracker.current.id === 'terrain' && pids(child).length === 1, 5000, 'the build runs');
         win.view.window.close();
         ok(win.view.stopDialog !== null, 'the question shows');
         equal(win.view.stopDialog.heading, 'Stop the build?', 'heading');
@@ -172,7 +174,7 @@ test('closing during a build: Stop stops it and closes the window', async () => 
     const child = name('build');
     const win = open(BUILD(child), 'launch', child);
     try {
-        await until(() => win.tracker.current.id === 'expand' && pids(child).length === 1, 5000, 'the build runs');
+        await until(() => win.tracker.current.id === 'terrain' && pids(child).length === 1, 5000, 'the build runs');
         win.view.window.close();
         ok(win.view.stopDialog !== null, 'the question shows');
         answer(win, 'Stop');
@@ -187,12 +189,12 @@ test('closing during a build: Stop stops it and closes the window', async () => 
 
 test('a question left open: it goes with the build, its Stop stops nothing, the dialog still closes', async () => {
     const target = name('target');
-    const text = 'echo "expanding map"\nsleep 2\necho "normalizing line endings"\necho "writing build stamp"\necho "validating map"\n' +
+    const text = `echo "${TERRAIN}"\nsleep 2\necho "layer validate: Validate the map"\necho "layer publish: Publish the built map"\n` +
         `exec >>"$XDG_STATE_HOME/scoba/launcher.log" 2>&1\necho "${TS}gpu: game x"\necho "${TS}stamp: y"\n` +
         `echo "${TS}launching SCOBA.SC2Map"\nexec -a ${target} sleep 60`;
     const win = open(text, 'launch', target);
     try {
-        await until(() => win.tracker.current.id === 'expand', 5000, 'the build runs');
+        await until(() => win.tracker.current.id === 'terrain', 5000, 'the build runs');
         win.view.window.close();
         const question = win.view.stopDialog;
         ok(question !== null, 'the question shows');

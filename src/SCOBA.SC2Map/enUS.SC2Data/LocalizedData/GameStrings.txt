@@ -85,7 +85,7 @@ Param/Value/188ACB90=
 Param/Value/1973AF56=Day
 Param/Value/1A3B9060=Mind Blast Ability
 Param/Value/1CC47A81=<s height="16">
-Param/Value/1EB2F094=Lv. 9<n/>(R)
+Param/Value/1EB2F094=Lv. 9<n/>(C)
 Param/Value/1EFA9A4F=HP: +
 Param/Value/20269F38=You can only summon one companion!
 Param/Value/213EE36E=Energy
@@ -198,7 +198,7 @@ Param/Value/DBD089CB=Kill the Infestors (
 Param/Value/DDD57FA0= Structures Remaining)
 Param/Value/DDDA8C18=%number% Structures Remaining
 Param/Value/DEC74C6A=HP Regen: + 0.1
-Param/Value/E032AF3C=Lv. 20<n/>(C)
+Param/Value/E032AF3C=Lv. 20<n/>(T)
 Param/Value/E8BFA0C9= Dead
 Param/Value/E92F1573=tewe
 Param/Value/E93DE68D=</s>

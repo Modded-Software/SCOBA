@@ -1,7 +1,7 @@
 // Module: systems/controls
 
-// Heroes: Tosh and Kerrigan. Every other controlled unit (the Alt+3 SCV,
-// the Alt+4 Viking) is a regular unit.
+// Heroes: Tosh and Kerrigan. Every other controlled unit (a squad unit,
+// the Alt+3 and Alt+4 test units too) is a regular unit.
 bool gf_UnitIsHero (unit lp_unit) {
     string lv_t = UnitGetType(lp_unit);
 
@@ -263,6 +263,19 @@ void gf_PncEnsure (int lp_player) {
         return;
     }
     UnitBehaviorRemove(lv_hero, c_SCOBA_TPS_BEHAVIOR, 1);
+    gf_ControlModeApply(lp_player);
+}
+
+// After a bind (which starts in Point & Click): TPS again when the player
+// was in TPS before (operator 2026-12-07: the hero switch and the return
+// from a squad unit keep the mode). A regular unit never gets TPS.
+void gf_ControlTpsKeep (int lp_player, bool lp_tps) {
+    unit lv_u = gv_tPSUNIT[lp_player];
+
+    if (!lp_tps || !UnitIsValid(lv_u) || gf_ControlRegular(lp_player)) {
+        return;
+    }
+    UnitBehaviorAdd(lv_u, c_SCOBA_TPS_BEHAVIOR, lv_u, 1);
     gf_ControlModeApply(lp_player);
 }
 

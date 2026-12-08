@@ -3,7 +3,7 @@
 The groups and their checks:
   probe   baseai_probe.py   engine assumptions A1, A3-A8 on a harness-made base
   macro   baseai_macro.py   all six owners under real conditions
-  flight  baseai_flight.py  the Alt+4 regular unit
+  flight  baseai_flight.py  the Alt+3 / Alt+4 test units, flight climb
   hall    baseai_hall.py    the measured Command Center footprint
   gas     baseai_gas.py     6x6 geysers (R-BASE-35), the map's gas orders (R-BASE-36)
   mode    baseai_mode.py    the lane mode (R-BASE-37): middle only or 3v3
@@ -50,7 +50,6 @@ HARNESS = (
     "baseai",
     "baseai_live",
     "baseai_macro",
-    "baseai_land",
     "baseai_feel",
     "baseai_flight",
     "baseai_hall",

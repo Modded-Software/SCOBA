@@ -100,9 +100,6 @@
         <LifeMax value="2000"/>
         <LifeArmor value="3"/>
     </CUnit>
-    <CUnit id="Banshee">
-        <Height value="8"/>
-    </CUnit>
     <CUnit id="Barracks">
         <CardLayouts index="0">
             <LayoutButtons index="2" Face="Rally" AbilCmd="Rally,Rally1" Row="1" Column="4"/>
@@ -134,9 +131,6 @@
             <LayoutButtons index="3" removed="1"/>
             <LayoutButtons index="4" removed="1"/>
         </CardLayouts>
-    </CUnit>
-    <CUnit id="Battlecruiser">
-        <Height value="120"/>
     </CUnit>
     <CUnit id="Brakk">
         <LifeStart value="6000"/>
@@ -429,6 +423,8 @@
         <Speed value="3.1015"/>
     </CUnit>
     <CUnit id="KorhalPalaceTurret">
+        <!-- Sees its weapon range 20 (R-BASE-40). -->
+        <Sight value="20"/>
         <LifeStart value="7500"/>
         <LifeMax value="7500"/>
         <Footprint value="Footprint4x4Contour"/>
@@ -475,15 +471,9 @@
         <DefaultAcquireLevel value="Passive"/>
         <Response value="Nothing"/>
     </CUnit>
-    <!-- Creep costs: 3 x Lurker 150/150 (see the creep block above). -->
-    <CUnit id="LurkerMP">
-        <CostResource index="Minerals" value="450"/>
-        <CostResource index="Vespene" value="450"/>
-    </CUnit>
-    <CUnit id="LurkerMPBurrowed">
-        <CostResource index="Minerals" value="450"/>
-        <CostResource index="Vespene" value="450"/>
-    </CUnit>
+    <!-- Creep costs: 3 x Lurker 150/150 (see the creep block above). The
+         unit scale tool writes them: LurkerMP's factor is its supply 3
+         (REQ-UNIT-SCALE R-USC-40, the same 450/450). -->
     <CUnit id="MercCompound">
         <CardLayouts index="0">
             <LayoutButtons index="8">
@@ -602,14 +592,10 @@
         <PlacementFootprint value=""/>
     </CUnit>
     <!-- Stock weapons (AcidSpines, Talons, TalonsMissile; operator
-         2026-12-01). Only size, push and speed differ. -->
+         2026-12-01). Size and speed: the unit scale tool (floors in
+         scripts/data/unit_scale.json); push differs. -->
     <CUnit id="Queen">
-        <Radius value="3"/>
         <PushPriority value="11"/>
-        <Speed value="2"/>
-    </CUnit>
-    <CUnit id="Roach">
-        <Radius value="1.5"/>
     </CUnit>
     <CUnit id="RoachCorpser">
         <Radius value="1.5"/>
@@ -651,9 +637,6 @@
     <CUnit id="SporeCannon">
         <LifeStart value="2000"/>
         <LifeMax value="2000"/>
-    </CUnit>
-    <CUnit id="Thor">
-        <Radius value="3"/>
     </CUnit>
     <CUnit id="Tosh">
         <FlagArray index="Cloaked" value="0"/>
@@ -732,16 +715,10 @@
         <StationaryTurningRate value="7200"/>
         <TurningRate value="7200"/>
     </CUnit>
-    <CUnit id="Ultralisk">
-        <Radius value="2"/>
-    </CUnit>
     <CUnit id="WarpPrismPhasing">
         <Height value="70"/>
         <StationaryTurningRate value="19.8632"/>
         <TurningRate value="19.8632"/>
-    </CUnit>
-    <CUnit id="Zergling">
-        <Radius value="0.75"/>
     </CUnit>
     <!-- The south-west corner set piece (operator 2026-11-17: replaces the
          3x3 scaled Hive). The stock Overmind unit lives in
@@ -845,51 +822,6 @@
         <!-- Stock MengskWraithA and MengskWraithG: removed on create, as
              for SCOBAMutalisk. -->
         <WeaponArray Link="SCOBAWraithA"/>
-    </CUnit>
-    <!-- Alt+3/Alt+4 test bodies (systems/hero_switch). The Wraith: stock
-         MengskWraith, height x2, speed 16 (operator 2026-11-18, lowered
-         from the air creeps' 22.5), acceleration as the map's SCOBAWraith,
-         with the SCOBA toggles so TPS works. No User1: air creeps ignore it. -->
-    <!-- Alt+4 hero (operator 2026-11-18): a Viking in flight mode, not a
-         Wraith. Its own morph pair (AbilData SCOBAHero*Mode) lands it as
-         SCOBAVikingHeroAssault and lifts it back to SCOBAVikingHero, so the
-         air speed 12 holds after lift-off (operator 2026-11-18: 16, then 12).
-         Stock slot 3 is AssaultMode. -->
-    <CUnit id="SCOBAVikingHero" parent="VikingFighter">
-        <!-- 100 life, as every hero (R-PROG-1); both morph states. The
-             Viking has no energy. -->
-        <LifeStart value="100"/>
-        <LifeMax value="100"/>
-        <Height value="7.5"/>
-        <Speed value="12"/>
-        <Acceleration value="15.75"/>
-        <AbilArray index="3" Link="SCOBAHeroAssaultMode"/>
-        <AbilArray Link="SCOBAAutoAttackStatus"/>
-        <AbilArray Link="SCOBAAutoAttackToggle"/>
-        <AbilArray Link="SCOBARightClickToggle"/>
-        <AbilArray Link="SCOBATPSToggle"/>
-        <CardLayouts index="0">
-            <LayoutButtons index="5" Face="AssaultMode" Type="AbilCmd" AbilCmd="SCOBAHeroAssaultMode,Execute" Row="2" Column="1"/>
-        </CardLayouts>
-    </CUnit>
-    <!-- Landed hero Viking. Stock slot 3 is FighterMode. Slow turns, also
-         in place (operator 2026-11-18; stock in-place rate 999.8). Script
-         turns follow these rates too (systems/turn_rate). -->
-    <CUnit id="SCOBAVikingHeroAssault" parent="VikingAssault">
-        <LifeStart value="100"/>
-        <LifeMax value="100"/>
-        <!-- Operator 2026-11-18: stock VikingAssault 2.25 + 25 %. -->
-        <Speed value="2.8125"/>
-        <TurningRate value="90"/>
-        <StationaryTurningRate value="90"/>
-        <AbilArray index="3" Link="SCOBAHeroFighterMode"/>
-        <AbilArray Link="SCOBAAutoAttackStatus"/>
-        <AbilArray Link="SCOBAAutoAttackToggle"/>
-        <AbilArray Link="SCOBARightClickToggle"/>
-        <AbilArray Link="SCOBATPSToggle"/>
-        <CardLayouts index="0">
-            <LayoutButtons index="5" Face="FighterMode" Type="AbilCmd" AbilCmd="SCOBAHeroFighterMode,Execute" Row="2" Column="0"/>
-        </CardLayouts>
     </CUnit>
     <!-- SCOBAWraithA keeps the stock launch effects, so its missiles are the
          stock ammo units (swarm.sc2campaign). Their mover is set to

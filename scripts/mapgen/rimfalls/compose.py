@@ -16,9 +16,9 @@ import random
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
-from flora.terrain import bilinear
 from mapgen.waterfeatures.compose import Placement, RockPlacement
 from mapgen.waterfeatures.models import Frozen, Models, Point, rotation_facing, to_world
+from terrain.ground import bilinear
 
 from . import carve, config
 from .sites import Site

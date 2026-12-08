@@ -22,8 +22,8 @@ region[5] gv_xLOCATIONS;
 unit[8] gv_tPSUNIT;
 unit gv_heroTosh;
 unit gv_heroKerrigan;
-unit gv_heroScv;                    // Alt+3 test builder (systems/hero_switch)
-unit gv_heroViking;                 // Alt+4 Viking, PNC only (systems/hero_switch)
+unit gv_testScv;                    // Alt+3 test unit, a squad unit (systems/hero_switch)
+unit gv_testViking;                 // Alt+4 test unit, a squad unit (systems/hero_switch)
 int[8] gv_tpsRefused;               // TPS toggles undone on a regular unit (tests)
 int[8] gv_chaseRefused;             // Chase Stand undone on a regular unit (tests)
 unit gv_heroActive;
@@ -376,8 +376,8 @@ trigger gt_AnimTick;
 trigger gt_AnimPitchTick;
 trigger gt_HeroSwitchTosh;
 trigger gt_HeroSwitchKerrigan;
-trigger gt_HeroSwitchScv;
-trigger gt_HeroSwitchViking;
+trigger gt_TestScv;
+trigger gt_TestViking;
 trigger gt_AnimProbe;
 trigger gt_AnimProbeLower;
 trigger gt_Target;
@@ -429,6 +429,7 @@ unit[16] gv_squadPending;
 int[16] gv_squadAsk;
 bool[16] gv_squadLimited;
 unit[16] gv_squadHero;
+bool[16] gv_squadHeroTps;            // the hero was in TPS when a member was taken
 bool[16] gv_squadCtrlHeld;
 int[16] gv_squadJoins;
 int[16] gv_squadReplaces;

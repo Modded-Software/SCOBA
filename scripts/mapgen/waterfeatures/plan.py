@@ -18,7 +18,7 @@ import random
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
-from flora.terrain import bilinear
+from terrain.ground import bilinear
 
 from . import carve, compose, config
 from .compose import Placement

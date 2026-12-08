@@ -25,7 +25,7 @@ from pathlib import Path
 from hdtex.core.doc import Arrays, Frozen
 from hdtex.core.interfaces import ACTOR, UNIT, OwnerBake
 
-from . import m3tex, modelindex, packaged, shown
+from . import m3tex, modelindex, packaged, shown, terrain
 from .catalog import CatalogError
 from .owners import model_key
 from .packaged import HD_MODEL_DIR
@@ -42,7 +42,8 @@ class Packaging(Arrays):
     """What a package of a dataset is made from and into. Arrays: it holds the dataset's storage."""
 
     storage: Storage
-    index: Path  # the folder of the game's caches
+    models: modelindex.Models  # the dataset's model files and their layers, read once by the game
+    ground: list[terrain.Use]  # the dataset's terrain textures, read once by the game
     alone: dict[str, str]  # asset -> variant of each texture baked on its own (terrain)
     target: Path  # the map folder
     uses: dict[str, modelindex.Use]  # the dataset's model textures by asset, with the files that read each
@@ -133,8 +134,8 @@ def package(packing: Packaging, baked: Baked, owners: list[OwnerBake]) -> Made:
         return made
     storage = packing.storage
     actors = storage.catalog(shown.ACTORS)
-    files = modelindex.model_files(storage)
-    layers = modelindex.layers(storage, files, packing.index)
+    files = packing.models.files
+    layers = packing.models.layers
     by_entry: dict[str, list[modelindex.ModelFile]] = {}
     for file in files:
         by_entry.setdefault(file.entry, []).append(file)

@@ -16,7 +16,7 @@ from testkit.tests.xmlread import attr
 
 ROOT = Path(__file__).resolve().parents[4]
 SRC_MAP = ROOT / "src" / "SCOBA.SC2Map"
-ENTRY = ROOT / "scripts" / "validate-map.py"
+ENTRY = ROOT / "scripts" / "mapbuild" / "validate.py"
 
 
 class WrongExitCode(AssertionError):
@@ -258,16 +258,16 @@ class ScriptRuleTest(unittest.TestCase):
 
 
 class EntryTest(unittest.TestCase):
-    """validate-map.py is the entry and the order: the checks are in modules."""
+    """mapbuild/validate.py is the order: the checks are in modules."""
 
     def test_the_entry_holds_no_check_of_its_own(self) -> None:
         text = ENTRY.read_text(encoding="utf-8")
-        self.assertNotIn('fail(f"', text.replace('fail(f"map folder not found', ""))
+        self.assertNotIn('fail(f"', text)
         for name in ("ET.parse", "re.search", "struct.unpack", "m3.loadModel"):
             self.assertNotIn(name, text, name)
 
     def test_one_fail_for_every_check(self) -> None:
-        for path in sorted((ROOT / "scripts").glob("validate*.py")):
+        for path in [*sorted((ROOT / "scripts").glob("validate*.py")), ENTRY]:
             self.assertNotIn("def fail(", path.read_text(encoding="utf-8"), path.name)
 
 

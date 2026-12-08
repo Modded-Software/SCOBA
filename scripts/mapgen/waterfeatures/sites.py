@@ -66,13 +66,11 @@ def _attr(head: str, name: str) -> str | None:
     return m.group(1) if m else None
 
 
-def pipe_mouths(
-    objects: str, models: Models, ground_at: Callable[[float, float], float], unit_scale: dict[str, float] | None = None
-) -> list[Mouth]:
-    """Every pipe mouth of the placed pipe units.
+def pipe_mouths(objects: str, models: Models, ground_at: Callable[[float, float], float]) -> list[Mouth]:
+    """Every pipe mouth of the placed pipe units, at their placed Scale.
 
-    unit_scale: factor per unit type a later build step still applies to the
-    placed Scale (mapgen.spore_scale).
+    The placed Scale is final here: the psi destroyer scale step runs before
+    the water features (mapbuild/layers.py).
     """
     out: list[Mouth] = []
     for match in UNIT_RE.finditer(objects):
@@ -91,8 +89,7 @@ def pipe_mouths(
         rotation = 0.0 if rotation_text is None else float(rotation_text)
         scale_text = _attr(head, "Scale")
         placed = 1.0 if scale_text is None else float(scale_text.split(",")[0])
-        later = 1.0 if unit_scale is None or unit_type not in unit_scale else unit_scale[unit_type]
-        scale = pipe.model_scale * placed * later
+        scale = pipe.model_scale * placed
         base = ground_at(x, y)
         for tube in pipe.tubes:
             mx, my = turned((tube.mouth[0] * scale, tube.mouth[1] * scale), rotation)

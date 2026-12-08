@@ -175,9 +175,21 @@ pitch: ## Rebuild and run the 10-second pitch profile
 	$(SCRIPT_BASH) $(PLAYTEST) pitch
 
 .PHONY: map-stage host-tests measure-hit-volumes measure-footprints measure-rim-falls measure-water-features classic-skins
-map-stage: ## Expand the map into OUT=<folder> without checks or publish (for measuring a changed map)
+map-stage: ## Build the map's layers up to finish into OUT=<folder>: no package, validate or publish (for measuring a changed map)
 	test -n "$(OUT)" || { echo "ERROR: name the folder: make map-stage OUT=<folder>" >&2; exit 1; }
-	$(PATHS) uv --project "$(REPO_ROOT)" run python "$(REPO_ROOT)/scripts/expand_map.py" --out "$(OUT)"
+	$(PATHS) $(PYMOD) mapbuild stage --out "$(OUT)"
+
+.PHONY: build-trace-report
+build-trace-report: ## What each step of the last build read and wrote (ARGS=--deps: the steps each reads from)
+	$(PATHS) $(PYMOD) mapbuild.trace_report $(ARGS)
+
+.PHONY: build-access-check
+build-access-check: ## Traced file access each build step does not declare in mapbuild/layers.py (needs a build)
+	$(PATHS) $(PYMOD) mapbuild.access $(ARGS)
+
+.PHONY: build-profile-report
+build-profile-report: ## The heaviest calls of profiled build steps; build with SC2_BUILD_PROFILE=1 first (ARGS="validate-models --top 25")
+	$(PATHS) $(PYMOD) mapbuild.profile_report $(ARGS)
 
 host-tests: ## Rebuild, then run the Python unittest suite for the tooling
 	$(SCRIPT_BASH) $(PLAYTEST) host-tests
@@ -188,11 +200,27 @@ intro-shots: ## Regenerate the intro shot table (ARGS=--check)
 
 .PHONY: cinematic-expansion
 cinematic-expansion: ## Apply the optional cinematic expansion set to the built map (ARGS="--map <folder>" | "--off" | "--check")
-	$(PATHS) $(PYMOD) cinematic_expansion $(ARGS)
+	$(PATHS) $(PYMOD) mapgen.cinematic_expansion $(ARGS)
+
+.PHONY: src-empty-tables
+src-empty-tables: ## Rewrite the empty generated tables in src/ (base sites, zones, flora crush, lane gates); the build writes the real ones
+	$(PATHS) $(PYMOD) mapgen.resources.build && $(PYMOD) flora.crush && $(PYMOD) flora.gates
+
+.PHONY: silhouette-models
+silhouette-models: ## Rewrite scripts/data/silhouette_models.json, the dependency models that draw a unit silhouette, from the game storage (ARGS="--work <folder>")
+	$(PATHS) $(PYMOD) mapgen.doodad_occlusion $(ARGS)
+
+.PHONY: water-splash-audit
+water-splash-audit: ## List the unit actors of the built map without water splashes (ARGS="--map <folder>")
+	$(PATHS) $(PYMOD) audit_water_splashes $(ARGS)
 
 .PHONY: squad-attack-units
 squad-attack-units: ## Rewrite scripts/data/squad_attack_units.json, the melee units that get the squad Attack button, from the stock data (ARGS=--check)
 	$(PATHS) $(PYMOD) mapgen.squad_attack_status $(ARGS)
+
+.PHONY: wasd-hotkeys
+wasd-hotkeys: ## Rewrite scripts/data/wasd_hotkeys.json, unit hotkeys moved off W/A/S/D to Q/E/C/F/V, from the stock data (ARGS=--check)
+	$(PATHS) $(PYMOD) mapgen.wasd_hotkeys $(ARGS)
 
 .PHONY: unit-scale
 unit-scale: ## Rewrite scripts/data/unit_scale_plan.json, the unit scale plan, from scripts/data/unit_scale.json and the stock data (ARGS="--check" | "--report <file>")
@@ -219,6 +247,9 @@ measure-footprints: ## Measure the footprint slices of the sliced models (ARGS=-
 
 measure-rim-falls: ## Measure the rim fall models
 	$(PATHS) $(PYMOD) mapgen.rimfalls.measure $(ARGS)
+
+measure-flora-heights: ## Measure the crushable flora model heights for the crush sink
+	$(PATHS) $(PYMOD) flora.heights $(ARGS)
 
 measure-water-features: ## Measure the water feature models (ARGS=--print)
 	$(PATHS) $(PYMOD) mapgen.waterfeatures.measure $(ARGS)

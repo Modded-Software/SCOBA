@@ -57,28 +57,31 @@ void gf_DbgCamHeightGroup () {
     Wait(1.0, c_timeGame);
     gf_DbgCamSnap("cam_tosh");
 
-    // SCV: a regular unit, its own height.
+    // SCV: the Alt+3 test unit, a squad unit, its own height.
     gf_DbgReset("cam_scv", false, true);
-    gf_HeroSwitchTo(gv_heroScv);
+    gf_TestUnitTake(3);
     Wait(1.5, c_timeGame);
     gf_DbgCamSnap("cam_scv");
 
-    // Viking: flying form, then landed by the hero morph. The landed form
-    // gets its own height, not the flyer's or Tosh's (operator 2026-11-19).
+    // Viking: the Alt+4 test unit, flying, then landed by the stock morph.
+    // The landed form gets its own height. Negative: never the flyer's or
+    // Tosh's (operator 2026-11-19).
     gf_DbgReset("cam_viking_air", false, true);
-    gf_HeroSwitchTo(gv_heroViking);
+    gf_TestUnitTake(4);
     Wait(1.5, c_timeGame);
     gf_DbgCamSnap("cam_viking_air");
     gf_DbgReset("cam_viking_land", false, true);
-    gf_HeroSwitchTo(gv_heroViking);
+    gf_TestUnitTake(4);
     Wait(1.0, c_timeGame);
     BankValueSetFromString(gv_dbgBank, "cam_viking_land", "typeBefore", UnitGetType(gv_tPSUNIT[1]));
-    UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("SCOBAHeroAssaultMode", 0)), c_orderQueueReplace);
+    UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("AssaultMode", 0)), c_orderQueueReplace);
     Wait(5.0, c_timeGame);
     gf_DbgCamSnap("cam_viking_land");
     // Lift again so the next run starts from the flying form.
-    UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("SCOBAHeroFighterMode", 0)), c_orderQueueReplace);
+    UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("FighterMode", 0)), c_orderQueueReplace);
     Wait(4.0, c_timeGame);
+    gf_SquadRestore(1);
+    Wait(1.0, c_timeGame);
 }
 
 // Camera ground clamp (operator 2026-11-23: the camera bounces off the

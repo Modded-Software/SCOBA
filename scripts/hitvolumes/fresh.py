@@ -2,7 +2,7 @@
 
 hitvolumes.measure stays a separate step: it reads the game install, the
 build does not. So measure stores, for each unit type, a key of the map's
-own inputs to its volume, and validate-map recomputes the key from the map
+own inputs to its volume, and the build check recomputes the key from the map
 alone:
 
 - the map's CActorUnit entries on the recorded actor chain, and any map

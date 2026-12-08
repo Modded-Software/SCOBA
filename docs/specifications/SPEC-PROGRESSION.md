@@ -14,8 +14,8 @@ panels are in `ui/`.
 
 - `Tosh`, `Kerrigan` (the parents of `ToshSCOBA`, `KerriganSCOBA`):
   `LifeStart`, `LifeMax`, `EnergyStart`, `EnergyMax` = 100.
-- `SCOBAVikingHero`, `SCOBAVikingHeroAssault`: `LifeStart`, `LifeMax` = 100.
-  The Viking pair has no energy.
+- The custom Viking hero pair is removed (operator 2026-12-07). The Alt+3
+  SCV and Alt+4 Viking are stock units with stock start values.
 
 ## 2. XP (`systems/progress/xp.galaxy`)
 
@@ -298,7 +298,7 @@ One file per subject, with the same stem on each side:
 
 | Scenario | Requirement | What is read |
 | --- | --- | --- |
-| `hero_start` | R-PROG-1, R-PROG-11 | Max and current life and energy of the three heroes and of a fresh unit of each type. The played hero, before any reset: HP regen 1 HP/s. Negative: a Marine is not 100. |
+| `hero_start` | R-PROG-1, R-PROG-11 | Max and current life and energy of Tosh and Kerrigan and of a fresh unit of each type. The played hero, before any reset: HP regen 1 HP/s. Negative: a Marine is not 100. |
 | `stat_pct` | R-PROG-10, 11, 13, 17 | One point per stat alone: the engine property, the value text. The speed point: one stack of `SCOBAStatSpeed` on the hero (`UnitBehaviorCount`); its speed property is raw (O-PROG-27). Negative: the other stats stay; no stack without a speed point; a stat without a point reads +0%. |
 | `stat_regen` | R-PROG-11 | 50 points: 6 HP/s at 100 max HP, 8.5 at 150. The engine heals in a 2 s window. No point: the base alone, 1 HP/s. Negative: not 2 HP/s. |
 | `stat_nocap` | R-PROG-10, 14 | 120 points in max HP: 220. Negative: a row outside 0..5 and a click at 0 points spend nothing. |
@@ -335,7 +335,7 @@ One file per subject, with the same stem on each side:
 | `skills_unit` | R-PROG-63 | Seat 1 has skills 1 and 5, seat 2 has 2 and 4. A fresh Tosh given to seat 1, to seat 2, to nobody and to a player that is no seat (`gf_SkillsApply`): exactly that seat's skills are on, or none. The switch to Kerrigan and back: the body has player 1's skills only (a skill her data lacks cannot be on; raw). The return of seat 2's hero (`gf_HeroReturn`): one fresh unit, with seat 2's skills only, also after the bind. |
 | `skills_refuse` | R-PROG-61, 62 | Negative, each with two points left: a skill of a closed row, a learned skill, an ultimate still closed, the indexes -1, 24 and 99, the players -1 and 8. No pick, nothing changed but the refused count (6: a pick of no seat counts for nobody). No point: an open skill is not picked. Nothing of seat 2 changed. |
 | `skills_ult` | R-PROG-62 | Five skills of tree 1: its ultimate is open and can be picked; the ultimate of tree 0 cannot. Negative: five skills with no tree of three open no ultimate, and none of the four can be picked, with a point left. Raw (O-PROG-28): a tree that reaches three with the fifth-row pick itself; asserted only that the pick is made exactly when the panel offers it. |
-| `tree_order` | R-PROG-64, 66, 67 | The table's offensive slots 2, 6, 10, 14, 18: `HydraliskFrenzy`, `Irradiate`, `MindBlast`, `KarassPsiStorm`, `Implosion`. Negative: `Implosion` and `MindBlast` cannot be the first pick; before a pick skill 18 is closed and gray (`c_triggerControlPropertyDesaturated`), skill 2 open and not gray. The five picks in order: all learned, on the hero, in colour; tree 2 has 5 points. The icons of skills 4, 6, 15 and 16 on the panel and the `Icon` of their buttons in the catalog; the Frenzy button's name key. The command card of `KerriganSCOBA` and `ToshSCOBA` from the unit catalog: each offensive ability once, row 2, columns 0 to 4; the key of each face (`StringExternalHotkey` of its `Hotkey` field) Q E R F V. Negative: no column or key twice. |
+| `tree_order` | R-PROG-64, 66, 67 | The table's offensive slots 2, 6, 10, 14, 18: `HydraliskFrenzy`, `Irradiate`, `MindBlast`, `KarassPsiStorm`, `Implosion`. Negative: `Implosion` and `MindBlast` cannot be the first pick; before a pick skill 18 is closed and gray (`c_triggerControlPropertyDesaturated`), skill 2 open and not gray. The five picks in order: all learned, on the hero, in colour; tree 2 has 5 points. The icons of skills 4, 6, 15 and 16 on the panel and the `Icon` of their buttons in the catalog; the Frenzy button's name key. The command card of `KerriganSCOBA` and `ToshSCOBA` from the unit catalog: each offensive ability once, row 2, columns 0 to 4; the key of each face (`StringExternalHotkey` of its `Hotkey` field) Q E C F V. Negative: no column or key twice. |
 | `tree_berserk` | R-PROG-66 | Tosh learns skill 16 in its row and casts `Frenzy` on a Marine of player 1. Energy spent (10 to 25), the buff on it, 12 to 15 s left. That Marine and a twin without the buff each shoot their own stunned 400-life Zergling for 6 s (in thousandths a fixed holds up to 524287: 3000 wrapped in run 20261202-155633): the buffed one takes off 1.5 times as much (+- 0.15). Negative: the twin has no buff. |
 | `reset_stats` | R-PROG-65, 68 | The Reset buttons are on the stats and abilities panels, shown and enabled, anchored bottom centre with style `SCOBAPanelReset`, tint 100, 55, 0 %; the upgrades panel has none. The hover holds the price. Negative: a plain click shows the hint once and resets nothing. 5 points spent (3 max HP, 1 speed, 1 Random), 1000 minerals, a Ctrl + click (`gv_resetCtrl` set as the key event sets it, the click called as its event calls it): result done, no hint, 500 minerals, every level 0, 5 points free, max life back to its base, no speed buff stack. Negative: 3 points and 299 minerals: refused, nothing changed; nothing spent: nothing paid; a click on the X button resets nothing. Not covered: the real Ctrl key and mouse events (O-PROG-35). |
 | `reset_skills` | R-PROG-65, 68 | Skills 0, 4, 8 picked, 1000 minerals, a Ctrl + click: 700 minerals, no skill learned or on the hero, 3 points free, empty pick order, no tree point, key column at its start, skill 0 open and 4 closed on the panel. Then skills 2 and 6 can be picked. Negative: 2 skills and 199 minerals: refused, nothing changed; nothing learned: nothing paid. |
@@ -493,7 +493,7 @@ Test maps:
   bank, `SCOBAPROGSAVE` (`gv_heroSaveBank`). The runner deletes that bank
   before a run. Each group turns the save off at its end.
 - `scripts/mapgen/hero_save.py` (the build, called by
-  `scripts/validate-map.py`): the switch is true in the played map, the
+  `scripts/mapbuild/validate.py`): the switch is true in the played map, the
   bank name is `SCOBAHERO`, `BankList.xml` lists it for players 1 to 6, and
   every hook is in its file.
 
@@ -577,10 +577,10 @@ Irradiate (skill 6) keeps its stock button; the panel uses that icon,
 
 The command card (R-PROG-67): the skills of one row are exclusive and
 share one slot of the bottom row (`Row="2"`) and one key: row 1 column 0
-Q, row 2 column 1 E, row 3 column 2 R, row 4 column 3 F, row 5 column 4
+Q, row 2 column 1 E, row 3 column 2 C (R before 2026-12-07), row 4 column 3 F, row 5 column 4
 V. The offensive tree follows it in the `Kerrigan` and `Tosh`
 `LayoutButtons` (`UnitData.xml`) and in `GameHotkeys.txt`
-(`HydraliskFrenzy=Q`, `Irradiate=E`, `MindBlast=R`, `PsiStorm=F`,
+(`HydraliskFrenzy=Q`, `Irradiate=E`, `MindBlast=C`, `PsiStorm=F`,
 `Implosion=V`).
 A save holds skill numbers: an older save gets the skill now in its slot.
 
@@ -634,8 +634,8 @@ Code: `systems/progress/kill_line.galaxy`.
 
 - The table (R-PROG-72): `gf_KillLineInit` sets one row per hero type,
   `gf_KillLineSet(unit type, sound)`. `ToshSCOBA`: `Spectre_What`
-  (O-PROG-24). `KerriganSCOBA`: `Kerrigan_What`. `SCOBAVikingHero` and
-  `SCOBAVikingHeroAssault`: `Viking_What`. Up to `c_KILL_LINE_SETS` (8)
+  (O-PROG-24). `KerriganSCOBA`: `Kerrigan_What`. The custom Viking rows
+  are removed (operator 2026-12-07). Up to `c_KILL_LINE_SETS` (8)
   rows.
 - `gt_Bounty` (section 4) calls `gf_KillLine(gf_HeroKillPlayer(killer,
   victim), killer)` at every death. So the line and the bounty have one
@@ -701,7 +701,8 @@ Status: in work. Order of the work:
    `ProtossShieldFull` and `ProtossShieldFacer` with radius 0.35..1.0 and
    damage scale 2.5..22.5 (stock 0.7..2.0 and 5..45). The look is O-PSI-1.
 5. Command card (R-PROG-88): row N of every tree at row 2, column N-1,
-   keys Q E R F V; the ultimates at row 1, column 4, key C. Kerrigan's
+   keys Q E C F V (operator 2026-12-07: R moved to C, R has no hero key);
+   the ultimates at row 1, column 4, key T (was C). Kerrigan's
    `Apocalypse` moved from row 1, column 4 to column 3, so the ultimates'
    slot holds them alone. `Vortex` got its key V.
 

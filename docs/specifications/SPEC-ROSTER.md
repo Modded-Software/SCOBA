@@ -68,8 +68,9 @@ States: `[planned]` = not built; `[built]` = code exists, no test passed;
 
 - Seat 1: the placed `Tosh` is replaced by `ToshSCOBA` (as now). Seats 2
   and 3: `ToshSCOBA` created at the lane spawn when played.
-- Player 1 keeps the developer bodies (Alt+2 Kerrigan, Alt+3 SCV, Alt+4
-  Viking) and the switch keys; `gv_heroActive` is player 1's switch state.
+- Player 1 keeps the developer bodies (Alt+2 Kerrigan; Alt+3 SCV and Alt+4
+  Viking, stock squad units without a seat, SPEC-BASE-AI 4.8) and the
+  switch keys; `gv_heroActive` is player 1's switch state.
 - An unplayed seat: no hero, no pod, no wallet, no intro.
 
 ### 3.4 Per-seat modules

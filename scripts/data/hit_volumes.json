@@ -9796,9 +9796,9 @@
   "Baneling": {
    "actor": "Baneling",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    1.25,
+    1.25,
+    1.25
    ],
    "actors": [
     "Baneling",
@@ -9811,7 +9811,7 @@
    "files": [
     "Assets\\Units\\Zerg\\BanelingEx1\\BanelingEx1.m3"
    ],
-   "inputs": "a632be6234565cc9e97460d9f59da7eea260d19d5da82ec6f6d88df4de307f14",
+   "inputs": "d8b0c18499777a15f80ef944a4ba3c8a6106d828797a2b19f6635ed3311d8417",
    "m3": "Assets\\Units\\Zerg\\BanelingEx1\\BanelingEx1.m3",
    "model": "Baneling",
    "modelScale": [
@@ -9824,62 +9824,62 @@
     "BanelingBase",
     "Unit"
    ],
-   "reach": 0.7214,
+   "reach": 0.9017,
    "scale": [
-    0.88,
-    0.88,
-    0.88
+    1.1,
+    1.1,
+    1.1
    ],
    "shapes": [
     {
      "c": [
       0.0,
-      0.3052,
-      0.3673
+      0.3814,
+      0.4591
      ],
      "k": "sphere",
-     "r": 0.3272
+     "r": 0.409
     },
     {
      "c": [
-      0.2816,
-      -0.392,
-      0.1464
+      0.352,
+      -0.49,
+      0.183
      ],
      "k": "sphere",
-     "r": 0.2387
+     "r": 0.2984
     },
     {
      "c": [
-      -0.2838,
-      -0.356,
-      0.1421
+      -0.3548,
+      -0.445,
+      0.1777
      ],
      "k": "sphere",
-     "r": 0.2387
+     "r": 0.2984
     },
     {
      "c": [
       0.0,
-      -0.0434,
-      0.3765
+      -0.0542,
+      0.4706
      ],
      "k": "sphere",
-     "r": 0.5353
+     "r": 0.6691
     },
     {
      "c": [
-      -0.0007,
-      0.1604,
-      0.1954
+      -0.0009,
+      0.2005,
+      0.2442
      ],
      "k": "sphere",
-     "r": 0.4757
+     "r": 0.5947
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.9118,
-   "zmin": -0.2803
+   "zmax": 1.1397,
+   "zmin": -0.3505
   },
   "BanelingACGluescreenDummy": {
    "actors": [
@@ -9902,9 +9902,9 @@
   "BanelingCocoon": {
    "actor": "BanelingCocoon",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    1.25,
+    1.25,
+    1.25
    ],
    "actors": [
     "BanelingCocoon",
@@ -9917,7 +9917,7 @@
    "files": [
     "Assets\\Units\\Zerg\\BanelingEgg\\BanelingEgg.m3"
    ],
-   "inputs": "e70c5a24008082e422c262ea8b32ce085fc29d96b33671ff18826d82362777ba",
+   "inputs": "e4166d9ce89413c426df493c6416dcc27a96b7d908d6eb9a276051af20c6b4fa",
    "m3": "Assets\\Units\\Zerg\\BanelingEgg\\BanelingEgg.m3",
    "model": "BanelingCocoon",
    "modelScale": [
@@ -9930,26 +9930,26 @@
     "BanelingCocoonBase",
     "Unit"
    ],
-   "reach": 0.5967,
+   "reach": 0.7458,
    "scale": [
-    0.9,
-    0.9,
-    0.9
+    1.125,
+    1.125,
+    1.125
    ],
    "shapes": [
     {
      "c": [
-      0.0023,
+      0.0028,
       0.0,
-      0.2998
+      0.3748
      ],
      "k": "sphere",
-     "r": 0.5944
+     "r": 0.743
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.8942,
-   "zmin": -0.2946
+   "zmax": 1.1178,
+   "zmin": -0.3682
   },
   "BanelingEggNest": {
    "actor": "BanelingEggNest",
@@ -10153,9 +10153,9 @@
   "Banshee": {
    "actor": "Banshee",
    "actorScale": [
-    3.5,
-    3.5,
-    3.5
+    6.0,
+    6.0,
+    6.0
    ],
    "actors": [
     "Banshee",
@@ -10167,7 +10167,7 @@
    "files": [
     "Assets\\Units\\Terran\\Banshee\\Banshee.m3"
    ],
-   "inputs": "f9d2d958016c5309dc769c0fa10942f7c3ef2e3f6b5df88a1a32f4c5240ba42e",
+   "inputs": "8fb02549cc661de94669caa58ed913dbf11b01067756374c5cd616fcb02fd6fd",
    "m3": "Assets\\Units\\Terran\\Banshee\\Banshee.m3",
    "model": "Banshee",
    "modelScale": [
@@ -10180,54 +10180,54 @@
     "BansheeBase",
     "Unit"
    ],
-   "reach": 3.866,
+   "reach": 6.6275,
    "scale": [
-    2.8,
-    2.8,
-    2.8
+    4.8,
+    4.8,
+    4.8
    ],
    "shapes": [
     {
      "c": [
       0.0,
-      0.6983,
-      0.0492
+      1.1971,
+      0.0844
      ],
      "k": "sphere",
-     "r": 2.6826
+     "r": 4.5988
     },
     {
      "a": [
-      -0.0039,
-      -1.5873,
-      0.0335
+      -0.0066,
+      -2.7211,
+      0.0574
      ],
      "b": [
-      -0.0039,
-      2.6464,
-      0.2214
+      -0.0066,
+      4.5368,
+      0.3795
      ],
      "k": "capsule",
-     "r": 1.2196
+     "r": 2.0907
     },
     {
      "a": [
-      -1.0648,
-      -0.9986,
-      -0.3962
+      -1.8253,
+      -1.7119,
+      -0.6792
      ],
      "b": [
-      0.9969,
-      -0.9986,
-      -0.3962
+      1.7089,
+      -1.7119,
+      -0.6792
      ],
      "k": "capsule",
-     "r": 1.0178
+     "r": 1.7447
     }
    ],
    "source": "fuzzy",
-   "zmax": 2.7318,
-   "zmin": -2.6334
+   "zmax": 4.6832,
+   "zmin": -4.5144
   },
   "BansheeACGluescreenDummy": {
    "actors": [
@@ -10823,7 +10823,7 @@
    "files": [
     "Assets\\Units\\Terran\\Battlecruiser_Remastered\\Battlecruiser_Remastered.m3"
    ],
-   "inputs": "6e598e1ba59996878e558dd107d3cdbd0bdd7917231a67684c9034f339af889d",
+   "inputs": "58de349b035e306bdd4e9ea9795a1a41c2efcc75ecbb9800d29c752ccc658b47",
    "m3": "Assets\\Units\\Terran\\Battlecruiser_Remastered\\Battlecruiser_Remastered.m3",
    "model": "Battlecruiser",
    "modelScale": [
@@ -14336,9 +14336,9 @@
   "BroodLord": {
    "actor": "BroodLord",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    8.0,
+    8.0,
+    8.0
    ],
    "actors": [
     "BroodLord",
@@ -14351,7 +14351,7 @@
    "files": [
     "Assets\\Units\\Zerg\\BroodLordEx1\\BroodLordEx1.m3"
    ],
-   "inputs": "1d531b1a191ad733a01e5919a4afb76092a16740b025f3772081871af0c917f8",
+   "inputs": "06abf65ef102badd28960028f66a66365f7ea69cb66dec76fbb0ed26521165cc",
    "m3": "Assets\\Units\\Zerg\\BroodLordEx1\\BroodLordEx1.m3",
    "model": "BroodLordEx1",
    "modelScale": [
@@ -14363,91 +14363,91 @@
     "BroodLordEx1",
     "Unit"
    ],
-   "reach": 1.7358,
+   "reach": 13.8866,
    "scale": [
-    0.8,
-    0.8,
-    0.8
+    6.4,
+    6.4,
+    6.4
    ],
    "shapes": [
     {
      "a": [
       0.0,
-      1.0266,
-      -0.1303
+      8.2131,
+      -1.0422
      ],
      "b": [
       0.0,
-      1.4601,
-      -0.1407
+      11.6812,
+      -1.1257
      ],
      "k": "capsule",
-     "r": 0.2757
+     "r": 2.2054
     },
     {
      "a": [
-      -0.0011,
-      -0.3118,
-      0.0554
+      -0.0092,
+      -2.4941,
+      0.443
      ],
      "b": [
-      -0.0035,
-      0.6741,
-      -0.0583
+      -0.0279,
+      5.3926,
+      -0.4665
      ],
      "k": "capsule",
-     "r": 0.4883
+     "r": 3.9061
     },
     {
      "a": [
-      0.9579,
-      -0.5237,
-      -0.086
+      7.6631,
+      -4.1896,
+      -0.688
      ],
      "b": [
-      0.6093,
-      0.1311,
-      -0.0076
+      4.8741,
+      1.0485,
+      -0.0611
      ],
      "k": "capsule",
-     "r": 0.4365
+     "r": 3.492
     },
     {
      "a": [
-      -1.0024,
-      -0.5056,
-      -0.0863
+      -8.0195,
+      -4.0446,
+      -0.6907
      ],
      "b": [
-      -0.6369,
-      0.14,
-      -0.0085
+      -5.0949,
+      1.1197,
+      -0.0684
      ],
      "k": "capsule",
-     "r": 0.4365
+     "r": 3.4919
     },
     {
      "c": [
-      -0.6368,
-      -0.3343,
-      0.0102
+      -5.0942,
+      -2.6743,
+      0.0818
      ],
      "k": "sphere",
-     "r": 0.4476
+     "r": 3.5808
     },
     {
      "c": [
-      0.6368,
-      -0.3335,
-      0.004
+      5.0943,
+      -2.6681,
+      0.0317
      ],
      "k": "sphere",
-     "r": 0.4476
+     "r": 3.5808
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.5437,
-   "zmin": -0.5466
+   "zmax": 4.3491,
+   "zmin": -4.3726
   },
   "BroodLordACGluescreenDummy": {
    "actors": [
@@ -14464,9 +14464,9 @@
   "BroodLordCocoon": {
    "actor": "BroodLordCocoon",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    8.0,
+    8.0,
+    8.0
    ],
    "actors": [
     "BroodLordCocoon",
@@ -14479,7 +14479,7 @@
    "files": [
     "Assets\\Units\\Zerg\\BroodLordEgg\\BroodLordEgg.m3"
    ],
-   "inputs": "94c415df08bed291b55f10398784c5202c430be26246159d6367d08606702811",
+   "inputs": "ab0a0a391bbb9930750bebd7ab77a746e3eac2dc2253c88477f355e5969ae388",
    "m3": "Assets\\Units\\Zerg\\BroodLordEgg\\BroodLordEgg.m3",
    "model": "BroodLordCocoon",
    "modelScale": [
@@ -14492,26 +14492,26 @@
     "BroodLordCocoonBase",
     "Unit"
    ],
-   "reach": 1.1716,
+   "reach": 9.3731,
    "scale": [
-    0.85,
-    0.85,
-    0.85
+    6.8,
+    6.8,
+    6.8
    ],
    "shapes": [
     {
      "c": [
-      0.0021,
-      -0.1324,
-      -0.0163
+      0.0172,
+      -1.0595,
+      -0.1306
      ],
      "k": "sphere",
-     "r": 1.0392
+     "r": 8.3135
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.0229,
-   "zmin": -1.0555
+   "zmax": 8.1829,
+   "zmin": -8.4441
   },
   "BroodLordEgg": {
    "actor": "BroodLordEgg",
@@ -14791,9 +14791,9 @@
   "Broodling": {
    "actor": "Broodling",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    8.0,
+    8.0,
+    8.0
    ],
    "actors": [
     "Broodling",
@@ -14805,7 +14805,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Symbiote\\Symbiote.m3"
    ],
-   "inputs": "0646bb35d0bc9f5ccccfc804a47eb369a2e5d9a62417204b2e0fa1d874c5f71f",
+   "inputs": "59091982ddc45e0e69d446625e0e2ff56704fd3270be29a5cbfaa21cc0657a26",
    "m3": "Assets\\Units\\Zerg\\Symbiote\\Symbiote.m3",
    "model": "Broodling",
    "modelScale": [
@@ -14818,26 +14818,26 @@
     "BroodlingBase",
     "Unit"
    ],
-   "reach": 0.6447,
+   "reach": 5.1572,
    "scale": [
-    1.0,
-    1.0,
-    1.0
+    8.0,
+    8.0,
+    8.0
    ],
    "shapes": [
     {
      "c": [
-      -0.0111,
-      -0.0811,
-      -0.0079
+      -0.0892,
+      -0.649,
+      -0.0632
      ],
      "k": "sphere",
-     "r": 0.5628
+     "r": 4.5021
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.5549,
-   "zmin": -0.5707
+   "zmax": 4.4389,
+   "zmin": -4.5653
   },
   "BroodlingEscort": {
    "actor": "BroodlingEscort",
@@ -22500,9 +22500,9 @@
   "Corruptor": {
    "actor": "Corruptor",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    4.0,
+    4.0,
+    4.0
    ],
    "actors": [
     "Corruptor",
@@ -22515,7 +22515,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Corruptor\\Corruptor.m3"
    ],
-   "inputs": "8dd5fa776686eb40b922dcbfcbdbc6236cf773190ea552d81113052414d9ac01",
+   "inputs": "b41ecd74c37152baa438ed0e447c06d4d63d4414b1f47123b55946c06fcbd9cb",
    "m3": "Assets\\Units\\Zerg\\Corruptor\\Corruptor.m3",
    "model": "Corruptor",
    "modelScale": [
@@ -22528,59 +22528,59 @@
     "CorruptorBase",
     "Unit"
    ],
-   "reach": 1.3435,
+   "reach": 5.3742,
    "scale": [
-    0.7,
-    0.7,
-    0.7
+    2.8,
+    2.8,
+    2.8
    ],
    "shapes": [
     {
      "a": [
-      -0.0052,
-      -0.2233,
-      0.1134
+      -0.0208,
+      -0.8933,
+      0.4535
      ],
      "b": [
-      -0.0098,
-      0.037,
-      0.1357
+      -0.0393,
+      0.1479,
+      0.5428
      ],
      "k": "capsule",
-     "r": 0.6339
+     "r": 2.5357
     },
     {
      "a": [
-      0.2431,
-      0.253,
-      -0.1146
+      0.9725,
+      1.0119,
+      -0.4583
      ],
      "b": [
-      0.17,
-      0.925,
-      -0.2962
+      0.6799,
+      3.7001,
+      -1.185
      ],
      "k": "capsule",
-     "r": 0.385
+     "r": 1.54
     },
     {
      "a": [
-      -0.2871,
-      0.2542,
-      -0.1148
+      -1.1482,
+      1.0166,
+      -0.4591
      ],
      "b": [
-      -0.2387,
-      0.9283,
-      -0.2968
+      -0.9547,
+      3.7134,
+      -1.1873
      ],
      "k": "capsule",
-     "r": 0.385
+     "r": 1.54
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.7696,
-   "zmin": -0.6818
+   "zmax": 3.0785,
+   "zmin": -2.7273
   },
   "CorruptorACGluescreenDummy": {
    "actors": [
@@ -23894,9 +23894,9 @@
   "Cyclone": {
    "actor": "Cyclone",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "Cyclone",
@@ -23907,7 +23907,7 @@
    "files": [
     "Assets\\Units\\Terran\\Cyclone\\Cyclone.m3"
    ],
-   "inputs": "7995cc4a7a04250eecd4e701ce7411a04182b11c7b9e2a88bc28165ebe635060",
+   "inputs": "7b48985c17212caa8e9b7ce45cc5474de359deb72993b055909e51cb913ef1da",
    "m3": "Assets\\Units\\Terran\\Cyclone\\Cyclone.m3",
    "model": "Cyclone",
    "modelScale": [
@@ -23920,26 +23920,26 @@
     "CycloneBase",
     "Unit"
    ],
-   "reach": 1.099,
+   "reach": 3.2969,
    "scale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "shapes": [
     {
      "c": [
-      -0.0057,
-      -0.0117,
-      0.5578
+      -0.0171,
+      -0.035,
+      1.6733
      ],
      "k": "sphere",
-     "r": 1.086
+     "r": 3.2579
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.6438,
-   "zmin": -0.5282
+   "zmax": 4.9312,
+   "zmin": -1.5846
   },
   "CycloneACGluescreenDummy": {
    "actors": [
@@ -47153,7 +47153,7 @@
    "files": [
     "Assets\\Units\\Terran\\HellionEx1\\HellionEx1.m3"
    ],
-   "inputs": "ff5579f97e242e1bcdad38ec793624efee9755fd79d5c7716d4b705f5ab85ab7",
+   "inputs": "8422b0a834d4074c4e2e07b6fd0ad04ec427101db61ab1e20488aef76f48fd24",
    "m3": "Assets\\Units\\Terran\\HellionEx1\\HellionEx1.m3",
    "model": "Hellion",
    "modelScale": [
@@ -47237,9 +47237,9 @@
   "HellionTank": {
    "actor": "HellionTank",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.0,
+    2.0,
+    2.0
    ],
    "actors": [
     "HellionTank",
@@ -47250,7 +47250,7 @@
    "files": [
     "Assets\\Units\\Terran\\HellionEx1Tank\\HellionEx1Tank.m3"
    ],
-   "inputs": "9617bd2a3da4757d52630092951a81c3155e9a73c04e4ec69ec592645c9ca971",
+   "inputs": "c3004482179e9ac0a23316665545f3a3ae86911b1e6e1ff93a1dca1882ff3b0a",
    "m3": "Assets\\Units\\Terran\\HellionEx1Tank\\HellionEx1Tank.m3",
    "model": "HellionTank",
    "modelScale": [
@@ -47263,80 +47263,80 @@
     "HellionHellbatBase",
     "Unit"
    ],
-   "reach": 1.0938,
+   "reach": 2.1875,
    "scale": [
-    0.75,
-    0.75,
-    0.75
+    1.5,
+    1.5,
+    1.5
    ],
    "shapes": [
     {
      "c": [
-      -0.5642,
-      0.1336,
-      0.636
+      -1.1283,
+      0.2673,
+      1.272
      ],
      "k": "sphere",
-     "r": 0.514
+     "r": 1.028
     },
     {
      "c": [
-      0.534,
-      0.1409,
-      0.63
+      1.068,
+      0.2817,
+      1.26
      ],
      "k": "sphere",
-     "r": 0.514
-    },
-    {
-     "c": [
-      0.0,
-      0.2436,
-      0.8119
-     ],
-     "k": "sphere",
-     "r": 0.5073
+     "r": 1.028
     },
     {
      "c": [
       0.0,
-      0.3519,
-      0.9599
+      0.4871,
+      1.6238
      ],
      "k": "sphere",
-     "r": 0.6637
+     "r": 1.0145
     },
     {
      "c": [
-      -0.0003,
-      0.3625,
-      1.3625
+      0.0,
+      0.7038,
+      1.9197
      ],
      "k": "sphere",
-     "r": 0.4498
+     "r": 1.3273
     },
     {
      "c": [
-      -0.1843,
-      0.1071,
-      0.1852
+      -0.0006,
+      0.7251,
+      2.725
      ],
      "k": "sphere",
-     "r": 0.2948
+     "r": 0.8997
     },
     {
      "c": [
-      0.2006,
-      0.1128,
-      0.1878
+      -0.3686,
+      0.2142,
+      0.3704
      ],
      "k": "sphere",
-     "r": 0.2948
+     "r": 0.5897
+    },
+    {
+     "c": [
+      0.4011,
+      0.2256,
+      0.3756
+     ],
+     "k": "sphere",
+     "r": 0.5897
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.8123,
-   "zmin": -0.1096
+   "zmax": 3.6247,
+   "zmin": -0.2193
   },
   "HelperEmitterSelectionArrow": {
    "actor": "HelperEmitterSelectionArrow",
@@ -53395,9 +53395,9 @@
   "Hydralisk": {
    "actor": "Hydralisk",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.0,
+    2.0,
+    2.0
    ],
    "actors": [
     "Hydralisk",
@@ -53408,7 +53408,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Hydralisk_Remastered\\Hydralisk_Remastered.m3"
    ],
-   "inputs": "670370001e036bf7376d5de43e1f376d375232532f6a137cd25f98f71dedcf37",
+   "inputs": "f06326ea73a404765533db0d372c0bc40291bcd42d25150fad9a924d0a90dc19",
    "m3": "Assets\\Units\\Zerg\\Hydralisk_Remastered\\Hydralisk_Remastered.m3",
    "model": "Hydralisk",
    "modelScale": [
@@ -53421,73 +53421,73 @@
     "HydraliskBase",
     "Unit"
    ],
-   "reach": 1.0566,
+   "reach": 2.1133,
    "scale": [
-    0.75,
-    0.75,
-    0.75
+    1.5,
+    1.5,
+    1.5
    ],
    "shapes": [
     {
      "a": [
-      0.0007,
-      0.2686,
-      0.9295
+      0.0014,
+      0.5371,
+      1.859
      ],
      "b": [
-      0.0023,
-      -0.1338,
-      0.6861
+      0.0046,
+      -0.2676,
+      1.3722
      ],
      "k": "capsule",
-     "r": 0.4413
+     "r": 0.8827
     },
     {
      "a": [
-      -0.3989,
-      -0.6579,
-      0.4327
+      -0.7978,
+      -1.3159,
+      0.8653
      ],
      "b": [
-      -0.3087,
-      -0.0121,
-      0.6943
+      -0.6174,
+      -0.0242,
+      1.3885
      ],
      "k": "capsule",
-     "r": 0.2411
+     "r": 0.4822
     },
     {
      "a": [
-      0.4979,
-      -0.6459,
-      0.4579
+      0.9958,
+      -1.2919,
+      0.9159
      ],
      "b": [
-      0.304,
-      -0.0086,
-      0.6812
+      0.6079,
+      -0.0171,
+      1.3624
      ],
      "k": "capsule",
-     "r": 0.2411
+     "r": 0.4822
     },
     {
      "a": [
       0.0,
-      -0.0623,
-      0.203
+      -0.1246,
+      0.4059
      ],
      "b": [
       0.0,
-      0.6754,
-      0.1366
+      1.3509,
+      0.2733
      ],
      "k": "capsule",
-     "r": 0.3145
+     "r": 0.6289
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.3708,
-   "zmin": -0.1779
+   "zmax": 2.7417,
+   "zmin": -0.3556
   },
   "HydraliskACGluescreenDummy": {
    "actors": [
@@ -53504,9 +53504,9 @@
   "HydraliskBurrowed": {
    "actor": "Hydralisk",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.0,
+    2.0,
+    2.0
    ],
    "actors": [
     "Hydralisk",
@@ -53517,7 +53517,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Hydralisk_Remastered\\Hydralisk_Remastered.m3"
    ],
-   "inputs": "670370001e036bf7376d5de43e1f376d375232532f6a137cd25f98f71dedcf37",
+   "inputs": "219db8f0d35f6b3f2e45152f8f3c30881b30c33087daeb3a675c497c2c122403",
    "m3": "Assets\\Units\\Zerg\\Hydralisk_Remastered\\Hydralisk_Remastered.m3",
    "model": "Hydralisk",
    "modelScale": [
@@ -53530,73 +53530,73 @@
     "HydraliskBase",
     "Unit"
    ],
-   "reach": 1.0566,
+   "reach": 2.1133,
    "scale": [
-    0.75,
-    0.75,
-    0.75
+    1.5,
+    1.5,
+    1.5
    ],
    "shapes": [
     {
      "a": [
-      0.0007,
-      0.2686,
-      0.9295
+      0.0014,
+      0.5371,
+      1.859
      ],
      "b": [
-      0.0023,
-      -0.1338,
-      0.6861
+      0.0046,
+      -0.2676,
+      1.3722
      ],
      "k": "capsule",
-     "r": 0.4413
+     "r": 0.8827
     },
     {
      "a": [
-      -0.3989,
-      -0.6579,
-      0.4327
+      -0.7978,
+      -1.3159,
+      0.8653
      ],
      "b": [
-      -0.3087,
-      -0.0121,
-      0.6943
+      -0.6174,
+      -0.0242,
+      1.3885
      ],
      "k": "capsule",
-     "r": 0.2411
+     "r": 0.4822
     },
     {
      "a": [
-      0.4979,
-      -0.6459,
-      0.4579
+      0.9958,
+      -1.2919,
+      0.9159
      ],
      "b": [
-      0.304,
-      -0.0086,
-      0.6812
+      0.6079,
+      -0.0171,
+      1.3624
      ],
      "k": "capsule",
-     "r": 0.2411
+     "r": 0.4822
     },
     {
      "a": [
       0.0,
-      -0.0623,
-      0.203
+      -0.1246,
+      0.4059
      ],
      "b": [
       0.0,
-      0.6754,
-      0.1366
+      1.3509,
+      0.2733
      ],
      "k": "capsule",
-     "r": 0.3145
+     "r": 0.6289
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.3708,
-   "zmin": -0.1779
+   "zmax": 2.7417,
+   "zmin": -0.3556
   },
   "HydraliskDen": {
    "actor": "HydraliskDen",
@@ -59585,9 +59585,9 @@
   "Infestor": {
    "actor": "Infestor",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.0,
+    2.0,
+    2.0
    ],
    "actors": [
     "Infestor",
@@ -59598,7 +59598,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Infestor_Ex3\\Infestor_Ex3.m3"
    ],
-   "inputs": "181cb85fe2cd65cb86f03b0d96b92df69a0a3d03467df5ab3c5c7e439f03f818",
+   "inputs": "7cb6e9f282f155944d8ed303a1846cb3fbd581f2bc98dcad80172c347f26ab8c",
    "m3": "Assets\\Units\\Zerg\\Infestor_Ex3\\Infestor_Ex3.m3",
    "model": "Infestor",
    "modelScale": [
@@ -59611,80 +59611,80 @@
     "InfestorBase",
     "Unit"
    ],
-   "reach": 1.4106,
+   "reach": 2.8214,
    "scale": [
-    0.85,
-    0.85,
-    0.85
+    1.7,
+    1.7,
+    1.7
    ],
    "shapes": [
     {
      "c": [
-      0.0124,
-      0.8041,
-      0.6387
+      0.0248,
+      1.6083,
+      1.2774
      ],
      "k": "sphere",
-     "r": 0.5957
+     "r": 1.1914
     },
     {
      "c": [
-      -0.3836,
-      -0.7734,
-      0.4871
+      -0.7673,
+      -1.5468,
+      0.9742
      ],
      "k": "sphere",
-     "r": 0.5416
+     "r": 1.0833
     },
     {
      "c": [
-      0.4023,
-      -0.7703,
-      0.4881
+      0.8047,
+      -1.5406,
+      0.9761
      ],
      "k": "sphere",
-     "r": 0.5416
+     "r": 1.0833
     },
     {
      "c": [
-      -0.0001,
-      0.7417,
-      1.3448
+      -0.0003,
+      1.4834,
+      2.6896
      ],
      "k": "sphere",
-     "r": 0.3684
+     "r": 0.7367
     },
     {
      "c": [
-      -0.0001,
-      0.0411,
-      0.8272
+      -0.0003,
+      0.0822,
+      1.6545
      ],
      "k": "sphere",
-     "r": 0.9325
-    },
-    {
-     "c": [
-      0.0,
-      0.0142,
-      0.7171
-     ],
-     "k": "sphere",
-     "r": 0.894
+     "r": 1.865
     },
     {
      "c": [
       0.0,
-      -0.097,
-      0.1154
+      0.0283,
+      1.4342
      ],
      "k": "sphere",
-     "r": 0.9557
+     "r": 1.788
+    },
+    {
+     "c": [
+      0.0,
+      -0.194,
+      0.2309
+     ],
+     "k": "sphere",
+     "r": 1.9114
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.7597,
-   "zmin": -0.8403
+   "zmax": 3.5195,
+   "zmin": -1.6805
   },
   "InfestorBurrowed": {
    "actors": [
@@ -59697,9 +59697,9 @@
   "InfestorTerran": {
    "actor": "InfestorTerran",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.0,
+    2.0,
+    2.0
    ],
    "actors": [
     "InfestorTerran",
@@ -59712,7 +59712,7 @@
    "files": [
     "Assets\\Units\\Zerg\\InfestedMarine_Ex3\\InfestedMarine_Ex3.m3"
    ],
-   "inputs": "6fc43d53c5c7f0e3f7671901c693cda19cf25354fa5aa2bb818460f256db97d0",
+   "inputs": "01289f13fcbfcf1f9c171d9e3300258ea3faad97f1d4e2cf64b34e354381d433",
    "m3": "Assets\\Units\\Zerg\\InfestedMarine_Ex3\\InfestedMarine_Ex3.m3",
    "model": "InfestorTerran",
    "modelScale": [
@@ -59725,90 +59725,90 @@
     "InfestorTerranBase",
     "Unit"
    ],
-   "reach": 0.8052,
+   "reach": 1.6104,
    "scale": [
-    1.0,
-    1.0,
-    1.0
+    2.0,
+    2.0,
+    2.0
    ],
    "shapes": [
     {
      "a": [
-      -0.2525,
-      -0.4623,
-      0.1741
+      -0.5051,
+      -0.9247,
+      0.3482
      ],
      "b": [
-      -0.2674,
-      -0.0818,
-      0.4871
+      -0.5347,
+      -0.1637,
+      0.9742
      ],
      "k": "capsule",
-     "r": 0.1904
+     "r": 0.3808
     },
     {
      "c": [
-      0.4404,
-      -0.0148,
-      0.5273
+      0.8808,
+      -0.0297,
+      1.0546
      ],
      "k": "sphere",
-     "r": 0.3646
+     "r": 0.7291
     },
     {
      "c": [
-      0.3236,
-      0.0918,
-      1.0704
+      0.6471,
+      0.1836,
+      2.1408
      ],
      "k": "sphere",
-     "r": 0.2622
+     "r": 0.5245
     },
     {
      "a": [
-      -0.1136,
-      0.1252,
-      0.6681
+      -0.2271,
+      0.2505,
+      1.3363
      ],
      "b": [
-      0.161,
-      0.1122,
-      0.7243
+      0.3219,
+      0.2244,
+      1.4487
      ],
      "k": "capsule",
-     "r": 0.3346
+     "r": 0.6692
     },
     {
      "c": [
-      -0.2021,
-      0.1682,
-      1.0764
+      -0.4041,
+      0.3364,
+      2.1528
      ],
      "k": "sphere",
-     "r": 0.3477
+     "r": 0.6953
     },
     {
      "c": [
-      -0.1041,
-      0.0744,
-      0.1726
+      -0.2082,
+      0.1489,
+      0.3452
      ],
      "k": "sphere",
-     "r": 0.2816
+     "r": 0.5632
     },
     {
      "c": [
-      0.1461,
-      0.0574,
-      0.1617
+      0.2922,
+      0.1148,
+      0.3235
      ],
      "k": "sphere",
-     "r": 0.2965
+     "r": 0.593
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.4241,
-   "zmin": -0.1348
+   "zmax": 2.8481,
+   "zmin": -0.2695
   },
   "InfestorTerranBurrowed": {
    "actors": [],
@@ -66772,9 +66772,9 @@
   "Liberator": {
    "actor": "Liberator",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    6.0,
+    6.0,
+    6.0
    ],
    "actors": [
     "Liberator",
@@ -66785,7 +66785,7 @@
    "files": [
     "Assets\\Units\\Terran\\Liberator\\Liberator.m3"
    ],
-   "inputs": "bc9454fcc32e6c816ec7d473d264ac999ee62aba62d466b713d0b226f58c224c",
+   "inputs": "5af85a49468e2fa7bf5baa01cf8bd70ffcc4b714bbe5981450ba5638c6362489",
    "m3": "Assets\\Units\\Terran\\Liberator\\Liberator.m3",
    "model": "Liberator",
    "modelScale": [
@@ -66798,33 +66798,33 @@
     "LiberatorBase",
     "Unit"
    ],
-   "reach": 1.4688,
+   "reach": 8.8131,
    "scale": [
-    1.0,
-    1.0,
-    1.0
+    6.0,
+    6.0,
+    6.0
    ],
    "shapes": [
     {
      "c": [
-      -0.0092,
-      0.1839,
+      -0.0552,
+      1.1036,
       0.0
      ],
      "k": "sphere",
-     "r": 1.2847
+     "r": 7.7081
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.2847,
-   "zmin": -1.2847
+   "zmax": 7.7081,
+   "zmin": -7.7081
   },
   "LiberatorAG": {
    "actor": "LiberatorAG",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    6.0,
+    6.0,
+    6.0
    ],
    "actors": [
     "LiberatorAG",
@@ -66835,7 +66835,7 @@
    "files": [
     "Assets\\Units\\Terran\\Liberator\\Liberator.m3"
    ],
-   "inputs": "c3cc8db77c444e3bb70c81672ad61e9692e7eae446d118a68b0491079c4773ef",
+   "inputs": "7221c080029a142415a42999c86117e7788712d7b2edd5bb508ffd277321f220",
    "m3": "Assets\\Units\\Terran\\Liberator\\Liberator.m3",
    "model": "LiberatorAG",
    "modelScale": [
@@ -66848,26 +66848,26 @@
     "LiberatorAGBase",
     "Unit"
    ],
-   "reach": 1.4688,
+   "reach": 8.8131,
    "scale": [
-    1.0,
-    1.0,
-    1.0
+    6.0,
+    6.0,
+    6.0
    ],
    "shapes": [
     {
      "c": [
-      -0.0092,
-      0.1839,
+      -0.0552,
+      1.1036,
       0.0
      ],
      "k": "sphere",
-     "r": 1.2847
+     "r": 7.7081
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.2847,
-   "zmin": -1.2847
+   "zmax": 7.7081,
+   "zmin": -7.7081
   },
   "LiberatorSkinPreview": {
    "actor": "LiberatorSkinPreview",
@@ -68207,9 +68207,9 @@
   "LocustMP": {
    "actor": "LocustMP",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "LocustMP",
@@ -68222,7 +68222,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHostSpawn\\SwarmHostSpawn.m3"
    ],
-   "inputs": "9e288a62f87e4179b778ca0047cd4a46cb39e77c3aeba16e67224297b1cd67a9",
+   "inputs": "6c4638696a1f4c10e3f90a52b22a9a6df22e0808ff38db61b24f95f6559abb0c",
    "m3": "Assets\\Units\\Zerg\\SwarmHostSpawn\\SwarmHostSpawn.m3",
    "model": "LocustMP",
    "modelScale": [
@@ -68235,51 +68235,51 @@
     "LocustBase",
     "Unit"
    ],
-   "reach": 0.6305,
+   "reach": 1.8914,
    "scale": [
-    0.9,
-    0.9,
-    0.9
+    2.7,
+    2.7,
+    2.7
    ],
    "shapes": [
     {
      "c": [
-      -0.1898,
-      -0.2478,
-      0.1443
+      -0.5694,
+      -0.7434,
+      0.4329
      ],
      "k": "sphere",
-     "r": 0.2679
+     "r": 0.8036
     },
     {
      "c": [
-      0.1898,
-      -0.2478,
-      0.1443
+      0.5694,
+      -0.7434,
+      0.4329
      ],
      "k": "sphere",
-     "r": 0.2679
+     "r": 0.8036
     },
     {
      "c": [
       0.0,
-      0.1187,
-      0.2648
+      0.356,
+      0.7944
      ],
      "k": "sphere",
-     "r": 0.5118
+     "r": 1.5354
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.7766,
-   "zmin": -0.247
+   "zmax": 2.3298,
+   "zmin": -0.741
   },
   "LocustMPFlying": {
    "actor": "LocustMPFlying",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "LocustMPFlying",
@@ -68290,7 +68290,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHostSpawnFlyer\\SwarmHostSpawnFlyer.m3"
    ],
-   "inputs": "b9302562ee56122ae61153d83743081efa9fb92b3ec18d85b56be793cd972605",
+   "inputs": "f5a60e9e13abfafc7bd73e8a07be1ffc50f35af9dd60d0f42c9a13e2456c0091",
    "m3": "Assets\\Units\\Zerg\\SwarmHostSpawnFlyer\\SwarmHostSpawnFlyer.m3",
    "model": "LocustMPFlying",
    "modelScale": [
@@ -68303,35 +68303,35 @@
     "LocustFlyerBase",
     "Unit"
    ],
-   "reach": 1.0152,
+   "reach": 3.0455,
    "scale": [
-    0.9,
-    0.9,
-    0.9
+    2.7,
+    2.7,
+    2.7
    ],
    "shapes": [
     {
      "c": [
       0.0,
-      -0.0643,
-      0.0178
+      -0.1928,
+      0.0534
      ],
      "k": "sphere",
-     "r": 0.4491
+     "r": 1.3473
     },
     {
      "c": [
       0.0,
-      0.3802,
-      0.1329
+      1.1405,
+      0.3987
      ],
      "k": "sphere",
-     "r": 0.635
+     "r": 1.905
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.7679,
-   "zmin": -0.5021
+   "zmax": 2.3037,
+   "zmin": -1.5063
   },
   "LocustMPPrecursor": {
    "actor": "LocustMPPrecursor",
@@ -68948,9 +68948,9 @@
   "LurkerMP": {
    "actor": "LurkerMP",
    "actorScale": [
-    2.0,
-    2.0,
-    2.0
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "LurkerMP",
@@ -68963,7 +68963,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Lurker_Ex2\\Lurker_Ex2.m3"
    ],
-   "inputs": "cf6e5010b6eb53804250dab1ea574aea1f1891b856ba90229068c07cfb80b4b6",
+   "inputs": "52a16656e2fe6e12ed0c7d94d8abdefd12e90ff2c148fac87ff3fb61a2034697",
    "m3": "Assets\\Units\\Zerg\\Lurker_Ex2\\Lurker_Ex2.m3",
    "model": "LurkerMP",
    "modelScale": [
@@ -68976,62 +68976,62 @@
     "LurkerBase",
     "Unit"
    ],
-   "reach": 3.7561,
+   "reach": 5.6342,
    "scale": [
-    2.5,
-    2.5,
-    2.5
+    3.75,
+    3.75,
+    3.75
    ],
    "shapes": [
     {
      "c": [
-      0.0948,
-      -2.3193,
-      1.2732
+      0.1422,
+      -3.479,
+      1.9097
      ],
      "k": "sphere",
-     "r": 1.4349
+     "r": 2.1523
     },
     {
      "c": [
-      -0.6589,
-      -2.0401,
-      0.7306
+      -0.9884,
+      -3.0602,
+      1.0959
      ],
      "k": "sphere",
-     "r": 1.0703
+     "r": 1.6055
     },
     {
      "c": [
-      0.9799,
-      -1.8895,
-      1.0161
+      1.4698,
+      -2.8342,
+      1.5242
      ],
      "k": "sphere",
-     "r": 1.0703
+     "r": 1.6055
     },
     {
      "c": [
-      -0.1311,
-      -1.1347,
-      2.054
+      -0.1967,
+      -1.7021,
+      3.081
      ],
      "k": "sphere",
-     "r": 1.7504
+     "r": 2.6255
     },
     {
      "c": [
-      -0.0336,
-      0.117,
-      0.4205
+      -0.0503,
+      0.1756,
+      0.6307
      ],
      "k": "sphere",
-     "r": 2.3874
+     "r": 3.5811
     }
    ],
    "source": "fuzzy",
-   "zmax": 3.8044,
-   "zmin": -1.9669
+   "zmax": 5.7065,
+   "zmin": -2.9504
   },
   "LurkerMPBurrowed": {
    "actors": [],
@@ -69042,9 +69042,9 @@
   "LurkerMPEgg": {
    "actor": "LurkerMPEgg",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "LurkerMPEgg",
@@ -69057,7 +69057,7 @@
    "files": [
     "Assets\\Units\\Zerg\\LurkerEgg\\LurkerEgg.m3"
    ],
-   "inputs": "37b3ba8f8547d5468e857517182b042b1c5af069179654539f787cbe68b04f54",
+   "inputs": "b0061d266ee44f0ee9fddf263fd8315201f8409df026c4ad59b2e11ac9520543",
    "m3": "Assets\\Units\\Zerg\\LurkerEgg\\LurkerEgg.m3",
    "model": "LurkerMPEgg",
    "modelScale": [
@@ -69070,26 +69070,26 @@
     "LurkerCocoonBase",
     "Unit"
    ],
-   "reach": 0.7819,
+   "reach": 2.3459,
    "scale": [
-    0.85,
-    0.85,
-    0.85
+    2.55,
+    2.55,
+    2.55
    ],
    "shapes": [
     {
      "c": [
-      0.0021,
-      0.0062,
-      0.2643
+      0.0064,
+      0.0185,
+      0.7929
      ],
      "k": "sphere",
-     "r": 0.7754
+     "r": 2.3263
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.0397,
-   "zmin": -0.5111
+   "zmax": 3.1192,
+   "zmin": -1.5334
   },
   "Lyote": {
    "actor": "Lyote",
@@ -70344,9 +70344,9 @@
   "Medivac": {
    "actor": "Medivac",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    4.0,
+    4.0,
+    4.0
    ],
    "actors": [
     "Medivac",
@@ -70358,7 +70358,7 @@
    "files": [
     "Assets\\Units\\Terran\\MedivacEX1\\MedivacEX1.m3"
    ],
-   "inputs": "be004f367d1168127d62de90073f2bcc5cda78f316973b51070321e929a87fa8",
+   "inputs": "4d10f4200dc3630376314e12ea344fc913b87687a636ea6c704c1550f066f2df",
    "m3": "Assets\\Units\\Terran\\MedivacEX1\\MedivacEX1.m3",
    "model": "Medivac",
    "modelScale": [
@@ -70371,23 +70371,23 @@
     "MedivacBase",
     "Unit"
    ],
-   "reach": 1.3283,
+   "reach": 5.3133,
    "scale": [
-    0.7,
-    0.7,
-    0.7
+    2.8,
+    2.8,
+    2.8
    ],
    "shapes": [
     {
      "c": [
-      0.0246,
-      -0.2125,
-      0.066
+      0.0985,
+      -0.85,
+      0.264
      ],
      "h": [
-      0.7424,
-      0.7764,
-      0.2966
+      2.9696,
+      3.1055,
+      1.1866
      ],
      "k": "box",
      "u": [
@@ -70410,17 +70410,17 @@
     },
     {
      "c": [
-      0.0246,
-      0.7841,
-      0.1883
+      0.0985,
+      3.1364,
+      0.7531
      ],
      "k": "sphere",
-     "r": 0.4217
+     "r": 1.6866
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.1804,
-   "zmin": -1.0484
+   "zmax": 4.7217,
+   "zmin": -4.1937
   },
   "MedivacMengskACGluescreenDummy": {
    "actors": [
@@ -77257,9 +77257,9 @@
   "Mutalisk": {
    "actor": "Mutalisk",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    4.0,
+    4.0,
+    4.0
    ],
    "actors": [
     "Mutalisk",
@@ -77271,7 +77271,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Mutalisk\\Mutalisk.m3"
    ],
-   "inputs": "b3f7ea37177fe3442509ce408fe3990ae1d739ddabd3261fc8b2ef308c0793bf",
+   "inputs": "79aefc493e94f6bf0dd83631793f08feb500b03a6d5b93c3882d33b5be9466bf",
    "m3": "Assets\\Units\\Zerg\\Mutalisk\\Mutalisk.m3",
    "model": "Mutalisk",
    "modelScale": [
@@ -77284,23 +77284,23 @@
     "MutaliskBase",
     "Unit"
    ],
-   "reach": 1.4164,
+   "reach": 5.6659,
    "scale": [
-    0.66,
-    0.66,
-    0.66
+    2.64,
+    2.64,
+    2.64
    ],
    "shapes": [
     {
      "c": [
-      -0.6752,
-      0.323,
-      0.5436
+      -2.7009,
+      1.2921,
+      2.1744
      ],
      "h": [
-      0.5784,
-      0.33,
-      0.0521
+      2.3136,
+      1.32,
+      0.2086
      ],
      "k": "box",
      "u": [
@@ -77323,14 +77323,14 @@
     },
     {
      "c": [
-      0.6891,
-      0.304,
-      0.5488
+      2.7565,
+      1.2161,
+      2.1953
      ],
      "h": [
-      0.5463,
-      0.33,
-      0.0521
+      2.1853,
+      1.32,
+      0.2086
      ],
      "k": "box",
      "u": [
@@ -77354,39 +77354,39 @@
     {
      "c": [
       0.0,
-      0.1285,
-      0.647
+      0.5139,
+      2.588
      ],
      "k": "sphere",
-     "r": 0.4632
+     "r": 1.8529
     },
     {
      "a": [
       0.0,
-      0.2149,
-      -0.0585
+      0.8596,
+      -0.2342
      ],
      "b": [
-      -0.0013,
-      -0.3262,
-      -0.0503
+      -0.0053,
+      -1.3048,
+      -0.2013
      ],
      "k": "capsule",
-     "r": 0.2356
+     "r": 0.9423
     },
     {
      "c": [
       0.0,
-      0.3962,
-      0.2903
+      1.5849,
+      1.1613
      ],
      "k": "sphere",
-     "r": 0.4801
+     "r": 1.9205
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.2116,
-   "zmin": -0.2941
+   "zmax": 4.8462,
+   "zmin": -1.1765
   },
   "MutaliskACGluescreenDummy": {
    "actors": [
@@ -98635,7 +98635,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Queen\\Queen.m3"
    ],
-   "inputs": "757d5e2087aaa421552e823a0845ed185c3c0959acad3c0a2130745742d38fe4",
+   "inputs": "d1dbcd65d1e99decd4e7784fad0f170b45953c7b8e1ff2924bbbb2b1ff404692",
    "m3": "Assets\\Units\\Zerg\\Queen\\Queen.m3",
    "model": "Queen",
    "modelScale": [
@@ -98760,7 +98760,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Queen\\Queen.m3"
    ],
-   "inputs": "042ff9572767f23bb308a4474598c2184e117e4b23ea9d9d0319bbde6f8a3b8c",
+   "inputs": "171dcdccf44753c011ef49c22d7e947d7a90aaeadc180949938b7ff8cd6b680a",
    "m3": "Assets\\Units\\Zerg\\Queen\\Queen.m3",
    "model": "Queen",
    "modelScale": [
@@ -99672,9 +99672,9 @@
   "Ravager": {
    "actor": "Ravager",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "Ravager",
@@ -99687,7 +99687,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Ravager\\Ravager.m3"
    ],
-   "inputs": "bb53c4ab0d12e9c686eab9f6b9c896681e543fc9fe444e310b6f010b15c27f56",
+   "inputs": "cb6fe4602b3de60b86d4946a750671e2872a9f595dd04af903aebff8817d0d53",
    "m3": "Assets\\Units\\Zerg\\Ravager\\Ravager.m3",
    "model": "Ravager",
    "modelScale": [
@@ -99700,115 +99700,115 @@
     "RavagerBase",
     "Unit"
    ],
-   "reach": 1.6753,
+   "reach": 5.026,
    "scale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "shapes": [
     {
      "a": [
-      -0.6806,
-      -0.7889,
-      0.6169
+      -2.0418,
+      -2.3667,
+      1.8506
      ],
      "b": [
-      -0.845,
-      -1.092,
-      0.3986
+      -2.5349,
+      -3.2761,
+      1.1958
      ],
      "k": "capsule",
-     "r": 0.1811
+     "r": 0.5434
     },
     {
      "a": [
-      0.647,
-      -0.7926,
-      0.6142
+      1.9411,
+      -2.3778,
+      1.8425
      ],
      "b": [
-      0.8101,
-      -1.0961,
-      0.3954
+      2.4302,
+      -3.2882,
+      1.1861
      ],
      "k": "capsule",
-     "r": 0.1811
+     "r": 0.5434
     },
     {
      "a": [
-      -0.9936,
-      0.2336,
-      0.4761
+      -2.9808,
+      0.7008,
+      1.4284
      ],
      "b": [
-      -1.2993,
-      0.2332,
-      0.2057
+      -3.8978,
+      0.6995,
+      0.6171
      ],
      "k": "capsule",
-     "r": 0.1811
+     "r": 0.5434
     },
     {
      "a": [
-      0.9919,
-      0.2264,
-      0.4994
+      2.9758,
+      0.6791,
+      1.4982
      ],
      "b": [
-      1.2778,
-      0.2271,
-      0.2081
+      3.8334,
+      0.6813,
+      0.6244
      ],
      "k": "capsule",
-     "r": 0.1811
+     "r": 0.5434
     },
     {
      "a": [
-      -0.6787,
-      0.9797,
-      0.4915
+      -2.0361,
+      2.9391,
+      1.4745
      ],
      "b": [
-      -0.884,
-      1.2047,
-      0.2198
+      -2.6519,
+      3.614,
+      0.6594
      ],
      "k": "capsule",
-     "r": 0.1811
+     "r": 0.5434
     },
     {
      "a": [
-      0.6228,
-      0.9649,
-      0.5094
+      1.8685,
+      2.8947,
+      1.5283
      ],
      "b": [
-      0.843,
-      1.1839,
-      0.2446
+      2.5289,
+      3.5518,
+      0.7338
      ],
      "k": "capsule",
-     "r": 0.1811
+     "r": 0.5434
     },
     {
      "a": [
-      0.0106,
-      -0.0707,
-      0.7432
+      0.0318,
+      -0.2121,
+      2.2296
      ],
      "b": [
-      0.0106,
-      0.3741,
-      0.7553
+      0.0318,
+      1.1223,
+      2.2659
      ],
      "k": "capsule",
-     "r": 0.8277
+     "r": 2.4832
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.583,
-   "zmin": -0.0845
+   "zmax": 4.7491,
+   "zmin": -0.2536
   },
   "RavagerACGluescreenDummy": {
    "actors": [
@@ -99831,9 +99831,9 @@
   "RavagerCocoon": {
    "actor": "RavagerCocoon",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "RavagerCocoon",
@@ -99846,7 +99846,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Ravager_Egg\\Ravager_Egg.m3"
    ],
-   "inputs": "c801d273359befa6dfa4b9d8a46e404ffdbc9f6a35f3da42bda1bc8fa0c0e960",
+   "inputs": "a0fc02785196c4af45ccd470aebb56150f427b9715fbfd1f0797e67cab9ae00b",
    "m3": "Assets\\Units\\Zerg\\Ravager_Egg\\Ravager_Egg.m3",
    "model": "RavagerCocoon",
    "modelScale": [
@@ -99859,26 +99859,26 @@
     "RavagerCocoonBase",
     "Unit"
    ],
-   "reach": 0.663,
+   "reach": 1.9889,
    "scale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "shapes": [
     {
      "c": [
-      -0.0236,
-      -0.0471,
-      0.5084
+      -0.0707,
+      -0.1414,
+      1.5252
      ],
      "k": "sphere",
-     "r": 0.6103
+     "r": 1.8308
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.1187,
-   "zmin": -0.1019
+   "zmax": 3.356,
+   "zmin": -0.3056
   },
   "Ravasaur": {
    "actor": "Ravasaur",
@@ -99993,9 +99993,9 @@
   "Raven": {
    "actor": "Raven",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    4.0,
+    4.0,
+    4.0
    ],
    "actors": [
     "Raven",
@@ -100007,7 +100007,7 @@
    "files": [
     "Assets\\Units\\Terran\\Raven\\Raven.m3"
    ],
-   "inputs": "e42be1b2de1b571b960f30b0546ef7a6bbbeddcffcbf2fb474143809792f73f7",
+   "inputs": "bb8512ed19825570a4e75edf3665c6069130eab2eb9016d4ba082ee5fdb44247",
    "m3": "Assets\\Units\\Terran\\Raven\\Raven.m3",
    "model": "Raven",
    "modelScale": [
@@ -100020,87 +100020,87 @@
     "RavenBase",
     "Unit"
    ],
-   "reach": 1.286,
+   "reach": 5.1438,
    "scale": [
-    0.8,
-    0.8,
-    0.8
+    3.2,
+    3.2,
+    3.2
    ],
    "shapes": [
     {
      "a": [
-      -0.3458,
-      -0.4326,
-      0.1052
+      -1.3831,
+      -1.7305,
+      0.4208
      ],
      "b": [
-      -0.6559,
-      0.8035,
-      0.5513
+      -2.6237,
+      3.2141,
+      2.2052
      ],
      "k": "capsule",
-     "r": 0.2238
+     "r": 0.8953
     },
     {
      "a": [
-      0.3458,
-      -0.4492,
-      -0.0289
+      1.3831,
+      -1.797,
+      -0.1157
      ],
      "b": [
-      0.5741,
-      0.3232,
-      -0.3891
+      2.2965,
+      1.2926,
+      -1.5564
      ],
      "k": "capsule",
-     "r": 0.2151
+     "r": 0.8604
     },
     {
      "a": [
-      0.3588,
-      -0.4423,
-      0.1023
+      1.4351,
+      -1.7692,
+      0.4093
      ],
      "b": [
-      0.7128,
-      0.7992,
-      0.5542
+      2.8511,
+      3.1967,
+      2.2167
      ],
      "k": "capsule",
-     "r": 0.2151
+     "r": 0.8604
     },
     {
      "a": [
-      -0.3403,
-      -0.4466,
-      -0.0289
+      -1.3612,
+      -1.7865,
+      -0.1157
      ],
      "b": [
-      -0.5287,
-      0.3365,
-      -0.3891
+      -2.1149,
+      1.3458,
+      -1.5564
      ],
      "k": "capsule",
-     "r": 0.2151
+     "r": 0.8604
     },
     {
      "a": [
-      0.031,
-      0.0725,
-      0.0978
+      0.124,
+      0.2899,
+      0.3914
      ],
      "b": [
-      0.031,
-      0.5695,
-      0.0978
+      0.124,
+      2.2778,
+      0.3914
      ],
      "k": "capsule",
-     "r": 0.4022
+     "r": 1.6089
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.7751,
-   "zmin": -0.6042
+   "zmax": 3.1005,
+   "zmin": -2.4168
   },
   "RavenTypeIIACGluescreenDummy": {
    "actors": [
@@ -102725,7 +102725,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Roach\\Roach.m3"
    ],
-   "inputs": "8f82c0b937d0780051750cebd85d3a046081c40e30da367bc22118367d0d9d20",
+   "inputs": "e736d60df208061a62f2bce29511f112cabe11ddf689938c3fa066bdd4b04eb7",
    "m3": "Assets\\Units\\Zerg\\Roach\\Roach.m3",
    "model": "Roach",
    "modelScale": [
@@ -102820,7 +102820,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Roach\\Roach.m3"
    ],
-   "inputs": "dd1d91541a2476cb9f08efb8ab3e1d278adb6a5e85e728776b77975a3a483f82",
+   "inputs": "dbae191b88957bc234c978db938eefe84e6f907e1c8e5ae10204857f84de58bf",
    "m3": "Assets\\Units\\Zerg\\Roach\\Roach.m3",
    "model": "Roach",
    "modelScale": [
@@ -104494,168 +104494,6 @@
    "source": "bounds",
    "zmax": 107.0848,
    "zmin": -73.4516
-  },
-  "SCOBAVikingHero": {
-   "actor": "SCOBAVikingHero",
-   "actorScale": [
-    3.0,
-    3.0,
-    3.0
-   ],
-   "actors": [
-    "SCOBAVikingHero",
-    "GenericUnitMorph",
-    "GenericUnitStandard",
-    "GenericUnitBase",
-    "GenericUnitSelectable",
-    "GenericUnitMinimal"
-   ],
-   "files": [
-    "Assets\\Units\\Terran\\VikingFighter\\VikingFighter.m3"
-   ],
-   "inputs": "dda618616ada9aff0f991e7695480a45a4f903b4b06aa93a90831f6fedee76d9",
-   "m3": "Assets\\Units\\Terran\\VikingFighter\\VikingFighter.m3",
-   "model": "VikingFighter",
-   "modelScale": [
-    0.85,
-    0.85,
-    0.85
-   ],
-   "models": [
-    "VikingFighter",
-    "VikingFighterBase",
-    "Unit"
-   ],
-   "reach": 3.4305,
-   "scale": [
-    2.55,
-    2.55,
-    2.55
-   ],
-   "shapes": [
-    {
-     "c": [
-      0.0,
-      -0.1096,
-      0.3004
-     ],
-     "k": "sphere",
-     "r": 2.6803
-    },
-    {
-     "c": [
-      0.0,
-      -0.3273,
-      -0.3393
-     ],
-     "k": "sphere",
-     "r": 3.1032
-    },
-    {
-     "c": [
-      -1.4132,
-      0.3958,
-      0.5701
-     ],
-     "k": "sphere",
-     "r": 1.2147
-    },
-    {
-     "c": [
-      1.3607,
-      0.3958,
-      0.5701
-     ],
-     "k": "sphere",
-     "r": 1.2147
-    }
-   ],
-   "source": "fuzzy",
-   "zmax": 2.9807,
-   "zmin": -3.4425
-  },
-  "SCOBAVikingHeroAssault": {
-   "actor": "SCOBAVikingHeroAssault",
-   "actorScale": [
-    3.0,
-    3.0,
-    3.0
-   ],
-   "actors": [
-    "SCOBAVikingHeroAssault",
-    "GenericUnitBase",
-    "GenericUnitSelectable",
-    "GenericUnitMinimal"
-   ],
-   "files": [
-    "Assets\\Units\\Terran\\VikingAssault\\VikingAssault.m3"
-   ],
-   "inputs": "06ea81674eb7d6e0fdbda33109c1b17a969f0d9672f6e721417ef833eed4acb0",
-   "m3": "Assets\\Units\\Terran\\VikingAssault\\VikingAssault.m3",
-   "model": "VikingAssault",
-   "modelScale": [
-    0.85,
-    0.85,
-    0.85
-   ],
-   "models": [
-    "VikingAssault",
-    "VikingAssaultBase",
-    "Unit"
-   ],
-   "reach": 2.8537,
-   "scale": [
-    2.55,
-    2.55,
-    2.55
-   ],
-   "shapes": [
-    {
-     "a": [
-      -1.6418,
-      0.3185,
-      1.8705
-     ],
-     "b": [
-      -1.6418,
-      -1.6249,
-      1.8759
-     ],
-     "k": "capsule",
-     "r": 0.5438
-    },
-    {
-     "a": [
-      1.5431,
-      0.3185,
-      1.8705
-     ],
-     "b": [
-      1.5431,
-      -1.6249,
-      1.8759
-     ],
-     "k": "capsule",
-     "r": 0.5438
-    },
-    {
-     "a": [
-      -0.0128,
-      0.1576,
-      0.4044
-     ],
-     "b": [
-      -0.0128,
-      0.1576,
-      1.7345
-     ],
-     "k": "capsule",
-     "r": 2.4091
-    }
-   ],
-   "source": "fuzzy",
-   "zmax": 4.1436,
-   "zmin": -2.0047
   },
   "SCOBAVistaOverlord": {
    "actor": "SCOBAVistaOverlord",
@@ -166674,9 +166512,9 @@
   "SiegeTank": {
    "actor": "SiegeTank",
    "actorScale": [
-    2.5,
-    2.5,
-    2.5
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "SiegeTank",
@@ -166689,7 +166527,7 @@
    "files": [
     "Assets\\Units\\Terran\\TankEx1\\TankEx1.m3"
    ],
-   "inputs": "e4e3bca35b850f908e7b9adbe71a6cc10319376d8b5088890f034b3a6255374a",
+   "inputs": "01cb5d8d9d8f143f550297862ba639943e1eaba2b61cf1b515c6f059712fbc37",
    "m3": "Assets\\Units\\Terran\\TankEx1\\TankEx1.m3",
    "model": "SiegeTank",
    "modelScale": [
@@ -166702,23 +166540,23 @@
     "SiegeTankBase",
     "Unit"
    ],
-   "reach": 3.754,
+   "reach": 4.5048,
    "scale": [
-    2.0,
-    2.0,
-    2.0
+    2.4,
+    2.4,
+    2.4
    ],
    "shapes": [
     {
      "c": [
-      -0.0118,
-      -0.7556,
-      2.1532
+      -0.0141,
+      -0.9068,
+      2.5838
      ],
      "h": [
-      0.9505,
-      1.862,
-      0.3835
+      1.1406,
+      2.2344,
+      0.4602
      ],
      "k": "box",
      "u": [
@@ -166741,14 +166579,14 @@
     },
     {
      "c": [
-      -0.0274,
-      0.8163,
-      0.7312
+      -0.0328,
+      0.9795,
+      0.8774
      ],
      "h": [
-      1.3119,
-      1.8212,
-      0.7826
+      1.5743,
+      2.1854,
+      0.9391
      ],
      "k": "box",
      "u": [
@@ -166771,14 +166609,14 @@
     },
     {
      "c": [
-      0.0037,
-      -1.5054,
-      0.915
+      0.0044,
+      -1.8065,
+      1.098
      ],
      "h": [
-      1.5087,
-      1.4722,
-      0.7826
+      1.8105,
+      1.7667,
+      0.9391
      ],
      "k": "box",
      "u": [
@@ -166801,14 +166639,14 @@
     },
     {
      "c": [
-      -0.0118,
-      0.1314,
-      0.7014
+      -0.0141,
+      0.1577,
+      0.8417
      ],
      "h": [
-      2.1172,
-      1.1931,
-      0.6868
+      2.5406,
+      1.4318,
+      0.8241
      ],
      "k": "box",
      "u": [
@@ -166831,8 +166669,8 @@
     }
    ],
    "source": "fuzzy",
-   "zmax": 4.2787,
-   "zmin": -1.824
+   "zmax": 5.1343,
+   "zmin": -2.1888
   },
   "SiegeTankACGluescreenDummy": {
    "actors": [
@@ -166861,9 +166699,9 @@
   "SiegeTankSieged": {
    "actor": "SiegeTankSieged",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "SiegeTankSieged",
@@ -166876,7 +166714,7 @@
    "files": [
     "Assets\\Units\\Terran\\SiegeTank\\SiegeTank.m3"
    ],
-   "inputs": "35d96d112e7d997646cdf3ecf4d229a05c9157e7395200a122fb815c7f56977b",
+   "inputs": "dd633c63c30c99a62ce7c140b7ef8c9aa4fd88b3b4ac967ff5f2d51127e5a5d3",
    "m3": "Assets\\Units\\Terran\\SiegeTank\\SiegeTank.m3",
    "model": "SiegeTankSieged",
    "modelScale": [
@@ -166889,23 +166727,23 @@
     "SiegeTankSiegedBase",
     "Unit"
    ],
-   "reach": 1.5072,
+   "reach": 4.5215,
    "scale": [
-    0.8,
-    0.8,
-    0.8
+    2.4,
+    2.4,
+    2.4
    ],
    "shapes": [
     {
      "c": [
-      -0.0017,
-      0.1365,
-      0.7592
+      -0.005,
+      0.4096,
+      2.2775
      ],
      "h": [
-      0.5942,
-      0.2621,
-      0.1401
+      1.7827,
+      0.7864,
+      0.4202
      ],
      "k": "box",
      "u": [
@@ -166928,14 +166766,14 @@
     },
     {
      "c": [
-      0.0019,
-      -0.4112,
-      0.9331
+      0.0057,
+      -1.2335,
+      2.7993
      ],
      "h": [
-      0.4788,
-      0.8679,
-      0.1624
+      1.4364,
+      2.6036,
+      0.4871
      ],
      "k": "box",
      "u": [
@@ -166958,14 +166796,14 @@
     },
     {
      "c": [
-      -0.0062,
-      0.036,
-      0.1
+      -0.0187,
+      0.1079,
+      0.2999
      ],
      "h": [
-      1.271,
-      0.2965,
-      0.1
+      3.813,
+      0.8895,
+      0.2999
      ],
      "k": "box",
      "u": [
@@ -166988,42 +166826,42 @@
     },
     {
      "a": [
-      0.6797,
-      -0.9142,
-      0.3597
+      2.0392,
+      -2.7425,
+      1.0792
      ],
      "b": [
-      -0.4746,
-      0.843,
-      0.2991
+      -1.4238,
+      2.5289,
+      0.8972
      ],
      "k": "capsule",
-     "r": 0.368
+     "r": 1.104
     },
     {
      "a": [
-      -0.6447,
-      -0.9098,
-      0.3597
+      -1.934,
+      -2.7294,
+      1.0792
      ],
      "b": [
-      0.4541,
-      0.8492,
-      0.2999
+      1.3624,
+      2.5476,
+      0.8996
      ],
      "k": "capsule",
-     "r": 0.368
+     "r": 1.104
     },
     {
      "c": [
-      -0.0062,
-      -0.0995,
-      0.4572
+      -0.0187,
+      -0.2984,
+      1.3715
      ],
      "h": [
-      0.7,
-      0.7,
-      0.2859
+      2.1,
+      2.1,
+      0.8577
      ],
      "k": "box",
      "u": [
@@ -167046,8 +166884,8 @@
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.9375,
-   "zmin": -1.209
+   "zmax": 5.8125,
+   "zmin": -3.6269
   },
   "SiegeTankSkinPreview": {
    "actor": "SiegeTankSkinPreview",
@@ -176021,9 +175859,9 @@
   "SwarmHostBurrowedMP": {
    "actor": "SwarmHostMP",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "SwarmHostMP",
@@ -176035,7 +175873,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3"
    ],
-   "inputs": "ad2ffed66959429fc98a7d396d319e8b98e5b3898c456c8aeeac7342c2f119ec",
+   "inputs": "0c029d50981fe20e3dcc9ee7d6aed72daa2838afa432cadb960e88818b24f127",
    "m3": "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3",
    "model": "SwarmHostMP",
    "modelScale": [
@@ -176048,96 +175886,96 @@
     "SwarmHostMPBase",
     "Unit"
    ],
-   "reach": 1.4735,
+   "reach": 4.4208,
    "scale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "shapes": [
     {
      "c": [
-      -0.5086,
-      0.2804,
-      0.3687
+      -1.5258,
+      0.8411,
+      1.106
      ],
      "k": "sphere",
-     "r": 0.3855
+     "r": 1.1564
     },
     {
      "c": [
-      0.5086,
-      0.2804,
-      0.3687
+      1.5258,
+      0.8412,
+      1.106
      ],
      "k": "sphere",
-     "r": 0.3855
+     "r": 1.1564
     },
     {
      "c": [
-      0.6003,
-      -0.6682,
-      0.5397
+      1.8009,
+      -2.0047,
+      1.6191
      ],
      "k": "sphere",
-     "r": 0.5753
+     "r": 1.726
     },
     {
      "c": [
-      -0.6119,
-      -0.6571,
-      0.5361
+      -1.8357,
+      -1.9714,
+      1.6084
      ],
      "k": "sphere",
-     "r": 0.5753
+     "r": 1.726
+    },
+    {
+     "c": [
+      -0.0087,
+      -1.151,
+      1.7257
+     ],
+     "k": "sphere",
+     "r": 1.2948
+    },
+    {
+     "c": [
+      -0.0039,
+      1.3524,
+      2.937
+     ],
+     "k": "sphere",
+     "r": 2.8584
     },
     {
      "c": [
       -0.0029,
-      -0.3837,
-      0.5752
+      2.8329,
+      1.603
      ],
      "k": "sphere",
-     "r": 0.4316
-    },
-    {
-     "c": [
-      -0.0013,
-      0.4508,
-      0.979
-     ],
-     "k": "sphere",
-     "r": 0.9528
-    },
-    {
-     "c": [
-      -0.001,
-      0.9443,
-      0.5343
-     ],
-     "k": "sphere",
-     "r": 0.4763
+     "r": 1.429
     },
     {
      "c": [
       0.0,
-      -0.1087,
-      0.5621
+      -0.326,
+      1.6863
      ],
      "k": "sphere",
-     "r": 0.5617
+     "r": 1.685
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.9318,
-   "zmin": -0.0392
+   "zmax": 5.7954,
+   "zmin": -0.1176
   },
   "SwarmHostMP": {
    "actor": "SwarmHostMP",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "actors": [
     "SwarmHostMP",
@@ -176149,7 +175987,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3"
    ],
-   "inputs": "ad2ffed66959429fc98a7d396d319e8b98e5b3898c456c8aeeac7342c2f119ec",
+   "inputs": "5339af61d9266b2400a71fc9d07859451913b250c4d988ba12ddf82555f2d00d",
    "m3": "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3",
    "model": "SwarmHostMP",
    "modelScale": [
@@ -176162,89 +176000,89 @@
     "SwarmHostMPBase",
     "Unit"
    ],
-   "reach": 1.4735,
+   "reach": 4.4208,
    "scale": [
-    1.0,
-    1.0,
-    1.0
+    3.0,
+    3.0,
+    3.0
    ],
    "shapes": [
     {
      "c": [
-      -0.5086,
-      0.2804,
-      0.3687
+      -1.5258,
+      0.8411,
+      1.106
      ],
      "k": "sphere",
-     "r": 0.3855
+     "r": 1.1564
     },
     {
      "c": [
-      0.5086,
-      0.2804,
-      0.3687
+      1.5258,
+      0.8412,
+      1.106
      ],
      "k": "sphere",
-     "r": 0.3855
+     "r": 1.1564
     },
     {
      "c": [
-      0.6003,
-      -0.6682,
-      0.5397
+      1.8009,
+      -2.0047,
+      1.6191
      ],
      "k": "sphere",
-     "r": 0.5753
+     "r": 1.726
     },
     {
      "c": [
-      -0.6119,
-      -0.6571,
-      0.5361
+      -1.8357,
+      -1.9714,
+      1.6084
      ],
      "k": "sphere",
-     "r": 0.5753
+     "r": 1.726
+    },
+    {
+     "c": [
+      -0.0087,
+      -1.151,
+      1.7257
+     ],
+     "k": "sphere",
+     "r": 1.2948
+    },
+    {
+     "c": [
+      -0.0039,
+      1.3524,
+      2.937
+     ],
+     "k": "sphere",
+     "r": 2.8584
     },
     {
      "c": [
       -0.0029,
-      -0.3837,
-      0.5752
+      2.8329,
+      1.603
      ],
      "k": "sphere",
-     "r": 0.4316
-    },
-    {
-     "c": [
-      -0.0013,
-      0.4508,
-      0.979
-     ],
-     "k": "sphere",
-     "r": 0.9528
-    },
-    {
-     "c": [
-      -0.001,
-      0.9443,
-      0.5343
-     ],
-     "k": "sphere",
-     "r": 0.4763
+     "r": 1.429
     },
     {
      "c": [
       0.0,
-      -0.1087,
-      0.5621
+      -0.326,
+      1.6863
      ],
      "k": "sphere",
-     "r": 0.5617
+     "r": 1.685
     }
    ],
    "source": "fuzzy",
-   "zmax": 1.9318,
-   "zmin": -0.0392
+   "zmax": 5.7954,
+   "zmin": -0.1176
   },
   "SwarmHostRooted": {
    "actor": "SwarmHost",
@@ -180353,9 +180191,9 @@
   "Thor": {
    "actor": "Thor",
    "actorScale": [
-    3.0,
-    3.0,
-    3.0
+    6.0,
+    6.0,
+    6.0
    ],
    "actors": [
     "Thor",
@@ -180366,7 +180204,7 @@
    "files": [
     "Assets\\Units\\Terran\\ThorEx1\\ThorEx1.m3"
    ],
-   "inputs": "5147aa872428c528914704d4528fbe1b2a3b0ba51390936043493cbeebf4a908",
+   "inputs": "82b72d5c6a6474d2027e64bb682543602af1b83df5f0854cc94fdf3cf153a7d7",
    "m3": "Assets\\Units\\Terran\\ThorEx1\\ThorEx1.m3",
    "model": "Thor",
    "modelScale": [
@@ -180379,105 +180217,105 @@
     "ThorBase",
     "Unit"
    ],
-   "reach": 5.153,
+   "reach": 10.3059,
    "scale": [
-    1.5,
-    1.5,
-    1.5
+    3.0,
+    3.0,
+    3.0
    ],
    "shapes": [
     {
      "a": [
-      3.0951,
-      1.6762,
-      2.708
+      6.1903,
+      3.3523,
+      5.416
      ],
      "b": [
-      3.0951,
-      -2.6817,
-      2.708
+      6.1903,
+      -5.3633,
+      5.416
      ],
      "k": "capsule",
-     "r": 1.0577
+     "r": 2.1154
     },
     {
      "a": [
-      1.7701,
-      2.3703,
-      4.1085
+      3.5401,
+      4.7407,
+      8.2171
      ],
      "b": [
-      1.7701,
-      1.5453,
-      5.9318
+      3.5401,
+      3.0906,
+      11.8635
      ],
      "k": "capsule",
-     "r": 1.4632
+     "r": 2.9263
     },
     {
      "a": [
-      -1.7701,
-      2.3703,
-      4.1085
+      -3.5401,
+      4.7407,
+      8.2171
      ],
      "b": [
-      -1.7701,
-      1.5453,
-      5.9318
+      -3.5401,
+      3.0906,
+      11.8635
      ],
      "k": "capsule",
-     "r": 1.4632
+     "r": 2.9263
     },
     {
      "a": [
-      -3.0951,
-      1.6762,
-      2.708
+      -6.1903,
+      3.3523,
+      5.416
      ],
      "b": [
-      -3.0951,
-      -2.6817,
-      2.708
+      -6.1903,
+      -5.3633,
+      5.416
      ],
      "k": "capsule",
-     "r": 1.0577
+     "r": 2.1154
     },
     {
      "a": [
-      -1.7307,
-      0.2888,
-      4.0028
+      -3.4615,
+      0.5776,
+      8.0056
      ],
      "b": [
-      1.7534,
-      0.2888,
-      4.0028
+      3.5069,
+      0.5776,
+      8.0056
      ],
      "k": "capsule",
-     "r": 2.448
+     "r": 4.8959
     },
     {
      "c": [
-      -1.1543,
-      0.032,
-      0.7722
+      -2.3087,
+      0.064,
+      1.5444
      ],
      "k": "sphere",
-     "r": 1.8496
+     "r": 3.6992
     },
     {
      "c": [
-      1.1543,
-      0.032,
-      0.7722
+      2.3087,
+      0.064,
+      1.5444
      ],
      "k": "sphere",
-     "r": 1.8496
+     "r": 3.6992
     }
    ],
    "source": "fuzzy",
-   "zmax": 7.395,
-   "zmin": -1.0774
+   "zmax": 14.7898,
+   "zmin": -2.1548
   },
   "ThorACGluescreenDummy": {
    "actors": [
@@ -180494,9 +180332,9 @@
   "ThorAP": {
    "actor": "Thor",
    "actorScale": [
-    3.0,
-    3.0,
-    3.0
+    6.0,
+    6.0,
+    6.0
    ],
    "actors": [
     "Thor",
@@ -180507,7 +180345,7 @@
    "files": [
     "Assets\\Units\\Terran\\ThorEx1\\ThorEx1.m3"
    ],
-   "inputs": "cd74a25fa1b67fa3fa44bfbb498e8ae70633bc19556441780f0f0470f8166e48",
+   "inputs": "376416454ae61da87786a3dc2bb3ab7e7e55114594fa082999e31cc03a76e7cd",
    "m3": "Assets\\Units\\Terran\\ThorEx1\\ThorEx1.m3",
    "model": "Thor",
    "modelScale": [
@@ -180520,105 +180358,105 @@
     "ThorBase",
     "Unit"
    ],
-   "reach": 5.153,
+   "reach": 10.3059,
    "scale": [
-    1.5,
-    1.5,
-    1.5
+    3.0,
+    3.0,
+    3.0
    ],
    "shapes": [
     {
      "a": [
-      3.0951,
-      1.6762,
-      2.708
+      6.1903,
+      3.3523,
+      5.416
      ],
      "b": [
-      3.0951,
-      -2.6817,
-      2.708
+      6.1903,
+      -5.3633,
+      5.416
      ],
      "k": "capsule",
-     "r": 1.0577
+     "r": 2.1154
     },
     {
      "a": [
-      1.7701,
-      2.3703,
-      4.1085
+      3.5401,
+      4.7407,
+      8.2171
      ],
      "b": [
-      1.7701,
-      1.5453,
-      5.9318
+      3.5401,
+      3.0906,
+      11.8635
      ],
      "k": "capsule",
-     "r": 1.4632
+     "r": 2.9263
     },
     {
      "a": [
-      -1.7701,
-      2.3703,
-      4.1085
+      -3.5401,
+      4.7407,
+      8.2171
      ],
      "b": [
-      -1.7701,
-      1.5453,
-      5.9318
+      -3.5401,
+      3.0906,
+      11.8635
      ],
      "k": "capsule",
-     "r": 1.4632
+     "r": 2.9263
     },
     {
      "a": [
-      -3.0951,
-      1.6762,
-      2.708
+      -6.1903,
+      3.3523,
+      5.416
      ],
      "b": [
-      -3.0951,
-      -2.6817,
-      2.708
+      -6.1903,
+      -5.3633,
+      5.416
      ],
      "k": "capsule",
-     "r": 1.0577
+     "r": 2.1154
     },
     {
      "a": [
-      -1.7307,
-      0.2888,
-      4.0028
+      -3.4615,
+      0.5776,
+      8.0056
      ],
      "b": [
-      1.7534,
-      0.2888,
-      4.0028
+      3.5069,
+      0.5776,
+      8.0056
      ],
      "k": "capsule",
-     "r": 2.448
+     "r": 4.8959
     },
     {
      "c": [
-      -1.1543,
-      0.032,
-      0.7722
+      -2.3087,
+      0.064,
+      1.5444
      ],
      "k": "sphere",
-     "r": 1.8496
+     "r": 3.6992
     },
     {
      "c": [
-      1.1543,
-      0.032,
-      0.7722
+      2.3087,
+      0.064,
+      1.5444
      ],
      "k": "sphere",
-     "r": 1.8496
+     "r": 3.6992
     }
    ],
    "source": "fuzzy",
-   "zmax": 7.395,
-   "zmin": -1.0774
+   "zmax": 14.7898,
+   "zmin": -2.1548
   },
   "ThorMengskACGluescreenDummy": {
    "actors": [
@@ -180635,9 +180473,9 @@
   "ThorWreckage": {
    "actor": "ThorWreckage",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    6.0,
+    6.0,
+    6.0
    ],
    "actors": [
     "ThorWreckage",
@@ -180650,7 +180488,7 @@
    "files": [
     "Assets\\Units\\Terran\\ThorWrecked\\ThorWrecked.m3"
    ],
-   "inputs": "c4705215c9b0875e930a1ed8fc6a700d6c09f626dd65f1ca21bb245f09ef1010",
+   "inputs": "bfbfb199164ae663474cd580b189804d165f9f7ffbae4855f3cc09893ab7de0f",
    "m3": "Assets\\Units\\Terran\\ThorWrecked\\ThorWrecked.m3",
    "model": "ThorWreckage",
    "modelScale": [
@@ -180662,105 +180500,105 @@
     "ThorWreckage",
     "Unit"
    ],
-   "reach": 2.2329,
+   "reach": 13.3977,
    "scale": [
-    0.65,
-    0.65,
-    0.65
+    3.9,
+    3.9,
+    3.9
    ],
    "shapes": [
     {
      "a": [
-      1.3412,
-      0.7263,
-      1.1735
+      8.0474,
+      4.358,
+      7.0408
      ],
      "b": [
-      1.3412,
-      -1.1621,
-      1.1735
+      8.0474,
+      -6.9723,
+      7.0408
      ],
      "k": "capsule",
-     "r": 0.4583
+     "r": 2.75
     },
     {
      "a": [
-      0.767,
-      1.0271,
-      1.7804
+      4.6022,
+      6.1629,
+      10.6822
      ],
      "b": [
-      0.767,
-      0.6696,
-      2.5704
+      4.6022,
+      4.0178,
+      15.4226
      ],
      "k": "capsule",
-     "r": 0.634
+     "r": 3.8042
     },
     {
      "a": [
-      -0.767,
-      1.0271,
-      1.7804
+      -4.6022,
+      6.1629,
+      10.6822
      ],
      "b": [
-      -0.767,
-      0.6696,
-      2.5704
+      -4.6022,
+      4.0178,
+      15.4226
      ],
      "k": "capsule",
-     "r": 0.634
+     "r": 3.8042
     },
     {
      "a": [
-      -1.3412,
-      0.7263,
-      1.1735
+      -8.0474,
+      4.358,
+      7.0408
      ],
      "b": [
-      -1.3412,
-      -1.1621,
-      1.1735
+      -8.0474,
+      -6.9723,
+      7.0408
      ],
      "k": "capsule",
-     "r": 0.4583
+     "r": 2.75
     },
     {
      "a": [
-      -0.75,
-      0.1251,
-      1.7345
+      -4.4999,
+      0.7508,
+      10.4072
      ],
      "b": [
-      0.7598,
-      0.1251,
-      1.7345
+      4.5589,
+      0.7508,
+      10.4072
      ],
      "k": "capsule",
-     "r": 1.0608
+     "r": 6.3647
     },
     {
      "c": [
-      -0.5002,
-      0.0139,
-      0.3346
+      -3.0013,
+      0.0832,
+      2.0077
      ],
      "k": "sphere",
-     "r": 0.8015
+     "r": 4.8089
     },
     {
      "c": [
-      0.5002,
-      0.0139,
-      0.3346
+      3.0013,
+      0.0832,
+      2.0077
      ],
      "k": "sphere",
-     "r": 0.8015
+     "r": 4.8089
     }
    ],
    "source": "fuzzy",
-   "zmax": 3.2044,
-   "zmin": -0.4669
+   "zmax": 19.2268,
+   "zmin": -2.8012
   },
   "ThornLizard": {
    "actor": "ThornLizard",
@@ -182543,9 +182381,9 @@
   "Ultralisk": {
    "actor": "Ultralisk",
    "actorScale": [
-    2.0,
-    2.0,
-    2.0
+    6.0,
+    6.0,
+    6.0
    ],
    "actors": [
     "Ultralisk",
@@ -182556,7 +182394,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Ultralisk_Remastered\\Ultralisk_Remastered.m3"
    ],
-   "inputs": "4b73e8d9b24449c16c439631272fb387c6087c918f83916417bd150a9aa7e6c7",
+   "inputs": "d7a48a1ba16463b9a35919d10ac5927d1cb68031bae87a8034ac8bcd5a2f5eb5",
    "m3": "Assets\\Units\\Zerg\\Ultralisk_Remastered\\Ultralisk_Remastered.m3",
    "model": "Ultralisk",
    "modelScale": [
@@ -182570,115 +182408,115 @@
     "UltraliskBaseNoAnims",
     "Unit"
    ],
-   "reach": 5.5883,
+   "reach": 16.765,
    "scale": [
-    1.7,
-    1.7,
-    1.7
+    5.1,
+    5.1,
+    5.1
    ],
    "shapes": [
     {
      "a": [
-      1.9365,
-      -1.3211,
-      2.2856
+      5.8095,
+      -3.9632,
+      6.8569
      ],
      "b": [
-      2.3632,
-      -3.2942,
-      0.9387
+      7.0896,
+      -9.8826,
+      2.8161
      ],
      "k": "capsule",
-     "r": 1.147
+     "r": 3.4411
     },
     {
      "a": [
-      -0.132,
-      -1.9068,
-      2.4611
+      -0.3961,
+      -5.7203,
+      7.3834
      ],
      "b": [
-      -0.845,
-      1.0037,
-      3.6578
+      -2.5349,
+      3.011,
+      10.9734
      ],
      "k": "capsule",
-     "r": 1.19
+     "r": 3.57
     },
     {
      "a": [
-      0.3286,
-      -1.896,
-      2.4688
+      0.9859,
+      -5.688,
+      7.4063
      ],
      "b": [
-      0.8648,
-      1.0436,
-      3.6861
+      2.5943,
+      3.1309,
+      11.0584
      ],
      "k": "capsule",
-     "r": 1.19
+     "r": 3.57
     },
     {
      "a": [
-      0.0621,
-      -0.8875,
-      1.1663
+      0.1862,
+      -2.6626,
+      3.4989
      ],
      "b": [
-      0.0621,
-      0.8953,
-      1.2015
+      0.1862,
+      2.686,
+      3.6046
      ],
      "k": "capsule",
-     "r": 1.7703
+     "r": 5.311
     },
     {
      "a": [
-      1.6347,
-      1.959,
-      0.3259
+      4.904,
+      5.8771,
+      0.9777
      ],
      "b": [
-      1.5402,
-      1.8703,
-      1.2833
+      4.6205,
+      5.6109,
+      3.8499
      ],
      "k": "capsule",
-     "r": 0.7016
+     "r": 2.1047
     },
     {
      "a": [
-      -1.7372,
-      1.8914,
-      0.346
+      -5.2117,
+      5.6743,
+      1.0379
      ],
      "b": [
-      -1.6698,
-      1.9588,
-      1.2013
+      -5.0093,
+      5.8765,
+      3.6039
      ],
      "k": "capsule",
-     "r": 0.7016
+     "r": 2.1047
     },
     {
      "a": [
-      -1.4301,
-      -1.8364,
-      1.8569
+      -4.2902,
+      -5.5093,
+      5.5707
      ],
      "b": [
-      -1.2736,
-      -4.2474,
-      2.1447
+      -3.8209,
+      -12.7423,
+      6.4341
      ],
      "k": "capsule",
-     "r": 1.1541
+     "r": 3.4622
     }
    ],
    "source": "fuzzy",
-   "zmax": 4.8761,
-   "zmin": -0.604
+   "zmax": 14.6284,
+   "zmin": -1.8121
   },
   "UltraliskACGluescreenDummy": {
    "actors": [
@@ -182695,9 +182533,9 @@
   "UltraliskBurrowed": {
    "actor": "Ultralisk",
    "actorScale": [
-    2.0,
-    2.0,
-    2.0
+    6.0,
+    6.0,
+    6.0
    ],
    "actors": [
     "Ultralisk",
@@ -182708,7 +182546,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Ultralisk_Remastered\\Ultralisk_Remastered.m3"
    ],
-   "inputs": "41999d1578181e39107fbbec39434fc40b7000bbadf955160b95fde731a18a99",
+   "inputs": "9212dc37ee1014f24c5a4b205a3a3aec730e2149b3a0c1a78a1b7a7b52786aaa",
    "m3": "Assets\\Units\\Zerg\\Ultralisk_Remastered\\Ultralisk_Remastered.m3",
    "model": "Ultralisk",
    "modelScale": [
@@ -182722,115 +182560,115 @@
     "UltraliskBaseNoAnims",
     "Unit"
    ],
-   "reach": 5.5883,
+   "reach": 16.765,
    "scale": [
-    1.7,
-    1.7,
-    1.7
+    5.1,
+    5.1,
+    5.1
    ],
    "shapes": [
     {
      "a": [
-      1.9365,
-      -1.3211,
-      2.2856
+      5.8095,
+      -3.9632,
+      6.8569
      ],
      "b": [
-      2.3632,
-      -3.2942,
-      0.9387
+      7.0896,
+      -9.8826,
+      2.8161
      ],
      "k": "capsule",
-     "r": 1.147
+     "r": 3.4411
     },
     {
      "a": [
-      -0.132,
-      -1.9068,
-      2.4611
+      -0.3961,
+      -5.7203,
+      7.3834
      ],
      "b": [
-      -0.845,
-      1.0037,
-      3.6578
+      -2.5349,
+      3.011,
+      10.9734
      ],
      "k": "capsule",
-     "r": 1.19
+     "r": 3.57
     },
     {
      "a": [
-      0.3286,
-      -1.896,
-      2.4688
+      0.9859,
+      -5.688,
+      7.4063
      ],
      "b": [
-      0.8648,
-      1.0436,
-      3.6861
+      2.5943,
+      3.1309,
+      11.0584
      ],
      "k": "capsule",
-     "r": 1.19
+     "r": 3.57
     },
     {
      "a": [
-      0.0621,
-      -0.8875,
-      1.1663
+      0.1862,
+      -2.6626,
+      3.4989
      ],
      "b": [
-      0.0621,
-      0.8953,
-      1.2015
+      0.1862,
+      2.686,
+      3.6046
      ],
      "k": "capsule",
-     "r": 1.7703
+     "r": 5.311
     },
     {
      "a": [
-      1.6347,
-      1.959,
-      0.3259
+      4.904,
+      5.8771,
+      0.9777
      ],
      "b": [
-      1.5402,
-      1.8703,
-      1.2833
+      4.6205,
+      5.6109,
+      3.8499
      ],
      "k": "capsule",
-     "r": 0.7016
+     "r": 2.1047
     },
     {
      "a": [
-      -1.7372,
-      1.8914,
-      0.346
+      -5.2117,
+      5.6743,
+      1.0379
      ],
      "b": [
-      -1.6698,
-      1.9588,
-      1.2013
+      -5.0093,
+      5.8765,
+      3.6039
      ],
      "k": "capsule",
-     "r": 0.7016
+     "r": 2.1047
     },
     {
      "a": [
-      -1.4301,
-      -1.8364,
-      1.8569
+      -4.2902,
+      -5.5093,
+      5.5707
      ],
      "b": [
-      -1.2736,
-      -4.2474,
-      2.1447
+      -3.8209,
+      -12.7423,
+      6.4341
      ],
      "k": "capsule",
-     "r": 1.1541
+     "r": 3.4622
     }
    ],
    "source": "fuzzy",
-   "zmax": 4.8761,
-   "zmin": -0.604
+   "zmax": 14.6284,
+   "zmin": -1.8121
   },
   "UltraliskCavern": {
    "actor": "UltraliskCavern",
@@ -187318,7 +187156,7 @@
    "files": [
     "Assets\\Units\\Terran\\VikingAssault\\VikingAssault.m3"
    ],
-   "inputs": "0fa67b5e260f95c48d2db463a10e7692af5940bcf433287d428fe1f6584466b4",
+   "inputs": "688d4a407052a65204e1657832f08055cc4ef053d7e453f74abadf7adea46aef",
    "m3": "Assets\\Units\\Terran\\VikingAssault\\VikingAssault.m3",
    "model": "VikingAssault",
    "modelScale": [
@@ -187413,7 +187251,7 @@
    "files": [
     "Assets\\Units\\Terran\\VikingAssault\\VikingAssault.m3"
    ],
-   "inputs": "79f733415bbca4cf601d693f42f5108db8276f677a4b5787d12b58ffa3e614c8",
+   "inputs": "b7123f589f845bedebe33b296dc59e37b5a68c56faeb93264b5e172bede61af1",
    "m3": "Assets\\Units\\Terran\\VikingAssault\\VikingAssault.m3",
    "model": "VikingAssault",
    "modelScale": [
@@ -187498,7 +187336,7 @@
    "files": [
     "Assets\\Units\\Terran\\VikingFighter\\VikingFighter.m3"
    ],
-   "inputs": "353907e31f526c2aad240dd722414f76e2738c2a77cdffa3d5e49bb0f3ef059c",
+   "inputs": "979b998a6e86b9891fed077800e805297d34589406842297363b08b42be05075",
    "m3": "Assets\\Units\\Terran\\VikingFighter\\VikingFighter.m3",
    "model": "VikingFighter",
    "modelScale": [
@@ -187631,9 +187469,9 @@
   "Viper": {
    "actor": "Viper",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    6.0,
+    6.0,
+    6.0
    ],
    "actors": [
     "Viper",
@@ -187646,7 +187484,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SnakeCasterEx1B\\SnakeCasterEx1B.m3"
    ],
-   "inputs": "c6342fb9ff05d6302a6f8d2e50686c79874bf67f5eaee8f4de6bdfc5a7fa1de1",
+   "inputs": "5e0eac3c3f16b92b6e7156bd10b38f2e17b9dc45108b3ec37b9dce43f1bbe84e",
    "m3": "Assets\\Units\\Zerg\\SnakeCasterEx1B\\SnakeCasterEx1B.m3",
    "model": "Viper",
    "modelScale": [
@@ -187659,71 +187497,71 @@
     "ViperBase",
     "Unit"
    ],
-   "reach": 2.5254,
+   "reach": 15.1523,
    "scale": [
-    0.8,
-    0.8,
-    0.8
+    4.8,
+    4.8,
+    4.8
    ],
    "shapes": [
     {
      "c": [
-      -0.5691,
-      -0.2479,
-      0.1854
+      -3.4148,
+      -1.4876,
+      1.1122
      ],
      "k": "sphere",
-     "r": 0.604
+     "r": 3.6239
     },
     {
      "c": [
-      0.595,
-      -0.2337,
-      0.2484
+      3.5701,
+      -1.4023,
+      1.4905
      ],
      "k": "sphere",
-     "r": 0.604
+     "r": 3.6239
     },
     {
      "c": [
-      0.0206,
-      -0.073,
-      0.0791
+      0.1238,
+      -0.438,
+      0.4749
      ],
      "k": "sphere",
-     "r": 0.6782
+     "r": 4.069
     },
     {
      "c": [
-      0.0206,
-      0.5893,
-      0.0473
+      0.1238,
+      3.5359,
+      0.2836
      ],
      "k": "sphere",
-     "r": 0.6578
+     "r": 3.947
     },
     {
      "c": [
-      0.0206,
-      1.1715,
-      0.026
+      0.1238,
+      7.0289,
+      0.156
      ],
      "k": "sphere",
-     "r": 0.6578
+     "r": 3.947
     },
     {
      "c": [
-      0.0206,
-      2.0037,
-      -0.0111
+      0.1238,
+      12.0222,
+      -0.0665
      ],
      "k": "sphere",
-     "r": 0.5216
+     "r": 3.1295
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.8524,
-   "zmin": -0.6318
+   "zmax": 5.1144,
+   "zmin": -3.791
   },
   "ViperACGluescreenDummy": {
    "actors": [
@@ -191651,9 +191489,9 @@
   "WidowMine": {
    "actor": "WidowMine",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.0,
+    2.0,
+    2.0
    ],
    "actors": [
     "WidowMine",
@@ -191665,7 +191503,7 @@
    "files": [
     "Assets\\Units\\Terran\\WidowMine\\WidowMine.m3"
    ],
-   "inputs": "52a68f0747de74afb7bfc227c73b144bf556ba07ffca54f3f4933f64fd74f3c1",
+   "inputs": "6a6a82726bc9f863954c56383c9c7f744c0262b409163cefe73457ddcf462516",
    "m3": "Assets\\Units\\Terran\\WidowMine\\WidowMine.m3",
    "model": "WidowMine",
    "modelScale": [
@@ -191678,69 +191516,69 @@
     "WidowMineBase",
     "Unit"
    ],
-   "reach": 0.6772,
+   "reach": 1.3543,
    "scale": [
-    0.75,
-    0.75,
-    0.75
+    1.5,
+    1.5,
+    1.5
    ],
    "shapes": [
     {
      "c": [
-      0.0938,
-      -0.3791,
-      0.1781
+      0.1875,
+      -0.7582,
+      0.3562
      ],
      "k": "sphere",
-     "r": 0.2783
+     "r": 0.5566
     },
     {
      "c": [
-      -0.0926,
-      -0.3791,
-      0.1781
+      -0.1853,
+      -0.7582,
+      0.3562
      ],
      "k": "sphere",
-     "r": 0.2783
+     "r": 0.5566
     },
     {
      "c": [
-      -0.0926,
-      0.3877,
-      0.1891
+      -0.1853,
+      0.7754,
+      0.3783
      ],
      "k": "sphere",
-     "r": 0.2783
+     "r": 0.5566
     },
     {
      "c": [
-      0.0938,
-      0.3877,
-      0.1891
+      0.1875,
+      0.7754,
+      0.3783
      ],
      "k": "sphere",
-     "r": 0.2783
+     "r": 0.5566
     },
     {
      "c": [
-      -0.0016,
-      0.0892,
-      0.4781
+      -0.0032,
+      0.1783,
+      0.9563
      ],
      "k": "sphere",
-     "r": 0.4875
+     "r": 0.975
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.9656,
-   "zmin": -0.1002
+   "zmax": 1.9313,
+   "zmin": -0.2004
   },
   "WidowMineBurrowed": {
    "actor": "WidowMine",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.0,
+    2.0,
+    2.0
    ],
    "actors": [
     "WidowMine",
@@ -191752,7 +191590,7 @@
    "files": [
     "Assets\\Units\\Terran\\WidowMine\\WidowMine.m3"
    ],
-   "inputs": "52a68f0747de74afb7bfc227c73b144bf556ba07ffca54f3f4933f64fd74f3c1",
+   "inputs": "eea1b0146a916f3b59a570b6cb0b326825034999d6fc9d42ab6acb760ebf55cc",
    "m3": "Assets\\Units\\Terran\\WidowMine\\WidowMine.m3",
    "model": "WidowMine",
    "modelScale": [
@@ -191765,62 +191603,62 @@
     "WidowMineBase",
     "Unit"
    ],
-   "reach": 0.6772,
+   "reach": 1.3543,
    "scale": [
-    0.75,
-    0.75,
-    0.75
+    1.5,
+    1.5,
+    1.5
    ],
    "shapes": [
     {
      "c": [
-      0.0938,
-      -0.3791,
-      0.1781
+      0.1875,
+      -0.7582,
+      0.3562
      ],
      "k": "sphere",
-     "r": 0.2783
+     "r": 0.5566
     },
     {
      "c": [
-      -0.0926,
-      -0.3791,
-      0.1781
+      -0.1853,
+      -0.7582,
+      0.3562
      ],
      "k": "sphere",
-     "r": 0.2783
+     "r": 0.5566
     },
     {
      "c": [
-      -0.0926,
-      0.3877,
-      0.1891
+      -0.1853,
+      0.7754,
+      0.3783
      ],
      "k": "sphere",
-     "r": 0.2783
+     "r": 0.5566
     },
     {
      "c": [
-      0.0938,
-      0.3877,
-      0.1891
+      0.1875,
+      0.7754,
+      0.3783
      ],
      "k": "sphere",
-     "r": 0.2783
+     "r": 0.5566
     },
     {
      "c": [
-      -0.0016,
-      0.0892,
-      0.4781
+      -0.0032,
+      0.1783,
+      0.9563
      ],
      "k": "sphere",
-     "r": 0.4875
+     "r": 0.975
     }
    ],
    "source": "fuzzy",
-   "zmax": 0.9656,
-   "zmin": -0.1002
+   "zmax": 1.9313,
+   "zmin": -0.2004
   },
   "WolfStatue": {
    "actor": "WolfStatue",
@@ -201100,7 +200938,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Zergling\\Zergling.m3"
    ],
-   "inputs": "46f344537bb834f1c00c2d96d745384004e25c6f3dea977c2f4b2ff2e71c6be6",
+   "inputs": "3b9237e61b3d6926e4a190720be9bca7bcc07e0d50412ad010e93d3194f3fbaa",
    "m3": "Assets\\Units\\Zerg\\Zergling\\Zergling.m3",
    "model": "Zergling",
    "modelScale": [

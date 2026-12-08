@@ -8,15 +8,21 @@ import unittest
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+import workpaths
 from hdtex.sc2.packaged import HD_MODEL_DIR, name_files
 from hitvolumes import dump_m3_bounds, fresh, galaxy, measure, records
 from hitvolumes.records import HitVolumes, UnitRecord
 from hitvolumes.resolve import STACK, Catalog, GameData, Resolution
 from hitvolumes.units import concrete, unit_types
+from testkit.tests.built_map import BuiltMapCase
 from vendor.m3addon import m3
 
-ROOT = Path(__file__).resolve().parents[4]
-TOSH = ROOT / "src" / "SCOBA.SC2Map" / "Assets" / "Units" / "Terran" / "Tosh" / "ToshSCOBA.m3"
+# The hero model the build bakes (heroanim.assets), in the built map.
+TOSH_PARTS = ("Assets", "Units", "Terran", "Tosh", "ToshSCOBA.m3")
+
+
+def tosh() -> Path:
+    return workpaths.path("SC2_BUILT_MAP").joinpath(*TOSH_PARTS)
 
 
 @runtime_checkable
@@ -296,13 +302,6 @@ class MeasureTests(unittest.TestCase):
         # Negative: a suffix that does not start after a backslash is absent.
         self.assertNotIn("ssets\\x\\x.m3", index)
 
-    def test_pool_equals_serial(self) -> None:
-        files = {str(TOSH): [(1.0, 1.0, 1.0), (2.0, 2.0, 2.0)]}
-        serial = measure.shapes_by_file(files, 1)
-        pooled = measure.shapes_by_file(files, 2)
-        self.assertEqual(serial[(str(TOSH), (2.0, 2.0, 2.0))], pooled[(str(TOSH), (2.0, 2.0, 2.0))])
-        self.assertNotEqual(serial[(str(TOSH), (1.0, 1.0, 1.0))], serial[(str(TOSH), (2.0, 2.0, 2.0))])
-
     def test_unreadable_file_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "bad.m3"
@@ -311,9 +310,19 @@ class MeasureTests(unittest.TestCase):
         self.assertIsInstance(got, measure.Unreadable)
 
 
-class DumpTests(unittest.TestCase):
+class BuiltModelTests(BuiltMapCase):
+    BUILT = (TOSH_PARTS,)
+
+    def test_pool_equals_serial(self) -> None:
+        path = str(tosh())
+        files = {path: [(1.0, 1.0, 1.0), (2.0, 2.0, 2.0)]}
+        serial = measure.shapes_by_file(files, 1)
+        pooled = measure.shapes_by_file(files, 2)
+        self.assertEqual(serial[(path, (2.0, 2.0, 2.0))], pooled[(path, (2.0, 2.0, 2.0))])
+        self.assertNotEqual(serial[(path, (1.0, 1.0, 1.0))], serial[(path, (2.0, 2.0, 2.0))])
+
     def test_buffer_positions_equal_the_parsed_vertices(self) -> None:
-        model = m3.loadModel(str(TOSH))
+        model = m3.loadModel(str(tosh()))
         got = dump_m3_bounds.positions(model)
         description = m3.structures["VertexFormat" + hex(model.vFlags)].getVersion(0)
         self.assertIsNotNone(description)

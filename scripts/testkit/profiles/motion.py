@@ -108,8 +108,10 @@ def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     others = [r for r in parse_section(section) if r["player"] != 1]
     hero, broken = probe_frames(section, 1)
     print(f"motion_frames: hero={len(hero)} other={len(others)}")
-    checks.raw("motion_start", "t0000", ("LowerState",))
-    checks.raw("motion_move", "t15000", ("LowerState",))
+    raw_keys = ("LowerState", "KeyForward", "InputHeld", "InputHolds", "SceneOwners")
+    checks.raw("motion_start", "t0000", raw_keys)
+    checks.raw("motion_move", "t15000", raw_keys)
+    checks.raw("motion_lateral", "t20000", raw_keys)
     checks.report("motion_frames", "rows have every probe field", not broken, f"broken={broken[:BROKEN_SHOWN]}")
     checks.report("motion_other_model_frames", "present", bool(others), f"rows={len(others)}")
     aiming = [f for f in hero if f.action == 1 and f.aim == 1]

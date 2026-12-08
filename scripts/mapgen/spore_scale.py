@@ -1,22 +1,16 @@
 """Placed unit scales and speeds: spore units, the MissileDefault mover, the psi destroyer.
 
-The full build runs scale_spores (spore units and the mover);
-SC2_NO_SPORES=1 make map-build builds the map without that step.
+Build steps, each run once on the staged map (mapbuild/layers.py); none
+can run twice. SC2_NO_SPORES=1 builds the map without scale_spores.
 """
 
 from __future__ import annotations
 
 import re
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
-import workpaths
-
-
-def default_map() -> Path:
-    return workpaths.path("SC2_BUILT_MAP")
-
+from mapbuild import document
 
 SPORE_SCALE = 3.0
 # Placed units drawn SPORE_SCALE larger. None since 2026-12-01 (operator):
@@ -25,14 +19,13 @@ SPORE_SCALE = 3.0
 SPORE_UNITS: frozenset[str] = frozenset()
 PROJECTILE_FACTOR = 1.5
 MOVER_ID = "MissileDefault"
+MOVERS = str(document.GAME_DATA / "MoverData.xml")
 # The map's psi destroyer is the placed PsiDecimator unit.
 PSI_DESTROYER_SCALE = 2.0
 PSI_DESTROYER_UNITS = {"PsiDecimator"}
-PSI_DESTROYER_MARKER = ".psi_destroyer_scaled"
 # Its animations run this many times slower: the unit model and its death model.
 PSI_DESTROYER_ANIM_SLOWDOWN = 10.0  # operator 2026-11-16: 5x slower than the former 2.0
 PSI_DESTROYER_MODELS = ("PsiDecimator", "PsiDecimatorDeath")
-PSI_DESTROYER_ANIM_MARKER = ".psi_destroyer_slowed"
 # AnimSpeed of a CModel that does not set one.
 DEFAULT_ANIM_SPEED = 1.0
 
@@ -72,8 +65,6 @@ def _faster(tag: str) -> Callable[[re.Match[str]], str]:
 
 
 def scale_projectile(map_dir: Path) -> int:
-    path = Path(map_dir) / "Base.SC2Data" / "GameData" / "MoverData.xml"
-    text = path.read_text(encoding="utf-8")
     pattern = re.compile(
         r'(<CMoverMissile\b[^>]*\bid="' + re.escape(MOVER_ID) + r'"[^>]*>)(.*?)(</CMoverMissile>)',
         re.DOTALL,
@@ -85,17 +76,14 @@ def scale_projectile(map_dir: Path) -> int:
             body = re.sub(rf'<{tag} value="([0-9.]+)"/>', _faster(tag), body)
         return match.group(1) + body + match.group(3)
 
-    path.write_text(pattern.sub(repl, text), encoding="utf-8")
+    document.edit(map_dir, MOVERS, lambda text: pattern.sub(repl, text))
     return 1
 
 
 def scale_spores(map_dir: Path) -> int:
+    """Run once on the staged map. Returns the count of spore units scaled."""
     map_dir = Path(map_dir)
-    marker = map_dir / ".spore_scaled"
-    if marker.exists():
-        return 0
-    path = map_dir / "Objects"
-    text = path.read_text(encoding="utf-8")
+    text = document.read(map_dir, document.OBJECTS)
     pattern = re.compile(r'<ObjectUnit\b[^>]*\bUnitType="([^"]+)"[^>]*>', re.DOTALL)
     changed = 0
 
@@ -112,10 +100,8 @@ def scale_spores(map_dir: Path) -> int:
         changed += 1
         return re.sub(r'\bScale="[^"]+"', f'Scale="{new_scale}"', block, count=1)
 
-    text = pattern.sub(repl, text)
-    path.write_text(text, encoding="utf-8")
+    document.write(map_dir, document.OBJECTS, pattern.sub(repl, text))
     scale_projectile(map_dir)
-    marker.write_text(f"units={changed} scale={SPORE_SCALE} projectile={PROJECTILE_FACTOR}\n", encoding="utf-8")
     return changed
 
 
@@ -141,17 +127,14 @@ def scale_unit_instances(text: str, unit_types: set[str], factor: float) -> tupl
 
 
 def scale_psi_destroyer(map_dir: Path) -> int:
-    """Scale the placed psi destroyer. Visual only: footprint and radius are unchanged."""
+    """Scale the placed psi destroyer, once. Visual only: footprint and radius are unchanged."""
     map_dir = Path(map_dir)
-    marker = map_dir / PSI_DESTROYER_MARKER
-    if marker.exists():
-        return 0
-    path = map_dir / "Objects"
-    text, changed = scale_unit_instances(path.read_text(encoding="utf-8"), PSI_DESTROYER_UNITS, PSI_DESTROYER_SCALE)
+    text, changed = scale_unit_instances(
+        document.read(map_dir, document.OBJECTS), PSI_DESTROYER_UNITS, PSI_DESTROYER_SCALE
+    )
     if changed == 0:
-        raise NoPlacedUnit(PSI_DESTROYER_UNITS, path)
-    path.write_text(text, encoding="utf-8")
-    marker.write_text(f"units={changed} scale={PSI_DESTROYER_SCALE}\n", encoding="utf-8")
+        raise NoPlacedUnit(PSI_DESTROYER_UNITS, map_dir / document.OBJECTS)
+    document.write(map_dir, document.OBJECTS, text)
     return changed
 
 
@@ -191,29 +174,9 @@ def slow_model_animations(text: str, model_ids: tuple[str, ...], slowdown: float
 
 
 def slow_psi_destroyer_animations(map_dir: Path) -> int:
-    """Slow the psi destroyer's animations. Keyframes only: particle emitters keep their own rate."""
-    map_dir = Path(map_dir)
-    marker = map_dir / PSI_DESTROYER_ANIM_MARKER
-    if marker.exists():
-        return 0
-    path = map_dir / "Base.SC2Data" / "GameData" / "ModelData.xml"
+    """Slow the psi destroyer's animations, once. Keyframes only: particle emitters keep their own rate."""
     text, changed = slow_model_animations(
-        path.read_text(encoding="utf-8"), PSI_DESTROYER_MODELS, PSI_DESTROYER_ANIM_SLOWDOWN
+        document.read(map_dir, document.MODELS), PSI_DESTROYER_MODELS, PSI_DESTROYER_ANIM_SLOWDOWN
     )
-    path.write_text(text, encoding="utf-8")
-    marker.write_text(f"models={changed} slowdown={PSI_DESTROYER_ANIM_SLOWDOWN}\n", encoding="utf-8")
+    document.write(map_dir, document.MODELS, text)
     return changed
-
-
-def main(argv: list[str]) -> int:
-    map_dir = default_map()
-    positional = [a for a in argv[1:] if not a.startswith("--")]
-    if positional:
-        map_dir = Path(positional[0])
-    changed = scale_spores(map_dir)
-    print(f"scaled {changed} spore units {SPORE_SCALE}x")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))

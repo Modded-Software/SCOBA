@@ -1,5 +1,6 @@
-"""Host tests for the creep costs (REQ-PROGRESSION R-PROG-24): the map's
-UnitData.xml gives every creep type the cost of the progress profile's
+"""Host tests for the creep costs (REQ-PROGRESSION R-PROG-24): the built
+data (the map's UnitData.xml, then the unit scale plan) gives every creep
+type the cost of the progress profile's
 table, 3 x its regular unit. The kill bounty pays 10 % of it; that is the
 in-game test (progress group `bounty`)."""
 
@@ -8,6 +9,8 @@ from __future__ import annotations
 import unittest
 import xml.etree.ElementTree as ET
 
+from mapgen.unitscale import config
+from mapgen.unitscale.entries import Plan
 from project_root import project_root
 from testkit.profiles.progress.progress_bounty import CREEP_COST, bounty_share
 
@@ -40,10 +43,21 @@ COUNTERPART = {
 
 
 def _costs() -> dict[str, dict[str, int]]:
+    """Cost per unit in the built data: the map's own values, then the unit
+    scale plan, which owns the cost of its units (REQ-UNIT-SCALE R-USC-10:
+    LurkerMP is 3 supply, so 3x stock gives the creep cost)."""
     out: dict[str, dict[str, int]] = {}
     for unit in ET.parse(UNIT_DATA).getroot().iter("CUnit"):
         for cost in unit.findall("CostResource"):
             out.setdefault(unit.attrib["id"], {})[cost.attrib["index"]] = int(cost.attrib["value"])
+    plan = Plan.model_validate_json(config.PLAN.read_text(encoding="utf-8"))
+    for entry in plan.entries:
+        if entry.catalog != "unit":
+            continue
+        for f in entry.fields:
+            index, value = f.attr("index"), f.attr("value")
+            if f.tag == "CostResource" and index and value:
+                out.setdefault(entry.id, {})[index] = int(value)
     return out
 
 

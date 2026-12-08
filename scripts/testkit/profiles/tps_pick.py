@@ -16,7 +16,7 @@ from testkit.checks import Checks
 CASES = {
     "tps_pick_medic": (("thead",), ("tabove",)),
     "tps_pick_marine": (("tthigh", "tmid"), ("tside", "tside2")),
-    "tps_pick_ultra": (("tfront",), ("tback",)),
+    "tps_pick_brakk": (("tfront",), ("tback",)),
     "tps_pick_flyer": (("tbody",), ("tunder",)),
     "tps_pick_far": (("tbody",), ("tside",)),
     "tps_pick_thor": (("tchest",), ()),

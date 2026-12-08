@@ -125,26 +125,39 @@ def hall_subcells(
     return blocked, x0, y0
 
 
-def hall_cells(data: Slices, model: str, scale: float, angle: float | None = None) -> tuple[str, ...]:
-    """Engine cell rows, top (+y) first, on an odd square centred on the origin.
+def hall_cells(
+    data: Slices, model: str, scale: float, angle: float | None = None, *, even: bool = False
+) -> tuple[str, ...]:
+    """Engine cell rows, top (+y) first, on a square centred on the origin.
 
-    Cell (i, j) covers [i - 0.5, i + 0.5] x [j - 0.5, j + 0.5]; it blocks when
-    at least HALL_SUBCELLS of its four 0.5 sub-cells block.
+    Odd square (even=False): the origin is a cell centre; cell (i, j) covers
+    [i - 0.5, i + 0.5] x [j - 0.5, j + 0.5]. Even square (even=True): the
+    origin is a cell corner; cell (i, j) covers [i, i + 1] x [j, j + 1]. The
+    square must match the unit's PlacementFootprint grid: an odd leg footprint
+    under the even 6x6 Barracks placement gave "Can't place, location
+    invalid" on green ground (operator 2026-12-07). A cell blocks when at
+    least HALL_SUBCELLS of its four 0.5 sub-cells block.
     """
     sub, x0, y0 = hall_subcells(data, model, scale, angle)
+    shift = 0.0 if even else 0.5
     counts: dict[tuple[int, int], int] = {}
     for r, c in zip(*np.nonzero(sub), strict=True):
-        i = math.floor(x0 + (c + 0.5) * config.SUB + 0.5)
-        j = math.floor(y0 + (r + 0.5) * config.SUB + 0.5)
+        i = math.floor(x0 + (c + 0.5) * config.SUB + shift)
+        j = math.floor(y0 + (r + 0.5) * config.SUB + shift)
         counts[(i, j)] = counts.get((i, j), 0) + 1
     cells = {k for k, n in counts.items() if n >= config.HALL_SUBCELLS}
     if not cells:
         raise NoCellBlocks(model, scale)
-    half = max(max(abs(i), abs(j)) for i, j in cells)
-    size = 2 * half + 1
+    if even:
+        half = max(max(-i, i + 1, -j, j + 1) for i, j in cells)
+        span = range(-half, half)
+    else:
+        half = max(max(abs(i), abs(j)) for i, j in cells)
+        span = range(-half, half + 1)
+    size = len(span)
     # Bottom row first, as the raster helpers; a corner pinch gets one cell,
     # so every piece traces to one simple outline.
-    mask = np.array([[(i, j) in cells for i in range(-half, half + 1)] for j in range(-half, half + 1)], dtype=bool)
+    mask = np.array([[(i, j) in cells for i in span] for j in span], dtype=bool)
     mask = close_pinches(mask)
     return tuple("".join("x" if mask[r, c] else "." for c in range(size)) for r in range(size - 1, -1, -1))
 
@@ -170,8 +183,8 @@ def hall_sub_rows(data: Slices, model: str, scale: float, angle: float | None = 
     return tuple("".join("x" if v else "." for v in row) for row in solid[::-1])
 
 
-def hall_shape(data: Slices, model: str, scale: float, angle: float | None = None) -> Hall:
-    return Hall(cells=hall_cells(data, model, scale, angle), sub=hall_sub_rows(data, model, scale, angle))
+def hall_shape(data: Slices, model: str, scale: float, angle: float | None = None, *, even: bool = False) -> Hall:
+    return Hall(cells=hall_cells(data, model, scale, angle, even=even), sub=hall_sub_rows(data, model, scale, angle))
 
 
 def pieces(mask: np.ndarray) -> list[np.ndarray]:
@@ -213,13 +226,15 @@ def hall_footprint_id(hall: Hall) -> str:
 
 
 def hall_footprint_xml(hall: Hall) -> str:
-    """Check and Place rows on the odd square (Area like the stock 3x3, so the
-    origin is a cell centre) and a Shape with one closed loop per sub-cell piece."""
+    """Check and Place rows and a Shape with one closed loop per sub-cell piece.
+    An odd square gets an Area like the stock 3x3 (origin on a cell centre);
+    an even square one like the 2x stock 3x3, -3,-3,3,3 (origin on a corner)."""
     cells = hall.cells
     h = len(cells) // 2
+    top = h + len(cells) % 2
     rows = "".join(f'            <Rows value="{row}"/>\n' for row in cells)
     layers = "".join(
-        f'        <Layers index="{name}" Area="{-h},{-h},{h + 1},{h + 1}">\n{rows}        </Layers>\n'
+        f'        <Layers index="{name}" Area="{-h},{-h},{top},{top}">\n{rows}        </Layers>\n'
         for name in ("Check", "Place")
     )
     points: list[tuple[float, float]] = []
@@ -241,13 +256,32 @@ def hall_footprint_xml(hall: Hall) -> str:
 
 def hall_footprints(data: Slices, actor_text: str) -> dict[str, Hall]:
     """Unit -> its rows, at the unit's drawn scale (hall_scale): the halls and
-    the liftables (config.MEASURED_UNITS)."""
+    the liftables (config.MEASURED_UNITS). The liftables are on the even grid
+    of their 2x stock placement and add-on footprints; the halls on the odd
+    grid of FootprintSCOBAHall1x1."""
     if not config.HALL_FOOTPRINTS_ON:
         return {}
     return {
-        unit: hall_shape(data, model, hall_scale(data, actor_text, unit, model))
+        unit: hall_shape(data, model, hall_scale(data, actor_text, unit, model), even=unit in config.LEG_UNITS)
         for unit, model in sorted(config.MEASURED_UNITS.items())
     }
+
+
+def area_width(footprint_xml: str) -> int | None:
+    """Width of the first layer Area of a CFootprint, or None without one."""
+    area = re.search(r'Area="(-?\d+),-?\d+,(-?\d+),-?\d+"', footprint_xml)
+    return None if area is None else int(area.group(2)) - int(area.group(1))
+
+
+def grid_problem(unit: str, body: str, hall: Hall, footprints: dict[str, str]) -> str | None:
+    """A unit whose measured footprint and PlacementFootprint sit on grids of
+    different parity: the engine finds no spot for both (operator
+    2026-12-07, Barracks "Can't place, location invalid")."""
+    place = re.search(r'<PlacementFootprint value="([^"]+)"/>', body)
+    width = None if place is None or place.group(1) not in footprints else area_width(footprints[place.group(1)])
+    if width is None or width % 2 == len(hall.cells) % 2:
+        return None
+    return f"{unit} leg footprint and PlacementFootprint {place.group(1) if place else ''} are on different grids"
 
 
 def check_halls(footprints: dict[str, str], units: dict[str, str], data: Slices, actor_text: str) -> list[str]:
@@ -265,4 +299,6 @@ def check_halls(footprints: dict[str, str], units: dict[str, str], data: Slices,
             problems.append(f"{unit} has no measured leg footprint")
         elif footprints[want].count(f'<Rows value="{hall.cells[0]}"/>') < FOOTPRINT_LAYERS:
             problems.append(f"{unit} hall footprint rows differ from the measured model")
+        elif (grid := grid_problem(unit, body or "", hall, footprints)) is not None:
+            problems.append(grid)
     return problems

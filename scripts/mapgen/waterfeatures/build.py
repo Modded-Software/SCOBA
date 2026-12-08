@@ -8,8 +8,9 @@ from the same height map.
 Writes: t3HeightMap (carved ground), Objects (placed water doodads of the
 sites dropped, the feature's falls and rocks added, trees on moved ground
 moved with it), WaterData.xml (pool height), CellAttribute_Pnp (pool
-unpathable), t3TextureMasks (dirt texture on the pool walls), Preload.xml,
-and a marker with the report.
+unpathable), t3TextureMasks (dirt texture on the pool walls), Preload.xml.
+The report goes beside the map (mapbuild/reports.py). The step runs once
+on the staged map; it cannot run twice.
 """
 
 from __future__ import annotations
@@ -22,9 +23,9 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict
 
 from flora import config as flora_config
-from flora import lift
-from flora.terrain import bilinear, water_rects
-from mapgen import spore_scale
+from flora.terrain import water_rects
+from mapbuild import document, reports
+from terrain.ground import bilinear
 
 from . import compose, config, ground, paint
 from . import plan as planner
@@ -32,7 +33,7 @@ from . import sites as site_finder
 from .compose import Placement
 from .models import Models, load
 
-MARKER = ".water_features"
+REPORT = "water_features_report.txt"
 BLOCK_RE = re.compile(r"([ \t]*)<ObjectDoodad\b[^>]*?(?:/>|>.*?</ObjectDoodad>)[ \t]*\r?\n", re.DOTALL)
 POSITION_PARTS = 3  # "x,y,z"
 TREE_FOLLOW = 0.01  # a tree whose ground moved less than this stays where it is
@@ -100,13 +101,6 @@ def _position(block: str) -> tuple[str, str, str]:
     return parts[0], parts[1], parts[2]
 
 
-def pending_unit_scale(map_dir: Path) -> dict[str, float]:
-    """Scale a later build step still applies to placed pipe units."""
-    if (Path(map_dir) / spore_scale.PSI_DESTROYER_MARKER).exists():
-        return {}
-    return dict.fromkeys(spore_scale.PSI_DESTROYER_UNITS, spore_scale.PSI_DESTROYER_SCALE)
-
-
 def drop_placed(text: str, sites: list[site_finder.Site]) -> tuple[str, int]:
     """Objects without the placed water doodads at the sites: the feature replaces them."""
     dropped = 0
@@ -146,20 +140,6 @@ def move_trees(text: str, old: np.ndarray, new: np.ndarray) -> tuple[str, int]:
     return BLOCK_RE.sub(repl, text), moved
 
 
-def doodad_rise(map_dir: Path) -> float:
-    """Planned z to the z written to Objects.
-
-    The plan is in ground space: the computed ground of flora/terrain.py.
-    A doodad with an absolute height sits on the visible ground at computed
-    ground + GROUND_LIFT (flora, tuned by the operator 2026-11-16). The
-    water height is in that same space. flora.lift later raises every
-    non-flora absolute doodad by DOODAD_LIFT, so that part is left out here
-    while the lift is still to come.
-    """
-    pending = 0.0 if (Path(map_dir) / lift.MARKER).exists() else flora_config.DOODAD_LIFT
-    return flora_config.GROUND_LIFT - pending
-
-
 def doodad_xml(oid: int, p: Placement, rise: float, newline: str) -> str:
     variation = f' Variation="{p.variation}"' if p.variation else ""
     flags = "".join(f'        <Flag Index="{flag}" Value="1"/>{newline}' for flag in config.FLAGS)
@@ -196,8 +176,8 @@ def update_preload(path: Path, objects: str) -> None:
     """Preload every placed water doodad type, with the variations placed."""
     if not path.is_file():
         return
-    pre = path.read_bytes().decode("utf-8")
-    newline = "\r\n" if "\r\n" in pre else "\n"
+    pre = document.read(path.parent, path.name)
+    newline = "\n"  # documents are LF (mapbuild/document.py)
     placed: dict[str, set[int]] = {}
     for m in BLOCK_RE.finditer(objects):
         kind = _attr(m.group(0), "Type")
@@ -221,7 +201,7 @@ def update_preload(path: Path, objects: str) -> None:
         if at < 0:
             raise NoPreloadSpot(kind, path)
         pre = pre[:at] + (newline + line if actors else line + newline) + pre[at:]
-    path.write_bytes(pre.encode("utf-8"))
+    document.write(path.parent, path.name, pre)
 
 
 def _under_rock(cells: np.ndarray, r: compose.RockPlacement, reach: float) -> None:
@@ -294,25 +274,23 @@ def _site_report(plan: planner.Plan, models: Models, i: int) -> list[str]:
 
 
 def _write_water(map_dir: Path, levels: dict[str, float]) -> None:
-    water = map_dir / "Base.SC2Data" / "GameData" / "WaterData.xml"
-    text = water.read_bytes().decode("utf-8")
-    for name, level in sorted(levels.items()):
-        # Water height is in doodad space: ground space + GROUND_LIFT.
-        text = ground.set_water_height(text, name, level + flora_config.GROUND_LIFT)
-    water.write_bytes(text.encode("utf-8"))
+    def heights(text: str) -> str:
+        for name, level in sorted(levels.items()):
+            # Water height is in doodad space: ground space + GROUND_LIFT.
+            text = ground.set_water_height(text, name, level + flora_config.GROUND_LIFT)
+        return text
+
+    document.edit(map_dir, str(document.GAME_DATA / "WaterData.xml"), heights)
 
 
-def apply_water_features(map_dir: Path, models: Models | None = None) -> str:
+def apply_water_features(map_dir: Path, offset: float, models: Models | None = None) -> str:
+    """Run once on the staged map. `offset`: the ground offset (terrain.ground). Returns the report."""
     map_dir = Path(map_dir)
-    marker = map_dir / MARKER
-    if marker.exists():
-        return ""
     if models is None:
         models = load()
-    objects_path = map_dir / "Objects"
-    objects = objects_path.read_bytes().decode("utf-8")
-    old = ground.vertex_z(map_dir)
-    mouths = site_finder.pipe_mouths(objects, models, partial(bilinear, old), pending_unit_scale(map_dir))
+    objects = document.read(map_dir, document.OBJECTS)
+    old = ground.vertex_z(map_dir, offset)
+    mouths = site_finder.pipe_mouths(objects, models, partial(bilinear, old))
     found = site_finder.find(water_rects(map_dir), mouths)
     if not found:
         raise NoSite
@@ -323,8 +301,11 @@ def apply_water_features(map_dir: Path, models: Models | None = None) -> str:
 
     objects, dropped = drop_placed(objects, found)
     objects, trees = move_trees(objects, old, plan.ground)
-    objects = add_doodads(objects, plan.placements, doodad_rise(map_dir), plan.rocks)
-    objects_path.write_bytes(objects.encode("utf-8"))
+    # The plan is in ground space; a doodad with an absolute height sits on the
+    # visible ground at ground + GROUND_LIFT (flora, operator 2026-11-16). The
+    # doodad lift has run before this step (mapbuild/layers.py).
+    objects = add_doodads(objects, plan.placements, flora_config.GROUND_LIFT, plan.rocks)
+    document.write(map_dir, document.OBJECTS, objects)
     vertices = ground.write_vertex_z(map_dir, old, plan.ground)
     _write_water(map_dir, plan.levels)
     painted = ground.paint_no_path(map_dir, no_path_cells(plan, models))
@@ -332,10 +313,10 @@ def apply_water_features(map_dir: Path, models: Models | None = None) -> str:
     rock = paint.apply(map_dir, plan.ground, plan.sites)
 
     # What was written is what was planned: the ground is read back.
-    off = float(np.abs(ground.vertex_z(map_dir) - plan.ground).max())
+    off = float(np.abs(ground.vertex_z(map_dir, offset) - plan.ground).max())
     if off > WRITE_SLACK:
         raise GroundOff(off)
     counts = Counts(dropped=dropped, trees=trees, vertices=vertices, painted=painted, rock=rock)
     text = report(plan, models, old, counts)
-    marker.write_text(text, encoding="utf-8")
+    reports.write(map_dir, REPORT, text)
     return text

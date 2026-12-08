@@ -10,9 +10,9 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from character_anim_assets import AIM_PITCH_STEPS, make_clip
 from character_anim_m3 import Bake, PitchSteps, Quat, axis_quaternion, quat_multiply
 from heroanim import throw
+from heroanim.assets import AIM_PITCH_STEPS, make_clip
 from heroanim.rig import HEROES, HeroRig
 from heroanim.validate import check_throw, check_throw_script
 from jumpanim.kin import conj, rotate
@@ -104,7 +104,7 @@ class ThrowNamesTest(unittest.TestCase):
         self.assertEqual(throw.pose_clip(99), "Ready Throw 99")
 
     def test_the_layers_lie_above_the_weapon_clips(self) -> None:
-        # Aim pose 11, aim shot 12 (character_anim_assets.make_clip), head 14.
+        # Aim pose 11, aim shot 12 (heroanim.assets.make_clip), head 14.
         self.assertGreater(throw.POSE_PRIORITY, 12)
         self.assertGreater(throw.THROW_PRIORITY, 14)
 

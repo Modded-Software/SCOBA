@@ -1,4 +1,4 @@
-"""Chat and error text places for scripts/validate-map.py (R-UI-11, R-UI-12).
+"""Chat and error text places for scripts/mapbuild/validate.py (R-UI-11, R-UI-12).
 
 The layout overrides two stock frames: the chat display goes under the
 health and energy bars at 66 % of its stock size, the error text to the

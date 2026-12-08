@@ -2,9 +2,7 @@
 // Module: data/camera_heights_5
 
 void gf_CamHeightLoad5 () {
-    gf_CamHeightType("SiegeBreakerSieged", 1.6214);
-    gf_CamHeightType("SiegeTank", 2.5367);
-    gf_CamHeightType("SiegeTankSieged", 1.4412);
+    gf_CamHeightType("SiegeTankSieged", 4.3234);
     gf_CamHeightType("SiegeTankSkinPreview", 1.2312);
     gf_CamHeightType("SlaynElemental", 1.9637);
     gf_CamHeightType("SlaynElementalGrabAirUnit", 0.7831);
@@ -104,8 +102,8 @@ void gf_CamHeightLoad5 () {
     gf_CamHeightType("Swann", 1.2587);
     gf_CamHeightType("SwarmHost", 1.9318);
     gf_CamHeightType("SwarmHostBurrowed", 1.9318);
-    gf_CamHeightType("SwarmHostBurrowedMP", 1.9318);
-    gf_CamHeightType("SwarmHostMP", 1.9318);
+    gf_CamHeightType("SwarmHostBurrowedMP", 5.7954);
+    gf_CamHeightType("SwarmHostMP", 5.7954);
     gf_CamHeightType("SwarmHostRooted", 1.9318);
     gf_CamHeightType("SwarmHostSplitA", 1.9318);
     gf_CamHeightType("SwarmHostSplitABurrowed", 1.9318);
@@ -154,9 +152,9 @@ void gf_CamHeightLoad5 () {
     gf_CamHeightType("TestHero", 1.0172);
     gf_CamHeightType("TestShop", 1.8893);
     gf_CamHeightType("TestZerg", 1.4915);
-    gf_CamHeightType("Thor", 7.3950);
-    gf_CamHeightType("ThorAP", 7.3950);
-    gf_CamHeightType("ThorWreckage", 3.2044);
+    gf_CamHeightType("Thor", 14.7898);
+    gf_CamHeightType("ThorAP", 14.7898);
+    gf_CamHeightType("ThorWreckage", 19.2268);
     gf_CamHeightType("ThornLizard", 0.8093);
     gf_CamHeightType("TitanMechAssault", 3.2499);
     gf_CamHeightType("TitanMechFighter", 2.5869);
@@ -176,8 +174,8 @@ void gf_CamHeightLoad5 () {
     gf_CamHeightType("TychusCommando", 1.1846);
     gf_CamHeightType("TychusEjectMissile", 0.7509);
     gf_CamHeightType("UlaanSmokeBridge", 15.5781);
-    gf_CamHeightType("Ultralisk", 4.8761);
-    gf_CamHeightType("UltraliskBurrowed", 4.8761);
+    gf_CamHeightType("Ultralisk", 14.6284);
+    gf_CamHeightType("UltraliskBurrowed", 14.6284);
     gf_CamHeightType("UltraliskCavern", 2.3454);
     gf_CamHeightType("UmojanLabCageDestructible", 1.7132);
     gf_CamHeightType("UmojanLabCatwalkCollapsing", 2.7408);
@@ -243,7 +241,7 @@ void gf_CamHeightLoad5 () {
     gf_CamHeightType("VikingAssault", 4.1436);
     gf_CamHeightType("VikingFighter", 2.9807);
     gf_CamHeightType("VikingSky_Unit", 3.6209);
-    gf_CamHeightType("Viper", 0.8524);
+    gf_CamHeightType("Viper", 5.1144);
     gf_CamHeightType("ViperCocoon", 1.0229);
     gf_CamHeightType("Virophage", 4.7816);
     gf_CamHeightType("VoidChasm", 6.1104);
@@ -280,8 +278,8 @@ void gf_CamHeightLoad5 () {
     gf_CamHeightType("WarpPrismGiantPhasing", 1.0805);
     gf_CamHeightType("WarpPrismPhasing", 6.5842);
     gf_CamHeightType("WarpPrismSkinPreview", 0.5486);
-    gf_CamHeightType("WidowMine", 0.9656);
-    gf_CamHeightType("WidowMineBurrowed", 0.9656);
+    gf_CamHeightType("WidowMine", 1.9313);
+    gf_CamHeightType("WidowMineBurrowed", 1.9313);
     gf_CamHeightType("WolfStatue", 3.1969);
     gf_CamHeightType("Wraith", 0.8129);
     gf_CamHeightType("WreckedBattlecruiserHeliosFinal", 3.5960);

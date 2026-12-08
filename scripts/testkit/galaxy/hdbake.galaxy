@@ -48,6 +48,25 @@ void gf_HbValue (string lp_s, string lp_path, string lp_entry, string lp_made) {
     }
 }
 
+// A field type the walk enters: a struct (`S` and a capital, e.g. SModelLod).
+// CatalogFieldIsScope reads true for links, enums and real32 too (run
+// 20261208-112719: CatalogFieldCount failed on CModelLink, CAnimsPath,
+// real32, TEditorCategories). Each entered type is banked raw.
+int gv_hbStructs;
+
+bool gf_HbIsStruct (string lp_s, string lp_type) {
+    string lv_second = StringSub(lp_type, 2, 2);
+
+    if (StringSub(lp_type, 1, 1) != "S" || lv_second == "" || StringCase(lv_second, true) != lv_second) {
+        return false;
+    }
+    gv_hbStructs += 1;
+    if (gv_hbStructs <= 20) {
+        BankValueSetFromString(gv_dbgBank, lp_s, "struct" + IntToString(gv_hbStructs), lp_type);
+    }
+    return true;
+}
+
 void gf_HbScope (string lp_s, string lp_scope, string lp_prefix, string lp_entry, string lp_made, int lp_depth) {
     int lv_n = CatalogFieldCount(lp_scope);
     int lv_i;
@@ -65,7 +84,7 @@ void gf_HbScope (string lp_s, string lp_scope, string lp_prefix, string lp_entry
         if (lv_path == "Model") {
             continue;
         }
-        lv_scope = CatalogFieldIsScope(lp_scope, lv_field);
+        lv_scope = CatalogFieldIsScope(lp_scope, lv_field) && gf_HbIsStruct(lp_s, CatalogFieldType(lp_scope, lv_field));
         if (lv_scope && lp_depth >= 4) {
             continue;
         }
@@ -106,6 +125,7 @@ void gf_HbFields (string lp_s, string lp_entry, string lp_made) {
 
     gv_hbCompared = 0;
     gv_hbDiffer = 0;
+    gv_hbStructs = 0;
     BankValueSetFromString(gv_dbgBank, lp_s, "scope", lv_scope);
     BankValueSetFromString(gv_dbgBank, lp_s, "madeScope", CatalogEntryScope(c_gameCatalogModel, lp_made));
     gf_HbScope(lp_s, lv_scope, "", lp_entry, lp_made, 0);

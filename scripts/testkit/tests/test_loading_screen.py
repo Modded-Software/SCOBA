@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 import workpaths
-from expand_map import expand_document_header, expand_mapinfo
+from mapbuild.terrain import expand_document_header, expand_mapinfo
 from mapgen import loading_screen as ls
 from project_root import project_root
 from testkit.map_builder import patch_mapinfo

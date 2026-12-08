@@ -6,7 +6,7 @@ Writes src/SCOBA.SC2Map/scripts/app/data/:
 - hit_volumes_<n>.galaxy: load functions, one call per type and per shape;
 - hit_volumes_load.galaxy: includes the chunks, defines gf_HvLoad.
 
-The files are committed. `--check` (and validate-map) fails when they differ
+The files are committed. `--check` (and the build check) fails when they differ
 from what the JSON gives. Model space as in the JSON: z up, scale baked in,
 then every shape scaled by HV_INFLATE about the unit origin.
 A capsule is stored as its end A, unit axis, and length.
@@ -245,7 +245,7 @@ def write(out_dir: Path, files: dict[str, str]) -> None:
 
 
 def check_map(map_dir: Path) -> list[str]:
-    """validate-map: the map's data files match the committed JSON, and the
+    """Build check: the map's data files match the committed JSON, and the
     JSON matches the map's data (fresh.py): no unit type of the map is
     unmeasured, and no measured input changed."""
     far = crosshair_range(map_dir / "scripts" / "app" / "core" / "constants.galaxy")

@@ -14,7 +14,7 @@ import math
 
 import numpy as np
 
-from flora.terrain import bilinear
+from terrain.ground import bilinear
 
 from . import config
 from .sites import Point, Site

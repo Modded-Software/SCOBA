@@ -269,7 +269,7 @@ drop sequence. Owners per seat (`gv_sceneOwners[p]`, bits
 | `scripts/app/core/hero_drop.galaxy` | Constants (incl. the zoom), state, phases, `gf_HeroDropPhase`, `gf_HeroDropOwnsCamera` |
 | `scripts/app/systems/hero_drop.galaxy` | The pod sequence: death, wait, go, zoom, fall, touchdown impact |
 | `scripts/app/core/scene.galaxy`, `scripts/app/systems/scene.galaxy` | The scene: owners, enter, leave, dialog enforce, dialog and trigger lists, tick |
-| `scripts/hitvolumes/drop_path_check.py` | Build check R-DROP-11 (in `scripts/validate-map.py`) |
+| `scripts/hitvolumes/drop_path_check.py` | Build check R-DROP-11 (in `scripts/mapbuild/validate.py`) |
 | `scripts/testkit/tests/drop/test_drop_zoom.py`, `test_drop_path.py` | Host tests: zoom constants and ground clearance; the build check |
 | `scripts/app/systems/hero_switch.galaxy` | `gf_HeroBindPlayer`, `gf_HeroBind` (player 1), switch block, seat heroes |
 | `scripts/app/systems/hero_return.galaxy` | The one way back (`gf_HeroDropRevive`): fresh unit, abilities, stats, handles, bind, TPS on, toggles |

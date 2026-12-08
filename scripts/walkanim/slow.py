@@ -1,7 +1,7 @@
 """Slow walk leg clips on Alt (REQ-SLOW-WALK R-SLOW-10..12, 15, 18).
 
 The bake turns `Walk Slow Leg` (the stock `Walk Slow` on the lower bones,
-made by character_anim_assets CLIP_JOBS) into one clip per walk direction,
+made by heroanim.assets CLIP_JOBS) into one clip per walk direction,
 the same way the aim walk clips come from `Walk Leg`. The check reads the
 built model and the map script: clip set, lengths, lower bones only, the
 stride speed and the foot phase the script constants assume."""

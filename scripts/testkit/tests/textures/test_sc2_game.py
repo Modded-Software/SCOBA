@@ -307,9 +307,9 @@ class ShownTest(GameCase):
 
     def shown(self) -> set[str]:
         storage = self.game.storage(SCOBA)
-        files = modelindex.model_files(storage, shown_only=True)
-        layers = modelindex.layers(storage, files, self.game.index)
-        named = {stored_name(layer.path) for file in files for layer in layers[file.origin]}
+        read = self.game.model_files(SCOBA)
+        files = modelindex.shown_files(storage, read)
+        named = {stored_name(layer.path) for file in files for layer in read.layers[file.origin]}
         return {self.TREE, self.ROCK, self.MIST}.intersection(named)
 
     def test_a_map_that_places_and_names_nothing_shows_no_model_and_stock_shows_all(

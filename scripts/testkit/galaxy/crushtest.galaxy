@@ -16,9 +16,15 @@ unit gf_CtSpawn (string lp_type, fixed lp_x, fixed lp_y) {
 }
 
 // Walks lp_u onto plant lp_i; records arrival and the plant's removed flag.
+// Sink raw values (gf_CrushSink in systems/crush): the slot and whether the doodad is still
+// there (fade not over yet).
+int[8] gv_ctPlants;
+int gv_ctPlantCount;
+
 void gf_CtWalk (string lp_section, string lp_key, unit lp_u, int lp_i) {
     point lv_at = Point(gv_crushX[lp_i], gv_crushY[lp_i]);
     fixed lv_t = 0.0;
+    int lv_s;
 
     UnitIssueOrder(lp_u, OrderTargetingPoint(AbilityCommand("move", 0), lv_at), c_orderQueueReplace);
     while (lv_t < c_CT_TIMEOUT && DistanceBetweenPoints(UnitGetPosition(lp_u), lv_at) > 0.5) {
@@ -29,13 +35,80 @@ void gf_CtWalk (string lp_section, string lp_key, unit lp_u, int lp_i) {
     BankValueSetFromFlag(gv_dbgBank, lp_section, lp_key + "Arrived", DistanceBetweenPoints(UnitGetPosition(lp_u), lv_at) <= 0.5);
     BankValueSetFromFlag(gv_dbgBank, lp_section, lp_key + "Gone", gv_crushGone[lp_i]);
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_key + "Index", lp_i);
+    lv_s = gf_CrushSinkSlot(lp_i);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_key + "Slot", lv_s);
+    // Actor text is empty without the actor (SPEC-FLORA-CRUSH, footfall proof).
+    BankValueSetFromText(gv_dbgBank, lp_section, lp_key + "DoodadEarly", ActorGetText(ActorFromDoodad(DoodadFromId(gv_crushId[lp_i]))));
+    if (lv_s >= 0) {
+        BankValueSetFromFlag(gv_dbgBank, lp_section, lp_key + "LiveEarly", gv_crushSinkLive[lv_s]);
+    }
+    gv_ctPlants[gv_ctPlantCount] = lp_i;
+    gv_ctPlantCount += 1;
 }
 
+// After the fade: each walked plant's doodad actor must be gone.
+void gf_CtAfterFade (string lp_section) {
+    int lv_k;
+    int lv_i;
+    int lv_s;
+    string lv_key;
+
+    Wait(c_CRUSH_FADE + 1.0, c_timeGame);
+    for (lv_k = 0; lv_k < gv_ctPlantCount; lv_k += 1) {
+        lv_i = gv_ctPlants[lv_k];
+        lv_key = "t" + IntToString(lv_k);
+        lv_s = gf_CrushSinkSlot(lv_i);
+        BankValueSetFromText(gv_dbgBank, lp_section, lv_key + "DoodadLate", ActorGetText(ActorFromDoodad(DoodadFromId(gv_crushId[lv_i]))));
+        if (lv_s >= 0) {
+            BankValueSetFromFlag(gv_dbgBank, lp_section, lv_key + "LiveLate", gv_crushSinkLive[lv_s]);
+            BankValueSetFromText(gv_dbgBank, lp_section, lv_key + "HandleLate", ActorGetText(gv_crushSinkDoodad[lv_s]));
+        }
+    }
+    gv_ctPlantCount = 0;
+}
+
+// The walker goes first, so no plant is crushed during the fade wait.
 void gf_CtEnd (string lp_section, unit lp_u) {
+    UnitRemove(lp_u);
+    gf_CtAfterFade(lp_section);
     BankValueSetFromInt(gv_dbgBank, lp_section, "removed", gv_crushRemoved);
     BankValueSetFromInt(gv_dbgBank, lp_section, "faded", gv_crushFaded);
-    UnitRemove(lp_u);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "sunk", gv_crushSunk);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "destroyed", gv_crushDestroyed);
     BankSave(gv_dbgBank);
+}
+
+// Pose sampler: every c_CT_SAMPLE_EVERY, each live sink slot banks its
+// doodad actor text (B[P x y z]) and the seconds since the sink began.
+const fixed c_CT_SAMPLE_EVERY = 0.3125;  // 16 samples over the 5 s sink
+const int c_CT_SAMPLE_SLOTS = 16;
+const int c_CT_SAMPLES = 16;
+int[c_CT_SAMPLE_SLOTS] gv_ctSampleN;
+trigger gt_CtSample;
+
+bool gt_CtSample_Func (bool testConds, bool runActions) {
+    int lv_s;
+    int lv_n;
+    string lv_k;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_s = 0; lv_s < c_CT_SAMPLE_SLOTS; lv_s += 1) {
+        lv_n = gv_ctSampleN[lv_s];
+        if (!gv_crushSinkLive[lv_s] || lv_n >= c_CT_SAMPLES) {
+            continue;
+        }
+        lv_k = "s" + IntToString(lv_s);
+        if (lv_n == 0) {
+            BankValueSetFromFixed(gv_dbgBank, "sink", lv_k + "z0", gv_crushZ[gv_crushSinkPlant[lv_s]]);
+            BankValueSetFromFixed(gv_dbgBank, "sink", lv_k + "depth", gv_crushDepth[gv_crushSinkPlant[lv_s]]);
+        }
+        BankValueSetFromText(gv_dbgBank, "sink", lv_k + "d" + IntToString(lv_n), ActorGetText(gv_crushSinkDoodad[lv_s]));
+        BankValueSetFromFixed(gv_dbgBank, "sink", lv_k + "t" + IntToString(lv_n), GameGetMissionTime() - gv_crushSinkStart[lv_s]);
+        gv_ctSampleN[lv_s] = lv_n + 1;
+    }
+    return true;
 }
 
 bool gt_CrushTest_Func (bool testConds, bool runActions) {
@@ -53,6 +126,8 @@ bool gt_CrushTest_Func (bool testConds, bool runActions) {
     TriggerEnable(gt_XBottomUnitOrders, false);
     BankValueSetFromInt(gv_dbgBank, "meta", "ready", 1);
     BankSave(gv_dbgBank);
+    gt_CtSample = TriggerCreate("gt_CtSample_Func");
+    TriggerAddEventTimePeriodic(gt_CtSample, c_CT_SAMPLE_EVERY, c_timeGame);
     gf_CrushTestTargets();
     BankValueSetFromInt(gv_dbgBank, "meta", "realClicks", gv_dbgRealClicks);
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);

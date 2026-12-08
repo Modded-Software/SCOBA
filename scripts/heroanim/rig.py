@@ -1,4 +1,4 @@
-"""Hero rigs for the split-body bake (character_anim_assets).
+"""Hero rigs for the split-body bake (heroanim.assets).
 
 One record per hero model names its bones and its options. Turn axes are not
 configured: they are read from the model's rest pose, so a new hero needs no
@@ -74,7 +74,7 @@ class HeroRig(BaseModel):
     breath_frames: int = 0
     breath_ms: int = 0
     # The stock clip of the melee swing (F); "" for none. Baked upper body
-    # only, from the spine up, as MELEE_CLIP (character_anim_assets).
+    # only, from the spine up, as MELEE_CLIP (heroanim.assets).
     melee_source: str = ""
     # Lower roots whose bones the swing moves too (her back talons).
     melee_roots: tuple[str, ...] = ()
@@ -86,7 +86,7 @@ class HeroRig(BaseModel):
 
     @property
     def aim_pose_clip(self) -> str:
-        """The upper-body copy of `aim_source` (character_anim_assets CLIP_JOBS)."""
+        """The upper-body copy of `aim_source` (heroanim.assets CLIP_JOBS)."""
         return self.aim_source + " Arm Alternate"
 
     def kick(self, start_ms: int, duration_ms: int) -> KickSpec:

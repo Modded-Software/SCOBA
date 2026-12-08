@@ -33,10 +33,10 @@ S_NANO = "balance_nano"
 S_CARD = "balance_card"
 HEROES = ("t", "k")  # ToshSCOBA, KerriganSCOBA
 CARD_ROW = 2  # row N of the tree at column N-1 (R-PROG-67)
-ROW_KEYS = ("Q", "E", "R", "F", "V")
+ROW_KEYS = ("Q", "E", "C", "F", "V")  # operator 2026-12-07: R -> C, R unbound
 ULT_FIRST = 20
 ULT_SLOT = "1,4"  # R-PROG-88
-ULT_KEY = "C"
+ULT_KEY = "T"  # operator 2026-12-07: C -> T
 ULT_CMDS = frozenset(
     {
         "SummonCompanion,Execute",

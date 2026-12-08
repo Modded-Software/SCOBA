@@ -192,11 +192,11 @@ void gf_CamHeightLoad3 () {
     gf_CamHeightType("QueenMP", 2.1641);
     gf_CamHeightType("QuestionMark", 0.5973);
     gf_CamHeightType("RaisingWreckage", 13.4116);
-    gf_CamHeightType("Ravager", 1.5830);
-    gf_CamHeightType("RavagerCocoon", 1.1187);
+    gf_CamHeightType("Ravager", 4.7491);
+    gf_CamHeightType("RavagerCocoon", 3.3560);
     gf_CamHeightType("Ravasaur", 2.6635);
     gf_CamHeightType("RavasaurBurrowed", 2.6635);
-    gf_CamHeightType("Raven", 0.7751);
+    gf_CamHeightType("Raven", 3.1005);
     gf_CamHeightType("RawSolarite", 3.3329);
     gf_CamHeightType("Raynor", 1.1034);
     gf_CamHeightType("Raynor01", 1.1034);
@@ -249,8 +249,6 @@ void gf_CamHeightLoad3 () {
     gf_CamHeightType("SCOBAHeroPod", 98.3331);
     gf_CamHeightType("SCOBAMutalisk", 5.5512);
     gf_CamHeightType("SCOBAOvermind", 50.0343);
-    gf_CamHeightType("SCOBAVikingHero", 2.9807);
-    gf_CamHeightType("SCOBAVikingHeroAssault", 4.1436);
     gf_CamHeightType("SCOBAVistaOverlord", 25.6794);
     gf_CamHeightType("SCOBAWraith", 4.0647);
     gf_CamHeightType("SCV", 2.0345);
@@ -482,4 +480,6 @@ void gf_CamHeightLoad3 () {
     gf_CamHeightType("SMNova", 100.0000);
     gf_CamHeightType("SMPressRoomProps", 20.0000);
     gf_CamHeightType("SMRaynorCommander", 100.0000);
+    gf_CamHeightType("SMRaynorGun", 3.6070);
+    gf_CamHeightType("SMRaynorMarine", 100.3000);
 }

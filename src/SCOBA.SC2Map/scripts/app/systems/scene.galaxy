@@ -88,8 +88,8 @@ trigger gf_SceneTrigger (int lp_i) {
     if (lp_i == 37) { return gt_SBDialogAbilitiesCallback; }
     if (lp_i == 38) { return gt_AbilitiesSelectionDialogCallback; }
     if (lp_i == 39) { return gt_AbilitiesandStatsTriggerDevelopment; }
-    if (lp_i == 40) { return gt_HeroSwitchScv; }
-    if (lp_i == 41) { return gt_HeroSwitchViking; }
+    if (lp_i == 40) { return gt_TestScv; }
+    if (lp_i == 41) { return gt_TestViking; }
     if (lp_i == 42) { return gt_SlowKeyDown; }
     if (lp_i == 43) { return gt_UpgDialog; }
     if (lp_i == 44) { return gt_GrenadeDown; }

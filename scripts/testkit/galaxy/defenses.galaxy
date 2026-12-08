@@ -212,6 +212,9 @@ void gf_DefStat (string lp_type) {
     }
     BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "ActorScale", CatalogFieldValueGet(c_gameCatalogActor, lp_type, "Scale", c_DEF_OWNER));
     BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "Footprint", CatalogFieldValueGet(c_gameCatalogUnit, lp_type, "Footprint", c_DEF_OWNER));
+    BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "Minerals", CatalogFieldValueGet(c_gameCatalogUnit, lp_type, "CostResource[Minerals]", c_DEF_OWNER));
+    BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "Vespene", CatalogFieldValueGet(c_gameCatalogUnit, lp_type, "CostResource[Vespene]", c_DEF_OWNER));
+    BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "Food", CatalogFieldValueGet(c_gameCatalogUnit, lp_type, "Food", c_DEF_OWNER));
     BankSave(gv_dbgBank);
 }
 

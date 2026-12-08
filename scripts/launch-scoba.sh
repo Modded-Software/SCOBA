@@ -8,7 +8,7 @@ resolve_root() {
         "$(cd -- "$(dirname -- "${0:-.}")/.." && pwd)" \
         "$PWD" \
         "$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-.}")/.." && pwd)"; do
-        if [ -n "$cand" ] && [ -f "$cand/scripts/stage-map.py" ]; then
+        if [ -n "$cand" ] && [ -f "$cand/scripts/launch-scoba.sh" ]; then
             printf '%s\n' "$cand"
             return 0
         fi
@@ -24,28 +24,15 @@ if [ "${SC2_PLAYTEST_ACTIVE:-}" != "1" ]; then
 fi
 # shellcheck source=paths.sh
 source "$ROOT_DIR/scripts/paths.sh" || exit 1
-
-UV_BIN="${UV_BIN:-uv}"
-if [ "${UV_BIN#/}" = "$UV_BIN" ]; then
-    if ! UV_BIN="$(command -v "$UV_BIN")"; then
-        printf 'ERROR: uv not found\n' >&2
-        exit 1
-    fi
-fi
-[ -x "$UV_BIN" ] || { printf 'ERROR: uv not executable: %s\n' "$UV_BIN" >&2; exit 1; }
+paths_uv || exit 1
 
 LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/scoba"
 mkdir -p "$LOG_DIR"
 exec >>"$LOG_DIR/launcher.log" 2>&1
 
 MAP_NAME="SCOBA.SC2Map"
+# Only a built map launches: the source map is no game map (SPEC-BUILD F14).
 MAP_SOURCE="${SC2_MAP_SOURCE:-$SC2_BUILT_MAP}"
-if [ ! -e "$MAP_SOURCE" ]; then
-    MAP_SOURCE="$ROOT_DIR/src/$MAP_NAME"
-fi
-if [ ! -e "$MAP_SOURCE" ]; then
-    MAP_SOURCE="$ROOT_DIR/$MAP_NAME"
-fi
 
 STEAM_ROOT="${STEAM_ROOT:-$HOME/.var/app/com.valvesoftware.Steam/data/Steam}"
 SC2_DIR="$SC2_INSTALL"
@@ -92,7 +79,8 @@ if [ -e "$CACHE_DIR" ]; then
     rm -rf "$CACHE_DIR"
 fi
 mkdir -p "$MAP_DIR"
-"$UV_BIN" run python "$ROOT_DIR/scripts/stage-map.py" "$MAP_SOURCE" "$MAP_TARGET"
+rm -rf "$MAP_TARGET"
+cp -a "$MAP_SOURCE" "$MAP_TARGET"
 if [ -d "$MAP_SOURCE" ]; then
     diff -r "$MAP_SOURCE" "$MAP_TARGET" >"$LOG_DIR/stage-check.log" || fail "staged map does not match source"
 elif ! cmp -s "$MAP_SOURCE" "$MAP_TARGET"; then

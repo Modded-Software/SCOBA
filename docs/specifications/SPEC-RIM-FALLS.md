@@ -6,16 +6,18 @@
 
 ## 1. Build step
 
-`apply_rim_falls(map_dir)` in `build.py`, called from
-`scripts/expand_map.py` after the water features and the resources (the
+`apply_rim_falls(map_dir)` in `build.py`, the build step `world/rim falls`
+(`scripts/mapbuild/layers.py`), after the water features and the resources (the
 geysers are placed by then, R-RF-13) and before footprints and flora: they
 read the cut ground.
-`SC2_NO_RIM_FALLS=1` skips it (R-RF-11). The marker `.rim_falls` holds the
-report; a second run does nothing.
+`SC2_NO_RIM_FALLS=1` skips it (R-RF-11). The step runs once on a fresh
+staged map and leaves no marker. Its report `rim_falls_report.txt` goes
+beside the map (SPEC-BUILD 7).
 
 The step reuses the water features' helpers: `ground` (height map),
-`build.move_trees`, `build.add_doodads`, `build.doodad_rise`,
-`build.update_preload`, and the measured `Waterfall` and `ZerusRockLarge`.
+`build.move_trees`, `build.add_doodads`, `build.update_preload`, and the
+measured `Waterfall` and `ZerusRockLarge`. Doodads are written at ground +
+`GROUND_LIFT`: the doodad lift runs before (SPEC-BUILD 3.2).
 
 ## 2. Measured models
 

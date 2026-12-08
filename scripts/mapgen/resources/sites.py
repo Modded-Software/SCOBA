@@ -19,6 +19,7 @@ import numpy as np
 from flora import terrain as terrain_mod
 from flora.grid import disk_cells
 from flora.scene import regions_of
+from mapbuild import document
 from mapgen.melee_map import region_centres, start_points
 from records import Arrays, Frozen
 
@@ -69,8 +70,9 @@ class NotOneCamp(ValueError):
         super().__init__(f"resources: {count} {kind}, want 1")
 
 
-def ground(map_dir: Path) -> Ground:
-    terrain = terrain_mod.load(map_dir)
+def ground(map_dir: Path, offset: float) -> Ground:
+    """`offset`: the ground offset (terrain.ground)."""
+    terrain = terrain_mod.load(map_dir, offset)
     spawn = np.zeros_like(terrain.pathable)
     regions = regions_of((map_dir / "Regions").read_text(encoding="utf-8"))
     for name in config.SPAWNS:
@@ -257,11 +259,11 @@ class Plan(Frozen):
         return [self.mains[o] for o in sorted(self.mains)] + self.sites
 
 
-def plan(map_dir: Path) -> Plan:
+def plan(map_dir: Path, offset: float) -> Plan:
     """Lines on bare terrain. Reads the scaled Objects before any unit moves."""
     map_dir = Path(map_dir)
-    g = ground(map_dir)
-    objects = (map_dir / "Objects").read_text(encoding="utf-8")
+    g = ground(map_dir, offset)
+    objects = document.read(map_dir, document.OBJECTS)
     regions = (map_dir / "Regions").read_text(encoding="utf-8")
     taken: set[Cell] = set()
     problems: list[str] = []

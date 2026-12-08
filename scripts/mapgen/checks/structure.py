@@ -70,7 +70,7 @@ def check_xml(map_dir: Path) -> None:
             fail(f"invalid XML: {path.relative_to(map_dir)}: {exc}")
 
 
-def check_dimensions(map_dir: Path) -> None:
+def check_dimensions(map_dir: Path, ground_baked: bool, offset: float) -> None:
     if 'dim="257 257 ' not in read(map_dir / "t3Terrain.xml"):
         fail("t3Terrain.xml does not declare 257x257")
 
@@ -79,8 +79,8 @@ def check_dimensions(map_dir: Path) -> None:
     if magic != b"HMAP" or (sx, sy) != TERRAIN_SIZE:
         fail(f"t3HeightMap is not HMAP 257x257: {magic!r} {sx}x{sy}")
 
-    # Baked from the render ground; absent only with SC2_SYNC_HEIGHT=0.
-    fail_all(sync_height.problems(map_dir))
+    # Baked from the render ground (the finish layer's engine ground step).
+    fail_all(sync_height.problems(map_dir, ground_baked, offset))
 
     mini = (map_dir / "Minimap.tga").read_bytes()
     width, height = struct.unpack_from("<HH", mini, 12)
@@ -88,7 +88,8 @@ def check_dimensions(map_dir: Path) -> None:
         fail(f"Minimap.tga is not 256x256: {width}x{height}")
 
 
-def check_structure(map_dir: Path) -> None:
+def check_structure(map_dir: Path, ground_baked: bool, offset: float) -> None:
+    """`ground_baked`: the finish layer's engine ground step ran. `offset`: the ground offset (terrain.ground)."""
     check_required(map_dir)
     check_xml(map_dir)
-    check_dimensions(map_dir)
+    check_dimensions(map_dir, ground_baked, offset)

@@ -2,12 +2,14 @@
 
 Targets are tall grass plants on open land, read from the built map's
 crush table (scripts/app/data/flora_crush.galaxy), so indices match the game.
-Whether the doodad really vanished and how the debris looks are operator
-checks: a script cannot read a placed doodad.
+The sink is checked by the doodad's height samples and the doodad actor
+lookup after the fade. How the fade, sink, rock and debris look are operator
+checks: a script cannot read an actor's pose.
 """
 
 from __future__ import annotations
 
+import itertools
 import math
 import re
 from pathlib import Path
@@ -15,6 +17,7 @@ from pathlib import Path
 import workpaths
 from flora import terrain as terrain_mod
 from flora.crush import DATA_FILE
+from mapbuild.terrain import built_ground_offset
 from project_root import project_root
 from testkit.bank import BankData
 from testkit.checks import Checks
@@ -60,7 +63,7 @@ def crush_table() -> list[Target]:
 
 
 def groups() -> list[Group]:
-    t = terrain_mod.load(built_path())
+    t = terrain_mod.load(built_path(), built_ground_offset())
 
     def open_land(x: float, y: float) -> bool:
         cx, cy = math.floor(x), math.floor(y)
@@ -155,6 +158,96 @@ def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     # (negative case: none fell back to the instant removal).
     for section in ("marine", "goliath", "queen"):
         checks.eq(section, "", "faded", checks.value(section, "", "removed"))
+        # Each fade sinks and rocks, and its doodad actor is destroyed after
+        # the fade (REQ-FLORA-CRUSH 8-10).
+        checks.eq(section, "", "sunk", checks.value(section, "", "removed"))
+        checks.eq(section, "", "destroyed", checks.value(section, "", "removed"))
+    for section, _kind in WALKERS:
+        for k in range(PER_WALKER):
+            _check_sink(checks, section, f"t{k}")
+            if section != "marine":
+                check_pose(checks, data, section, f"t{k}")
+
+
+def _has_text(checks: Checks, section: str, key: str, want: str | None) -> None:
+    """Actor text (ActorGetText): empty without the actor. want None = must be
+    empty; "" = must be non-empty; else must name want."""
+    value = checks.value(section, "", key)
+    if not isinstance(value, str):
+        checks.report(section, key, False, f"not recorded as text: {value!r}")
+        return
+    got = value
+    if want is None:
+        ok, need = got == "", "empty"
+    elif want == "":
+        ok, need = got != "", "an actor"
+    else:
+        ok, need = want in got, want
+    checks.report(section, key, ok, f"got={got[:120]!r} want={need}")
+
+
+POSE_RE = re.compile(r"B\[P\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)(?:\s+R\.F\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+))?")
+FADE_S = 5.0  # c_CRUSH_FADE
+MIN_SAMPLES = 6
+DRIFT_MAX = 0.05  # x and y stay put: the doodad only goes down
+SINK_SHARE = 0.5  # at least half the expected drop between two samples (wide window)
+
+
+type Pose = tuple[float, float, float]
+
+
+def _poses(data: BankData, slot: int, kind: str) -> list[tuple[float, Pose, str]]:
+    """(seconds since the sink began, x y z, raw text) per sample of one slot."""
+    sink = data.get("sink", {})
+    out: list[tuple[float, Pose, str]] = []
+    for n in range(16):
+        text, t = sink.get(f"s{slot}{kind}{n}"), sink.get(f"s{slot}t{n}")
+        if not isinstance(text, str) or not isinstance(t, int | float):
+            break
+        m = POSE_RE.search(text)
+        if m:
+            out.append((float(t), (float(m.group(1)), float(m.group(2)), float(m.group(3))), text))
+    return out
+
+
+def check_pose(checks: Checks, data: BankData, section: str, key: str) -> None:
+    """REQ-FLORA-CRUSH 8: the doodad actor goes down over the fade, in place."""
+    slot = checks.whole(section, "", f"{key}Slot")
+    sink = data.get("sink", {})
+    z0, depth = sink.get(f"s{slot}z0"), sink.get(f"s{slot}depth")
+    poses = _poses(data, slot if slot is not None else -1, "d")
+    print(f"{section} {key} sink raw: z0={z0} depth={depth} doodad={[(round(t, 3), p) for t, p, _ in poses]}")
+    print(f"{section} {key} doodad text raw: {[text[:160] for _t, _p, text in poses[:3]]}")
+    name = f"{key} doodad sinks in place"
+    if len(poses) < MIN_SAMPLES or not isinstance(z0, int | float) or not isinstance(depth, int | float):
+        checks.report(section, name, False, f"samples={len(poses)} z0={z0} depth={depth}")
+        return
+    (t_a, (xa, ya, za), _), (t_b, (_xb, _yb, zb), _) = poses[0], poses[-1]
+    zs = [p[2] for _t, p, _ in poses]
+    falls = all(b <= a + 0.01 for a, b in itertools.pairwise(zs))  # negative: never rises
+    drift = max(max(abs(p[0] - xa), abs(p[1] - ya)) for _t, p, _ in poses)  # negative: no sideways slide
+    want_drop = SINK_SHARE * depth * (min(t_b, FADE_S) - t_a) / FADE_S
+    floor_ok = min(zs) >= z0 - depth - 0.05  # negative: no deeper than the target
+    ok = falls and drift <= DRIFT_MAX and za - zb >= want_drop and floor_ok
+    detail = (
+        f"z {za:.3f}->{zb:.3f} over {t_a:.2f}-{t_b:.2f}s want drop>={want_drop:.3f}"
+        f" falls={falls} drift={drift:.3f} min={min(zs):.3f} floor={z0 - depth:.3f}"
+    )
+    checks.report(section, name, ok, detail)
+
+
+def _check_sink(checks: Checks, section: str, key: str) -> None:
+    """REQ-FLORA-CRUSH 8-10: the sink runs, the doodad actor is gone after the fade."""
+    if section == "marine":
+        checks.eq(section, "", f"{key}Slot", -1)  # negative: nothing sinks
+        _has_text(checks, section, f"{key}DoodadLate", "")  # negative: nothing destroyed
+        return
+    checks.at_least(section, "", f"{key}Slot", 0)
+    _has_text(checks, section, f"{key}DoodadEarly", "")  # negative: not gone before the fade ends
+    checks.true(section, "", f"{key}LiveEarly")
+    checks.false(section, "", f"{key}LiveLate")
+    _has_text(checks, section, f"{key}DoodadLate", None)
+    _has_text(checks, section, f"{key}HandleLate", None)
 
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:

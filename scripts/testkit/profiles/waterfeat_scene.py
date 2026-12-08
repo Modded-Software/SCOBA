@@ -8,25 +8,26 @@ from __future__ import annotations
 import math
 import re
 import struct
+import tempfile
 from pathlib import Path
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
-import expand_map
 import workpaths
 from flora import config as flora_config
 from flora import terrain as terrain_mod
-from flora.terrain import bilinear
+from mapbuild import reports
+from mapbuild import terrain as terrain_layer
 from mapgen.rimfalls import config as rim_config
-from mapgen.waterfeatures import build as feature_build
 from mapgen.waterfeatures import carve, config
 from mapgen.waterfeatures import ground as ground_mod
 from mapgen.waterfeatures import models as models_mod
 from mapgen.waterfeatures import sites as site_finder
 from mapgen.waterfeatures.sites import Site
 from project_root import project_root
-from terrain import sync_height
+from terrain import ground
+from terrain.ground import bilinear
 
 ROOT = project_root()
 
@@ -193,28 +194,36 @@ def _pipes(objects: str) -> list[tuple[str, float, float]]:
     return pipes
 
 
-def scene(built: Path | None = None, src: Path = SRC, work: Path | None = None) -> Scene:
+def _before(src: Path) -> tuple[np.ndarray, np.ndarray]:
+    """The doubled height map and pathing paint as the terrain layer made them, before the water features.
+
+    Written to a folder of this call alone: parallel test workers call it at once.
+    """
+    root = workpaths.path("SC2_TMP")
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="waterfeat-", dir=root) as tmp:
+        work = Path(tmp)
+        terrain_layer.expand_heightmap(src / "t3HeightMap", work / "t3HeightMap")
+        terrain_layer.expand_cell_attributes(src / "CellAttribute_Pnp", work / "CellAttribute_Pnp")
+        return _raw(work / "t3HeightMap"), _paint(work / "CellAttribute_Pnp")
+
+
+def scene(built: Path | None = None, src: Path = SRC) -> Scene:
     built = built or built_path()
-    work = work or work_path()
-    work.mkdir(parents=True, exist_ok=True)
-    # The ground and the pathing paint as the expand step made them, before the water features.
-    expand_map.expand_heightmap(src / "t3HeightMap", work / "before_t3HeightMap")
-    expand_map.expand_cell_attributes(src / "CellAttribute_Pnp", work / "before_CellAttribute_Pnp")
-    vz = sync_height.vertex_z(built)
-    before = vz - (_raw(built / "t3HeightMap") - _raw(work / "before_t3HeightMap")) * terrain_mod._scale(built)
+    before_height, prior = _before(src)
+    offset = terrain_layer.ground_offset(src)
+    vz = ground.vertex_z(built, offset)
+    before = vz - (_raw(built / "t3HeightMap") - before_height) * ground.quantize_scale(built)
     paint = _paint(built / "CellAttribute_Pnp")
-    prior = _paint(work / "before_CellAttribute_Pnp")
     painted = (paint == ground_mod.NO_PATH) & (prior != ground_mod.NO_PATH)
     objects = (built / "Objects").read_text(encoding="utf-8")
     models = models_mod.load()
-    mouths = site_finder.pipe_mouths(
-        objects, models, lambda x, y: bilinear(vz, x, y), feature_build.pending_unit_scale(built)
-    )
+    mouths = site_finder.pipe_mouths(objects, models, lambda x, y: bilinear(vz, x, y))
     sites = site_finder.find(terrain_mod.water_rects(built), mouths)
     if not sites:
         raise NoSite
     levels = {name: height - flora_config.GROUND_LIFT for name, height in terrain_mod.water_levels(built).items()}
-    t = terrain_mod.load(built)
+    t = terrain_mod.load(built, offset)
     n = t.height.shape[0]
     corners = np.stack([vz[:-1, :-1], vz[1:, :-1], vz[:-1, 1:], vz[1:, 1:]])
     wet = t.depth - flora_config.GROUND_LIFT > 0
@@ -326,13 +335,13 @@ class Rim(BaseModel):
 
 
 def rim_groups(built: Path | None = None) -> list[Rim]:
-    """The groups the build reports in its marker: what it wrote."""
+    """The groups the build reports beside the map: what it wrote."""
     built = built or built_path()
-    marker = built / rim_config.MARKER
-    if not marker.is_file():
+    report = reports.path(built, rim_config.REPORT)
+    if not report.is_file():
         return []
     groups: list[tuple[Point, list[Point]]] = []
-    for line in marker.read_text(encoding="utf-8").splitlines():
+    for line in report.read_text(encoding="utf-8").splitlines():
         basin = re.match(r"group \d+: .* basin ([-\d.]+),([-\d.]+) ", line)
         rock = re.match(rf"  rock {rim_config.ROCK} v\d+: at ([-\d.]+),([-\d.]+),", line)
         if basin:

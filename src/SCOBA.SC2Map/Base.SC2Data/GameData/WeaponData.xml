@@ -27,6 +27,13 @@
         <DisplayEffect value="SporeCrawlerU"/>
         <Options index="Hidden" value="0"/>
     </CWeaponLegacy>
+    <!-- Korhal Palace Turret (player 7 lane turrets): range 12 -> 20 and damage
+         25 -> 75 (operator 2026-12-07: "increase the damage and range of Korhal
+         Palace Turrets significantly"). Sight 20 in UnitData.xml (R-BASE-40). -->
+    <CWeaponLegacy id="KorhalPalaceGate">
+        <Range value="20"/>
+        <MinScanRange value="20.5"/>
+    </CWeaponLegacy>
     <CWeaponLegacy id="KraithSpineVolley">
         <TargetFilters value="-;Missile,Stasis,Dead,Invulnerable"/>
     </CWeaponLegacy>

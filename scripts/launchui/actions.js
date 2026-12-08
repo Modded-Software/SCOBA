@@ -7,13 +7,24 @@
 
 const STAMP = '^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d ';
 
-// scripts/playtest.sh and scripts/build.sh print these lines.
+// One step per layer of the map build (scripts/mapbuild/layers.py, SPEC-BUILD
+// 3.5). The build prints `layer <id>: <title>` when a layer starts; the name
+// is the layer's title. The seconds are the layer times of SPEC-BUILD 6.3.
+function layer(id, name, seconds) {
+    return {id, name, source: 'pipe', marker: new RegExp(`^layer ${id}: `), seconds, build: true};
+}
+
 const BUILD_STEPS = [
     {id: 'prepare', name: 'Prepare the build', source: 'pipe', marker: null, seconds: 2, build: true},
-    {id: 'expand', name: 'Expand the map', source: 'pipe', marker: /^expanding map$/, seconds: 90, build: true},
-    {id: 'eol', name: 'Normalize line endings', source: 'pipe', marker: /^normalizing line endings$/, seconds: 20, build: true},
-    {id: 'stamp', name: 'Write the stamp and the manifest', source: 'pipe', marker: /^writing build stamp$/, seconds: 5, build: true},
-    {id: 'validate', name: 'Validate the map', source: 'pipe', marker: /^validating map$/, seconds: 15, build: true},
+    layer('source', 'Copy the source map', 1),
+    layer('terrain', 'Double the terrain to 256', 4),
+    layer('data', 'Edit the catalogs and the script', 9),
+    layer('assets', "Make the map's models, textures and sounds", 11),
+    layer('world', 'Place props, water, resources and flora', 9),
+    layer('finish', 'Finish the map: occlusion, HD textures, engine ground', 32),
+    layer('package', 'Stamp, line endings, manifest', 1),
+    layer('validate', 'Validate the map', 14),
+    layer('publish', 'Publish the built map', 1),
 ];
 
 // scripts/launch-scoba.sh writes these lines to launcher.log.

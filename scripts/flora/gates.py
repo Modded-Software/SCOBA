@@ -10,6 +10,7 @@ point inside, so they do not all walk the same line.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -22,7 +23,7 @@ from . import lanes as lanes_mod
 from . import scene as scene_mod
 from . import terrain as terrain_mod
 from .grid import distance_to, shortest_path
-from .scene import Scene
+from .scene import Point, Scene
 from .terrain import Terrain
 
 DATA_FILE = Path("scripts") / "app" / "data" / "lane_gates.galaxy"
@@ -115,23 +116,24 @@ def galaxy(gates: list[Gate]) -> str:
     return "\n".join(lines)
 
 
-def build(map_dir: Path) -> str:
-    terrain = terrain_mod.load(map_dir)
-    gates = find(map_dir, terrain, scene_mod.load(map_dir))
+def build(map_dir: Path, offset: float, halls: Sequence[Point]) -> str:
+    """`offset`: the ground offset (terrain.ground). `halls`: the resource line halls."""
+    terrain = terrain_mod.load(map_dir, offset)
+    gates = find(map_dir, terrain, scene_mod.load(map_dir, halls))
     bad = problems(map_dir, gates, terrain.height.shape[0])
     if bad:
         raise GatesFailed(bad)
     return galaxy(gates)
 
 
-def write(map_dir: Path) -> None:
-    (map_dir / DATA_FILE).write_text(build(map_dir), encoding="utf-8")
+def write(map_dir: Path, offset: float, halls: Sequence[Point]) -> None:
+    (map_dir / DATA_FILE).write_text(build(map_dir, offset, halls), encoding="utf-8")
 
 
-def check(map_dir: Path) -> list[str]:
+def check(map_dir: Path, offset: float, halls: Sequence[Point]) -> list[str]:
     path = map_dir / DATA_FILE
     have = path.read_text(encoding="utf-8").replace("\r\n", "\n") if path.exists() else ""
-    return [] if have == build(map_dir) else [f"{DATA_FILE} does not match the lane dirt"]
+    return [] if have == build(map_dir, offset, halls) else [f"{DATA_FILE} does not match the lane dirt"]
 
 
 def main() -> int:

@@ -1,10 +1,8 @@
-"""Terrain of a built map as cell grids: ground height, slope, relief, pathing, water.
+"""Terrain of a map as cell grids: ground height, slope, relief, pathing, water.
 
-Ground height per heightmap vertex is (r0 + r1) * quantizeScale + offset
-(t3HeightMap HMAP records, t3Terrain.xml vertData). The offset is fitted to
-the absolute z of the placed trees, which the editor put on the ground.
-Water is every t3Water rectangle cell whose ground is below its water's
-height (map WaterData, else 0).
+Ground height comes from the one ground model, `terrain.ground`, with the
+offset the caller hands in. Water is every t3Water rectangle cell whose
+ground is below its water's height (map WaterData, else 0).
 """
 
 from __future__ import annotations
@@ -16,21 +14,14 @@ from pathlib import Path
 import numpy as np
 
 from records import Arrays
+from terrain.ground import bilinear, vertex_z
 
 from . import config
-from .lift import tree_sink
 
-HMAP_HEADER = 32  # bytes before the t3HeightMap records
 WATR_HEADER = 32  # bytes before the t3Water records
 WATR_RECORD = 56  # bytes of one t3Water record
 WATR_NAME = 8  # bytes of a t3Water record's name
 WATR_RECT = 40  # offset of a t3Water record's rectangle
-# A placed tree that calibrates the ground. Border trees (flora/border.py) are
-# placed from this calibration; they never feed it.
-CALIBRATION_TREE = (
-    r'<ObjectDoodad\b[^>]*\bPosition="([^"]+)"[^>]*\bScale="([^",]+)[^>]*'
-    r'\bType="ZerusTree(?!ScobaBorder)[^"]*"[^>]*>'
-)
 
 
 class Terrain(Arrays):
@@ -49,68 +40,9 @@ class Terrain(Arrays):
         return wet
 
 
-class NotHeightMap(ValueError):
-    def __init__(self, path: Path) -> None:
-        super().__init__(f"{path} is not HMAP")
-
-
-class NoQuantizeScale(ValueError):
-    def __init__(self, path: Path) -> None:
-        super().__init__(f"{path} has no quantizeScale")
-
-
-class NoCalibrationTree(ValueError):
-    def __init__(self) -> None:
-        super().__init__("no placed ZerusTree to calibrate ground height")
-
-
 class NotWaterFile(ValueError):
     def __init__(self, path: Path, amount: int) -> None:
         super().__init__(f"{path} is not a WATR file of {amount} records")
-
-
-def _vertices(map_dir: Path) -> np.ndarray:
-    data = (map_dir / "t3HeightMap").read_bytes()
-    magic, _version, sx, sy = struct.unpack_from("<4sIII", data, 0)
-    if magic != b"HMAP":
-        raise NotHeightMap(map_dir / "t3HeightMap")
-    records = np.frombuffer(data, dtype="<u2", offset=HMAP_HEADER, count=sx * sy * 3).reshape(sy, sx, 3)
-    vertices: np.ndarray = records[..., 0].astype(float) + records[..., 1].astype(float)
-    return vertices
-
-
-def _scale(map_dir: Path) -> float:
-    xml = (map_dir / "t3Terrain.xml").read_text(encoding="utf-8")
-    match = re.search(r'quantizeScale="([^"]+)"', xml)
-    if match is None:
-        raise NoQuantizeScale(map_dir / "t3Terrain.xml")
-    return float(match.group(1))
-
-
-def _offset(raw: np.ndarray, scale: float, objects: str, sunk: bool = False) -> float:
-    """Median of placed-tree z minus raw ground at the tree.
-
-    sunk: the trees were lowered by flora.lift.sink_trees; add the sink back."""
-    rests = []
-    for match in re.finditer(CALIBRATION_TREE, objects):
-        x, y, z = (float(v) for v in match.group(1).split(","))
-        if sunk:
-            z += tree_sink(float(match.group(2)))
-        rests.append(z - bilinear(raw, x, y) * scale)
-    if not rests:
-        raise NoCalibrationTree
-    return float(np.median(rests))
-
-
-def bilinear(grid: np.ndarray, x: float, y: float) -> float:
-    h, w = grid.shape
-    x = min(max(x, 0.0), w - 1.001)
-    y = min(max(y, 0.0), h - 1.001)
-    x0, y0 = int(x), int(y)
-    fx, fy = x - x0, y - y0
-    top = grid[y0, x0] * (1 - fx) + grid[y0, x0 + 1] * fx
-    bottom = grid[y0 + 1, x0] * (1 - fx) + grid[y0 + 1, x0 + 1] * fx
-    return float(top * (1 - fy) + bottom * fy)
 
 
 def ground_z(t: Terrain, x: float, y: float) -> float:
@@ -149,14 +81,10 @@ def water_rects(map_dir: Path) -> list[tuple[str, tuple[float, float, float, flo
     return rects
 
 
-def load(map_dir: Path) -> Terrain:
+def load(map_dir: Path, offset: float) -> Terrain:
+    """`offset`: the ground offset (terrain.ground), from the build context or mapbuild.terrain.ground_offset."""
     map_dir = Path(map_dir)
-    raw = _vertices(map_dir)
-    scale = _scale(map_dir)
-    # Trees raised by flora.lift (marker present) sit DOODAD_LIFT above the ground they were fitted to.
-    lifted = config.DOODAD_LIFT if (map_dir / ".doodads_lifted").exists() else 0.0
-    sunk = (map_dir / ".trees_sunk").exists()
-    vertices = raw * scale + _offset(raw, scale, (map_dir / "Objects").read_text(encoding="utf-8"), sunk) - lifted
+    vertices = vertex_z(map_dir, offset)
     height = (vertices[:-1, :-1] + vertices[1:, :-1] + vertices[:-1, 1:] + vertices[1:, 1:]) / 4
     n = height.shape[0]
     gy, gx = np.gradient(height)

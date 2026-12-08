@@ -177,7 +177,7 @@ JUMP_PHASES = (START, AIR, END)
 # Heroes with jump clips (keys of heroanim.rig.HEROES).
 JUMP_HEROES = frozenset({"tosh"})
 
-# Walk directions, as character_anim_assets.AIM_DIRECTIONS.
+# Walk directions, as heroanim.assets.AIM_DIRECTIONS.
 WALK_DIRECTIONS = ("Forward", "Forward Left", "Left", "Back Left", "Back", "Back Right", "Right", "Forward Right")
 STAND_BASE = JumpBase(token="Stand", group="Attack Stand", walk=False)
 JUMP_BASES = (

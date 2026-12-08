@@ -17,6 +17,12 @@ void gf_MotionModeKey (string lp_section, string lp_tag) {
     }
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "UpperState", gv_animUpperState[1]);
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LowerState", gv_animLowerState[1]);
+    // Raw: why a held W stops (run 20261208-120139: forward flag off at
+    // 5.6 s). Key state, input hold, holds taken, scene owners.
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "KeyForward", gv_kEYFORWARD[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "InputHeld", gf_InputHeld(1));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "InputHolds", gv_inputHolds[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "SceneOwners", gv_sceneOwners[1]);
     BankSave(gv_dbgBank);
 }
 

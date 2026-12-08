@@ -26,8 +26,6 @@ NO_SOUND = "SCOBANoSuchSound"  # c_PG_KL_NO_SOUND
 LINES = {
     "ToshSCOBA": "Spectre_What",
     "KerriganSCOBA": "Kerrigan_What",
-    "SCOBAVikingHero": "Viking_What",
-    "SCOBAVikingHeroAssault": "Viking_What",
 }
 COUNTERS = ("Lines", "Skips", "Mute")
 

@@ -1,4 +1,4 @@
-"""Drop pod art checks for scripts/validate-map.py.
+"""Drop pod art checks for scripts/mapbuild/validate.py.
 
 The stock TerranDropPod actor and model live in liberty.sc2campaign, which
 the map's dependency (VoidStory) does not load. A map actor of that id with

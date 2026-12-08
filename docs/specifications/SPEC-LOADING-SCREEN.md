@@ -17,7 +17,7 @@ judge it.
 | R-LOAD-4 | [build] | `check_bindings` on the enUS tip: `test_rebound_key_fails`, `test_unbound_key_fails`, `test_renamed_button_fails`, `test_dropped_phrase_fails` |
 | R-LOAD-5 | [tested] | `loadwait/20261126-203204`: bank absent 98.0 s with no key (> 90), first key sent, the game entered 7.8 s later (`afterKeyS` 0..30), game time 1000 ms. MapInfo flag: validator |
 | R-LOAD-6 | [tested] | `roster/20261126-203936`: failures 0, the map entered by itself (`map_builder.patch_mapinfo`, `test_test_map_clears_it`) |
-| R-LOAD-7 | [build] | `expand_map.expand_document_header`; `check_document_header` in the validator. `DocumentHeaderTest`: round trip, only the five fields change, player names kept |
+| R-LOAD-7 | [build] | `mapbuild.terrain.expand_document_header`; `check_document_header` in the validator. `DocumentHeaderTest`: round trip, only the five fields change, player names kept |
 | AC-LOAD-1, AC-LOAD-3 | [operator] | Not checked |
 
 ## 2. Facts
@@ -31,7 +31,7 @@ judge it.
 ## 3. Design
 
 - Source text: the five fields in `src/SCOBA.SC2Map/<locale>.SC2Data/LocalizedData/GameStrings.txt`, 13 locales.
-- Build (`scripts/expand_map.py`):
+- Build (terrain layer, `scripts/mapbuild/terrain.py`):
   - `expand_mapinfo` sets the wait flag;
   - `expand_document_header` writes the five fields of every locale into `DocumentHeader`.
 - Test maps (`testkit/map_builder.patch_mapinfo`) clear the flag, except `loadwait`.

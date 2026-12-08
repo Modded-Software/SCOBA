@@ -1,5 +1,5 @@
 // Module: systems/flight
-// A flying bound unit (the Alt+4 Viking): no jump. Space held climbs,
+// Any flying bound unit: no jump. Space held climbs,
 // Ctrl held descends, between c_FLIGHT_MIN and c_FLIGHT_MAX.
 // Engine (baseai flight group, run 20261118-104231): a running
 // UnitSetHeight blend cannot be stopped, neither by UnitSetHeight(h, 0)
@@ -24,8 +24,6 @@ bool[c_SCOBA_HERO_LAST + 1] gv_flightUp;
 bool[c_SCOBA_HERO_LAST + 1] gv_flightDown;
 bool[c_SCOBA_HERO_LAST + 1] gv_flightMoving;   // a step was issued this tick
 fixed[c_SCOBA_HERO_LAST + 1] gv_flightTarget;  // height of the last step
-fixed gv_flightLandAbove;                       // last landing: probed height above ground
-fixed gv_flightLandRest;                        // last landing: the flyer's data height
 
 bool gf_FlightIs (int lp_player) {
     unit lv_u;
@@ -167,45 +165,7 @@ bool gt_FlightTick_Func (bool testConds, bool runActions) {
     return true;
 }
 
-// Landing (SCOBAHeroAssaultMode). The morph descends only by the flyer's
-// data height; the rest of a Space / Ctrl offset stayed on the landed unit
-// (run 20261118-144819: climb +4, landed at +4). At each landing: stop any
-// flight move, probe the height above the ground under the unit now, and
-// blend it to the data height before the morph's own descent starts.
-const fixed c_FLIGHT_LAND_BLEND = 0.5;   // AbilData mover delay is 0.533
-
-trigger gt_FlightLand;
-
-bool gt_FlightLand_Func (bool testConds, bool runActions) {
-    unit lv_u = EventUnit();
-    int lv_p;
-    fixed lv_rest;
-    fixed lv_above;
-
-    if (!runActions) {
-        return true;
-    }
-    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
-        if (gv_tPSUNIT[lv_p] == lv_u) {
-            gv_flightUp[lv_p] = false;
-            gv_flightDown[lv_p] = false;
-            gv_flightDir[lv_p] = 0;
-            gv_flightMoving[lv_p] = false;
-        }
-    }
-    lv_rest = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, UnitGetType(lv_u), "Height", UnitGetOwner(lv_u)));
-    lv_above = UnitGetHeight(lv_u);
-    gv_flightLandAbove = lv_above;
-    gv_flightLandRest = lv_rest;
-    if (AbsF(lv_above - lv_rest) > 0.05) {
-        UnitSetHeight(lv_u, lv_rest, c_FLIGHT_LAND_BLEND);
-    }
-    return true;
-}
-
 void gt_Flight_Init () {
-    gt_FlightLand = TriggerCreate("gt_FlightLand_Func");
-    TriggerAddEventUnitAbility(gt_FlightLand, null, AbilityCommand("SCOBAHeroAssaultMode", 0), c_unitAbilStageExecute, false);
     gt_FlightUpPress = TriggerCreate("gt_FlightUpPress_Func");
     TriggerAddEventKeyPressed(gt_FlightUpPress, c_playerAny, c_keySpace, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
     gt_FlightUpRelease = TriggerCreate("gt_FlightUpRelease_Func");

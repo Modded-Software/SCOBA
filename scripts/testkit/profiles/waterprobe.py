@@ -16,6 +16,7 @@ import workpaths
 from flora import config as flora_config
 from flora import crush as crush_mod
 from flora import terrain as terrain_mod
+from mapbuild.terrain import built_ground_offset
 from project_root import project_root
 from testkit.bank import BankData
 from testkit.checks import Checks
@@ -115,7 +116,7 @@ def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
     checks.eq("meta", "", "done", 1)
     checks.gt("meta", "", "count", 0)
     print(f"meta raw: {data.get('meta', {})}")
-    t = terrain_mod.load(built())
+    t = terrain_mod.load(built(), built_ground_offset())
     span_depth: dict[tuple[int, int], float] = {}
     for sy, x0, x1, _z, d in crush_mod.water_spans(t):
         for sx in range(x0, x1):

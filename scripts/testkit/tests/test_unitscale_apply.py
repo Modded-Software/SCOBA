@@ -8,8 +8,9 @@ import unittest
 from pathlib import Path
 
 import workpaths
+from mapbuild import reports
 from mapgen.unitscale import config
-from mapgen.unitscale.apply import HandValue, ManyEntries, apply, merge
+from mapgen.unitscale.apply import HandValue, ManyEntries, applied, apply, merge
 from mapgen.unitscale.entries import Entry, Field, Plan
 
 PATH = Path("UnitData.xml")
@@ -115,8 +116,11 @@ class ApplyTest(unittest.TestCase):
         footprints = (self.data / "FootprintData.xml").read_text(encoding="utf-8")
         self.assertIn('id="FootprintScobaX2Footprint2x2"', footprints)
         self.assertIn("Scale", (self.data / "ActorData.xml").read_text(encoding="utf-8"))
-        self.assertTrue((self.map / config.REPORT).exists())
-        # Negative (R-USC-2): a second run changes nothing.
+        self.assertTrue(reports.path(self.map, config.REPORT).exists())
+        # Negative: the report is not in the map.
+        self.assertFalse((self.map / config.REPORT).exists())
+        # Negative (R-USC-2): a second run changes nothing, and no marker file says so.
+        self.assertEqual(sorted(p.name for p in self.map.iterdir()), ["Base.SC2Data"])
         self.assertFalse(apply(self.map, self.plan(), deaths=False))
         self.assertEqual((self.data / "UnitData.xml").read_text(encoding="utf-8"), units)
         self.assertEqual(units.count("LifeMax"), 1)
@@ -127,7 +131,8 @@ class ApplyTest(unittest.TestCase):
         )
         with self.assertRaises(HandValue):
             apply(self.map, self.plan(), deaths=False)
-        self.assertFalse((self.map / config.MARKER).exists())
+        self.assertFalse(reports.path(self.map, config.REPORT).exists())
+        self.assertFalse(applied(self.data, self.plan()))
 
 
 if __name__ == "__main__":

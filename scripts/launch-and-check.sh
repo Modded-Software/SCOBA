@@ -10,17 +10,7 @@ if [ "${SC2_PLAYTEST_ACTIVE:-}" != "1" ]; then
 fi
 # shellcheck source=paths.sh
 source "$ROOT_DIR/scripts/paths.sh" || exit 1
-UV_BIN="${UV_BIN:-uv}"
-if [ "${UV_BIN#/}" = "$UV_BIN" ]; then
-    UV_BIN="$(command -v "$UV_BIN")" || {
-        printf 'ERROR: uv not found\n' >&2
-        exit 1
-    }
-fi
-[ -x "$UV_BIN" ] || {
-    printf 'ERROR: uv not executable: %s\n' "$UV_BIN" >&2
-    exit 1
-}
+paths_uv || exit 1
 LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/scoba"
 mkdir -p "$LOG_DIR"
 

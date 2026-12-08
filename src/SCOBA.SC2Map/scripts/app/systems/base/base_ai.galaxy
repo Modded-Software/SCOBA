@@ -103,8 +103,9 @@ unit gf_BaseAiBaseAt (int lp_player, point lp_at) {
 
 // Supply (operator 2026-11-18): no Supply Depots, no Overlords; every
 // player has the maximum supply. Set at the first lane and kept every
-// c_SUPPLY_TICK, so a lost town hall does not lower it.
-const int c_SUPPLY_MAX = 200;
+// c_SUPPLY_TICK, so a lost town hall does not lower it. 300, up from 200:
+// the scaled ladder units cost more supply (operator 2026-12-07).
+const int c_SUPPLY_MAX = 300;
 const fixed c_SUPPLY_TICK = 5.0;
 trigger gt_BaseAiSupply;
 bool gv_baseAiSupplyOn;

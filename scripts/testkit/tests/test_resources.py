@@ -14,8 +14,9 @@ import numpy as np
 
 import workpaths
 from flora.terrain import Terrain
+from mapbuild.terrain import built_ground_offset
 from mapgen.resources import config, fit, sites
-from mapgen.resources.build import PILE
+from mapgen.resources.build import PILE, galaxy
 from mapgen.unitscale import config as unitscale_config
 from mapgen.unitscale.entries import Plan
 from project_root import project_root
@@ -57,8 +58,6 @@ INPUTS = (
     "t3CellFlags",
     "t3Water",
     "Base.SC2Data/GameData/WaterData.xml",
-    ".doodads_lifted",
-    ".trees_sunk",
 )
 
 
@@ -182,7 +181,8 @@ class PlanTest(BuiltMapCase):
 
     def test_plan_is_stable_and_complete(self) -> None:
         # R-BASE-8: the same map gives the same lines.
-        a, b = sites.plan(self.work), sites.plan(self.work)
+        offset = built_ground_offset()
+        a, b = sites.plan(self.work, offset), sites.plan(self.work, offset)
         self.assertEqual(a.problems, [])
         self.assertEqual(a.lines(), b.lines())
         self.assertEqual(len(a.mains), config.MAIN_COUNT)
@@ -193,7 +193,7 @@ class PlanTest(BuiltMapCase):
             self.assertIn(camp + "Back", names)
 
     def test_camp_sites_either_side_of_camp(self) -> None:
-        p = sites.plan(self.work)
+        p = sites.plan(self.work, built_ground_offset())
         objects = (self.work / "Objects").read_text(encoding="utf-8")
         halls = {ln.name: ln.hall for ln in p.sites}
         for name, kind in config.GUARDS:
@@ -210,6 +210,11 @@ class ScriptTest(unittest.TestCase):
         text = "\n".join(p.read_text(encoding="utf-8") for p in sorted(APP.rglob("*.galaxy")))
         self.assertIsNone(re.search(r'UnitCreate\([^;]*"(?:MineralField|VespeneGeyser)"', text))
         self.assertIn("gf_BaseSitesLoad();", text)
+
+    def test_src_holds_the_empty_table(self) -> None:
+        # The build writes the real table; src/ holds what `make src-empty-tables` writes.
+        have = (ROOT / "src" / "SCOBA.SC2Map" / config.DATA_FILE).read_text(encoding="utf-8")
+        self.assertEqual(have, galaxy([]))
 
 
 GAME = ROOT / "src" / "SCOBA.SC2Map" / "Base.SC2Data" / "GameData"

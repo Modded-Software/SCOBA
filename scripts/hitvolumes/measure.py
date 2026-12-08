@@ -8,7 +8,7 @@ from the built map's Assets first (generated models), then from the game
 storage. Each m3 file is read once, in a pool of worker processes.
 
 The result is committed, so the build never reads the game install. Each
-record keeps a key of the map's inputs (fresh.py); validate-map fails when
+record keeps a key of the map's inputs (fresh.py); the build check fails when
 the map no longer gives that key. Re-run after a change to units, actors,
 models, or scales:
 

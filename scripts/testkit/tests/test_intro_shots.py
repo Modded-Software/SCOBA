@@ -17,6 +17,7 @@ from flora import terrain as terrain_mod
 from hitvolumes import intro_camera as cam
 from hitvolumes import intro_shots as S
 from hitvolumes import intro_trees as T
+from mapbuild.terrain import built_ground_offset
 from project_root import project_root
 from testkit.map_builder import INTRO_FILE, INTRO_OFF, INTRO_ON, patch_intro
 from testkit.tests.built_map import BuiltMapCase
@@ -335,7 +336,7 @@ class TerrainTest(BuiltMapCase):
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
-        cls.t = terrain_mod.load(built_path())
+        cls.t = terrain_mod.load(built_path(), built_ground_offset())
 
     def ground(self, x: float, y: float) -> float:
         return terrain_mod.ground_z(self.t, x, y)

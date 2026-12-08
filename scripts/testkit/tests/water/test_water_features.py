@@ -9,13 +9,13 @@ from unittest import mock
 
 import numpy as np
 
-from flora.terrain import bilinear
 from mapgen.waterfeatures import carve, compose, config, measure
 from mapgen.waterfeatures import models as models_mod
 from mapgen.waterfeatures import plan as planner
 from mapgen.waterfeatures import sites as site_finder
 from mapgen.waterfeatures.models import FallsFile, ModelsFile
 from mapgen.waterfeatures.sites import Mouth
+from terrain.ground import bilinear
 from testkit.tests.water.water_fixtures import (
     MODELS,
     RECTS,
@@ -92,10 +92,11 @@ class SitesTest(unittest.TestCase):
         self.assertAlmostEqual(found[0].radius, tube.radius * scale, places=3)
         self.assertAlmostEqual(math.hypot(found[0].dx, found[0].dy), 1.0, places=3)
 
-    def test_pending_scale_and_rotation(self) -> None:
+    def test_placed_scale_and_rotation(self) -> None:
         vz = hills()
-        done = mouths_of(vz, unit_xml(scale="2,2,2"), pending={})  # already scaled: same mouths
-        self.assertAlmostEqual(done[0].x, mouths_of(vz)[0].x, places=3)
+        # Negative: the mouths follow the placed Scale; an unscaled unit has them half as far out.
+        stock = mouths_of(vz, unit_xml(scale="1,1,1"))
+        self.assertAlmostEqual(stock[0].x - UNIT_AT[0], (mouths_of(vz)[0].x - UNIT_AT[0]) / 2.0, places=3)
         turned = mouths_of(vz, unit_xml(rotation=f' Rotation="{math.pi:.6f}"'))
         self.assertAlmostEqual(turned[0].x - UNIT_AT[0], -(mouths_of(vz)[0].x - UNIT_AT[0]), places=2)
         self.assertAlmostEqual(turned[0].dx, -mouths_of(vz)[0].dx, places=3)

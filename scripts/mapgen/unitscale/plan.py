@@ -9,13 +9,21 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable
+from functools import cached_property
 from pathlib import PureWindowsPath
 
+from records import replaced
+
 from . import config
-from .config import Rule, Vec3
+from .config import Rule
 from .entries import Death, Entry, Field, Plan, Skip
 from .footprint import scale_footprint, scaled_id, whole
 from .links import Data
+from .reach import blockers, map_children, pin_fields, ranges, upgrade_fields
+from .unitfields import death_of, death_time, extra_fields, hand_death, walk_field
+from .values import at_least, field, num, vec, vec_at_least, vec_text
+
+__all__ = ["field", "make_plan", "num", "vec", "vec_text"]
 
 LIFE = ("LifeStart", "LifeMax", "EnergyStart", "EnergyMax")
 RADII = ("Radius", "InnerRadius", "SeparationRadius", "MinimapRadius")
@@ -48,27 +56,12 @@ class SplitActor(PlanError):
         super().__init__(f"actor {actor} serves {units} with different visual or animation factors")
 
 
-def num(value: float) -> str:
-    """A data number: whole values without a point, others to six places."""
-    if value == int(value):
-        return str(int(value))
-    return f"{value:.6f}".rstrip("0").rstrip(".")
-
-
-def vec(text: str | None) -> Vec3:
-    if not text:
-        return (1.0, 1.0, 1.0)
-    parts = [float(p) for p in text.split(",")]
-    return (parts[0], parts[0], parts[0]) if len(parts) == 1 else (parts[0], parts[1], parts[2])
-
-
-def vec_text(v: Vec3) -> str:
-    return ",".join(f"{x:.6f}" for x in v)
-
-
-def field(tag: str, value: str, stock: str = "", why: str = "", index: str | None = None) -> Field:
-    attrs = ((("index", index),) if index is not None else ()) + (("value", value),)
-    return Field(tag=tag, attrs=attrs, stock=stock, why=why)
+class HandDeath(PlanError):
+    def __init__(self, actor: str) -> None:
+        super().__init__(
+            f"actor {actor}: a hand On UnitDeath time scale stacks on the slow death copy; "
+            "declare it as the unit's Death floor in unit_scale.json (R-USC-46)"
+        )
 
 
 def expand_units(data: Data, rules: dict[str, Rule]) -> tuple[dict[str, Rule], list[Skip]]:
@@ -96,20 +89,50 @@ def expand_units(data: Data, rules: dict[str, Rule]) -> tuple[dict[str, Rule], l
 
 
 class Planner:
-    def __init__(self, data: Data, rules: dict[str, Rule], locate: Locate) -> None:
+    def __init__(
+        self, data: Data, rules: dict[str, Rule], locate: Locate, ladder: frozenset[str] = frozenset()
+    ) -> None:
         self.data = data
         self.locate = locate
+        self.ladder = ladder
         self.rules, self.skipped = expand_units(data, rules)
         self.entries: dict[tuple[str, str], tuple[str, str, list[Field]]] = {}
         self.footprints: dict[str, str] = {}
         # Slow death files by target path: one copy per model file.
         self.deaths: dict[str, Death] = {}
+        # The rule that scaled each entry; an entry two rules of different
+        # factors reach is left (R-USC-48).
+        self.owners: dict[tuple[str, str], Rule] = {}
+        self.conflicts: dict[tuple[str, str], str] = {}
 
     def add(self, catalog: str, cls: str, ident: str, fields: list[Field], parent: str = "") -> None:
         if not fields:
             return
         _, _, have = self.entries.setdefault((catalog, ident), (cls, parent, []))
         have.extend(f for f in fields if f not in have)
+
+    def own(self, catalog: str, ident: str, rule: Rule, unit: str) -> bool:
+        """Claim an entry for a rule; False when another factor holds it."""
+        key = (catalog, ident)
+        held = self.owners.setdefault(key, rule)
+        if held.weapon != rule.weapon or held.abilities != rule.abilities:
+            self.conflicts[key] = f"reached with two factors ({num(held.weapon)}, {num(rule.weapon)}; last {unit})"
+            return False
+        return True
+
+    def shared(self, what: str, ident: str, users: set[str], rule: Rule) -> bool:
+        """True when a shared entry may be scaled in place (reach.py)."""
+        ok = dict(rule.shared_ok).get(f"{what} {ident}")
+        # The building profile keeps its strict rule: any other user blocks.
+        blocking = blockers(self.data, self.ladder, users, ok) if rule.walk else set(users)
+        if blocking:
+            self.skip(f"{what} {ident}", f"shared with {sorted(blocking)}")
+            return False
+        if users and ok:
+            self.skip(f"{what} {ident} (scaled)", f"also used by {sorted(users)}: {ok}")
+        elif users:
+            self.skip(f"{what} {ident} (scaled)", f"also changes for units the map never shows: {sorted(users)}")
+        return True
 
     def skip(self, what: str, reason: str) -> None:
         item = Skip(what=what, reason=reason)
@@ -136,13 +159,15 @@ class Planner:
         if food and float(food):
             why = f"supply x{num(rule.cost)}" + (" (declared base)" if "Food" in base else "")
             out.append(field("Food", num(float(food) * rule.cost), food, why))
+        out.extend(extra_fields(stack, unit, rule))
         if rule.footprint_owner:
             self.skip(f"unit {unit} footprint and radii", rule.footprint_owner)
             return out
         for tag in RADII + ADDON:
             stock = stack.first(unit, tag)
             if stock and float(stock):
-                out.append(field(tag, num(float(stock) * rule.footprint), stock, f"footprint x{num(rule.footprint)}"))
+                value, note = at_least(float(stock) * rule.footprint, rule, tag)
+                out.append(field(tag, num(value), stock, f"footprint x{num(rule.footprint)}{note}"))
         out.extend(self.footprint_fields(unit, rule))
         return out
 
@@ -151,6 +176,9 @@ class Planner:
         for tag in FOOTPRINTS:
             stock = self.data.unit.first(unit, tag)
             if not stock:
+                continue
+            if rule.walk:
+                self.skip(f"unit {unit} {tag}", "unit footprint (building block under a sieged or burrowed unit) kept")
                 continue
             if rule.legs and tag == "Footprint":
                 self.skip(f"unit {unit} Footprint", "legs: the footprint step measures the scaled model (R-USC-20)")
@@ -175,8 +203,7 @@ class Planner:
     def weapons(self, unit: str, rule: Rule) -> None:
         for weapon in self.data.weapons(unit):
             others = self.data.weapon_users.get(weapon, set()) - set(self.rules)
-            if others:
-                self.skip(f"weapon {weapon}", f"shared with {sorted(others)}")
+            if not self.shared("weapon", weapon, others, rule) or not self.own("weapon", weapon, rule, unit):
                 continue
             cls = self.data.weapon.cls(weapon)
             fields = [
@@ -185,14 +212,70 @@ class Planner:
                 if (stock := self.data.weapon.first(weapon, tag)) and float(stock)
             ]
             self.add("weapon", cls, weapon, fields)
-            effects = self.data.weapon_effects(weapon)
-            shared = self.data.effect_users(set(effects), set(self.own_weapons()))
-            for effect in effects:
-                if effect in shared:
-                    self.skip(f"effect {effect}", f"shared with weapons {sorted(shared[effect])}")
-                    continue
-                self.add("effect", self.data.effect.cls(effect), effect, self.effect_fields(effect, rule))
+            self.effects(self.data.weapon_effects(weapon), unit, rule)
 
+    def effects(self, effects: list[str], unit: str, rule: Rule) -> None:
+        """Damage and area of an effect chain, and its missiles' look."""
+        shared = self.data.effect_users(set(effects), set(self.own_weapons))
+        for effect in effects:
+            sharing = shared.get(effect, set())
+            if rule.walk:
+                users = {u for w in sharing for u in self.data.weapon_users.get(w, set())} - set(self.rules)
+            else:
+                users = sharing
+            if not self.shared("effect", effect, users, rule) or not self.own("effect", effect, rule, unit):
+                continue
+            self.add("effect", self.data.effect.cls(effect), effect, self.effect_fields(effect, rule))
+            self.missile(effect, effects, unit, rule)
+
+    def missile(self, effect: str, chain: list[str], unit: str, rule: Rule) -> None:
+        ammo = self.data.ammo_unit(effect)
+        if ammo is None or rule.missiles == 1:
+            return
+        others = self.data.ammo_users.get(ammo, set()) - set(chain)
+        actor = self.data.unit_actor(ammo)
+        if others or actor is None:
+            self.skip(f"missile {ammo}", f"also fired by {sorted(others)}" if others else "no missile actor")
+            return
+        if self.own("actor", actor, rule, unit):
+            look = replaced(rule, visual=(rule.missiles,) * 3)
+            self.add("actor", self.data.actor.cls(actor), actor, self.scale_fields(actor, look, timed=False))
+
+    # Abilities, upgrades, map children (reach.py) -------------------------
+
+    def abilities(self, unit: str, rule: Rule) -> None:
+        if rule.abilities == 1:
+            return
+        look = replaced(rule, weapon=rule.abilities)
+        for abil in self.data.abils(unit):
+            others = self.data.abil_users.get(abil, set()) - set(self.rules)
+            if not self.shared("ability", abil, others, rule) or not self.own("abil", abil, look, unit):
+                continue
+            self.add("abil", self.data.abil.cls(abil), abil, ranges(self.data.abil, abil, rule.abilities))
+            self.effects(self.data.abil_effects(abil), unit, look)
+
+    def upgrades(self) -> None:
+        owners = {key: rule for key, rule in self.owners.items() if rule.upgrades != 1 and key not in self.conflicts}
+        owners.update({("unit", u): r for u, r in self.rules.items() if r.upgrades != 1})
+        if not owners:
+            return
+        for upgrade in sorted(self.data.upgrade.entries):
+            fields = upgrade_fields(self.data.upgrade, upgrade, owners)
+            self.add("upgrade", self.data.upgrade.cls(upgrade), upgrade, fields)
+
+    def pins(self) -> None:
+        """A map unit that inherits from a scaled unit keeps the stock values."""
+        children = map_children(self.data.unit, set(self.rules), self.data.map_units)
+        for child, parent in sorted(children.items()):
+            _, _, fields = self.entries.get(("unit", parent), ("", "", []))
+            self.add("unit", self.data.unit.cls(child), child, pin_fields(self.data.unit, child, fields))
+
+    def drop_conflicts(self) -> None:
+        for key, reason in sorted(self.conflicts.items()):
+            self.entries.pop(key, None)
+            self.skip(f"{key[0]} {key[1]}", reason)
+
+    @cached_property
     def own_weapons(self) -> list[str]:
         return sorted({w for unit in self.rules for w in self.data.weapons(unit)})
 
@@ -231,24 +314,39 @@ class Planner:
             if len(keys) > 1:
                 raise SplitActor(actor, units)
             rule = self.rules[units[0]]
-            self.add("actor", self.data.actor.cls(actor), actor, self.scale_fields(actor, rule, timed=True))
-            for created in self.data.created_actors(actor):
-                others = self.data.creators.get(created, set()) - own
-                if others:
-                    self.skip(f"actor {created}", f"also created by {sorted(others)}")
-                    continue
-                timed = self.data.actor.cls(created).startswith("CActorModel")
-                self.add("actor", self.data.actor.cls(created), created, self.scale_fields(created, rule, timed=timed))
-            for unit in units:
-                for splat in self.data.splats(unit):
-                    self.add("actor", self.data.actor.cls(splat), splat, self.scale_fields(splat, rule, timed=False))
+            if rule.death_floor and hand_death(self.data.actor, actor) > 1:
+                raise HandDeath(actor)
+            rule = replaced(rule, death=max(death_of(self.data.actor, actor, self.rules[u]) for u in units))
+            fields = self.scale_fields(actor, rule, timed=True, floor=True) + walk_field(self.data.actor, actor, rule)
+            self.add("actor", self.data.actor.cls(actor), actor, fields)
+            if rule.death_floor:
+                for unit in units:
+                    self.add("unit", self.data.unit.cls(unit), unit, death_time(self.data.unit, unit, rule.death))
+            self.created(actor, units, rule, own)
             self.models(actor, rule, own)
 
-    def scale_fields(self, actor: str, rule: Rule, timed: bool) -> list[Field]:
+    def created(self, actor: str, units: list[str], rule: Rule, own: set[str]) -> None:
+        """The actors the unit actor creates, and the units' splats."""
+        for created in self.data.created_actors(actor):
+            others = self.data.creators.get(created, set()) - own
+            if others:
+                self.skip(f"actor {created}", f"also created by {sorted(others)}")
+                continue
+            timed = self.data.actor.cls(created).startswith("CActorModel")
+            self.add("actor", self.data.actor.cls(created), created, self.scale_fields(created, rule, timed=timed))
+        for unit in units:
+            for splat in self.data.splats(unit):
+                self.add("actor", self.data.actor.cls(splat), splat, self.scale_fields(splat, rule, timed=False))
+
+    def scale_fields(self, actor: str, rule: Rule, timed: bool, floor: bool = False) -> list[Field]:
         stock = self.data.actor.first(actor, "Scale")
         base = vec(stock)
         value = (base[0] * rule.visual[0], base[1] * rule.visual[1], base[2] * rule.visual[2])
-        out = [Field(tag="Scale", attrs=(("value", vec_text(value)),), stock=stock or "1", why="visual")]
+        why = "visual"
+        if floor:
+            value, note = vec_at_least(value, rule, "Scale")
+            why += note
+        out = [Field(tag="Scale", attrs=(("value", vec_text(value)),), stock=stock or "1", why=why)]
         if timed and rule.anim != 1:
             send = f"{TIME_SCALE} {1 / rule.anim:.6f}"
             why = f"animations /{num(rule.anim)}"
@@ -335,7 +433,11 @@ class Planner:
         for unit, rule in sorted(self.rules.items()):
             self.add("unit", self.data.unit.cls(unit), unit, self.unit_fields(unit, rule))
             self.weapons(unit, rule)
+            self.abilities(unit, rule)
+        self.drop_conflicts()
         self.actors()
+        self.pins()
+        self.upgrades()
         entries = tuple(
             Entry(catalog=catalog, cls=cls, id=ident, fields=tuple(fields), parent=parent)
             for (catalog, ident), (cls, parent, fields) in sorted(self.entries.items())
@@ -355,5 +457,7 @@ def sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-def make_plan(data: Data, rules: dict[str, Rule], locate: Locate, profiles_text: str) -> Plan:
-    return Planner(data, rules, locate).plan(profiles_text)
+def make_plan(
+    data: Data, rules: dict[str, Rule], locate: Locate, profiles_text: str, ladder: frozenset[str] = frozenset()
+) -> Plan:
+    return Planner(data, rules, locate, ladder).plan(profiles_text)

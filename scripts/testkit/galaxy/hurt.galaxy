@@ -286,8 +286,9 @@ void gf_HtSplats () {
     gf_HtLife(100.0);
     gf_HtSnap(lv_s, "healed");
     gf_HtRestore();
-    // A mechanical hero: the crack set, part way and full.
-    gf_HeroSwitchTo(gv_heroViking);
+    // A mechanical bound unit (the Alt+4 test Viking): the crack set, part
+    // way and full.
+    gf_TestUnitTake(4);
     Wait(0.5, c_timeGame);
     gf_HtLife(40.0);
     gf_HtSnap(lv_s, "mechPart");
@@ -295,6 +296,7 @@ void gf_HtSplats () {
     gf_HtSnap(lv_s, "mech");
     gf_HtLife(100.0);
     // Back on the biological hero: blood again.
+    gf_SquadRestore(1);
     gf_HeroSwitchTo(gv_heroTosh);
     Wait(0.5, c_timeGame);
     gf_HtLife(15.0);

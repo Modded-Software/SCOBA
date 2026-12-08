@@ -1,11 +1,13 @@
 """Map defense test (REQ-DEFENSES): the Sunken Colony and the Spore Cannon
-replace the placed crawlers and carry their former tune; the Queen, the
-Infestor and both crawlers are back to stock.
+replace the placed crawlers and carry their former tune; the Queen and both
+crawlers are back to stock. The Infestor is a ladder Zerg unit: unit scale
+multiplies its life, energy, cost and supply by its supply, 2 (R-USC-40 to
+43, operator 2026-12-08).
 
 Stock values below are read from the Void Story stack (scripts/hitvolumes/
 resolve.py STACK), highest layer that sets the field:
 - Infestor, InfestorBurrowed LifeMax 90 (void campaign); Infestor
-  EnergyMax 200 (liberty mod).
+  EnergyMax 200 (liberty mod); cost 100 minerals, 150 vespene, food -2.
 - SpineCrawler LifeMax 300; weapon ImpalerTentacle range 7, period 1.85
   (liberty mod, swarm mod).
 - SporeCrawler LifeMax 400; weapon AcidSpew range 7, period 0.8608
@@ -44,10 +46,18 @@ TUNED_LIFE = 2000
 SUNKEN_HIT = 50  # Marine: armor 0
 SUNKEN_PERIOD_MS = 1200
 STOCK: dict[str, dict[str, BankValue]] = {
-    "Infestor": {"LifeMax": 90, "EnergyMax": 200},
-    "InfestorBurrowed": {"LifeMax": 90},
     "SpineCrawler": {"LifeMax": 300, "Weapon1": "ImpalerTentacle", "Weapon1Range100": 700},
     "SporeCrawler": {"LifeMax": 400, "Weapon1": "AcidSpew", "Weapon1Range100": 700},
+}
+INFESTOR_FACTOR = 2  # its stock supply (R-USC-41)
+SCALED: dict[str, dict[str, BankValue]] = {
+    "Infestor": {"LifeMax": 90 * INFESTOR_FACTOR, "EnergyMax": 200 * INFESTOR_FACTOR},
+    "InfestorBurrowed": {"LifeMax": 90 * INFESTOR_FACTOR},
+}
+# Catalog text, compared as numbers.
+SCALED_COST = {
+    unit: {"Minerals": 100 * INFESTOR_FACTOR, "Vespene": 150 * INFESTOR_FACTOR, "Food": -2 * INFESTOR_FACTOR}
+    for unit in ("Infestor", "InfestorBurrowed")
 }
 STOCK_PERIOD_MS = {"SpineCrawler": 1850, "SporeCrawler": 861}
 PERIOD_TOL = 0.1  # a stock weapon period within 10 %
@@ -121,6 +131,17 @@ def _record(checks: Checks, result: CheckResult) -> None:
     checks.add(result)
 
 
+def _number(checks: Checks, s: str, unit: str, key: str, want: int) -> None:
+    """A catalog text field read as a number ("200", "-4.000000")."""
+    text = checks.value(s, unit, key)
+    try:
+        got: float | None = float(str(text))
+    except ValueError:
+        got = None
+    ok = got is not None and abs(got - want) < SCALE_TOL
+    _record(checks, CheckResult(section=s, tag=unit, key=key, got=str(text), want=str(want), status=verdict(ok)))
+
+
 def check_placed(checks: Checks) -> None:
     s = "placed"
     print(f"{s} raw: {checks.data.get(s, {})}")
@@ -138,6 +159,13 @@ def check_stats(checks: Checks) -> None:
     for unit, want in STOCK.items():
         for key, value in want.items():
             checks.eq(s, unit, key, value)
+    # Negative case for the scale: a stock 90 life would fail here.
+    for unit, want in SCALED.items():
+        for key, value in want.items():
+            checks.eq(s, unit, key, value)
+    for unit, costs in SCALED_COST.items():
+        for key, number in costs.items():
+            _number(checks, s, unit, key, number)
     for unit, period in STOCK_PERIOD_MS.items():
         low, high = int(period * (1 - PERIOD_TOL)), int(period * (1 + PERIOD_TOL))
         checks.between(s, unit, "Weapon1PeriodMs", low, high)

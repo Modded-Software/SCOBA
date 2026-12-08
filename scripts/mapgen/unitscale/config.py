@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 from pydantic import JsonValue
 
 from project_root import project_root
 from records import Frozen
+from skillsheet.stack import Stack
+
+from .select import Select, ladder_units, roster
 
 PROFILES = project_root() / "scripts" / "data" / "unit_scale.json"
 PLAN = project_root() / "scripts" / "data" / "unit_scale_plan.json"
 REPORT = "unit_scale_report.txt"
-MARKER = ".unit_scale"
 FOOTPRINT_PREFIX = "FootprintScobaX"
 DEATH_DIR = ("Assets", "UnitScale")
 AXES = 3
@@ -76,10 +79,68 @@ class Rule(Frozen):
     footprint_owner: str = ""
     # Set: the map owns the placement footprint; this names why.
     placement_owner: str = ""
+    # Unit factors (R-USC-43); 1 for the buildings.
+    speed: float = 1.0
+    height: float = 1.0
+    sight: float = 1.0
+    armor: float = 1.0
+    # Walk animation pace kept: WalkAnimMoveSpeed x speed (R-USC-44).
+    walk: bool = False
+    # Ability damage and range, upgrade bonuses, projectile visuals (R-USC-45).
+    abilities: float = 1.0
+    upgrades: float = 1.0
+    missiles: float = 1.0
+    # Death never faster than the map's hand death slowdown (R-USC-46).
+    death_floor: bool = False
+    # Declared floors: a hand value the rule must not go below, field ->
+    # value (R-USC-47, operator 2026-12-07: the larger wins).
+    floors: tuple[tuple[str, str], ...] = ()
+    # Entries shared with a map unit that may still be scaled, "kind id"
+    # (weapon GlaiveWurm) -> why the other user never shows it (R-USC-48).
+    shared_ok: tuple[tuple[str, str], ...] = ()
+
+    def factor(self, name: str) -> float:
+        """The numeric factor `name` (a field of this rule) by an explicit table."""
+        table = {
+            "footprint": self.footprint,
+            "cost": self.cost,
+            "life": self.life,
+            "energy": self.energy,
+            "weapon": self.weapon,
+            "anim": self.anim,
+            "death": float(self.death),
+            "speed": self.speed,
+            "height": self.height,
+            "sight": self.sight,
+            "armor": self.armor,
+            "abilities": self.abilities,
+            "upgrades": self.upgrades,
+            "missiles": self.missiles,
+        }
+        if name not in table:
+            raise UnknownFactor(name)
+        return table[name]
+
+
+class UnknownFactor(KeyError):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"no numeric factor {name} in a unit scale rule")
 
 
 SCALARS = ("footprint", "cost", "life", "energy", "weapon", "anim", "death")
 FLAGS = ("legs", "footprint_owner", "placement_owner", "base")
+# Fields a unit profile may declare a floor for: unit and actor fields, and
+# Death, the death slowdown (the former hand On UnitDeath time scale, R-USC-46).
+FLOOR_FIELDS = (
+    "Scale",
+    "Height",
+    "Radius",
+    "InnerRadius",
+    "SeparationRadius",
+    "Speed",
+    "WalkAnimMoveSpeed",
+    "Death",
+)
 # Fields a profile may give a base value for.
 BASE_FIELDS = ("LifeStart", "LifeMax", "EnergyStart", "EnergyMax", "Food")
 
@@ -146,8 +207,99 @@ class BadShape(ConfigError):
         super().__init__(f"{where} needs {need}")
 
 
-def rules(data: dict[str, JsonValue]) -> dict[str, Rule]:
-    """Unit type -> its rule, over every active profile."""
+class NeedsData(ConfigError):
+    def __init__(self, profile: str) -> None:
+        super().__init__(f"profile {profile} selects its units from the data: pass the unit stack")
+
+
+SELECT_KEYS = ("factor", "floor", "footprint_owner", "placement_owner")
+
+
+def select_of(name: str, value: JsonValue) -> Select:
+    if not isinstance(value, dict):
+        raise BadShape(name, "'select' as an object")
+    races = value.get("races")
+    ladder, air = value.get("ladder"), value.get("air")
+    if not isinstance(races, dict) or not isinstance(ladder, str) or not isinstance(air, int | float):
+        raise BadShape(name, "select 'ladder' (stock folder), 'races' (object) and 'air' (number)")
+    return Select(ladder=ladder, races=tuple(sorted((str(k), str(v)) for k, v in races.items())), air=float(air))
+
+
+def _floors(unit: str, value: object) -> tuple[tuple[str, str], ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, dict) or any(k not in FLOOR_FIELDS for k in value):
+        raise BadShape(unit, f"'floor' mapping {list(FLOOR_FIELDS)} to values")
+    out = []
+    for k, v in value.items():
+        parts = v if isinstance(v, list) else [v]
+        if not parts or not all(isinstance(p, int | float) for p in parts):
+            raise BadShape(unit, f"floor {k} as a number or a list of numbers")
+        out.append((str(k), ",".join(f"{float(p):g}" for p in parts)))
+    return tuple(sorted(out))
+
+
+def unit_rule(
+    profile: str, unit: str, f: float, own: dict[str, JsonValue], shared: tuple[tuple[str, str], ...] = ()
+) -> Rule:
+    """Every factor is the unit's own factor f; animations stay stock (R-USC-43, 44)."""
+    unknown = sorted(set(own) - set(SELECT_KEYS))
+    if unknown:
+        raise UnknownKey(unit, unknown)
+    return Rule(
+        profile=profile,
+        visual=(f, f, f),
+        footprint=f,
+        cost=f,
+        life=f,
+        energy=f,
+        weapon=f,
+        anim=1.0,
+        death=max(1, math.ceil(f)),
+        speed=f,
+        height=f,
+        sight=f,
+        armor=f,
+        walk=True,
+        abilities=f,
+        upgrades=f,
+        missiles=f,
+        death_floor=True,
+        floors=_floors(unit, own.get("floor")),
+        shared_ok=shared,
+        footprint_owner=str(own.get("footprint_owner", "")),
+        placement_owner=str(own.get("placement_owner", "")),
+    )
+
+
+def select_rules(name: str, body: dict[str, JsonValue], stack: Stack | None, stock_dir: Path | None) -> dict[str, Rule]:
+    """The roster of the data (select.roster) with the profile's own factors on top."""
+    if stack is None or stock_dir is None:
+        raise NeedsData(name)
+    units = body.get("units", {})
+    if not isinstance(units, dict):
+        raise BadShape(name, "'units' as an object")
+    sel = select_of(name, body.get("select"))
+    found = roster(stack, sel, ladder_units(stock_dir, sel))
+    own: dict[str, dict[str, JsonValue]] = {}
+    for unit, value in units.items():
+        if not isinstance(value, dict):
+            raise BadShape(str(unit), "an object")
+        own[unit] = value
+        if "factor" in value:
+            found[unit] = _positive(unit, "factor", value["factor"])
+    # A factor of 1 changes nothing: the unit and its hand values stay as they are.
+    shared_body = body.get("shared", {})
+    if not isinstance(shared_body, dict) or not all(isinstance(v, str) for v in shared_body.values()):
+        raise BadShape(name, "'shared' mapping entry ids to reasons")
+    shared = tuple(sorted((str(k), str(v)) for k, v in shared_body.items()))
+    return {unit: unit_rule(name, unit, f, own.get(unit, {}), shared) for unit, f in sorted(found.items()) if f != 1}
+
+
+def rules(data: dict[str, JsonValue], stack: Stack | None = None, stock_dir: Path | None = None) -> dict[str, Rule]:
+    """Unit type -> its rule, over every active profile. stack and stock_dir:
+    the unit stack and the stock folder, needed by a profile that selects its
+    units from the data."""
     profiles = data.get("profiles")
     active = data.get("active")
     if not isinstance(profiles, dict) or not isinstance(active, list):
@@ -157,19 +309,27 @@ def rules(data: dict[str, JsonValue]) -> dict[str, Rule]:
         body = profiles.get(name) if isinstance(name, str) else None
         if not isinstance(body, dict):
             raise NoProfile(str(name))
-        base = body.get("factors")
-        units = body.get("units")
-        if not isinstance(base, dict) or not isinstance(units, dict):
-            raise BadShape(str(name), "'factors' and 'units' objects")
-        for unit, own in sorted(units.items()):
+        found = select_rules(str(name), body, stack, stock_dir) if "select" in body else explicit_rules(str(name), body)
+        for unit, rule in found.items():
             if unit in out:
                 raise TwoProfiles(unit)
-            if not isinstance(own, dict):
-                raise BadShape(str(unit), "an object")
-            out[unit] = make_rule(str(name), unit, base, own)
+            out[unit] = rule
     return out
 
 
-def load(path: Path | None = None) -> dict[str, Rule]:
+def explicit_rules(name: str, body: dict[str, JsonValue]) -> dict[str, Rule]:
+    base = body.get("factors")
+    units = body.get("units")
+    if not isinstance(base, dict) or not isinstance(units, dict):
+        raise BadShape(name, "'factors' and 'units' objects")
+    out: dict[str, Rule] = {}
+    for unit, own in sorted(units.items()):
+        if not isinstance(own, dict):
+            raise BadShape(str(unit), "an object")
+        out[unit] = make_rule(name, unit, base, own)
+    return out
+
+
+def load(path: Path | None = None, stack: Stack | None = None, stock_dir: Path | None = None) -> dict[str, Rule]:
     text = (PROFILES if path is None else path).read_text(encoding="utf-8")
-    return rules(json.loads(text))
+    return rules(json.loads(text), stack, stock_dir)

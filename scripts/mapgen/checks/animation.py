@@ -8,6 +8,7 @@ head look clip per step, and its aim clips leave the pitch bone alone.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 from animation_tokens import normalized_animation_name, validate_animation_name
@@ -134,15 +135,12 @@ def check_hero_clips(text: str, groups_of: list[set[str]]) -> None:
                 fail(f"{profile} clip {clip!r} missing from {relative}")
 
 
-def check_animation_names(map_dir: Path, text: str) -> None:
-    """`text`: the whole map script (report.galaxy_text)."""
+def check_animation_names(models: Mapping[Path, m3.MODL], text: str) -> None:
+    """`models`: the built hero models (heroanim.validate.load_heroes). `text`: the whole map script."""
     check_config_names(text)
     groups_of: list[set[str]] = []
     for relative in GENERATED_MODELS:
-        path = map_dir / relative
-        if not path.is_file():
-            fail(f"missing generated model: {relative}")
-        model = m3.loadModel(str(path))
+        model = models[relative]
         groups = model_groups(relative, model)
         check_group_sets(relative, groups)
         check_head_groups(relative, groups, head_steps(text))

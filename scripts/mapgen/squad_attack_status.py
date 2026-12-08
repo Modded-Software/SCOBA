@@ -34,6 +34,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import workpaths
+from mapbuild import document
 from project_root import project_root
 from skillsheet.stack import Stack, load
 
@@ -291,15 +292,7 @@ def patch(text: str, units: list[str], moves_by_unit: dict[str, MoveCard] | None
 
 
 def apply(map_dir: Path) -> int:
-    path = Path(map_dir) / UNIT_DATA
-    with path.open(encoding="utf-8", newline="") as handle:
-        before = handle.read()
-    after = patch(before, read_list())
-    if after == before:
-        return 0
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        handle.write(after)
-    return 1
+    return int(document.edit(map_dir, str(UNIT_DATA), lambda text: patch(text, read_list())))
 
 
 MEMBER_ABILS = ((ABIL, HERO_ABIL, ("Execute",)), (CHASE, HERO_CHASE, ("On", "Off")))

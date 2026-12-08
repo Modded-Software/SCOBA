@@ -20,9 +20,9 @@ import re
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
-from flora.terrain import bilinear
 from mapgen.waterfeatures.models import Frozen
 from mapgen.waterfeatures.sites import rect_distance
+from terrain.ground import bilinear
 
 from . import config
 

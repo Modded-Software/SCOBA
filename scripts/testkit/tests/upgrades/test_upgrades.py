@@ -17,7 +17,7 @@ from testkit.bank import BankSection
 from testkit.checks import Checks
 from testkit.galaxy_order import harness_texts
 from testkit.profiles.profile_modules import profile_module
-from testkit.profiles.registry import PROFILE_BANKS, profile_output
+from testkit.profiles.registry import PROFILE_BANKS, case_timeout, profile_output
 from testkit.profiles.upgrades import spec as upgrades
 from testkit.profiles.upgrades import upgrades_base as base
 
@@ -50,9 +50,10 @@ class UpgradesRegistryTests(unittest.TestCase):
     def test_playtest_knows_the_profile_and_its_groups(self) -> None:
         text = PLAYTEST.read_text(encoding="utf-8")
         self.assertIn("upgrades [group]", text)
-        self.assertRegex(text, r"\n        upgrades\)\n")
-        # The build list and the action list both hold it.
-        self.assertEqual(len(re.findall(r"\|progress\|upgrades\|", text)), 2)
+        # Any registered profile runs; the full suite gets its own timeout.
+        self.assertIs(profile_module("upgrades"), upgrades)
+        self.assertEqual(case_timeout("upgrades", "all"), 480.0)
+        self.assertEqual(case_timeout("upgrades", "panel"), 150.0)
         usage = text[text.index("upgrades [group]") : text.index("baseai [group]")]
         for group in upgrades.GROUPS:
             self.assertIn(group, usage)

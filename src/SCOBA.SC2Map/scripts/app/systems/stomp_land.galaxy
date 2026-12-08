@@ -1,9 +1,9 @@
 // Landing impact, set by call (gf_StompLandConfig): when a unit uses the
-// configured ability (e.g. the hero Viking's SCOBAHeroAssaultMode), the
-// script waits for its touchdown, probed as height above the ground, then
-// plays the crush impact chain (gf_CrushImpactAt) at the unit and around
-// it, a camera shake impulse (gf_QuakeImpulse) and a sound. Operator
-// 2026-11-18: a massive impact and a loud thump when the Viking lands.
+// configured ability (a landing morph), the script waits for its
+// touchdown, probed as height above the ground, then plays the crush
+// impact chain (gf_CrushImpactAt) at the unit and around it, a camera
+// shake impulse (gf_QuakeImpulse) and a sound. The map configures no
+// landing since the custom Alt+4 Viking left (operator 2026-12-07).
 
 const int c_STOMP_LANDS = 8;
 const fixed c_STOMP_LAND_TICK = 0.0625;
@@ -103,14 +103,6 @@ bool gt_StompLand_Func (bool testConds, bool runActions) {
     return true;
 }
 
-// The map's landings. Operator 2026-11-18: the hero Viking lands with a
-// massive impact and a loud thump, smaller than a drop pod's (pod: scale 3,
-// 6 hits within 8; scale 4 was too large).
-void gf_StompLandDefaults () {
-    gf_StompLandConfig("SCOBAHeroAssaultMode", 1.5, 3, 3.0, 3.0, 3.0, 2.5, "Thor_Land");
-}
-
 void gt_StompLand_Init () {
     gt_StompLand = TriggerCreate("gt_StompLand_Func");
-    gf_StompLandDefaults();
 }

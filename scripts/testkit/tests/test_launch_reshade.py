@@ -59,18 +59,8 @@ class LaunchReshadeTest(unittest.TestCase):
         self.map = self.work / "built.SC2Map"
         self.map.parent.mkdir(parents=True)
         self.map.write_bytes(b"the built map of the test\n")
-        # uv: kill-sc2 does nothing; stage-map copies the map as the real one does.
-        (self.bin / "uv").write_text(
-            "#!/bin/sh\n"
-            'case "$*" in\n'
-            "  *stage-map.py*)\n"
-            "    prev=; last=\n"
-            '    for a in "$@"; do prev=$last; last=$a; done\n'
-            '    cp "$prev" "$last" ;;\n'
-            "esac\n"
-            "exit 0\n",
-            encoding="utf-8",
-        )
+        # uv: kill-sc2 and the window settings do nothing. The launcher copies the map itself.
+        (self.bin / "uv").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         (self.bin / "uv").chmod(0o755)
         self.reshade = self.work / "build" / "reshade"
         self.log = self.state / "scoba" / "launcher.log"

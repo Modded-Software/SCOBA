@@ -37,8 +37,8 @@ Out of scope:
 
 ## 2. Definitions
 
-- **Hero**: a unit a played seat controls (`ToshSCOBA`, `KerriganSCOBA`,
-  the Viking hero pair).
+- **Hero**: a unit a played seat controls (`ToshSCOBA`, `KerriganSCOBA`;
+  the Viking hero pair is removed, operator 2026-12-07).
 - **Data value**: the value of a unit property in the game data, before
   any stat point (`c_unitPropNormal`).
 - **Killing shot**: the damage that takes the victim's life to 0.
@@ -147,7 +147,7 @@ starting values, accepted with the plan; playtests tune them.
 | R-PROG-85 | No skill MUST be useless against the map's own units (agent). Each MUST reach the targets its tree is for: `Irradiate` MUST also hurt mechanical units; Heal MUST be one manual cast on an ally, with no autocast channel. |
 | R-PROG-86 | A skill that harms MUST NOT hit an ally or its own hero. A skill that helps MUST NOT be cast on an enemy (agent; closes O-PROG-33). |
 | R-PROG-87 | Every skill MUST have its own tooltip: its name, what it does, with the numbers taken from the data so they follow a change. No stock unit name (Medic, Sentry, Zeratul, Mothership and the like). No two skills MUST share a name or an icon. Summon Companion MUST show its own button in place of Salvage. |
-| R-PROG-88 | The row rule of R-PROG-67 (one slot and key per row: Q E R F V, bottom row) MUST hold for all four trees on Tosh and Kerrigan. The ultimates MUST share one more slot and key, used by no row skill and no other hero command (agent; the slot is chosen from the data sheet). |
+| R-PROG-88 | The row rule of R-PROG-67 (one slot and key per row: Q E C F V, bottom row; operator 2026-12-07: R moved to C and stays unbound, the ultimates' key C moved to T) MUST hold for all four trees on Tosh and Kerrigan. The ultimates MUST share one more slot and key, used by no row skill and no other hero command (agent; the slot is chosen from the data sheet). |
 | R-PROG-89 | Tosh and Kerrigan MUST both be able to cast all 24 skills. |
 | R-PROG-90 | Operator: a skill's power MUST NOT grow with the hero's level. Unit and point targets MUST keep the stock SC2 cursor targeting. |
 | R-PROG-91 | The remaining life in the HUD bar MUST turn progressively from green to red as life falls, and the remaining energy MUST fade progressively to black as it is spent (operator 2026-12-06). The empty part of a bar keeps its background. |
@@ -183,19 +183,19 @@ loaded: O-PROG-7.
 | O-PROG-15 | Keeping the part of the heal XP below 1 (R-PROG-8) is the agent's reading of "divided by 8". Without it a heal below 8 HP would give nothing, ever. The operator has not confirmed it. |
 | O-PROG-16 | The behaviors `HEALTHREGEN`, `HEALTHREGENMeele` and one more in `BehaviorData.xml` add life regen. Whether a hero can get one is not checked (R-PROG-11: nothing else adds life regen to a hero). |
 | O-PROG-17 | Closed by 3.7 (operator 2026-11-30): the skills are per player. |
-| O-PROG-18 | The save is the player's rather than the hero's: the same progress on Tosh, Kerrigan and the Viking. That follows R-PROG-16 and is the agent's reading. A save per hero is not built. |
+| O-PROG-18 | The save is the player's rather than the hero's: the same progress on Tosh and Kerrigan (the Viking hero is removed, operator 2026-12-07). That follows R-PROG-16 and is the agent's reading. A save per hero is not built. |
 | O-PROG-19 | Since 2026-12-02 the Reset buttons start the stats and the skills over (R-PROG-65). The level, XP and wallet have no reset. The save ends when its bank file is deleted. |
 | O-PROG-20 | The points of the development key (`O`: 1 skill point and 9 stat points) go into the save like any other. |
 | O-PROG-21 | That the save is there in the next game is not tested by a program: the `save` test group reads the bank inside one game. Two games in a row are the operator's test. |
 | O-PROG-22 | The part of the heal XP below 1 (R-PROG-8) is not saved. |
 | O-PROG-23 | A save of another version is not read, and the game then writes its own over it (R-PROG-53). There is one version so far. What a later version does with an older save is not decided. |
-| O-PROG-24 | Tosh's kill line. The game data gives the Tosh unit no click lines (`Tosh` actor in the Liberty campaign: no `What` sound). The agent chose the Spectre's (`Spectre_What`): Tosh is one. Kerrigan uses `Kerrigan_What`, the Viking `Viking_What`: the lines of their stock units. Which lines Tosh says is the operator's choice: one row of the table. That `Spectre_What` and `Kerrigan_What` are in the map's dependencies is not checked by the build: the campaign sound data is not extracted. |
+| O-PROG-24 | Tosh's kill line. The game data gives the Tosh unit no click lines (`Tosh` actor in the Liberty campaign: no `What` sound). The agent chose the Spectre's (`Spectre_What`): Tosh is one. Kerrigan uses `Kerrigan_What`: the lines of its stock unit (the Viking row is removed with the custom Viking, operator 2026-12-07). Which lines Tosh says is the operator's choice: one row of the table. That `Spectre_What` and `Kerrigan_What` are in the map's dependencies is not checked by the build: the campaign sound data is not extracted. |
 | O-PROG-25 | The 1.5 second gap between kill lines (R-PROG-73) is the agent's addition. The operator said "on each kill". |
 | O-PROG-26 | The wallet is the player's, as the rest of the save (O-PROG-18). What a hired unit cost is gone in the next game; the unit is too. |
 | O-PROG-27 | The movement speed stat is a buff with one stack per point (R-PROG-17). The data caps the stacks at 10000: +10000 %. R-PROG-10 says no cap. That the engine adds the stacks to +1 % each, and joins them with the slow walk, is not confirmed in a game: `slow_stat` banks the raw speeds. |
 | O-PROG-28 | An ultimate opens when its tree has 3 skills (R-PROG-62). The count is taken as the fifth row opens, before the fifth-row pick itself is counted. So a tree that reaches 3 only with that pick does not open its ultimate. That is the order the click had before the skills were per player; the agent kept it. Whether the fifth-row pick should count is not decided. `skills_ult` banks the case raw. |
 | O-PROG-29 | The new level cost (R-PROG-9) and a save of before it. The saved level stays. Saved XP at or above the new cost of its level becomes levels at the next XP award instead of at the load. The agent's reading. No code of its own: the load keeps both and the award loop does the rest. Not tested. |
-| O-PROG-30 | Operator 2026-12-02: Tosh is the commander of a save, one per save; Kerrigan and the Viking are proof-of-concept bodies (REQ-UPGRADES R-UPG-13). The stats and the skills still go to any body the player plays (R-PROG-16, R-PROG-63, O-PROG-18). Whether they should become the commander's alone is not decided. |
+| O-PROG-30 | Operator 2026-12-02: Tosh is the commander of a save, one per save; Kerrigan is a proof-of-concept body (REQ-UPGRADES R-UPG-13; the Viking hero is removed, operator 2026-12-07). The stats and the skills still go to any body the player plays (R-PROG-16, R-PROG-63, O-PROG-18). Whether they should become the commander's alone is not decided. |
 | O-PROG-31 | `MindBlast` and `Implosion` (R-PROG-64, skills 10 and 18 since the new order): the cast animation, effects and sound, the lift of the Implosion target, the panel and command card icons and the hotkeys R and V (R-PROG-67). Operator check. The saved hero bank was reset for this change (backup in the work folder, `scratch/banks-20261202/`). |
 | O-PROG-32 | Operator check (R-PROG-64 to 66): the new icons, the gray closed skills, the Berserk name and buff icon on the unit, and the Reset buttons on both panels. Agent choices the operator did not ask for: the icons (`btn-ability-spearofadun-guardianshell`, `btn-ability-protoss-disruptionblast`, `btn-ability-kerrigan-fury`); Berserk lasts 15 s (the stock buff had no end and no effect); the Reset has no confirm step. A save keeps skill numbers, so a save from before the new order gets the skill now in its slot: the same tree and row. |
 | O-PROG-33 | The stock Frenzy targets any biological unit other than a neutral one, enemies too. So Berserk could be cast on an enemy. Closed by R-PROG-86 (agent), unless the operator wants otherwise. |

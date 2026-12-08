@@ -841,7 +841,7 @@ the reading of that folder without it.
   `hitvolumes/fresh.py`): `scripts/data/hit_volumes.json` names the
   original models, and a bake does not make it stale.
 
-`validate-map.py` reads the built map only. It fails when a catalog names
+`mapbuild/validate.py` reads the built map only. It fails when a catalog names
 a packaged file that is absent, a packaged file is named by nothing, a
 packaged file lacks the prefix, a packaged texture has a side other than
 a power of two, a short mip chain, or more than 16 bytes after the
@@ -851,7 +851,7 @@ A partly upscaled terrain mixes sharp and soft ground. So when one
 terrain texture the map paints with is baked, each of them must be,
 colour and normal map (R-HD-104). `sc2/check.py` owns the rule. The pack
 step asks it before a file is written and names what is missing;
-`validate-map.py` asks it of the built map. A terrain texture the map
+`mapbuild/validate.py` asks it of the built map. A terrain texture the map
 does not paint with is outside the rule.
 
 A build check that demands a model the build makes itself (a slow death,

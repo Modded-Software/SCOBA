@@ -1,4 +1,4 @@
-"""Dash leg clip checks for scripts/validate-map.py (REQ-UPGRADES R-UPG-51).
+"""Dash leg clip checks for scripts/mapbuild/validate.py (REQ-UPGRADES R-UPG-51).
 
 Forward kinematics of the baked clips: the clip starts on the base pose,
 the feet trail the dash and hold the trail to the clip's end, never swing

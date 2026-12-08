@@ -29,16 +29,13 @@ void gf_KillLineSet (string lp_unit, string lp_sound) {
     gv_killLineSets += 1;
 }
 
-// The table (R-PROG-72). Kerrigan and the Viking: the click lines of their
-// stock units. The stock Tosh unit has none: the Spectre's (O-PROG-24).
+// The table (R-PROG-72). Kerrigan: the click line of her stock unit. The stock Tosh unit has none: the Spectre's (O-PROG-24).
 void gf_KillLineInit () {
     int lv_p;
 
     gv_killLineSets = 0;
     gf_KillLineSet("ToshSCOBA", "Spectre_What");
     gf_KillLineSet(c_SCOBA_UNIT_KERRIGAN, "Kerrigan_What");
-    gf_KillLineSet("SCOBAVikingHero", "Viking_What");
-    gf_KillLineSet("SCOBAVikingHeroAssault", "Viking_What");
     for (lv_p = 0; lv_p < 16; lv_p += 1) {
         gv_killLineAt[lv_p] = -1.0;
     }

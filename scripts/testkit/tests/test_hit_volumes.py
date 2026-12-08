@@ -318,8 +318,11 @@ IN_GAME: dict[tuple[str, str], tuple[str, float, float, Vec3, bool]] = {
     ("tps_pick_marine", "tmid"): ("Marine", 6.0, 0.0, (0.0, 0.0, 0.6), True),
     ("tps_pick_marine", "tside"): ("Marine", 6.0, 0.0, (1.3, 0.0, 0.6), False),
     ("tps_pick_marine", "tside2"): ("Marine", 6.0, 0.0, (-1.1, 0.0, 0.6), False),
-    ("tps_pick_ultra", "tfront"): ("Ultralisk", 12.0, 90.0, (1.4, -4.0, 2.1), True),
-    ("tps_pick_ultra", "tback"): ("Ultralisk", 12.0, 90.0, (1.4, 4.0, 2.1), False),
+    # A big unit the map shows at stock size: the Ultralisk is 6x since the
+    # unit scale tool (REQ-UNIT-SCALE R-USC-41), reach 16.8, so a camera 12
+    # away sat inside it. The Brakk reaches 6.5; tback is past that.
+    ("tps_pick_brakk", "tfront"): ("Brakk", 12.0, 90.0, (1.4, -4.0, 2.1), True),
+    ("tps_pick_brakk", "tback"): ("Brakk", 12.0, 90.0, (1.4, 7.5, 2.1), False),
     ("tps_pick_far", "tbody"): ("Zergling", 18.5, 0.0, (0.0, 0.0, 0.4), True),
     ("tps_pick_far", "tside"): ("Zergling", 18.5, 0.0, (0.7, 0.0, 0.4), False),
     ("tps_pick_scv", "tbody"): ("SCV", 6.0, 0.0, (0.0, -0.29, 0.9), True),

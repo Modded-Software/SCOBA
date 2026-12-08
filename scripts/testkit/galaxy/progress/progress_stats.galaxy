@@ -31,11 +31,8 @@ void gf_PgHeroFresh (string lp_k, string lp_type) {
 void gf_PgHeroStart () {
     gf_PgHeroRow("tosh", gv_heroTosh);
     gf_PgHeroRow("kerrigan", gv_heroKerrigan);
-    gf_PgHeroRow("viking", gv_heroViking);
     gf_PgHeroFresh("newTosh", "ToshSCOBA");
     gf_PgHeroFresh("newKerrigan", "KerriganSCOBA");
-    gf_PgHeroFresh("newViking", "SCOBAVikingHero");
-    gf_PgHeroFresh("newVikingLanded", "SCOBAVikingHeroAssault");
     // Negative: a unit that is no hero keeps its own life.
     gf_PgHeroFresh("marine", "Marine");
     BankSave(gv_dbgBank);

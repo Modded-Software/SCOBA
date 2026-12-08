@@ -100,3 +100,53 @@ PROFILE_BANKS = {
     "squad": ("SCOBASQUAD",),
     "unitscale": ("SCOBAUNITSCALE",),
 }
+
+# Seconds a profile's cases may take, when SC2_CASE_TIMEOUT does not say.
+CASE_TIMEOUT = 40.0
+PROFILE_TIMEOUTS = {
+    "aim": 150.0,
+    "pncprobe": 180.0,
+    "treepath": 240.0,
+    "flora": 300.0,
+    "crushtest": 240.0,
+    "defenses": 150.0,
+    "motion": 80.0,
+    "jump": 90.0,
+    "slowwalk": 120.0,
+    "herodrop": 170.0,
+    "roster": 90.0,
+    "waterfeat": 150.0,
+    "hdbake": 60.0,
+    "podbirth": 90.0,
+    "aimdof": 60.0,
+    "ui": 90.0,
+    "progress": 480.0,
+    "zones": 180.0,
+    "hurt": 120.0,
+    "squad": 120.0,
+    "intro": 240.0,
+    "aircreep": 420.0,
+    "baseai": 300.0,
+    "pitch": 30.0,
+    "aimfreeze": 20.0,
+}
+# Profile -> (the full suite, one group).
+SUITE_TIMEOUTS = {
+    "combat": (420.0, 90.0),
+    "tps": (420.0, 90.0),
+    # Nine groups, about 5 min of game time; the angel group alone waits for three pod drops.
+    "upgrades": (480.0, 150.0),
+}
+# Combat's keys group: real keys and mouse from the host, about 100 s of them
+# (key_combo, key_race). Run 20261127-170350 took 194 s without key_race.
+COMBAT_KEYS_TIMEOUT = 300.0
+
+
+def case_timeout(name: str, group: str) -> float:
+    """The case timeout of profile `name` running `group` ("all": the full suite)."""
+    if name == "combat" and group == "keys":
+        return COMBAT_KEYS_TIMEOUT
+    if name in SUITE_TIMEOUTS:
+        suite, one = SUITE_TIMEOUTS[name]
+        return suite if group == "all" else one
+    return PROFILE_TIMEOUTS.get(name, CASE_TIMEOUT)

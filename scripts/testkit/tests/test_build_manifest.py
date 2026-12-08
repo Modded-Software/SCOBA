@@ -1,6 +1,6 @@
 """The built map's BuildManifest.txt: one line per file, in byte order.
 
-scripts/build.sh writes it. Its hash is the build's fingerprint, so it must not
+The package layer writes it (scripts/mapbuild/package.py). Its hash is the build's fingerprint, so it must not
 depend on the order a disk lists a folder in.
 """
 

@@ -387,8 +387,8 @@ void gf_HeroDropStep (int lp_player) {
 }
 
 // One trigger for every seat (R-DROP-8, R-DROP-9): the active hero of a
-// played seat died. Only hero types come back; the Alt+3/Alt+4 test bodies
-// of player 1 get no pod.
+// played seat died. Only hero types come back; a squad unit (the Alt+3 and
+// Alt+4 test units too) gets no pod.
 bool gt_HeroDropDeath_Func (bool testConds, bool runActions) {
     unit lv_unit = EventUnit();
     int lv_p = UnitGetOwner(lv_unit);

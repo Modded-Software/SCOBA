@@ -1,4 +1,4 @@
-"""TPS overlay checks for scripts/validate-map.py.
+"""TPS overlay checks for scripts/mapbuild/validate.py.
 
 The crosshair and the shot texts are frames of the map's UI layout. They
 must not accept the mouse: a frame that does blocks the engine's cursor

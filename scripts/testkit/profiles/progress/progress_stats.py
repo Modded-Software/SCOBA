@@ -41,9 +41,6 @@ def check_hero(checks: Checks) -> None:
         ("kerrigan", True),
         ("newTosh", True),
         ("newKerrigan", True),
-        ("viking", False),
-        ("newViking", False),
-        ("newVikingLanded", False),
     ):
         print(
             f"{s} raw {k}: type={v(k, 'Type')} lifeMax={v(k, 'LifeMax1000')} data={v(k, 'LifeMaxData1000')} "

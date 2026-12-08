@@ -147,25 +147,31 @@ class AddPointsTest(unittest.TestCase):
 class TableTest(unittest.TestCase):
     def test_goliath_two_feet_queen_six(self) -> None:
         feet = {spec.unit: len(spec.feet) for spec in FOOTFALL_UNITS}
-        self.assertEqual(feet, {"Goliath": 2, "Queen": 6, "VikingHero": 2})
+        # The custom Alt+4 Viking left (operator 2026-12-07): no entry for it.
+        self.assertEqual(feet, {"Goliath": 2, "Queen": 6})
 
-    def test_viking_hero_is_goliath_stomp_on_own_ids(self) -> None:
-        goliath, viking = unit("Goliath"), unit("VikingHero")
-        # Goliath's sound files, louder, plus a layered thump; effects larger.
-        self.assertEqual(viking.sound.files, goliath.sound.files)
-        self.assertGreater(viking.sound.volume[0], goliath.sound.volume[1])
-        self.assertEqual(viking.thumps, ("Thor_Land",))
-        self.assertGreater(viking.dust[0], goliath.dust[1])
-        thumps = [o for o in unit_ons(viking, "V") if "FootThump" in attr(o, "Send")]
-        self.assertEqual(len(thumps), len(viking.feet))
+    def test_thumps_and_own_ids_of_a_spec(self) -> None:
+        goliath = unit("Goliath")
+        spec = goliath.model_copy(
+            update={
+                "unit": "Stomper",
+                "feet": (Foot(bone="Bone_A", tag="01"), Foot(bone="Bone_B", tag="02")),
+                "model": "StomperModel",
+                "actors": ("StomperActor",),
+                "thumps": ("Thor_Land",),
+            }
+        )
+        # One layered thump per foot, each gated by the footfall status.
+        thumps = [o for o in unit_ons(spec, "V") if "FootThump" in attr(o, "Send")]
+        self.assertEqual(len(thumps), len(spec.feet))
         self.assertTrue(all("IsStatus ScobaFootFx 1" in attr(o, "Terms") for o in thumps))
-        defined = {attr(e, "id") for e in parse(fx_actors_xml(viking))}
+        defined = {attr(e, "id") for e in parse(fx_actors_xml(spec))}
         self.assertLessEqual({attr(o, "Send").split(" ", 1)[1] for o in thumps}, defined)
-        self.assertEqual(viking.model_id, "VikingAssault")
-        self.assertEqual(viking.actor_ids, ("SCOBAVikingHeroAssault",))
-        # Indexed feet: the stock Left/Right hardpoints are on the arms.
-        self.assertEqual([f.tag for f in viking.feet], ["01", "02"])
-        # Defaults: the name key is the model and actor id.
+        self.assertEqual(spec.model_id, "StomperModel")
+        self.assertEqual(spec.actor_ids, ("StomperActor",))
+        # Negative: no thump without the field. Defaults: the name key is
+        # the model and actor id.
+        self.assertFalse([o for o in unit_ons(goliath, "V") if "FootThump" in attr(o, "Send")])
         self.assertEqual((goliath.model_id, goliath.actor_ids), ("Goliath", ("Goliath",)))
 
     def test_queen_lighter_and_smaller_than_goliath(self) -> None:

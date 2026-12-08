@@ -1,6 +1,6 @@
 // Ground probe (terrain/sync_height.py): engine ground against the render
 // ground. Per sample point: WorldHeight ground and air. At hill and valley
-// spots: a Marine's height, then the hero Viking flying there.
+// spots: a Marine's height, then the Alt+4 test Viking flying there.
 // Points come from the generated ground_points.galaxy.
 
 trigger gt_GroundTest;
@@ -35,7 +35,7 @@ void gf_GtMarine (string lp_s, fixed lp_x, fixed lp_y) {
     BankSave(gv_dbgBank);
 }
 
-// The hero Viking (flying) moved to the spot: height, flight part, camera.
+// The Alt+4 test Viking (flying) moved to the spot: height, flight part, camera.
 void gf_GtViking (string lp_s, fixed lp_x, fixed lp_y) {
     unit lv_u = gv_tPSUNIT[1];
     point lv_p = Point(lp_x, lp_y);

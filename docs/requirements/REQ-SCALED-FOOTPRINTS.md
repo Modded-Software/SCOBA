@@ -8,7 +8,7 @@ specification lists the state of each requirement and the run that backs it.
 ## 1. Scope
 
 The map build scales placed props: Zerus trees go to 2x-8x
-(`scripts/props_expand.py`). A placed Scale only scales the mesh. The pathing
+(`scripts/mapgen/props_expand.py`). A placed Scale only scales the mesh. The pathing
 footprint stays at its stock size, so units walk into large trees.
 
 In scope: Zerus trees (`ZerusTree`) and the caged ultralisk

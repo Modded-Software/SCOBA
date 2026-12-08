@@ -38,7 +38,6 @@ from hdtex.sc2 import shown
 from hdtex.sc2.game import ID as SC2  # loading it registers the game (hdtex.core.registry)
 from hdtex.sc2.game import Sc2Game
 from hdtex.sc2.owned import SUFFIX
-from normalize_eol import normalize
 from project_root import project_root
 
 
@@ -71,7 +70,6 @@ class Facts(BaseModel):
     skin: str
 
 
-EOL_SUFFIXES = (".xml", ".galaxy", ".SC2Layout", ".SC2Style", ".txt")  # as build.sh
 ROOT = project_root()
 
 
@@ -141,32 +139,13 @@ def stock_facts() -> dict[str, ActorFacts]:
 
 
 def build_map(store: Path, out: Path) -> None:
-    """The build steps of `build.sh` that make and check a map, into `out`, with the store at `store`."""
+    """The map build up to validate (R-BLD-7), into `out`, with the store at `store`."""
     env = {**os.environ, "TEXTURE_STORE": str(store)}
-    interpreter = [sys.executable]
     subprocess.run(
-        [*interpreter, str(ROOT / "scripts" / "expand_map.py"), "--out", str(out)],
+        [sys.executable, "-m", "mapbuild", "build", "--out", str(out)],
         check=True,
         env=env,
-        cwd=ROOT,
-    )
-    for path in sorted(out.rglob("*")):
-        if path.is_file() and path.suffix in EOL_SUFFIXES:
-            normalize(path, "crlf")
-    print("hdbake: writing the map stamp", file=sys.stderr, flush=True)
-    stamp = subprocess.run(
-        [*interpreter, str(ROOT / "scripts" / "build-stamp.py"), str(SOURCE), str(out)],
-        check=True,
-        stdout=subprocess.PIPE,  # the stamp; errors go to the terminal
-        text=True,
-        cwd=ROOT,
-    ).stdout.strip()
-    print(f"hdbake: map stamp {stamp}")
-    subprocess.run(
-        [*interpreter, str(ROOT / "scripts" / "validate-map.py"), str(out)],
-        check=True,
-        env=env,
-        cwd=ROOT,
+        cwd=ROOT / "scripts",
     )
 
 

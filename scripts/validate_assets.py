@@ -1,4 +1,4 @@
-"""Control icon and build stamp checks for scripts/validate-map.py."""
+"""Control icon and build stamp checks for scripts/mapbuild/validate.py."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 from control_mode_icons import ICONS
 from footfall.fx import FOOTFALL_UNITS, FX_STATUS, STATUS, FootfallUnit, event_name
 from mapgen.checks.report import fail
-from skybox_flip import FLIPS
+from mapgen.skybox_flip import FLIPS
 from vendor.m3addon import m3
 
 

@@ -113,20 +113,18 @@ def _assets(catalog: Catalog, entry: str) -> tuple[str, list[str]] | None:
     return base, variation_assets(base, count) if count else [base]
 
 
-def model_files(storage: Storage, shown_only: bool = False) -> list[ModelFile]:
+def model_files(storage: Storage) -> list[ModelFile]:
     """Every model file of the dataset's `CModel` entries, as far as the dataset holds the file.
 
     Every entry has owners and textures, placed or not (operator
-    2026-11-25). `shown_only`: only the entries the map shows, for what a
-    bake must cover in the map (R-HD-54, the package).
+    2026-11-25).
     """
     catalog = storage.catalog(CATALOG)
-    wanted = shown.entries(storage) if shown_only else None
     every = catalog.ids("CModel")
     files: list[ModelFile] = []
     unnamed: list[str] = []
     absent: list[str] = []
-    for entry in every if wanted is None else [entry for entry in every if entry in wanted]:
+    for entry in every:
         try:
             named = _assets(catalog, entry)
         except (CatalogError, SourceError, ValueError) as error:
@@ -144,21 +142,32 @@ def model_files(storage: Storage, shown_only: bool = False) -> list[ModelFile]:
                 files.append(
                     ModelFile(entry=entry, asset=stored_name(asset), origin=origin, base=base, name=file_name(asset))
                 )
-    if wanted is None:  # the gaps of every entry; the shown subset is a part of them
-        storage.gaps[GAP_MODELS] = tuple(unnamed)
-        storage.gaps[GAP_FILES] = tuple(absent)
+    storage.gaps[GAP_MODELS] = tuple(unnamed)
+    storage.gaps[GAP_FILES] = tuple(absent)
     LOG.info(
-        "%s: %d model files of %d CModel entries, of %d in the game; "
-        "%d entries name no file (first: %s); %d named files are not there (first: %s)",
+        "%s: %d model files of %d CModel entries; %d entries name no file (first: %s); "
+        "%d named files are not there (first: %s)",
         storage.name,
         len(files),
-        len(every) if wanted is None else len(wanted.intersection(every)),
         len(every),
         len(unnamed),
         unnamed[:1],
         len(absent),
         absent[:1],
     )
+    return files
+
+
+def shown_files(storage: Storage, read: Models) -> list[ModelFile]:
+    """The model files of the entries the map shows: what a bake must cover in the map (R-HD-54, the package).
+
+    No layer: every file.
+    """
+    wanted = shown.entries(storage)
+    if wanted is None:
+        return list(read.files)
+    files = [file for file in read.files if file.entry in wanted]
+    LOG.info("%s: the map shows %d of %d model files", storage.name, len(files), len(read.files))
     return files
 
 

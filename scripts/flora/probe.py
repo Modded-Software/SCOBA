@@ -13,6 +13,8 @@ from pathlib import Path
 
 import workpaths
 from flora import terrain as terrain_mod
+from mapbuild import document
+from mapbuild.terrain import built_ground_offset
 from records import Frozen
 
 KINDS = ("ZerusBrambles", "ZerusPlant", "ZerusPlantClusterMedium", "ZerusTallGrassCluster", "ZerusPlantlife")
@@ -98,9 +100,8 @@ def main() -> int:
     if dst.exists():
         shutil.rmtree(dst)
     shutil.copytree(src, dst)
-    terrain = terrain_mod.load(dst)
-    objects = dst / "Objects"
-    text = objects.read_text(encoding="utf-8")
+    terrain = terrain_mod.load(dst, built_ground_offset())
+    text = document.read(dst, document.OBJECTS)
     ident = max(int(i) for i in re.findall(r'\bId="(\d+)"', text)) + 1
     out = []
     for r, row in enumerate(ROWS):
@@ -111,7 +112,7 @@ def main() -> int:
             out.append(entry(ident, kind, (x, y, z), row))
             ident += 1
         print(f"row {row.name}: y {y} {row.label}")
-    objects.write_text(text.replace("</PlacedObjects>", "".join(out) + "</PlacedObjects>", 1), encoding="utf-8")
+    document.write(dst, document.OBJECTS, text.replace("</PlacedObjects>", "".join(out) + "</PlacedObjects>", 1))
     add_labels(dst)
     print(f"wrote {dst}")
     return 0

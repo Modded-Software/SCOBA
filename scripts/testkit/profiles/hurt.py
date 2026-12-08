@@ -46,7 +46,7 @@ DOF_HURT_FAR = 4.0
 # The harness's (galaxy/hurt.galaxy), pinned by the same test.
 LIFE_MAX = 5000
 PART_LIFE = 40.0
-MECH_HERO = "SCOBAVikingHero"
+MECH_HERO = "VikingFighter"  # c_TEST_VIKING_TYPE, the Alt+4 test unit
 BIO_HERO = "ToshSCOBA"
 
 SHAKE = "ht_shake"

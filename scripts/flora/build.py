@@ -1,9 +1,10 @@
 """Rule-based Zerus vegetation and lane hazards for the built map.
 
-Runs on the built map after footprints.build (it reads the tree blockers).
-plan() is deterministic: the same map and seed give the same plants and
-hazards, so check_flora() recomputes it and compares. Idempotent: a marker
-file makes a second apply a no-op. See docs/specifications/SPEC-FLORA.md.
+Runs once on the staged map after footprints.build (it reads the tree
+blockers); it cannot run twice. plan() is deterministic: the same map,
+halls and seed give the same plants and hazards, so check_flora()
+recomputes it and compares. The halls and the cinematic grass come from
+earlier steps as values (Inputs). See docs/specifications/SPEC-FLORA.md.
 
 Modules: config (knobs), grid (distance, paths, noise), terrain (height,
 slope, water), scene (trees, units, keep-outs), lanes (lanes and balanced
@@ -19,10 +20,12 @@ from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
+from mapbuild import document, reports
 from mapgen.footprints.catalog import append_catalog
+from mapgen.resources.build import read_placed
 from records import Frozen
 
-from . import border, config, crush, gates, hazard_paint, pools, treevary
+from . import border, config, crush, gates, hazard_paint, heights, pools, treevary
 from . import scene as scene_mod
 from . import terrain as terrain_mod
 from .grid import disk_cells, distance_to
@@ -38,6 +41,19 @@ CINE_FIELDS = 7  # words of a grass row of the cinematic expansion report
 type PlacedDoodad = tuple[str, float, float, float, bool]
 # A cinematic grass row: (id, x, y, z, scale).
 type CineGrass = tuple[int, float, float, float, float]
+
+
+class Inputs(Frozen):
+    """What flora takes from earlier steps: the resource line halls (kept
+    clear) and the cinematic jungle grass (its own set, crushable too)."""
+
+    halls: tuple[scene_mod.Point, ...]
+    cine_grass: tuple[CineGrass, ...] = ()
+
+
+def built_inputs(map_dir: Path) -> Inputs:
+    """The inputs of a built map, from the reports beside it: for tools and tests."""
+    return Inputs(halls=read_placed(map_dir).hall_points(), cine_grass=cine_grass_rows(map_dir))
 
 
 class Plan(Frozen):
@@ -74,9 +90,10 @@ class NoPlacedDoodad(ValueError):
         super().__init__(f"crush: no placed doodad for {plant.kind} at ({plant.x:g},{plant.y:g})")
 
 
-def plan(map_dir: Path, seed: int = config.SEED) -> Plan:
-    terrain = terrain_mod.load(map_dir)
-    scene = scene_mod.load(map_dir)
+def plan(map_dir: Path, offset: float, halls: Sequence[scene_mod.Point], seed: int = config.SEED) -> Plan:
+    """`offset`: the ground offset (terrain.ground). `halls`: the resource line halls."""
+    terrain = terrain_mod.load(map_dir, offset)
+    scene = scene_mod.load(map_dir, halls)
     lanes = find_lanes(terrain, scene)
     hazards, notes = place_hazards(lanes, terrain, scene)
     hazards, detour, dropped = settle(lanes, hazards, terrain, scene)
@@ -166,12 +183,12 @@ def plant_actors_xml() -> str:
     )
 
 
-def add_preload(path: Path, kinds: Sequence[str], variations: dict[str, int]) -> None:
-    text = path.read_text(encoding="utf-8")
+def add_preload(map_dir: Path, kinds: Sequence[str], variations: dict[str, int]) -> None:
+    text = document.read(map_dir, document.PRELOAD)
     if "</Preload>" not in text:
-        raise NoPreload(path)
+        raise NoPreload(map_dir / document.PRELOAD)
     lines = "".join(f'<Actor id="{k}" Variations="{",".join(str(v) for v in range(variations[k]))}"/>\n' for k in kinds)
-    path.write_text(text.replace("</Preload>", lines + "</Preload>", 1), encoding="utf-8")
+    document.write(map_dir, document.PRELOAD, text.replace("</Preload>", lines + "</Preload>", 1))
 
 
 def report_lines(p: Plan) -> list[str]:
@@ -188,44 +205,40 @@ def report_lines(p: Plan) -> list[str]:
     return lines
 
 
-def apply_flora(map_dir: Path) -> bool:
+def apply_flora(map_dir: Path, offset: float, inputs: Inputs) -> str:
+    """Run once on the staged map. Returns what it placed; the report goes beside the map."""
     map_dir = Path(map_dir)
-    marker = map_dir / config.MARKER
-    if marker.exists():
-        return False
-    gates.write(map_dir)  # before flora: gates read the bare scene
-    p = plan(map_dir)
+    gates.write(map_dir, offset, inputs.halls)  # before flora: gates read the bare scene
+    p = plan(map_dir, offset, inputs.halls)
     problems = balance_problems(p.hazards, len(p.lanes)) + family_problems(p)
-    (map_dir / config.REPORT).write_text("\n".join(report_lines(p)) + "\n", encoding="utf-8")
+    reports.write(map_dir, config.REPORT, "\n".join(report_lines(p)) + "\n")
     if problems:
         raise FloraPlanFailed(problems)
-    objects = map_dir / "Objects"
-    text = objects.read_text(encoding="utf-8")
+    text = document.read(map_dir, document.OBJECTS)
     if "</PlacedObjects>" not in text:
-        raise NoPlacedObjectsEnd(objects)
-    next_id = scene_mod.load(map_dir).next_id
-    loaded_terrain = terrain_mod.load(map_dir)
+        raise NoPlacedObjectsEnd(map_dir / document.OBJECTS)
+    next_id = scene_mod.load(map_dir, inputs.halls).next_id
+    loaded_terrain = terrain_mod.load(map_dir, offset)
     flora_xml = objects_xml(p, next_id, loaded_terrain)
     border_id = next_id + len(p.hazards) + len(p.plants)
     border_xml = "".join(
         doodad_xml(border_id + i, doodad) for i, doodad in enumerate(border.plan(loaded_terrain, text))
     )
-    objects.write_text(
-        text.replace("</PlacedObjects>", flora_xml + border_xml + "</PlacedObjects>", 1), encoding="utf-8"
+    document.write(
+        map_dir, document.OBJECTS, text.replace("</PlacedObjects>", flora_xml + border_xml + "</PlacedObjects>", 1)
     )
     data = map_dir / "Base.SC2Data" / "GameData"
     append_catalog(data / "FootprintData.xml", none_footprint_xml())
     append_catalog(data / "ActorData.xml", plant_actors_xml() + border.actor_xml(config.NONE_FOOTPRINT))
-    loaded = terrain_mod.load(map_dir)
+    loaded = terrain_mod.load(map_dir, offset)
     (map_dir / crush.DATA_FILE).write_text(
-        crush.galaxy(crush_rows(p, loaded, objects.read_text(encoding="utf-8"), map_dir), crush.water_spans(loaded)),
+        crush_table(p, loaded, document.read(map_dir, document.OBJECTS), inputs.cine_grass),
         encoding="utf-8",
     )
     variations = {k: f.variations for k, f in config.FAMILIES.items()} | config.HAZARD_VARIATIONS
-    add_preload(map_dir / "Preload.xml", sorted({h.kind for h in p.hazards} | {pl.kind for pl in p.plants}), variations)
+    add_preload(map_dir, sorted({h.kind for h in p.hazards} | {pl.kind for pl in p.plants}), variations)
     hazard_paint.paint(map_dir, [(h.kind, h.x, h.y) for h in p.hazards])
-    marker.write_text(f"plants={len(p.plants)} hazards={len(p.hazards)} lanes={len(p.lanes)}\n", encoding="utf-8")
-    return True
+    return f"plants={len(p.plants)} hazards={len(p.hazards)} lanes={len(p.lanes)}"
 
 
 def family_problems(p: Plan) -> list[str]:
@@ -233,22 +246,28 @@ def family_problems(p: Plan) -> list[str]:
     return [f"family {kind} has no instance" for kind in config.FAMILIES if counts[kind] == 0]
 
 
-CINE_REPORT = "cinematic_expansion_report.txt"
+CINE_REPORT = "cinematic_expansion_report.txt"  # beside the map (mapbuild/reports.py)
 CINE_GRASS = "ZerusTallGrassCluster"
 
 
-def cine_grass_rows(map_dir: Path) -> list[CineGrass]:
-    """(id, x, y, z, scale) of the cinematic expansion's jungle grass
-    (scripts/cinematic_expansion.py). Empty when the set is off."""
-    path = Path(map_dir) / CINE_REPORT
-    if not path.exists():
-        return []
+def cine_grass_of(lines: Sequence[str]) -> tuple[CineGrass, ...]:
+    """The grass rows of a cinematic expansion report."""
     rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in lines:
         parts = line.split()
         if parts and parts[0] == "grass" and len(parts) == CINE_FIELDS:
             rows.append((int(parts[1]), float(parts[2]), float(parts[3]), float(parts[4]), float(parts[5])))
-    return rows
+    return tuple(rows)
+
+
+def cine_grass_rows(map_dir: Path) -> tuple[CineGrass, ...]:
+    """(id, x, y, z, scale) of the cinematic expansion's jungle grass in a
+    built map, from its report beside the map (mapgen/cinematic_expansion.py).
+    Empty when the set is off. For tools and tests: the build passes values."""
+    path = reports.path(map_dir, CINE_REPORT)
+    if not path.exists():
+        return ()
+    return cine_grass_of(path.read_text(encoding="utf-8").splitlines())
 
 
 def placed_doodads(map_dir: Path) -> list[PlacedDoodad]:
@@ -274,17 +293,19 @@ def _spot(kind: str, x: float, y: float) -> tuple[str, str, str]:
     return (kind, f"{x:g}", f"{y:g}")
 
 
-def _border_problems(map_dir: Path, placed: list[PlacedDoodad]) -> tuple[list[PlacedDoodad], list[str]]:
+def _border_problems(
+    map_dir: Path, placed: list[PlacedDoodad], terrain: terrain_mod.Terrain, cine_grass: Sequence[CineGrass]
+) -> tuple[list[PlacedDoodad], list[str]]:
     """The placed flora without the border and cinematic sets, and the border's problems.
 
     Border plants (flora/border.py) are checked on their own: the planned
     set must be placed exactly, and they leave the flora checks. The
     cinematic jungle grass is its own set (cinematic_expansion.check)."""
-    objects_text = (map_dir / "Objects").read_text(encoding="utf-8")
-    edge = {_spot(d.kind, d.x, d.y) for d in border.plan(terrain_mod.load(map_dir), objects_text)}
+    objects_text = document.read(map_dir, document.OBJECTS)
+    edge = {_spot(d.kind, d.x, d.y) for d in border.plan(terrain, objects_text)}
     placed_edge = [d for d in placed if _spot(d[0], d[1], d[2]) in edge]
     rest = [d for d in placed if _spot(d[0], d[1], d[2]) not in edge]
-    cine = {_spot(CINE_GRASS, x, y) for _i, x, y, _z, _s in cine_grass_rows(map_dir)}
+    cine = {_spot(CINE_GRASS, x, y) for _i, x, y, _z, _s in cine_grass}
     rest = [d for d in rest if _spot(d[0], d[1], d[2]) not in cine]
     edge_brambles = sum(1 for k, *_ in edge if k == border.BRAMBLE)
     edge_trees = len(re.findall(r'Type="' + border.BORDER_TREE + '"', objects_text))
@@ -348,12 +369,9 @@ def _grass_problems(p: Plan, placed: Sequence[PlacedDoodad]) -> list[str]:
     ]
 
 
-def _crush_problems(p: Plan, terrain: terrain_mod.Terrain, map_dir: Path) -> list[str]:
+def _crush_problems(p: Plan, terrain: terrain_mod.Terrain, map_dir: Path, cine_grass: Sequence[CineGrass]) -> list[str]:
     try:
-        want_crush = crush.galaxy(
-            crush_rows(p, terrain, (map_dir / "Objects").read_text(encoding="utf-8"), map_dir),
-            crush.water_spans(terrain),
-        )
+        want_crush = crush_table(p, terrain, document.read(map_dir, document.OBJECTS), cine_grass)
     except NoPlacedDoodad as exc:
         return [str(exc)]
     crush_path = map_dir / crush.DATA_FILE
@@ -386,19 +404,19 @@ def _fade_problems(map_dir: Path, placed: Sequence[PlacedDoodad]) -> list[str]:
     return problems
 
 
-def check_flora(map_dir: Path) -> list[str]:
-    """Problems with the built map's flora. Empty when all pass."""
+def check_flora(map_dir: Path, offset: float, inputs: Inputs) -> list[str]:
+    """Problems with the built map's flora. Empty when all pass. `offset`: the ground offset (terrain.ground)."""
     map_dir = Path(map_dir)
-    p = plan(map_dir)
+    p = plan(map_dir, offset, inputs.halls)
     want = sorted([(h.kind, h.x, h.y) for h in p.hazards] + [(pl.kind, pl.x, pl.y) for pl in p.plants])
-    placed, problems_edge = _border_problems(map_dir, placed_doodads(map_dir))
+    terrain = terrain_mod.load(map_dir, offset)
+    placed, problems_edge = _border_problems(map_dir, placed_doodads(map_dir), terrain, inputs.cine_grass)
     have = sorted((kind, x, y) for kind, x, y, _z, _a in placed)
     problems = balance_problems(p.hazards, len(p.lanes)) + family_problems(p) + problems_edge
     if len(p.hazards) != config.HAZARD_TOTAL:
         problems.append(f"{len(p.hazards)} hazards placed, want {config.HAZARD_TOTAL}: {p.notes}")
     if want != have:
         problems.append(f"placed flora differs from the plan: {len(have)} placed, {len(want)} planned")
-    terrain = terrain_mod.load(map_dir)
     problems += _ground_problems(p, placed, terrain)
     problems.extend(hazard_paint.paint_problems(map_dir, [(h.kind, h.x, h.y) for h in p.hazards]))
     problems += _footprint_problems(map_dir)
@@ -406,9 +424,9 @@ def check_flora(map_dir: Path) -> list[str]:
     if len(placed) > config.FLORA_CAP:
         problems.append(f"{len(placed)} flora props exceed the cap {config.FLORA_CAP}")
     problems += _grass_problems(p, placed)
-    problems += _crush_problems(p, terrain, map_dir)
-    problems += gates.check(map_dir)
-    lookalikes = treevary.conflicts([t for _m, t in treevary.parse((map_dir / "Objects").read_text(encoding="utf-8"))])
+    problems += _crush_problems(p, terrain, map_dir, inputs.cine_grass)
+    problems += gates.check(map_dir, offset, inputs.halls)
+    lookalikes = treevary.conflicts([t for _m, t in treevary.parse(document.read(map_dir, document.OBJECTS))])
     if lookalikes:
         problems.append(f"{len(lookalikes)} neighbouring tree pairs look alike (scale, rotation and variation)")
     problems += _fade_problems(map_dir, placed)
@@ -426,7 +444,21 @@ def placed_ids(objects: str) -> dict[tuple[str, str], int]:
     return {(t, f"{x},{y}"): int(i) for i, x, y, t in re.findall(pattern, objects)}
 
 
-def crush_rows(p: Plan, terrain: terrain_mod.Terrain, objects: str, map_dir: Path) -> list[crush.Crushable]:
+def placed_yaws(objects: str) -> dict[int, float]:
+    """Doodad Rotation (radians) by id."""
+    pattern = r'<ObjectDoodad Id="(\d+)"[^>]*? Rotation="([^"]+)"'
+    return {int(i): float(r) for i, r in re.findall(pattern, objects)}
+
+
+def crush_table(p: Plan, terrain: terrain_mod.Terrain, objects: str, cine_grass: Sequence[CineGrass]) -> str:
+    """The galaxy crush table: plants, water spans and each doodad's facing."""
+    rows = crush_rows(p, terrain, objects, cine_grass)
+    return crush.galaxy(rows, crush.water_spans(terrain), placed_yaws(objects), heights.load())
+
+
+def crush_rows(
+    p: Plan, terrain: terrain_mod.Terrain, objects: str, cine_grass: Sequence[CineGrass]
+) -> list[crush.Crushable]:
     """(kind, x, y, z, scale, doodad id) per plant; z is the placed doodad
     height. The id lets the crush fade the placed doodad (operator 2026-11-16)."""
     ids = placed_ids(objects)
@@ -437,5 +469,5 @@ def crush_rows(p: Plan, terrain: terrain_mod.Terrain, objects: str, map_dir: Pat
             raise NoPlacedDoodad(pl)
         z = round(terrain_mod.ground_z(terrain, pl.x, pl.y) + lift_of(pl.kind, pl.scale), 3)
         rows.append((pl.kind, pl.x, pl.y, z, pl.scale, ident))
-    rows.extend((CINE_GRASS, x, y, round(z, 3), scale, ident) for ident, x, y, z, scale in cine_grass_rows(map_dir))
+    rows.extend((CINE_GRASS, x, y, round(z, 3), scale, ident) for ident, x, y, z, scale in cine_grass)
     return rows

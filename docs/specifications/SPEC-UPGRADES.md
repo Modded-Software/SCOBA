@@ -51,7 +51,7 @@ shown is listed in section 11.
 - `systems/hire.galaxy` `gf_HireExecute`: a hired unit changes owner
   (`UnitSetOwner`).
 - `systems/medic.galaxy`: one Medic per played seat at the map start.
-- `scripts/heroanim/rig.py`, `scripts/character_anim_assets.py`: the
+- `scripts/heroanim/rig.py`, `scripts/heroanim/assets.py`: the
   split-body bake. The weapon aim pose is one frame of `aim_source`
   (Tosh: `Attack`), upper body only (SPEC-TPS 5.2a).
 - No grenade, no dash, no double press, no upgrade of any kind.
@@ -108,7 +108,7 @@ upgrades of the hero rows), `BehaviorData.xml`, `EffectData.xml`,
 Tooling:
 
 - `scripts/heroanim/rig.py`, `scripts/heroanim/throw.py`,
-  `scripts/character_anim_assets.py`: the grenade pose and throw bake.
+  `scripts/heroanim/assets.py`: the grenade pose and throw bake.
   `scripts/heroanim/validate.py` checks the baked clips at build.
 - `scripts/mapgen/checks/upgrades.py`: the button's name and the panel's
   hooks.
@@ -621,7 +621,7 @@ Data:
   so the hero switch stays off (R-DROP-7). No scene, no pod, no escort
   (O-UPG-31). `gf_HeroDropOwnsCamera(player)` is false in this phase: the
   camera follows the Medivac (`systems/camera/refollow.galaxy`).
-- The flight is `systems/flight.galaxy`, as for the Viking body.
+- The flight is `systems/flight.galaxy`, as for any flyer.
 - `SCOBAAngelDrop` used: `gf_AngelDrop(player)`. The point is the ground
   under the Medivac. Ground the hero cannot stand on
   (`PointPathingPassable` false): refused, a message, a count (R-UPG-65).

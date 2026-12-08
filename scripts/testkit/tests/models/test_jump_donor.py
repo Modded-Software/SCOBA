@@ -8,7 +8,7 @@ import re
 import unittest
 from pathlib import Path
 
-from character_anim_assets import AIM_DIRECTIONS
+from heroanim.assets import AIM_DIRECTIONS
 from heroanim.rig import HEROES
 from jumpanim.bake import AIR, CROUCH_MS, END, JUMP_BASES, JUMP_HEROES, START, TOUCHDOWN_MS
 from jumpanim.donor import DONOR_HEROES, END_EASE_MS, WALK_WEIGHT, mix_pose, remove_lift, source_ms, source_weight

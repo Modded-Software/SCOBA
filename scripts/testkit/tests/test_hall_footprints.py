@@ -18,6 +18,7 @@ from mapgen.footprints.hall import (
     UnevenScale,
     actor_scale,
     check_halls,
+    grid_problem,
     hall_angle,
     hall_cells,
     hall_footprint_id,
@@ -278,6 +279,33 @@ class MeasuredLegTests(unittest.TestCase):
             self.assertEqual(len(hall_polygons(legs[unit].sub)), feet, unit)
             # Negative: nothing blocks the centre cell.
             self.assertNotIn((0, 0), blocked(legs[unit].cells), unit)
+
+    def test_liftables_sit_on_the_even_placement_grid(self) -> None:
+        # Operator 2026-12-07: an odd 11x11 leg footprint under the even 6x6
+        # Barracks placement gave "Can't place, location invalid".
+        actors = "".join(f'<CActorUnit id="{u}"><Scale value="3.6,3.6,4.2"/></CActorUnit>' for u in config.HALL_UNITS)
+        actors += "".join(f'<CActorUnit id="{u}"><Scale value="3,3,3"/></CActorUnit>' for u in config.LEG_UNITS)
+        legs = hall_footprints(self.SLICES, actors)
+        place = '<CFootprint id="P6"><Layers index="Check" Area="-3,-3,3,3"></Layers></CFootprint>'
+        for unit in config.LEG_UNITS:
+            size = len(legs[unit].cells)
+            self.assertEqual(size % 2, 0, unit)
+            h = size // 2
+            self.assertIn(f'Area="{-h},{-h},{h},{h}"', hall_footprint_xml(legs[unit]), unit)
+            prints = {hall_footprint_id(legs[unit]): hall_footprint_xml(legs[unit]), "P6": place}
+            body = f'<PlacementFootprint value="P6"/><Footprint value="{hall_footprint_id(legs[unit])}"/>'
+            self.assertEqual(grid_problem(unit, body, legs[unit], prints), None, unit)
+        # Negative: the halls stay odd (FootprintSCOBAHall1x1), and an odd leg
+        # footprint under the even placement is flagged.
+        self.assertEqual(len(legs["CommandCenter"].cells) % 2, 1)
+        odd = hall_shape(self.SLICES, "Barracks", hall_scale(self.SLICES, actors, "Barracks", "Barracks"))
+        self.assertEqual(len(odd.cells) % 2, 1)
+        prints = {hall_footprint_id(odd): hall_footprint_xml(odd), "P6": place}
+        body = f'<PlacementFootprint value="P6"/><Footprint value="{hall_footprint_id(odd)}"/>'
+        self.assertEqual(
+            grid_problem("Barracks", body, odd, prints),
+            "Barracks leg footprint and PlacementFootprint P6 are on different grids",
+        )
 
     def test_a_leg_model_pattern_matches_its_storage_path(self) -> None:
         pattern = m3_pattern("Assets\\Buildings\\Terran\\Barracks\\Barracks.m3")

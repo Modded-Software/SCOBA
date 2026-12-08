@@ -10,6 +10,7 @@ from unittest import mock
 import workpaths
 from mapgen import zone_flag
 from mapgen.resources import config, zones
+from mapgen.resources.build import read_placed
 from project_root import project_root
 from testkit.tests.built_map import BuiltMapCase
 
@@ -144,13 +145,12 @@ class SourceTableTest(unittest.TestCase):
 
 
 class BuiltTableTest(BuiltMapCase):
-    BUILT = (("base_sites_report.txt",),)
+    BUILT = ((config.ZONE_FILE,),)
 
     def test_built_table_matches_its_report(self) -> None:
         m = workpaths.path("SC2_BUILT_MAP")
-        rows = (m / config.REPORT).read_text(encoding="utf-8").splitlines()
         table = (m / config.ZONE_FILE).read_text(encoding="utf-8")
-        self.assertEqual(zones.check(zones.from_report(rows), table), [])
+        self.assertEqual(zones.check(list(read_placed(m).zones), table), [])
 
 
 if __name__ == "__main__":

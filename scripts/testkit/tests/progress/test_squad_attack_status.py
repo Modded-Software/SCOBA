@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import workpaths
+from mapbuild.layers import DATA as DATA_LAYER
 from mapgen import squad_attack_status as sas
 from project_root import project_root
 from skillsheet.stack import Stack
@@ -45,15 +46,15 @@ class UnitListTest(unittest.TestCase):
     def test_the_list_leaves_out_what_must_not_have_it(self) -> None:
         units = sas.read_list()
         # Structures and the heroes, which list the hero ability themselves.
-        for left in ("Barracks", "PhotonCannon", "Tosh", "Kerrigan", "SCOBAVikingHero", "SCOBAVikingHeroAssault"):
+        for left in ("Barracks", "PhotonCannon", "Tosh", "Kerrigan"):
             self.assertNotIn(left, units)
         # The hero bodies, children of the heroes, and script helpers.
         for left in ("ToshSCOBA", "KerriganSCOBA", "SCOBAAngelMedivac"):
             self.assertNotIn(left, units)
         held = sas.map_holders(unit_data())
-        self.assertEqual(held, {"Tosh", "Kerrigan", "SCOBAVikingHero", "SCOBAVikingHeroAssault"})
+        self.assertEqual(held, {"Tosh", "Kerrigan"})
         self.assertFalse(held & set(units))
-        # Negative: a hero's parent is no longer left out.
+        # Negative: the Alt+4 test unit is a stock Viking with the squad button.
         self.assertNotIn("VikingFighter", held)
 
 
@@ -127,7 +128,7 @@ class PatchTest(unittest.TestCase):
         new = entry(once, "Marine")
         self.assertTrue(new.startswith(old[: old.rindex("</CUnit>")].rstrip()))
         # Negative: the heroes are not touched.
-        for hero in ("Tosh", "Kerrigan", "SCOBAVikingHero"):
+        for hero in ("Tosh", "Kerrigan"):
             self.assertEqual(entry(once, hero), entry(before, hero), hero)
 
     def test_check_finds_a_map_without_the_buttons(self) -> None:
@@ -147,9 +148,8 @@ class PatchTest(unittest.TestCase):
             shutil.rmtree(tmp)
 
     def test_the_build_applies_and_checks_it(self) -> None:
-        expand = (ROOT / "scripts" / "expand_map.py").read_text(encoding="utf-8")
-        self.assertIn("apply_squad_attack_status(dst)", expand)
-        validate = (ROOT / "scripts" / "validate-map.py").read_text(encoding="utf-8")
+        self.assertIn("squad attack status", [step.name for step in DATA_LAYER.steps])
+        validate = (ROOT / "scripts" / "mapbuild" / "validate.py").read_text(encoding="utf-8")
         self.assertIn("fail_all(check_squad_attack_status(map_dir))", validate)
 
 

@@ -7,7 +7,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from water_splashes import audit_actors, default_map
+from mapgen.water_splashes import audit_actors, default_map
 
 
 def main(argv: list[str]) -> int:

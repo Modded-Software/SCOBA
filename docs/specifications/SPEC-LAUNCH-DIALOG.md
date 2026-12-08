@@ -70,15 +70,21 @@ No test here clicked a dock icon.
 | `editor` | `bash scripts/launch-editor.sh` | `editor.log` | `SC2Editor_x64.exe` |
 
 Steps of `launch`. The first step begins with the command. The others begin
-with their line.
+with their line. The build steps are the layers of the map build
+(SPEC-BUILD 3.2, 3.5): the name is the layer's title, the line its marker.
 
 | Step | Line | Where | Before the hand-over |
 | --- | --- | --- | --- |
 | Prepare the build | | | yes |
-| Expand the map | `expanding map` | output | yes |
-| Normalize line endings | `normalizing line endings` | output | yes |
-| Write the stamp and the manifest | `writing build stamp` | output | yes |
-| Validate the map | `validating map` | output | yes |
+| Copy the source map | `layer source: ` | output | yes |
+| Double the terrain to 256 | `layer terrain: ` | output | yes |
+| Edit the catalogs and the script | `layer data: ` | output | yes |
+| Make the map's models, textures and sounds | `layer assets: ` | output | yes |
+| Place props, water, resources and flora | `layer world: ` | output | yes |
+| Finish the map: occlusion, HD textures, engine ground | `layer finish: ` | output | yes |
+| Stamp, line endings, manifest | `layer package: ` | output | yes |
+| Validate the map | `layer validate: ` | output | yes |
+| Publish the built map | `layer publish: ` | output | yes |
 | Stage the map in StarCraft II | `<time> gpu: ` | launcher log | yes |
 | Write the clip metrics | `<time> stamp: ` | launcher log | yes |
 | Start StarCraft II | `<time> launching ` | launcher log | no |

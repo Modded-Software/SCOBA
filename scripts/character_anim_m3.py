@@ -49,11 +49,11 @@ Key = TypeVar("Key")
 
 # Groups of a model by name; the build adds to it.
 type Groups = dict[str, m3.STG_]
-# Which bones a split clip keeps, and its priority (character_anim_assets.make_clip).
+# Which bones a split clip keeps, and its priority (heroanim.assets.make_clip).
 BoneGroup = Literal["upper", "upper_aim", "lower"]
 # leg_turn(stc, yaw): turns the leg bones that do not hang on the turn bone.
 type LegTurn = Callable[[m3.STC_, float], None]
-# A build check's failure report (validate-map.py collects them).
+# A build check's failure report (mapbuild/validate.py collects them).
 Fail = Callable[[str], None]
 # A walk direction clip: name, pelvis yaw (degrees), played in reverse.
 Direction = tuple[str, float, bool]
@@ -118,7 +118,7 @@ type MakeClip = Callable[[m3.MODL, m3.STG_, int, set[int], ClipJob], int]
 
 class Bake:
     """A model being baked: its groups and source clips by name, and the
-    split-clip maker (character_anim_assets.make_clip)."""
+    split-clip maker (heroanim.assets.make_clip)."""
 
     def __init__(self, model: m3.MODL, groups: Groups, clips: dict[str, int], make_clip: MakeClip) -> None:
         self.model = model

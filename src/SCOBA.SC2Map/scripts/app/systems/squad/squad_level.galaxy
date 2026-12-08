@@ -105,7 +105,9 @@ void gf_SquadDeathXp (int lp_player, int lp_xp) {
     }
 }
 
-// A member died: keep its seat record, mark it dead (R-SQUAD-5).
+// A member died: keep its seat record, mark it dead (R-SQUAD-5). A
+// controlled hired unit gives the player the hero back, with a seat or
+// without one (the Alt+3 and Alt+4 test units hold none).
 void gf_SquadMemberDied (unit lp_u) {
     int lv_p;
     int lv_slot;
@@ -116,10 +118,11 @@ void gf_SquadMemberDied (unit lp_u) {
             gf_SquadRecord(lv_p, lv_slot, lp_u);
             gv_squadDead[lv_p][lv_slot] = true;
             gv_squadDeaths[lv_p] += 1;
-            // The controlled member died: the player gets the hero back.
-            if (gv_squadLimited[lv_p] && gv_tPSUNIT[lv_p] == lp_u) {
-                gf_SquadRestore(lv_p);
-            }
+        }
+        if (gv_squadLimited[lv_p] && gv_tPSUNIT[lv_p] == lp_u) {
+            gf_SquadRestore(lv_p);
+        }
+        if (lv_slot >= 0) {
             gf_SquadPortraitsApply(lv_p);
             return;
         }

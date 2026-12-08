@@ -4,6 +4,175 @@
 // Each removed plant gets a debris model; models are destroyed after
 // c_CRUSH_DEBRIS_LIFE. Counters are read by the crush test profile.
 
+// --- Sink -----------------------------------------------------------------
+// A crushed doodad falls over away from the crushing unit, sinks into the
+// ground and fades, all at once, over c_CRUSH_FADE (operator 2026-12-07,
+// REQ-FLORA-CRUSH 8 to 11). The script sets the doodad actor's position
+// and rotation every game loop:
+// - fall: a rigid rod toppling about its base. theta'' = 3g / (2L) sin
+//   theta, L = the plant's height (model height x scale), g = 9.8. A small
+//   kick starts it; it speeds up as it leans and stops flat on the ground
+//   (90 deg). The tilt axis is horizontal, across the line crusher -> plant.
+// - sink: from the placed z down by gv_crushDepth (model height x scale +
+//   a margin), linear over the whole fade, so the plant is fully under the
+//   ground at opacity 0.
+// Rocking was dropped (operator 2026-12-07: looked bad). Site actors
+// (mover, rocker) did not move the doodad. At opacity 0 the doodad actor is
+// destroyed. How it looks is an operator check.
+
+const fixed c_CRUSH_FADE = 5.0;            // the whole sequence (operator 2026-12-07)
+const fixed c_CRUSH_SINK_MARGIN = 0.0625;  // destroyed one game loop after opacity 0
+const fixed c_CRUSH_DEPTH_MARGIN = 0.2;    // flora.crush.SINK_MARGIN: depth = height + this
+const fixed c_CRUSH_GRAVITY = 9.8;         // game units per s^2
+const fixed c_CRUSH_LEN_MIN = 0.3;         // shortest rod: keeps tiny plants from snapping over
+const fixed c_CRUSH_TILT0 = 3.0;           // degrees: the push of the crush
+const fixed c_CRUSH_SPIN0 = 20.0;          // degrees per second: the same push
+const fixed c_CRUSH_FLAT = 90.0;           // lying on the ground
+const fixed c_CRUSH_YAW_OFFSET = -90.0;    // actor forward = Objects Rotation + this
+const int c_CRUSH_SUBSTEPS = 8;            // integration steps per game loop
+const int c_CRUSH_SINKS = 128;             // plants sinking at one time
+
+actor[c_CRUSH_SINKS] gv_crushSinkDoodad;   // the doodad actor; kept after destroy, for tests
+int[c_CRUSH_SINKS] gv_crushSinkPlant;      // crush table index; -1 = never used
+bool[c_CRUSH_SINKS] gv_crushSinkLive;
+fixed[c_CRUSH_SINKS] gv_crushSinkStart;
+fixed[c_CRUSH_SINKS] gv_crushSinkEnd;
+fixed[c_CRUSH_SINKS] gv_crushSinkLast;     // time of the last pose
+fixed[c_CRUSH_SINKS] gv_crushSinkAway;     // fall direction, degrees (crusher -> plant)
+fixed[c_CRUSH_SINKS] gv_crushSinkTilt;     // degrees from upright
+fixed[c_CRUSH_SINKS] gv_crushSinkSpin;     // degrees per second
+int gv_crushSinkNext;
+int gv_crushSunk;       // sinks started, for tests
+int gv_crushDestroyed;  // doodad actors destroyed, for tests
+
+void gf_CrushSinkInit () {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_CRUSH_SINKS; lv_i += 1) {
+        gv_crushSinkPlant[lv_i] = -1;
+    }
+}
+
+// The fade is over (or the slot is needed): the doodad actor goes.
+void gf_CrushSinkEnd (int lp_s) {
+    if (!gv_crushSinkLive[lp_s]) {
+        return;
+    }
+    ActorSend(gv_crushSinkDoodad[lp_s], "Destroy");
+    gv_crushSinkLive[lp_s] = false;
+    gv_crushDestroyed += 1;
+}
+
+// Advance the fall of slot lp_s by lp_dt seconds (semi-implicit Euler).
+void gf_CrushSinkFall (int lp_s, fixed lp_dt) {
+    int lv_i = gv_crushSinkPlant[lp_s];
+    fixed lv_len = MaxF(c_CRUSH_LEN_MIN, gv_crushDepth[lv_i] - c_CRUSH_DEPTH_MARGIN);
+    fixed lv_k = 1.5 * c_CRUSH_GRAVITY / lv_len * 57.2958;  // degrees per s^2 per sin
+    fixed lv_h = lp_dt / IntToFixed(c_CRUSH_SUBSTEPS);
+    int lv_n;
+
+    for (lv_n = 0; lv_n < c_CRUSH_SUBSTEPS; lv_n += 1) {
+        if (gv_crushSinkTilt[lp_s] >= c_CRUSH_FLAT) {
+            gv_crushSinkTilt[lp_s] = c_CRUSH_FLAT;
+            gv_crushSinkSpin[lp_s] = 0.0;
+            return;
+        }
+        gv_crushSinkSpin[lp_s] += lv_k * Sin(gv_crushSinkTilt[lp_s]) * lv_h;
+        gv_crushSinkTilt[lp_s] += gv_crushSinkSpin[lp_s] * lv_h;
+    }
+}
+
+// Slot lp_s at time lp_now: height, then the doodad's facing tilted by the
+// fall about the horizontal axis k = (-sin a, cos a, 0), a = fall direction.
+void gf_CrushSinkPose (int lp_s, fixed lp_now) {
+    int lv_i = gv_crushSinkPlant[lp_s];
+    fixed lv_u = MinF(1.0, MaxF(0.0, (lp_now - gv_crushSinkStart[lp_s]) / c_CRUSH_FADE));
+    fixed lv_a = gv_crushSinkAway[lp_s];
+    // The actor's forward is the Objects Rotation - 90 deg (crushtest
+    // 20261207: SetBearingsFrom R.F of 6 plants, -90.0 +- 0.2). Without the
+    // offset the doodad snapped 90 deg at the first pose (operator 2026-12-07).
+    fixed lv_yaw = gv_crushYaw[lv_i] + c_CRUSH_YAW_OFFSET;
+    fixed lv_t;
+    fixed lv_c;
+    fixed lv_sn;
+    fixed lv_cr;
+    fixed lv_sr;
+    fixed lv_fx;
+    fixed lv_fy;
+
+    gf_CrushSinkFall(lp_s, lp_now - gv_crushSinkLast[lp_s]);
+    gv_crushSinkLast[lp_s] = lp_now;
+    lv_t = gv_crushSinkTilt[lp_s];
+    lv_c = Cos(lv_t);
+    lv_sn = Sin(lv_t);
+    lv_cr = Cos(lv_yaw - lv_a);
+    lv_sr = Sin(lv_yaw - lv_a);
+    // Rodrigues on the forward (cos yaw, sin yaw, 0) and the up (0, 0, 1).
+    ActorSend(gv_crushSinkDoodad[lp_s], libNtve_gf_SetPosition(gv_crushX[lv_i], gv_crushY[lv_i], gv_crushZ[lv_i] - gv_crushDepth[lv_i] * lv_u));
+    lv_fx = Cos(lv_yaw) * lv_c - Sin(lv_a) * lv_sr * (1.0 - lv_c);
+    lv_fy = Sin(lv_yaw) * lv_c + Cos(lv_a) * lv_sr * (1.0 - lv_c);
+    ActorSend(gv_crushSinkDoodad[lp_s], libNtve_gf_SetRotation(lv_fx, lv_fy, -lv_cr * lv_sn, Cos(lv_a) * lv_sn, Sin(lv_a) * lv_sn, lv_c));
+}
+
+// Plant lp_i, doodad actor lp_a, crushed by a unit at lp_from: fall away,
+// sink and fade, destroyed after.
+void gf_CrushSink (int lp_i, actor lp_a, point lp_from) {
+    int lv_s = gv_crushSinkNext;
+    fixed lv_now = GameGetMissionTime();
+    point lv_at = Point(gv_crushX[lp_i], gv_crushY[lp_i]);
+
+    gf_CrushSinkEnd(lv_s);  // ring full: the oldest goes now
+    ActorSend(lp_a, libNtve_gf_SetOpacity(0.0, c_CRUSH_FADE));
+    gv_crushSinkDoodad[lv_s] = lp_a;
+    gv_crushSinkPlant[lv_s] = lp_i;
+    gv_crushSinkLive[lv_s] = true;
+    gv_crushSinkStart[lv_s] = lv_now;
+    gv_crushSinkLast[lv_s] = lv_now;
+    if (DistanceBetweenPoints(lp_from, lv_at) < 0.05) {
+        gv_crushSinkAway[lv_s] = RandomFixed(0.0, 360.0);  // crusher on top of it
+    }
+    else {
+        gv_crushSinkAway[lv_s] = AngleBetweenPoints(lp_from, lv_at);
+    }
+    gv_crushSinkTilt[lv_s] = c_CRUSH_TILT0;
+    gv_crushSinkSpin[lv_s] = c_CRUSH_SPIN0;
+    gv_crushSinkEnd[lv_s] = lv_now + c_CRUSH_FADE + c_CRUSH_SINK_MARGIN;
+    gv_crushSinkNext = ModI(lv_s + 1, c_CRUSH_SINKS);
+    gv_crushSunk += 1;
+}
+
+// Called every 0.0625 s (gt_CrushLate).
+void gf_CrushSinkSweep () {
+    int lv_s;
+    fixed lv_now = GameGetMissionTime();
+
+    for (lv_s = 0; lv_s < c_CRUSH_SINKS; lv_s += 1) {
+        if (!gv_crushSinkLive[lv_s]) {
+            continue;
+        }
+        if (gv_crushSinkEnd[lv_s] <= lv_now) {
+            gf_CrushSinkEnd(lv_s);
+        }
+        else {
+            gf_CrushSinkPose(lv_s, lv_now);
+        }
+    }
+}
+
+// The slot of plant lp_i, or -1 (tests).
+int gf_CrushSinkSlot (int lp_i) {
+    int lv_s;
+
+    for (lv_s = 0; lv_s < c_CRUSH_SINKS; lv_s += 1) {
+        if (gv_crushSinkPlant[lv_s] == lp_i) {
+            return lv_s;
+        }
+    }
+    return -1;
+}
+
+// --- Crush ----------------------------------------------------------------
+
 const fixed c_CRUSH_PERIOD = 0.25;
 const fixed c_CRUSH_PICK = 0.3;  // removal circle around one plant
 // Operator pick (2026-11-16): three clips together, sized by gv_crushS.
@@ -20,7 +189,6 @@ const int c_CRUSH_RING = 384;  // 3 clips x 128 plants within one life
 trigger gt_CrushTick;
 int gv_crushRemoved;
 int gv_crushFaded;  // crushed doodads faded through their actor, for tests
-const fixed c_CRUSH_FADE = 2.0;  // fade-out seconds of a crushed doodad
 actor[c_CRUSH_RING] gv_crushDebris;
 fixed[c_CRUSH_RING] gv_crushDebrisEnd;
 int gv_crushDebrisNext;
@@ -92,20 +260,22 @@ void gf_CrushImpactAt (point lp_at, fixed lp_base) {
     gf_CrushLater(c_CRUSH_DEBRIS2, lp_at, lp_base);
 }
 
-void gf_CrushPlant (int lp_i) {
+// Plant lp_i, crushed by a unit at lp_from.
+void gf_CrushPlant (int lp_i, point lp_from) {
     point lv_at = Point(gv_crushX[lp_i], gv_crushY[lp_i]);
 
     actor lv_a = null;
 
     gv_crushGone[lp_i] = true;
     gv_crushRemoved += 1;
-    // Fade the placed doodad out (operator 2026-11-16, dissolveview); without
-    // an id or actor it is removed at once as before.
+    // The placed doodad falls away from the crusher, sinks and fades, then
+    // is destroyed (gf_CrushSink above; operator 2026-11-16 and 2026-12-07); without
+    // an id or actor it is removed at once.
     if (gv_crushId[lp_i] > 0) {
         lv_a = ActorFromDoodad(DoodadFromId(gv_crushId[lp_i]));
     }
     if (lv_a != null) {
-        ActorSend(lv_a, libNtve_gf_SetOpacity(0.0, c_CRUSH_FADE));
+        gf_CrushSink(lp_i, lv_a, lp_from);
         gv_crushFaded += 1;
     }
     else {
@@ -144,6 +314,7 @@ bool gt_CrushLate_Func (bool testConds, bool runActions) {
             gv_crushLateModel[lv_q] = "";
         }
     }
+    gf_CrushSinkSweep();
     return true;
 }
 
@@ -160,7 +331,7 @@ void gf_CrushAround (point lp_at, fixed lp_reach) {
             lv_b = lv_y * c_CRUSH_GRID + lv_x;
             for (lv_i = gv_crushStart[lv_b]; lv_i < gv_crushStart[lv_b] + gv_crushLen[lv_b]; lv_i += 1) {
                 if (!gv_crushGone[lv_i] && DistanceBetweenPoints(lp_at, Point(gv_crushX[lv_i], gv_crushY[lv_i])) <= lp_reach) {
-                    gf_CrushPlant(lv_i);
+                    gf_CrushPlant(lv_i, lp_at);
                 }
             }
         }
@@ -203,6 +374,7 @@ bool gt_CrushTick_Func (bool testConds, bool runActions) {
 void gt_CrushTick_Init () {
     gf_CrushLoad();
     gf_CrushSoundsInit();
+    gf_CrushSinkInit();
     gt_CrushTick = TriggerCreate("gt_CrushTick_Func");
     TriggerAddEventTimePeriodic(gt_CrushTick, c_CRUSH_PERIOD, c_timeGame);
     gt_CrushLate = TriggerCreate("gt_CrushLate_Func");

@@ -51,10 +51,8 @@ int gf_StompConfig (string lp_type, bool lp_crush, fixed lp_crushReach, fixed lp
     return lv_i;
 }
 
-// The map's walkers (operator 2026-11-16: Goliath and Queen; 2026-11-18:
-// the landed Alt+4 Viking gets the Goliath's stomp).
+// The map's walkers (operator 2026-11-16: Goliath and Queen).
 void gf_StompDefaults () {
     gf_StompConfig("Goliath", true, 2.5, 1.0, 1.0, true);
     gf_StompConfig("Queen", true, 2.5, 1.0, 1.0, true);
-    gf_StompConfig("SCOBAVikingHeroAssault", true, 2.5, 1.0, 1.0, true);
 }

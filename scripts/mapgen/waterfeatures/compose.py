@@ -18,7 +18,7 @@ import random
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
-from flora.terrain import bilinear
+from terrain.ground import bilinear
 
 from . import config
 from .models import Fall, Frozen, Models, Point, Rock, footprint, rotation_facing, to_world, turned

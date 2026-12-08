@@ -12,7 +12,7 @@ Requirements: [REQ-DAMAGE-FX](../requirements/REQ-DAMAGE-FX.md),
 | F3 | `DialogControlIsVisible` of a hooked layout frame the script never set is a trigger error. | `systems/scene.galaxy` |
 | F4 | `libNtve_gf_SetDialogItemRotation` sets the frame's rotation in whole degrees. Which way a positive value turns on the screen is unconfirmed. | library source; open point 1 |
 | F5 | The UI is 1200 units high (SPEC-CINEMATIC F2). | operator 2026-11-27 |
-| F6 | A unit attribute is read per unit type (`UnitTypeTestAttribute`). The Viking hero `SCOBAVikingHero` is the one hero body that is mechanical. | `UnitData.xml`, `systems/hero_switch.galaxy` |
+| F6 | A unit attribute is read per unit type (`UnitTypeTestAttribute`). The Alt+4 test Viking (stock `VikingFighter`) is the mechanical body of the test: the overlay follows `gv_tPSUNIT`, so the squad-controlled Viking shows the crack set. | `UnitData.xml`, `systems/hero_switch.galaxy` |
 
 ## 2. Design
 
@@ -118,8 +118,8 @@ In `gf_CameraDofApply`, after the aim and cinematic branches:
 - The arc: a white ring segment, 50 degrees each side of the top, with a
   soft edge; the layout tints it.
 - Output: `Ico\ScobaHurtBlood0..2.dds`, `Ico\ScobaHurtCrack0..2.dds`,
-  `Ico\ScobaHurtArc.dds`, DXT5, one level. `expand_map.py` writes them;
-  `validate-map.py` holds the built map to them.
+  `Ico\ScobaHurtArc.dds`, DXT5, one level. The build step `assets/hurt
+  textures` writes them; `mapbuild/validate.py` holds the built map to them.
 
 ## 3. Open points
 
@@ -163,7 +163,7 @@ that effect alone is a 0.5 % hit; a bonus makes 10 % and 30 %.
   the last blood stage at full alpha, the one before it gone or still fading
   while regen creeps over 15 % (a window of one or two shown). Cinematic
   mode: 0 shown, the blur stays; off: the last stage again. Healed: 0. The
-  Viking at 40 %: the crack set with the first stage still full; at 15 %:
+  Alt+4 Viking at 40 %: the crack set with the first stage still full; at 15 %:
   all three full. Tosh again: the blood set (negative: the crack set stays
   on no biological hero).
 - `arc` (R-HURT-8): a hit from the east, north, west and south: no arc

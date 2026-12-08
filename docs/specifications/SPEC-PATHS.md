@@ -108,7 +108,7 @@ The host test `scripts/testkit/tests/test_workpaths.py` checks:
 `scripts/testkit/tests/deps/test_deps.py` checks that `deps.sh` refuses to
 run without the paths `make` passes.
 
-`scripts/build.sh` writes `BuildManifest.txt` in byte order of the file
+`scripts/mapbuild/package.py` writes `BuildManifest.txt` in byte order of the file
 names, so the manifest hash does not depend on the disk.
 `scripts/testkit/tests/test_build_manifest.py` checks the order, one line
 per file with its hash, and no line for the manifest itself.

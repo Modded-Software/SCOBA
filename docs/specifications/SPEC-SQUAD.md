@@ -77,6 +77,13 @@ seat reaches it. Revive: `gf_SquadReviveMin(level) = 50 × level`,
   keep-selected tick does not rebind the hero; an attacker does not
   become the UI target (`gt_Target_Func`, counted in
   `gv_squadTargetKeeps`); the developer Alt hero switch is blocked.
+  Exception (operator 2026-12-07): on the Alt+3 / Alt+4 test unit, Alt+1
+  and Alt+2 call `gf_SquadRestore` and then switch from the hero.
+- Mode kept (R-SQUAD-17): `gf_SquadControl` stores `gf_TpsActive` of the
+  hero in `gv_squadHeroTps`; `gf_SquadRestore` binds (Point & Click) and
+  then `gf_ControlTpsKeep` puts TPS back. `gf_HeroSwitchTo` does the same
+  with the old hero's mode. The hero return after a drop and the angel
+  keep their own paths. Test: baseai `flight` (`check_alt_back`).
 - `gf_ControlRegular` returns false while limited, so the member is not
   forced to Point&Click. `gf_HeroApplyToggles` enables `SCOBATPSToggle` for
   heroes and hired units. Strafe is off while limited.
@@ -160,6 +167,29 @@ first: Attack single). `AutoCastFilters` exclude every target: the engine
 never casts the button. The Kerrigan and Tosh cards have no auto/single
 button; slot 3 is empty. Chase Stand is kept on a driven member
 (`gt_StandBehaviorChange` undoes it only on other regular units).
+
+### 5.1 Hotkeys off W, A, S, D (R-SQUAD-18)
+
+`scripts/mapgen/wasd_hotkeys.py`. `make wasd-hotkeys` reads the stock
+`gamehotkeys.txt` of every dependency layer (extracted into
+`$SC2RES/extract` by `make game-res ARGS="extract gamehotkeys.txt --out
+$SC2RES/extract"`), the map's `GameHotkeys.txt`, each button's hotkey name
+(`Hotkey` field, else `HotkeyAlias`, else its id) and every unit card
+(inheritance as `card_buttons`). It writes `scripts/data/wasd_hotkeys.json`:
+each hotkey name on W, A, S or D that sits on a card gets the first of
+Q, E, C, F, V that no other button uses on any of its cards. `Attack`,
+`AcquireMove`, `AttackBuilding` and `Stop` keep theirs. A name with no free
+key takes the line-up key on the fewest of its cards; `clashes` lists those
+units (7, all stock units: SuperWarpGate, Starport, NovaHero, SS_Leviathan,
+HugeSwarmQueen, SwarmQueenEgg, TwilightCouncil). The build
+(`apply_wasd_hotkeys`) writes the plan into every `GameHotkeys.txt` of the
+built map; `check` (`mapbuild/validate.py`) fails a file without it. Host tests:
+`test_wasd_hotkeys.py`. Whether a key press fires the button is an
+operator check.
+
+The map's own keys (`enUS.SC2Data/LocalizedData/GameHotkeys.txt`): hero
+rows Q E C F V (R moved to C), ultimates T (were C), Kerrigan's Apocalypse
+(`K5Leviathan`) X (was stock D). R has no hero key.
 
 ## 6. Portraits and dialogs
 

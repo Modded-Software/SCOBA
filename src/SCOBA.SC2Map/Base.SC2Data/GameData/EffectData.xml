@@ -75,6 +75,10 @@
     <CEffectEnumArea id="KarassPsiStormSearch">
         <AreaArray index="0" Radius="6"/>
     </CEffectEnumArea>
+    <!-- Korhal Palace Turret weapon: 25 -> 75 (R-BASE-40). -->
+    <CEffectDamage id="KorhalPalaceGateDamage">
+        <Amount value="75"/>
+    </CEffectDamage>
     <CEffectDamage id="KarassPsiStormDamageInitial">
         <Amount value="25"/>
     </CEffectDamage>

@@ -88,7 +88,7 @@ fixed gf_QuakeSide (fixed lp_cycles) {
 
 // Walker registry. A unit of a stomp row gets a slot when first seen alive
 // and loses it on its death event (gt_QuakeDeath), or when its type is no
-// longer the row's (a morph, e.g. the hero Viking lifting off), so a dead or
+// longer the row's (a morph, e.g. a Viking lifting off), so a dead or
 // morphed unit never shakes. Each slot keeps its own step phase, advanced
 // once per tick by the unit's speed, so a speed change never skips or
 // repeats a footfall.

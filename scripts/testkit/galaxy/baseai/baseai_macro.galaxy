@@ -299,7 +299,7 @@ void gf_BaMacroSnap (string lp_s, string lp_tag) {
 }
 
 void gf_BaFlightSnap (string lp_s, string lp_tag) {
-    unit lv_w = gv_heroViking;
+    unit lv_w = gv_testViking;
 
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "H100", FixedToInt(UnitGetHeight(lv_w) * 100.0));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Flight100", FixedToInt(gf_FlightHeight(1) * 100.0));
@@ -341,47 +341,49 @@ void gf_BaFlight (string lp_s) {
     gf_BaFlightSnap(lp_s, "flyDown");
 }
 
-// The Alt+4 Viking's form: flight mode is the SCOBAVikingHero type
-// (Mover Fly); landed it is SCOBAVikingHeroAssault.
-void gf_BaVikingForm (string lp_s, string lp_key) {
-    string lv_t = UnitGetType(gv_heroViking);
+// One Alt+3 / Alt+4 take (gf_TestUnitTake, the key trigger's one call) and
+// the state after it, keys lp_k + ...: the unit, its type, owner and hire
+// mark; no squad seat or bench place; the player controls it in TPS; the
+// hero stays the hero; nothing special (no invulnerable, hidden or paused
+// state). The profile asserts (baseai_flight.check_take).
+void gf_BaTake (string lp_s, string lp_k, int lp_which) {
+    unit lv_u;
 
-    BankValueSetFromString(gv_dbgBank, lp_s, lp_key + "Type", lv_t);
-    BankValueSetFromString(gv_dbgBank, lp_s, lp_key + "Mover", CatalogFieldValueGet(c_gameCatalogUnit, lv_t, "Mover", 1));
-    BankValueSetFromInt(gv_dbgBank, lp_s, lp_key + "Height100", FixedToInt(UnitGetPropertyFixed(gv_heroViking, c_unitPropHeight, c_unitPropCurrent) * 100.0));
+    gf_TestUnitTake(lp_which);
+    Wait(1.0, c_timeGame);
+    lv_u = gv_testViking;
+    if (lp_which == 3) {
+        lv_u = gv_testScv;
+    }
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Valid", UnitIsValid(lv_u) && UnitIsAlive(lv_u));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "Type", UnitGetType(lv_u));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Owner", UnitGetOwner(lv_u));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Hired", gf_SquadHired(lv_u));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Slot", gf_SquadSlotOf(1, lv_u));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Bench", gf_SquadBenchOf(1, lv_u));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "SquadCount", gf_SquadCount(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Bound", gv_tPSUNIT[1] == lv_u);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Limited", gv_squadLimited[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Tps", gf_TpsActive(1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "TpsBehavior", UnitBehaviorCount(lv_u, c_SCOBA_TPS_BEHAVIOR));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Direct", UnitBehaviorCount(lv_u, "UnitDirectControl"));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "HeroKept", gv_heroActive == gv_heroTosh && gv_squadHero[1] == gv_heroTosh);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Invulnerable", UnitTestState(lv_u, c_unitStateInvulnerable));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Hidden", UnitTestState(lv_u, c_unitStateHidden));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "Paused", UnitTestState(lv_u, c_unitStatePaused));
 }
 
-// Switch player 1 to the Alt+4 Viking. A TPS-on order is tried: a regular
-// unit refuses it (PNC only). Raw preconditions recorded.
-void gf_BaWraithUp (string lp_s) {
+// Wait for the map init's hero bind (bounded), then take the Alt+4 Viking.
+void gf_BaVikingUp (string lp_s) {
     int lv_i = 0;
 
-    // Map init binds the heroes after a real-time wait: wait for it here,
-    // bounded, so the switch does not race it.
     while (!gv_heroSwitchReady && lv_i < 100) {
         Wait(0.1, c_timeGame);
         lv_i += 1;
     }
     BankValueSetFromInt(gv_dbgBank, lp_s, "switchWaitTicks", lv_i);
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "wraithValid", UnitIsValid(gv_heroViking));
-    BankValueSetFromString(gv_dbgBank, lp_s, "wraithType", UnitGetType(gv_heroViking));
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "switchReady", gv_heroSwitchReady);
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "dropPending", gv_dropPending[1]);
     BankValueSetFromString(gv_dbgBank, lp_s, "activeBefore", UnitGetType(gv_heroActive));
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "toshValid", UnitIsValid(gv_heroTosh));
-    gf_HeroSwitchTo(gv_heroViking);
-    BankValueSetFromString(gv_dbgBank, lp_s, "activeAfter", UnitGetType(gv_heroActive));
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "wraithTpsBefore", gf_TpsActive(1));
-    if (!gf_TpsActive(1)) {
-        BankValueSetFromFlag(gv_dbgBank, lp_s, "wraithTpsOrder", UnitIssueOrder(gv_heroViking, Order(AbilityCommand("SCOBATPSToggle", 0)), c_orderQueueReplace));
-    }
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "wraithHasToggle", UnitAbilityExists(gv_heroViking, "SCOBATPSToggle"));
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "wraithActive", gv_heroActive == gv_heroViking);
-    Wait(1.0, c_timeGame);
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "wraithTps", gf_TpsActive(1));
-    BankValueSetFromInt(gv_dbgBank, lp_s, "wraithTpsBehavior", UnitBehaviorCount(gv_heroViking, c_SCOBA_TPS_BEHAVIOR));
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "wraithIsTpsUnit", gv_tPSUNIT[1] == gv_heroViking);
-    gf_BaVikingForm(lp_s, "vikStart");
+    gf_BaTake(lp_s, "up", 4);
 }
 
 void gf_BaMacro () {
@@ -412,7 +414,7 @@ void gf_BaMacro () {
     // The operator watches from the Alt+4 Wraith in TPS. The checks read AI
     // engine state only, so operator input does not touch them.
     gf_BaSites(lv_s);
-    gf_BaWraithUp(lv_s);
+    gf_BaVikingUp(lv_s);
     gf_BaFlight(lv_s);
     gf_BaMacroSnap(lv_s, "t1");
     for (lv_i = 1; lv_i <= c_BA_MACRO_SNAPS; lv_i += 1) {

@@ -1,4 +1,4 @@
-"""Aim-shot checks for scripts/validate-map.py."""
+"""Aim-shot checks for scripts/mapbuild/validate.py."""
 
 from __future__ import annotations
 

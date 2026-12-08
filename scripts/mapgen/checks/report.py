@@ -3,7 +3,7 @@
 A check either calls `fail` at its first fault or returns its faults as a
 list of texts. `fail_all` ends the program on the first text of such a list.
 
-The package holds the build checks of scripts/validate-map.py, one module
+The package holds the build checks of scripts/mapbuild/validate.py, one module
 per subject: `structure` the map's files, `hero_data` the hero control
 data, `animation` the clip names, `script` the map script, `upgrades` and
 `upgrade_data` the Upgrades panel and its data.

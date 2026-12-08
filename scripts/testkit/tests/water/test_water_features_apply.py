@@ -11,10 +11,12 @@ from flora import config as flora_config
 from flora import terrain as flora_terrain
 from flora.dirt import DIRT_NAME, layer
 from flora.hazard_paint import FULL
+from mapbuild import reports
 from mapgen import spore_scale
 from mapgen.waterfeatures import build, config, ground, paint
 from mapgen.waterfeatures import plan as planner
 from mapgen.waterfeatures import sites as site_finder
+from terrain.ground import calibrate
 from testkit.tests.tempdirs import temp_dir
 from testkit.tests.water.water_fixtures import (
     DIRT_SLOT,
@@ -132,12 +134,6 @@ class ObjectsTest(unittest.TestCase):
             int(build.no_path_cells(self.plan.model_copy(update={"rocks": ()}), MODELS).sum()), int(cells.sum())
         )
 
-    def test_rise_depends_on_the_lift_step(self) -> None:
-        folder = temp_dir(self)
-        self.assertAlmostEqual(build.doodad_rise(folder), flora_config.GROUND_LIFT - flora_config.DOODAD_LIFT)
-        (folder / ".doodads_lifted").write_text("x", encoding="utf-8")
-        self.assertAlmostEqual(build.doodad_rise(folder), flora_config.GROUND_LIFT)
-
     def test_preload_lists_placed_types(self) -> None:
         folder = temp_dir(self)
         (folder / "Preload.xml").write_bytes(
@@ -159,25 +155,28 @@ class ApplyTest(unittest.TestCase):
     def setUp(self) -> None:
         self.vz = hills()
         self.map = write_map(temp_dir(self) / "map", self.vz, unit_xml())
+        # The build's calibration step: once, before any step moves a tree.
+        self.offset = calibrate(self.map)
 
     def applied(self) -> tuple[str, planner.Plan]:
         """Apply the step to the map; also plan the same map from scratch, for comparison."""
-        text = build.apply_water_features(self.map, MODELS)
+        text = build.apply_water_features(self.map, self.offset, MODELS)
         old = np.rint(self.vz / SCALE) * SCALE
+        ref = write_map(temp_dir(self) / "ref", self.vz, unit_xml())
         plan = planner.make(
-            ground.vertex_z(write_map(temp_dir(self) / "ref", self.vz, unit_xml())),
+            ground.vertex_z(ref, calibrate(ref)),
             site_finder.find(RECTS, mouths_of(old)),
             MODELS,
         )
         return text, plan
 
     def test_apply_writes_the_plan(self) -> None:
-        self.assertEqual(spore_scale.PSI_DESTROYER_SCALE, 2.0)  # the pending unit scale the fixtures assume
+        self.assertEqual(spore_scale.PSI_DESTROYER_SCALE, 2.0)  # the placed unit scale the fixtures use
         text, plan = self.applied()
         self.assertIn("sites=2", text)
-        self.assertEqual((self.map / build.MARKER).read_text(encoding="utf-8"), text)
+        self.assertEqual(reports.read(self.map, build.REPORT), text)
         # The written ground is the planned ground.
-        self.assertLess(np.abs(ground.vertex_z(self.map) - plan.ground).max(), 0.01)
+        self.assertLess(np.abs(ground.vertex_z(self.map, self.offset) - plan.ground).max(), 0.01)
         # Water height: the planned level, in doodad space.
         water = (self.map / "Base.SC2Data" / "GameData" / "WaterData.xml").read_bytes().decode("utf-8")
         self.assertAlmostEqual(
@@ -195,7 +194,7 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         made = [el for el in objects if el.tag == "ObjectDoodad" and int(attr(el, "Id")) > LAST_FIXTURE_ID]
         self.assertEqual(len(made), len(plan.placements) + len(plan.rocks))
-        rise = flora_config.GROUND_LIFT - flora_config.DOODAD_LIFT  # the lift step is still to come
+        rise = flora_config.GROUND_LIFT  # the doodad lift ran before the step: the final height
         for el, p in zip(made[: len(plan.placements)], plan.placements, strict=True):
             self.assertAlmostEqual(floats(el, "Position")[2], p.z + rise, places=3)
         # Pathing: pool cells are painted, the far corner is not.
@@ -225,7 +224,7 @@ class ApplyTest(unittest.TestCase):
     def test_flora_sees_the_carved_pools(self) -> None:
         # Flora/pools.py plants round them: the drawn water, not the rim.
         _text, plan = self.applied()
-        seen = flora_terrain.load(self.map).pool
+        seen = flora_terrain.load(self.map, self.offset).pool
         if seen is None:
             self.fail("flora found no pool layer")
         wet = np.zeros(plan.ground.shape, dtype=bool)
@@ -257,22 +256,22 @@ class ApplyTest(unittest.TestCase):
             xml.read_text(encoding="utf-8").replace(f'name="{config.WALL_TEXTURE}"', 'name="Other"'), encoding="utf-8"
         )
         with self.assertRaisesRegex(ValueError, "wall texture"):
-            build.apply_water_features(self.map, MODELS)
-        self.assertFalse((self.map / build.MARKER).exists())
+            build.apply_water_features(self.map, self.offset, MODELS)
+        self.assertFalse(reports.path(self.map, build.REPORT).exists())
 
-    def test_second_run_changes_nothing(self) -> None:
-        build.apply_water_features(self.map, MODELS)
-        before = {p.name: p.read_bytes() for p in self.map.iterdir() if p.is_file()}
-        self.assertEqual(build.apply_water_features(self.map, MODELS), "")
-        self.assertEqual({p.name: p.read_bytes() for p in self.map.iterdir() if p.is_file()}, before)
+    def test_the_step_adds_no_file_to_the_map(self) -> None:
+        # Negative: no marker; the report goes beside the map.
+        before = sorted(p.relative_to(self.map) for p in self.map.rglob("*"))
+        build.apply_water_features(self.map, self.offset, MODELS)
+        self.assertEqual(sorted(p.relative_to(self.map) for p in self.map.rglob("*")), before)
 
     def test_no_pipe_unit_fails_and_writes_nothing(self) -> None:  # negative case
         folder = write_map(temp_dir(self) / "map", self.vz, unit_xml(kind="SensorTower"))
         before = {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}
         with self.assertRaises(ValueError):
-            build.apply_water_features(folder, MODELS)
+            build.apply_water_features(folder, calibrate(folder), MODELS)
         self.assertEqual({p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}, before)
-        self.assertFalse((folder / build.MARKER).exists())
+        self.assertFalse(reports.path(folder, build.REPORT).exists())
 
 
 if __name__ == "__main__":

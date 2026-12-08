@@ -11,11 +11,12 @@ from unittest import mock
 import numpy as np
 from pydantic import ValidationError
 
+from mapbuild import reports
 from mapgen.footprints import config
 from mapgen.footprints.blocker import Blocker, build_blocker
 from mapgen.footprints.build import apply_scaled_footprints, check_scaled_footprints
 from mapgen.footprints.catalog import tree_actor_id
-from mapgen.footprints.config import MARKER, REPORT
+from mapgen.footprints.config import REPORT
 from mapgen.footprints.raster import close_pinches, trace
 from mapgen.footprints.slices import (
     Slices,
@@ -98,7 +99,9 @@ PRELOAD = """<Preload>
 """
 
 
-def make_map(root: Path) -> Path:
+def make_map(tmp: Path) -> Path:
+    """A map folder inside `tmp`: its reports folder goes beside it, inside `tmp` too."""
+    root = tmp / "m.SC2Map"
     game = root / "Base.SC2Data" / "GameData"
     game.mkdir(parents=True)
     (root / "Objects").write_text(OBJECTS, encoding="utf-8")
@@ -247,7 +250,7 @@ class ApplyTests(unittest.TestCase):
     def test_retypes_and_generates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = make_map(Path(tmp))
-            self.assertTrue(apply_scaled_footprints(root, DATA))
+            self.assertIn("trees=", apply_scaled_footprints(root, DATA))
             objects = (root / "Objects").read_text(encoding="utf-8")
             self.assertNotIn('Type="ZerusTree"', objects)
             self.assertIn('Type="Waterfall"', objects)
@@ -272,18 +275,11 @@ class ApplyTests(unittest.TestCase):
             self.assertRegex(units, r'<CUnit id="SporeCrawler">\s*<Footprint value="FootprintScoba[0-9a-f]+"/>')
             preload = (root / "Preload.xml").read_text(encoding="utf-8")
             self.assertIn(f'<Actor id="{types["5"]}" Variations="0,1,2"/>', preload)
-            self.assertTrue((root / REPORT).exists())
-            self.assertTrue((root / MARKER).exists())
+            self.assertTrue(reports.path(root, REPORT).exists())
+            # Negative: neither the report nor a marker is in the map.
+            self.assertFalse((root / REPORT).exists())
+            self.assertEqual([p.name for p in root.iterdir() if p.name.startswith(".")], [])
             self.assertEqual(check_scaled_footprints(root, DATA), [])
-
-    def test_second_run_is_a_no_op(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = make_map(Path(tmp))
-            apply_scaled_footprints(root, DATA)
-            path = root / "Base.SC2Data" / "GameData" / "FootprintData.xml"
-            before = path.read_text(encoding="utf-8")
-            self.assertFalse(apply_scaled_footprints(root, DATA))
-            self.assertEqual(before, path.read_text(encoding="utf-8"))
 
     def test_check_flags_wrong_and_stock_footprints(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

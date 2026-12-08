@@ -7,7 +7,6 @@ from pathlib import Path
 
 import workpaths
 from mapgen.spore_scale import (
-    PSI_DESTROYER_MARKER,
     PSI_DESTROYER_SCALE,
     PSI_DESTROYER_UNITS,
     SPORE_UNITS,
@@ -98,20 +97,14 @@ class ScalePsiDestroyerTest(unittest.TestCase):
         self.assertEqual(PSI_DESTROYER_SCALE, 2.0)
         self.assertEqual(PSI_DESTROYER_UNITS, {"PsiDecimator"})
 
-    def test_map_objects_are_scaled_and_marked(self) -> None:
+    def test_map_objects_are_scaled(self) -> None:
         self.objects.write_text(OBJECTS, encoding="utf-8")
         self.assertEqual(scale_psi_destroyer(self.map_dir), 1)
         scales = unit_scales(self.objects.read_text(encoding="utf-8"))
         self.assertEqual(scales["PsiDecimator"], [[PSI_DESTROYER_SCALE] * 3])
         self.assertEqual(scales["Predator"], [[1.0, 1.0, 1.0]])
-        self.assertTrue((self.map_dir / PSI_DESTROYER_MARKER).is_file())
-
-    def test_second_run_does_not_scale_again(self) -> None:
-        self.objects.write_text(OBJECTS, encoding="utf-8")
-        scale_psi_destroyer(self.map_dir)
-        once = self.objects.read_text(encoding="utf-8")
-        self.assertEqual(scale_psi_destroyer(self.map_dir), 0)
-        self.assertEqual(self.objects.read_text(encoding="utf-8"), once)
+        # Negative: no marker file beside Objects. The build runs the step once.
+        self.assertEqual([p.name for p in self.map_dir.iterdir()], ["Objects"])
 
     def test_absent_unit_fails_and_writes_nothing(self) -> None:
         source = OBJECTS.replace('UnitType="PsiDecimator"', 'UnitType="Marine"')
@@ -119,7 +112,6 @@ class ScalePsiDestroyerTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             scale_psi_destroyer(self.map_dir)
         self.assertEqual(self.objects.read_text(encoding="utf-8"), source)
-        self.assertFalse((self.map_dir / PSI_DESTROYER_MARKER).exists())
 
 
 class BuiltMapTest(unittest.TestCase):

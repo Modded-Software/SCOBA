@@ -5,8 +5,9 @@ footprints and flora, so they see the cut ground.
 
 Writes: t3HeightMap (basins), Objects (falls and rocks added, trees on
 moved ground moved with it), ActorData.xml and FootprintData.xml (the rock
-without a footprint), Preload.xml, and a marker with the report. Pathing is
-not painted: the rim stays walkable.
+without a footprint), Preload.xml. The report goes beside the map
+(mapbuild/reports.py). Pathing is not painted: the rim stays walkable. The
+step runs once on the staged map; it cannot run twice.
 """
 
 from __future__ import annotations
@@ -17,7 +18,9 @@ from pathlib import Path
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
+from flora import config as flora_config
 from flora.terrain import water_rects
+from mapbuild import document, reports
 from mapgen.footprints.catalog import append_catalog
 from mapgen.waterfeatures import build as water_build
 from mapgen.waterfeatures import ground
@@ -137,12 +140,11 @@ def catalog_xml() -> tuple[str, str]:
 def preload_rocks(path: Path, used: set[int]) -> None:
     if not path.is_file() or not used:
         return
-    text = path.read_bytes().decode("utf-8")
+    text = document.read(path.parent, path.name)
     if "</Preload>" not in text:
         raise NoPreloadEnd(path)
-    newline = "\r\n" if "\r\n" in text else "\n"
-    line = f'<Actor id="{config.ROCK}" Variations="{",".join(map(str, sorted(used)))}"/>{newline}'
-    path.write_bytes(text.replace("</Preload>", line + "</Preload>", 1).encode("utf-8"))
+    line = f'<Actor id="{config.ROCK}" Variations="{",".join(map(str, sorted(used)))}"/>\n'
+    document.write(path.parent, path.name, text.replace("</Preload>", line + "</Preload>", 1))
 
 
 def _group_report(plan: Plan, models: Models, i: int) -> list[str]:
@@ -175,7 +177,7 @@ def report(plan: Plan, models: Models, old: np.ndarray, trees: int, vertices: in
     delta = plan.ground - old
     lines = [
         f"groups={len(plan.groups)} falls={falls} rocks={rocks} trees_moved={trees} vertices_moved={vertices}",
-        "heights below are in ground space (computed ground); doodads are written higher (waterfeatures doodad_rise)",
+        "heights below are in ground space (computed ground); doodads are written GROUND_LIFT higher",
         f"ground change: lowest {delta.min():.2f} highest {delta.max():.2f}",
     ]
     for i in range(len(plan.groups)):
@@ -183,16 +185,13 @@ def report(plan: Plan, models: Models, old: np.ndarray, trees: int, vertices: in
     return "\n".join(lines) + "\n"
 
 
-def apply_rim_falls(map_dir: Path, models: Models | None = None) -> str:
+def apply_rim_falls(map_dir: Path, offset: float, models: Models | None = None) -> str:
+    """Run once on the staged map. `offset`: the ground offset (terrain.ground). Returns the report."""
     map_dir = Path(map_dir)
-    marker = map_dir / config.MARKER
-    if marker.exists():
-        return ""
     if models is None:
         models = load()
-    objects_path = map_dir / "Objects"
-    objects = objects_path.read_bytes().decode("utf-8")
-    old = ground.vertex_z(map_dir)
+    objects = document.read(map_dir, document.OBJECTS)
+    old = ground.vertex_z(map_dir, offset)
     found = site_finder.find(old, site_finder.placed_points(objects), [rect for _name, rect in water_rects(map_dir)])
     plan = make(old, found, models)
     wrong = problems(old, plan, models)
@@ -202,8 +201,8 @@ def apply_rim_falls(map_dir: Path, models: Models | None = None) -> str:
     objects, trees = water_build.move_trees(objects, old, plan.ground)
     falls = [p for g in plan.groups for p in g.falls]
     rocks = tuple(r for g in plan.groups for r in g.rocks)
-    objects = water_build.add_doodads(objects, falls, water_build.doodad_rise(map_dir), rocks)
-    objects_path.write_bytes(objects.encode("utf-8"))
+    objects = water_build.add_doodads(objects, falls, flora_config.GROUND_LIFT, rocks)
+    document.write(map_dir, document.OBJECTS, objects)
     vertices = ground.write_vertex_z(map_dir, old, plan.ground)
     data = map_dir / "Base.SC2Data" / "GameData"
     footprint, actor = catalog_xml()
@@ -212,9 +211,9 @@ def apply_rim_falls(map_dir: Path, models: Models | None = None) -> str:
     water_build.update_preload(map_dir / "Preload.xml", objects)
     preload_rocks(map_dir / "Preload.xml", {r.variation for r in rocks})
 
-    off = float(np.abs(ground.vertex_z(map_dir) - plan.ground).max())
+    off = float(np.abs(ground.vertex_z(map_dir, offset) - plan.ground).max())
     if off > WRITE_SLACK:
         raise RimGroundOff(off)
     text = report(plan, models, old, trees, vertices)
-    marker.write_text(text, encoding="utf-8")
+    reports.write(map_dir, config.REPORT, text)
     return text

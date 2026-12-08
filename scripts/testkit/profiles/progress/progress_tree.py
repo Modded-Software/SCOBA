@@ -33,7 +33,7 @@ CARD_OVERRIDES = ("guardian", "stun", "berserk")
 # The offensive column, row by row: command card column (row 2) and key.
 # Each skill row shares one slot and key across the trees (operator 2026-12-02).
 OFFENSIVE_COLUMNS = (0, 1, 2, 3, 4)
-OFFENSIVE_KEYS = ("Q", "E", "R", "F", "V")
+OFFENSIVE_KEYS = ("Q", "E", "C", "F", "V")  # operator 2026-12-07: R -> C
 CARD_ROW = 2
 HEROES = ("k", "t")  # KerriganSCOBA, ToshSCOBA
 BERSERK_NAME_KEY = "Button/Name/Frenzy"
@@ -89,7 +89,7 @@ def check_icons(checks: Checks) -> None:
 
 
 def check_card(checks: Checks) -> None:
-    """The offensive column sits in slots 1 to 5 with keys Q E R F V. Negative: no slot or key twice."""
+    """The offensive column sits in slots 1 to 5 with keys Q E C F V. Negative: no slot or key twice."""
     s = S_ORDER
     raw = [
         f"{h}{r}{k}={_v(checks, s, f'{h}{r}{k}')}" for h in HEROES for r in range(5) for k in ("Found", "Row", "Col")

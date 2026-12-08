@@ -68,8 +68,10 @@ Code: package `scripts/mapgen/footprints/` (`config`, `slices`, `raster`, `catal
 Fit checks (R-FP-07), against the eroded mesh: covered ≥ `MIN_MESH_COVERED`
 0.5 when the mesh is over `MIN_CHECKED_MESH` 1.0; blocked area ≤
 `MAX_BLOCKED_RATIO` 1.5 × mesh + 1 cell. Spore fit is reported and unenforced
-(noisy meshes). Report: `out/SCOBA256.SC2Map/footprint_report.txt`.
-`scripts/validate-map.py` calls `check_scaled_footprints`.
+(noisy meshes). Report: `out/SCOBA256.SC2Map.reports/footprint_report.txt`,
+beside the map (SPEC-BUILD 7). The step runs once on a fresh staged map
+and leaves no marker.
+`scripts/mapbuild/validate.py` calls `check_scaled_footprints`.
 
 ## 5. Generated data
 

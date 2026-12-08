@@ -225,12 +225,13 @@ void gf_DbgTpsPickRun () {
     Wait(0.3, c_timeGame);
     gf_DbgTpsSnap("tps_pick_marine", "tclick");
     gf_TpsPickEnd("tps_pick_marine", lv_unit);
-    // The Ultralisk side-on: the blades ahead of it in, the same point
-    // behind it out. Fails if the model's facing axis is wrong.
-    lv_unit = gf_TpsPickBegin("tps_pick_ultra", "Ultralisk", 12.0, 90.0);
-    gf_TpsPickAim("tps_pick_ultra", "tfront", lv_unit, 1.4, -4.0, 2.1);
-    gf_TpsPickAim("tps_pick_ultra", "tback", lv_unit, 1.4, 4.0, 2.1);
-    gf_TpsPickEnd("tps_pick_ultra", lv_unit);
+    // A big stock-size unit side-on: ahead of it in, past its back out.
+    // Fails if the model's facing axis is wrong. The Brakk, since the
+    // Ultralisk is 6x (REQ-UNIT-SCALE R-USC-41): a camera 12 away sat in it.
+    lv_unit = gf_TpsPickBegin("tps_pick_brakk", "Brakk", 12.0, 90.0);
+    gf_TpsPickAim("tps_pick_brakk", "tfront", lv_unit, 1.4, -4.0, 2.1);
+    gf_TpsPickAim("tps_pick_brakk", "tback", lv_unit, 1.4, 7.5, 2.1);
+    gf_TpsPickEnd("tps_pick_brakk", lv_unit);
     // A Zergling near the end of the range: a small volume, far away. Fails
     // when fixed point loses the radius (tps 20261115-214852).
     lv_unit = gf_TpsPickBegin("tps_pick_far", "Zergling", 18.5, 0.0);

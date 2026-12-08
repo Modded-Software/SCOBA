@@ -15,6 +15,7 @@ from pathlib import Path
 import workpaths
 from flora import config as flora_config
 from flora import terrain as terrain_mod
+from mapbuild.terrain import built_ground_offset
 from project_root import project_root
 from testkit.map_builder import TestMapSpec, build_instrumented_map
 
@@ -62,7 +63,7 @@ def doodad_line(objects: str) -> str:
     # Absolute z on the visible ground, as the flora build places plants
     # (terrain ground + GROUND_LIFT, HeightOffset + HeightAbsolute flags).
     dx, dy = spot(objects)
-    z = terrain_mod.ground_z(terrain_mod.load(built()), dx, dy) + flora_config.GROUND_LIFT
+    z = terrain_mod.ground_z(terrain_mod.load(built(), built_ground_offset()), dx, dy) + flora_config.GROUND_LIFT
     return (
         f'    <ObjectDoodad Id="{DOODAD_ID}" Variation="0" Position="{dx:.3f},{dy:.3f},{z:.4f}" '
         f'Rotation="0" Scale="1.5,1.5,1.5" Type="{DOODAD_TYPE}">\n'

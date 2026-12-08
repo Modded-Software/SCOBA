@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Footfall effects for walking units, from one table (FOOTFALL_UNITS).
 
 Operator 2026-11-16: Goliath footfalls get a heavy thump; the Queen's six
@@ -30,27 +29,15 @@ gf_StompConfig (systems/stomp.galaxy). Shake and doodad crushing too.
 
 from __future__ import annotations
 
-import argparse
 import copy
 import re
-import shutil
-import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 
-import workpaths
-from character_anim_assets import extract_model
 from footfall import m3_footfalls
+from mapbuild import document
 from records import Frozen
 from vendor.m3addon import m3
-
-MARKER = ".footfall_fx"
-# 7: one IsStatus per event (ScobaFootGround); 6: thumps; 5: ScobaFootFx gate, model/actor ids; 4: engine squibs off
-MARKER_VERSION = "7\n"
-
-
-def extract_root() -> Path:  # operator: extract into ws-fast (SPEC-PATHS)
-    return workpaths.path("SC2_TMP")
-
 
 NO_ADDON = 0xFFFF
 STATUS = "ScobaFootGround"  # dust / splash gate (script, systems/quake.galaxy)
@@ -126,18 +113,11 @@ class NoCatalogEnd(ValueError):
         super().__init__("catalog has no </Catalog>")
 
 
-class AlreadyGenerated(ValueError):
-    def __init__(self, root: Path) -> None:
-        super().__init__(f"{root} already has footfall data ({MARKER}); rebuild the map from src")
-
-
 HEAVY = Sound(
     files=tuple(f"Assets\\Sounds\\MonsterHuge_BaseFootstepFS0{i}.wav" for i in range(1, 9)),
     volume=(0.0, 2.0),
     pitch=(-2.0, 0.0),
 )
-# Operator 2026-11-18: the hero Viking's thump louder than the Goliath's.
-HEAVIER = Sound(files=HEAVY.files, volume=(4.0, 6.0), pitch=(-4.0, -2.0))
 LIGHT = Sound(
     files=tuple(f"Assets\\Sounds\\StoneZealot_Footstep0{i}.wav" for i in range(1, 10)),
     volume=(-8.0, -5.0),
@@ -171,26 +151,9 @@ FOOTFALL_UNITS = (
         ripple=(0.7, 0.7),
         sound=LIGHT,
     ),
-    # Landed Alt+4 hero Viking (operator 2026-11-18): the Goliath's thump,
-    # dust, splash and ripple, louder (Thor_Land layered) and sized x2 for
-    # its feet (model 0.85 x actor 3 = 2.55 vs the Goliath's 1.4). Its stock Ref_Hardpoint
-    # Left/Right are on the arms, so the feet are indexed. Foot bones: the
-    # lowest point of each leg in Walk (Bone_Box30 0.077, Bone_Box42 0.075);
-    # Walk comes from the m3 (VikingAssault_SwarmAnims.m3a: Stand Dance only).
-    FootfallUnit(
-        unit="VikingHero",
-        entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\terran\vikingassault\vikingassault.m3",
-        target=Path("Assets") / "Units" / "Terran" / "VikingAssault" / "VikingAssault.m3",
-        feet=(Foot(bone="Bone_Box30", tag="01"), Foot(bone="Bone_Box42", tag="02")),
-        dust=(2.5, 3.0),
-        splash=(2.5, 3.0),
-        ripple=(2.0, 2.0),
-        sound=HEAVIER,
-        model="VikingAssault",
-        actors=("SCOBAVikingHeroAssault",),
-        thumps=("Thor_Land",),
-    ),
 )
+# The stock models of FOOTFALL_UNITS (mapbuild/stock.py).
+STOCK = tuple(spec.entry for spec in FOOTFALL_UNITS)
 
 
 def event_name(index: int) -> str:
@@ -423,12 +386,6 @@ def merge_block(text: str, tag: str, ident: str, inner: str) -> str:
     return text[: match.start()] + block + text[match.end() :]
 
 
-def catalog(path: Path) -> str:
-    if path.exists():
-        return path.read_text(encoding="utf-8")
-    return '<?xml version="1.0" encoding="us-ascii"?>\n<Catalog>\n</Catalog>\n'
-
-
 def append(text: str, entries: str) -> str:
     if "</Catalog>" not in text:
         raise NoCatalogEnd
@@ -436,28 +393,28 @@ def append(text: str, entries: str) -> str:
 
 
 def write_data(root: Path, spec: FootfallUnit, times: list[list[float]]) -> None:
-    data = root / "Base.SC2Data" / "GameData"
-    models = data / "ModelData.xml"
-    text = merge_block(catalog(models), "CModel", spec.model_id, model_events_xml(spec, times))
-    models.write_text(append(text, fx_models_xml(spec)), encoding="utf-8")
-    sounds = data / "SoundData.xml"
-    sounds.write_text(append(catalog(sounds), sound_xml(spec)), encoding="utf-8")
+    data = Path("Base.SC2Data") / "GameData"
+    models = str(data / "ModelData.xml")
+    text = merge_block(document.read_catalog(root, models), "CModel", spec.model_id, model_events_xml(spec, times))
+    document.write(root, models, append(text, fx_models_xml(spec)))
+    sounds = str(data / "SoundData.xml")
+    document.write(root, sounds, append(document.read_catalog(root, sounds), sound_xml(spec)))
     filters = filters_xml(spec)
     if filters:
-        methods = data / "AttachMethodData.xml"
-        methods.write_text(append(catalog(methods), filters), encoding="utf-8")
-    actors = data / "ActorData.xml"
-    text = catalog(actors)
+        methods = str(data / "AttachMethodData.xml")
+        document.write(root, methods, append(document.read_catalog(root, methods), filters))
+    actors = str(data / "ActorData.xml")
+    text = document.read_catalog(root, actors)
     for actor in spec.actor_ids:
         text = merge_block(text, "CActorUnit", actor, unit_on_xml(spec, actor))
-    actors.write_text(append(text, fx_actors_xml(spec)), encoding="utf-8")
+    document.write(root, actors, append(text, fx_actors_xml(spec)))
 
 
 # --- build -------------------------------------------------------------------
 
 
-def generate_unit(root: Path, spec: FootfallUnit, temp_root: Path) -> None:
-    source = extract_model(spec.entry, temp_root)
+def generate_unit(root: Path, spec: FootfallUnit, source: Path) -> None:
+    """One unit's model copy and data; `source` is its extracted stock model."""
     model = m3.loadModel(str(source))
     print(f"{spec.unit}: attach points {add_points(model, spec.feet)}")
     target = root / spec.target
@@ -468,30 +425,10 @@ def generate_unit(root: Path, spec: FootfallUnit, temp_root: Path) -> None:
     write_data(root, spec, times)
 
 
-def generate(root: Path, force: bool) -> None:
-    marker = root / MARKER
-    if marker.exists() and not force and marker.read_text() == MARKER_VERSION:
-        return
-    if marker.exists():
-        raise AlreadyGenerated(root)
-    extract_root().mkdir(parents=True, exist_ok=True)
-    temp_root = Path(tempfile.mkdtemp(prefix="footfall-", dir=extract_root()))
-    try:
-        for spec in FOOTFALL_UNITS:
-            generate_unit(root, spec, temp_root)
-        marker.write_text(MARKER_VERSION)
-    finally:
-        shutil.rmtree(temp_root)
+def generate(root: Path, stock: Mapping[str, Path]) -> None:
+    """Every footfall unit into the map `root`, from the extracted `stock` (STOCK).
 
-
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--map", type=Path, required=True)
-    parser.add_argument("--force", action="store_true")
-    args = parser.parse_args()
-    generate(args.map.resolve(), args.force)
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+    It appends to the catalogs: the build runs it once on a fresh copy.
+    """
+    for spec in FOOTFALL_UNITS:
+        generate_unit(root, spec, stock[spec.entry])

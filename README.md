@@ -157,7 +157,8 @@ action rebuilds the map first.
 | `make host-test ARGS="<modules>"` | Run the named test modules with `unittest`, no rebuild. |
 | `scripts/playtest.sh unitscale [group]` | The unit scale in-game test (`stats`, `acquire`); only on the operator's word. |
 | `make measure-hit-volumes`, `measure-footprints`, `measure-rim-falls`, `measure-water-features`, `classic-skins` | The measuring tools; they write the committed data under `scripts/data/` or `src/`. `ARGS=` passes options. |
-| `make map-stage OUT=<folder>` | Expand the map into a folder without checks, to measure a changed map. |
+| `make map-stage OUT=<folder>` | Build the layers up to finish into a folder, without package, checks or publish, to measure a changed map. |
+| `SC2_BUILD_PROFILE=1 scripts/playtest.sh build`, then `make build-profile-report ARGS="<step> ..."` | Profile each build step; the report lists the heaviest calls of the named steps (`validate-models`, `finish-hd-textures`, ...). |
 
 The texture pipeline (`scripts/hd_textures.py`) runs from the viewer, which
 gives it the paths. By hand: `make hd-textures ARGS="<command> ..."`. See [SPEC-HD-TEXTURES](docs/specifications/SPEC-HD-TEXTURES.md),

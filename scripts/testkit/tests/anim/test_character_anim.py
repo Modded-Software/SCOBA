@@ -4,7 +4,7 @@ import re
 import unittest
 from pathlib import Path
 
-from character_anim_assets import AIM_DIRECTIONS
+from heroanim.assets import AIM_DIRECTIONS
 from heroanim.head import (
     HEAD_TILT_GROUP,
     HEAD_TILT_MAX_DEG,
@@ -100,7 +100,7 @@ class HeadAxisTest(unittest.TestCase):
     def test_bake_reads_the_axes_from_the_rig(self) -> None:
         head = (SCRIPTS / "heroanim" / "head.py").read_text(encoding="utf-8")
         self.assertIn("    nod_axis, pitch_sign = pitch_axis(model, head)\n", head)
-        source = (SCRIPTS / "character_anim_assets.py").read_text(encoding="utf-8")
+        source = (SCRIPTS / "heroanim" / "assets.py").read_text(encoding="utf-8")
         self.assertIn("    nod_axis, nod_sign = shared_pitch_axis(model, rig.pitch_bones)\n", source)
         self.assertIn("    head = make_head_groups(model, groups, rig.head_bone)\n", source)
 
@@ -299,9 +299,9 @@ class SlowWalkTest(unittest.TestCase):
     def test_alt_digit_keys_unchanged(self) -> None:
         # R-SLOW-7: hero switch and hall paint still require Alt.
         switch = app_text("systems", "hero_switch.galaxy")
-        for name, key in (("Tosh", "1"), ("Kerrigan", "2"), ("Scv", "3"), ("Viking", "4")):
+        for name, key in (("HeroSwitchTosh", "1"), ("HeroSwitchKerrigan", "2"), ("TestScv", "3"), ("TestViking", "4")):
             self.assertIn(
-                f"TriggerAddEventKeyPressed(gt_HeroSwitch{name}, 1, c_key{key}, true, "
+                f"TriggerAddEventKeyPressed(gt_{name}, 1, c_key{key}, true, "
                 "c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateRequire);",
                 switch,
             )

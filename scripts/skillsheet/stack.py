@@ -22,6 +22,7 @@ CATALOGS = {
     "model": ("modeldata.xml", "ModelData.xml", "CModel"),
     "weapon": ("weapondata.xml", "WeaponData.xml", "CWeapon"),
     "footprint": ("footprintdata.xml", "FootprintData.xml", "CFootprint"),
+    "upgrade": ("upgradedata.xml", "UpgradeData.xml", "CUpgrade"),
 }
 
 

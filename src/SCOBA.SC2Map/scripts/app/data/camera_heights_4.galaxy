@@ -2,8 +2,6 @@
 // Module: data/camera_heights_4
 
 void gf_CamHeightLoad4 () {
-    gf_CamHeightType("SMRaynorGun", 3.6070);
-    gf_CamHeightType("SMRaynorMarine", 100.3000);
     gf_CamHeightType("SMStetmann", 100.0000);
     gf_CamHeightType("SMTVStatic", 0.5407);
     gf_CamHeightType("SMTerran01FX", 1.0310);
@@ -482,4 +480,6 @@ void gf_CamHeightLoad4 () {
     gf_CamHeightType("ShortBridgeVertical", 1.6363);
     gf_CamHeightType("ShrineGuardian", 1.5025);
     gf_CamHeightType("SiegeBreaker", 1.1415);
+    gf_CamHeightType("SiegeBreakerSieged", 1.6214);
+    gf_CamHeightType("SiegeTank", 3.0440);
 }

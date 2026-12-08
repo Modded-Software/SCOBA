@@ -10,14 +10,14 @@ backs it. Section 8 lists what is assumed.
 ## 1. Build step
 
 Package `scripts/mapgen/waterfeatures/`. Entry:
-`build.apply_water_features(map_dir)`, called by `scripts/expand_map.py`
-after `expand_props` and before spores, resources, footprints and flora.
+`build.apply_water_features(map_dir)`, the build step `world/water features`
+(`scripts/mapbuild/layers.py`), after `expand_props` and before spores, resources, footprints and flora.
 Those steps then read the carved ground. The engine ground
 (`terrain/sync_height.py`) is baked later from the same height map.
 
 - `SC2_NO_WATER_FEATURES=1` skips the step.
-- Marker and report: `.water_features` in the built map. A second run on a
-  marked map does nothing.
+- Report: `water_features_report.txt` beside the built map (SPEC-BUILD 7).
+  The step runs once on a fresh staged map and leaves no marker.
 - Tuning: `config.py`. Units are 256-map cells.
 
 The step plans first and writes last. `plan.make` has no file access.
@@ -57,10 +57,9 @@ scale 2.0).
 `sites.py`.
 
 - A pipe mouth in the world: unit position + Rz(Rotation) x scale x tube
-  mouth. Scale = ModelData scale x placed Scale x the scale a later step
-  still applies (`build.pending_unit_scale`: 2.0 until
-  `.psi_destroyer_scaled` exists). Lip height = ground at the unit + tube
-  lip x scale.
+  mouth. Scale = ModelData scale x placed Scale. The Psi Destroyer scale
+  step runs before this one (SPEC-BUILD 3.2), so the placed Scale is
+  final. Lip height = ground at the unit + tube lip x scale.
 - A site: a water rectangle of a type in `SITE_WATER` (`Albion`) with a
   mouth within `MOUTH_REACH` 4.0.
 - Level, per water type: `DROP` 3.0 below the lowest lip of its sites.
@@ -271,11 +270,11 @@ plants on the rim look right is an operator check.
 
 ## 8. Assumptions unverified in the game
 
-- **Height spaces.** The plan works in ground space: the computed ground
-  of `flora/terrain.py` (`sync_height.vertex_z`). Doodad z and the water
-  height are written `GROUND_LIFT` 2.6 higher. `flora.lift` later adds
-  `DOODAD_LIFT` 1.85 to every non-flora absolute doodad, so the step
-  writes +0.75 while `.doodads_lifted` is absent (`build.doodad_rise`).
+- **Height spaces.** The plan works in ground space: the ground of
+  `terrain/ground.py`, with the offset the build calibrates once. Doodad z
+  and the water height are written `GROUND_LIFT` 2.6 higher. `flora.lift`
+  adds `DOODAD_LIFT` 1.85 to the non-flora absolute doodads before this
+  step runs (SPEC-BUILD 3.2), so the step writes the final height.
 - **Facing.** A placed object is drawn as Rz(Rotation) x scale x model.
   The model front is -y. A unit without Rotation is drawn as authored.
 - **Pipe base.** The decimator model stands on the computed ground at the
@@ -332,7 +331,7 @@ A screenshot decides nothing (AGENTS.md). Seen in screenshots, run
 sheet shows straight edges on the downhill side. Cause not found.
 
 One profile build crashed once with `TypeError: 'int' object is not
-iterable` in `expand_map.expand_heightmap`. Not reproduced in 14 further
+iterable` in `expand_heightmap` (then `expand_map.py`, now `mapbuild/terrain.py`). Not reproduced in 14 further
 calls. Cause unknown.
 
 | ID | State | Evidence |

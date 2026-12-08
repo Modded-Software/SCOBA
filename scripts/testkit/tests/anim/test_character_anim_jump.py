@@ -5,8 +5,8 @@ import re
 import unittest
 from pathlib import Path
 
-from character_anim_assets import AIM_DIRECTIONS
 from footfall.fx import FOOTFALL_UNITS, sound_xml
+from heroanim.assets import AIM_DIRECTIONS
 from jumpanim import bake as jump
 from jumpanim.bake import (
     AIR,
@@ -86,7 +86,7 @@ class JumpClipPlanTest(unittest.TestCase):
     def test_poses_come_from_the_hero_not_a_donor(self) -> None:
         self.assertEqual(JUMP_HEROES, frozenset({"tosh"}))
         self.assertFalse(hasattr(jump, "JUMP_DONORS"))
-        for name in ("jumpanim/bake.py", "jumpanim/kin.py", "jumpanim/ik.py", "character_anim_assets.py"):
+        for name in ("jumpanim/bake.py", "jumpanim/kin.py", "jumpanim/ik.py", "heroanim/assets.py"):
             text = (SCRIPTS / name).read_text(encoding="utf-8").lower()
             self.assertNotIn("spectre.m3", text, name)
             self.assertNotIn("unload end", text.replace("no donor", ""), name)

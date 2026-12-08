@@ -4,12 +4,12 @@ Each planned entry is merged into the map's one entry with that id, or added
 when the map has none. A map line for a field the tool owns fails the build
 (R-USC-10): the tool replaces the hand values, it does not stack on them.
 The slow death files are made from the game storage, as slow_death_assets
-does. A marker makes a second run a no-op (R-USC-2).
+does. A second run is a no-op (R-USC-2): the tool's note in the catalogs
+says the map has the plan. The report goes beside the map (mapbuild/reports.py).
 """
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
 import tempfile
@@ -18,8 +18,9 @@ from pathlib import Path, PureWindowsPath
 from xml.sax.saxutils import quoteattr
 
 from hdtex.sc2.casc import Casc
+from mapbuild import document, reports
 from mapgen.footprints.catalog import append_catalog
-from slow_death_assets import generate_model
+from mapgen.slow_death_assets import generate_model
 
 from . import config
 from .entries import Death, Entry, Field, Plan
@@ -33,6 +34,8 @@ CATALOG_FILES = {
     "weapon": "WeaponData.xml",
     "effect": "EffectData.xml",
     "footprint": "FootprintData.xml",
+    "abil": "AbilData.xml",
+    "upgrade": "UpgradeData.xml",
 }
 NOTE = "<!-- unit scale: scripts/mapgen/unitscale (REQ-UNIT-SCALE) -->"
 INDENT = "        "
@@ -115,18 +118,44 @@ def merge(text: str, entry: Entry, path: Path) -> str:
     return text[: match.end()] + body + text[close:]
 
 
+def hand_values(map_dir: Path, plan: Plan) -> list[str]:
+    """Every map line that sets a field the plan owns (R-USC-10), as text."""
+    data_dir = Path(map_dir) / "Base.SC2Data" / "GameData"
+    out: list[str] = []
+    for entry in plan.entries:
+        path = data_dir / CATALOG_FILES[entry.catalog]
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        for match in _entry_pattern(entry.id).finditer(text):
+            if match.group(2) == "/":
+                continue
+            close = text.index(f"</{match.group(1)}>", match.end())
+            children = list(ET.fromstring(f"<x>{text[match.end() : close]}</x>"))
+            out.extend(
+                f"{path.name} {entry.id} {ET.tostring(child, encoding='unicode').strip()}"
+                for f in entry.fields
+                for child in children
+                if not f.replace and same_field(child, f)
+            )
+    return out
+
+
 def write_entries(data_dir: Path, entries: tuple[Entry, ...]) -> int:
+    """Merge every catalog first, then write them: a hand value stops the
+    apply before any catalog holds the note (R-USC-2)."""
     by_file: dict[str, list[Entry]] = {}
     for entry in entries:
         by_file.setdefault(CATALOG_FILES[entry.catalog], []).append(entry)
+    merged: dict[str, str] = {}
     for name, group in sorted(by_file.items()):
         path = data_dir / name
-        if not path.exists():
-            append_catalog(path, "")
-        text = path.read_text(encoding="utf-8")
+        text = document.read_catalog(data_dir, name)
         for entry in group:
             text = merge(text, entry, path)
-        path.write_text(text, encoding="utf-8")
+        merged[name] = text
+    for name, text in merged.items():
+        document.write(data_dir, name, text)
     return len(entries)
 
 
@@ -144,23 +173,26 @@ def make_deaths(map_dir: Path, deaths: tuple[Death, ...]) -> None:
         shutil.rmtree(scratch, ignore_errors=True)
 
 
+def applied(data_dir: Path, plan: Plan) -> bool:
+    """The map has the plan: the tool's note stands in a catalog it writes (R-USC-2)."""
+    names = sorted({CATALOG_FILES[entry.catalog] for entry in plan.entries})
+    return any((data_dir / name).is_file() and NOTE in (data_dir / name).read_text(encoding="utf-8") for name in names)
+
+
 def apply(map_dir: Path, plan: Plan | None = None, deaths: bool = True) -> bool:
-    """Apply the plan; False when the map has it already."""
+    """Apply the plan; False when the map has it already. The report goes beside the map."""
     map_dir = Path(map_dir)
-    marker = map_dir / config.MARKER
-    if marker.exists():
-        return False
     if plan is None:
         plan = Plan.model_validate_json(config.PLAN.read_text(encoding="utf-8"))
         if plan.profiles_sha != sha(config.PROFILES.read_text(encoding="utf-8")):
             raise StalePlan
     data_dir = map_dir / "Base.SC2Data" / "GameData"
-    count = write_entries(data_dir, plan.entries)
+    if applied(data_dir, plan):
+        return False
+    write_entries(data_dir, plan.entries)
     if plan.footprints:
         append_catalog(data_dir / "FootprintData.xml", "".join(xml for _, xml in plan.footprints))
     if deaths:
         make_deaths(map_dir, plan.deaths)
-    (map_dir / config.REPORT).write_text(report_text(plan), encoding="utf-8")
-    note = {"entries": count, "footprints": len(plan.footprints), "deaths": len(plan.deaths), "sha": plan.profiles_sha}
-    marker.write_text(json.dumps(note, sort_keys=True) + "\n", encoding="utf-8")
+    reports.write(map_dir, config.REPORT, report_text(plan))
     return True

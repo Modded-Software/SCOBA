@@ -1,4 +1,4 @@
-"""Hero save checks for scripts/validate-map.py (REQ-PROGRESSION 3.6,
+"""Hero save checks for scripts/mapbuild/validate.py (REQ-PROGRESSION 3.6,
 SPEC-PROGRESSION 8).
 
 The played map has the save on, its bank listed for each hero seat, and

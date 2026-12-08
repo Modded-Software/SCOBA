@@ -8,7 +8,7 @@ allowed, with rocks on the bottom; decorative, walkable; rock waterfalls at
 the rim only.
 
 Lengths are world units of the built 256 map. Heights are ground space
-(waterfeatures/build.py doodad_rise).
+(terrain/ground.py); doodads are written GROUND_LIFT higher.
 """
 
 from __future__ import annotations
@@ -82,4 +82,4 @@ ROCK_FALL_CLEAR = 0.9  # from where a rock waterfall's streams land
 ROCK_SINK = 0.1
 ROCK_TRIES = 24
 
-MARKER = ".rim_falls"
+REPORT = "rim_falls_report.txt"  # beside the map (mapbuild/reports.py)

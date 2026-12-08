@@ -1,7 +1,10 @@
 // Unit scale test (REQ-UNIT-SCALE). Written, run only on the operator's
 // word (O-USC-6). Groups:
 //   stats   - the catalog values of every planned unit and weapon, as the
-//             engine reads them; sight and armor for the negative case;
+//             engine reads them (ladder units: speed, height, sight, armor
+//             and walk pace too); stock sight and armor for the negative case;
+//   supply  - R-USC-49: gf_BaseAiSupplySet called directly, every player's
+//             supply limit and supply made read back;
 //   acquire - R-USC-14 / O-USC-7: does a scaled weapon acquire and hit a
 //             target past its stock range? A Missile Turret against a
 //             stunned Mutalisk, a Planetary Fortress against a stunned
@@ -116,8 +119,11 @@ void gf_UscStats () {
         gf_UscField(lv_u + "PlacementFootprint", c_gameCatalogUnit, lv_u, "PlacementFootprint");
         gf_UscField(lv_u + "Sight", c_gameCatalogUnit, lv_u, "Sight");
         gf_UscField(lv_u + "LifeArmor", c_gameCatalogUnit, lv_u, "LifeArmor");
+        gf_UscField(lv_u + "Speed", c_gameCatalogUnit, lv_u, "Speed");
+        gf_UscField(lv_u + "Height", c_gameCatalogUnit, lv_u, "Height");
         if (CatalogEntryIsValid(c_gameCatalogActor, lv_u)) {
             gf_UscField(lv_u + "Scale", c_gameCatalogActor, lv_u, "Scale");
+            gf_UscField(lv_u + "WalkAnimMoveSpeed", c_gameCatalogActor, lv_u, "WalkAnimMoveSpeed");
         }
         lv_i += 1;
         lv_u = StringWord(gv_uscUnits, lv_i);
@@ -195,6 +201,23 @@ void gf_UscAcquire () {
     gf_UscCleanup();
 }
 
+// R-USC-49: gf_BaseAiSupplySet called directly; the limit and the supply
+// made of every player as the engine has them (A8: a limit above 200).
+void gf_UscSupply () {
+    string lv_s = "supply";
+    int lv_p;
+
+    gf_BaseAiSupplySet();
+    Wait(0.5, c_timeGame);
+    for (lv_p = 1; lv_p < c_BASE_AI_PLAYERS; lv_p += 1) {
+        BankValueSetFromInt(gv_dbgBank, lv_s, "p" + IntToString(lv_p) + "Limit", PlayerGetPropertyInt(lv_p, c_playerPropSuppliesLimit));
+        BankValueSetFromInt(gv_dbgBank, lv_s, "p" + IntToString(lv_p) + "Made", PlayerGetPropertyInt(lv_p, c_playerPropSuppliesMade));
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "players", c_BASE_AI_PLAYERS - 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "done", true);
+    BankSave(gv_dbgBank);
+}
+
 bool gt_UscTest_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
@@ -218,6 +241,9 @@ bool gt_UscTest_Func (bool testConds, bool runActions) {
     }
     if (gf_DbgGroup("acquire")) {
         gf_UscAcquire();
+    }
+    if (gf_DbgGroup("supply")) {
+        gf_UscSupply();
     }
     BankValueSetFromInt(gv_dbgBank, "meta", "realClicks", gv_dbgRealClicks);
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);

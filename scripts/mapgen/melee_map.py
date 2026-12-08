@@ -16,6 +16,7 @@ import re
 import struct
 from pathlib import Path
 
+from mapbuild import document
 from mapgen.player_slots import LANES, Record, find_records
 
 
@@ -109,11 +110,7 @@ def patch_mapinfo(data: bytes, owners: list[int]) -> bytes:
 def apply(map_dir: Path) -> None:
     regions = (map_dir / "Regions").read_text(encoding="utf-8")
     points = start_points(regions)
-    objects = map_dir / "Objects"
-    raw = objects.read_bytes()
-    newline = "\r\n" if b"\r\n" in raw else "\n"
-    text = raw.decode("utf-8").replace("\r\n", "\n")
-    objects.write_bytes(patch_objects(text, points).replace("\n", newline).encode("utf-8"))
+    document.write(map_dir, document.OBJECTS, patch_objects(document.read(map_dir, document.OBJECTS), points))
     mapinfo = map_dir / "MapInfo"
     mapinfo.write_bytes(patch_mapinfo(mapinfo.read_bytes(), sorted(points)))
 
@@ -166,7 +163,7 @@ def _depot_errors(objects: str) -> list[str]:
 
 def check(map_dir: Path) -> list[str]:
     """Validator: start points, record pointers, depot owners."""
-    objects = (map_dir / "Objects").read_text(encoding="utf-8")
+    objects = document.read(map_dir, document.OBJECTS)
     want = start_points((map_dir / "Regions").read_text(encoding="utf-8"))
     data = (map_dir / "MapInfo").read_bytes()
     return [*_start_errors(objects, want), *_record_errors(data, want), *_depot_errors(objects)]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import tempfile
 import unittest
@@ -10,8 +11,10 @@ from pathlib import Path
 import numpy as np
 
 import workpaths
-from flora import terrain
-from flora.lift import SINK_MARKER, sink_text, sink_trees, tree_sink
+from flora.lift import sink_text, sink_trees, tree_sink
+from mapbuild import reports
+from terrain import ground
+from testkit.tests.built_map import BuiltMapCase
 from testkit.tests.textmatch import must_search
 
 ABS = '        <Flag Index="HeightAbsolute" Value="1"/>\n'
@@ -53,35 +56,34 @@ class TreeSinkTest(unittest.TestCase):
         self.assertEqual(count, 3)
         self.assertEqual([z_of(out, i) for i in range(1, 7)], [10.0, 9.0, 8.0, 8.0, 10.0, 10.0])
 
-    def test_once(self) -> None:
+    def test_the_step_sinks_and_leaves_no_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp) / "m"
+            root.mkdir()
             (root / "Objects").write_text(f"<PlacedObjects>\n{tree(1, 7.0)}</PlacedObjects>\n", encoding="utf-8")
             self.assertEqual(sink_trees(root), 1)
-            self.assertEqual(sink_trees(root), 0)
-            self.assertTrue((root / SINK_MARKER).exists())
             self.assertEqual(z_of((root / "Objects").read_text(encoding="utf-8"), 1), 8.0)
+            # Negative: no marker beside Objects, in the map or out of it.
+            self.assertEqual([p.name for p in root.iterdir()], ["Objects"])
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["m"])
 
-    def test_calibration_ignores_the_sink(self) -> None:
+    def test_calibration_comes_before_the_sink(self) -> None:
         raw = np.zeros((20, 20))
         before = tree(1, 3.0, 10.0) + tree(2, 5.0, 10.0) + tree(3, 7.0, 10.0)
         after, _ = sink_text(before)
-        self.assertEqual(terrain._offset(raw, 1.0, before), 10.0)
-        self.assertEqual(terrain._offset(raw, 1.0, after, sunk=True), 10.0)
-        # Negative: without the correction the calibration moves.
-        self.assertEqual(terrain._offset(raw, 1.0, after), 9.0)
+        self.assertEqual(ground.fit_offset(raw, 1.0, before), 10.0)
+        # Negative: a fit on the sunk trees moves. The build fits once, at the
+        # end of the terrain layer, before the sink (mapbuild/layers.py).
+        self.assertEqual(ground.fit_offset(raw, 1.0, after), 9.0)
 
 
-class BuiltMapTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.BUILT = workpaths.path("SC2_BUILT_MAP")
-        if not (self.BUILT / SINK_MARKER).exists():
-            self.skipTest("built map has no sunk trees; run scripts/playtest.sh build")
+class BuiltMapTest(BuiltMapCase):
+    BUILT = (("Objects",),)
 
     def test_built_trees_are_sunk(self) -> None:
-        built = (self.BUILT / "Objects").read_text(encoding="utf-8")
-        marker = (self.BUILT / SINK_MARKER).read_text(encoding="utf-8")
-        sunk = int(must_search(r"sunk=(\d+)", marker).group(1))
+        built_map = workpaths.path("SC2_BUILT_MAP")
+        built = (built_map / "Objects").read_text(encoding="utf-8")
+        sunk = json.loads(reports.read(built_map, reports.STEPS))["world/tree sink"]
         big = 0
         for m in re.finditer(r"<ObjectDoodad\b[^>]*>.*?</ObjectDoodad>", built, re.DOTALL):
             block = m.group(0)

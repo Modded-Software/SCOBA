@@ -76,5 +76,4 @@ ZONE_LABELS = {
     "Brakk": "Brakk Camp",
     "InfestedTank": "Infested Tank Camp",
 }
-REPORT = "base_sites_report.txt"
-MARKER = ".resources_applied"
+REPORT = "base_sites_report.txt"  # beside the map (mapbuild/reports.py)

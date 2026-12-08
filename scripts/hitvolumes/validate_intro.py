@@ -1,4 +1,4 @@
-"""Map checks split out of validate-map.py: gameplay actors, the intro
+"""Map checks of mapbuild/validate.py: gameplay actors, the intro
 (SPEC-INTRO 3.12) and the pod Birth path (SPEC-HERO-DROP 3)."""
 
 from __future__ import annotations

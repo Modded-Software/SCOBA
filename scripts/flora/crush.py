@@ -11,7 +11,8 @@ apply_flora writes the real one into the built map.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import math
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -30,8 +31,13 @@ SIZE_REF = 3.0  # family spacing of a "size 1" plant; effect size = scale * spac
 
 # A placed plant: (kind, x, y, z, scale, doodad id).
 type Crushable = tuple[str, float, float, float, float, int]
-# A table row: (bucket, kind index, x, y, z, effect size, doodad id).
-type Row = tuple[int, int, float, float, float, float, int]
+# A table row: (bucket, kind index, x, y, z, effect size, doodad id, sink depth).
+type Row = tuple[int, int, float, float, float, float, int, float]
+# Model height by family (flora/heights.py, scripts/data/flora_heights.json).
+type Heights = Mapping[str, float]
+NO_HEIGHTS: Heights = {}
+SINK_MARGIN = 0.2  # a crushed plant ends this far below the ground
+SINK_FALLBACK = 5.0  # height of a family not measured: taller than every measured one
 
 
 def effect_size(kind: str, scale: float) -> float:
@@ -39,14 +45,20 @@ def effect_size(kind: str, scale: float) -> float:
     return round(scale * config.FAMILIES[kind].spacing / SIZE_REF, 3)
 
 
+def sink_depth(kind: str, scale: float, heights: Heights) -> float:
+    """How far a crushed plant sinks: its model height times its scale, plus a
+    margin, so it ends fully under the ground (operator 2026-12-07)."""
+    return round(heights.get(kind, SINK_FALLBACK) * scale + SINK_MARGIN, 3)
+
+
 def bucket(x: float, y: float) -> int:
     return min(GRID - 1, max(0, int(y // BUCKET))) * GRID + min(GRID - 1, max(0, int(x // BUCKET)))
 
 
-def table(plants: Sequence[Crushable]) -> list[Row]:
+def table(plants: Sequence[Crushable], heights: Heights = NO_HEIGHTS) -> list[Row]:
     """The rows of the crushable plants, in bucket order."""
     rows = [
-        (bucket(x, y), CRUSH_KINDS.index(k), x, y, z, effect_size(k, s), ident)
+        (bucket(x, y), CRUSH_KINDS.index(k), x, y, z, effect_size(k, s), ident, sink_depth(k, s, heights))
         for k, x, y, z, s, ident in plants
         if k in CRUSH_KINDS
     ]
@@ -87,10 +99,16 @@ def water_spans(terrain: Terrain) -> Water:
 
 
 NO_WATER: Water = []
+# Placed doodad Rotation (radians, Objects) by doodad id; the crush sink
+# turns the doodad from its own facing (systems/crush.galaxy, gf_CrushSinkPose).
+type Yaws = Mapping[int, float]
+NO_YAWS: Yaws = {}
 
 
-def galaxy(plants: Sequence[Crushable], water: Water = NO_WATER) -> str:
-    rows = table(plants)
+def galaxy(
+    plants: Sequence[Crushable], water: Water = NO_WATER, yaws: Yaws = NO_YAWS, heights: Heights = NO_HEIGHTS
+) -> str:
+    rows = table(plants, heights)
     n = len(rows)
     starts = [0] * (GRID * GRID)
     lens = [0] * (GRID * GRID)
@@ -101,7 +119,8 @@ def galaxy(plants: Sequence[Crushable], water: Water = NO_WATER) -> str:
     stmts = [
         f"    gv_crushX[{i}] = {x:.3f}; gv_crushY[{i}] = {y:.3f}; gv_crushZ[{i}] = {z:.3f};"
         f" gv_crushKind[{i}] = {k}; gv_crushS[{i}] = {s:.3f}; gv_crushId[{i}] = {ident};"
-        for i, (_b, k, x, y, z, s, ident) in enumerate(rows)
+        f" gv_crushYaw[{i}] = {math.degrees(yaws.get(ident, 0.0)):.2f}; gv_crushDepth[{i}] = {depth:.3f};"
+        for i, (_b, k, x, y, z, s, ident, depth) in enumerate(rows)
     ]
     stmts.extend(
         f"    gv_crushStart[{b}] = {starts[b]}; gv_crushLen[{b}] = {lens[b]};" for b in range(GRID * GRID) if lens[b]
@@ -118,6 +137,8 @@ def galaxy(plants: Sequence[Crushable], water: Water = NO_WATER) -> str:
         f"int[{max(n, 1)}] gv_crushKind;",
         f"fixed[{max(n, 1)}] gv_crushS;",
         f"int[{max(n, 1)}] gv_crushId;",
+        f"fixed[{max(n, 1)}] gv_crushYaw;",
+        f"fixed[{max(n, 1)}] gv_crushDepth;",
         f"bool[{max(n, 1)}] gv_crushGone;",
         f"int[{GRID * GRID}] gv_crushStart;",
         f"int[{GRID * GRID}] gv_crushLen;",

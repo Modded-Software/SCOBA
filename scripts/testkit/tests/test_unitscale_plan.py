@@ -111,10 +111,32 @@ class PlanTest(unittest.TestCase):
         self.assertNotIn("weapon LongboltMissile", skipped)
         self.assertNotIn("model CommandCenterDeath", skipped)
 
-    def test_sight_armor_and_build_time_stay_stock(self) -> None:
+    def fields_of(self, cls_name: str, ident: str) -> dict[tuple[str, str | None], tuple[str | None, str]]:
+        """(tag, index) -> (value, stock) of one plan entry."""
+        for entry in self.plan.entries:
+            if (entry.cls, entry.id) == (cls_name, ident):
+                return {(f.tag, f.attr("index")): (f.attr("value"), f.stock) for f in entry.fields}
+        return {}
+
+    def test_buildings_keep_sight_and_armor_and_no_build_time_scales(self) -> None:
+        # O-USC-2 for the buildings; build time stays stock for every unit (R-USC-44).
+        for unit in ("CommandCenter", "SupplyDepot", "Barracks", "MissileTurret", "Bunker"):
+            tags = {tag for tag, _ in self.fields_of("CUnit", unit)}
+            self.assertFalse(tags & {"Sight", "LifeArmor", "Speed", "Height"}, unit)
         tags = {f.tag for e in self.plan.entries for f in e.fields}
-        for kept in ("Sight", "LifeArmor", "CostTime"):
-            self.assertNotIn(kept, tags)
+        self.assertNotIn("CostTime", tags)
+        self.assertNotIn("Acceleration", tags)
+
+    def test_ladder_units_scale_sight_armor_and_speed_by_their_factor(self) -> None:
+        # R-USC-43: Thor costs 6 supply, so 6x.
+        thor = self.fields_of("CUnit", "Thor")
+        for tag in ("Sight", "LifeArmor", "Speed"):
+            value, stock = thor[(tag, None)]
+            self.assertIsNotNone(value, tag)
+            self.assertAlmostEqual(float(value or 0), float(stock) * 6, places=3, msg=tag)
+        # Negative: a factor-1 unit (SCV) has no entry at all (R-USC-40).
+        self.assertNotIn("SCV", self.plan.units)
+        self.assertEqual(self.fields_of("CUnit", "SCV"), {})
 
     def test_shared_entries_are_skipped_with_a_reason(self) -> None:
         self.assertTrue(self.plan.skipped)

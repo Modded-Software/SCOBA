@@ -2,9 +2,12 @@
 
 apply() runs after melee_map and before footprints (R-BASE-31): plan on bare
 terrain, move trees and units out of the lines, write the piles, the site
-table `scripts/app/data/base_sites.galaxy` and a report.
+table `scripts/app/data/base_sites.galaxy` and a report beside the map
+(mapbuild/reports.py). It returns the halls and zones (`Placed`), which the
+later steps and the validator take from the build context.
 check() is the validator: line counts, pile counts, the hall gap, no
 overlap, no tree or unit in a keep-out, the table equal to the placed sites.
+read_placed() reads the halls and zones of a built map from its report.
 """
 
 from __future__ import annotations
@@ -15,7 +18,9 @@ from pathlib import Path
 
 from flora import config as flora_config
 from flora import terrain as terrain_mod
+from mapbuild import document, reports
 from project_root import project_root
+from records import Frozen
 
 from . import config
 from . import zones as zones_mod
@@ -90,48 +95,70 @@ def report(p: Plan, moved: Sequence[Moved], problems: Sequence[str], zones: list
     return "\n".join(rows) + "\n"
 
 
-def apply(map_dir: Path) -> bool:
-    map_dir = Path(map_dir)
-    marker = map_dir / config.MARKER
-    if marker.exists():
-        return False
-    objects = map_dir / "Objects"
-    raw = objects.read_bytes()
-    newline = "\r\n" if b"\r\n" in raw else "\n"
-    text = raw.decode("utf-8").replace("\r\n", "\n")
-    if 'UnitType="MineralField"' in text or 'UnitType="VespeneGeyser"' in text:
-        raise HasResources
-    p = plan(map_dir)
-    # Zones from the source positions, before any unit is fitted.
-    zones = zones_mod.anchors(text, (map_dir / "Regions").read_text(encoding="utf-8"))
-    g = ground(map_dir)
-    terrain = terrain_mod.load(map_dir)
-    # New spots need pathable ground only: the camps stand in water.
-    text, moved, fit_problems = fit(text, keepout(p.lines(), g.good.shape[0]), terrain.pathable, terrain)
-    problems = p.problems + fit_problems
-    (map_dir / config.REPORT).write_text(report(p, moved, problems, zones), encoding="utf-8")
-    if problems:
-        raise ResourcesFailed(problems)
-    end = text.rindex("</PlacedObjects>")
-    first_id = max(int(v) for v in re.findall(r'\bId="(\d+)"', text)) + 1
-    text = text[:end] + objects_xml(p.lines(), first_id) + text[end:]
-    objects.write_bytes(text.replace("\n", newline).encode("utf-8"))
-    (map_dir / config.DATA_FILE).write_text(galaxy(p.sites), encoding="utf-8")
-    (map_dir / config.ZONE_FILE).write_text(zones_mod.galaxy(zones), encoding="utf-8")
-    marker.write_text(f"lines={len(p.lines())} moved={len(moved)}\n", encoding="utf-8")
-    return True
+class Placed(Frozen):
+    """What the resource step placed (its value in the build context): line halls and zones, in order."""
+
+    halls: tuple[tuple[str, Cell], ...]
+    zones: tuple[zones_mod.Zone, ...]
+
+    def hall_points(self) -> tuple[Point, ...]:
+        return tuple((float(x), float(y)) for _name, (x, y) in self.halls)
 
 
-def placed_lines(map_dir: Path) -> list[Line]:
-    """Lines from the report halls and the placed piles: each pile to its nearest hall."""
-    rows = (map_dir / config.REPORT).read_text(encoding="utf-8").splitlines()
+class NoReport(ValueError):
+    def __init__(self, map_dir: Path) -> None:
+        super().__init__(f"no {reports.path(map_dir, config.REPORT)}: build the map first")
+
+
+def placed_of(rows: Sequence[str]) -> Placed:
+    """The halls and zones of a report's rows."""
     halls: list[tuple[str, Cell]] = []
     for row in rows:
         if row.startswith("line "):
             _l, name, _h, xy = row.split()
             x, y = xy.split(",")
             halls.append((name, (int(x), int(y))))
-    text = (map_dir / "Objects").read_text(encoding="utf-8")
+    return Placed(halls=tuple(halls), zones=tuple(zones_mod.from_report(list(rows))))
+
+
+def read_placed(map_dir: Path) -> Placed:
+    """What the build placed in a built map, from its report beside the map: for tools and tests."""
+    path = reports.path(map_dir, config.REPORT)
+    if not path.is_file():
+        raise NoReport(Path(map_dir))
+    return placed_of(path.read_text(encoding="utf-8").splitlines())
+
+
+def apply(map_dir: Path, offset: float) -> Placed:
+    """Run once on the staged map. `offset`: the ground offset (terrain.ground)."""
+    map_dir = Path(map_dir)
+    text = document.read(map_dir, document.OBJECTS)
+    if 'UnitType="MineralField"' in text or 'UnitType="VespeneGeyser"' in text:
+        raise HasResources
+    p = plan(map_dir, offset)
+    # Zones from the source positions, before any unit is fitted.
+    zones = zones_mod.anchors(text, (map_dir / "Regions").read_text(encoding="utf-8"))
+    g = ground(map_dir, offset)
+    terrain = terrain_mod.load(map_dir, offset)
+    # New spots need pathable ground only: the camps stand in water.
+    text, moved, fit_problems = fit(text, keepout(p.lines(), g.good.shape[0]), terrain.pathable, terrain)
+    problems = p.problems + fit_problems
+    text_report = report(p, moved, problems, zones)
+    reports.write(map_dir, config.REPORT, text_report)
+    if problems:
+        raise ResourcesFailed(problems)
+    end = text.rindex("</PlacedObjects>")
+    first_id = max(int(v) for v in re.findall(r'\bId="(\d+)"', text)) + 1
+    text = text[:end] + objects_xml(p.lines(), first_id) + text[end:]
+    document.write(map_dir, document.OBJECTS, text)
+    (map_dir / config.DATA_FILE).write_text(galaxy(p.sites), encoding="utf-8")
+    (map_dir / config.ZONE_FILE).write_text(zones_mod.galaxy(zones), encoding="utf-8")
+    return placed_of(text_report.splitlines())
+
+
+def placed_lines(map_dir: Path, halls: Sequence[tuple[str, Cell]]) -> list[Line]:
+    """Lines from the placed halls and piles: each pile to its nearest hall."""
+    text = document.read(map_dir, document.OBJECTS)
     fields: dict[str, list[Point]] = {name: [] for name, _h in halls}
     geysers: dict[str, list[Point]] = {name: [] for name, _h in halls}
     for _i, pos, kind in PILE.findall(text):
@@ -171,12 +198,11 @@ def _table(path: Path) -> str:
     return path.read_text(encoding="utf-8").replace("\r\n", "\n") if path.exists() else ""
 
 
-def check(map_dir: Path) -> list[str]:
+def check(map_dir: Path, placed: Placed) -> list[str]:
+    """The validator: `placed` is the resource step's value."""
     map_dir = Path(map_dir)
-    if not (map_dir / config.REPORT).exists():
-        return [f"resources: no {config.REPORT}"]
     errors = []
-    lines = placed_lines(map_dir)
+    lines = placed_lines(map_dir, placed.halls)
     mains = [ln for ln in lines if ln.name.startswith("main")]
     sites = [ln for ln in lines if not ln.name.startswith("main")]
     if len(mains) != config.MAIN_COUNT or len(sites) != config.SITE_COUNT:
@@ -184,13 +210,12 @@ def check(map_dir: Path) -> list[str]:
             f"resources: {len(mains)} mains, {len(sites)} sites; want {config.MAIN_COUNT}, {config.SITE_COUNT}"
         )
     errors += _line_problems(lines)
-    text = (map_dir / "Objects").read_text(encoding="utf-8")
+    text = document.read(map_dir, document.OBJECTS)
     errors += [f"resources: {x}" for x in inside(text, keepout(lines, flora_config.MAP_CELLS))]
     if _table(map_dir / config.DATA_FILE) != galaxy(sites):
         errors.append(f"resources: {config.DATA_FILE} does not match the placed sites")
-    rows = (map_dir / config.REPORT).read_text(encoding="utf-8").splitlines()
     zone_have = _table(map_dir / config.ZONE_FILE)
-    errors += [f"resources: {x}" for x in zones_mod.check(zones_mod.from_report(rows), zone_have)]
+    errors += [f"resources: {x}" for x in zones_mod.check(list(placed.zones), zone_have)]
     return errors
 
 

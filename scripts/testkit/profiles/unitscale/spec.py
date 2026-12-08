@@ -1,8 +1,12 @@
 """Unit scale test (REQ-UNIT-SCALE). Written; run only on the operator's word (O-USC-6).
 
-stats: every value the plan writes for a unit, its actor Scale and its
-weapons, read back from the engine catalogs. Negative: Sight and LifeArmor
-stay as the stock stack plus the map (O-USC-2).
+stats: every value the plan writes for a unit, its actor Scale and walk
+pace, and its weapons, read back from the engine catalogs. Negative: a
+field the plan leaves (building sight and armor, O-USC-2) keeps the stock
+stack plus the map.
+
+supply: R-USC-49, gf_BaseAiSupplySet called directly; limit and supply made
+300 for players 1 to 15. Negative: none left at 200.
 
 acquire: R-USC-14 / O-USC-7. Whether the scaled weapon acquires and hits a
 target past its stock range is unconfirmed; the raw order, target, range and
@@ -29,11 +33,15 @@ from testkit.runner import TestContext, TestRunSpec
 
 ROOT = project_root()
 PROFILE = "unitscale"
-GROUPS = ("stats", "acquire")
+GROUPS = ("stats", "acquire", "supply")
 UNIT_FIELDS = {"LifeMax", "EnergyMax", "Food", "Radius", "Footprint", "PlacementFootprint"}
+# Ladder units also scale these (R-USC-43); a unit without one in the plan keeps the stock value.
+SCALED_OR_KEPT = ("Sight", "LifeArmor", "Speed", "Height")
+ACTOR_FIELDS = {"Scale", "WalkAnimMoveSpeed"}
 COST_KEYS = {"Minerals": "CostMinerals", "Vespene": "CostVespene"}
 WEAPON_FIELDS = {"Range", "MinScanRange"}
-KEPT = ("Sight", "LifeArmor")
+SUPPLY_MAX = 300  # c_SUPPLY_MAX, systems/base/base_ai (R-USC-49)
+OLD_SUPPLY_MAX = 200
 TOL = 1e-3
 # Scaled ranges x 100 (stock 7 and 6, weapon x3).
 RANGE100 = {"turret": 2100, "fort": 1800}
@@ -113,13 +121,13 @@ def _entry_keys(entry: Entry, units: set[str]) -> dict[str, str]:
         if value is None:
             continue
         if entry.cls == "CUnit" and entry.id in units:
-            if f.tag in UNIT_FIELDS:
+            if f.tag in UNIT_FIELDS or f.tag in SCALED_OR_KEPT:
                 out[entry.id + f.tag] = value
             elif f.tag == "CostResource" and f.attr("index") in COST_KEYS:
                 out[entry.id + COST_KEYS[f.attr("index") or ""]] = value
-        elif entry.catalog == "actor" and entry.id in units and f.tag == "Scale":
-            out[entry.id + "Scale"] = value
-        elif entry.catalog == "weapon" and f.tag in WEAPON_FIELDS:
+        elif (entry.catalog == "actor" and entry.id in units and f.tag in ACTOR_FIELDS) or (
+            entry.catalog == "weapon" and f.tag in WEAPON_FIELDS
+        ):
             out[entry.id + f.tag] = value
     return out
 
@@ -127,19 +135,38 @@ def _entry_keys(entry: Entry, units: set[str]) -> dict[str, str]:
 def check_stats(checks: Checks, plan: Plan) -> None:
     s = "stats"
     checks.true(s, "", "done")
-    for key, want in sorted(wanted(plan).items()):
+    want = wanted(plan)
+    for key, value in sorted(want.items()):
         got = checks.value(s, "", key)
-        checks.report(s, key, same(got, want), f"got={got} want={want}")
-    # Negative (O-USC-2): sight and armor are not scaled.
+        checks.report(s, key, same(got, value), f"got={got} want={value}")
+    # Negative: a field the plan leaves keeps the stock stack plus the map
+    # (O-USC-2 for the buildings; a ladder unit's zero armor, a ground unit's height).
     stack = load(workpaths.path("SC2RES") / "extract", ROOT / "src" / "SCOBA.SC2Map", "unit")
     for unit in plan.units:
-        for field in KEPT:
+        for field in SCALED_OR_KEPT:
+            if unit + field in want:
+                continue
             stock = stack.first(unit, field)
             got = checks.value(s, "", unit + field)
             if stock is None:
                 checks.raw(s, "", [unit + field])
                 continue
             checks.report(s, f"{unit}{field} kept", same(got, stock), f"got={got} stock={stock}")
+
+
+def check_supply(checks: Checks) -> None:
+    """R-USC-49: every player 1 to 15 has the limit and the supply made 300."""
+    s = "supply"
+    checks.true(s, "", "done")
+    players = checks.whole(s, "", "players")
+    checks.eq(s, "", "players", 15)
+    for p in range(1, (players or 0) + 1):
+        checks.raw(s, "", [f"p{p}Limit", f"p{p}Made"])
+        checks.eq(s, "", f"p{p}Limit", SUPPLY_MAX)
+        checks.eq(s, "", f"p{p}Made", SUPPLY_MAX)
+    # Negative: no player is left at the old 200.
+    old = [p for p in range(1, (players or 0) + 1) if checks.whole(s, "", f"p{p}Limit") == OLD_SUPPLY_MAX]
+    checks.report(s, "no player at 200", old == [], f"players={old}")
 
 
 def check_acquire(checks: Checks) -> None:
@@ -167,6 +194,8 @@ def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
         check_stats(checks, read_plan())
     if group in ("all", "acquire"):
         check_acquire(checks)
+    if group in ("all", "supply"):
+        check_supply(checks)
 
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:

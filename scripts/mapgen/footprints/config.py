@@ -5,8 +5,7 @@ from __future__ import annotations
 from project_root import project_root
 
 SLICES = project_root() / "scripts" / "data" / "footprint_slices.json"
-MARKER = ".scaled_footprints"
-REPORT = "footprint_report.txt"
+REPORT = "footprint_report.txt"  # beside the map (mapbuild/reports.py)
 
 # World height of a walking unit's feet. Raise FEET_LOW to leave out the root flare.
 FEET_LOW = 0.05

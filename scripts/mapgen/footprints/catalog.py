@@ -7,6 +7,8 @@ import math
 import re
 from pathlib import Path
 
+from mapbuild import document
+
 from . import config
 from .raster import Polygon
 
@@ -87,26 +89,22 @@ def set_unit_footprint(text: str, unit: str, footprint: str) -> str:
 
 
 def append_catalog(path: Path, entries: str) -> None:
-    if path.exists():
-        text = path.read_text(encoding="utf-8")
-        if "</Catalog>" not in text:
-            raise NoCatalogEnd(path)
-        text = text.replace("</Catalog>", entries + "</Catalog>", 1)
-    else:
-        text = '<?xml version="1.0" encoding="us-ascii"?>\n<Catalog>\n' + entries + "</Catalog>\n"
-    path.write_text(text, encoding="utf-8")
+    text = document.read_catalog(path.parent, path.name)
+    if "</Catalog>" not in text:
+        raise NoCatalogEnd(path)
+    document.write(path.parent, path.name, text.replace("</Catalog>", entries + "</Catalog>", 1))
 
 
 def add_preload(path: Path, actor_ids: list[str]) -> None:
     """Preload each actor with the stock tree's variations."""
-    text = path.read_text(encoding="utf-8")
+    text = document.read(path.parent, path.name)
     line = re.search(r'<Actor id="' + config.TREE_TYPE + r'"[^>]*/>', text)
     if line is None:
         raise NoTreePreload(path)
     variations = attr(line.group(0), "Variations")
     suffix = f' Variations="{variations}"' if variations else ""
     extra = "".join(f'\n<Actor id="{actor}"{suffix}/>' for actor in actor_ids)
-    path.write_text(text[: line.end()] + extra + text[line.end() :], encoding="utf-8")
+    document.write(path.parent, path.name, text[: line.end()] + extra + text[line.end() :])
 
 
 def catalog_bodies(path: Path, tag: str) -> dict[str, str]:

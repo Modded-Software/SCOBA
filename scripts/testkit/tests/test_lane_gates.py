@@ -7,6 +7,9 @@ import workpaths
 from flora import config, dirt, gates
 from flora import scene as scene_mod
 from flora import terrain as terrain_mod
+from mapbuild.terrain import built_ground_offset
+from mapgen.resources.build import read_placed
+from project_root import project_root
 from testkit.tests.built_map import BuiltMapCase
 
 
@@ -29,6 +32,11 @@ class GateTableTest(unittest.TestCase):
         # Negative case: the src/ copy sends units straight on (radius 0 = no gate).
         self.assertNotIn("gv_gateRadius[", gates.galaxy([]).split("void gf_GateLoad")[1])
 
+    def test_src_holds_the_empty_table(self) -> None:
+        # The build writes the real table; src/ holds what `make src-empty-tables` writes.
+        have = (project_root() / "src" / "SCOBA.SC2Map" / gates.DATA_FILE).read_text(encoding="utf-8")
+        self.assertEqual(have, gates.galaxy([]))
+
 
 class BuiltGatesTest(BuiltMapCase):
     BUILT = (("t3TextureMasks",),)
@@ -39,8 +47,8 @@ class BuiltGatesTest(BuiltMapCase):
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
-        cls.terrain = terrain_mod.load(built_path())
-        cls.scene = scene_mod.load(built_path())
+        cls.terrain = terrain_mod.load(built_path(), built_ground_offset())
+        cls.scene = scene_mod.load(built_path(), read_placed(built_path()).hall_points())
         cls.gates = gates.find(built_path(), cls.terrain, cls.scene)
 
     def test_one_gate_per_half_lane(self) -> None:

@@ -1,25 +1,115 @@
-"""baseai flight group: the Alt+4 regular unit (speed, PNC only, flight
-height), and the flight checks the macro group shares. Scenarios in
+"""baseai flight group: the Alt+3 / Alt+4 test units (operator 2026-12-07:
+a stock SCV and a stock Viking as squad units in TPS that hold no squad
+seat, nothing else special), the flight climb on the Viking, and the
+flight checks the macro group shares. Scenarios in
 scripts/testkit/galaxy/baseai/baseai_flight.galaxy."""
 
 from __future__ import annotations
-
-from itertools import pairwise
 
 from testkit.checks import Checks
 
 from .baseai_common import _ok
 from .baseai_feel import check_feel_extra
-from .baseai_viking import check_right_hold, check_side_keys, check_viking_form, check_viking_morph
 
 FLIGHT_STEP_100 = 400  # c_FLIGHT_RATE 4 per s, held 1 s
 FLIGHT_TOL_100 = 100  # one tick each end (0.0625 s x 8 = 0.5) plus blend
 TRACE_SAMPLES = 4  # samples of a hold trace
 CAM_TOL_100 = 2  # camera height = base + flight, rounding
 REPEAT_TOL_100 = 50  # climb with key repeat against the rate
-CHASE_MOVED_MIN_100 = 500  # a ground right click moves the regular unit at least this far
-PATH_STEPS = 8  # 0.25 s steps of a path sample
-STEP_S = 0.25
+VISTA_OVERLORDS = 2  # SCOBAVistaOverlord in Objects
+SCV = "SCV"  # c_TEST_SCV_TYPE
+VIKING = "VikingFighter"  # c_TEST_VIKING_TYPE
+TAKE_RAW = (
+    "Valid",
+    "Type",
+    "Owner",
+    "Hired",
+    "Slot",
+    "Bench",
+    "SquadCount",
+    "Bound",
+    "Limited",
+    "Tps",
+    "TpsBehavior",
+    "Direct",
+    "HeroKept",
+    "Invulnerable",
+    "Hidden",
+    "Paused",
+)
+
+
+def check_take(checks: Checks, s: str, k: str, unit_type: str) -> None:
+    """One Alt+3 / Alt+4 take: a live hired unit of player 1, no squad seat
+    or bench place, bound in TPS like a squad member, the hero kept."""
+    checks.raw(s, k, TAKE_RAW)
+    checks.true(s, k, "Valid")
+    checks.eq(s, k, "Type", unit_type)
+    checks.eq(s, k, "Owner", 1)
+    checks.true(s, k, "Hired")
+    # Negative: no squad seat, no bench place, the squad count unchanged.
+    checks.eq(s, k, "Slot", -1)
+    checks.eq(s, k, "Bench", -1)
+    checks.eq(s, k, "SquadCount", 0)
+    checks.true(s, k, "Bound")
+    checks.true(s, k, "Limited")
+    checks.true(s, k, "Tps")
+    checks.eq(s, k, "TpsBehavior", 1)
+    checks.eq(s, k, "Direct", 1)
+    checks.true(s, k, "HeroKept")
+    # Negative: no special handling of the old test bodies.
+    checks.false(s, k, "Invulnerable")
+    checks.false(s, k, "Hidden")
+    checks.false(s, k, "Paused")
+
+
+def check_takes(checks: Checks, s: str) -> None:
+    check_take(checks, s, "scv", SCV)
+    checks.eq(s, "", "scvMade", 1)
+    check_take(checks, s, "vik", VIKING)
+    checks.eq(s, "", "vikMade", 1)
+    # The SCV left: released like a squad member.
+    checks.eq(s, "", "scvLeftTps", 0)
+    checks.eq(s, "", "scvLeftDirect", 0)
+    # Negative: a second Alt+4 makes no second Viking.
+    check_take(checks, s, "vik2", VIKING)
+    checks.true(s, "", "vik2Same")
+    checks.eq(s, "", "vik2Made", 1)
+    checks.true(s, "", "restoreHero")
+    checks.false(s, "", "restoreLimited")
+    # Death of the controlled unit: the hero is back; no seat death counted.
+    checks.true(s, "", "deathHero")
+    checks.false(s, "", "deathLimited")
+    checks.eq(s, "", "deathSeatDeaths", 0)
+    check_take(checks, s, "vik3", VIKING)
+    checks.true(s, "", "vik3New")
+
+
+ALT_RAW = ("Hero", "Active", "Limited", "UnitTps", "UnitDirect", "UnitAlive", "UnitSlot")
+
+
+def check_alt_back(checks: Checks, s: str) -> None:
+    """Alt+1 / Alt+2 on a test unit: the hero comes back, then the switch
+    runs; every switch and Ctrl+C keep the mode (operator 2026-12-07)."""
+    for k in ("alt1", "alt2"):
+        checks.raw(s, k, ALT_RAW)
+        checks.true(s, k, "Hero")
+        checks.true(s, k, "Active")
+        checks.false(s, k, "Limited")
+        # Negative: the test unit is let go, alive, without a seat.
+        checks.eq(s, k, "UnitTps", 0)
+        checks.eq(s, k, "UnitDirect", 0)
+        checks.true(s, k, "UnitAlive")
+        checks.eq(s, k, "UnitSlot", -1)
+    checks.true(s, "", "alt1Tps")
+    checks.true(s, "", "alt2Tps")
+    checks.true(s, "", "alt2BackTosh")
+    checks.true(s, "", "alt2BackTps")
+    checks.true(s, "", "pncRestoreHero")
+    checks.true(s, "", "pncBackTosh")
+    # Negative: Point & Click is never turned into TPS.
+    checks.false(s, "", "pncRestoreTps")
+    checks.false(s, "", "pncAlt2Tps")
 
 
 def _trace(checks: Checks, s: str, key: str) -> list[int] | None:
@@ -54,7 +144,6 @@ def _flight_camera(checks: Checks, s: str) -> None:
             cam, flight, engine = got
             ok = abs(cam - base - flight) <= CAM_TOL_100
             _ok(checks, s, f"{t} camera = base + flight", ok, f"cam={cam} base={base} flight={flight}")
-            # The engine height matches the tracked flight height.
             ok = abs(engine - flight) <= FLIGHT_TOL_100
             _ok(checks, s, f"{t} engine height = flight", ok, f"engine={engine} flight={flight}")
         # Negative: no jump on the flyer.
@@ -62,7 +151,7 @@ def _flight_camera(checks: Checks, s: str) -> None:
 
 
 def check_flight(checks: Checks, s: str) -> None:
-    """Wraith flight (systems/flight): climb, descend, camera follows, no jump."""
+    """Flight (systems/flight) on the Alt+4 Viking: climb, descend, camera follows, no jump."""
     for t in ("fly0", "flyUp", "flyDown"):
         checks.raw(s, t, ("H100", "Flight100", "Cam100", "FlightIs", "JumpPhase"))
     checks.raw(s, "", ("traceUp", "traceDown"))
@@ -77,51 +166,6 @@ def check_flight(checks: Checks, s: str) -> None:
     _flight_camera(checks, s)
 
 
-SPEED_TOL = 0.10  # +-10 % of the reference ground speed
-HEIGHT_KEYS = (
-    ("mA", "Blend", "After"),
-    ("mB", "Blend", "After"),
-    ("mC", "Climb", "After"),
-    ("mD", "Climb", "After"),
-    ("mE", "Blend", "After"),
-    ("mF", "Blend", "After"),
-)
-SPEED_KEYS = (
-    "speedData100",
-    "speedProp100",
-    "speedNormal100",
-    "speedTosh100",
-    "speedW100",
-    "speedMouse100",
-    "speedFree100",
-)
-
-
-VISTA_OVERLORDS = 2  # SCOBAVistaOverlord in Objects
-
-
-def _regular(checks: Checks, s: str) -> None:
-    """Regular unit: PNC only, TPS refused, a ground right click moves it."""
-    checks.true(s, "", "wraithActive")
-    # Regular unit: PNC only. TPS on is refused (operator 2026-11-18).
-    checks.eq(s, "", "wraithTps", False)
-    checks.eq(s, "", "backTps", False)
-    checks.eq(s, "", "tpsBehavior", 0)
-    checks.raw(s, "", ("tpsOnOrder", "tpsRefused"))
-    check_right_hold(checks, s)
-    check_side_keys(checks, s)
-    checks.eq(s, "", "chaseStand0", 0)  # regular unit: Chase always Move
-    checks.eq(s, "", "chaseStand1", 0)
-    moved = checks.num(s, "", "chaseMoved100")
-    _ok(
-        checks,
-        s,
-        "ground right click moves the regular unit",
-        moved is not None and moved > CHASE_MOVED_MIN_100,
-        f"moved100={moved} refused={checks.value(s, '', 'chaseRefused')} move={checks.value(s, '', 'chaseMoveOrder')}",
-    )
-
-
 def _vista(checks: Checks, s: str) -> None:
     """The two vista Overlords: special type, player 8, height 64; no stock
     Overlord (it is tech-blocked and would give supply)."""
@@ -134,62 +178,14 @@ def _vista(checks: Checks, s: str) -> None:
         _ok(checks, s, "vista Overlords player 8 at height 64", ok, f"at={vista}")
 
 
-def _paths(checks: Checks, s: str, prop: float) -> None:
-    """Negative: no slow step (a stop between move orders). Each 0.25 s step at least 90 % of full speed."""
-    checks.eq(s, "", "freeTps", False)
-    floor = (1 - SPEED_TOL) * prop * STEP_S
-    for t in ("W", "M", "F"):
-        checks.raw(s, t, ("Move", "Cur100", "Path"))
-        path = checks.need_text(s, t, "Path")
-        if path is None:
-            continue
-        pts = [tuple(int(c) for c in p.split(",")) for p in path.replace("|", " ").split()]
-        steps = [round(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5) for a, b in pairwise(pts)]
-        ok = len(steps) == PATH_STEPS and min(steps) >= floor
-        _ok(checks, s, f"{t} no slow step", ok, f"steps100={steps} floor={floor:.0f}")
-
-
-def _speeds(checks: Checks, s: str) -> None:
-    """The controlled unit moves at its own speed by keys, mouse and free cursor; not at Tosh's."""
-    checks.raw(s, "", (*SPEED_KEYS, "camYaw", "mouseForward", "forward"))
-    got = checks.nums(s, [("", k) for k in SPEED_KEYS])
-    if got is None:
-        _ok(checks, s, "speed values", False, "a speed value is missing")
-        return
-    v = dict(zip(SPEED_KEYS, got, strict=True))
-    _paths(checks, s, v["speedProp100"])
-    # Reference: the controlled unit's own speed (engine property), which
-    # is its data speed (no speed behavior on the Wraith).
-    ref = v["speedProp100"]
-    _ok(
-        checks,
-        s,
-        "speed property = unit data speed",
-        ref > 0 and abs(ref - v["speedData100"]) <= SPEED_TOL * ref,
-        f"prop={ref} data={v['speedData100']}",
-    )
-    for k in ("speedW100", "speedMouse100", "speedFree100"):
-        _ok(checks, s, f"{k} = Wraith speed", ref > 0 and abs(v[k] - ref) <= SPEED_TOL * ref, f"{k}={v[k]} ref={ref}")
-        # Negative: not the hero's (Tosh) speed.
-        _ok(
-            checks,
-            s,
-            f"{k} not Tosh speed",
-            abs(v[k] - v["speedTosh100"]) > SPEED_TOL * ref,
-            f"{k}={v[k]} tosh={v['speedTosh100']}",
-        )
-
-
 def check_flight_group(checks: Checks) -> None:
-    """Viking speed through WASD and LMB+RMB, and the raw height methods."""
+    """The Alt+3 / Alt+4 test units, the flight climb, the vista Overlords and the feel extras."""
     s = "ba_flight"
-    _regular(checks, s)
-    check_viking_form(checks, s, "vikStart")
-    check_viking_form(checks, s, "vikEnd")
+    checks.raw(s, "", ("switchWaitTicks", "activeBefore"))
+    check_take(checks, s, "up", VIKING)
+    check_takes(checks, s)
+    check_alt_back(checks, s)
     _vista(checks, s)
-    check_viking_morph(checks, s)
-    check_feel_extra(checks, s)
-    _speeds(checks, s)
     check_flight(checks, s)
     # Key repeat (release+press every tick) must not slow the climb.
     rep = checks.num(s, "", "repeatClimb100")
@@ -200,5 +196,4 @@ def check_flight_group(checks: Checks) -> None:
         rep is not None and abs(rep - FLIGHT_STEP_100) <= REPEAT_TOL_100,
         f"climb100={rep} want={FLIGHT_STEP_100}",
     )
-    for m, a, b in HEIGHT_KEYS:
-        checks.raw(s, m, ("Start100", "Stop100", a, b))
+    check_feel_extra(checks, s)

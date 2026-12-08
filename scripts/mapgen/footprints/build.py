@@ -10,8 +10,9 @@ engine rotation), raster (0.5 grid sampling, erosion, tracing), catalog
 build (this). Tools, run from scripts/: `uv run python -m footprints.measure`
 slices the models; `uv run python -m footprints.preview` prints ASCII views.
 
-Runs on the built map after props_expand and scale_spores. Idempotent: a
-marker file makes a second run a no-op.
+A build step: runs once on the staged map after props_expand and
+scale_spores; it cannot run twice. The fit report goes beside the map
+(mapbuild/reports.py).
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from pathlib import Path
+
+from mapbuild import document, reports
 
 from . import config
 from .blocker import Blocker, fit_problems
@@ -134,17 +137,16 @@ def write_catalogs(map_dir: Path, trees: Sequence[Blocker], spores: dict[str, Bl
     tree_polygons = sorted({b.polygon for b in trees})
     actor_path = data_dir / "ActorData.xml"
     append_catalog(actor_path, "".join(tree_actor_xml(p) for p in tree_polygons))
-    actor_text = actor_path.read_text(encoding="utf-8")
+    actor_text = document.read(map_dir, document.ACTORS)
     for unit in (*squares, *config.FLATTEN_UNITS):
         actor_text = add_flatten_events(actor_text, unit)
-    actor_path.write_text(actor_text, encoding="utf-8")
-    unit_path = data_dir / "UnitData.xml"
-    unit_text = unit_path.read_text(encoding="utf-8")
+    document.write(map_dir, document.ACTORS, actor_text)
+    unit_text = document.read(map_dir, document.UNITS)
     for unit, blocker in sorted(spores.items()):
         unit_text = set_unit_footprint(unit_text, unit, blocker.footprint)
     for unit, (polygon, cells) in squares.items():
         unit_text = set_unit_footprint(unit_text, unit, footprint_id(polygon, cells))
-    unit_path.write_text(unit_text, encoding="utf-8")
+    document.write(map_dir, document.UNITS, unit_text)
     add_preload(map_dir / "Preload.xml", [tree_actor_id(p) for p in tree_polygons])
     return len(shapes)
 
@@ -152,46 +154,40 @@ def write_catalogs(map_dir: Path, trees: Sequence[Blocker], spores: dict[str, Bl
 def write_halls(map_dir: Path, data: Slices) -> str:
     """Measured hall footprints (R-FP-10) linked as the hall units' Footprint. Returns a note."""
     data_dir = game_data(map_dir)
-    halls = hall_footprints(data, (data_dir / "ActorData.xml").read_text(encoding="utf-8"))
+    halls = hall_footprints(data, document.read(map_dir, document.ACTORS))
     # One entry per distinct hall, in (cells, sub) order.
     distinct = {(h.cells, h.sub): h for h in halls.values()}
     append_catalog(
         data_dir / "FootprintData.xml", "".join(hall_footprint_xml(distinct[key]) for key in sorted(distinct))
     )
-    unit_path = data_dir / "UnitData.xml"
-    unit_text = unit_path.read_text(encoding="utf-8")
+    unit_text = document.read(map_dir, document.UNITS)
     for unit, hall in halls.items():
         unit_text = set_unit_footprint(unit_text, unit, hall_footprint_id(hall))
-    unit_path.write_text(unit_text, encoding="utf-8")
+    document.write(map_dir, document.UNITS, unit_text)
     return "".join(f" {u}={hall_footprint_id(c)}" for u, c in halls.items())
 
 
-def apply_scaled_footprints(map_dir: Path, data: Slices | None = None) -> bool:
-    """Give every placed tree and spore its blocker. False when already applied.
+def apply_scaled_footprints(map_dir: Path, data: Slices | None = None) -> str:
+    """Give every placed tree and spore its blocker, once. Returns what it wrote.
 
     data: the measured slices; None reads scripts/data/footprint_slices.json."""
     map_dir = Path(map_dir)
-    marker = map_dir / config.MARKER
-    if marker.exists():
-        return False
     slices = load_slices() if data is None else data
-    objects = map_dir / "Objects"
-    text, trees = size_trees(objects.read_text(encoding="utf-8"), slices)
+    text, trees = size_trees(document.read(map_dir, document.OBJECTS), slices)
     if not trees:
-        raise NoTrees(objects)
+        raise NoTrees(map_dir / document.OBJECTS)
     spores = size_spores(text, slices)
-    (map_dir / config.REPORT).write_text("\n".join(report_lines([*trees, *spores.values()])) + "\n", encoding="utf-8")
+    reports.write(map_dir, config.REPORT, "\n".join(report_lines([*trees, *spores.values()])) + "\n")
     # Spore fit is reported, not enforced: their mesh fill is noisy (disk_blocker).
     problems = [p for b in trees for p in fit_problems(b)]
     if problems:
         raise FitFailed(problems)
-    objects.write_text(text, encoding="utf-8")
+    document.write(map_dir, document.OBJECTS, text)
     count = write_catalogs(map_dir, trees, spores)
     spore_note = " ".join(f"{u}={b.footprint}" for u, b in sorted(spores.items()))
     spore_note += "".join(f" {u}={footprint_id(p, c)}" for u, (p, c) in square_footprints().items())
     spore_note += write_halls(map_dir, slices)
-    marker.write_text(f"trees={len(trees)} footprints={count} {spore_note}\n", encoding="utf-8")
-    return True
+    return f"trees={len(trees)} footprints={count} {spore_note}"
 
 
 def _type(block: str) -> str:
@@ -276,9 +272,9 @@ def check_scaled_footprints(map_dir: Path, data: Slices | None = None) -> list[s
     slices = load_slices() if data is None else data
     data_dir = game_data(map_dir)
     footprints = catalog_bodies(data_dir / "FootprintData.xml", "CFootprint")
-    text = (map_dir / "Objects").read_text(encoding="utf-8")
+    text = document.read(map_dir, document.OBJECTS)
     units = catalog_bodies(data_dir / "UnitData.xml", "CUnit")
-    actor_text = (data_dir / "ActorData.xml").read_text(encoding="utf-8")
+    actor_text = document.read(map_dir, document.ACTORS)
     return (
         check_trees(text, slices, footprints, catalog_bodies(data_dir / "ActorData.xml", "CActorDoodad"))
         + check_spores(text, slices, footprints, units)

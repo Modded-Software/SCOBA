@@ -47,9 +47,6 @@ def _offset(height1000: float, ref1000: float) -> float:
     return _want(height1000, ref1000, BASE_OFFSET) + LIFT_FRAC * height1000
 
 
-VIKING_ARM = 6000  # c_HERO_VIKING_CAM_DIST: the Viking keeps its own arm
-
-
 def _unit(checks: Checks, section: str, unit_type: str, table: dict[str, float], arm_fixed: int | None = None) -> None:
     checks.eq(section, "", "type", unit_type)
     h = checks.num(section, "", "height1000")
@@ -108,15 +105,16 @@ def check_camheight(checks: Checks) -> None:
     desired = checks.num("cam_kerrigan", "", "desired1000")
     ok = desired is not None and abs(desired - OLD_ARM1000) > APART1000 and desired > TOSH_ARM1000 + APART1000
     _report(checks, "cam_kerrigan not the fixed 1.5 or 2.5 arm", ok, f"desired={desired}")
-    # Viking: both forms by their own height, arm fixed at 6.
-    _unit(checks, "cam_viking_air", "SCOBAVikingHero", table, VIKING_ARM)
-    checks.eq("cam_viking_land", "", "typeBefore", "SCOBAVikingHero")
-    _unit(checks, "cam_viking_land", "SCOBAVikingHeroAssault", table, VIKING_ARM)
+    # The Alt+4 Viking: both stock forms by their own height and arm (no
+    # special arm since operator 2026-12-07).
+    _unit(checks, "cam_viking_air", "VikingFighter", table)
+    checks.eq("cam_viking_land", "", "typeBefore", "VikingFighter")
+    _unit(checks, "cam_viking_land", "VikingAssault", table)
     # Landed: no flight part left, and the base is the landed form's
     # (negative: not Tosh's offset, not sunk to the ground).
     checks.eq("cam_viking_land", "", "parts1000", 0)
     applied = checks.num("cam_viking_land", "", "applied1000")
-    landed = table["SCOBAVikingHeroAssault"]
+    landed = table["VikingAssault"]
     want = 1000.0 * BASE_OFFSET * landed / table["ToshSCOBA"] + LIFT_FRAC * 1000.0 * landed
     ok = applied is not None and abs(applied - want) <= TOL and applied > LANDED_MIN1000
     _report(checks, "cam_viking_land camera at the landed height", ok, f"applied={applied} want={want:.0f}")

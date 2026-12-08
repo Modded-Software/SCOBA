@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import os
 import struct
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 import numpy as np
 
@@ -67,20 +65,16 @@ class RenderTests(unittest.TestCase):
 
 
 class ProblemsTests(unittest.TestCase):
-    def test_off_requires_absent(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {S.ENV: "0"}):
-            self.assertEqual(S.problems(Path(tmp)), [])
+    # These cases end before the ground is read: any offset does.
+    def test_not_baked_requires_absent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(S.problems(Path(tmp), baked=False, offset=0.0), [])
             (Path(tmp) / "t3SyncHeightMap").write_bytes(b"x")
-            self.assertTrue(S.problems(Path(tmp)))
+            self.assertTrue(S.problems(Path(tmp), baked=False, offset=0.0))
 
-    def test_on_requires_present(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {S.ENV: "1"}):
-            self.assertTrue(S.problems(Path(tmp)))
-
-    def test_on_by_default(self) -> None:
-        with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop(S.ENV, None)
-            self.assertTrue(S.enabled())
+    def test_baked_requires_present(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(S.problems(Path(tmp), baked=True, offset=0.0))
 
 
 if __name__ == "__main__":

@@ -60,7 +60,8 @@ void gf_DashGhostSpawn (int lp_player, unit lp_hero, point lp_at, fixed lp_heigh
     ActorRefSet(lv_ghost, c_DASH_GHOST_SRC, libNtve_gf_MainActorofUnit(lp_hero));
     ActorSend(lv_ghost, "AnimCopy " + c_DASH_GHOST_SRC);
     ActorSend(lv_ghost, c_DASH_GHOST_FREEZE);
-    ActorSend(lv_ghost, libNtve_gf_AnimSetTimeScaleGlobal(0.0));
+    // No AnimSetTimeScaleGlobal 0: the engine rejects it as an invalid
+    // actor msg (ScriptError since 2026-12-05); the pause above freezes.
     ActorSend(lv_ghost, libNtve_gf_SetOpacity(c_DASH_GHOST_ALPHA, 0.0));
     ActorSend(lv_ghost, libNtve_gf_SetOpacity(0.0, c_DASH_GHOST_LIFE));
     gv_dashGhost[lv_i] = lv_ghost;

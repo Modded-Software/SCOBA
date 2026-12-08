@@ -9,7 +9,7 @@ from unittest import mock
 import validate_slow_deaths
 import workpaths
 from m3dump.dump_m3_clip_metrics import frame_rows
-from slow_death_assets import (
+from mapgen.slow_death_assets import (
     BLOCK_KINDS,
     FAST_CLIPS,
     PARTICLE_ANIMATED,

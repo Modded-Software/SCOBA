@@ -1,7 +1,7 @@
 """The grenade throw clips of a hero model (REQ-UPGRADES R-UPG-32).
 
 Made from the rig's `throw_source` clip as the weapon aim clips are made
-from `aim_source` (character_anim_assets): baked ahead of the game, upper
+from `aim_source` (heroanim.assets): baked ahead of the game, upper
 body only.
 
 - The pose: one frame of the source, held, one clip per aim pitch step

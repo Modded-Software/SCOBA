@@ -28,8 +28,9 @@ Out of scope:
 - a hero pick screen (O-ROSTER-2);
 - a bot hero on an empty seat;
 - victory and defeat;
-- the developer bodies of player 1 (Alt+2 Kerrigan, Alt+3 SCV, Alt+4
-  Viking): they stay a player 1 debug tool.
+- the developer bodies of player 1 (Alt+2 Kerrigan; Alt+3 SCV and Alt+4
+  Viking, stock squad units without a seat, operator 2026-12-07): they
+  stay a player 1 debug tool.
 
 ## 2. Definitions
 

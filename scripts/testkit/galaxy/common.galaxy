@@ -148,6 +148,11 @@ void gf_DbgReset (string lp_section, bool lp_auto, bool lp_stand) {
     gv_rIGHT[1] = false;
     gv_pncSingleShot[1] = false;
     gv_dbgProbeStop = false;
+    // A controlled squad unit (an Alt+3 / Alt+4 test unit too): Ctrl+C first.
+    if (gv_squadLimited[1]) {
+        gf_SquadRestore(1);
+        Wait(0.3, c_timeGame);
+    }
     if (gv_heroActive != gv_heroTosh) {
         gf_HeroSwitchTo(gv_heroTosh);
         Wait(0.3, c_timeGame);

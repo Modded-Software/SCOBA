@@ -9,8 +9,7 @@ from __future__ import annotations
 from records import Frozen
 
 SEED = 20261115
-MARKER = ".flora"
-REPORT = "flora_report.txt"
+REPORT = "flora_report.txt"  # beside the map (mapbuild/reports.py)
 MAP_CELLS = 256
 
 # Ground: a cell is a wall where the slope (height per unit) exceeds WALL_SLOPE.
@@ -169,9 +168,8 @@ SPAWN_REGIONS = (
     "Terran",
 )
 KEEP_SPAWN = 4.0
-# Resource lines (scripts/mapgen/resources, R-BASE-7): a disc at each hall listed in
-# the report. The piles are placed units, so they keep out as units do.
-SITE_REPORT = "base_sites_report.txt"
+# Resource lines (scripts/mapgen/resources, R-BASE-7): a disc at each line hall
+# (the resource step's value). The piles are placed units, so they keep out as units do.
 KEEP_HALL = 7.0
 # Zerg accent structures belong to this player.
 ZERG_PLAYER = "8"

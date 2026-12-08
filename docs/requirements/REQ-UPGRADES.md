@@ -32,8 +32,9 @@ Implementation lives in
 ## 2. Definitions
 
 - **Commander**: the real hero of a player's save. It is Tosh
-  (`ToshSCOBA`). A save has one commander. Kerrigan and the Viking are
-  proof-of-concept bodies rather than commanders (operator 2026-12-02).
+  (`ToshSCOBA`). A save has one commander. Kerrigan is a
+  proof-of-concept body rather than a commander (operator 2026-12-02). The
+  Alt+3 / Alt+4 test units are squad units (operator 2026-12-07).
 - **Hero level**: the level of the player (REQ-PROGRESSION). It starts at 1.
 - **Rank**: one bought step of an upgrade. Rank 0: not bought.
 - **Open level**: the hero level from which rank 1 of a hero upgrade can be
@@ -65,7 +66,7 @@ Implementation lives in
 | R-UPG-10 | The hero upgrades MUST be the nine of the table below, with these ranks and open levels. |
 | R-UPG-11 | Rank 1 MUST need the open level: a hero below it MUST NOT be able to buy. The later ranks need no higher level. |
 | R-UPG-12 | Rank r MUST cost the open level x 100 x 2^(r - 1) in minerals and the same in gas. Open level 3: 300, 600, 1200. Open level 5: 500 up to 32000 at rank 7. Exception: Ammunition rank 1 MUST cost 300 minerals and 300 gas (operator 2026-12-02); its ranks 2 to 7 keep the rule. |
-| R-UPG-13 | Hero upgrades are the commander's. They MUST act on Tosh only. Kerrigan and the Viking MUST get nothing from them. |
+| R-UPG-13 | Hero upgrades are the commander's. They MUST act on Tosh only. Kerrigan and the Alt+3 / Alt+4 test units MUST get nothing from them. |
 | R-UPG-14 | The ranks MUST be kept in the hero save (REQ-PROGRESSION 3.6) and written at once on a buy. At the start of a game they MUST be read with the rest of the save. Tosh MUST have their effects from the moment he is bound: at the start, after a return, after a switch back to him. |
 | R-UPG-15 | A saved rank below 0 MUST become 0. A saved rank above the upgrade's last MUST become the last. A seat with no save starts with no rank. |
 | R-UPG-16 | With rank 0 of an upgrade, Tosh MUST be as he is without it: no effect, no key, no change of an old rule. |
@@ -172,7 +173,7 @@ Each is the agent's reading or proposal. The operator has not confirmed it.
 | ID | Point |
 | --- | --- |
 | O-UPG-20 | The economy is not balanced. All hero ranks together cost 318,400 minerals and as much gas. A bounty is 10 % of the victim's cost (R-PROG-21): 5 minerals for a Marine. The wallet carries over, so the ranks are bought over many games. |
-| O-UPG-21 | A player on Kerrigan or the Viking can still buy hero ranks. They act when Tosh is played again. |
+| O-UPG-21 | A player on Kerrigan or an Alt+3 / Alt+4 test unit can still buy hero ranks. They act when Tosh is played again. |
 | O-UPG-22 | Dash values, proposed: 3, 4.5 and 6 far at ranks 1, 2 and 3 (operator 2026-12-05: shorter, scaled together; 4, 6 and 8 before); 0.25 s long; the arc 0.25 high; the trail copy starts at opacity 0.75 and fades linearly. The leg trail: 45 degrees at the hips along the body, 35 sideways, reached in 0.08 s. |
 | O-UPG-23 | Replaced by R-UPG-56 (operator 2026-12-05): a dash no longer starts in a jump. |
 | O-UPG-24 | An air jump launches with the speed of the ground jump: its top is 0.6 above the height at the press. The arc starts at once: no crouch time in the air. The leg clip is decided by R-UPG-49. |

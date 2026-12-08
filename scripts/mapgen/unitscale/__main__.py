@@ -14,16 +14,20 @@ import json
 import sys
 from pathlib import Path, PureWindowsPath
 
+from pydantic import JsonValue
+
 import workpaths
 from hdtex.sc2.casc import Casc
 from hitvolumes.resolve import STACK
 from project_root import project_root
 
 from . import config
+from .apply import hand_values
 from .entries import Plan
 from .links import Data
 from .plan import make_plan
 from .report import text as report_text
+from .select import candidates, ladder_units
 
 
 def layer_rank(path: str) -> int:
@@ -53,7 +57,7 @@ def build_plan() -> Plan:
     src = project_root() / "src" / "SCOBA.SC2Map"
     data = Data.read(stock, src)
     profiles_text = config.PROFILES.read_text(encoding="utf-8")
-    rules = config.rules(json.loads(profiles_text))
+    rules = config.rules(json.loads(profiles_text), data.unit, stock)
     # First pass collects the death model files, the second locates them.
     files: list[str] = []
 
@@ -61,9 +65,39 @@ def build_plan() -> Plan:
         files.append(path)
         return path
 
-    make_plan(data, rules, collect, profiles_text)
+    ladder = ladders(json.loads(profiles_text), stock)
+    make_plan(data, rules, collect, profiles_text, ladder)
     where = locator(files)
-    return make_plan(data, rules, where.get, profiles_text)
+    return make_plan(data, rules, where.get, profiles_text, ladder)
+
+
+def ladders(profiles: dict[str, JsonValue], stock: Path) -> frozenset[str]:
+    """Every ladder unit the selecting profiles read (R-USC-48)."""
+    out: set[str] = set()
+    bodies = profiles.get("profiles")
+    for name, body in sorted(bodies.items() if isinstance(bodies, dict) else []):
+        if isinstance(body, dict) and "select" in body:
+            out |= ladder_units(stock, config.select_of(name, body["select"]))
+    return frozenset(out)
+
+
+def roster_text() -> str:
+    """Every unit a selecting profile takes from the data: factor, air, and the rule's factor."""
+    stock = workpaths.path("SC2RES") / "extract"
+    src = project_root() / "src" / "SCOBA.SC2Map"
+    data = Data.read(stock, src)
+    profiles = json.loads(config.PROFILES.read_text(encoding="utf-8"))
+    rules = config.rules(profiles, data.unit, stock)
+    out: list[str] = []
+    for name, body in sorted(profiles["profiles"].items()):
+        if "select" not in body:
+            continue
+        sel = config.select_of(name, body["select"])
+        out.append(f"profile {name}: unit supply-factor air rule-factor")
+        for unit, f, air in candidates(data.unit, sel, ladder_units(stock, sel)):
+            rule = rules.get(unit)
+            out.append(f"  {unit} {f:g} {'air' if air else 'ground'} {rule.cost:g}" if rule else f"  {unit} {f:g} -")
+    return "\n".join(out) + "\n"
 
 
 def plan_json(plan: Plan) -> str:
@@ -78,8 +112,16 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="fail when the committed plan is stale")
     parser.add_argument("--report", type=Path, help="also write the report to this file")
+    parser.add_argument("--roster", type=Path, help="only write every selected unit and its factor to this file")
+    parser.add_argument("--hand", type=Path, help="also write every src line that sets a field the plan owns")
     args = parser.parse_args(argv)
+    if args.roster is not None:
+        args.roster.write_text(roster_text(), encoding="utf-8")
+        return 0
     plan = build_plan()
+    if args.hand is not None:
+        found = hand_values(project_root() / "src" / "SCOBA.SC2Map", plan)
+        args.hand.write_text("".join(f"{line}\n" for line in found), encoding="utf-8")
     fresh = plan_json(plan)
     if args.report is not None:
         args.report.write_text(report_text(plan), encoding="utf-8")

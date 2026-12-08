@@ -32,7 +32,7 @@ Code exists. `[tested]` entries passed in run `intro/20261117-024914`
 | R-INTRO-14 | [tested] | `boot t6`: `Clock100` 600, `SpawnLeft100` 3350 |
 | R-INTRO-15 | [tested] [operator] | `boot`: `MusicValid`, `SilenceValid` true (in game, `CatalogEntryIsValid`), `Music` true; `deploy`: `Music` true in ZOOM and FALL, false at touchdown; audible and muted: AC-INTRO-7. Per-seat music: [tested], `intro/20261118-203746` `seats` (`Music` per seat). |
 | R-INTRO-16 | [tested] | `intro/20261118-203746` group `seats` (`testkit/galaxy/intro/intro_seats.galaxy`): seat 2 deploys and lands; seat 1 stays in LOOP with prompt, music, cinematic, hold, hidden hero, and the same pod count (negative case). Design: state and camera arrays per seat (`gv_introState[p]` ...), `gt_IntroDeploy` with `c_playerAny` and `EventPlayer()`, dialogs and prompt per player group, the seed once (SPEC-ROSTER 3.4). |
-| R-INTRO-17 | [host] [tested] [operator] | Host: `test_intro_shots.py`, the tree 0.5 behind the S2 start eye and far from the odd-pass eye (negative); constants in `data/intro_shots.galaxy`. `herodrop spot` `treeSet`: the actor exists (run at the earlier 3.0 and 275 %; never run at the current values). Design: `gf_IntroTreePlace` (`systems/visual_tuning.galaxy`), model actor `ZerusTree` at (131.21, 101.49) (operator 2026-11-21: 0.5 behind, closer to the camera path; was 1.0, (131.56, 101.14); 2.0, (132.27, 100.43); 3.0, (132.97, 99.73)), variation by the actor message `ModelSwap ZerusTree 4`, scale 3.1875 x 3.1875 x 4.4625 (map actor scale 5, z 1.4, times 0.6375: 15 % smaller, operator 2026-11-21; was times 0.75, 1.0, 2.0, 2.75, 3). Second tree (`gv_introTree2`, `s2_tree2()`): (137.40, 106.62) (was (137.22, 106.79), (136.87, 107.15), (137.22, 106.80)), 8.0 from the first along the first-pass camera path and 1.25 from the eye path (`TREE2_BACK`; operator 2026-11-21: further than the first's 0.5; was 1.0) (45 degrees; was 2.0, (133.68, 101.84)), scale 2.3906 x 2.3906 x 3.3469 (75 % of the first tree; was 2.8125), variation 7 (`c_INTRO_TREE2_VARIATION`, operator 2026-11-21; was 4, the first's), facing 135 by `libNtve_gf_MakeModelFaceAngle` (the first keeps facing 0). Host: `test_s2_second_tree_down_the_camera_path` (behind the eye at the start, middle and end of the pass). In game: `tree2Set`, no run yet. An actor's facing cannot be read back: the rotation is an operator check. Overlap (operator 2026-11-21): `scripts/hitvolumes/intro_trees.py`. A map tree (`ObjectDoodad` `ZerusTree*`) overlaps when its trunk is closer than both canopies together; canopy = 0.5 x scale, the estimate of `flora/treevary.py` (placed trees: 1.594 and 1.195). `apply_intro_tree_clearing` removes such trees from `Objects` in `expand_map.py`, before the scaled footprints and flora, so no blocker stays and flora plans with the same trees `check_flora` re-plans from (removing after flora broke that check). Side effect: flora's seeded scatter re-rolls; against a reference build without the step, 2,465 flora doodads differ in position, scale or rotation (operator 2026-11-21: accepted). `intro_trees.problems` (through `intro_problems` in `validate-map.py`) fails the build when a tree overlaps in the built map. Removed at the current spots (build `5cada69f13ab-ba018b67c323d1aa`): tree 13 at (133.00, 103.00), 2.34 from tree 1, and its clone at (130.89, 101.31), 0.37 from tree 1, both scale 4.41; none near tree 2. Plants, grass and fog stay. Host: `IntroTreeClearingTest`. Variation, size and look: operator check |
+| R-INTRO-17 | [host] [tested] [operator] | Host: `test_intro_shots.py`, the tree 0.5 behind the S2 start eye and far from the odd-pass eye (negative); constants in `data/intro_shots.galaxy`. `herodrop spot` `treeSet`: the actor exists (run at the earlier 3.0 and 275 %; never run at the current values). Design: `gf_IntroTreePlace` (`systems/visual_tuning.galaxy`), model actor `ZerusTree` at (131.21, 101.49) (operator 2026-11-21: 0.5 behind, closer to the camera path; was 1.0, (131.56, 101.14); 2.0, (132.27, 100.43); 3.0, (132.97, 99.73)), variation by the actor message `ModelSwap ZerusTree 4`, scale 3.1875 x 3.1875 x 4.4625 (map actor scale 5, z 1.4, times 0.6375: 15 % smaller, operator 2026-11-21; was times 0.75, 1.0, 2.0, 2.75, 3). Second tree (`gv_introTree2`, `s2_tree2()`): (137.40, 106.62) (was (137.22, 106.79), (136.87, 107.15), (137.22, 106.80)), 8.0 from the first along the first-pass camera path and 1.25 from the eye path (`TREE2_BACK`; operator 2026-11-21: further than the first's 0.5; was 1.0) (45 degrees; was 2.0, (133.68, 101.84)), scale 2.3906 x 2.3906 x 3.3469 (75 % of the first tree; was 2.8125), variation 7 (`c_INTRO_TREE2_VARIATION`, operator 2026-11-21; was 4, the first's), facing 135 by `libNtve_gf_MakeModelFaceAngle` (the first keeps facing 0). Host: `test_s2_second_tree_down_the_camera_path` (behind the eye at the start, middle and end of the pass). In game: `tree2Set`, no run yet. An actor's facing cannot be read back: the rotation is an operator check. Overlap (operator 2026-11-21): `scripts/hitvolumes/intro_trees.py`. A map tree (`ObjectDoodad` `ZerusTree*`) overlaps when its trunk is closer than both canopies together; canopy = 0.5 x scale, the estimate of `flora/treevary.py` (placed trees: 1.594 and 1.195). `apply_intro_tree_clearing` removes such trees from `Objects` in the build step `world/intro tree clearing`, before the scaled footprints and flora, so no blocker stays and flora plans with the same trees `check_flora` re-plans from (removing after flora broke that check). Side effect: flora's seeded scatter re-rolls; against a reference build without the step, 2,465 flora doodads differ in position, scale or rotation (operator 2026-11-21: accepted). `intro_trees.problems` (through `intro_problems` in `mapbuild/validate.py`) fails the build when a tree overlaps in the built map. Removed at the current spots (build `5cada69f13ab-ba018b67c323d1aa`): tree 13 at (133.00, 103.00), 2.34 from tree 1, and its clone at (130.89, 101.31), 0.37 from tree 1, both scale 4.41; none near tree 2. Plants, grass and fog stay. Host: `IntroTreeClearingTest`. Variation, size and look: operator check |
 | R-INTRO-18 | [operator] | Not run in game. Design: `gf_IntroChatHide` (`systems/intro.galaxy`), on in `gf_IntroStartSeat`, off in `gf_IntroEnd`, per seat. It hooks the stock frame `UIContainer/FullscreenUpperContainer/ChatDisplay` (`DialogControlHookupStandard`) and hides it for the seat, mutes the seat's `Alert` sound channel, and clears the chat area on both edges. Facts: no chat frame type exists for `UISetFrameVisible`; the stock AI scripts do not send the lines, the engine does behind `c_diffSupportsBeacons` (`baseai.galaxy` line 121); all 279 `AICommunication_*` sounds have the parent `HoS_Alert`, category `Alert`. In game: `intro deploy` keys `ChatHidden`, `ChatFrame`, `ChatShown` (`DialogControlIsVisible`): hidden at `t0`, `tzoom`, `tfall`, shown at `tland`, `tafter` (negative). Limits: the muted channel also drops every other alert sound for that seat during the intro; before `gf_IntroStart` (map init, black screen) the frame is not hidden yet; that the AI's lines land in this frame is unconfirmed. No text on screen and no voice: operator check |
 | R-INTRO-19 | [operator] | Not run in game. Design (changed 2026-11-21): `gf_IntroMouseHide` (`systems/intro_flow.galaxy`) hides the cursor as TPS does: `CameraForceMouseRelative` on, `CameraSetMouseRotates` off. On in `gf_IntroStartSeat`, off in `gf_IntroEnd`, then `gf_ControlForceSend`, so the drop's bind sends the control mode in full. The intro sends no `UISetCursorVisible`. The first design sent a cursor hide in cinematic mode; after touchdown the TPS free cursor stayed hidden, also with a forced send on the click (operator 2026-11-21). In game: `intro deploy` key `MouseHidden` true at `t0`, `tzoom`, `tfall`; at `tland`, `tafter` false, `SentCursor` equal to `CursorRule`, `SentRelative` its opposite (negative). Limits: that relative mode hides the cursor in cinematic mode is unconfirmed; no native reads the cursor state; before `gf_IntroStart` (black screen) the cursor is not hidden yet. Cursor on screen in the intro and the free cursor after it: operator check |
 | R-INTRO-20 | [tested] | `intro/20261129-102052` `rhythm`: ten natural cuts (into pass 2) within 40 ms of the beat boundaries, `gv_introCutTrace` against `gv_introRow_at` and the loop length; negative: not the old 72 s loop. Design: `gv_introLoopStart` set with the music (`gf_IntroStartSeat`); `gf_IntroLoopStep` picks the row whose boundary is nearest below the loop time and cuts on the tick nearest the boundary, half a tick early at most, wrap included; no chained timers, so no drift across cuts or passes. Lengths in whole beats: `c_INTRO_BEAT`, `gv_introRow_at` (data/intro_shots). |
@@ -41,8 +41,8 @@ Code exists. `[tested]` entries passed in run `intro/20261117-024914`
 | R-INTRO-23 | [tested] | `intro/20261129-102052` `boot` `Bars` 2 at t0/t1/t6; `20261129-102727` `motion tbox`: `Bars` 2 after two refused cine key presses (`CineRefused` 2); `deploy`: `Bars` 2 in ZOOM and FALL, sliding out at touchdown, 0 at `tafter`; `seats`: seat 2 bars in its loop and out at its touchdown, seat 1 keeps its bars (negative). Design: `gf_SceneEnter` shows the ScobaCine bars (`gf_CineBoxShow`), `gf_SceneLeave` slides them out unless the operator's own box is on; `gf_CineKeyPress` refuses inside a scene (`gv_cineSceneRefused`). |
 
 | R-INTRO-24 | [host] [operator] | Host: `test_cine_bars.test_prompt_draws_above_the_bars` (both bars `RenderPriority` 550, the prompt dialog 600). The bars sit above the console and dialogs (512..515) and below the prompt; the look: operator check. |
-| R-INTRO-25 | [host] [tested] | Host: `test_cinematic_expansion` (sparse plan in both jungle regions, at most 20 per hall, spacing kept, deterministic, off lanes and the S8 path, apply/remove round trip, missing doodad reported, a patch over its cap fails). Build: `cinematic_expansion.check` in `validate-map.py`. 40 clusters over the four jungle expansion halls on build `9bc0d0b8cd37-2e740aa35d9a8734` (operator 2026-11-30: severely reduced; 215 on 2026-11-29). No in-game run since the reduction: `flora/20261130-000832` ran with 215. The look: operator check. |
-| R-INTRO-26 | [host] [build] | `scripts/cinematic_expansion.py`: `clear` (the intro tree clearing, before footprints) + `grass` (after footprints, before flora), one marker and report; `SC2_NO_CINEMATIC_EXPANSION=1` skips the set in the full build; `make cinematic-expansion` runs it on its own (`ARGS="--map <folder>"`, `--off`, `--check`). Host: the round trip and the negative above. |
+| R-INTRO-25 | [host] [tested] | Host: `test_cinematic_expansion` (sparse plan in both jungle regions, at most 20 per hall, spacing kept, deterministic, off lanes and the S8 path, apply/remove round trip, missing doodad reported, a patch over its cap fails). Build: `cinematic_expansion.check` in `mapbuild/validate.py`. 40 clusters over the four jungle expansion halls on build `9bc0d0b8cd37-2e740aa35d9a8734` (operator 2026-11-30: severely reduced; 215 on 2026-11-29). No in-game run since the reduction: `flora/20261130-000832` ran with 215. The look: operator check. |
+| R-INTRO-26 | [host] [build] | `scripts/mapgen/cinematic_expansion.py`: `clear` (the intro tree clearing, before footprints) + `grass` (after footprints, before flora), one report beside the map; `SC2_NO_CINEMATIC_EXPANSION=1` skips the set in the full build; `make cinematic-expansion` runs it on its own (`ARGS="--map <folder>"`, `--off`, `--check`). Host: the round trip and the negative above. |
 
 ## 2. Facts
 
@@ -139,7 +139,7 @@ At map init, after `gt_MapInit` binds the hero and after
    a SoundData sound (parent `MUSIC`, `LoopCount` -1: it loops until touchdown), file
    `Assets\Sounds\SCOBA_IntroTheme.ogg`. The build encodes
    `res/audio/*.wav` to Ogg Vorbis there (`import_audio`,
-   `scripts/expand_helpers.py`, cache `out/audio`).
+   `scripts/mapbuild/audio.py`, cache `$SC2_OUT/audio`).
    S9 hum: `gf_IntroCut` calls `gf_IntroHum`, on for row 8 (S9), off on
    any other cut, at deploy and at touchdown. Sound `SCOBAPsiHum`: the
    stock `PsiDecimator_Amb_Lp` loop, mode 2D (operator 2026-11-18).
@@ -296,7 +296,7 @@ premise: the hero alive and bound at start.
 
 ### 3.12 Build checks
 
-`scripts/validate-map.py` (`intro_problems` in
+`scripts/mapbuild/validate.py` (`intro_problems` in
 `scripts/hitvolumes/validate_intro.py`):
 
 - `data/intro_shots.galaxy` equals the output of `scripts/hitvolumes/intro_shots.py`;
@@ -309,10 +309,12 @@ instead of at build.
 
 ### 3.13 Cinematic expansion set
 
-`scripts/cinematic_expansion.py` (R-INTRO-26): the optional set, on by
+`scripts/mapgen/cinematic_expansion.py` (R-INTRO-26): the optional set, on by
 default, `SC2_NO_CINEMATIC_EXPANSION=1` skips it. Two phases in the full
-build, one marker (`.cinematic_expansion`) and one report
-(`cinematic_expansion_report.txt`):
+build and one report (`cinematic_expansion_report.txt`, beside the map,
+SPEC-BUILD 7). No marker. The halls come from the resource step as a value;
+a standalone run reads them from `base_sites_report.txt` beside the map.
+The placed grass goes on to flora as a value (`ctx.cine_grass`):
 
 - `clear`: the intro tree clearing (R-INTRO-17), before footprints. The
   S2 trees themselves stay model actors placed at map init
@@ -320,8 +322,8 @@ build, one marker (`.cinematic_expansion`) and one report
 - `grass`: after footprints (the scene reads them), before flora. A sparse
   scatter of `ZerusTallGrassCluster` doodads (spacing 3.5, each shaken by
   up to 30 % of it, scale 0.8..1.3, seeded) in a 13-radius patch around
-  each of the four Terran jungle expansion halls (`base_sites_report.txt`,
-  `TerranJungle*`), clipped to the jungle region, off pathable-dry ground
+  each of the four Terran jungle expansion halls (the resource step's
+  `TerranJungle*` halls), clipped to the jungle region, off pathable-dry ground
   only, off the scene keep-outs and tree blockers, off the lanes
   (`GRASS_LANE_CLEAR`) and 3 off the S8 camera path (R-INTRO-25).
 - Density (operator 2026-11-30: severely reduced). Spacing 1.5 gave 215
@@ -341,7 +343,7 @@ build, one marker (`.cinematic_expansion`) and one report
 The flora plan excludes the set's doodads (`flora/build.check_flora`,
 like the border plants); the crush table includes them (`crush_rows`),
 so the grass fades under units. `cinematic_expansion.check` runs in
-`validate-map.py`: every reported doodad placed, at its ground lift, in
+`mapbuild/validate.py`: every reported doodad placed, at its ground lift, in
 a jungle, off lanes and the S8 path, count equal to a fresh plan.
 
 Standalone: `make cinematic-expansion` removes the set's grass by the
@@ -398,10 +400,10 @@ run, with the intro off (3.11).
 
 - Tree and doodad occlusion is not checked (O-INTRO-3).
 - No unit silhouettes behind buildings (operator 2026-11-18). Build step
-  `disable_unit_silhouettes` (`scripts/doodad_occlusion.py`) sets
+  `disable_unit_silhouettes` (`scripts/mapgen/doodad_occlusion.py`) sets
   `Occlusion` None on every model whose Occlusion resolves to Show or is
   unset, in the dependencies (`scripts/data/silhouette_models.json`, from
-  `doodad_occlusion.py --refresh`) and in the map. Engine assumption: an
+  `make silhouette-models`) and in the map. Engine assumption: an
   unset Occlusion draws a silhouette. The look is an operator check.
 - FOV and height offset have no engine getter (F5). They are checked
   through script state; the dolly zoom through engine distance.

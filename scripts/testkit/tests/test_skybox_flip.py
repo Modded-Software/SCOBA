@@ -4,7 +4,7 @@ import math
 import unittest
 
 import workpaths
-from skybox_flip import (
+from mapgen.skybox_flip import (
     AXIS,
     FLIPS,
     SD3V_KIND,

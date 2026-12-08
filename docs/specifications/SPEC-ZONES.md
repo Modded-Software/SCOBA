@@ -22,7 +22,8 @@ Implements REQ-ZONES.
   Zerg Jungle 1 and 2 (`sites.lurker_anchors`), Brakk, Infested Tank (the
   camp unit). Radius `ZONE_RADIUS` 16.
 - Writes `scripts/app/data/zones.galaxy` and `zone ...` rows in
-  `base_sites_report.txt`. `src/` holds the empty table.
+  `base_sites_report.txt` beside the map (SPEC-BUILD 7). `src/` holds the
+  empty table.
 - `resources.build.check` (validator): 6 zones, the names in order, the
   table equal to the report.
 
@@ -54,7 +55,7 @@ stock ping model is animated. Now: static flag images over the minimap.
 - Texture: `assets/ui/zone-flag.png` (operator's blank flag, white cloth,
   dark pole). `scripts/mapgen/zone_flag.py` scales it to 64 x 64 (box
   filter weighted by alpha), encodes DXT5, writes `Ico\ScobaZoneFlag.dds`
-  into the built map; `validate-map.py` checks it.
+  into the built map; `mapbuild/validate.py` checks it.
 - Parent: `UIContainer/ConsoleUIContainer/MinimapPanel`. The flags are
   its children, so they move and hide with the minimap (scene).
 - Two images per zone, one per viewing team, 28 x 28 px (operator

@@ -76,8 +76,8 @@ Out of scope:
 
 | ID | Point |
 | --- | --- |
-| O-DLG-1 | The build prints five step lines. A step is as fine as its script's lines: `Expand the map` is one long step. |
-| O-DLG-2 | The time left comes from the last good run. The first run shows none. |
+| O-DLG-1 | Closed 2026-12-07 (REQ-BUILD R-BLD-30): the build steps are the nine build layers, each started by its marker line. |
+| O-DLG-2 | The time left comes from the last good run. A first run uses the measured layer times of SPEC-BUILD 6.3 (R-BLD-31). |
 | O-DLG-3 | The error lines of Wine (`err:` channels) are not counted: they show on every good start. |
 
 Implementation lives in

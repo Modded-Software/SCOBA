@@ -124,8 +124,8 @@ def _copy_models(packing: Packaging, baked: Baked) -> dict[tuple[str, str], str]
     """
     storage = packing.storage
     # Only the models the map shows get a copy (R-HD-54).
-    files = modelindex.model_files(storage, shown_only=True)
-    layers = modelindex.layers(storage, files, packing.index)
+    files = modelindex.shown_files(storage, packing.models)
+    layers = packing.models.layers
     apart = {(file.origin, asset) for asset, use in packing.uses.items() for file in use.others}
     shows: dict[str, dict[str, str]] = {}
     for file in files:
@@ -178,7 +178,7 @@ def package(packing: Packaging, files: list[Packed], owners: list[OwnerBake]) ->
     in_terrain = {
         asset for asset in alone if any(item.texture.asset == asset and item.texture.kind == TERRAIN for item in files)
     }
-    ground = {use.asset: use for use in terrain.uses(storage)} if in_terrain else {}
+    ground = {use.asset: use for use in packing.ground} if in_terrain else {}
     paths = packaged_paths(files, dict(alone), {asset: ground[asset].name for asset in in_terrain})
     if not paths:
         LOG.info("%s: no bake names a variant; nothing is copied into %s", storage.name, target)

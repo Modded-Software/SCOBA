@@ -9,6 +9,8 @@ fixed[1] gv_crushZ;
 int[1] gv_crushKind;
 fixed[1] gv_crushS;
 int[1] gv_crushId;
+fixed[1] gv_crushYaw;
+fixed[1] gv_crushDepth;
 bool[1] gv_crushGone;
 int[1024] gv_crushStart;
 int[1024] gv_crushLen;

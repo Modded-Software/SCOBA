@@ -190,8 +190,9 @@ def check_bounty_kill(checks: Checks) -> None:
     checks.true(s, "", "killSeen")
     checks.true(s, "kill", "KillerValid")
     checks.eq(s, "kill", "KillerHero", 1)
-    checks.eq(s, "", "costMinerals", 300)
-    checks.eq(s, "", "costVespene", 200)
+    # Thor stock 300/200, x6 by the unit scale tool (REQ-UNIT-SCALE R-USC-41).
+    checks.eq(s, "", "costMinerals", 1800)
+    checks.eq(s, "", "costVespene", 1200)
     _paid(checks, s)
 
 

@@ -1,4 +1,4 @@
-"""Upscaled texture checks for scripts/validate-map.py.
+"""Upscaled texture checks for scripts/mapbuild/validate.py.
 
 The checks read the built map only. A map without upscaled textures passes.
 A map with some of them must be complete: every file named, every named
@@ -156,7 +156,7 @@ def check_note(map_dir: Path) -> None:
 
 
 def check_hd_textures(map_dir: Path) -> None:
-    """For scripts/validate-map.py: the first fault ends the program."""
+    """For scripts/mapbuild/validate.py: the first fault ends the program."""
     try:
         check(map_dir)
     except CheckError as error:

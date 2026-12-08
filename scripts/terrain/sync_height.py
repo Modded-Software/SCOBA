@@ -15,43 +15,22 @@ grid plus two byte grids; the engine then read garbage (ground run
 Encoding: height = round(z * SYNC_UNITS + SYNC_BIAS); confirmed in game by
 the `ground` profile.
 
-On by default. SC2_SYNC_HEIGHT=0 at build time keeps the flat ground.
+On by default. SC2_NO_SYNC_HEIGHT=1 at build time keeps the flat ground
+(the step's switch, scripts/mapbuild/layers.py).
 """
 
 from __future__ import annotations
 
-import os
 import struct
 from pathlib import Path
 
 import numpy as np
 
-from flora import config as flora_config
-from flora.terrain import _offset, _scale, _vertices, bilinear
+from .ground import vertex_z
 
 SYNC_UNITS = 256.0
 SYNC_BIAS = 0.0
 NEW_VERTS = 257
-ENV = "SC2_SYNC_HEIGHT"
-
-
-def enabled() -> bool:
-    return os.environ.get(ENV) != "0"
-
-
-def vertex_z(map_dir: Path) -> np.ndarray:
-    """Absolute render ground z per heightmap vertex, [y, x]."""
-    map_dir = Path(map_dir)
-    raw = _vertices(map_dir)
-    scale = _scale(map_dir)
-    lifted = flora_config.DOODAD_LIFT if (map_dir / ".doodads_lifted").exists() else 0.0
-    sunk = (map_dir / ".trees_sunk").exists()
-    return raw * scale + _offset(raw, scale, (map_dir / "Objects").read_text(encoding="utf-8"), sunk) - lifted
-
-
-def ground_at(grid: np.ndarray, x: float, y: float) -> float:
-    """Render ground at a world point: bilinear over vertices (vertex = integer coords)."""
-    return bilinear(grid, x, y)
 
 
 def encode(z: np.ndarray) -> np.ndarray:
@@ -100,16 +79,16 @@ def render(src_sync: bytes, z: np.ndarray) -> bytes:
     return bytes(out) + records.tobytes()
 
 
-def bake(src_map: Path, dst_map: Path) -> None:
-    data = render((Path(src_map) / "t3SyncHeightMap").read_bytes(), vertex_z(dst_map))
+def bake(src_map: Path, dst_map: Path, offset: float) -> None:
+    data = render((Path(src_map) / "t3SyncHeightMap").read_bytes(), vertex_z(dst_map, offset))
     (Path(dst_map) / "t3SyncHeightMap").write_bytes(data)
     print(f"sync height baked: {dst_map / 't3SyncHeightMap'} ({len(data)} bytes)")
 
 
-def problems(map_dir: Path) -> list[str]:
-    """validate-map: present and equal to the render ground when enabled, absent otherwise."""
+def problems(map_dir: Path, baked: bool, offset: float) -> list[str]:
+    """Build check: present and equal to the render ground when `baked`, absent otherwise."""
     path = Path(map_dir) / "t3SyncHeightMap"
-    if not enabled():
+    if not baked:
         return ["t3SyncHeightMap must not exist for the 256 map"] if path.exists() else []
     if not path.exists():
         return ["t3SyncHeightMap is missing (real ground is on by default)"]
@@ -117,6 +96,6 @@ def problems(map_dir: Path) -> list[str]:
     magic, _v, sx, sy = struct.unpack_from("<4sIII", data, 0)
     if magic != b"SMAP" or (sx, sy) != (NEW_VERTS, NEW_VERTS) or len(data) != 64 + 4 * sx * sy:
         return [f"t3SyncHeightMap is not SMAP {NEW_VERTS}x{NEW_VERTS}"]
-    if not np.array_equal(heights_of(data), encode(vertex_z(map_dir))):
+    if not np.array_equal(heights_of(data), encode(vertex_z(map_dir, offset))):
         return ["t3SyncHeightMap differs from the render ground"]
     return []

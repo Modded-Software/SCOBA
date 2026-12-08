@@ -3,9 +3,14 @@
 Operator, 2026-11-15: all props looked sunk into the ground. Flora gets its
 lift in build.py (GROUND_LIFT); this step covers the editor-placed doodads.
 Doodads without HeightAbsolute are placed by the engine and are left alone.
+It runs right after the props (mapbuild/layers.py): a later step places its
+doodads at their final height (water features, rim falls, border trees).
 
 Operator, 2026-11-16: large trees float. sink_trees lowers every absolute
 ZerusTree* doodad (editor and border trees) by TREE_SINK by its final scale.
+
+Neither step can run twice: the build runs each once on a fresh staging
+folder. Their counts go to the build's step record (mapbuild/reports.py).
 """
 
 from __future__ import annotations
@@ -13,10 +18,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from mapbuild import document
+
 from . import config
 
-MARKER = ".doodads_lifted"
-SINK_MARKER = ".trees_sunk"
 _BLOCK = re.compile(r"<ObjectDoodad\b[^>]*>.*?</ObjectDoodad>", re.DOTALL)
 SHOWN = 120  # characters of a placed object a message quotes
 
@@ -86,25 +91,14 @@ def sink_text(text: str) -> tuple[str, int]:
 
 
 def sink_trees(map_dir: Path) -> int:
-    """Run after every step that places or moves trees."""
-    map_dir = Path(map_dir)
-    marker = map_dir / SINK_MARKER
-    if marker.exists():
-        return 0
-    objects = map_dir / "Objects"
-    text, count = sink_text(objects.read_text(encoding="utf-8"))
-    objects.write_text(text, encoding="utf-8")
-    marker.write_text(f"sunk={count} steps={config.TREE_SINK}\n", encoding="utf-8")
+    """Run once, after every step that places or moves trees. Returns the count sunk."""
+    text, count = sink_text(document.read(map_dir, document.OBJECTS))
+    document.write(map_dir, document.OBJECTS, text)
     return count
 
 
 def lift_doodads(map_dir: Path) -> int:
-    map_dir = Path(map_dir)
-    marker = map_dir / MARKER
-    if marker.exists():
-        return 0
-    objects = map_dir / "Objects"
-    text, count = lift_text(objects.read_text(encoding="utf-8"), config.DOODAD_LIFT)
-    objects.write_text(text, encoding="utf-8")
-    marker.write_text(f"lifted={count} by={config.DOODAD_LIFT}\n", encoding="utf-8")
+    """Run once, right after the props. Returns the count lifted."""
+    text, count = lift_text(document.read(map_dir, document.OBJECTS), config.DOODAD_LIFT)
+    document.write(map_dir, document.OBJECTS, text)
     return count

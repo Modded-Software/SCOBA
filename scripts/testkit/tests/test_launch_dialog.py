@@ -32,15 +32,21 @@ UI = ROOT / "scripts" / "launchui"
 WRAPPER = ROOT / "scripts" / "launch-dialog.sh"
 CLOSE_S = 2.5  # window.js CLOSE_MS
 
+# The layer markers of scripts/mapbuild/layers.py, in order.
 BUILD_LINES = """\
 echo "fresh build: src"
-echo "expanding map"
-echo "normalizing line endings"
-echo "writing build stamp"
-echo "writing manifest"
-echo "validating map"
+echo "layer source: Copy the source map"
+echo "layer terrain: Double the terrain to 256"
+echo "layer data: Edit the catalogs and the script"
+echo "layer assets: Make the map's models, textures and sounds"
+echo "layer world: Place props, water, resources and flora"
+echo "layer finish: Finish the map: occlusion, HD textures, engine ground"
+echo "layer package: Stamp, line endings, manifest"
+echo "layer validate: Validate the map"
+echo "layer publish: Publish the built map"
 echo "OK: built"
 """
+TERRAIN = "layer terrain: Double the terrain to 256"
 # What scripts/launch-scoba.sh does: output to the log file, then the game.
 HAND_OVER = """\
 exec >>"$XDG_STATE_HOME/scoba/@LOG@" 2>&1
@@ -299,18 +305,20 @@ class DialogTest(unittest.TestCase):
         self.assertFalse(report.closing)
 
     def test_failed_build_stays_open_with_the_error(self) -> None:
-        self.command("playtest.sh", 'echo "expanding map"\necho "ERROR: another build is running" >&2\nexit 1\n')
+        self.command("playtest.sh", f'echo "{TERRAIN}"\necho "ERROR: another build is running" >&2\nexit 1\n')
         self.start("launch")
         report = self.settled()
-        self.assertEqual((report.status, report.reason, report.exit_code, report.step), ("failed", "exit", 1, "expand"))
-        self.assertEqual([s.state for s in report.steps[:3]], ["done", "failed", "pending"])
-        self.assertEqual(report.headline, "Failed: Expand the map")
-        self.assertEqual(report.banner, "Failed: Expand the map. The log has the details.")
+        self.assertEqual(
+            (report.status, report.reason, report.exit_code, report.step), ("failed", "exit", 1, "terrain")
+        )
+        self.assertEqual([s.state for s in report.steps[:4]], ["done", "done", "failed", "pending"])
+        self.assertEqual(report.headline, "Failed: Double the terrain to 256")
+        self.assertEqual(report.banner, "Failed: Double the terrain to 256. The log has the details.")
         self.assertIn("ERROR: another build is running (exit code 1)", report.detail)
         self.assertIn("Another build is running. Wait for it to end, then retry.", report.detail)
         self.assertEqual(report.buttons, Buttons(retry=True, last_build=True, main="Close"))
         self.assertIn(
-            "$ bash scripts/playtest.sh launch\nexpanding map\nERROR: another build is running\n", report.log_text
+            f"$ bash scripts/playtest.sh launch\n{TERRAIN}\nERROR: another build is running\n", report.log_text
         )
         self.assertLess(report.fraction, 1.0)
         saved = Path(report.log_file)
@@ -329,7 +337,7 @@ class DialogTest(unittest.TestCase):
         self.assertEqual((report.status, report.error_lines, report.banner), ("done", [], ""))
         self.assertTrue(report.closing)
         self.assertEqual({s.state for s in report.steps}, {"done"})
-        self.assertEqual(len(report.steps), 8)
+        self.assertEqual(len(report.steps), 13)  # prepare, 9 layers, 3 game steps
         self.assertEqual(report.headline, "StarCraft II started")
         self.assertEqual(report.fraction, 1.0)
         self.assertIn("launching SCOBA.SC2Map\n", report.log_text)
@@ -392,7 +400,7 @@ class DialogTest(unittest.TestCase):
         self.assertIn(f"cwd={self.root}\n", report.log_text)
 
     def test_a_long_log_is_shown_in_time_trimmed_and_saved_whole(self) -> None:
-        self.command("playtest.sh", 'echo "expanding map"\nseq 1 30000\necho "ERROR: after the flood" >&2\nexit 1\n')
+        self.command("playtest.sh", f'echo "{TERRAIN}"\nseq 1 30000\necho "ERROR: after the flood" >&2\nexit 1\n')
         self.start("launch")
         report = self.settled(limit_s=20.0)
         self.assertEqual(report.status, "failed")

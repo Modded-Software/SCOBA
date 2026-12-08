@@ -21,7 +21,7 @@ from testkit.bank import BankData, BankValue
 from testkit.checks import Checks
 from testkit.profiles import hurt
 from testkit.profiles.profile_modules import profile_module
-from testkit.profiles.registry import PROFILE_BANKS, profile_output
+from testkit.profiles.registry import PROFILE_BANKS, case_timeout, profile_output
 from testkit.tests.xmlread import attr, child
 
 ROOT = project_root()
@@ -259,10 +259,10 @@ class ConstantsTest(unittest.TestCase):
         for name in ("c_SCENE_INTRO", "c_SCENE_DROP"):
             self.assertEqual(owner & whole(scene, name), 0, name)
 
-    def test_the_mechanical_hero_is_the_viking(self) -> None:
+    def test_the_mechanical_body_is_the_alt4_viking(self) -> None:
         switch = galaxy_source.read(APP / "systems" / "hero_switch.galaxy")
-        self.assertEqual(galaxy_source.constant(switch, "string", "c_HERO_VIKING_TYPE"), hurt.MECH_HERO)
-        self.assertIn("gf_HeroSwitchTo(gv_heroViking);", harness())
+        self.assertEqual(galaxy_source.constant(switch, "string", "c_TEST_VIKING_TYPE"), hurt.MECH_HERO)
+        self.assertIn("gf_TestUnitTake(4);", harness())
 
 
 class FormulaTest(unittest.TestCase):
@@ -359,8 +359,9 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(set(hurt.CHECKS), set(hurt.GROUPS))
         playtest = (ROOT / "scripts" / "playtest.sh").read_text(encoding="utf-8")
         self.assertIn(f"({', '.join(hurt.GROUPS)}) or the full suite", playtest)
-        self.assertEqual(len(re.findall(r"\|hurt\|", playtest)), 2)
-        self.assertIn("hurt) printf", playtest)
+        # The entrypoint runs any registered profile; its timeout is the registry's.
+        self.assertIs(profile_module("hurt"), hurt)
+        self.assertEqual(case_timeout("hurt", "all"), 120.0)
 
     def test_the_harness_banks_every_tag_the_checks_read(self) -> None:
         text = harness()

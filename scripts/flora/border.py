@@ -119,9 +119,9 @@ def ground(t: terrain_mod.Terrain, x: float, y: float) -> float:
 def plan(t: terrain_mod.Terrain, objects: str) -> list[Doodad]:
     """The border plants.
 
-    Trees: z on the fitted ground (lift_doodads adds DOODAD_LIFT later, as
-    for the editor trees). Brambles: z = ground + the flora lift by scale
-    (SMALL_LIFT under SMALL_SCALE, else GROUND_LIFT)."""
+    Trees: z on the fitted ground + DOODAD_LIFT, the lift the editor trees
+    got before (flora/lift.py, mapbuild/layers.py). Brambles: z = ground +
+    the flora lift by scale (SMALL_LIFT under SMALL_SCALE, else GROUND_LIFT)."""
     rng = random.Random(f"{config.SEED}:border")
     pool = tree_pool(objects)
     zones = keepouts(objects)
@@ -138,7 +138,7 @@ def plan(t: terrain_mod.Terrain, objects: str) -> list[Doodad]:
                     variation=var,
                     x=x,
                     y=y,
-                    z=ground(t, x, y),
+                    z=ground(t, x, y) + config.DOODAD_LIFT,
                     rotation=rng.uniform(0, 2 * math.pi),
                     scale=scale * BORDER_SCALE,
                 )

@@ -133,7 +133,7 @@ test backs it; `[operator]` = only a person can judge it.
 
 ### 3.5 Clips (`scripts/walkanim/slow.py`)
 
-- `character_anim_assets.generate_model(..., slow=True)` for `SLOW_HEROES`
+- `heroanim.assets.generate_model(..., slow=True)` for `SLOW_HEROES`
   (Tosh): `Walk Slow` to `Walk Slow Leg` on the lower bones (`make_clip`),
   then `make_slow_groups`: one `Attack Walk Slow <dir>` per
   `AIM_DIRECTIONS`, yaw and reverse as the aim walk. `make_slow_arms`:
@@ -178,7 +178,7 @@ test backs it; `[operator]` = only a person can judge it.
 | `systems/jump.galaxy` | `gf_SlowWalkJumpPress` call |
 | `systems/scene.galaxy`, `core/scene.galaxy` | slow key press gated |
 | `Base.SC2Data/GameData/BehaviorData.xml` | `SCOBASlowWalk` |
-| `scripts/walkanim/` (new), `character_anim_assets.py`, `jumpanim/validate.py`, `jumpanim/walkcheck.py` | bake and build check |
+| `scripts/walkanim/` (new), `heroanim/assets.py`, `jumpanim/validate.py`, `jumpanim/walkcheck.py` | bake and build check |
 | `scripts/testkit/galaxy/slowwalk.galaxy`, `profiles/slowwalk.py`, `profiles/slowwalk_spec.py`, `profiles/registry.py`, `scripts/playtest.sh` | in-game tests |
 | `scripts/testkit/tests/anim/test_character_anim.py` | `SlowWalkTest` |
 

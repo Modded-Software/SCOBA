@@ -1,15 +1,17 @@
 # REQ-DEFENSES: Map Defenses and Stock Zerg Units
 
-**Date:** 2026-12-01
+**Date:** 2026-12-08
 **Status:** Built. Verified by `scripts/playtest.sh defenses`, run
 `20261201-142720` (`failures: 0`, no script errors, build stamp
-`9bc0d0b8cd37-997441dfce6324ee`). Requirements stated by the operator on
+`9bc0d0b8cd37-997441dfce6324ee`). R-DEF-05 changed 2026-12-08 for unit
+scale and awaits a new in-game run. Requirements stated by the operator on
 2026-12-01; the wording here is the agent's.
 
 ## 1. Scope
 
 The map had overrides on the Queen, the Infestor, the Spine Crawler and the
-Spore Crawler. The Queen, the Infestor and both crawlers go back to stock.
+Spore Crawler. The Queen, the Infestor and both crawlers go back to stock
+(the Infestor then takes the unit scale, R-DEF-05).
 The crawler tune moves to the campaign defenses that now stand where the
 crawlers stood: the Sunken Colony (ground) and the Spore Cannon (air). All
 other overrides stay.
@@ -25,7 +27,7 @@ footfall; the Infestor's death time scale.
 | R-DEF-02 | Sunken Colony: life 2000; ground targets only; range 7 (stock); a hit of 50 every 1.2 s. |
 | R-DEF-03 | Spore Cannon: life 2000; air targets only; range 128; one shot every 4 s that hits with the stock Spore Crawler damage (`SporeCrawlerU`). |
 | R-DEF-04 | The Spore Cannon fires the Spore Crawler shot (missile `SporeCrawlerAttackMissile`, impact `SporeCrawlerAttackImpact`), both drawn 8x (operator 2026-12-01, after the homing cannon missile looked bad). The cannon is drawn at stock scale with its stock footprint. |
-| R-DEF-05 | Queen, Infestor, Infestor (burrowed), Spine Crawler and Spore Crawler MUST have their stock values: Queen weapons AcidSpines, Talons, TalonsMissile; Infestor life 90, energy 200; Spine Crawler life 300, ImpalerTentacle range 7, period 1.85; Spore Crawler life 400, AcidSpew range 7, period 0.8608. |
+| R-DEF-05 | Queen, Spine Crawler and Spore Crawler MUST have their stock values: Queen weapons AcidSpines, Talons, TalonsMissile; Spine Crawler life 300, ImpalerTentacle range 7, period 1.85; Spore Crawler life 400, AcidSpew range 7, period 0.8608. The Infestor and the burrowed Infestor MUST carry no hand value; unit scale multiplies their stock life (90), energy (200), cost (100 minerals, 150 vespene) and supply (2) by 2 (R-USC-40 to 43; operator 2026-12-08). |
 | R-DEF-06 | No birth or death animation speed and no 3x death time move to the Sunken Colony or the Spore Cannon. |
 
 ## 3. Implementation

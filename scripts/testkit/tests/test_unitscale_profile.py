@@ -47,9 +47,41 @@ class WantedTest(unittest.TestCase):
         self.assertEqual(want["BarracksCostMinerals"], "450")
         self.assertEqual(want["LongboltMissileRange"], "21")
         self.assertIn("SupplyDepotScale", want)
-        # Negative: copies and kept fields are not read back as unit fields.
-        self.assertFalse(any(k.endswith(("Sight", "LifeArmor")) for k in want))
+        # Negative: copies and the buildings' kept fields are not read back (O-USC-2).
+        for building in ("CommandCenter", "Barracks", "MissileTurret"):
+            self.assertFalse(any(k == building + f for k in want for f in spec.SCALED_OR_KEPT), building)
         self.assertNotIn("SupplyDepotPlacementScaledScale", want)
+
+    def test_ladder_units_read_back_their_scaled_fields(self) -> None:
+        # R-USC-43, 44: the Thor (x6) reads sight, armor, speed and walk pace back.
+        want = spec.wanted(spec.read_plan())
+        for key in ("ThorSight", "ThorLifeArmor", "ThorSpeed", "ThorWalkAnimMoveSpeed", "ThorScale"):
+            self.assertIn(key, want)
+
+
+def supply_bank(**changes: BankValue) -> BankData:
+    section: dict[str, BankValue] = {"done": True, "players": 15}
+    for p in range(1, 16):
+        section[f"p{p}Limit"] = spec.SUPPLY_MAX
+        section[f"p{p}Made"] = spec.SUPPLY_MAX
+    section.update(changes)
+    return {"supply": section}
+
+
+def supply_failures(data: BankData) -> list[str]:
+    checks = Checks(data)
+    spec.check_supply(checks)
+    return [f"{r.tag}{r.key}" for r in checks.results if r.status == "FAIL"]
+
+
+class SupplyTest(unittest.TestCase):
+    def test_the_expected_bank_passes(self) -> None:
+        self.assertEqual(supply_failures(supply_bank()), [])
+
+    def test_a_player_left_at_200_fails(self) -> None:
+        got = supply_failures(supply_bank(p9Limit=200))
+        self.assertIn("p9Limit", got)
+        self.assertEqual(len(got), 2)
 
 
 class AcquireTest(unittest.TestCase):

@@ -38,9 +38,9 @@ can judge it.
 | R-BASE-21 | [planned] | `exclude`: supply used does not rise when script units are made |
 | R-BASE-22 | [planned] | `exclude`: wave units target their gate; regression `intro` |
 | R-BASE-23 | [planned] | regression: `aircreep`, `herodrop`, `intro`, `combat`, `tps` |
-| R-BASE-24 | [build] | `melee_map.check` in `validate-map.py`; host `test_melee_map.py` |
+| R-BASE-24 | [build] | `melee_map.check` in `mapbuild/validate.py`; host `test_melee_map.py` |
 | R-BASE-25 | [tested] | `macro`: `StartLoc100` per owner equals its hall point within 4 (run `20261118-221854`) |
-| R-BASE-26 | [tested] | `resources.check` in `validate-map.py`: 8 fields and 2 geysers per line in `Objects`, table equal to a fresh plan; host `test_resources.py`: no `UnitCreate` of a resource; `macro` run `20261118-232439`: 12 sites, 144 fields, 36 geysers counted in game, Zerg 10, 13, 14 hold a hall at a placed site |
+| R-BASE-26 | [tested] | `resources.check` in `mapbuild/validate.py`: 8 fields and 2 geysers per line in `Objects`, table equal to a fresh plan; host `test_resources.py`: no `UnitCreate` of a resource; `macro` run `20261118-232439`: 12 sites, 144 fields, 36 geysers counted in game, Zerg 10, 13, 14 hold a hall at a placed site |
 | R-BASE-27 | [built] | host `test_melee_map.py`: `AIMeleeStart(` called, no `AIDeclareTown(` |
 | R-BASE-28 | [built] | host `test_melee_map.py`: no `AIExpand(`, no `AISetAttackState(` in `scripts/app` |
 | R-BASE-29 | [built] | `melee_map.check`; host `test_melee_map.py`; `macro` `DepotsQueued` = 2 for Terran |
@@ -62,7 +62,7 @@ in the map source (128 cells). The built map doubles them.
 
 | ID | Fact | Source |
 | --- | --- | --- |
-| F1 | `NativeLib` includes `TriggerLibs/AI`, which includes `TriggerLibs/BaseAI`. The map script includes `NativeLib`. So `AIStart`, `AIMeleeStart`, `AISetUnitScriptControlled`, `AIRemoveUnitFromAnyWaves`, `AIUnitGetWave` and `AIIsScriptControlled` are in reach of the map script. | core.sc2mod `nativelib.galaxy` line 5226, `ai.galaxy` line 944; `scripts/bootstrap_galaxy.py` |
+| F1 | `NativeLib` includes `TriggerLibs/AI`, which includes `TriggerLibs/BaseAI`. The map script includes `NativeLib`. So `AIStart`, `AIMeleeStart`, `AISetUnitScriptControlled`, `AIRemoveUnitFromAnyWaves`, `AIUnitGetWave` and `AIIsScriptControlled` are in reach of the map script. | core.sc2mod `nativelib.galaxy` line 5226, `ai.galaxy` line 944; `scripts/mapgen/bootstrap_galaxy.py` |
 | F2 | `AIMeleeStart(player)` calls `AIStart(player, false, DifficultyAPM(diff))`, sets the difficulty flags, declares town one at `PlayerStartLocation(player)`, starts the harvest, makes seven waves and starts scouting. | core.sc2mod `baseai.galaxy` |
 | F3 | The highest stock difficulty is `c_skirChInsane` = 10, "Cheater Insane". `PlayerSetDifficulty` sets it. | core.sc2mod `ai.galaxy`, `natives.galaxy` |
 | F4 | At difficulty 10 the harvest bonus starts at 1.2 and rises to 2.0 over 20 minutes. | core.sc2mod `baseai.galaxy`, `meleeai.galaxy` (`AIMeleeCheatResources`) |
@@ -123,8 +123,8 @@ values, so a failure shows what the engine did.
 
 ### 4.1 Sites (build)
 
-Package `scripts/mapgen/resources/`, called from `scripts/expand_map.py` before
-`apply_flora`. It works on the built map (256 cells).
+Package `scripts/mapgen/resources/`, the build step `world/resources`
+(`scripts/mapbuild/layers.py`), before `apply_flora`. It works on the built map (256 cells).
 
 - **Anchors.**
   - Main sites: the six lane spawn regions (F10).
@@ -163,9 +163,10 @@ Package `scripts/mapgen/resources/`, called from `scripts/expand_map.py` before
     rotation of each site, the main site of each lane player, the site
     radius. Generated, as `lane_gates.galaxy` is. `src/` holds an empty
     table.
-  - `out/SCOBA256.SC2Map/base_sites_report.txt`: each site, its anchor,
-    the ring and rotation chosen, and the margins.
-- **Validation**: `scripts/validate-map.py` calls `check_base_sites`: 13
+  - `out/SCOBA256.SC2Map.reports/base_sites_report.txt` (beside the map,
+    SPEC-BUILD 7): each site, its anchor, the ring and rotation chosen, and
+    the margins.
+- **Validation**: `scripts/mapbuild/validate.py` calls `check_base_sites`: 13
   sites, 8 fields and 2 geysers each, the checks above, and the generated
   table equal to a fresh computation.
 - **Constants** live in `scripts/mapgen/resources/config.py`. First values, to be
@@ -267,18 +268,18 @@ when the AI next changes the unit's order (O-BASE-3).
 
 ### 4.7a Melee map (R-BASE-24 to 30)
 
-Build step in `scripts/expand_map.py`, module `scripts/mapgen/melee_map.py`, on
+Build step `data/melee map` (`scripts/mapbuild/layers.py`), module `scripts/mapgen/melee_map.py`, on
 the built map (256 cells).
 
 - **Start locations** (built). One `ObjectPoint` of type `StartLoc` per
   base owner, id `2100000000 + owner`, at the centre of its lane spawn
   region (`Regions`), rounded to whole cells. The owner's `MapInfo` record
   points at it, campaign style (F22). Seats 1 to 6, players 7 and 8: 0.
-  `scripts/mapgen/melee_map.py`, called in `expand_map.py` after Regions scale.
+  `scripts/mapgen/melee_map.py`, the step `data/melee map`, after Regions scale.
 - **Resources** (built; run `20261118-221854` showed `NearbyOpen` false
   all game with start locations, F25). Package `scripts/mapgen/resources/`
   (`config`, `sites`, `fit`, `build`).
-  - **Order** (R-BASE-31), in `expand_map.py`: scale Objects and Regions
+  - **Order** (R-BASE-31), in `mapbuild/layers.py`: scale Objects and Regions
     → `melee_map` (start points) → `resources.apply` (plan the lines on
     bare terrain, fit trees, fit units, write piles) →
     `apply_scaled_footprints` (tree blockers at the new tree spots) →
@@ -345,9 +346,11 @@ the built map (256 cells).
     (`VespeneGeyser`), player 0, ids from `2100001000`; moved trees and
     units in place; `scripts/app/data/base_sites.galaxy` (site names and
     hall points, generated; `src/` holds an empty table);
-    `base_sites_report.txt` (lines, moved trees and units).
+    `base_sites_report.txt` beside the map (lines, moved trees and units).
+    The halls and zones go on to later steps as a value (`Placed`, in
+    `ctx.resources`).
   - **Flora** keep-out: `flora.scene` adds a disc of `KEEP_HALL` (7) at
-    each hall listed in `base_sites_report.txt`; the piles are placed units, so
+    each hall the resource step placed; the piles are placed units, so
     they keep out already. The flora lane-detour check proves no lane is
     cut (R-BASE-6).
   - **Hall gap**: every pile cell stays 3 cells off the 8x8 hall square
@@ -376,38 +379,37 @@ the built map (256 cells).
   `gf_BaseAiStartAt` and the expansion driver (`gt_BaseSitesExpand`) are
   removed.
 - **Changed 2026-11-19.** The Command Center family has no pathing footprint
-  (R-BASE-30). **Not changed.** The 200 supply rule and
+  (R-BASE-30). **Not changed.** The maximum supply rule and
   the depot/Overlord ban stay until `macro` measures them.
-- **Validation.** `scripts/validate-map.py`: six start points, each owner's
+- **Changed 2026-12-07.** `c_SUPPLY_MAX` is 300, up from 200, for players 1
+  to 15 (REQ-UNIT-SCALE R-USC-49: the scaled ladder units cost more supply).
+  Assumption, unconfirmed: the engine takes a supply limit above 200 set by
+  script. `baseai_macro` checks `SupplyMade` 300. That check has never run.
+- **Validation.** `scripts/mapbuild/validate.py`: six start points, each owner's
   record index, 8+2 resources per site, depot owners.
 
 ### 4.8 Watch bodies and flight
 
-- Alt+3 SCV and Alt+4 Viking (`systems/hero_switch.galaxy`), invulnerable;
-  only Tosh and Kerrigan get a revive pod. The Viking is found by handle
-  (`gv_heroViking`) instead of by type.
-- `SCOBAVikingHero` (flight mode, parent `VikingFighter`): height 7.5,
-  speed 12 (operator 2026-11-18: was 16), acceleration 15.75, actor scale 3 (operator 2026-11-18).
-- Morph pair (`AbilData.xml`): `SCOBAHeroAssaultMode` lands it as
-  `SCOBAVikingHeroAssault` (parent `VikingAssault`, scale 3);
-  `SCOBAHeroFighterMode` lifts it back to `SCOBAVikingHero`. The stock
-  `FighterMode` made a stock `VikingFighter` (speed 2.75). Both hero forms
-  carry no stock morph. The stock transition models get hero events at
-  scale 3.
-- Landed, it stomps like the Goliath: thump, dust, splash, ripple, camera
-  shake, doodad crushing (stomp row, SPEC-FLORA-CRUSH), and lands with an
-  impact (stomp_land).
-- Landed, it turns at 90 deg/s, moving and in place (`TurningRate`,
-  `StationaryTurningRate`). Script turns use `gf_UnitTurn`
-  (`systems/turn_rate.galaxy`): the blend lasts at least angle / rate, so
-  they follow the data rate too; stock rates (~1000) keep the old blends.
-- Landed speed 2.8125: stock `VikingAssault` 2.25 + 25 % (operator
-  2026-11-18).
-- Turning in place, landed, it plays its Walk clip at time scale 0.5
-  (`systems/turn_anim`, `gf_TurnAnimConfig(type, anim, timeScale)`): the
-  model has no turn clip; at its own speed the clip was too fast. Off when
-  it moves or stops turning (3 still ticks).
-- No camera-driven model pitch (operator 2026-11-18: removed).
+- Operator 2026-12-07: the custom hero Viking (`SCOBAVikingHero`,
+  `SCOBAVikingHeroAssault`, its morph pair and actors) and all custom SCV
+  and Viking handling are removed.
+- Alt+3 and Alt+4 (`gt_TestScv`, `gt_TestViking`, `gf_TestUnitTake` in
+  `systems/hero_switch.galaxy`) give a stock `SCV` (`c_TEST_SCV_TYPE`) and
+  a stock `VikingFighter` (`c_TEST_VIKING_TYPE`) of player 1. Each is a
+  hired unit (`c_HIRE_MARK`) and is never joined to the squad: no seat, no
+  bench place, no roster count. The key takes it with `gf_SquadControl`,
+  so it plays in TPS like a squad member; Ctrl+C (`gf_SquadRestore`)
+  returns to the hero. It stays vulnerable, unparked and shown.
+- One of each exists (`gv_testScv`, `gv_testViking`). A dead one is made
+  again on the next press, `c_TEST_UNIT_GAP` (3) in front of the
+  controlled unit. The death of the controlled one restores the hero
+  (`gf_SquadMemberDied`, also for a hired unit without a seat).
+- The Viking lands and lifts by the stock `AssaultMode` / `FighterMode`.
+  The map-wide actor `Scale` 3 of the stock Viking actors stays: it belongs
+  to the map's look and serves every Viking.
+- The generic systems stay, without a Viking row: flight climb (any
+  flyer), stomp, stomp_land, turn_anim, turn_rate (`gf_UnitTurn`: the
+  blend lasts at least angle / rate).
 - Camera refollow (`systems/camera/refollow`): after an alert, idle worker,
   town or selection camera jump, and whenever the camera lost the hero
   (not following it, or > 40 away), the camera follows the hero again.
@@ -420,8 +422,9 @@ the built map (256 cells).
   moved the camera elsewhere. The refollow stays: it also covers the
   other camera jumps.
   [operator check: no test can press the real hotkey]
-- Tests: baseai flight group, `baseai_feel.galaxy` / `baseai_feel.py`
-  (camera, turn clip, speed, footfall dust and splash).
+- Tests: baseai flight group, `baseai_flight` and `baseai_feel`
+  (`.galaxy` / `.py`): the Alt+3 / Alt+4 takes, flight climb, camera
+  refollow, Goliath footfall dust.
 - Regular units (not Tosh or Kerrigan): Point & Click only, no TPS; a right
   hold orbits the camera only; Chase is always Move; A and D do nothing
   (`gf_SideBegin` / `gf_SideEnd` in `systems/movement.galaxy`; operator
@@ -432,13 +435,9 @@ the built map (256 cells).
   is held one `UnitSetHeight` to the next step over one tick; on release no
   call. The camera lift uses the same step target over the same tick. A
   key repeat while held does not restart the move.
-- Landing (`gt_FlightLand`, `SCOBAHeroAssaultMode` execute): the morph
-  descends only by the flyer's data height (7.5); a Space / Ctrl offset
-  stayed on the landed unit (run `20261118-144819`: +4, +8, +12). At each
-  landing the script stops flight, probes the height above the ground, and
-  blends it to the data height over 0.5 s, before the morph mover (delay
-  0.533). The morph's own up-then-down height curve is stock (a stock
-  Viking shows it too).
+- Landing height fix removed with the custom Viking (operator
+  2026-12-07). A Space / Ctrl offset may stay on a landed stock Viking
+  (run `20261118-144819`: +4, +8, +12 on the old hero form).
 - The engine ground is flat: the build drops `t3SyncHeightMap`, so a
   Marine's z, `WorldHeight` and `CliffLevel` are equal everywhere (run
   `20261118-145950`). The hills are visual only; Galaxy cannot read them.
@@ -531,12 +530,12 @@ else is ordered.
 | File | Role |
 | --- | --- |
 | `scripts/mapgen/resources/` (`config`, `sites`, `build`) | Lines (4.7a): anchors, Lurker groups, shape, search, placed piles, site table, `check` for the validator |
-| `scripts/expand_map.py` | Calls `resources.apply` after footprints, before flora; calls `melee_map.apply` after Regions scale |
+| `scripts/mapbuild/layers.py` | Runs `melee_map.apply` in the data layer, after Regions scale; `resources.apply` in the world layer, before the scaled footprints and flora |
 | `scripts/testkit/tests/test_resources.py` | Host tests R-BASE-3, 8, 26 |
 | `scripts/mapgen/melee_map.py` | Start locations (Objects, MapInfo records), depot owners, `check` for the validator (4.7a) |
 | `scripts/testkit/profiles/baseai/baseai_melee.py`, `scripts/testkit/tests/test_melee_map.py` | `macro` melee checks (A11 to A13); host tests R-BASE-24, 27 to 29 |
 | `scripts/flora/scene.py`, `scripts/flora/build.py` | Site keep-outs |
-| `scripts/validate-map.py` | `check_base_sites`, `c_BASE_AI_ENABLED`, `c_BASE_AI_MODE` (`base_mode.check_script`) |
+| `scripts/mapbuild/validate.py` | `check_base_sites`, `c_BASE_AI_ENABLED`, `c_BASE_AI_MODE` (`base_mode.check_script`) |
 | `src/SCOBA.SC2Map/scripts/app/data/base_sites.galaxy` | Site table (empty in `src/`) |
 | `src/SCOBA.SC2Map/scripts/app/core/base_ai.galaxy` | Constants, state |
 | `src/SCOBA.SC2Map/scripts/app/systems/base/base_ai.galaxy` | Exclusion, bases, AI start |
@@ -545,7 +544,7 @@ else is ordered.
 | `scripts/testkit/galaxy/baseai/baseai_gas.galaxy` (core), `baseai_gas_build`, `baseai_gas_probe`, `baseai_gas_help`, `baseai_gas_map`, `baseai_gas_main` (`.galaxy`); `scripts/testkit/profiles/baseai/baseai_gas.py` | `gas` group: 6x6 checks (R-BASE-35), gas orders (R-BASE-36), probe modes of section 8 |
 | `src/SCOBA.SC2Map/scripts/app/main.galaxy`, `header.galaxy`, `app/init.galaxy` | Includes, declarations, init order |
 | `spawns.galaxy`, `air_creep.galaxy`, `hero_switch.galaxy`, `hero_drop.galaxy`, `medic.galaxy`, `companion.galaxy`, `aim.galaxy`, `intro.galaxy` | Exclusion calls |
-| `scripts/testkit/galaxy/baseai/baseai.galaxy`, `baseai_macro.galaxy`, `baseai_flight.galaxy`, `scripts/testkit/profiles/baseai/spec.py` (wiring), `baseai_probe.py`, `baseai_macro.py`, `baseai_flight.py`, `baseai_viking.py`, `baseai_common.py` | In-game tests |
+| `scripts/testkit/galaxy/baseai/baseai.galaxy`, `baseai_macro.galaxy`, `baseai_flight.galaxy`, `scripts/testkit/profiles/baseai/spec.py` (wiring), `baseai_probe.py`, `baseai_macro.py`, `baseai_flight.py`, `baseai_feel.py`, `baseai_common.py` | In-game tests |
 | `scripts/testkit/profiles/baseai/baseai_env.py`, `baseai_patch.py`, `baseai_scan.py` | Run switches; A/B data patches of the probe map (lane mode, depot, gas scan) |
 | `scripts/mapgen/base_mode.py`, `scripts/testkit/galaxy/baseai/baseai_mode.galaxy`, `scripts/testkit/profiles/baseai/baseai_mode.py`, `scripts/testkit/tests/test_base_mode.py` | Lane mode (4.10): validator check, test patch, `mode` group, host tests |
 | `scripts/testkit/profiles/registry.py`, `scripts/testkit/profiles/profile_modules.py`, `scripts/testkit/map_builder.py`, `scripts/playtest.sh` | Profile, switch, entry point |
@@ -562,12 +561,12 @@ is one bank section. Windows are in game time.
 | `probe` | A1 to A8, with raw values. Runs first, before feature code, on a harness-made base. | The control Marine of A5 is recorded, so the exclusion is measured against a unit left included. |
 | `sites` | Per site: 8 mineral fields and 2 geysers inside the site radius, alive, owner 0. 13 sites. | No mineral field or geyser outside every site radius. |
 | `start` | Per lane player at 1 game second: 1 town hall of the right type within 2 of its main site point; 12 workers; 1 Overlord for Zerg, 0 for Terran; minerals 50; vespene 0; difficulty 2 for Terran, 10 for Zerg. | No town hall of the other race for the player. |
-| `macro` | All six lane owners, waves on, 8 game minutes, the operator in the Alt+4 Wraith. Per owner: minerals collected; workers, supply made, makers, fighters at t480; supply used plus supply lost (R-BASE-33: a harness death counter adds `c_unitPropSuppliesUsed` of every dying owner unit) grows within every 2 minutes; an owner whose fighters fell makes new fighters within 2 minutes (`FightersMade` counter). Terran halls: a CC links the measured footprint (R-FP-10) and its engine grid blocks every measured cell; an Orbital Command links `FootprintSCOBAHall1x1`; `PlacementFootprint` `FootprintSCOBAHall1x1`. Wraith flight as in `flight`. | Not supply-capped for 2 minutes. Hall: a Barracks refused at the four leg centres (±6, ±6); origin open; none of 4 directions blocked at 1.0 (R-BASE-30). Raw: the grid. |
+| `macro` | All six lane owners, waves on, 8 game minutes, the operator in the Alt+4 Viking. Per owner: minerals collected; workers, supply made, makers, fighters at t480; supply used plus supply lost (R-BASE-33: a harness death counter adds `c_unitPropSuppliesUsed` of every dying owner unit) grows within every 2 minutes; an owner whose fighters fell makes new fighters within 2 minutes (`FightersMade` counter). Terran halls: a CC links the measured footprint (R-FP-10) and its engine grid blocks every measured cell; an Orbital Command links `FootprintSCOBAHall1x1`; `PlacementFootprint` `FootprintSCOBAHall1x1`. The Alt+4 take and Viking flight as in `flight`. | Not supply-capped for 2 minutes. Hall: a Barracks refused at the four leg centres (±6, ±6); origin open; none of 4 directions blocked at 1.0 (R-BASE-30). Raw: the grid. |
 | `hall` | The first Terran lane owner, no waves, a script-controlled hall at a clear point A and a landing point B at least 20 away (19x19 pathable each). The engine pathing grid (36x36 sub-cells of 0.5) at A and B against the feet outline the build generates. Before: both open, a Barracks fits at each leg centre. Built by an SCV: grid A equals the cells, legs refuse a Barracks, origin open. Killed under construction: open. Created: equals; one SCV mines from a field 11 south in 25 s. Lift-off (4 s): both open. Land at B (polled up to 60 game s, then 2 s): B equals, A open. Killed: open. Last: lanes 1-3 started by the game path (`gf_BaseAiCreateLane`); each starting CC covers every cell and stands within half a cell per axis of its start point (the cell-centre snap). | Nothing blocked while flying, at the old point, or after death. Origin and 1.0 open on the ground. |
 | `gas` | Runs by name only (about 5 min). Lanes 1 and 4 (owners 9, 10): no AI; a script worker builds on a placed geyser; geyser, building under construction and finished building block the 6x6 (R-BASE-35). AI lanes (owners 11 to 14), 240 game s: a finished gas building on both placed geysers, 3 crew workers each, all counted as AI units, gas taken from each geyser, `GasCollected` > 0 at t180 and higher at t240 (R-BASE-36). Last, one case per owner: owner 11's gas building on its first geyser is killed (slot free after two looks, crew not script controlled and gathering again, a new build within 30 game s); a crew member of owner 12 gets a move order (it leaves the crew, is not script controlled, still an AI unit, the crew is full again, the AI gives it a gather or build order within 30 game s); owner 13's gas building is set to 0 gas (slot free, crew handed back, still free 20 game s later, no builder sent to its geyser). Raw: `CrewScript` (the engine's script-control mark). Probe modes by environment (`SC2_BA_GAS_SCAN`, `HELP`, `RING`, `TOWN`, `EXTRA`) turn the map's gas orders off. | Bare ground takes no gas building. No map gas order at t1. No map gas order for owners 9 and 10. No worker script controlled without gas work (`Stuck` 0), at the end and after the kill. |
 | `repair` | R-BASE-38 (4.11), about 1.5 min. Lane 2 (owner 11) started by `gf_BaseAiCreateLane`, no waves, no air creeps; after 20 game s a player 7 AutoTurret 10 south of the start. Set to 30 %: 2 SCVs of owner 11 with a `Repair` order on it; life above 30 % at 10 s, full within 60 s; then no slot, free of script control, AI units, gathering within 30 s. | Full life: no order. Damaged SensorTower of player 7: none. Turret killed during repair: slots freed, no SCV script controlled, `Stuck` 0. |
 | `mode` | R-BASE-37 (4.10), about 2.5 min. Run once per mode: `SC2_BA_MODE=middle` and `SC2_BA_MODE=3v3`. Unit: `gf_BaseAiLaneHasBase` for lanes 0 to 7 in both modes (middle: lanes 1, 4; 3v3: 1 to 6). Integration: the map-init path `gf_BaseAiInitMode(c_BASE_AI_MODE)`, waves on, no air creeps. Per owner with a base: AI started, one hall and 12 workers at t1, a hall and minerals collected at t120. Every seat has wave units: the peak of 2 s looks over 120 game s is above 0 (lane 6 lands after t60). The bank's `mode` equals the asked mode. | Per owner without a base, at t1 and t120: no AI, no hall, no worker, no new unit, no gas order, nothing mined. Nothing for any owner at t0, before the init. |
-| `flight` | Alt+4 Viking (regular unit, PNC), no lanes, no waves. W held and LMB+RMB held: ground speed within 10 % of the unit's speed property, which equals its data speed. Space 1 s climbs 4, Ctrl 1 s descends 4 (within 1), camera = base + flight. Land and lift by the hero morph pair: landed type `SCOBAVikingHeroAssault` on the ground; lifted type `SCOBAVikingHero` at speed 12. Raw: the height methods of F17, each form's ability list. | Speed not Tosh's. Height holds after each release. No jump on the flyer. No TPS, no Stand. No stock morph in either hero form; lift is not a stock `VikingFighter`. A / D: no flag, no move, no turn; the release keeps a move order. Control: Tosh on A moves along camera yaw + 90 (within 20). |
+| `flight` | No lanes, no waves. Each take (Alt+3 SCV, Alt+4 Viking, a second Alt+4, Alt+4 after the Viking died): a live hired unit of player 1 of the stock type, bound in TPS (`gv_squadLimited`, TPS behavior, direct control), the hero kept. One SCV and one Viking made; the SCV is released like a squad member when the Viking is taken. Ctrl+C restores the hero. The controlled Viking killed: the hero is back. Space 1 s climbs 4, Ctrl 1 s descends 4 (within 1), camera = base + flight; key repeat climbs at the rate. Two vista Overlords of player 8 at height 64. Camera refollow; Goliath dry footfall. Raw: every take key. | Per take: no squad seat, no bench place, squad count 0. Never invulnerable, hidden or paused. A second Alt+4 makes no second Viking. The death counts no seat death. Height holds after each release. No jump on the flyer. No stock vista Overlord. |
 | `macro` raw (A11 to A13) | Per owner at t0 and every minute: `StartLoc100`, `GroundStartLocs`, `TotalStartLocs`, `NumEnemies`, `NumTeams`, `EnemyBuildings`, `OpeningType`, `AttackState`, wave sizes (main, attack), `NearbyOpen`, town state per slot. Asserts: start location equals the hall point; ground start locs > 0; enemies > 0; at least 3 owners hold a hall at a site by t480; at least 4 owners in attack state by t480 and one owner enters it twice (R-BASE-34). | No `AIExpand` call by script (counter stays 0). |
 | `expand` | For one Terran and one Zerg lane player: a town hall inside an expansion site radius within the time limit. The time is recorded. | No town hall of a lane player outside every site radius. |
 | `control` | A trained AI unit gets a move order from the harness as the player: the order is accepted, read back as the unit's order, and the unit is nearer the point after 3 game seconds. The time until its order changes is recorded. | A unit of another player given the same order as player 1: not accepted. |

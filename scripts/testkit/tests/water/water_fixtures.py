@@ -12,11 +12,11 @@ import numpy as np
 
 from flora.dirt import DIRT_NAME
 from flora.hazard_paint import write_layer
-from flora.terrain import bilinear
 from mapgen.waterfeatures import models as models_mod
 from mapgen.waterfeatures import plan as planner
 from mapgen.waterfeatures import sites as site_finder
 from mapgen.waterfeatures.sites import Mouth
+from terrain.ground import bilinear
 
 MODELS = models_mod.load()
 N = 129  # vertices per side of the synthetic map
@@ -37,17 +37,17 @@ def hills() -> np.ndarray:
     return out
 
 
-def unit_xml(kind: str = "PsiDecimator", scale: str = "1,1,1", rotation: str = "") -> str:
+def unit_xml(kind: str = "PsiDecimator", scale: str = "2,2,2", rotation: str = "") -> str:
+    """A placed unit; by default the psi destroyer at the scale its build step writes (spore_scale)."""
     return (
         f'    <ObjectUnit Id="5" Position="{UNIT_AT[0]},{UNIT_AT[1]},0"{rotation} Scale="{scale}"'
         f' UnitType="{kind}" Player="7"/>\r\n'
     )
 
 
-def mouths_of(vz: np.ndarray, xml: str | None = None, pending: dict[str, float] | None = None) -> list[Mouth]:
-    """The pipe mouths of a unit on the ground; by default the stock unit, its pending scale 2 still to come."""
-    later = {"PsiDecimator": 2.0} if pending is None else pending
-    return site_finder.pipe_mouths(unit_xml() if xml is None else xml, MODELS, partial(bilinear, vz), later)
+def mouths_of(vz: np.ndarray, xml: str | None = None) -> list[Mouth]:
+    """The pipe mouths of a unit on the ground; by default the scaled psi destroyer."""
+    return site_finder.pipe_mouths(unit_xml() if xml is None else xml, MODELS, partial(bilinear, vz))
 
 
 def planned(vz: np.ndarray | None = None) -> tuple[np.ndarray, planner.Plan]:
@@ -188,7 +188,7 @@ def write_map(folder: Path, vz: np.ndarray, unit: str) -> Path:
     (folder / "CellAttribute_Pnp").write_bytes(struct.pack("<I", (N - 1) * (N - 1) * 8) + bytes((N - 1) * (N - 1)))
     (folder / "Preload.xml").write_bytes(b"<Preload>\r\n</Preload>\r\n")
     (folder / "t3CellFlags").write_bytes(bytes(32) + bytes([1]) * ((N - 1) * (N - 1)))  # flora reads it
-    # Trees on the ground calibrate the height offset (flora/terrain.py); one stands at a site.
+    # Trees on the ground calibrate the height offset (terrain/ground.py); one stands at a site.
     trees = "".join(
         doodad(10 + k, "ZerusTree", (x, y, round(float(vz[y, x]), 4)))
         for k, (x, y) in enumerate([(5, 5), (20, 90), (110, 30), (120, 120), (60, 30), (56, 78)])

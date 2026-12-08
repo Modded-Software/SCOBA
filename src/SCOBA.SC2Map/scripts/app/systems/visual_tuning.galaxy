@@ -132,12 +132,12 @@ bool gt_VisualTuning_Func (bool testConds, bool runActions) {
         return true;
     }
     gf_IntroTreePlace();
+    // The ladder units of the unit scale tool are left out: the tool owns
+    // their death slowdown (REQ-UNIT-SCALE R-USC-46).
     gf_TripleDeathTime("Armory");
     gf_TripleDeathTime("AutoTurret");
-    gf_TripleDeathTime("Banshee");
     gf_TripleDeathTime("Barracks");
     gf_TripleDeathTime("BarracksTechLab");
-    gf_TripleDeathTime("Battlecruiser");
     gf_TripleDeathTime("Brakk");
     gf_TripleDeathTime("Bunker");
     gf_TripleDeathTime("CommandCenter");
@@ -149,7 +149,6 @@ bool gt_VisualTuning_Func (bool testConds, bool runActions) {
     gf_TripleDeathTime("GehennaCruiser");
     gf_TripleDeathTime("Goliath");
     gf_TripleDeathTime("GreaterNydusWorm");
-    gf_TripleDeathTime("Hellion");
     gf_TripleDeathTime("HybridUltraliskShackled");
     gf_TripleDeathTime("InfestedAbomination");
     gf_TripleDeathTime("InfestedCivilian");
@@ -157,8 +156,6 @@ bool gt_VisualTuning_Func (bool testConds, bool runActions) {
     gf_TripleDeathTime("InfestedSiegeBreaker");
     gf_TripleDeathTime("InfestedSiegeBreakerSieged");
     gf_TripleDeathTime("InfestedTerranCampaign");
-    gf_TripleDeathTime("Infestor");
-    gf_TripleDeathTime("InfestorBurrowed");
     gf_TripleDeathTime("Kerrigan");
     gf_TripleDeathTime("KorhalPalaceTurret");
     gf_TripleDeathTime("Kraith");
@@ -177,18 +174,13 @@ bool gt_VisualTuning_Func (bool testConds, bool runActions) {
     gf_TripleDeathTime("PerditionTurret");
     gf_TripleDeathTime("PerditionTurretUnderground");
     gf_TripleDeathTime("Predator");
-    gf_TripleDeathTime("Queen");
-    gf_TripleDeathTime("Roach");
     gf_TripleDeathTime("RoachCorpser");
     gf_TripleDeathTime("SCV");
     gf_TripleDeathTime("SensorTower");
     gf_TripleDeathTime("SporeCannon");
     gf_TripleDeathTime("SupplyDepot");
-    gf_TripleDeathTime("Thor");
     gf_TripleDeathTime("Tosh");
-    gf_TripleDeathTime("Ultralisk");
     gf_TripleDeathTime("WarpPrismPhasing");
-    gf_TripleDeathTime("Zergling");
     gf_ScaleDeathTimePlayer(7, "MengskBC", 100.0);
     gf_ScaleDeathTimePlayer(8, "Leviathan", 100.0);
     // Pride of Augustgrad: starts at 1500 of 100000 (operator 2026-11-18: 1000, 1250, then 1500).

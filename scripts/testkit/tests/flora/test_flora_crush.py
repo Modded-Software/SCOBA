@@ -1,3 +1,4 @@
+import math
 import re
 import unittest
 
@@ -7,16 +8,20 @@ from flora import config
 from flora.crush import (
     BUCKET,
     CRUSH_KINDS,
+    DATA_FILE,
     GRID,
+    SINK_MARGIN,
     SIZE_REF,
     Crushable,
     bucket,
     effect_size,
     galaxy,
+    sink_depth,
     table,
     water_spans,
 )
 from flora.terrain import Terrain
+from project_root import project_root
 
 TOLERANCE = 1e-3  # float slack on a written height
 WET_ROW = 2  # the row strip() floods
@@ -62,6 +67,20 @@ class CrushTableTest(unittest.TestCase):
         self.assertIn("gv_crushZ", text)
         self.assertIn("= 3.250;", text)
 
+    def test_galaxy_writes_the_doodad_facing_in_degrees(self) -> None:
+        text = galaxy(self.PLANTS, yaws={11: math.pi / 2})
+        self.assertIn("fixed[3] gv_crushYaw;", text)
+        self.assertEqual(sorted(re.findall(r"gv_crushYaw\[\d+\] = ([-\d.]+);", text)), ["0.00", "0.00", "90.00"])
+        # Negative case: no facing given, every row faces 0.
+        self.assertNotIn("90.00", galaxy(self.PLANTS))
+
+    def test_sink_depth_is_model_height_times_scale(self) -> None:
+        heights = {"ZerusBrambles": 4.5}
+        self.assertAlmostEqual(sink_depth("ZerusBrambles", 2.0, heights), 9.0 + SINK_MARGIN)
+        self.assertIn(f"= {9.0 + SINK_MARGIN:.3f};", galaxy(self.PLANTS, heights=heights))
+        # Negative case: an unmeasured family sinks past every measured one.
+        self.assertGreater(sink_depth("ZerusPlant", 1.0, heights), 4.5)
+
     def test_effect_size_follows_scale_and_kind(self) -> None:
         grass = config.FAMILIES["ZerusTallGrassCluster"].spacing
         self.assertAlmostEqual(effect_size("ZerusTallGrassCluster", 0.5), round(0.5 * grass / SIZE_REF, 3))
@@ -74,6 +93,11 @@ class CrushTableTest(unittest.TestCase):
         self.assertIn("const int c_CRUSH_COUNT = 0;", text)
         self.assertIn("fixed[1] gv_crushX;", text)
         self.assertIn("void gf_CrushLoad () {", text)
+
+    def test_src_holds_the_empty_table(self) -> None:
+        # The build writes the real table; src/ holds what `make src-empty-tables` writes.
+        have = (project_root() / "src" / "SCOBA.SC2Map" / DATA_FILE).read_text(encoding="utf-8")
+        self.assertEqual(have, galaxy([]))
 
 
 def strip(n: int) -> tuple[Terrain, float]:
