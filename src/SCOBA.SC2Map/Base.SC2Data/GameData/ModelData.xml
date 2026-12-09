@@ -41,23 +41,22 @@
         <ScaleMax value="0.000500,0.000500,0.000500"/>
         <ScaleMin value="0.000500,0.000500,0.000500"/>
     </CModel>
+    <!-- Goliath: look x2.15 is the unit scale tool's (unit_patches.toml,
+         operator 2026-12-09); no hand model scale. Its death stays the hand
+         2x copy below (operator 2026-11-17: 3x rejected), kept by the patch. -->
     <CModel id="Goliath">
-        <ScaleMax value="1.400000,1.400000,1.400000"/>
-        <ScaleMin value="1.400000,1.400000,1.400000"/>
-        <!-- Footstep events and footfall effect models: generated into the
-             built map by scripts/footfall_fx.py. -->
-    </CModel>
-    <CModel id="GoliathDeath">
-        <ScaleMax value="1.400000,1.400000,1.400000"/>
-        <ScaleMin value="1.400000,1.400000,1.400000"/>
+        <!-- Footstep events: generated into the built map by
+             scripts/footfall/fx.py. The effect models are shared sizes. -->
     </CModel>
     <!-- 2x slow copy of GoliathDeath, built by scripts/slow_death_assets.py. -->
     <!-- No AnimSpeed, no low model. The stock sound events are kept, times x2. -->
     <CModel id="GoliathDeathSlow" parent="UnitDeath">
         <Model value="Assets\Units\Terran\GoliathDeath\GoliathDeathSlow.m3"/>
         <EditorCategories value="Race:Terran"/>
-        <ScaleMax value="1.400000,1.400000,1.400000"/>
-        <ScaleMin value="1.400000,1.400000,1.400000"/>
+        <!-- The live model's stock 0.65: under the actor's x2.15 the wreck is
+             drawn as large as the Goliath (1.4, as before 2026-12-09). -->
+        <ScaleMax value="0.650000,0.650000,0.650000"/>
+        <ScaleMin value="0.650000,0.650000,0.650000"/>
         <Occlusion value="Show"/>
         <Events>
             <Anim value="Death,00"/>
@@ -108,18 +107,6 @@
         <ShadowRadius value="1.750000"/>
         <ScaleMax value="6.800000,6.800000,6.800000"/>
         <ScaleMin value="6.800000,6.800000,6.800000"/>
-    </CModel>
-    <CModel id="HybridUltraliskShackled">
-        <ScaleMax value="1.800000,1.800000,1.800000"/>
-        <ScaleMin value="1.800000,1.800000,1.800000"/>
-    </CModel>
-    <CModel id="InfestedSiegeBreaker">
-        <ScaleMax value="2.000000,2.000000,2.000000"/>
-        <ScaleMin value="2.000000,2.000000,2.000000"/>
-    </CModel>
-    <CModel id="InfestedSiegeBreakerDeath">
-        <ScaleMax value="2.000000,2.000000,2.000000"/>
-        <ScaleMin value="2.000000,2.000000,2.000000"/>
     </CModel>
     <CModel id="KorhalBuilding">
         <Occlusion value="None"/>
@@ -483,4 +470,9 @@
         <Model value="Assets\Portraits\Zerg\Ultralisk_Remastered_Portrait\Ultralisk_Remastered_Portrait.m3"/>
     </CModel>
     <!-- classic skins: end -->
+    <!-- Footprint decal (operator 2026-12-09: the burrow splat is a black crater).
+         Model and textures by scripts/mapgen/footprint_splat.py. -->
+    <CModel id="ScobaFootprint" parent="Splat">
+        <Model value="Assets\Splats\ScobaFootprint\ScobaFootprint.m3"/>
+    </CModel>
 </Catalog>

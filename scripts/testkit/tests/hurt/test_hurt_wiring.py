@@ -183,7 +183,7 @@ class HookTest(unittest.TestCase):
         dof = galaxy_source.read(APP / "systems" / "camera" / "dof.galaxy")
         body = galaxy_source.body(dof, "void gf_CameraDofApply (int lp_player) {")
         self.assertIn("lv_h = gf_HurtShare(lp_player);", body)
-        near = "lv_k = lv_k + (c_CAM_DOF_K_MAX - lv_k) * lv_h;"
+        near = "lv_k = lv_k + (c_CAM_DOF_HURT_NEAR - lv_k) * lv_h;"
         far = "lv_kf = lv_kf + MaxF(c_CAM_DOF_HURT_FAR - lv_kf, 0.0) * lv_h;"
         # The near blur only outside the aim and cinematic mode; the far blur always.
         self.assertRegex(body, r"if \(!lv_aim && !lv_cine\) \{\s+" + re.escape(near) + r"\s+\}\s+" + re.escape(far))
@@ -195,6 +195,19 @@ class HookTest(unittest.TestCase):
         constants = galaxy_source.read(APP / "core" / "constants.galaxy")
         self.assertGreater(float(galaxy_source.constant(constants, "fixed", "c_CAM_DOF_HURT_FAR")), 1.0)
         self.assertGreater(float(galaxy_source.constant(constants, "fixed", "c_CAM_DOF_K_MAX")), 1.0)
+
+    def test_low_health_near_is_stronger_far_weaker_and_the_near_fade_stays_valid(self) -> None:
+        constants = galaxy_source.read(APP / "core" / "constants.galaxy")
+
+        def value(name: str) -> float:
+            return float(galaxy_source.constant(constants, "fixed", name))
+
+        # Operator 2026-12-09: more near blur than the zoom cap, less far blur than the old 4.0.
+        self.assertGreater(value("c_CAM_DOF_HURT_NEAR"), value("c_CAM_DOF_K_MAX"))
+        self.assertLess(value("c_CAM_DOF_HURT_FAR"), 4.0)
+        # Negative: at h = 1 the near fade end must not pass its start.
+        end = 1.0 - (1.0 - value("c_CAM_DOF_NEAR_REACH")) * value("c_CAM_DOF_HURT_NEAR")
+        self.assertGreater(end, value("c_CAM_DOF_HURT_NEAR_START_FRAC"))
 
     def test_the_overlay_is_clear_in_a_scene_in_cinematic_mode_and_with_no_hero(self) -> None:
         body = galaxy_source.body(overlay(), "void gf_HurtOverlayApply (int lp_player) {")

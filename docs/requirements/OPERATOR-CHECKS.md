@@ -87,7 +87,7 @@ first values.
 | O-HURT-4 | The hit arc (R-HURT-8): a red arc around the screen centre on the side the attacker is on as the camera sees it (ahead: top; behind: bottom; left and right the right way round); it fades with the shake. | pending operator look |
 | O-BLOOD-1 | Ground blood (R-BLOOD-1 withdrawn, R-BLOOD-2): flat splats on the ground around a hit biological unit; no fountain from our script. The stock weapon hit blood stays (operator 2026-12-06). | pending operator look |
 | O-PROG-37 | The HUD bar tints (R-PROG-91): life green at full and red when nearly dead, energy blue at full and black when spent; the steps read as a smooth change, and the numbers stay readable. | closed (operator 2026-12-06, manual look) |
-| O-PSI-1 | The Psi Barrier bubble (R-PROG-92) is half its old size around the hero and still covers it. | closed (operator 2026-12-06, manual look) |
+| O-PSI-1 | The Psi Barrier bubble (R-PROG-92) is 65 % of its 2026-12-06 half size around the hero and still covers it. | open (operator 2026-12-09: smaller again) |
 
 ## UI panels (from REQ-UI-PANELS)
 

@@ -12,6 +12,7 @@ apply_flora writes the real one into the built map.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -104,11 +105,87 @@ NO_WATER: Water = []
 type Yaws = Mapping[int, float]
 NO_YAWS: Yaws = {}
 
+# Solid doodads: shaken by footfalls, never crushed or tilted (operator
+# 2026-12-08: trees and rocks in; waterfalls, rain and fog emitters, tar pits
+# and lava out). Every ZerusTree* and ZerusRock* type of the built map;
+# RockWaterfall, ZerusWaterfall, the emitters, ZerusTarPit and ZerusLava* do
+# not match.
+SOLID_PREFIXES = ("ZerusTree", "ZerusRock")
+# A placed solid: (x, y, doodad id, yaw in degrees, shake damping).
+type Solid = tuple[float, float, int, float, float]
+NO_SOLIDS: tuple[Solid, ...] = ()
+_DOODAD = re.compile(r'<ObjectDoodad Id="(\d+)"[^>]*? Position="([^,]+),([^,]+),[^"]*"[^>]*? Type="([^"]+)"')
+_ROTATION = re.compile(r'<ObjectDoodad Id="(\d+)"[^>]*? Rotation="([^"]+)"')
+_SCALE = re.compile(r'<ObjectDoodad Id="(\d+)"[^>]*? Scale="([^,"]+)')
+TREE_PREFIX = "ZerusTree"
+
+
+def shake_damp(kind: str, scale: float) -> float:
+    """Shake multiplier of a solid (operator 2026-12-09: larger trees shake
+    less): 1 / scale for a tree larger than 1, else 1. Rocks are not damped."""
+    if not kind.startswith(TREE_PREFIX) or scale <= 1.0:
+        return 1.0
+    return round(1.0 / scale, 3)
+
+
+def solids(objects: str) -> list[Solid]:
+    """Every placed solid doodad of an Objects text, by id."""
+    yaws = {int(i): float(r) for i, r in _ROTATION.findall(objects)}
+    scales = {int(i): float(s) for i, s in _SCALE.findall(objects)}  # absent: 1 (engine default)
+    found = [
+        (
+            float(x),
+            float(y),
+            int(i),
+            round(math.degrees(yaws.get(int(i), 0.0)), 2),
+            shake_damp(kind, scales.get(int(i), 1.0)),
+        )
+        for i, x, y, kind in _DOODAD.findall(objects)
+        if kind.startswith(SOLID_PREFIXES)
+    ]
+    return sorted(found, key=lambda s: s[2])
+
+
+def solid_lines(found: Sequence[Solid]) -> tuple[list[str], list[str]]:
+    """Declarations and load statements of the solid table, by bucket."""
+    rows = sorted((bucket(x, y), x, y, ident, yaw, damp) for x, y, ident, yaw, damp in found)
+    n = len(rows)
+    starts = [0] * (GRID * GRID)
+    lens = [0] * (GRID * GRID)
+    for i, (b, *_rest) in enumerate(rows):
+        if lens[b] == 0:
+            starts[b] = i
+        lens[b] += 1
+    decls = [
+        f"const int c_SOLID_COUNT = {n};",
+        f"fixed[{max(n, 1)}] gv_solidX;",
+        f"fixed[{max(n, 1)}] gv_solidY;",
+        f"int[{max(n, 1)}] gv_solidId;",
+        f"fixed[{max(n, 1)}] gv_solidYaw;",
+        f"fixed[{max(n, 1)}] gv_solidDamp;",
+        f"int[{GRID * GRID}] gv_solidStart;",
+        f"int[{GRID * GRID}] gv_solidLen;",
+    ]
+    stmts = [
+        f"    gv_solidX[{i}] = {x:.3f}; gv_solidY[{i}] = {y:.3f};"
+        f" gv_solidId[{i}] = {ident}; gv_solidYaw[{i}] = {yaw:.2f}; gv_solidDamp[{i}] = {damp:.3f};"
+        for i, (_b, x, y, ident, yaw, damp) in enumerate(rows)
+    ]
+    stmts.extend(
+        f"    gv_solidStart[{b}] = {starts[b]}; gv_solidLen[{b}] = {lens[b]};" for b in range(GRID * GRID) if lens[b]
+    )
+    return decls, stmts
+
 
 def galaxy(
-    plants: Sequence[Crushable], water: Water = NO_WATER, yaws: Yaws = NO_YAWS, heights: Heights = NO_HEIGHTS
+    plants: Sequence[Crushable],
+    water: Water = NO_WATER,
+    yaws: Yaws = NO_YAWS,
+    heights: Heights = NO_HEIGHTS,
+    solid: Sequence[Solid] = NO_SOLIDS,
 ) -> str:
     rows = table(plants, heights)
+    solid_decls, solid_stmts = solid_lines(solid)
     n = len(rows)
     starts = [0] * (GRID * GRID)
     lens = [0] * (GRID * GRID)
@@ -131,6 +208,7 @@ def galaxy(
         f"const int c_CRUSH_GRID = {GRID};",
         f"const fixed c_CRUSH_BUCKET = {BUCKET:.1f};",
         f"const int c_CRUSH_KINDS = {len(CRUSH_KINDS)};",
+        f"const fixed c_CRUSH_SIZE_MAX = {max((r[5] for r in rows), default=0.0):.3f};",
         f"fixed[{max(n, 1)}] gv_crushX;",
         f"fixed[{max(n, 1)}] gv_crushY;",
         f"fixed[{max(n, 1)}] gv_crushZ;",
@@ -151,6 +229,7 @@ def galaxy(
         f"int[{max(len(water), 1)}] gv_waterX1;",
         f"fixed[{max(len(water), 1)}] gv_waterZ;",
         f"fixed[{max(len(water), 1)}] gv_waterD;",
+        *solid_decls,
         "",
     ]
     rows_seen: dict[int, list[int]] = {}
@@ -161,6 +240,7 @@ def galaxy(
         rows_seen.setdefault(y, []).append(i)
     for y, idx in sorted(rows_seen.items()):
         stmts.append(f"    gv_waterRowFirst[{y}] = {idx[0]}; gv_waterRowCount[{y}] = {len(idx)};")
+    stmts.extend(solid_stmts)
     chunks = [stmts[i : i + CHUNK] for i in range(0, len(stmts), CHUNK)]
     for c, body in enumerate(chunks):
         out += [f"void gf_CrushLoad{c} () {{", *body, "}", ""]

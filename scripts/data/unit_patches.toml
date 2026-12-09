@@ -1,0 +1,80 @@
+# Per-unit patches: the special cases, declared (operator 2026-12-09).
+# Read by scripts/mapgen/unitpatch.py. One table per unit type:
+#   reason            required: who asked for it and why
+#   [<unit>.scale]    keys of the unit's rule in unit_scale.json; they win
+#                     over the profile's:
+#                       factor  every stat and the look (R-USC-43); on a unit
+#                               no profile takes, it adds the unit
+#                       visual  the look alone, in place of the factor
+#                       keep    the map's hand values that stay final: a unit
+#                               field ("LifeMax") or "kind id tag"
+#                               ("weapon BrakkClaws Range")
+#                       base    declared base values in place of stock
+#                               (LifeStart, LifeMax, EnergyStart, EnergyMax, Food)
+#                       floor   the least value of a field
+#   [<unit>.footfall] size = "Small" | "Medium" | "Large": its footsteps,
+#                     in place of the roster rule's size
+# Then: make unit-scale, make footfall-roster, scripts/playtest.sh build.
+#
+# A look is relative to the stock actor and model: visual 2 draws the unit
+# twice its stock size. The map holds no hand Scale for a patched unit.
+
+[VikingAssault]
+reason = "operator 2026-12-09: Vikings are too small (look x3, was 2.5); medium ground stomps (the scale clause gave small)"
+scale = { visual = 3 }
+footfall = { size = "Medium" }
+
+[VikingFighter]
+reason = "operator 2026-12-09: Vikings are too small (look x3, was 2.5); one actor size with the Assault mode"
+scale = { visual = 3 }
+
+# The map's hand-scaled walkers (operator 2026-12-09: the hand scales get
+# the whole rule: stats, cost, footfalls; a hand stat stays final).
+
+[Goliath]
+reason = "operator 2026-12-09: was a hand model scale 1.4 on stock 0.65 (x2.15); everything x2.15. Its life 150 (the map's, stock 125) is the base. Its death stays the hand 2x (operator 2026-11-17: 3x rejected)"
+scale = { factor = 2.15, base = { LifeStart = 150, LifeMax = 150 }, keep = ["actor Goliath DeathArray", "DeathTime"] }
+
+[Predator]
+reason = "operator 2026-12-09: keep it small (hand actor scale 0.8); its hand life 600 stays, no stat scaling"
+scale = { factor = 1, visual = 0.8, keep = ["LifeStart", "LifeMax"] }
+
+[Marine]
+reason = "operator 2026-12-09: was a hand actor scale 1.25; stats x1.25; its hand radius stays"
+scale = { factor = 1.25, keep = ["Radius"] }
+
+[Marauder]
+reason = "operator 2026-12-09: was a hand actor scale 1.25; stats x1.25; its hand radius stays"
+scale = { factor = 1.25, keep = ["Radius"] }
+
+[RoachCorpser]
+reason = "operator 2026-12-09: was a hand actor scale 2; stats x2; its hand radius stays"
+scale = { factor = 2, keep = ["Radius"] }
+
+[Brakk]
+reason = "operator 2026-12-09: was a hand actor scale 2.2; stats x2.2; its hand boss values stay"
+scale = { factor = 2.2, keep = ["LifeStart", "LifeMax", "CostResource", "Sight", "Radius", "MinimapRadius", "weapon BrakkClaws Range"] }
+
+[Kraith]
+reason = "operator 2026-12-09: was a hand actor scale 2; stats x2; its hand boss values stay"
+scale = { factor = 2, keep = ["LifeStart", "LifeMax", "Sight", "Radius", "MinimapRadius"] }
+
+[Mitosaurus]
+reason = "operator 2026-12-09: was a hand actor scale 2.5; stats x2.5; its hand boss values stay"
+scale = { factor = 2.5, keep = ["LifeStart", "LifeMax", "Sight", "Radius", "MinimapRadius", "effect MitosaurusDamage Amount"] }
+
+[MitosaurusB]
+reason = "operator 2026-12-09: was a hand actor scale 2.5; stats x2.5; its hand boss values stay"
+scale = { factor = 2.5, keep = ["LifeStart", "LifeMax", "Sight", "Radius", "MinimapRadius", "effect MitosaurusBDamage Amount"] }
+
+[MitosaurusC]
+reason = "operator 2026-12-09: was a hand actor scale 2.5; stats x2.5; its hand boss values stay"
+scale = { factor = 2.5, keep = ["LifeStart", "LifeMax", "Sight", "Radius", "MinimapRadius", "effect MitosaurusCDamage Amount"] }
+
+[InfestedSiegeBreaker]
+reason = "operator 2026-12-09: was a hand model scale 2 on stock 0.9 (x2.2; the sieged form x2); both forms x2.2; its hand life and cost stay"
+scale = { factor = 2.2, keep = ["LifeStart", "LifeMax", "CostResource"] }
+
+[HybridUltraliskShackled]
+reason = "operator 2026-12-09: was a hand model scale 1.8 on stock 0.85 (x2.1); stats x2.1; its hand life stays"
+scale = { factor = 2.1, keep = ["LifeStart", "LifeMax"] }

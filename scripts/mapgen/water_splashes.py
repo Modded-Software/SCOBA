@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 import workpaths
+from footfall.fx import FOOTFALL_UNITS
 from mapbuild import document
 
 
@@ -77,11 +78,10 @@ NON_SPLASH_ACTORS = {
     "VikingFighter",
     "WarpPrismPhasing",
     "ZergDropPod",
-    # Footfall units (scripts/footfall/fx.py): their ripples come from the
-    # script, which checks water above the ground (operator 2026-11-16:
-    # engine squibs rippled on dry ground).
-    "Goliath",
-    "Queen",
+    # Footfall units (scripts/footfall/fx.py, every actor of FOOTFALL_UNITS):
+    # their ripples come from the script, which checks water above the ground
+    # (operator 2026-11-16: engine squibs rippled on dry ground).
+    *(actor for spec in FOOTFALL_UNITS for actor in spec.actor_ids),
 }
 
 ACTOR_RE = re.compile(

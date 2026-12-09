@@ -151,7 +151,7 @@ starting values, accepted with the plan; playtests tune them.
 | R-PROG-89 | Tosh and Kerrigan MUST both be able to cast all 24 skills. |
 | R-PROG-90 | Operator: a skill's power MUST NOT grow with the hero's level. Unit and point targets MUST keep the stock SC2 cursor targeting. |
 | R-PROG-91 | The remaining life in the HUD bar MUST turn progressively from green to red as life falls, and the remaining energy MUST fade progressively to black as it is spent (operator 2026-12-06). The empty part of a bar keeps its background. |
-| R-PROG-92 | The Psi Barrier bubble around the hero MUST be half its stock size (operator 2026-12-06). |
+| R-PROG-92 | The Psi Barrier bubble around the hero MUST be 0.325 x its stock size (operator 2026-12-06: half; 2026-12-09: 60-70 % of that). |
 
 ### 3.8 Kill line
 

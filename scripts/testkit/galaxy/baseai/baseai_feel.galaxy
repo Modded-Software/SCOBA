@@ -43,6 +43,7 @@ void gf_BeCam (string lp_s) {
 // Footfall actors by name in the walking unit's scope, 48 ticks: the
 // actor text per tick (empty: no actor; run 20261118-165726 showed real
 // sound actors this way). The profile counts the non-empty ticks.
+// lp_p: the actor prefix of the unit's footfall size (scripts/footfall/fx.py).
 void gf_BeFxSeen (string lp_s, string lp_k, unit lp_u, string lp_p) {
     actorscope lv_sc;
     int lv_t;
@@ -50,9 +51,9 @@ void gf_BeFxSeen (string lp_s, string lp_k, unit lp_u, string lp_p) {
     for (lv_t = 1; lv_t <= 48; lv_t += 1) {
         Wait(0.0625, c_timeGame);
         lv_sc = ActorScopeFromUnit(lp_u);
-        BankValueSetFromText(gv_dbgBank, lp_s, lp_k + "D" + IntToString(lv_t), ActorGetText(ActorFromScope(lv_sc, lp_p + "FootDust1")));
-        BankValueSetFromText(gv_dbgBank, lp_s, lp_k + "W" + IntToString(lv_t), ActorGetText(ActorFromScope(lv_sc, lp_p + "FootSplash1")));
-        BankValueSetFromText(gv_dbgBank, lp_s, lp_k + "S" + IntToString(lv_t), ActorGetText(ActorFromScope(lv_sc, lp_p + "FootSound1")));
+        BankValueSetFromText(gv_dbgBank, lp_s, lp_k + "D" + IntToString(lv_t), ActorGetText(ActorFromScope(lv_sc, lp_p + "Dust1")));
+        BankValueSetFromText(gv_dbgBank, lp_s, lp_k + "W" + IntToString(lv_t), ActorGetText(ActorFromScope(lv_sc, lp_p + "Splash1")));
+        BankValueSetFromText(gv_dbgBank, lp_s, lp_k + "S" + IntToString(lv_t), ActorGetText(ActorFromScope(lv_sc, lp_p + "Sound1")));
     }
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Ground", gv_quakeGroundLast);
 }
@@ -98,7 +99,7 @@ void gf_BeGoliath (string lp_s, string lp_k, point lp_at) {
     Wait(1.0, c_timeGame);
     UnitIssueOrder(lv_g, OrderTargetingPoint(AbilityCommand("move", 0), PointWithOffset(lv_c, 40.0, 0.0)), c_orderQueueReplace);
     Wait(0.5, c_timeGame);
-    gf_BeFxSeen(lp_s, lp_k, lv_g, "Goliath");
+    gf_BeFxSeen(lp_s, lp_k, lv_g, "ScobaFootMedium");  // the Goliath is a medium walker
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "InWater", gf_QuakeInWater(UnitGetPosition(lv_g)));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Slot", gf_QuakeSlotOf(lv_g));
     if (gf_QuakeSlotOf(lv_g) >= 0) {

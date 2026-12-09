@@ -1,17 +1,23 @@
 """The unit fields of the unit profiles (R-USC-43 to 47).
 
-Speed, flying height, sight and armor scale with the unit's factor. The
-walk animation keeps its stock pace: the actor's WalkAnimMoveSpeed scales
-with the speed, so the longer stride covers the faster ground (R-USC-44).
-Deaths are slowed by the factor and never less than the declared Death floor
-(R-USC-46); the unit's DeathTime is stretched to match. A hand On UnitDeath
-time scale on the unit actor stacks on the slow death copy (Roach 8 x 8), so
-the plan fails on one (`hand_death`).
+Flying height, sight and armor scale with the unit's factor. Speed scales
+with it in the air only (twice); a ground unit keeps its stock speed, the
+largest twice it (R-USC-43, config.speed_factor).
+The turn rates (TurningRate, StationaryTurningRate) are divided by it, on
+the ground and in the air (R-USC-50). The walk animation is left to the engine (R-USC-44): it plays the walk clip at
+speed / (WalkAnimMoveSpeed x actor Scale x model scale), so a model scaled
+with its speed keeps its stock pace and its feet on the ground. The tool
+writes no WalkAnimMoveSpeed: until 2026-12-08 it wrote stock x speed, the
+engine applied the scale again, and every scaled unit walked at stock pace
+/ its factor (crushtest/20261208-174406).
+Deaths are slowed by the unit's own factor, rounded up (R-USC-46); the
+unit's DeathTime is stretched to match. The tool is the only owner of the
+death speed: the plan fails on a hand On UnitDeath time scale on a scaled
+unit actor (`hand_death`).
 """
 
 from __future__ import annotations
 
-import math
 import re
 
 from skillsheet.stack import Stack
@@ -19,11 +25,17 @@ from skillsheet.stack import Stack
 from .config import Rule
 from .entries import Field
 from .links import chain_children
-from .values import at_least, field, floor_of, num
+from .values import at_least, field, num
 
 # Unit field -> the Rule factor that scales it.
-UNIT_FACTORS = (("Speed", "speed"), ("Height", "height"), ("Sight", "sight"), ("LifeArmor", "armor"))
-WALK = "WalkAnimMoveSpeed"
+UNIT_FACTORS = (
+    ("Speed", "speed"),
+    ("TurningRate", "turn"),
+    ("StationaryTurningRate", "turn"),
+    ("Height", "height"),
+    ("Sight", "sight"),
+    ("LifeArmor", "armor"),
+)
 DEATH_TIME = "DeathTime"
 DEATH_SCALE = re.compile(r"^\s*AnimSetTimeScaleGlobal\s+([0-9.]+)\s*$")
 
@@ -51,26 +63,8 @@ def hand_death(actors: Stack, actor: str) -> int:
     return slowest
 
 
-def death_of(actors: Stack, actor: str, rule: Rule) -> int:
-    """The death slowdown: the rule's, raised to the declared Death floor (R-USC-46)."""
-    if not rule.death_floor:
-        return rule.death
-    floor = floor_of(rule, "Death")
-    return max(rule.death, math.ceil(floor[0])) if floor else rule.death
-
-
 def death_time(stack: Stack, unit: str, death: int) -> list[Field]:
     stock = stack.first(unit, DEATH_TIME)
     if death == 1 or not stock or float(stock) <= 0:
         return []
     return [field(DEATH_TIME, num(float(stock) * death), stock, f"death /{death}")]
-
-
-def walk_field(actors: Stack, actor: str, rule: Rule) -> list[Field]:
-    if not rule.walk or rule.speed == 1:
-        return []
-    stock = actors.first(actor, WALK)
-    if not stock or not float(stock):
-        return []
-    value, note = at_least(float(stock) * rule.speed, rule, WALK)
-    return [field(WALK, num(value), stock, f"walk pace kept: x{num(rule.speed)}{note}")]

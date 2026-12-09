@@ -146,7 +146,7 @@ def triangles(path: Path, bone: str | None = None) -> list[Triangle]:
     return [t for tris in bone_triangles(path, bone).values() for t in tris]
 
 
-def _vertices(model: m3.MODL) -> list[SkinnedVertex]:
+def skinned_vertices(model: m3.MODL) -> list[SkinnedVertex]:
     description = m3.structures["VertexFormat" + hex(model.vFlags)].getVersion(0)
     if description is None:
         raise NoVertexFormat(model.vFlags)
@@ -162,7 +162,7 @@ def _vertices(model: m3.MODL) -> list[SkinnedVertex]:
 def bone_triangles(path: Path, bone: str | None) -> dict[str, list[Triangle]]:
     """Triangles by owning bone name ("0": every triangle when bone is None)."""
     model = m3.loadModel(str(path))
-    vertices = _vertices(model)
+    vertices = skinned_vertices(model)
     points = [(v.position.x, v.position.y, v.position.z) for v in vertices]
     result: dict[str, list[Triangle]] = {}
     for division in model.divisions:

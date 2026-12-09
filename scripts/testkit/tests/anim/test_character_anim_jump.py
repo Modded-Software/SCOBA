@@ -5,7 +5,8 @@ import re
 import unittest
 from pathlib import Path
 
-from footfall.fx import FOOTFALL_UNITS, sound_xml
+from footfall.build import sound_xml
+from footfall.fx import SIZES
 from heroanim.assets import AIM_DIRECTIONS
 from jumpanim import bake as jump
 from jumpanim.bake import (
@@ -153,7 +154,6 @@ class JumpClipPlanTest(unittest.TestCase):
             self.assertNotIn(f'"{bare}"', text)
 
     def test_thump_is_the_light_dust_and_the_dirt_impact_sound(self) -> None:
-        units = {spec.unit: spec for spec in FOOTFALL_UNITS}
         text = JUMP_CORE.read_text(encoding="utf-8")
         model = must_search(r'c_JUMP_THUMP_MODEL = "([^"]+)"', text).group(1)
         sound = must_search(r'c_JUMP_THUMP_SOUND = "([^"]+)"', text).group(1)
@@ -170,8 +170,9 @@ class JumpClipPlanTest(unittest.TestCase):
         self.assertEqual(len(files), 10)
         for file in files:
             self.assertIn("PhysicsImpactSound_Dirt_Light", file)
-        for unit in ("Queen", "Goliath"):
-            self.assertNotIn(f'<CSound id="{sound}"', sound_xml(units[unit]))
+        self.assertTrue(SIZES)
+        for size in SIZES:
+            self.assertNotIn(f'<CSound id="{sound}"', sound_xml(size))
 
     def test_constants_match_requirement(self) -> None:
         self.assertEqual(galaxy_fixed("c_JUMP_PEAK"), 0.6)

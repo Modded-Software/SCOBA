@@ -94,6 +94,13 @@ seat reaches it. Revive: `gf_SquadReviveMin(level) = 50 × level`,
   yaw ± 90, diagonals ± 45. `gf_AnimFacingTick` and `gf_AimEnd` skip the
   turn to the camera while limited, so a stopped member keeps its facing.
   Scenario `squad_walk` (`galaxy/squad/squad_walk.galaxy`).
+- Aim shot animation (operator 2026-12-09): the aim click runs only the
+  member's weapon effect and skips its weapon, so the engine sends no
+  `WeaponStart` and the stock actor (`GenericUnitStandard`) plays no
+  attack. `gf_AimMemberAttackStart` (`aim_shooting.galaxy`) sends the stock
+  `AnimBracketStart Attack Attack` at the shot; `gf_AimMemberAttackTick`
+  sends `AnimBracketStop Attack` after the weapon's cooldown time. The
+  member plays its own stock attack clip. Look: operator check.
 - The member keeps its own actors and weapons; no hero split-body animation
   or mobility is added (R-SQUAD-8). `gf_SquadBindMember` binds direct
   control and a camera that follows the member (`CameraFollowUnitGroup`),

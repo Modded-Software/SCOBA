@@ -132,13 +132,14 @@ bool gt_VisualTuning_Func (bool testConds, bool runActions) {
         return true;
     }
     gf_IntroTreePlace();
-    // The ladder units of the unit scale tool are left out: the tool owns
-    // their death slowdown (REQ-UNIT-SCALE R-USC-46).
+    // The units the unit scale tool scales are left out: the tool owns
+    // their death slowdown (REQ-UNIT-SCALE R-USC-46). That includes the
+    // patched walkers (unit_patches.toml); the Goliath and the Predator keep
+    // their hand death (their patches keep it).
     gf_TripleDeathTime("Armory");
     gf_TripleDeathTime("AutoTurret");
     gf_TripleDeathTime("Barracks");
     gf_TripleDeathTime("BarracksTechLab");
-    gf_TripleDeathTime("Brakk");
     gf_TripleDeathTime("Bunker");
     gf_TripleDeathTime("CommandCenter");
     gf_TripleDeathTime("DukesRevenge");
@@ -149,24 +150,15 @@ bool gt_VisualTuning_Func (bool testConds, bool runActions) {
     gf_TripleDeathTime("GehennaCruiser");
     gf_TripleDeathTime("Goliath");
     gf_TripleDeathTime("GreaterNydusWorm");
-    gf_TripleDeathTime("HybridUltraliskShackled");
     gf_TripleDeathTime("InfestedAbomination");
     gf_TripleDeathTime("InfestedCivilian");
     gf_TripleDeathTime("InfestedColonistShip");
-    gf_TripleDeathTime("InfestedSiegeBreaker");
-    gf_TripleDeathTime("InfestedSiegeBreakerSieged");
     gf_TripleDeathTime("InfestedTerranCampaign");
     gf_TripleDeathTime("Kerrigan");
     gf_TripleDeathTime("KorhalPalaceTurret");
-    gf_TripleDeathTime("Kraith");
     gf_TripleDeathTime("KraithSpineVolleyWeapon");
-    gf_TripleDeathTime("Marauder");
-    gf_TripleDeathTime("Marine");
     gf_TripleDeathTime("Medic");
     gf_TripleDeathTime("MercCompound");
-    gf_TripleDeathTime("Mitosaurus");
-    gf_TripleDeathTime("MitosaurusB");
-    gf_TripleDeathTime("MitosaurusC");
     gf_TripleDeathTime("Mothership");
     gf_TripleDeathTime("Overlord");
     gf_TripleDeathTime("SCOBAVistaOverlord");
@@ -174,7 +166,6 @@ bool gt_VisualTuning_Func (bool testConds, bool runActions) {
     gf_TripleDeathTime("PerditionTurret");
     gf_TripleDeathTime("PerditionTurretUnderground");
     gf_TripleDeathTime("Predator");
-    gf_TripleDeathTime("RoachCorpser");
     gf_TripleDeathTime("SCV");
     gf_TripleDeathTime("SensorTower");
     gf_TripleDeathTime("SporeCannon");

@@ -1,0 +1,116 @@
+{
+ "units": {
+  "Brakk": {
+   "scale": 2.2,
+   "supply": 0.0
+  },
+  "Cyclone": {
+   "scale": 3.0,
+   "supply": 3.0
+  },
+  "Goliath": {
+   "scale": 2.15,
+   "supply": 3.0
+  },
+  "HERC": {
+   "scale": 1.0,
+   "supply": 3.0
+  },
+  "HybridUltraliskShackled": {
+   "scale": 2.1,
+   "supply": 0.0
+  },
+  "InfestedSiegeBreaker": {
+   "scale": 2.2,
+   "supply": 3.0
+  },
+  "InfestedSiegeBreakerSieged": {
+   "scale": 2.2,
+   "supply": 3.0
+  },
+  "LurkerMP": {
+   "scale": 3.0,
+   "supply": 3.0
+  },
+  "LurkerMPBurrowed": {
+   "scale": 3.0,
+   "supply": 3.0
+  },
+  "LurkerMPEgg": {
+   "scale": 3.0,
+   "supply": 2.0
+  },
+  "Mitosaurus": {
+   "scale": 2.5,
+   "supply": 0.0
+  },
+  "MitosaurusB": {
+   "scale": 2.5,
+   "supply": 0.0
+  },
+  "MitosaurusC": {
+   "scale": 2.5,
+   "supply": 0.0
+  },
+  "Predator": {
+   "scale": 0.8,
+   "supply": 3.0
+  },
+  "Queen": {
+   "scale": 2.5,
+   "supply": 2.0
+  },
+  "QueenBurrowed": {
+   "scale": 2.5,
+   "supply": 2.0
+  },
+  "Ravager": {
+   "scale": 3.0,
+   "supply": 3.0
+  },
+  "RavagerBurrowed": {
+   "scale": 3.0,
+   "supply": 3.0
+  },
+  "RavagerCocoon": {
+   "scale": 3.0,
+   "supply": 2.0
+  },
+  "SiegeTank": {
+   "scale": 3.0,
+   "supply": 3.0
+  },
+  "SiegeTankSieged": {
+   "scale": 3.0,
+   "supply": 3.0
+  },
+  "SwarmHostBurrowedMP": {
+   "scale": 3.0,
+   "supply": 3.0
+  },
+  "SwarmHostMP": {
+   "scale": 3.0,
+   "supply": 3.0
+  },
+  "Thor": {
+   "scale": 6.0,
+   "supply": 6.0
+  },
+  "ThorAP": {
+   "scale": 6.0,
+   "supply": 6.0
+  },
+  "Ultralisk": {
+   "scale": 6.0,
+   "supply": 6.0
+  },
+  "UltraliskBurrowed": {
+   "scale": 6.0,
+   "supply": 6.0
+  },
+  "VikingAssault": {
+   "scale": 3.0,
+   "supply": 2.0
+  }
+ }
+}

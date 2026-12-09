@@ -39,13 +39,11 @@
          Vikings, Zergling) are unit scale profile floors (REQ-UNIT-SCALE
          R-USC-46): a hand On UnitDeath time scale here stacked on the tool's
          slow death copy. -->
-    <!--                                                                                         -->
-    <!-- Primal King                                                                          -->
-    <!--                                                                                         -->
-    <CActorUnit id="Brakk">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <Scale value="2.200000"/>
-    </CActorUnit>
+    <!-- The map's hand-scaled walkers (Brakk, Goliath, HybridUltraliskShackled,
+         InfestedSiegeBreaker in both forms, Kraith, Marauder, Marine,
+         Mitosaurus A/B/C, Predator, RoachCorpser) have no hand Scale or death
+         time scale here: scripts/data/unit_patches.toml declares their look
+         and the unit scale tool writes it (operator 2026-12-09). -->
     <!--                                                                                         -->
     <!-- Colossus .............................................................................. -->
     <!--                                                                                         -->
@@ -131,10 +129,6 @@
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
         <Scale value="2.000000"/>
     </CActorUnit>
-    <CActorUnit id="InfestedSiegeBreakerSieged">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <Scale value="2.000000"/>
-    </CActorUnit>
     <CActorAction id="InfestedSiegeBreakerSiegedAttackDirected">
         <ShieldRippleScaleFactor value="2.000000"/>
     </CActorAction>
@@ -150,10 +144,6 @@
     </CActorUnit>
     <!--                                                                                         -->
     <!-- Kraith -->
-    <CActorUnit id="Kraith">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <Scale value="2.000000"/>
-    </CActorUnit>
     <CActorModel id="KraithSpineVolleyAttackImpact">
         <Scale value="2.000000"/>
     </CActorModel>
@@ -167,17 +157,6 @@
     <CActorModel id="LurkerMPAttackSpikes6">
         <Scale value="2.000000"/>
     </CActorModel>
-    <!--                                                                                         -->
-    <!-- Marauder                                                                                -->
-    <!--                                                                                         -->
-    <CActorUnit id="Marauder">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-        <Scale value="1.250000"/>
-    </CActorUnit>
-    <CActorUnit id="Marine">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-        <Scale value="1.250000"/>
-    </CActorUnit>
     <CActorUnit id="MengskBC">
         <Scale value="72.000000"/>
         <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.250000"/>
@@ -190,18 +169,6 @@
         <Scale value="40.000000"/>
         <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.250000"/>
         <DeathArray index="Normal" ModelLink="LeviathanDeathSlow" SoundLink=""/>
-    </CActorUnit>
-    <CActorUnit id="Mitosaurus">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <Scale value="2.500000"/>
-    </CActorUnit>
-    <CActorUnit id="MitosaurusB">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <Scale value="2.500000"/>
-    </CActorUnit>
-    <CActorUnit id="MitosaurusC">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <Scale value="2.500000"/>
     </CActorUnit>
     <!--                                                                                         -->
     <!-- Mothership ............................................................................ -->
@@ -259,7 +226,7 @@
     <CActorUnit id="Predator">
         <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
-        <Scale value="0.800000"/>
+        <!-- Look 0.8: unit_patches.toml. Hand pace and death kept (operator 2026-12-09: "keep it small"). -->
         <!-- Half the stock 3.75: the walk clip plays twice as fast at the same unit speed. -->
         <WalkAnimMoveSpeed value="1.875"/>
     </CActorUnit>
@@ -267,12 +234,6 @@
         <Scale value="2.000000"/>
         <RandomScaleRange value="2.000000,2.000000"/>
     </CActorDoodad>
-    <!-- Roach->Corpser ................................................................................. -->
-    <!--                                                                                         -->
-    <CActorUnit id="RoachCorpser">
-        <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.500000"/>
-        <Scale value="2.000000"/>
-    </CActorUnit>
     <CActorAction id="SiegeBreakerSiegedAttack">
         <ShieldRippleScaleFactor value="2.000000"/>
     </CActorAction>
@@ -365,6 +326,16 @@
         <Model value="WaterSplashLarge"/>
         <Scale value="0.600000"/>
     </CActorModel>
+    <!-- Footprint (footprint.galaxy, operator 2026-12-09): a subtle pressed
+         print at a medium or large walker's footfall: our own decal
+         (ScobaFootprint model, scripts/mapgen/footprint_splat.py; the stock
+         BurrowedSplat was a black crater). Held 10 minutes, then fades over 10 s. -->
+    <CActorSplat id="ScobaFootprint" parent="Splat">
+        <Model value="ScobaFootprint"/>
+        <FadeIn value="0.100000"/>
+        <HoldTime value="600.000000"/>
+        <FadeOut value="10.000000"/>
+    </CActorSplat>
     <!-- The Tosh shot that ends in the air: the launch of ToshAttack, no hit. -->
     <CActorAction id="SCOBAToshAirAttack" parent="GenericAttack" effectAttack="SCOBAToshAirU">
         <LaunchAssets Model="ToshAttackLaunch" Sound="Tosh_AttackLaunch"/>
@@ -470,7 +441,9 @@
         <DeathArray index="Normal" ModelLink="BattlecruiserLokiDeathSlow" SoundLink=""/>
     </CActorUnit>
     <CActorUnit id="Goliath">
-        <!-- Death speed lives in the model: a unit-actor time scale never reaches the death model. -->
+        <!-- Look: the unit scale tool (unit_patches.toml). The death stays the
+             hand 2x copy (operator 2026-11-17), kept by the patch. A unit-actor
+             time scale never reaches the death model. -->
         <DeathArray index="Normal" ModelLink="GoliathDeathSlow"/>
         <!-- Footfall effects (dust/splash, thump, idle ripples): generated
              into the built map by scripts/footfall_fx.py. -->
@@ -625,18 +598,19 @@
         <On Terms="Effect.SCOBAGrenadeBurnField.Stop" Send="AnimBracketStop BSD"/>
         <HostSiteOps Ops="SOpShadow"/>
     </CActorModel>
-    <!-- Psi barrier bubble half size (operator 2026-12-06): the shield
-         visual of a hero with shields, radius and damage scale halved. -->
+    <!-- Psi barrier bubble (operator 2026-12-06 half size; 2026-12-09 "60-70%"
+         of that: 65 %): the shield visual of a hero with shields, radius and
+         damage scale at 0.325 x stock. -->
     <CActorShield id="ProtossShieldFull">
-        <RadiusMin value="0.350000"/>
-        <RadiusMax value="1.000000"/>
-        <ScaleDamageMin value="2.500000"/>
-        <ScaleDamageMax value="22.500000"/>
+        <RadiusMin value="0.227500"/>
+        <RadiusMax value="0.650000"/>
+        <ScaleDamageMin value="1.625000"/>
+        <ScaleDamageMax value="14.625000"/>
     </CActorShield>
     <CActorShield id="ProtossShieldFacer">
-        <RadiusMin value="0.350000"/>
-        <RadiusMax value="1.000000"/>
-        <ScaleDamageMin value="2.500000"/>
-        <ScaleDamageMax value="22.500000"/>
+        <RadiusMin value="0.227500"/>
+        <RadiusMax value="0.650000"/>
+        <ScaleDamageMin value="1.625000"/>
+        <ScaleDamageMax value="14.625000"/>
     </CActorShield>
 </Catalog>

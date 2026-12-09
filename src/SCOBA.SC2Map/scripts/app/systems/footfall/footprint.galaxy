@@ -1,0 +1,66 @@
+// Footprints (operator 2026-12-09, a test of the footfall clock): every
+// footfall of a medium or large walker leaves a dirt splat on the ground,
+// at the foot's place, roughly foot shaped, for a long time. The engine
+// cannot repaint terrain textures at run time; a splat is the engine's
+// ground decal (operator: "splats are also fine, long lives").
+// The splat: ScobaFootprint (ActorData.xml), our own pressed-earth print
+// (scripts/mapgen/footprint_splat.py: heel and toes, toes along +y; the stock
+// BurrowedSplat was a black crater, operator 2026-12-09), held c_PRINT_HOLD. Per print: scaled by the
+// walker's radius, longer along its facing than across, turned by a small
+// random angle. No print in water (systems/quake gf_WaterDepthAt). The
+// oldest print goes when c_PRINT_MAX are alive.
+
+const string c_PRINT_ACTOR = "ScobaFootprint";
+const int c_PRINT_MAX = 512;
+const fixed c_PRINT_SIZE = 0.3;     // splat scale per game unit of walker radius
+const fixed c_PRINT_SIZE_MIN = 0.3;
+const fixed c_PRINT_ACROSS = 0.6;   // across the walk, of the length
+const fixed c_PRINT_JITTER = 0.2;   // random share of the size, either way
+const fixed c_PRINT_TURN = 20.0;    // random turn, degrees, either way
+
+actor[c_PRINT_MAX] gv_print;
+int gv_printNext;
+// Per walker slot (systems/quake gv_quakeUnit), for tests.
+int[c_QUAKE_UNITS] gv_printsOf;       // made
+int[c_QUAKE_UNITS] gv_printsWetOf;    // skipped in water
+int[c_QUAKE_UNITS] gv_printsSmallOf;  // skipped for a small walker
+int gv_printsDropped;                 // the oldest removed to make room
+
+// The row's footfall size has a footprint: medium and large.
+bool gf_PrintSized (int lp_p) {
+    string lv_pre = gv_footPrefix[lp_p];
+
+    if (StringFind(lv_pre, "Medium", c_stringCase) != c_stringNotFound) {
+        return true;
+    }
+    return StringFind(lv_pre, "Large", c_stringCase) != c_stringNotFound;
+}
+
+// A footprint of unit lp_u's (slot lp_s, row lp_p) foot at (lp_x, lp_y).
+void gf_PrintAt (int lp_s, unit lp_u, int lp_p, fixed lp_x, fixed lp_y) {
+    point lv_at = Point(lp_x, lp_y);
+    fixed lv_r = UnitGetPropertyFixed(lp_u, c_unitPropRadius, c_unitPropCurrent);
+    fixed lv_len = MaxF(c_PRINT_SIZE_MIN, c_PRINT_SIZE * lv_r) * (1.0 + RandomFixed(-c_PRINT_JITTER, c_PRINT_JITTER));
+    fixed lv_across = lv_len * c_PRINT_ACROSS * (1.0 + RandomFixed(-c_PRINT_JITTER, c_PRINT_JITTER));
+    actor lv_a;
+
+    if (!gf_PrintSized(lp_p)) {
+        gv_printsSmallOf[lp_s] += 1;
+        return;
+    }
+    if (gf_WaterDepthAt(lv_at) >= 0.0) {
+        gv_printsWetOf[lp_s] += 1;
+        return;
+    }
+    if (gv_print[gv_printNext] != null) {
+        ActorSend(gv_print[gv_printNext], "Destroy");
+        gv_printsDropped += 1;
+    }
+    lv_a = libNtve_gf_CreateActorAtPoint(c_PRINT_ACTOR, lv_at);
+    // Splat x runs across, y along the facing.
+    ActorSend(lv_a, libNtve_gf_SetFacing(UnitGetFacing(lp_u) + RandomFixed(-c_PRINT_TURN, c_PRINT_TURN)));
+    ActorSend(lv_a, libNtve_gf_SetScale(lv_across, lv_len, 1.0, 0.0));
+    gv_print[gv_printNext] = lv_a;
+    gv_printNext = ModI(gv_printNext + 1, c_PRINT_MAX);
+    gv_printsOf[lp_s] += 1;
+}

@@ -453,7 +453,7 @@ def placed_yaws(objects: str) -> dict[int, float]:
 def crush_table(p: Plan, terrain: terrain_mod.Terrain, objects: str, cine_grass: Sequence[CineGrass]) -> str:
     """The galaxy crush table: plants, water spans and each doodad's facing."""
     rows = crush_rows(p, terrain, objects, cine_grass)
-    return crush.galaxy(rows, crush.water_spans(terrain), placed_yaws(objects), heights.load())
+    return crush.galaxy(rows, crush.water_spans(terrain), placed_yaws(objects), heights.load(), crush.solids(objects))
 
 
 def crush_rows(

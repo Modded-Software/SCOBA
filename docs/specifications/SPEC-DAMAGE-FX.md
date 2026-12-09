@@ -60,11 +60,14 @@ input is held (a scene).
 In `gf_CameraDofApply`, after the aim and cinematic branches:
 
 - near: outside the aim and cinematic mode, `k` rises by h toward
-  `c_CAM_DOF_K_MAX` (1.4). The aim and cinematic mode keep their own near
-  blur;
-- far: always, `kf` rises by h toward `c_CAM_DOF_HURT_FAR` (4.0). At h = 1
-  the far blur starts 0.625 past the focus and is full 3 past it: only a
-  band around the hero stays sharp. This is the one exception to R-DOF-4;
+  `c_CAM_DOF_HURT_NEAR` (1.5, operator 2026-12-09: more than the zoom cap
+  1.4), and the near start moves by h from 0.08 to
+  `c_CAM_DOF_HURT_NEAR_START_FRAC` (0.03) x arm, so the fade end (0.044 x
+  arm at h = 1) stays past it. The aim and cinematic mode keep their own
+  near blur;
+- far: always, `kf` rises by h toward `c_CAM_DOF_HURT_FAR` (2.5, operator
+  2026-12-09: less; was 4.0). At h = 1 the far blur starts 1.0 past the
+  focus and is full 4.8 past it. This is the one exception to R-DOF-4;
 - at `c_CAM_DOF_STRENGTH` 0 the DOF is off only while h is 0 (R-DOF-5).
 
 ### 2.4 Overlay (`ScobaHurt.SC2Layout`, `ui/hurt_overlay.galaxy`)
@@ -155,7 +158,7 @@ that effect alone is a 0.5 % hit; a bonus makes 10 % and 30 %.
   channels (negative for the direction split).
 - `blur` (R-DOF-8): at full life the share is 0 (negative). At 40 % the
   near and far values stand at their share of the way; at 15 % and 5 %
-  near 1.4 and far 4.0. Aiming at 15 %: near 1, far 4.0. Aiming at full
+  near 1.5 and far 2.5. Aiming at 15 %: near 1, far 2.5. Aiming at full
   life: far 0 (negative, R-DOF-4). Healed and out of the aim: the values
   of the start.
 - `splats` (R-HURT-5 to 7): 0 at full life (negative). At 40 %: two blood

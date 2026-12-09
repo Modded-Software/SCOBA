@@ -35,6 +35,8 @@ include "scripts/app/systems/hit_volumes"
 include "scripts/app/data/hit_volumes_load"
 include "scripts/app/data/flora_crush"
 include "scripts/app/systems/stomp"
+include "scripts/app/data/stomp_rows"
+include "scripts/app/data/foot_points"
 include "scripts/app/systems/turn_rate"
 include "scripts/app/systems/crush"
 include "scripts/app/data/lane_gates"
@@ -42,6 +44,9 @@ include "scripts/app/systems/air_creep"
 include "scripts/app/systems/lanegates"
 include "scripts/app/systems/hurt"
 include "scripts/app/systems/quake"
+include "scripts/app/systems/footfall/sway"
+include "scripts/app/systems/footfall/footprint"
+include "scripts/app/systems/footfall/footstep"
 include "scripts/app/systems/podimpact"
 include "scripts/app/systems/stomp_land"
 include "scripts/app/systems/aim"
@@ -249,6 +254,7 @@ void main () {
     gt_CrushTick_Init();
     gf_GateLoad();
     gt_QuakeTick_Init();
+    gt_StepTick_Init();
     gt_PodImpact_Init();
     gt_StompLand_Init();
     gt_HudMapClick_Init();

@@ -203,8 +203,8 @@ cinematic-expansion: ## Apply the optional cinematic expansion set to the built 
 	$(PATHS) $(PYMOD) mapgen.cinematic_expansion $(ARGS)
 
 .PHONY: src-empty-tables
-src-empty-tables: ## Rewrite the empty generated tables in src/ (base sites, zones, flora crush, lane gates); the build writes the real ones
-	$(PATHS) $(PYMOD) mapgen.resources.build && $(PYMOD) flora.crush && $(PYMOD) flora.gates
+src-empty-tables: ## Rewrite the empty generated tables in src/ (base sites, zones, flora crush, lane gates, foot points); the build writes the real ones
+	$(PATHS) $(PYMOD) mapgen.resources.build && $(PYMOD) flora.crush && $(PYMOD) flora.gates && $(PYMOD) footfall.points
 
 .PHONY: silhouette-models
 silhouette-models: ## Rewrite scripts/data/silhouette_models.json, the dependency models that draw a unit silhouette, from the game storage (ARGS="--work <folder>")
@@ -225,6 +225,10 @@ wasd-hotkeys: ## Rewrite scripts/data/wasd_hotkeys.json, unit hotkeys moved off 
 .PHONY: unit-scale
 unit-scale: ## Rewrite scripts/data/unit_scale_plan.json, the unit scale plan, from scripts/data/unit_scale.json and the stock data (ARGS="--check" | "--report <file>")
 	$(PATHS) $(PYMOD) mapgen.unitscale $(ARGS)
+
+.PHONY: unit-pace
+unit-pace: ## List how the unit scale changed each unit's walk pace, by the engine's pace law: the map's source against the built map (R-USC-44)
+	$(PATHS) $(PYMOD) mapgen.unitscale.pacecheck
 
 .PHONY: host-test
 host-test: ## Run the named host test modules, no map rebuild (ARGS="testkit.tests.textures.test_edits ...")
@@ -253,6 +257,14 @@ measure-flora-heights: ## Measure the crushable flora model heights for the crus
 
 measure-water-features: ## Measure the water feature models (ARGS=--print)
 	$(PATHS) $(PYMOD) mapgen.waterfeatures.measure $(ARGS)
+
+.PHONY: footfall-roster
+footfall-roster: ## Rewrite scripts/data/footfall_roster.json, the ground units above 2 supply or scaled above 2x stock that get footfall effects, from the stock data and the unit scale plan (ARGS=--check)
+	$(PATHS) $(PYMOD) footfall.roster $(ARGS)
+
+.PHONY: measure-foot-bones
+measure-foot-bones: ## Survey the bones of a walk clip for feet, from the game storage (ARGS="--unit Queen" | "--find thorex1.m3" | "--model <file>"; --clip Walk, --all, --clips; with --unit: --soles, --trace, --contacts)
+	$(PATHS) $(PYMOD) footfall.bones $(ARGS)
 
 .PHONY: ability-sheet
 ability-sheet: ## Write the hero skill data sheet from the stock data and the built map to $SC2_WORK/skills (ARGS=--print)

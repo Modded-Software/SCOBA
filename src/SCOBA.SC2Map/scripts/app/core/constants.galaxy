@@ -253,5 +253,12 @@ const fixed c_CAM_DOF_AIM_FOCUS = 2.0;
 const fixed c_CAM_DOF_AIM_NEAR_START = 0.2;
 const fixed c_CAM_DOF_AIM_NEAR_END = 1.8;
 // Low health (R-DOF-8): far k at health share 1. The far blur then starts
-// c_CAM_DOF_FAR_MAX_START / 4 = 0.625 past the focus and is full 3 past it.
-const fixed c_CAM_DOF_HURT_FAR = 4.0;
+// c_CAM_DOF_FAR_MAX_START / 2.5 = 1.0 past the focus and is full 4.8 past it
+// (operator 2026-12-09: less far blur; was 4.0).
+const fixed c_CAM_DOF_HURT_FAR = 2.5;
+// Low health near k at share 1 (operator 2026-12-09: more near blur; was
+// c_CAM_DOF_K_MAX 1.4). The near start moves toward the focus with h, to
+// c_CAM_DOF_HURT_NEAR_START_FRAC, so the fade end (1 - 0.6375 x 1.5 = 0.044
+// x arm) stays past its start.
+const fixed c_CAM_DOF_HURT_NEAR = 1.5;
+const fixed c_CAM_DOF_HURT_NEAR_START_FRAC = 0.03;

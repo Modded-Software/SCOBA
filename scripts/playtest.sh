@@ -79,7 +79,8 @@ actions:
   treepath               rebuild, build tree and spore pathing test map, run it
   fprot                  rebuild, build footprint rotation probe map, run it
   flora                  rebuild, build flora and lane hazard test map, run it
-  crushtest              rebuild, build the grass crush test map, run it
+  crushtest [group]      rebuild, build the grass crush test map, run one scenario group
+                         (crush, foot) or the full suite when no group is given
   defenses [group]       rebuild, build the map defense test map, run one scenario group
                          (stats, sunken, spore; placed always runs) or the full suite
   waterprobe             rebuild, build the water test probe map, run it

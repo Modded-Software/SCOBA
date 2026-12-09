@@ -6,7 +6,22 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from control_mode_icons import ICONS
-from footfall.fx import FOOTFALL_UNITS, FX_STATUS, STATUS, FootfallUnit, event_name
+from footfall import roster, stomp
+from footfall.fx import (
+    ACTOR_PREFIX,
+    FOOTFALL_UNITS,
+    FX_STATUS,
+    KINDS,
+    SIZES,
+    STATUS,
+    FootfallUnit,
+    FootSize,
+    event_name,
+    filter_id,
+    foot_count,
+    foot_point,
+    site_op,
+)
 from mapgen.checks.report import fail
 from mapgen.skybox_flip import FLIPS
 from vendor.m3addon import m3
@@ -50,7 +65,7 @@ def check_skybox_flip(map_dir: Path) -> None:
             fail(f"CModel {model_id} does not point at {target}")
 
 
-def _check_points(map_dir: Path, spec: FootfallUnit, methods: ET.Element) -> None:
+def _check_points(map_dir: Path, spec: FootfallUnit) -> None:
     """Attach points on bones of their name, under the foot bones."""
     u = spec.unit
     path = map_dir / spec.target
@@ -59,17 +74,13 @@ def _check_points(map_dir: Path, spec: FootfallUnit, methods: ET.Element) -> Non
     model = m3.loadModel(str(path))
     bones = [b.name for b in model.bones]
     points = {a.name: a.boneIndex for a in model.attachmentPoints}
-    for foot in spec.feet:
-        index = points.get(foot.point)
-        if index is None or bones[index] != foot.point:
-            fail(f"{u} attach point {foot.point} has no bone of its name")
-        if model.bones[index].parent != bones.index(foot.bone):
-            fail(f"{u} bone {foot.point} is not under {foot.bone}")
-        if (
-            not foot.filter_id(u).startswith("AMFilter")
-            and methods.find(f"CAttachMethodFilter[@id='{foot.filter_id(u)}']") is None
-        ):
-            fail(f"missing attach filter {foot.filter_id(u)}")
+    for i, foot in enumerate(spec.feet):
+        name = foot_point(i)
+        index = points.get(name)
+        if index is None or bones[index] != name:
+            fail(f"{u} attach point {name} has no bone of its name")
+        if model.bones[index].parent != bones.index(foot):
+            fail(f"{u} bone {name} is not under {foot}")
     if len(model.attachmentPointAddons) != len(model.attachmentPoints):
         fail(f"{u} attach point addon count mismatch")
     if len(model.absoluteInverseBoneRestPositions) != len(model.bones):
@@ -87,9 +98,8 @@ def _event_names(cmodel: ET.Element, model_id: str) -> set[str]:
     return names
 
 
-def _check_entries(models: ET.Element, sounds: ET.Element, spec: FootfallUnit) -> None:
-    """A footstep event per foot, the effect models and the sound."""
-    u = spec.unit
+def _check_events(models: ET.Element, spec: FootfallUnit) -> None:
+    """A footstep event per foot on the unit's model."""
     cmodel = models.find(f"CModel[@id='{spec.model_id}']")
     if cmodel is None:
         fail(f"missing CModel {spec.model_id}")
@@ -97,16 +107,37 @@ def _check_entries(models: ET.Element, sounds: ET.Element, spec: FootfallUnit) -
     for i in range(len(spec.feet)):
         if event_name(i) not in names:
             fail(f"CModel {spec.model_id} has no {event_name(i)} event")
-    for kind in ("Dust", "Splash", "Ripple"):
-        if models.find(f"CModel[@id='{u}Foot{kind}']") is None:
-            fail(f"missing CModel {u}Foot{kind}")
-    if sounds.find(f"CSound[@id='{u}Footstep']") is None:
-        fail(f"missing CSound {u}Footstep")
+
+
+def _check_size(models: ET.Element, sounds: ET.Element, actors: ET.Element, size: FootSize, feet: int) -> None:
+    """The shared set of one size: its models, sounds, and an actor per kind, layer and foot index."""
+    for kind in KINDS:
+        if models.find(f"CModel[@id='{size.model_id(kind)}']") is None:
+            fail(f"missing CModel {size.model_id(kind)}")
+    for layer in range(len(size.sounds)):
+        if sounds.find(f"CSound[@id='{size.sound_id(layer)}']") is None:
+            fail(f"missing CSound {size.sound_id(layer)}")
+    defined = {e.get("id") for e in actors}
+    for i in range(feet):
+        wanted = [size.actor_id(kind, i) for kind in KINDS]
+        wanted += [size.sound_actor_id(layer, i) for layer in range(len(size.sounds))]
+        for ident in wanted:
+            if ident not in defined:
+                fail(f"missing footfall actor {ident}")
+
+
+def _check_feet(actors: ET.Element, methods: ET.Element, feet: int) -> None:
+    """The shared site op and index filter of every foot index."""
+    for i in range(feet):
+        if actors.find(f"CActorSiteOpAttach[@id='{site_op(i)}']") is None:
+            fail(f"missing site op {site_op(i)}")
+        if methods.find(f"CAttachMethodFilter[@id='{filter_id(i)}']") is None:
+            fail(f"missing attach filter {filter_id(i)}")
 
 
 def _check_actor(actors: ET.Element, spec: FootfallUnit, actor: str) -> None:
-    """Every created actor defined; every effect gated by the stomp config."""
-    u = spec.unit
+    """Every created actor defined and of the unit's size; every effect gated by the stomp config."""
+    own = f"Create {ACTOR_PREFIX}{spec.size.name}"
     defined = {e.get("id") for e in actors}
     unit_actor = actors.find(f"CActorUnit[@id='{actor}']")
     if unit_actor is None:
@@ -118,19 +149,22 @@ def _check_actor(actors: ET.Element, spec: FootfallUnit, actor: str) -> None:
             fail(f"{actor} creates undefined actor {send.split(' ', 1)[1]}")
     # Every footfall effect is gated by the script's stomp config:
     # dust and splash by the ground status, the rest by the fx status.
-    for on in ons:
-        send = on.get("Send", "")  # an On without Send creates nothing
-        if not send.startswith(f"Create {u}Foot"):
-            continue
-        kind = STATUS if send.startswith((f"Create {u}FootDust", f"Create {u}FootSplash")) else FX_STATUS
+    effects = [on for on in ons if on.get("Send", "").startswith(f"Create {ACTOR_PREFIX}")]
+    if not effects:
+        fail(f"{actor} plays no footfall effect")
+    for on in effects:
+        send = on.get("Send", "")
+        if not send.startswith(own):
+            fail(f"{actor} is {spec.size.name} but plays another size: {send}")
+        kind = STATUS if send.startswith((f"{own}Dust", f"{own}Splash")) else FX_STATUS
         if f"IsStatus {kind} " not in on.get("Terms", ""):  # no Terms: no gate, fails
             fail(f"{actor} footfall effect without the {kind} gate: {send}")
 
 
 def check_footfall_fx(map_dir: Path) -> None:
-    """Every footfall unit (scripts/footfall/fx.py): attach points on the foot
-    bones, a footstep event per foot, and every actor, model, sound and
-    filter the unit actor refers to."""
+    """The footfall effects (scripts/footfall/fx.py): the shared set of every
+    size for every foot index; per unit the attach points on its foot bones,
+    a footstep event per foot, and unit actor events of its own size only."""
     data = map_dir / "Base.SC2Data" / "GameData"
     models = ET.parse(data / "ModelData.xml").getroot()
     actors = ET.parse(data / "ActorData.xml").getroot()
@@ -138,11 +172,28 @@ def check_footfall_fx(map_dir: Path) -> None:
     methods_path = data / "AttachMethodData.xml"
     # No AttachMethodData.xml: no own filters; the check fails on any needed one.
     methods = ET.parse(methods_path).getroot() if methods_path.exists() else ET.Element("Catalog")
+    feet = foot_count()
+    _check_feet(actors, methods, feet)
+    for size in SIZES:
+        _check_size(models, sounds, actors, size, feet)
     for spec in FOOTFALL_UNITS:
-        _check_points(map_dir, spec, methods)
-        _check_entries(models, sounds, spec)
+        _check_points(map_dir, spec)
+        _check_events(models, spec)
         for actor in spec.actor_ids:
             _check_actor(actors, spec, actor)
+    check_footfall_roster(map_dir)
+
+
+def check_footfall_roster(map_dir: Path) -> None:
+    """Every ground unit above 2 supply or scaled above 2x stock has a
+    footfall row of its size or a named exclusion (footfall/roster.py), and
+    the map's stomp rows are the
+    table's (footfall/stomp.py): a unit without a stomp row plays nothing."""
+    for line in roster.problems(roster.read()):
+        fail(f"footfall roster: {line}")
+    built = map_dir / stomp.ROWS_IN_MAP
+    if not built.is_file() or built.read_text(encoding="utf-8") != stomp.text():
+        fail(f"stale stomp rows: {built} (make footfall-roster)")
 
 
 def double_status_terms(root: ET.Element) -> list[str]:

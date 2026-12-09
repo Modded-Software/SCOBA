@@ -3,6 +3,7 @@ const int c_CRUSH_COUNT = 0;
 const int c_CRUSH_GRID = 32;
 const fixed c_CRUSH_BUCKET = 8.0;
 const int c_CRUSH_KINDS = 15;
+const fixed c_CRUSH_SIZE_MAX = 0.000;
 fixed[1] gv_crushX;
 fixed[1] gv_crushY;
 fixed[1] gv_crushZ;
@@ -23,6 +24,14 @@ int[1] gv_waterX0;
 int[1] gv_waterX1;
 fixed[1] gv_waterZ;
 fixed[1] gv_waterD;
+const int c_SOLID_COUNT = 0;
+fixed[1] gv_solidX;
+fixed[1] gv_solidY;
+int[1] gv_solidId;
+fixed[1] gv_solidYaw;
+fixed[1] gv_solidDamp;
+int[1024] gv_solidStart;
+int[1024] gv_solidLen;
 
 void gf_CrushLoad () {
     gv_crushKindName[0] = "ZerusCliffVines";

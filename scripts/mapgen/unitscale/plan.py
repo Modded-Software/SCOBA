@@ -20,7 +20,7 @@ from .entries import Death, Entry, Field, Plan, Skip
 from .footprint import scale_footprint, scaled_id, whole
 from .links import Data
 from .reach import blockers, map_children, pin_fields, ranges, upgrade_fields
-from .unitfields import death_of, death_time, extra_fields, hand_death, walk_field
+from .unitfields import death_time, extra_fields, hand_death
 from .values import at_least, field, num, vec, vec_at_least, vec_text
 
 __all__ = ["field", "make_plan", "num", "vec", "vec_text"]
@@ -60,7 +60,7 @@ class HandDeath(PlanError):
     def __init__(self, actor: str) -> None:
         super().__init__(
             f"actor {actor}: a hand On UnitDeath time scale stacks on the slow death copy; "
-            "declare it as the unit's Death floor in unit_scale.json (R-USC-46)"
+            "remove it; the tool alone slows the death, by the unit's factor (R-USC-46)"
         )
 
 
@@ -88,6 +88,14 @@ def expand_units(data: Data, rules: dict[str, Rule]) -> tuple[dict[str, Rule], l
     return out, skipped
 
 
+def kept_key(unit: str, keep: str) -> tuple[str, str, str]:
+    """A keep entry as (catalog, id, tag): "Tag" is the unit's own field."""
+    parts = keep.split()
+    if len(parts) == 1:
+        return ("unit", unit, parts[0])
+    return (parts[0], parts[1], parts[2])
+
+
 class Planner:
     def __init__(
         self, data: Data, rules: dict[str, Rule], locate: Locate, ladder: frozenset[str] = frozenset()
@@ -104,8 +112,14 @@ class Planner:
         # factors reach is left (R-USC-48).
         self.owners: dict[tuple[str, str], Rule] = {}
         self.conflicts: dict[tuple[str, str], str] = {}
+        # (catalog, id, tag) the map's hand value keeps (Rule.keep).
+        self.kept = {kept_key(unit, k) for unit, rule in self.rules.items() for k in rule.keep}
 
     def add(self, catalog: str, cls: str, ident: str, fields: list[Field], parent: str = "") -> None:
+        held = [f for f in fields if (catalog, ident, f.tag) in self.kept]
+        for f in held:
+            self.skip(f"{catalog} {ident} {f.tag}", "kept: the map's hand value (unit_patches.toml keep)")
+        fields = [f for f in fields if f not in held]
         if not fields:
             return
         _, _, have = self.entries.setdefault((catalog, ident), (cls, parent, []))
@@ -314,12 +328,11 @@ class Planner:
             if len(keys) > 1:
                 raise SplitActor(actor, units)
             rule = self.rules[units[0]]
-            if rule.death_floor and hand_death(self.data.actor, actor) > 1:
+            if rule.owns_death and hand_death(self.data.actor, actor) > 1:
                 raise HandDeath(actor)
-            rule = replaced(rule, death=max(death_of(self.data.actor, actor, self.rules[u]) for u in units))
-            fields = self.scale_fields(actor, rule, timed=True, floor=True) + walk_field(self.data.actor, actor, rule)
+            fields = self.scale_fields(actor, rule, timed=True, floor=True)
             self.add("actor", self.data.actor.cls(actor), actor, fields)
-            if rule.death_floor:
+            if rule.owns_death:
                 for unit in units:
                     self.add("unit", self.data.unit.cls(unit), unit, death_time(self.data.unit, unit, rule.death))
             self.created(actor, units, rule, own)
@@ -363,6 +376,9 @@ class Planner:
         if rule.death == 1:
             return
         why = f"death /{rule.death}"
+        if ("actor", actor, "DeathArray") in self.kept:
+            self.skip(f"actor {actor} DeathArray", "kept: the map's hand death (unit_patches.toml keep)")
+            return
         for index, model in self.data.death_array(actor):
             slow = self.slow_copy(model, rule)
             if slow is not None:

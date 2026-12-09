@@ -1,5 +1,5 @@
 // Ground shake ("seismic waves") from walking units of the stomp table
-// (systems/stomp, gf_StompConfig: gain and step rate per type), and their
+// (systems/stomp, gf_StompConfig: gain per type), and their
 // footfall effect switch (actor status ScobaFootFx) and water state.
 // Every crusher adds a stepped wave to each hero player's camera: height jolt
 // plus a jagged roll. Amplitude grows with the unit's size and current speed
@@ -12,12 +12,13 @@ const fixed c_QUAKE_PERIOD = 0.0625;          // one game loop: 16 samples/s
 const fixed c_QUAKE_RANGE_PER_RADIUS = 12.0;  // felt range = radius x this
 const fixed c_QUAKE_HEIGHT_PER_RADIUS = 0.04; // peak jolt at the unit, full speed (0.4 far too strong)
 const fixed c_QUAKE_ROLL_PER_HEIGHT = 8.0;    // degrees of roll per unit of jolt
-// Operator 2026-11-16: one shake per footfall (1 Hz). Each shake is a fast
+// Operator 2026-11-16: one shake per footfall. Each shake is a fast
 // vibration that fades out: the sign flips every tick (8 Hz, the fastest the
 // 16 Hz tick allows) and the size drops by c_QUAKE_STEP_DECAY per tick.
-// Footfalls per second: per type, gv_stompStepHz (systems/stomp).
+// Operator 2026-12-08: the shake syncs to the real footfall. It starts when
+// systems/footfall/footstep sees a foot land (gf_QuakeFootfall there), not on a clock.
 const fixed c_QUAKE_STEP_DECAY = 0.6;         // share kept each tick (fade-out)
-const fixed c_QUAKE_STEP_SHIFT = 0.5;         // operator: walker shake was half a step out of phase
+const int c_QUAKE_STEP_TICKS = 8;             // a kick is over after this many ticks (0.6^8 < 2 %)
 const fixed c_QUAKE_HEIGHT_MAX = 0.06;
 const fixed c_QUAKE_ROLL_MAX = 0.5;
 // Operator 2026-11-16: pod landings shake much harder than walkers.
@@ -58,27 +59,28 @@ fixed gf_QuakeMove (unit lp_u) {
     return MinF(1.0, lv_now / lv_max);
 }
 
-// One footfall, -1..1: a hard jolt on the footfall tick, then a vibration
-// that flips sign every tick and fades by c_QUAKE_STEP_DECAY per tick.
-// lp_hz: footfalls per second at full speed.
-fixed gf_QuakeStep (fixed lp_cycles, fixed lp_hz) {
-    fixed lv_frac = lp_cycles - IntToFixed(FixedToInt(lp_cycles));
+// One footfall that landed at lp_at, -1..1 at time lp_t: a hard jolt on the
+// footfall tick, then a vibration that flips sign every tick and fades by
+// c_QUAKE_STEP_DECAY per tick. 0 before the first footfall and after the kick.
+fixed gf_QuakeStep (fixed lp_at, fixed lp_t) {
     int lv_tick;
     fixed lv_level = 1.0;
     int lv_k;
 
-    if (lp_hz <= 0.0) {
+    if ((lp_at < 0.0) || (lp_t < lp_at)) {
         return 0.0;
     }
-    lv_tick = FixedToInt(lv_frac / (c_QUAKE_PERIOD * lp_hz));
-
+    lv_tick = FixedToInt((lp_t - lp_at) / c_QUAKE_PERIOD + 0.5);
+    if (lv_tick >= c_QUAKE_STEP_TICKS) {
+        return 0.0;
+    }
     for (lv_k = 0; lv_k < lv_tick; lv_k += 1) {
         lv_level *= -c_QUAKE_STEP_DECAY;
     }
     return lv_level;
 }
 
-// Roll side of one step: alternates per footfall (left foot, right foot).
+// Roll side of an impulse slot: alternates.
 fixed gf_QuakeSide (fixed lp_cycles) {
     if (ModI(FixedToInt(lp_cycles), 2) == 0) {
         return 1.0;
@@ -89,15 +91,15 @@ fixed gf_QuakeSide (fixed lp_cycles) {
 // Walker registry. A unit of a stomp row gets a slot when first seen alive
 // and loses it on its death event (gt_QuakeDeath), or when its type is no
 // longer the row's (a morph, e.g. a Viking lifting off), so a dead or
-// morphed unit never shakes. Each slot keeps its own step phase, advanced
-// once per tick by the unit's speed, so a speed change never skips or
-// repeats a footfall.
+// morphed unit never shakes. Each slot keeps the time and side of its last
+// footfall (gf_QuakeFootfall, from systems/footfall/footstep).
 const int c_QUAKE_UNITS = 64;
 const fixed c_QUAKE_STATUS_PERIOD = 0.5;  // actor statuses re-sent (a morph makes a new actor)
 unit[c_QUAKE_UNITS] gv_quakeUnit;
 int[c_QUAKE_UNITS] gv_quakeRow;           // stomp row (systems/stomp)
 fixed[c_QUAKE_UNITS] gv_quakeStatusAt;
-fixed[c_QUAKE_UNITS] gv_quakePhase;
+fixed[c_QUAKE_UNITS] gv_quakeStepAt;      // last footfall, game time; -1: none yet
+fixed[c_QUAKE_UNITS] gv_quakeStepSide;    // its roll side: 1 a left foot, -1 a right one
 fixed[c_QUAKE_UNITS] gv_quakeMoveNow;
 trigger gt_QuakeDeath;
 int gv_quakeRemoved;  // slots cleared by death, for tests
@@ -143,8 +145,7 @@ void gf_QuakeRegisterType (int lp_row) {
         gv_quakeStatusAt[lv_s] = 0.0;  // statuses go out on the first advance
         gv_quakeWet[lv_s] = false;  // the actor starts with ScobaFootGround 0 (off)
         gv_quakeRippleAt[lv_s] = 0.0;
-        // Own start phase per unit (from its tag), so units do not step in sync.
-        gv_quakePhase[lv_s] = IntToFixed(ModI(UnitGetTag(lv_u), 100)) / 100.0;
+        gv_quakeStepAt[lv_s] = -1.0;
     }
 }
 
@@ -333,14 +334,19 @@ void gf_QuakeStatus (int lp_s, unit lp_u) {
     gf_QuakeGroundSend(lp_s, lv_a);
 }
 
-// Once per tick: register new walkers, drop dead or morphed ones, advance phases.
+// Once per tick: register new walkers, drop dead or morphed ones, read speeds.
+// One stomp row is searched per tick (operator 2026-12-08: the rows grew from
+// 2 to every unit above 2 supply), so a new walker waits at most
+// gv_stompCount ticks for its slot: 8 rows, 0.5 s.
+int gv_quakeScanRow;
+
 void gf_QuakeAdvance () {
     int lv_s;
-    int lv_r;
     unit lv_u;
 
-    for (lv_r = 0; lv_r < gv_stompCount; lv_r += 1) {
-        gf_QuakeRegisterType(lv_r);
+    if (gv_stompCount > 0) {
+        gv_quakeScanRow = ModI(gv_quakeScanRow + 1, gv_stompCount);
+        gf_QuakeRegisterType(gv_quakeScanRow);
     }
     for (lv_s = 0; lv_s < c_QUAKE_UNITS; lv_s += 1) {
         lv_u = gv_quakeUnit[lv_s];
@@ -358,12 +364,11 @@ void gf_QuakeAdvance () {
         gf_QuakeWater(lv_s, lv_u);
         gf_QuakeStatus(lv_s, lv_u);
         gv_quakeMoveNow[lv_s] = gf_QuakeMove(lv_u);
-        gv_quakePhase[lv_s] += c_QUAKE_PERIOD * gv_stompStepHz[gv_quakeRow[lv_s]] * gv_quakeMoveNow[lv_s];
     }
 }
 
 // Adds the step of every registered crusher near lp_at into gv_quakeHeight/Roll[lp_p].
-void gf_QuakeAddUnits (int lp_p, point lp_at) {
+void gf_QuakeAddUnits (int lp_p, point lp_at, fixed lp_t) {
     int lv_s;
     unit lv_u;
     fixed lv_amp;
@@ -378,9 +383,9 @@ void gf_QuakeAddUnits (int lp_p, point lp_at) {
         if (lv_amp <= 0.0) {
             continue;
         }
-        lv_step = lv_amp * gf_QuakeStep(gv_quakePhase[lv_s] + c_QUAKE_STEP_SHIFT, gv_stompStepHz[gv_quakeRow[lv_s]]);
+        lv_step = lv_amp * gf_QuakeStep(gv_quakeStepAt[lv_s], lp_t);
         gv_quakeHeight[lp_p] += lv_step;
-        gv_quakeRoll[lp_p] += c_QUAKE_ROLL_PER_HEIGHT * lv_step * gf_QuakeSide(gv_quakePhase[lv_s] + c_QUAKE_STEP_SHIFT);
+        gv_quakeRoll[lp_p] += c_QUAKE_ROLL_PER_HEIGHT * lv_step * gv_quakeStepSide[lv_s];
     }
 }
 
@@ -464,7 +469,7 @@ bool gt_QuakeTick_Func (bool testConds, bool runActions) {
         lv_at = UnitGetPosition(gv_tPSUNIT[lv_p]);
         gv_quakeHeight[lv_p] = 0.0;
         gv_quakeRoll[lv_p] = 0.0;
-        gf_QuakeAddUnits(lv_p, lv_at);
+        gf_QuakeAddUnits(lv_p, lv_at, lv_t);
         gv_quakeHeight[lv_p] = MaxF(-c_QUAKE_HEIGHT_MAX, MinF(c_QUAKE_HEIGHT_MAX, gv_quakeHeight[lv_p]));
         gv_quakeRoll[lv_p] = MaxF(-c_QUAKE_ROLL_MAX, MinF(c_QUAKE_ROLL_MAX, gv_quakeRoll[lv_p]));
         // Impulses (pod landings) have their own, higher caps, added on top.

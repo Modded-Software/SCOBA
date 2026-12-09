@@ -29,36 +29,6 @@ def failures(data: BankData) -> list[str]:
     return [f"{r.tag}{r.key}" for r in checks.results if r.status == "FAIL"]
 
 
-class SameTest(unittest.TestCase):
-    def test_numbers_and_lists_compare_as_numbers(self) -> None:
-        self.assertTrue(spec.same("3,3,3", "3.000000,3.000000,3.000000"))
-        self.assertTrue(spec.same(9000, "9000"))
-        self.assertTrue(spec.same("FootprintScobaX2Footprint3x3", "FootprintScobaX2Footprint3x3"))
-        # Negative.
-        self.assertFalse(spec.same("1", "3"))
-        self.assertFalse(spec.same("3,3", "3,3,3"))
-        self.assertFalse(spec.same(None, "3"))
-
-
-class WantedTest(unittest.TestCase):
-    def test_the_plan_gives_unit_actor_and_weapon_keys(self) -> None:
-        want = spec.wanted(spec.read_plan())
-        self.assertEqual(want["CommandCenterLifeMax"], "9000")
-        self.assertEqual(want["BarracksCostMinerals"], "450")
-        self.assertEqual(want["LongboltMissileRange"], "21")
-        self.assertIn("SupplyDepotScale", want)
-        # Negative: copies and the buildings' kept fields are not read back (O-USC-2).
-        for building in ("CommandCenter", "Barracks", "MissileTurret"):
-            self.assertFalse(any(k == building + f for k in want for f in spec.SCALED_OR_KEPT), building)
-        self.assertNotIn("SupplyDepotPlacementScaledScale", want)
-
-    def test_ladder_units_read_back_their_scaled_fields(self) -> None:
-        # R-USC-43, 44: the Thor (x6) reads sight, armor, speed and walk pace back.
-        want = spec.wanted(spec.read_plan())
-        for key in ("ThorSight", "ThorLifeArmor", "ThorSpeed", "ThorWalkAnimMoveSpeed", "ThorScale"):
-            self.assertIn(key, want)
-
-
 def supply_bank(**changes: BankValue) -> BankData:
     section: dict[str, BankValue] = {"done": True, "players": 15}
     for p in range(1, 16):

@@ -244,10 +244,9 @@
     <CUnit id="GehennaCruiser">
         <Height value="60"/>
     </CUnit>
+    <!-- Life (base 150), cost, supply, radius: the unit scale tool, x2.15
+         (unit_patches.toml, operator 2026-12-09). -->
     <CUnit id="Goliath">
-        <LifeStart value="150"/>
-        <LifeMax value="150"/>
-        <Radius value="1.1875"/>
         <PushPriority value="11"/>
         <Speed value="2"/>
     </CUnit>

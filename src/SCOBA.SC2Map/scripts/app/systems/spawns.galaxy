@@ -208,7 +208,8 @@ void gf_TerranLaneWave (int lp_map, point lp_podA, point lp_podB, unitgroup lp_i
     int lv_lane = lp_map;
     unitgroup lv_group;
 
-    lv_group = gf_CreateSpawnGroup(4, "Marine", lv_playerIndex, lp_podA);
+    // Operator 2026-12-09: 6 Marines (was 4), 2 Firebats (was 1), 2 Medics (new).
+    lv_group = gf_CreateSpawnGroup(6, "Marine", lv_playerIndex, lp_podA);
     if (lp_goliath || (TechTreeUnitCount(lv_playerIndex, "Goliath", c_techCountQueuedOrBetter) == 0)) {
         UnitGroupAddUnitGroup(lv_group, gf_CreateSpawnGroup(1, "Goliath", lv_playerIndex, lp_podA));
     }
@@ -218,7 +219,8 @@ void gf_TerranLaneWave (int lp_map, point lp_podA, point lp_podB, unitgroup lp_i
     gf_OrderSpawnGroup(lv_group, 1, lv_lane);
 
     lv_group = gf_CreateSpawnGroup(2, "Marauder", lv_playerIndex, lp_podB);
-    UnitGroupAddUnitGroup(lv_group, gf_CreateSpawnGroup(1, "Firebat", lv_playerIndex, lp_podB));
+    UnitGroupAddUnitGroup(lv_group, gf_CreateSpawnGroup(2, "Firebat", lv_playerIndex, lp_podB));
+    UnitGroupAddUnitGroup(lv_group, gf_CreateSpawnGroup(2, "Medic", lv_playerIndex, lp_podB));
     UnitGroupAddUnitGroup(lp_into, lv_group);
     gf_PodImpactQueue(libVCMI_ge_DropPodRace_Terran, lp_podB);
     libVCMI_gf_CreateDropPod(libVCMI_ge_DropPodRace_Terran, lp_podB, lv_group, true, lv_playerIndex);

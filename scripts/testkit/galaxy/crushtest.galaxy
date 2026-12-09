@@ -8,7 +8,40 @@ const fixed c_CT_TIMEOUT = 15.0;
 
 void gf_CrushTestTargets ();
 
+// Ring counters (systems/footfall/sway) at the walker's spawn: gf_CtEnd banks the change.
+int gv_ctSwayPosed0;
+int gv_ctSwayKicks0;
+int gv_ctSwayFull0;
+int gv_ctStepFalls0;
+int[c_FOOT_MAX] gv_ctFootWas;  // the foot probe: each foot's clock count at the last tick
+
+// An actor's text, "" for none: a null text banks a key without a Value.
+text gf_CtText (actor lp_a) {
+    text lv_t = ActorGetText(lp_a);
+    if (lv_t == null) {
+        return StringToText("");
+    }
+    return lv_t;
+}
+
+// Sway slots in use now (0 once every doodad sprang back).
+int gf_CtSwayLive () {
+    int lv_s;
+    int lv_n = 0;
+
+    for (lv_s = 0; lv_s < c_SWAY_SLOTS; lv_s += 1) {
+        if (gv_swayIndex[lv_s] >= 0) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
 unit gf_CtSpawn (string lp_type, fixed lp_x, fixed lp_y) {
+    gv_ctSwayPosed0 = gv_swayPosed;
+    gv_ctSwayKicks0 = gv_swayKicks;
+    gv_ctSwayFull0 = gv_swayFull;
+    gv_ctStepFalls0 = gv_stepFalls;
     UnitCreate(1, lp_type, 0, 1, Point(lp_x, lp_y), 0.0);
     UnitSetPropertyFixed(UnitLastCreated(), c_unitPropMovementSpeed, c_CT_SPEED);
     UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true);
@@ -21,8 +54,8 @@ unit gf_CtSpawn (string lp_type, fixed lp_x, fixed lp_y) {
 int[8] gv_ctPlants;
 int gv_ctPlantCount;
 
-void gf_CtWalk (string lp_section, string lp_key, unit lp_u, int lp_i) {
-    point lv_at = Point(gv_crushX[lp_i], gv_crushY[lp_i]);
+void gf_CtWalk (string lp_section, string lp_key, unit lp_u, int lp_i, fixed lp_back) {  // stops lp_back west of it
+    point lv_at = Point(gv_crushX[lp_i] - lp_back, gv_crushY[lp_i]);
     fixed lv_t = 0.0;
     int lv_s;
 
@@ -35,10 +68,13 @@ void gf_CtWalk (string lp_section, string lp_key, unit lp_u, int lp_i) {
     BankValueSetFromFlag(gv_dbgBank, lp_section, lp_key + "Arrived", DistanceBetweenPoints(UnitGetPosition(lp_u), lv_at) <= 0.5);
     BankValueSetFromFlag(gv_dbgBank, lp_section, lp_key + "Gone", gv_crushGone[lp_i]);
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_key + "Index", lp_i);
+    lv_s = gv_swayPlantSlot[lp_i];  // the plant's sway pose now (-1: none) and its lean, degrees
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_key + "Pose", lv_s);
+    if (lv_s >= 0) { BankValueSetFromFixed(gv_dbgBank, lp_section, lp_key + "Lean", SquareRoot(gv_swayTiltX[lv_s] * gv_swayTiltX[lv_s] + gv_swayTiltY[lv_s] * gv_swayTiltY[lv_s])); }
     lv_s = gf_CrushSinkSlot(lp_i);
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_key + "Slot", lv_s);
     // Actor text is empty without the actor (SPEC-FLORA-CRUSH, footfall proof).
-    BankValueSetFromText(gv_dbgBank, lp_section, lp_key + "DoodadEarly", ActorGetText(ActorFromDoodad(DoodadFromId(gv_crushId[lp_i]))));
+    BankValueSetFromText(gv_dbgBank, lp_section, lp_key + "DoodadEarly", gf_CtText(ActorFromDoodad(DoodadFromId(gv_crushId[lp_i]))));
     if (lv_s >= 0) {
         BankValueSetFromFlag(gv_dbgBank, lp_section, lp_key + "LiveEarly", gv_crushSinkLive[lv_s]);
     }
@@ -58,10 +94,10 @@ void gf_CtAfterFade (string lp_section) {
         lv_i = gv_ctPlants[lv_k];
         lv_key = "t" + IntToString(lv_k);
         lv_s = gf_CrushSinkSlot(lv_i);
-        BankValueSetFromText(gv_dbgBank, lp_section, lv_key + "DoodadLate", ActorGetText(ActorFromDoodad(DoodadFromId(gv_crushId[lv_i]))));
+        BankValueSetFromText(gv_dbgBank, lp_section, lv_key + "DoodadLate", gf_CtText(ActorFromDoodad(DoodadFromId(gv_crushId[lv_i]))));
         if (lv_s >= 0) {
             BankValueSetFromFlag(gv_dbgBank, lp_section, lv_key + "LiveLate", gv_crushSinkLive[lv_s]);
-            BankValueSetFromText(gv_dbgBank, lp_section, lv_key + "HandleLate", ActorGetText(gv_crushSinkDoodad[lv_s]));
+            BankValueSetFromText(gv_dbgBank, lp_section, lv_key + "HandleLate", gf_CtText(gv_crushSinkDoodad[lv_s]));
         }
     }
     gv_ctPlantCount = 0;
@@ -69,8 +105,16 @@ void gf_CtAfterFade (string lp_section) {
 
 // The walker goes first, so no plant is crushed during the fade wait.
 void gf_CtEnd (string lp_section, unit lp_u) {
+    // Rings during the walk (REQ-FLORA-CRUSH 19-22): footfalls, kicks, poses.
+    BankValueSetFromInt(gv_dbgBank, lp_section, "stepFalls", gv_stepFalls - gv_ctStepFalls0);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "swayKicks", gv_swayKicks - gv_ctSwayKicks0);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "swayPosed", gv_swayPosed - gv_ctSwayPosed0);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "swayFull", gv_swayFull - gv_ctSwayFull0);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "swayLiveWalking", gf_CtSwayLive());
     UnitRemove(lp_u);
     gf_CtAfterFade(lp_section);
+    // Spring-back (negative): the walker is gone, no doodad stays leaned.
+    BankValueSetFromInt(gv_dbgBank, lp_section, "swayLiveAfter", gf_CtSwayLive());
     BankValueSetFromInt(gv_dbgBank, lp_section, "removed", gv_crushRemoved);
     BankValueSetFromInt(gv_dbgBank, lp_section, "faded", gv_crushFaded);
     BankValueSetFromInt(gv_dbgBank, lp_section, "sunk", gv_crushSunk);
@@ -104,11 +148,337 @@ bool gt_CtSample_Func (bool testConds, bool runActions) {
             BankValueSetFromFixed(gv_dbgBank, "sink", lv_k + "z0", gv_crushZ[gv_crushSinkPlant[lv_s]]);
             BankValueSetFromFixed(gv_dbgBank, "sink", lv_k + "depth", gv_crushDepth[gv_crushSinkPlant[lv_s]]);
         }
-        BankValueSetFromText(gv_dbgBank, "sink", lv_k + "d" + IntToString(lv_n), ActorGetText(gv_crushSinkDoodad[lv_s]));
+        BankValueSetFromText(gv_dbgBank, "sink", lv_k + "d" + IntToString(lv_n), gf_CtText(gv_crushSinkDoodad[lv_s]));
         BankValueSetFromFixed(gv_dbgBank, "sink", lv_k + "t" + IntToString(lv_n), GameGetMissionTime() - gv_crushSinkStart[lv_s]);
         gv_ctSampleN[lv_s] = lv_n + 1;
     }
     return true;
+}
+
+// Footfall probe (group foot; scripts/footfall/fx.py). A walker of lp_type
+// walks east on dry ground at its own speed, towards a point lp_walk away
+// (the profile keeps that far a strip dry and open). Each tick banks its position
+// and the actor text (empty: no actor) of the foot effect actors in its scope:
+// the dust of every foot of its own size (lp_own, the actor prefix), the sound,
+// second sound layer and splash of foot 1, and the dust of foot 1 of another
+// size (lp_other; must stay empty). Walkers run one after another on one strip.
+// A fast walker must not reach the walk's end (crushtest/20261208-170653), so
+// the ticks sampled are as many as its speed keeps short of the end
+// (c_CT_FOOT_SHORT), lp_most at most (profile: 48, more for slow steppers).
+const fixed c_CT_FOOT_EVERY = 0.125;
+const int c_CT_FOOT_LEAD = 4;  // ticks of the 0.5 s walked before the first sample
+const fixed c_CT_FOOT_SHORT = 4.0;
+
+// The strip. The profile names candidate spawn points whose strip is open
+// and dry by the terrain flags. Placed rocks and trees block the game's
+// pathing too and are not in those flags (run crushtest/20261208-171616:
+// walkers made at 24.5 24.5 stood 20 away, beside rim rocks). So the engine
+// is asked about every cell of every candidate, and its answers are banked.
+// No candidate is fully passable (crushtest/20261208-172633: small blockers),
+// so the strip used is the dry one with the fewest blocked cells, lp_most at
+// most; a candidate is read only until it is worse than the best (cut).
+const int c_CT_STRIP_COLUMNS = 16;  // columns checked between two waits
+const int c_CT_STRIP_CELLS = 16;  // cells of the used strip banked at most
+bool gv_ctStripFound = false;
+int gv_ctStripUsed = -1;
+int gv_ctStripBest;  // cells not passable in the used strip
+fixed gv_ctStripX;
+fixed gv_ctStripY;
+int gv_ctStripBlocked;  // cells of the last candidate the engine calls not passable
+int gv_ctStripWet;  // cells of the last candidate in water
+point gv_ctStripBlockedAt;  // the first of them
+point gv_ctStripWetAt;
+
+// False: cut, the candidate has a cell in water or more than lp_most cells that are not passable.
+bool gf_CtStripRead (fixed lp_x, fixed lp_y, int lp_back, int lp_east, int lp_half, int lp_most) {
+    int lv_dx;
+    int lv_dy;
+    point lv_p;
+
+    gv_ctStripBlocked = 0;
+    gv_ctStripWet = 0;
+    gv_ctStripBlockedAt = Point(0.0, 0.0);
+    gv_ctStripWetAt = Point(0.0, 0.0);
+    for (lv_dx = -lp_back; lv_dx <= lp_east; lv_dx += 1) {
+        for (lv_dy = -lp_half; lv_dy <= lp_half; lv_dy += 1) {
+            lv_p = Point(lp_x + IntToFixed(lv_dx), lp_y + IntToFixed(lv_dy));
+            if (!PointPathingPassable(lv_p)) {
+                if (gv_ctStripBlocked == 0) {
+                    gv_ctStripBlockedAt = lv_p;
+                }
+                gv_ctStripBlocked += 1;
+                if (gv_ctStripBlocked > lp_most) {
+                    return false;
+                }
+            }
+            if (gf_QuakeInWater(lv_p)) {
+                gv_ctStripWetAt = lv_p;
+                gv_ctStripWet += 1;
+                return false;
+            }
+        }
+        if (ModI(lv_dx + lp_back, c_CT_STRIP_COLUMNS) == c_CT_STRIP_COLUMNS - 1) {
+            Wait(0.0625, c_timeGame);
+        }
+    }
+    return true;
+}
+
+void gf_CtStripTry (int lp_i, fixed lp_x, fixed lp_y, int lp_back, int lp_east, int lp_half, int lp_most) {
+    string lv_k = IntToString(lp_i);
+    int lv_most = lp_most;
+    bool lv_whole;
+
+    if (gv_ctStripFound) {
+        // Only a better one counts from here on.
+        lv_most = gv_ctStripBest - 1;
+    }
+    if (lv_most < 0) {
+        return;
+    }
+    lv_whole = gf_CtStripRead(lp_x, lp_y, lp_back, lp_east, lp_half, lv_most);
+    BankValueSetFromFixed(gv_dbgBank, "footStrip", "x" + lv_k, lp_x);
+    BankValueSetFromFixed(gv_dbgBank, "footStrip", "y" + lv_k, lp_y);
+    BankValueSetFromFlag(gv_dbgBank, "footStrip", "cut" + lv_k, !lv_whole);
+    BankValueSetFromInt(gv_dbgBank, "footStrip", "blocked" + lv_k, gv_ctStripBlocked);
+    BankValueSetFromFixed(gv_dbgBank, "footStrip", "blockedX" + lv_k, PointGetX(gv_ctStripBlockedAt));
+    BankValueSetFromFixed(gv_dbgBank, "footStrip", "blockedY" + lv_k, PointGetY(gv_ctStripBlockedAt));
+    BankValueSetFromInt(gv_dbgBank, "footStrip", "wet" + lv_k, gv_ctStripWet);
+    BankValueSetFromFixed(gv_dbgBank, "footStrip", "wetX" + lv_k, PointGetX(gv_ctStripWetAt));
+    BankValueSetFromFixed(gv_dbgBank, "footStrip", "wetY" + lv_k, PointGetY(gv_ctStripWetAt));
+    if (lv_whole) {
+        gv_ctStripFound = true;
+        gv_ctStripUsed = lp_i;
+        gv_ctStripBest = gv_ctStripBlocked;
+        gv_ctStripX = lp_x;
+        gv_ctStripY = lp_y;
+    }
+}
+
+// The cells of the used strip that are not passable, c_CT_STRIP_CELLS at most.
+void gf_CtStripCells (int lp_back, int lp_east, int lp_half) {
+    int lv_dx;
+    int lv_dy;
+    int lv_n = 0;
+    point lv_p;
+
+    for (lv_dx = -lp_back; lv_dx <= lp_east; lv_dx += 1) {
+        for (lv_dy = -lp_half; lv_dy <= lp_half; lv_dy += 1) {
+            lv_p = Point(gv_ctStripX + IntToFixed(lv_dx), gv_ctStripY + IntToFixed(lv_dy));
+            if (!PointPathingPassable(lv_p) && lv_n < c_CT_STRIP_CELLS) {
+                BankValueSetFromFixed(gv_dbgBank, "footStrip", "cellX" + IntToString(lv_n), PointGetX(lv_p));
+                BankValueSetFromFixed(gv_dbgBank, "footStrip", "cellY" + IntToString(lv_n), PointGetY(lv_p));
+                lv_n += 1;
+            }
+        }
+        if (ModI(lv_dx + lp_back, c_CT_STRIP_COLUMNS) == c_CT_STRIP_COLUMNS - 1) {
+            Wait(0.0625, c_timeGame);
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, "footStrip", "cells", lv_n);
+}
+
+// After the last candidate: which one is used (-1: none; no walker is made).
+void gf_CtStripDone (int lp_named, int lp_back, int lp_east, int lp_half) {
+    BankValueSetFromInt(gv_dbgBank, "footStrip", "named", lp_named);
+    BankValueSetFromInt(gv_dbgBank, "footStrip", "used", gv_ctStripUsed);
+    if (gv_ctStripFound) {
+        BankValueSetFromInt(gv_dbgBank, "footStrip", "usedBlocked", gv_ctStripBest);
+        gf_CtStripCells(lp_back, lp_east, lp_half);
+    }
+    BankSave(gv_dbgBank);
+}
+
+int gf_CtFootTicks (fixed lp_speed, fixed lp_walk, int lp_most) {
+    int lv_n = lp_most;
+
+    if (lp_speed > 0.0) {
+        lv_n = FixedToInt((lp_walk - c_CT_FOOT_SHORT) / lp_speed / c_CT_FOOT_EVERY) - c_CT_FOOT_LEAD;
+    }
+    if (lv_n > lp_most) {
+        lv_n = lp_most;
+    }
+    if (lv_n < 1) {
+        lv_n = 1;
+    }
+    return lv_n;
+}
+
+// Facing of placed doodads (systems/footfall/sway poses trees and rocks with the
+// plants' -90 deg offset). A doodad actor's text has no place or facing
+// (crushtest/20261209-111507), so a copy model takes the doodad's
+// bearings (SetBearingsFrom through an actor ref, as dash_ghost.galaxy
+// uses refs) and its text gives R.F. Banked: Objects rotation and the
+// copy's text. Plants run the same way as the control (their -90 is known).
+const int c_CT_SOLIDS = 6;
+const int c_CT_PLANT_CONTROLS = 2;
+const string c_CT_BEARING_SRC = "::actor.ScobaCtBearingSrc";
+actor[c_CT_SOLIDS + c_CT_PLANT_CONTROLS] gv_ctBearingCopy;
+
+void gf_CtBearing (int lp_k, string lp_key, int lp_id, fixed lp_x, fixed lp_y, fixed lp_yaw) {
+    actor lv_src = ActorFromDoodad(DoodadFromId(lp_id));
+
+    BankValueSetFromFixed(gv_dbgBank, "solid", lp_key + "Yaw", lp_yaw);
+    BankValueSetFromFlag(gv_dbgBank, "solid", lp_key + "Found", lv_src != null);
+    libNtve_gf_CreateModelAtPoint(c_CRUSH_DEBRIS3, Point(lp_x, lp_y));
+    gv_ctBearingCopy[lp_k] = libNtve_gf_ActorLastCreated();
+    ActorRefSet(gv_ctBearingCopy[lp_k], c_CT_BEARING_SRC, lv_src);
+    ActorSend(gv_ctBearingCopy[lp_k], libNtve_gf_SetBearingsFrom(c_CT_BEARING_SRC));
+}
+
+void gf_CtSolids () {
+    int lv_k;
+    int lv_i;
+    int lv_n = MinI(c_CT_SOLIDS, c_SOLID_COUNT);
+
+    BankValueSetFromInt(gv_dbgBank, "solid", "count", c_SOLID_COUNT);
+    for (lv_k = 0; lv_k < lv_n; lv_k += 1) {
+        lv_i = lv_k * c_SOLID_COUNT / c_CT_SOLIDS;
+        gf_CtBearing(lv_k, "s" + IntToString(lv_k), gv_solidId[lv_i], gv_solidX[lv_i], gv_solidY[lv_i], gv_solidYaw[lv_i]);
+    }
+    for (lv_k = 0; lv_k < MinI(c_CT_PLANT_CONTROLS, c_CRUSH_COUNT); lv_k += 1) {
+        lv_i = lv_k * c_CRUSH_COUNT / c_CT_PLANT_CONTROLS;
+        gf_CtBearing(c_CT_SOLIDS + lv_k, "p" + IntToString(lv_k), gv_crushId[lv_i], gv_crushX[lv_i], gv_crushY[lv_i], gv_crushYaw[lv_i]);
+    }
+    Wait(0.25, c_timeGame);
+    for (lv_k = 0; lv_k < lv_n; lv_k += 1) {
+        BankValueSetFromText(gv_dbgBank, "solid", "s" + IntToString(lv_k) + "Text", gf_CtText(gv_ctBearingCopy[lv_k]));
+        ActorSend(gv_ctBearingCopy[lv_k], "Destroy");
+    }
+    for (lv_k = 0; lv_k < MinI(c_CT_PLANT_CONTROLS, c_CRUSH_COUNT); lv_k += 1) {
+        BankValueSetFromText(gv_dbgBank, "solid", "p" + IntToString(lv_k) + "Text", gf_CtText(gv_ctBearingCopy[c_CT_SOLIDS + lv_k]));
+        ActorSend(gv_ctBearingCopy[c_CT_SOLIDS + lv_k], "Destroy");
+    }
+}
+
+const fixed c_CT_STILL = 0.5;  // standing still before the walk: no footfall may show
+
+// Footfalls the footstep clock saw for walker slot lp_slot; -1: no slot.
+int gf_CtFalls (int lp_slot) {
+    if (lp_slot < 0) {
+        return -1;
+    }
+    return gv_stepFallsOf[lp_slot];
+}
+
+// Raw: other units within the walker's radius + c_CT_NEAR at tick lp_k
+// (run 20261209-130409: the Ultralisk swerved in the full suite only).
+const fixed c_CT_NEAR = 4.0;
+
+void gf_CtNear (string lp_s, string lp_k, unit lp_u) {
+    fixed lv_r = UnitGetPropertyFixed(lp_u, c_unitPropRadius, c_unitPropCurrent) + c_CT_NEAR;
+    unitgroup lv_g = UnitGroup(null, c_playerAny, RegionCircle(UnitGetPosition(lp_u), lv_r), UnitFilter(0, 0, 0, 0), 0);
+    string lv_types = "";
+    int lv_i;
+    unit lv_o;
+
+    for (lv_i = 1; lv_i <= UnitGroupCount(lv_g, c_unitCountAll); lv_i += 1) {
+        lv_o = UnitGroupUnit(lv_g, lv_i);
+        if (lv_o != lp_u) {
+            lv_types = lv_types + UnitGetType(lv_o) + ";";
+        }
+    }
+    BankValueSetFromString(gv_dbgBank, lp_s, "near" + lp_k, lv_types);
+}
+
+// Footprint and walk clip counters of walker slot lp_slot (systems/footfall/footprint,
+// footstep), suffixed lp_at. No slot: all 0.
+void gf_CtPrints (string lp_s, int lp_slot, string lp_at) {
+    int[5] lv_n;
+
+    if (lp_slot >= 0) {
+        lv_n[0] = gv_printsOf[lp_slot];
+        lv_n[1] = gv_printsWetOf[lp_slot];
+        lv_n[2] = gv_printsSmallOf[lp_slot];
+        lv_n[3] = gv_stepClipStartsOf[lp_slot];
+        lv_n[4] = gv_stepClipStopsOf[lp_slot];
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "prints" + lp_at, lv_n[0]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "printsWet" + lp_at, lv_n[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "printsSmall" + lp_at, lv_n[2]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "clipStarts" + lp_at, lv_n[3]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "clipStops" + lp_at, lv_n[4]);
+}
+
+void gf_CtFoot (string lp_s, string lp_type, string lp_own, string lp_other, int lp_feet, fixed lp_x, fixed lp_y, fixed lp_walk, int lp_most) {
+    point lv_at = Point(lp_x, lp_y);
+    unit lv_u;
+    actorscope lv_sc;
+    int lv_t;
+    int lv_f;
+    int lv_n;
+    fixed lv_speed;
+    string lv_k;
+    int lv_slot;
+
+    UnitCreate(1, lp_type, 0, 1, lv_at, 0.0);
+    lv_u = UnitLastCreated();
+    UnitSetState(lv_u, c_unitStateInvulnerable, true);
+    Wait(1.0, c_timeGame);
+    lv_at = UnitGetPosition(lv_u);
+    lv_speed = UnitGetPropertyFixed(lv_u, c_unitPropMovementSpeed, c_unitPropCurrent);
+    lv_n = gf_CtFootTicks(lv_speed, lp_walk, lp_most);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ticks", lv_n);
+    BankValueSetFromFixed(gv_dbgBank, lp_s, "speed", lv_speed);
+    BankValueSetFromFixed(gv_dbgBank, lp_s, "radius", UnitGetPropertyFixed(lv_u, c_unitPropRadius, c_unitPropCurrent));
+    // Footfall clock (systems/footfall/footstep): standing, no footfall (negative).
+    lv_slot = gf_QuakeSlotOf(lv_u);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "fallsStill", gf_CtFalls(lv_slot));
+    Wait(c_CT_STILL, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "falls0", gf_CtFalls(lv_slot));
+    gf_CtPrints(lp_s, lv_slot, "0");
+    UnitIssueOrder(lv_u, OrderTargetingPoint(AbilityCommand("move", 0), PointWithOffset(lv_at, lp_walk, 0.0)), c_orderQueueReplace);
+    Wait(0.5, c_timeGame);
+    for (lv_t = 1; lv_t <= lv_n; lv_t += 1) {
+        Wait(c_CT_FOOT_EVERY, c_timeGame);
+        lv_sc = ActorScopeFromUnit(lv_u);
+        lv_k = IntToString(lv_t);
+        BankValueSetFromInt(gv_dbgBank, lp_s, "f" + lv_k, gf_CtFalls(lv_slot));
+        if (lv_slot >= 0) {
+            BankValueSetFromFixed(gv_dbgBank, lp_s, "px" + lv_k, gv_stepLastX[lv_slot]);
+            BankValueSetFromFixed(gv_dbgBank, lp_s, "py" + lv_k, gv_stepLastY[lv_slot]);
+            BankValueSetFromInt(gv_dbgBank, lp_s, "pf" + lv_k, gv_stepLastFoot[lv_slot] + 1);
+            // Raw: the clock's clip phase and the speed it advanced by.
+            BankValueSetFromFixed(gv_dbgBank, lp_s, "ph" + lv_k, gv_stepPhase[lv_slot]);
+            BankValueSetFromFixed(gv_dbgBank, lp_s, "v" + lv_k, UnitGetPropertyFixed(lv_u, c_unitPropMovementSpeedCurrent, c_unitPropCurrent));
+        }
+        gf_CtNear(lp_s, lv_k, lv_u);
+        BankValueSetFromFixed(gv_dbgBank, lp_s, "x" + lv_k, PointGetX(UnitGetPosition(lv_u)));
+        BankValueSetFromFixed(gv_dbgBank, lp_s, "y" + lv_k, PointGetY(UnitGetPosition(lv_u)));
+        for (lv_f = 1; lv_f <= lp_feet; lv_f += 1) {
+            BankValueSetFromText(gv_dbgBank, lp_s, "d" + IntToString(lv_f) + "_" + lv_k, gf_CtText(ActorFromScope(lv_sc, lp_own + "Dust" + IntToString(lv_f))));
+            if ((lv_slot >= 0) && (lv_f <= c_FOOT_MAX)) {
+                // The clock per foot: footfalls so far; the place only where one came,
+                // where the profile reads it (bank size cap: crushtest/20261209-162210).
+                BankValueSetFromInt(gv_dbgBank, lp_s, "cf" + IntToString(lv_f) + "_" + lv_k, gv_stepFootFalls[lv_slot][lv_f - 1]);
+                if ((lv_t == 1) || (gv_stepFootFalls[lv_slot][lv_f - 1] != gv_ctFootWas[lv_f - 1])) {
+                    BankValueSetFromFixed(gv_dbgBank, lp_s, "cx" + IntToString(lv_f) + "_" + lv_k, gv_stepFootX[lv_slot][lv_f - 1]);
+                    BankValueSetFromFixed(gv_dbgBank, lp_s, "cy" + IntToString(lv_f) + "_" + lv_k, gv_stepFootY[lv_slot][lv_f - 1]);
+                }
+                gv_ctFootWas[lv_f - 1] = gv_stepFootFalls[lv_slot][lv_f - 1];
+            }
+        }
+        BankValueSetFromText(gv_dbgBank, lp_s, "s" + lv_k, gf_CtText(ActorFromScope(lv_sc, lp_own + "Sound1")));
+        BankValueSetFromText(gv_dbgBank, lp_s, "l" + lv_k, gf_CtText(ActorFromScope(lv_sc, lp_own + "Sound1Layer2")));
+        BankValueSetFromText(gv_dbgBank, lp_s, "w" + lv_k, gf_CtText(ActorFromScope(lv_sc, lp_own + "Splash1")));
+        BankValueSetFromText(gv_dbgBank, lp_s, "o" + lv_k, gf_CtText(ActorFromScope(lv_sc, lp_other + "Dust1")));
+    }
+    // Footprints and the driven walk clip over the walk, then after a stop.
+    BankValueSetFromInt(gv_dbgBank, lp_s, "fallsWalk", gf_CtFalls(lv_slot));
+    BankValueSetFromText(gv_dbgBank, lp_s, "mainText", gf_CtText(libNtve_gf_MainActorofUnit(lv_u)));  // raw: m3[...]
+    gf_CtPrints(lp_s, lv_slot, "1");
+    UnitIssueOrder(lv_u, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    Wait(c_CT_STILL, c_timeGame);
+    gf_CtPrints(lp_s, lv_slot, "2");
+    BankValueSetFromInt(gv_dbgBank, lp_s, "feet", lp_feet);
+    BankValueSetFromFixed(gv_dbgBank, lp_s, "x0", PointGetX(lv_at));
+    BankValueSetFromFixed(gv_dbgBank, lp_s, "y0", PointGetY(lv_at));
+    BankValueSetFromFixed(gv_dbgBank, lp_s, "facing", UnitGetFacing(lv_u));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "inWater", gf_QuakeInWater(UnitGetPosition(lv_u)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "slot", gf_QuakeSlotOf(lv_u));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "groundLast", gv_quakeGroundLast);
+    UnitRemove(lv_u);
+    BankSave(gv_dbgBank);
 }
 
 bool gt_CrushTest_Func (bool testConds, bool runActions) {
@@ -128,6 +498,7 @@ bool gt_CrushTest_Func (bool testConds, bool runActions) {
     BankSave(gv_dbgBank);
     gt_CtSample = TriggerCreate("gt_CtSample_Func");
     TriggerAddEventTimePeriodic(gt_CtSample, c_CT_SAMPLE_EVERY, c_timeGame);
+    gf_CtSolids();
     gf_CrushTestTargets();
     BankValueSetFromInt(gv_dbgBank, "meta", "realClicks", gv_dbgRealClicks);
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);

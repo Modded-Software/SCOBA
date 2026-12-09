@@ -41,8 +41,8 @@ ROLL_PER_HEIGHT = 8.0
 SET_BLOOD = 1
 SET_CRACK = 2
 ARC_TURN = -1.0
-DOF_K_MAX = 1.4
-DOF_HURT_FAR = 4.0
+DOF_HURT_NEAR = 1.5  # operator 2026-12-09: more near blur (was c_CAM_DOF_K_MAX 1.4)
+DOF_HURT_FAR = 2.5  # operator 2026-12-09: less far blur (was 4.0)
 # The harness's (galaxy/hurt.galaxy), pinned by the same test.
 LIFE_MAX = 5000
 PART_LIFE = 40.0
@@ -249,7 +249,7 @@ def _dof_at(checks: Checks, tag: str, h: float) -> None:
     if base is None:
         checks.report(BLUR, f"{tag} DOF recorded", False, "a value is missing")
         return
-    near = base[0] + (DOF_K_MAX * 100.0 - base[0]) * h
+    near = base[0] + (DOF_HURT_NEAR * 100.0 - base[0]) * h
     far = base[1] + max(DOF_HURT_FAR * 100.0 - base[1], 0.0) * h
     checks.report(BLUR, f"{tag} near DOF", abs(base[2] - near) <= DOF_SLACK, f"got={base[2]} want={near:.1f}")
     checks.report(BLUR, f"{tag} far DOF", abs(base[3] - far) <= DOF_SLACK, f"got={base[3]} want={far:.1f}")
@@ -261,7 +261,7 @@ def check_blur(checks: Checks) -> None:
         checks.raw(BLUR, tag, (*SNAP_RAW, "DofShare1000", "DofNear100", "DofFar100", "Aim"))
     # Negative: at full life nothing is added.
     checks.eq(BLUR, "full", "DofShare1000", 0)
-    checks.lt(BLUR, "full", "DofNear100", DOF_K_MAX * 100.0 - DOF_SLACK)
+    checks.lt(BLUR, "full", "DofNear100", DOF_HURT_NEAR * 100.0 - DOF_SLACK)
     checks.lt(BLUR, "full", "DofFar100", DOF_HURT_FAR * 100.0 - DOF_SLACK)
     part = share_of(PART_LIFE)
     checks.between(BLUR, "part", "DofShare1000", round(part * 1000.0) - 15, round(part * 1000.0) + 15)

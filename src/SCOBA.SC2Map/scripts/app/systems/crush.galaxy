@@ -1,5 +1,7 @@
 // Crushable flora: the stomp rows with crush on (systems/stomp, gf_StompConfig)
-// remove the generated flora they walk into, within the row's reach.
+// remove the generated flora within the row's reach of each footfall
+// (systems/footfall/footstep calls gf_CrushAround at the foot; operator 2026-12-08:
+// around each footfall location, not the unit centre).
 // The table (data/flora_crush) lists the placed crushable doodads by bucket.
 // Each removed plant gets a debris model; models are destroyed after
 // c_CRUSH_DEBRIS_LIFE. Counters are read by the crush test profile.
@@ -82,36 +84,63 @@ void gf_CrushSinkFall (int lp_s, fixed lp_dt) {
     }
 }
 
-// Slot lp_s at time lp_now: height, then the doodad's facing tilted by the
-// fall about the horizontal axis k = (-sin a, cos a, 0), a = fall direction.
+// Doodad actor lp_a, placed with its forward at lp_yaw, leaned lp_tilt
+// degrees about its base toward lp_dir: the forward (cos yaw, sin yaw, 0)
+// and the up (0, 0, 1) turned about the horizontal axis k = (-sin dir,
+// cos dir, 0) (Rodrigues). The crush fall, the tilt ring and the shake
+// ring (systems/footfall/sway) all pose doodads through it.
+void gf_DoodadTilt (actor lp_a, fixed lp_yaw, fixed lp_tilt, fixed lp_dir) {
+    fixed lv_c = Cos(lp_tilt);
+    fixed lv_sn = Sin(lp_tilt);
+    fixed lv_cr = Cos(lp_yaw - lp_dir);
+    fixed lv_sr = Sin(lp_yaw - lp_dir);
+    fixed lv_fx = Cos(lp_yaw) * lv_c - Sin(lp_dir) * lv_sr * (1.0 - lv_c);
+    fixed lv_fy = Sin(lp_yaw) * lv_c + Cos(lp_dir) * lv_sr * (1.0 - lv_c);
+
+    ActorSend(lp_a, libNtve_gf_SetRotation(lv_fx, lv_fy, -lv_cr * lv_sn, Cos(lp_dir) * lv_sn, Sin(lp_dir) * lv_sn, lv_c));
+}
+
+// The same, from a lean vector in degrees (x, y: toward that side). The
+// fall, the tilt and the shake add up as vectors (operator 2026-12-08: the
+// shake adds on top of crushed and tilted doodads).
+void gf_DoodadLean (actor lp_a, fixed lp_yaw, fixed lp_x, fixed lp_y) {
+    fixed lv_tilt = SquareRoot(lp_x * lp_x + lp_y * lp_y);
+
+    if (lv_tilt < 0.01) {
+        gf_DoodadTilt(lp_a, lp_yaw, 0.0, 0.0);
+        return;
+    }
+    gf_DoodadTilt(lp_a, lp_yaw, MinF(lv_tilt, c_CRUSH_FLAT), ATan2(lp_y, lp_x));
+}
+
+// The footfall shake at a point now, degrees of lean, into gv_swayShakeX/Y
+// (systems/footfall/sway).
+void gf_SwayShakeAt (fixed lp_x, fixed lp_y, fixed lp_now);
+fixed gf_SwayShakeOutX ();
+fixed gf_SwayShakeOutY ();
+// The tilt and shake poses of standing doodads, each game loop (systems/footfall/sway).
+void gf_SwaySweep ();
+
+// Slot lp_s at time lp_now: height, then the doodad's facing leaned by the
+// fall toward a = the fall direction, plus the footfall shake there.
 void gf_CrushSinkPose (int lp_s, fixed lp_now) {
     int lv_i = gv_crushSinkPlant[lp_s];
     fixed lv_u = MinF(1.0, MaxF(0.0, (lp_now - gv_crushSinkStart[lp_s]) / c_CRUSH_FADE));
     fixed lv_a = gv_crushSinkAway[lp_s];
-    // The actor's forward is the Objects Rotation - 90 deg (crushtest
-    // 20261207: SetBearingsFrom R.F of 6 plants, -90.0 +- 0.2). Without the
-    // offset the doodad snapped 90 deg at the first pose (operator 2026-12-07).
-    fixed lv_yaw = gv_crushYaw[lv_i] + c_CRUSH_YAW_OFFSET;
+    fixed lv_x = gv_crushX[lv_i];
+    fixed lv_y = gv_crushY[lv_i];
     fixed lv_t;
-    fixed lv_c;
-    fixed lv_sn;
-    fixed lv_cr;
-    fixed lv_sr;
-    fixed lv_fx;
-    fixed lv_fy;
 
     gf_CrushSinkFall(lp_s, lp_now - gv_crushSinkLast[lp_s]);
     gv_crushSinkLast[lp_s] = lp_now;
     lv_t = gv_crushSinkTilt[lp_s];
-    lv_c = Cos(lv_t);
-    lv_sn = Sin(lv_t);
-    lv_cr = Cos(lv_yaw - lv_a);
-    lv_sr = Sin(lv_yaw - lv_a);
-    // Rodrigues on the forward (cos yaw, sin yaw, 0) and the up (0, 0, 1).
-    ActorSend(gv_crushSinkDoodad[lp_s], libNtve_gf_SetPosition(gv_crushX[lv_i], gv_crushY[lv_i], gv_crushZ[lv_i] - gv_crushDepth[lv_i] * lv_u));
-    lv_fx = Cos(lv_yaw) * lv_c - Sin(lv_a) * lv_sr * (1.0 - lv_c);
-    lv_fy = Sin(lv_yaw) * lv_c + Cos(lv_a) * lv_sr * (1.0 - lv_c);
-    ActorSend(gv_crushSinkDoodad[lp_s], libNtve_gf_SetRotation(lv_fx, lv_fy, -lv_cr * lv_sn, Cos(lv_a) * lv_sn, Sin(lv_a) * lv_sn, lv_c));
+    ActorSend(gv_crushSinkDoodad[lp_s], libNtve_gf_SetPosition(lv_x, lv_y, gv_crushZ[lv_i] - gv_crushDepth[lv_i] * lv_u));
+    // The actor's forward is the Objects Rotation - 90 deg (crushtest
+    // 20261207: SetBearingsFrom R.F of 6 plants, -90.0 +- 0.2). Without the
+    // offset the doodad snapped 90 deg at the first pose (operator 2026-12-07).
+    gf_SwayShakeAt(lv_x, lv_y, lp_now);
+    gf_DoodadLean(gv_crushSinkDoodad[lp_s], gv_crushYaw[lv_i] + c_CRUSH_YAW_OFFSET,
+        lv_t * Cos(lv_a) + gf_SwayShakeOutX(), lv_t * Sin(lv_a) + gf_SwayShakeOutY());
 }
 
 // Plant lp_i, doodad actor lp_a, crushed by a unit at lp_from: fall away,
@@ -314,6 +343,7 @@ bool gt_CrushLate_Func (bool testConds, bool runActions) {
             gv_crushLateModel[lv_q] = "";
         }
     }
+    gf_SwaySweep();
     gf_CrushSinkSweep();
     return true;
 }
@@ -338,34 +368,11 @@ void gf_CrushAround (point lp_at, fixed lp_reach) {
     }
 }
 
-// Every live unit of stomp row lp_row crushes within its reach.
-void gf_CrushType (int lp_row) {
-    unitgroup lv_g = UnitGroup(gv_stompType[lp_row], c_playerAny, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 0);
-    int lv_n = UnitGroupCount(lv_g, c_unitCountAll);
-    int lv_i;
-    unit lv_u;
-
-    for (lv_i = 1; lv_i <= lv_n; lv_i += 1) {
-        lv_u = UnitGroupUnit(lv_g, lv_i);
-        if (UnitIsAlive(lv_u)) {
-            gf_CrushAround(UnitGetPosition(lv_u), gv_stompCrushReach[lp_row]);
-        }
-    }
-}
-
+// The crushing itself runs per footfall (systems/footfall/footstep). Was: every
+// 0.25 s around each unit's centre, off the feet (operator 2026-12-08).
 bool gt_CrushTick_Func (bool testConds, bool runActions) {
-    int lv_r;
-
     if (!runActions) {
         return true;
-    }
-    if (c_CRUSH_COUNT > 0) {
-        // The crushers are the stomp rows with lp_crush (systems/stomp).
-        for (lv_r = 0; lv_r < gv_stompCount; lv_r += 1) {
-            if (gv_stompCrush[lv_r]) {
-                gf_CrushType(lv_r);
-            }
-        }
     }
     gf_CrushDebrisSweep();
     return true;

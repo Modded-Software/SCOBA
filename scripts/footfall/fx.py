@@ -1,41 +1,51 @@
-"""Footfall effects for walking units, from one table (FOOTFALL_UNITS).
+"""Footfall effects for walking units: three shared sizes, one row per unit.
 
 Operator 2026-11-16: Goliath footfalls get a heavy thump; the Queen's six
-legs get the same effects, lighter and smaller. Everything a footfall needs
-is generated into the built map from the table, so another unit is one
-more FootfallUnit row:
+legs get the same effects, lighter and smaller. Operator 2026-12-08: the
+effects are shared sets, small (Queen), medium (Goliath) and large, for any
+unit with any number of legs. Another unit is one more FootfallUnit row
+that names its size and its foot bones.
 
+Shared, written once for every size (SIZES) and every foot index:
+- ModelData: ScobaFoot<Size>Dust/Splash/Ripple at the size's scales;
+- SoundData: ScobaFootstep<Size>, and one more sound per extra layer;
+- AttachMethodData: one index filter per foot index;
+- ActorData: per foot index a site op (attach, hold, drop to ground or
+  water) and, per size, its dust, splash, ripple and sound actors.
+
+Per unit:
 - m3: a stock model copy with one attach point per foot (Ref_Hardpoint
-  <tag>, on its own zero-offset bone under the foot bone; attach keywords
-  are a fixed engine set, so feet are told apart by Left/Right or an index);
-- ModelData: Custom "Walk" events, one per measured contact
-  (footfall/m3_footfalls.py), named ScobaFoot<n> for foot n; effect models
-  <Unit>FootDust/Splash/Ripple at the unit's scales;
-- AttachMethodData: an index filter per indexed foot;
-- SoundData: <Unit>Footstep from the unit's wave files;
-- ActorData: per foot a site op (attach, hold, drop to ground or water) and
-  dust, splash, ripple and sound actors; the unit actor answers each
-  footstep event (splash in water, dust elsewhere, the sound always) and
-  the script's "Signal ScobaRipple" (idle ripples at every foot).
+  <index>, on its own zero-offset bone under the foot bone; attach keywords
+  are a fixed engine set, so feet are told apart by index). The indices
+  count down from HARDPOINT_LAST, away from the stock hardpoints;
+- ModelData: Custom "Walk" events, one per measured landing
+  (footfall/soles.py: the sole is planted), named ScobaFoot<n> for foot n;
+- ActorData: the unit actor answers each footstep event with its size's
+  actors (splash in water, dust elsewhere, the sounds always) and the
+  script's "Signal ScobaRipple" (idle ripples at every foot).
 
 The script (systems/quake.galaxy) sets two actor statuses; each event tests
 one (the engine drops an event with two IsStatus terms at map load):
 - ScobaFootGround: 0 effects off, 1 dry ground (dust), 2 in water (splash).
   The engine's own water detection never fired for these units.
-- ScobaFootFx: 1 effects on (sound, thumps, ripples).
+- ScobaFootFx: 1 effects on (sounds, ripples).
 Whether a unit type plays the effects at all is runtime config,
 gf_StompConfig (systems/stomp.galaxy). Shake and doodad crushing too.
+
+Here: the sizes, the table, the model work and the report. The data written
+into the map and the build step: footfall/build.py.
 """
 
 from __future__ import annotations
 
 import copy
-import re
+import json
 from collections.abc import Mapping
 from pathlib import Path
 
-from footfall import m3_footfalls
-from mapbuild import document
+from footfall import soles
+from mapbuild import reports
+from mapgen import unitpatch
 from records import Frozen
 from vendor.m3addon import m3
 
@@ -47,21 +57,16 @@ GROUND_WET = 2  # effects on, in water: splash
 FX_STATUS = "ScobaFootFx"  # 1: footfall effects on (script, gf_StompConfig)
 RIPPLE_SIGNAL = "ScobaRipple"
 DROP_OP = "SOpHigherOfTerrainAndWater"
-
-
-class Foot(Frozen):
-    bone: str  # foot bone in the stock model
-    tag: str  # attach point "Ref_Hardpoint <tag>": "Left", "Right" or "01".."99"
-
-    @property
-    def point(self) -> str:
-        return f"Ref_Hardpoint {self.tag}"
-
-    def filter_id(self, unit: str) -> str:
-        """Stock filters for Left/Right; an own index filter otherwise."""
-        if self.tag in ("Left", "Right"):
-            return f"AMFilterHardpoint{self.tag}"
-        return f"ScobaAMFilter{unit}Foot{self.tag}"
+ACTOR_PREFIX = "ScobaFoot"  # every footfall effect actor and model id starts with it
+# The engine knows a fixed list of attach point names: Ref_Hardpoint 01 to 19
+# and no higher (e_attachRef_Hardpoint_01..19). A point with another name is
+# not found and the effect plays at the unit origin (crushtest/20261208-160153:
+# Ref_Hardpoint 21 and up, every dust on the walk line).
+# Foot n (from 1) is Ref_Hardpoint <HARDPOINT_LAST + 1 - n>: 19, 18, ... The
+# stock models count up from 01 (the Colossus has 01 to 04), so the feet stay
+# clear of them; add_points refuses a model that already has the name.
+HARDPOINT_LAST = 19
+KINDS = ("Dust", "Splash", "Ripple")
 
 
 class Sound(Frozen):
@@ -70,19 +75,42 @@ class Sound(Frozen):
     pitch: tuple[float, float]  # semitone range
 
 
-class FootfallUnit(Frozen):
-    unit: str  # name key of the generated entries (and default model/actor id)
-    entry: str  # stock m3 in CASC
-    target: Path  # model path inside the map
-    feet: tuple[Foot, ...]
+class FootSize(Frozen):
+    """One shared effect set. Every unit of the size plays the same entries."""
+
+    name: str  # "Small", "Medium", "Large": part of every id of the set
     dust: tuple[float, float]  # scale range of JumpLandDust
     splash: tuple[float, float]  # scale range of WaterSplashLarge
-    ripple: tuple[float, float]  # scale range of WaterRippleMedium
-    sound: Sound
+    ripple: tuple[float, float]  # scale range of WaterRippleLarge
+    sounds: tuple[Sound, ...]  # layered on every footstep; at least one
+
+    def model_id(self, kind: str) -> str:
+        return f"{ACTOR_PREFIX}{self.name}{kind}"
+
+    def sound_id(self, layer: int) -> str:
+        return f"ScobaFootstep{self.name}" + ("" if layer == 0 else str(layer + 1))
+
+    def actor_id(self, kind: str, foot: int) -> str:
+        """The effect actor of foot `foot` (from 0): kind Dust, Splash or Ripple."""
+        return f"{ACTOR_PREFIX}{self.name}{kind}{foot + 1}"
+
+    def sound_actor_id(self, layer: int, foot: int) -> str:
+        return f"{ACTOR_PREFIX}{self.name}Sound{foot + 1}" + ("" if layer == 0 else f"Layer{layer + 1}")
+
+
+class FootfallUnit(Frozen):
+    unit: str  # unit type, and the default model and actor id
+    entry: str  # stock m3 in CASC
+    target: Path  # model path inside the map
+    feet: tuple[str, ...]  # foot bones in the stock model, one per leg; foot n is entry n - 1
+    size: FootSize
     clip: str = "Walk"
+    # The stock file that holds the clips when the model has none (CASC
+    # entry; Brakk: PrimalZerg_RequiredAnims.m3a). None: the model's own.
+    anims: str | None = None
     model: str | None = None  # CModel id that gets the footstep events; None: the unit
     actors: tuple[str, ...] | None = None  # CActorUnit ids that play the effects; None: (unit,)
-    thumps: tuple[str, ...] = ()  # extra stock CSound ids layered on every footstep
+    types: tuple[str, ...] | None = None  # unit types that share the model (Thor, ThorAP); None: (unit,)
 
     @property
     def model_id(self) -> str:
@@ -91,6 +119,11 @@ class FootfallUnit(Frozen):
     @property
     def actor_ids(self) -> tuple[str, ...]:
         return (self.unit,) if self.actors is None else self.actors
+
+    @property
+    def unit_types(self) -> tuple[str, ...]:
+        """The unit types the row gives effects: `types`, or the unit alone."""
+        return (self.unit,) if self.types is None else self.types
 
 
 class NoRefBone(ValueError):
@@ -103,61 +136,174 @@ class HasPoint(ValueError):
         super().__init__(f"model already has {point}")
 
 
-class NoContact(ValueError):
-    def __init__(self, unit: str, bone: str, clip: str) -> None:
-        super().__init__(f"{unit} {bone}: no contact in {clip}")
+class TooManyFeet(ValueError):
+    def __init__(self, foot: int) -> None:
+        super().__init__(f"foot {foot}: the engine has attach points for {HARDPOINT_LAST} feet at most")
 
 
-class NoCatalogEnd(ValueError):
-    def __init__(self) -> None:
-        super().__init__("catalog has no </Catalog>")
-
-
-HEAVY = Sound(
-    files=tuple(f"Assets\\Sounds\\MonsterHuge_BaseFootstepFS0{i}.wav" for i in range(1, 9)),
-    volume=(0.0, 2.0),
-    pitch=(-2.0, 0.0),
-)
+HEAVY_FILES = tuple(f"Assets\\Sounds\\MonsterHuge_BaseFootstepFS0{i}.wav" for i in range(1, 9))
+HEAVY = Sound(files=HEAVY_FILES, volume=(0.0, 2.0), pitch=(-2.0, 0.0))
 LIGHT = Sound(
     files=tuple(f"Assets\\Sounds\\StoneZealot_Footstep0{i}.wav" for i in range(1, 10)),
     volume=(-8.0, -5.0),
     pitch=(0.0, 2.0),
 )
+# Large (operator 2026-12-08: "a more appropriate sound or layer two with
+# higher volume"): the heavy footstep lower and louder, and the stock Thor
+# landing thud (CSound Thor_Land) on top.
+HUGE = Sound(files=HEAVY_FILES, volume=(3.0, 5.0), pitch=(-4.0, -2.0))
+THUD = Sound(
+    files=tuple(f"Assets\\Sounds\\Titan_LandingThud_0{i}.wav" for i in range(4)),
+    volume=(2.0, 4.0),
+    pitch=(-2.0, 0.0),
+)
+
+SMALL = FootSize(name="Small", dust=(0.75, 0.9), splash=(0.75, 0.9), ripple=(0.7, 0.7), sounds=(LIGHT,))
+MEDIUM = FootSize(name="Medium", dust=(1.25, 1.5), splash=(1.25, 1.5), ripple=(1.0, 1.0), sounds=(HEAVY,))
+LARGE = FootSize(name="Large", dust=(2.0, 2.5), splash=(2.0, 2.5), ripple=(1.5, 1.5), sounds=(HUGE, THUD))
+SIZES = (SMALL, MEDIUM, LARGE)
+
+
+def patched(unit: str, rule: FootSize) -> FootSize:
+    """The size the roster rule gives, or the unit's patch (scripts/data/unit_patches.toml)."""
+    name = unitpatch.footfall_size(unit)
+    return rule if name is None else next(size for size in SIZES if size.name == name)
+
 
 FOOTFALL_UNITS = (
     FootfallUnit(
         unit="Goliath",
         entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\terran\goliath\goliath.m3",
         target=Path("Assets") / "Units" / "Terran" / "Goliath" / "Goliath.m3",
-        feet=(Foot(bone="Bone Foot L", tag="Left"), Foot(bone="Bone Foot R", tag="Right")),
-        dust=(1.25, 1.5),
-        splash=(1.25, 1.5),
-        ripple=(1.0, 1.0),
-        sound=HEAVY,
+        feet=("Bone Foot L", "Bone Foot R"),
+        size=MEDIUM,
     ),
     FootfallUnit(
         unit="Queen",
         entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\zerg\queen\queen.m3",
         target=Path("Assets") / "Units" / "Zerg" / "Queen" / "Queen.m3",
-        # Six legs: the lower segment of each pelvis leg chain.
-        feet=tuple(
-            Foot(bone=bone, tag=f"{i:02d}")
-            for i, bone in enumerate(
-                ("Bone03", "Bone07", "Bone11", "Bone03(mirrored)", "Bone07(mirrored)", "Bone11(mirrored)"), start=1
-            )
+        # Six legs: the lower segment of each pelvis leg chain. "(mirrored)"
+        # is front to back for 03 and 07: left are 03, 11, 03(mirrored).
+        feet=("Bone03", "Bone07", "Bone11", "Bone03(mirrored)", "Bone07(mirrored)", "Bone11(mirrored)"),
+        size=SMALL,
+    ),
+    # The units above 2 supply (operator 2026-12-08; footfall/roster.py): the
+    # feet are measured (make measure-foot-bones), left before right.
+    FootfallUnit(
+        unit="Thor",
+        entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\terran\thorex1\thorex1.m3",
+        target=Path("Assets") / "Units" / "Terran" / "ThorEx1" / "ThorEx1.m3",
+        feet=("Unit_Terran_Thor_Foot09", "Unit_Terran_Thor_Foot13"),
+        size=LARGE,
+        types=("Thor", "ThorAP"),  # one actor and model for both modes
+    ),
+    FootfallUnit(
+        unit="Ultralisk",
+        entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\zerg\ultralisk_remastered\ultralisk_remastered.m3",
+        target=Path("Assets") / "Units" / "Zerg" / "Ultralisk_Remastered" / "Ultralisk_Remastered.m3",
+        # "Left001" is the right foot of each pair.
+        feet=("Bone_Front_Foot_Left", "Bone_Front_Foot_Left001", "Bone_Rear_Foot_Left", "Bone_Rear_Foot_Left001"),
+        size=LARGE,
+    ),
+    FootfallUnit(
+        unit="Ravager",
+        entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\zerg\ravager\ravager.m3",
+        target=Path("Assets") / "Units" / "Zerg" / "Ravager" / "Ravager.m3",
+        feet=(
+            "Bone_LegFoot_Front_L",
+            "Bone_LegFoot_Front_R",
+            "Bone_LegFoot_Center_L",
+            "Bone_LegFoot_Center_R",
+            "Bone_LegFoot_Back_L",
+            "Bone_LegFoot_Back_R",
         ),
-        dust=(0.75, 0.9),
-        splash=(0.75, 0.9),
-        ripple=(0.7, 0.7),
-        sound=LIGHT,
+        size=MEDIUM,
+    ),
+    FootfallUnit(
+        unit="LurkerMP",
+        entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\zerg\lurker_ex2\lurker_ex2.m3",
+        target=Path("Assets") / "Units" / "Zerg" / "Lurker_Ex2" / "Lurker_Ex2.m3",
+        # Four walking legs; Bone05 to 07 and their mirrors are the raised claws.
+        feet=("Bone02(mirrored)01", "Bone11", "Bone05(mirrored)01", "Bone14"),
+        size=MEDIUM,
+    ),
+    FootfallUnit(
+        unit="SwarmHostMP",
+        entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\zerg\swarmhost\swarmhost.m3",
+        target=Path("Assets") / "Units" / "Zerg" / "SwarmHost" / "SwarmHost.m3",
+        feet=("Bone016(mirrored)", "Bone016", "Bone009(mirrored)", "Bone009"),
+        size=MEDIUM,
+    ),
+    # In by its scale (x3 at 2 supply): the scale clause gives small; its
+    # patch makes it medium (operator 2026-12-09, unit_patches.toml).
+    FootfallUnit(
+        unit="VikingAssault",
+        entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\terran\vikingassault\vikingassault.m3",
+        target=Path("Assets") / "Units" / "Terran" / "VikingAssault" / "VikingAssault.m3",
+        # The lowest bone of each leg chain; Bone_Box43 and 31 are the toes.
+        feet=("Bone_Box53", "Bone_Box45"),
+        size=patched("VikingAssault", SMALL),
+    ),
+    # The map's hand-scaled walkers, in by a scale patch (operator 2026-12-09,
+    # unit_patches.toml; footfall/roster.py). Not the Predator: roster.EXCLUDED.
+    FootfallUnit(
+        unit="Brakk",  # x2.2: the scale clause gives small
+        entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\zerg\primalking\primalking.m3",
+        target=Path("Assets") / "Units" / "Zerg" / "PrimalKing" / "PrimalKing.m3",
+        # The model has no clips: they are in its RequiredAnims file.
+        anims=r"mods\liberty.sc2mod\base.sc2assets\assets\units\zerg\primalzerg_requiredanims\primalzerg_requiredanims.m3a",
+        # Stock Brakk applies AnimGroupApply Cover at creation: it walks with
+        # Cover Walk (crushtest/20261209-163807: AnimGroups[Cover], no Walk event fired).
+        clip="Cover Walk",
+        # Each foot is the dummy over its three toes: front Dummy013 (left)
+        # and Dummy014, back Dummy04 (left) and Dummy03.
+        feet=("Dummy013", "Dummy014", "Dummy04", "Dummy03"),
+        size=SMALL,
+    ),
+    *(
+        # Three sizes of one Kraith model (x2.5: the scale clause gives small);
+        # each has its own CModel and actor.
+        FootfallUnit(
+            unit=unit,
+            entry=r"mods\liberty.sc2mod\base.sc2assets\assets\units\zerg\kraith\kraith.m3",
+            target=Path("Assets") / "Units" / "Zerg" / "Kraith" / "Kraith.m3",
+            # The lowest bone of each leg chain: Bone006 front, Bone002 back;
+            # the mirrored bone is the left one (side +).
+            feet=("Bone006(mirrored)", "Bone006", "Bone002(mirrored)", "Bone002"),
+            size=SMALL,
+        )
+        for unit in ("Mitosaurus", "MitosaurusB", "MitosaurusC")
     ),
 )
-# The stock models of FOOTFALL_UNITS (mapbuild/stock.py).
-STOCK = tuple(spec.entry for spec in FOOTFALL_UNITS)
+
+
+def foot_count(units: tuple[FootfallUnit, ...] = FOOTFALL_UNITS) -> int:
+    """The feet of the unit with the most legs: the shared actors cover them all."""
+    return max((len(spec.feet) for spec in units), default=0)
 
 
 def event_name(index: int) -> str:
     return f"ScobaFoot{index + 1}"
+
+
+def foot_index(index: int) -> int:
+    """The hardpoint index of foot `index` (from 0): 19 down to 1."""
+    if not 0 <= index < HARDPOINT_LAST:
+        raise TooManyFeet(index + 1)
+    return HARDPOINT_LAST - index
+
+
+def foot_point(index: int) -> str:
+    """The attach point of foot `index` (from 0)."""
+    return f"Ref_Hardpoint {foot_index(index):02d}"
+
+
+def filter_id(index: int) -> str:
+    return f"ScobaAMFilterFoot{index + 1:02d}"
+
+
+def site_op(index: int) -> str:
+    return f"SOpAttachScobaFoot{index + 1}"
 
 
 # --- m3 --------------------------------------------------------------------
@@ -188,8 +334,8 @@ def template_bone(model: m3.MODL) -> m3.BONE:
     raise NoRefBone
 
 
-def add_points(model: m3.MODL, feet: tuple[Foot, ...]) -> list[tuple[str, int]]:
-    """Each point gets its own zero-offset bone under the foot bone.
+def add_points(model: m3.MODL, feet: tuple[str, ...]) -> list[tuple[str, int]]:
+    """Each foot bone gets an attach point on its own zero-offset child bone.
 
     Stock models attach every Ref_ point to a bone of the same name (the
     Colossus Ref_Hardpoint 01..04 bones are children of its leg bones); a
@@ -200,12 +346,13 @@ def add_points(model: m3.MODL, feet: tuple[Foot, ...]) -> list[tuple[str, int]]:
     template = template_bone(model)
     next_id = max(anim_ids(model)) + 1
     added: list[tuple[str, int]] = []
-    for foot in feet:
-        if foot.point in have:
-            raise HasPoint(foot.point)
-        parent = bones.index(foot.bone)
+    for i, foot in enumerate(feet):
+        name = foot_point(i)
+        if name in have:
+            raise HasPoint(name)
+        parent = bones.index(foot)
         bone = clone(template)
-        bone.name = foot.point
+        bone.name = name
         bone.parent = parent
         for value in (bone.location.initValue, bone.location.nullValue):
             value.x = value.y = value.z = 0.0
@@ -219,216 +366,84 @@ def add_points(model: m3.MODL, feet: tuple[Foot, ...]) -> list[tuple[str, int]]:
         model.absoluteInverseBoneRestPositions.append(clone(model.absoluteInverseBoneRestPositions[parent]))
         index = len(model.bones) - 1
         point = clone(model.attachmentPoints[0])
-        point.name = foot.point
+        point.name = name
         point.boneIndex = index
         model.attachmentPoints.append(point)
         model.attachmentPointAddons.append(NO_ADDON)
-        added.append((foot.point, index))
+        added.append((name, index))
     return added
+
+
+class FootStep(Frozen):
+    """One foot of a unit, measured in its walk clip."""
+
+    bone: str
+    point: str  # its attach point
+    times: tuple[float, ...]  # contact times in the clip, seconds
+    side: float  # where it lands across the model, mean; left positive
+    along: float = 0.0  # where it lands along the model, mean; the model walks toward negative
+
+
+PACE_SLACK = 0.5  # a foot's own stance speed is within this share of the clip's
+
+
+class FeetDisagree(ValueError):
+    """The feet of a row do not walk as one: a wrong bone, most likely."""
+
+    def __init__(self, unit: str, why: str, found: list[soles.Sole]) -> None:
+        rows = "".join(f"\n{soles.sole_line(sole)}" for sole in found)
+        super().__init__(f'{unit}: {why} (make measure-foot-bones ARGS="--unit {unit} --soles"){rows}')
+
+
+def check_feet(unit: str, found: list[soles.Sole]) -> None:
+    """Every foot lands, as often as the others, and slides back at the clip's pace."""
+    counts = {len(sole.lands) for sole in found}
+    if 0 in counts:
+        raise FeetDisagree(unit, "a foot never lands", found)
+    if len(counts) != 1:
+        raise FeetDisagree(unit, "the feet land a different number of times", found)
+    off = [sole.bone for sole in found if abs(sole.stance - sole.pace) > PACE_SLACK * abs(sole.pace)]
+    if off:
+        raise FeetDisagree(unit, f"{off} do not slide back at the clip's pace {found[0].pace:.2f}/s", found)
+
+
+def steps(source: Path, spec: FootfallUnit, anims: Path | None = None) -> list[FootStep]:
+    """Per foot: when and where it lands in the walk clip, measured by its sole (footfall/soles.py).
+    `anims`: the extracted spec.anims file, when the row names one."""
+    found = soles.soles(source, spec.clip, list(spec.feet), anims)
+    check_feet(spec.unit, found)
+    out = []
+    for i, sole in enumerate(found):
+        times = tuple(sorted(round(ms / 1000.0, 3) for ms in sole.lands))
+        # Where the engine plays the dust: the bone's origin (Sole.anchors).
+        side = round(sum(x for x, _y in sole.anchors) / len(sole.anchors), 3)
+        along = round(sum(y for _x, y in sole.anchors) / len(sole.anchors), 3)
+        out.append(FootStep(bone=sole.bone, point=foot_point(i), times=times, side=side, along=along))
+    return out
 
 
 def contacts(source: Path, spec: FootfallUnit) -> list[list[float]]:
     """Per foot: contact times (seconds) in the walk clip, measured."""
-    measured = m3_footfalls.footfalls(source, spec.clip, [f.bone for f in spec.feet])
-    out = [[round(ms / 1000.0, 3) for ms in measured[f.bone]] for f in spec.feet]
-    for foot, times in zip(spec.feet, out, strict=True):
-        if not times:
-            raise NoContact(spec.unit, foot.bone, spec.clip)
-    return out
+    return [list(step.times) for step in steps(source, spec)]
 
 
-# --- XML ---------------------------------------------------------------------
+# --- report ------------------------------------------------------------------
+
+REPORT = "footfall_report.json"
 
 
-def scale_xml(lo: float, hi: float) -> str:
-    return (
-        f'        <ScaleMax value="{hi:.6f},{hi:.6f},{hi:.6f}"/>\n'
-        f'        <ScaleMin value="{lo:.6f},{lo:.6f},{lo:.6f}"/>\n'
-    )
+def report_text(found: Mapping[str, list[FootStep]], clips: Mapping[str, float]) -> str:
+    """Per unit the measured feet and the walk clip's length: for tools after
+    the build (the crushtest foot probe)."""
+    body = {unit: [step.model_dump() for step in feet] for unit, feet in found.items()}
+    return json.dumps({"units": body, "clips": dict(clips)}, indent=1, sort_keys=True) + "\n"
 
 
-def model_events_xml(spec: FootfallUnit, times: list[list[float]]) -> str:
-    out = ""
-    for i, foot_times in enumerate(times):
-        for t in foot_times:
-            out += (
-                "        <Events>\n"
-                f'            <Anim value="{spec.clip}"/>\n'
-                f'            <Name value="{event_name(i)}"/>\n'
-                '            <Type value="Custom"/>\n'
-                f'            <Time value="{t:.6f}"/>\n'
-                "        </Events>\n"
-            )
-    return out
+def read_report(map_dir: Path) -> dict[str, list[FootStep]]:
+    body = json.loads(reports.read(map_dir, REPORT))
+    return {unit: [FootStep.model_validate(step) for step in feet] for unit, feet in body["units"].items()}
 
 
-def fx_models_xml(spec: FootfallUnit) -> str:
-    u = spec.unit
-    return (
-        f'    <CModel id="{u}FootDust" parent="JumpLandDust" Race="Other">\n'
-        '        <Model value="Assets\\Effects\\Other\\JumpLandDust\\JumpLandDust.m3"/>\n'
-        + scale_xml(*spec.dust)
-        + "    </CModel>\n"
-        f'    <CModel id="{u}FootSplash" parent="WaterSplashLarge">\n'
-        '        <Model value="Assets\\Doodads\\WaterSplashLarge\\WaterSplashLarge.m3"/>\n'
-        + scale_xml(*spec.splash)
-        + "    </CModel>\n"
-        f'    <CModel id="{u}FootRipple" parent="WaterRippleMedium">\n'
-        '        <Model value="Assets\\Doodads\\WaterRippleLarge\\WaterRippleLarge.m3"/>\n'
-        + scale_xml(*spec.ripple)
-        + "    </CModel>\n"
-    )
-
-
-def sound_xml(spec: FootfallUnit) -> str:
-    s = spec.sound
-    assets = "".join(f'        <AssetArray File="{f}" FacialGroup=""/>\n' for f in s.files)
-    return (
-        f'    <CSound id="{spec.unit}Footstep" parent="Spell">\n' + assets + '        <Category value="Combat"/>\n'
-        f'        <Pitch value="{s.pitch[0]:.6f},{s.pitch[1]:.6f}"/>\n'
-        f'        <Volume value="{s.volume[0]:.6f},{s.volume[1]:.6f}"/>\n'
-        "    </CSound>\n"
-    )
-
-
-def filters_xml(spec: FootfallUnit) -> str:
-    out = ""
-    for foot in spec.feet:
-        if foot.tag in ("Left", "Right"):
-            continue
-        out += (
-            f'    <CAttachMethodFilter id="{foot.filter_id(spec.unit)}">\n'
-            f'        <Keys Keyword="Hardpoint" Index="{int(foot.tag)}"/>\n'
-            "    </CAttachMethodFilter>\n"
-        )
-    return out
-
-
-def site_op(spec: FootfallUnit, i: int) -> str:
-    return f"SOpAttachScoba{spec.unit}Foot{i + 1}"
-
-
-def fx_actors_xml(spec: FootfallUnit) -> str:
-    u = spec.unit
-    out = ""
-    for i, foot in enumerate(spec.feet):
-        op = site_op(spec, i)
-        out += (
-            f'    <CActorSiteOpAttach id="{op}">\n'
-            f'        <AttachQuery Methods="{foot.filter_id(u)}"/>\n'
-            '        <HoldPosition value="1"/>\n'
-            '        <HoldRotation value="1"/>\n'
-            "    </CActorSiteOpAttach>\n"
-        )
-        for kind in ("Dust", "Splash", "Ripple"):
-            out += (
-                f'    <CActorModel id="{u}Foot{kind}{i + 1}" parent="ModelAnimationStyleOneShotUNIT">\n'
-                f'        <Model value="{u}Foot{kind}"/>\n'
-                f'        <HostSiteOps Ops="{op} {DROP_OP}"/>\n'
-                "    </CActorModel>\n"
-            )
-        out += (
-            f'    <CActorSound id="{u}FootSound{i + 1}" parent="SoundOneShot">\n'
-            f'        <Sound value="{u}Footstep"/>\n'
-            f'        <HostSiteOps Ops="{op} {DROP_OP}"/>\n'
-            "    </CActorSound>\n"
-        )
-        for k, sound in enumerate(spec.thumps):
-            out += (
-                f'    <CActorSound id="{u}FootThump{k + 1}_{i + 1}" parent="SoundOneShot">\n'
-                f'        <Sound value="{sound}"/>\n'
-                f'        <HostSiteOps Ops="{op} {DROP_OP}"/>\n'
-                "    </CActorSound>\n"
-            )
-    return out
-
-
-def unit_on_xml(spec: FootfallUnit, actor: str) -> str:
-    """Splash in water, dust on dry ground (ScobaFootGround 2 / 1, set by
-    the script; 0 when the effects are off). Sound, thumps and ripples need
-    ScobaFootFx 1 (the script sets it per unit from its stomp config,
-    systems/stomp.galaxy, gf_StompConfig lp_fx)."""
-    u = spec.unit
-    out = f'        <On Terms="ActorCreation" Send="StatusSet {STATUS} {GROUND_OFF}"/>\n'
-    out += f'        <On Terms="ActorCreation" Send="StatusSet {FX_STATUS} 0"/>\n'
-    # Engine ripples off (stock Queen activates them on birth): the script's
-    # ripples, which check water above the ground, are the only ones.
-    out += '        <On Terms="ActorCreation" Send="TerrainSquibDeactivate"/>\n'
-    out += f'        <On Terms="UnitBirth.{actor}" Send="TerrainSquibDeactivate"/>\n'
-    # One IsStatus per event: the engine dropped events with two at map load
-    # ("Has event without a triggering message", every run since 2026-11-18
-    # 15:36; no dust or splash). The ground status holds both conditions.
-    on = f"IsStatus {FX_STATUS} 1"
-    for i in range(len(spec.feet)):
-        foot = f"ModelEvent; ModelEventName {event_name(i)}"
-        ev = f"{foot}; {on}"
-        out += (
-            f'        <On Terms="{foot}; IsStatus {STATUS} {GROUND_WET}" Send="Create {u}FootSplash{i + 1}"/>\n'
-            f'        <On Terms="{foot}; IsStatus {STATUS} {GROUND_DRY}" Send="Create {u}FootDust{i + 1}"/>\n'
-            f'        <On Terms="{ev}" Send="Create {u}FootSound{i + 1}"/>\n'
-            f'        <On Terms="Signal.*.{RIPPLE_SIGNAL}; {on}" Send="Create {u}FootRipple{i + 1}"/>\n'
-        )
-        for k in range(len(spec.thumps)):
-            out += f'        <On Terms="{ev}" Send="Create {u}FootThump{k + 1}_{i + 1}"/>\n'
-    return out
-
-
-def merge_block(text: str, tag: str, ident: str, inner: str) -> str:
-    """Add inner to the <tag id="ident"> block, or append a new block."""
-    pattern = re.compile(r"(<" + tag + r' id="' + re.escape(ident) + r'"[^>]*?)(/>|>(.*?)</' + tag + r">)", re.DOTALL)
-    match = pattern.search(text)
-    if match is None:
-        return text.replace("</Catalog>", f'    <{tag} id="{ident}">\n{inner}    </{tag}>\n</Catalog>', 1)
-    if match.group(2) == "/>":
-        block = f"{match.group(1)}>\n{inner}    </{tag}>"
-    else:
-        block = f"{match.group(1)}>{match.group(3).rstrip()}\n{inner}    </{tag}>"
-    return text[: match.start()] + block + text[match.end() :]
-
-
-def append(text: str, entries: str) -> str:
-    if "</Catalog>" not in text:
-        raise NoCatalogEnd
-    return text.replace("</Catalog>", entries + "</Catalog>", 1)
-
-
-def write_data(root: Path, spec: FootfallUnit, times: list[list[float]]) -> None:
-    data = Path("Base.SC2Data") / "GameData"
-    models = str(data / "ModelData.xml")
-    text = merge_block(document.read_catalog(root, models), "CModel", spec.model_id, model_events_xml(spec, times))
-    document.write(root, models, append(text, fx_models_xml(spec)))
-    sounds = str(data / "SoundData.xml")
-    document.write(root, sounds, append(document.read_catalog(root, sounds), sound_xml(spec)))
-    filters = filters_xml(spec)
-    if filters:
-        methods = str(data / "AttachMethodData.xml")
-        document.write(root, methods, append(document.read_catalog(root, methods), filters))
-    actors = str(data / "ActorData.xml")
-    text = document.read_catalog(root, actors)
-    for actor in spec.actor_ids:
-        text = merge_block(text, "CActorUnit", actor, unit_on_xml(spec, actor))
-    document.write(root, actors, append(text, fx_actors_xml(spec)))
-
-
-# --- build -------------------------------------------------------------------
-
-
-def generate_unit(root: Path, spec: FootfallUnit, source: Path) -> None:
-    """One unit's model copy and data; `source` is its extracted stock model."""
-    model = m3.loadModel(str(source))
-    print(f"{spec.unit}: attach points {add_points(model, spec.feet)}")
-    target = root / spec.target
-    target.parent.mkdir(parents=True, exist_ok=True)
-    m3.saveAndInvalidateModel(model, str(target))
-    times = contacts(source, spec)
-    print(f"{spec.unit}: contacts {times}")
-    write_data(root, spec, times)
-
-
-def generate(root: Path, stock: Mapping[str, Path]) -> None:
-    """Every footfall unit into the map `root`, from the extracted `stock` (STOCK).
-
-    It appends to the catalogs: the build runs it once on a fresh copy.
-    """
-    for spec in FOOTFALL_UNITS:
-        generate_unit(root, spec, stock[spec.entry])
+def read_clips(map_dir: Path) -> dict[str, float]:
+    """Per unit the length of its walk clip in seconds (the build's report)."""
+    return {unit: float(s) for unit, s in json.loads(reports.read(map_dir, REPORT))["clips"].items()}

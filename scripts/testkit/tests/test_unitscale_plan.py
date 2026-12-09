@@ -122,18 +122,32 @@ class PlanTest(unittest.TestCase):
         # O-USC-2 for the buildings; build time stays stock for every unit (R-USC-44).
         for unit in ("CommandCenter", "SupplyDepot", "Barracks", "MissileTurret", "Bunker"):
             tags = {tag for tag, _ in self.fields_of("CUnit", unit)}
-            self.assertFalse(tags & {"Sight", "LifeArmor", "Speed", "Height"}, unit)
+            kept = {"Sight", "LifeArmor", "Speed", "Height", "TurningRate", "StationaryTurningRate"}
+            self.assertFalse(tags & kept, unit)
         tags = {f.tag for e in self.plan.entries for f in e.fields}
         self.assertNotIn("CostTime", tags)
         self.assertNotIn("Acceleration", tags)
 
-    def test_ladder_units_scale_sight_armor_and_speed_by_their_factor(self) -> None:
-        # R-USC-43: Thor costs 6 supply, so 6x.
+    def test_ladder_units_scale_sight_and_armor_by_their_factor_and_turn_by_its_inverse(self) -> None:
+        # R-USC-43, 50: Thor costs 6 supply, so 6x; its turn rates / 6.
         thor = self.fields_of("CUnit", "Thor")
-        for tag in ("Sight", "LifeArmor", "Speed"):
+        turns = (("TurningRate", 1 / 6), ("StationaryTurningRate", 1 / 6))
+        for tag, factor in (("Sight", 6.0), ("LifeArmor", 6.0), *turns):
             value, stock = thor[(tag, None)]
             self.assertIsNotNone(value, tag)
-            self.assertAlmostEqual(float(value or 0), float(stock) * 6, places=3, msg=tag)
+            self.assertAlmostEqual(float(value or 0), float(stock) * factor, places=3, msg=tag)
+        self.assertEqual(thor[("TurningRate", None)], ("60", "360"))
+        # The largest ground units move twice stock (operator 2026-12-09).
+        self.assertEqual(thor[("Speed", None)], ("3.75", "1.875"))
+        # Negative: a smaller ground unit keeps its stock speed; the plan writes none.
+        self.assertNotIn(("Speed", None), self.fields_of("CUnit", "Ravager"))
+        # An air unit moves twice its factor: Banshee, 3 supply x 2 for air, x 2.
+        banshee = self.fields_of("CUnit", "Banshee")
+        value, stock = banshee[("Speed", None)]
+        self.assertAlmostEqual(float(value or 0), float(stock) * 12, places=3)
+        # It turns slower all the same.
+        value, stock = banshee[("TurningRate", None)]
+        self.assertAlmostEqual(float(value or 0), float(stock) / 6, places=3)
         # Negative: a factor-1 unit (SCV) has no entry at all (R-USC-40).
         self.assertNotIn("SCV", self.plan.units)
         self.assertEqual(self.fields_of("CUnit", "SCV"), {})

@@ -9811,7 +9811,7 @@
    "files": [
     "Assets\\Units\\Zerg\\BanelingEx1\\BanelingEx1.m3"
    ],
-   "inputs": "d8b0c18499777a15f80ef944a4ba3c8a6106d828797a2b19f6635ed3311d8417",
+   "inputs": "183f8e5167460ac35d9fc1310a987eaffa9b4997f63d5eb7987240a0198beea5",
    "m3": "Assets\\Units\\Zerg\\BanelingEx1\\BanelingEx1.m3",
    "model": "Baneling",
    "modelScale": [
@@ -9917,7 +9917,7 @@
    "files": [
     "Assets\\Units\\Zerg\\BanelingEgg\\BanelingEgg.m3"
    ],
-   "inputs": "e4166d9ce89413c426df493c6416dcc27a96b7d908d6eb9a276051af20c6b4fa",
+   "inputs": "8699b62ea8829927ff4f79c218f4d0416259321247fdd2f646a6f28aa8be99fa",
    "m3": "Assets\\Units\\Zerg\\BanelingEgg\\BanelingEgg.m3",
    "model": "BanelingCocoon",
    "modelScale": [
@@ -10167,7 +10167,7 @@
    "files": [
     "Assets\\Units\\Terran\\Banshee\\Banshee.m3"
    ],
-   "inputs": "8fb02549cc661de94669caa58ed913dbf11b01067756374c5cd616fcb02fd6fd",
+   "inputs": "2420eebbb787837a4b3ec8b1ec91ccf32620903ffe3d2c40c34562d84b5e15a1",
    "m3": "Assets\\Units\\Terran\\Banshee\\Banshee.m3",
    "model": "Banshee",
    "modelScale": [
@@ -10823,7 +10823,7 @@
    "files": [
     "Assets\\Units\\Terran\\Battlecruiser_Remastered\\Battlecruiser_Remastered.m3"
    ],
-   "inputs": "58de349b035e306bdd4e9ea9795a1a41c2efcc75ecbb9800d29c752ccc658b47",
+   "inputs": "52008b1153961d9deedb50979212060b6f2f3dd0471c61bfff004ffafce89671",
    "m3": "Assets\\Units\\Terran\\Battlecruiser_Remastered\\Battlecruiser_Remastered.m3",
    "model": "Battlecruiser",
    "modelScale": [
@@ -13895,7 +13895,7 @@
    "files": [
     "Assets\\Units\\Zerg\\PrimalKing\\PrimalKing.m3"
    ],
-   "inputs": "d8ac6b209ff6b86e7b5516b848e318e904efa9e13f1e061cbccef99deb3b1dcf",
+   "inputs": "9072d10f743bb7c28d842c6c46f8b65290bb453bc7adbaa1f10fed6b4b38b090",
    "m3": "Assets\\Units\\Zerg\\PrimalKing\\PrimalKing.m3",
    "model": "Brakk",
    "modelScale": [
@@ -14351,7 +14351,7 @@
    "files": [
     "Assets\\Units\\Zerg\\BroodLordEx1\\BroodLordEx1.m3"
    ],
-   "inputs": "06abf65ef102badd28960028f66a66365f7ea69cb66dec76fbb0ed26521165cc",
+   "inputs": "53bdf245e9085e9b6232a1d0e68bb5f61d9a59fb4bb779ebf829f4a6c344737f",
    "m3": "Assets\\Units\\Zerg\\BroodLordEx1\\BroodLordEx1.m3",
    "model": "BroodLordEx1",
    "modelScale": [
@@ -14479,7 +14479,7 @@
    "files": [
     "Assets\\Units\\Zerg\\BroodLordEgg\\BroodLordEgg.m3"
    ],
-   "inputs": "ab0a0a391bbb9930750bebd7ab77a746e3eac2dc2253c88477f355e5969ae388",
+   "inputs": "c50d92e9d7a9b443046bb25240fe7aef868a611e935a0ab271b6c3523a82ff23",
    "m3": "Assets\\Units\\Zerg\\BroodLordEgg\\BroodLordEgg.m3",
    "model": "BroodLordCocoon",
    "modelScale": [
@@ -14791,9 +14791,9 @@
   "Broodling": {
    "actor": "Broodling",
    "actorScale": [
-    8.0,
-    8.0,
-    8.0
+    1.0,
+    1.0,
+    1.0
    ],
    "actors": [
     "Broodling",
@@ -14805,7 +14805,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Symbiote\\Symbiote.m3"
    ],
-   "inputs": "59091982ddc45e0e69d446625e0e2ff56704fd3270be29a5cbfaa21cc0657a26",
+   "inputs": "0646bb35d0bc9f5ccccfc804a47eb369a2e5d9a62417204b2e0fa1d874c5f71f",
    "m3": "Assets\\Units\\Zerg\\Symbiote\\Symbiote.m3",
    "model": "Broodling",
    "modelScale": [
@@ -14818,26 +14818,26 @@
     "BroodlingBase",
     "Unit"
    ],
-   "reach": 5.1572,
+   "reach": 0.6447,
    "scale": [
-    8.0,
-    8.0,
-    8.0
+    1.0,
+    1.0,
+    1.0
    ],
    "shapes": [
     {
      "c": [
-      -0.0892,
-      -0.649,
-      -0.0632
+      -0.0111,
+      -0.0811,
+      -0.0079
      ],
      "k": "sphere",
-     "r": 4.5021
+     "r": 0.5628
     }
    ],
    "source": "fuzzy",
-   "zmax": 4.4389,
-   "zmin": -4.5653
+   "zmax": 0.5549,
+   "zmin": -0.5707
   },
   "BroodlingEscort": {
    "actor": "BroodlingEscort",
@@ -22515,7 +22515,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Corruptor\\Corruptor.m3"
    ],
-   "inputs": "b41ecd74c37152baa438ed0e447c06d4d63d4414b1f47123b55946c06fcbd9cb",
+   "inputs": "1d0fa62b907d693fb5c621a96c1db12fba2f79a3cccc88549ce87aebd7dba4f1",
    "m3": "Assets\\Units\\Zerg\\Corruptor\\Corruptor.m3",
    "model": "Corruptor",
    "modelScale": [
@@ -23907,7 +23907,7 @@
    "files": [
     "Assets\\Units\\Terran\\Cyclone\\Cyclone.m3"
    ],
-   "inputs": "7b48985c17212caa8e9b7ce45cc5474de359deb72993b055909e51cb913ef1da",
+   "inputs": "607b332ecd143b782955a51a6199197cad7d89fac0a37557860b6e79791319e1",
    "m3": "Assets\\Units\\Terran\\Cyclone\\Cyclone.m3",
    "model": "Cyclone",
    "modelScale": [
@@ -45451,9 +45451,9 @@
   "Goliath": {
    "actor": "Goliath",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.15,
+    2.15,
+    2.15
    ],
    "actors": [
     "Goliath",
@@ -45464,99 +45464,99 @@
    "files": [
     "Assets\\Units\\Terran\\Goliath\\Goliath.m3"
    ],
-   "inputs": "376d16cd435e71bb715ec56ee34bac4f2d405cdcc92438c6fd9c06a9891ed5df",
+   "inputs": "1f1bd547b66a58b6233e8be8da95b30da06c7c25ffd1c9895945a9a7c0ebdf38",
    "m3": "Assets\\Units\\Terran\\Goliath\\Goliath.m3",
    "model": "Goliath",
    "modelScale": [
-    1.4,
-    1.4,
-    1.4
+    0.65,
+    0.65,
+    0.65
    ],
    "models": [
     "Goliath",
     "Unit"
    ],
-   "reach": 2.1406,
+   "reach": 2.1368,
    "scale": [
-    1.4,
-    1.4,
-    1.4
+    1.3975,
+    1.3975,
+    1.3975
    ],
    "shapes": [
     {
      "a": [
-      -0.8107,
-      -0.3142,
-      0.1505
-     ],
-     "b": [
-      -0.8107,
-      0.3893,
-      1.2278
-     ],
-     "k": "capsule",
-     "r": 0.8411
-    },
-    {
-     "a": [
-      0.8652,
-      -0.3162,
+      -0.8093,
+      -0.3136,
       0.1503
      ],
      "b": [
-      0.7929,
-      0.3841,
-      1.2271
+      -0.8093,
+      0.3886,
+      1.2256
      ],
      "k": "capsule",
-     "r": 0.8411
+     "r": 0.8396
     },
     {
      "a": [
-      1.2778,
-      0.2727,
-      2.9265
+      0.8637,
+      -0.3157,
+      0.15
      ],
      "b": [
-      1.2778,
-      -0.7396,
-      2.9265
+      0.7915,
+      0.3834,
+      1.2249
      ],
      "k": "capsule",
-     "r": 0.6642
+     "r": 0.8396
     },
     {
      "a": [
-      -1.2446,
-      0.2727,
-      2.9265
+      1.2755,
+      0.2722,
+      2.9212
      ],
      "b": [
-      -1.2446,
-      -0.7396,
-      2.9265
+      1.2755,
+      -0.7383,
+      2.9212
      ],
      "k": "capsule",
-     "r": 0.6642
+     "r": 0.663
+    },
+    {
+     "a": [
+      -1.2424,
+      0.2722,
+      2.9212
+     ],
+     "b": [
+      -1.2424,
+      -0.7383,
+      2.9212
+     ],
+     "k": "capsule",
+     "r": 0.663
     },
     {
      "a": [
       0.0,
       0.0,
-      2.3676
+      2.3634
      ],
      "b": [
       0.0,
       0.0,
-      2.5632
+      2.5586
      ],
      "k": "capsule",
-     "r": 1.3684
+     "r": 1.366
     }
    ],
    "source": "fuzzy",
-   "zmax": 3.9316,
-   "zmin": -0.6908
+   "zmax": 3.9246,
+   "zmin": -0.6896
   },
   "GoliathACGluescreenDummy": {
    "actors": [
@@ -47153,7 +47153,7 @@
    "files": [
     "Assets\\Units\\Terran\\HellionEx1\\HellionEx1.m3"
    ],
-   "inputs": "8422b0a834d4074c4e2e07b6fd0ad04ec427101db61ab1e20488aef76f48fd24",
+   "inputs": "e3360709d0a916c79e8cc41ec3af9cbb9973b7b19bae80cfcbaec4f5debc4536",
    "m3": "Assets\\Units\\Terran\\HellionEx1\\HellionEx1.m3",
    "model": "Hellion",
    "modelScale": [
@@ -47250,7 +47250,7 @@
    "files": [
     "Assets\\Units\\Terran\\HellionEx1Tank\\HellionEx1Tank.m3"
    ],
-   "inputs": "c3004482179e9ac0a23316665545f3a3ae86911b1e6e1ff93a1dca1882ff3b0a",
+   "inputs": "fd3376d42835ae75e77453bf1f9fd8f48f81eca1689a882c94ae7fd7c360afed",
    "m3": "Assets\\Units\\Terran\\HellionEx1Tank\\HellionEx1Tank.m3",
    "model": "HellionTank",
    "modelScale": [
@@ -53257,9 +53257,9 @@
   "HybridUltraliskShackled": {
    "actor": "HybridUltraliskShackled",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.1,
+    2.1,
+    2.1
    ],
    "actors": [
     "HybridUltraliskShackled",
@@ -53270,127 +53270,127 @@
    "files": [
     "Assets\\Doodads\\HybridUltraliskShackled\\HybridUltraliskShackled.m3"
    ],
-   "inputs": "761a1e5af3f7cef9ca4d37fe809a3f153c9e1cd4080f83ee16f6509edebeeead",
+   "inputs": "05ded2af1c5664f70547714e662504b5cf4101e05ed18f10d943b07e0905ee04",
    "m3": "Assets\\Doodads\\HybridUltraliskShackled\\HybridUltraliskShackled.m3",
    "model": "HybridUltraliskShackled",
    "modelScale": [
-    1.8,
-    1.8,
-    1.8
+    0.85,
+    0.85,
+    0.85
    ],
    "models": [
     "HybridUltraliskShackled",
     "Unit"
    ],
-   "reach": 6.7764,
+   "reach": 6.72,
    "scale": [
-    1.8,
-    1.8,
-    1.8
+    1.785,
+    1.785,
+    1.785
    ],
    "shapes": [
     {
      "a": [
-      2.7294,
-      -2.1858,
-      3.1568
+      2.7066,
+      -2.1676,
+      3.1305
      ],
      "b": [
-      3.4676,
-      -2.7819,
-      2.7744
+      3.4387,
+      -2.7587,
+      2.7513
      ],
      "k": "capsule",
-     "r": 0.7428
+     "r": 0.7366
     },
     {
      "a": [
-      -2.7212,
-      -1.4687,
-      2.6777
+      -2.6985,
+      -1.4565,
+      2.6554
      ],
      "b": [
-      -3.606,
-      -1.902,
-      2.4022
+      -3.5759,
+      -1.8862,
+      2.3822
      ],
      "k": "capsule",
-     "r": 0.7428
+     "r": 0.7366
     },
     {
      "a": [
-      -1.9862,
-      -0.9834,
-      3.8852
+      -1.9696,
+      -0.9752,
+      3.8529
      ],
      "b": [
-      -4.9481,
-      -2.4387,
-      4.7662
+      -4.9069,
+      -2.4184,
+      4.7264
      ],
      "k": "capsule",
-     "r": 1.26
+     "r": 1.2495
     },
     {
      "a": [
-      2.0498,
-      -0.6064,
-      4.1596
+      2.0327,
+      -0.6013,
+      4.1249
      ],
      "b": [
-      4.4649,
-      -2.8741,
-      4.9914
+      4.4277,
+      -2.8501,
+      4.9498
      ],
      "k": "capsule",
-     "r": 1.26
+     "r": 1.2495
     },
     {
      "a": [
-      -0.0229,
-      -1.7252,
-      4.8971
+      -0.0227,
+      -1.7109,
+      4.8563
      ],
      "b": [
-      -1.0498,
-      1.2895,
-      4.7817
+      -1.041,
+      1.2788,
+      4.7418
      ],
      "k": "capsule",
-     "r": 1.2145
+     "r": 1.2044
     },
     {
      "a": [
-      0.3337,
-      -1.7732,
-      4.826
+      0.3309,
+      -1.7584,
+      4.7858
      ],
      "b": [
-      1.0101,
-      1.3376,
-      4.9748
+      1.0017,
+      1.3264,
+      4.9333
      ],
      "k": "capsule",
-     "r": 1.2145
+     "r": 1.2044
     },
     {
      "a": [
-      0.0268,
-      -1.2789,
-      2.5461
+      0.0266,
+      -1.2682,
+      2.5248
      ],
      "b": [
-      0.0268,
-      0.5327,
-      2.014
+      0.0266,
+      0.5282,
+      1.9972
      ],
      "k": "capsule",
-     "r": 1.8745
+     "r": 1.8589
     }
    ],
    "source": "fuzzy",
-   "zmax": 6.2514,
-   "zmin": 0.1395
+   "zmax": 6.1993,
+   "zmin": 0.1383
   },
   "Hydralisk": {
    "actor": "Hydralisk",
@@ -53408,7 +53408,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Hydralisk_Remastered\\Hydralisk_Remastered.m3"
    ],
-   "inputs": "f06326ea73a404765533db0d372c0bc40291bcd42d25150fad9a924d0a90dc19",
+   "inputs": "9f6cec4ece90ee6b55ce941cbe2aa43c905315ec392d97093f5cae8fb7a0b8fa",
    "m3": "Assets\\Units\\Zerg\\Hydralisk_Remastered\\Hydralisk_Remastered.m3",
    "model": "Hydralisk",
    "modelScale": [
@@ -53517,7 +53517,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Hydralisk_Remastered\\Hydralisk_Remastered.m3"
    ],
-   "inputs": "219db8f0d35f6b3f2e45152f8f3c30881b30c33087daeb3a675c497c2c122403",
+   "inputs": "e7c3191c2879a8d6ba89db76156b018b64be6b9845b2eed10dd03e93c62b02de",
    "m3": "Assets\\Units\\Zerg\\Hydralisk_Remastered\\Hydralisk_Remastered.m3",
    "model": "Hydralisk",
    "modelScale": [
@@ -58398,9 +58398,9 @@
   "InfestedSiegeBreaker": {
    "actor": "InfestedSiegeBreaker",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.2,
+    2.2,
+    2.2
    ],
    "actors": [
     "InfestedSiegeBreaker",
@@ -58413,35 +58413,35 @@
    "files": [
     "Assets\\Units\\Terran\\TankMercenary\\TankMercenary.m3"
    ],
-   "inputs": "d4c1b963d8a85827866b025fae4aea6a4b6eb11d149320cb488317b03ff428c2",
+   "inputs": "6598b873ea86dc31ed07909341050ce31c4aebd5b180d7b09be9a9e006a89847",
    "m3": "Assets\\Units\\Terran\\TankMercenary\\TankMercenary.m3",
    "model": "InfestedSiegeBreaker",
    "modelScale": [
-    2.0,
-    2.0,
-    2.0
+    0.9,
+    0.9,
+    0.9
    ],
    "models": [
     "InfestedSiegeBreaker",
     "Unit"
    ],
-   "reach": 3.754,
+   "reach": 3.7165,
    "scale": [
-    2.0,
-    2.0,
-    2.0
+    1.98,
+    1.98,
+    1.98
    ],
    "shapes": [
     {
      "c": [
-      -0.0118,
-      -0.7556,
-      2.1532
+      -0.0117,
+      -0.7481,
+      2.1317
      ],
      "h": [
-      0.9505,
-      1.862,
-      0.3835
+      0.941,
+      1.8434,
+      0.3796
      ],
      "k": "box",
      "u": [
@@ -58464,14 +58464,14 @@
     },
     {
      "c": [
-      -0.0274,
-      0.8163,
-      0.7312
+      -0.0271,
+      0.8081,
+      0.7239
      ],
      "h": [
-      1.3119,
-      1.8212,
-      0.7826
+      1.2988,
+      1.803,
+      0.7748
      ],
      "k": "box",
      "u": [
@@ -58494,14 +58494,14 @@
     },
     {
      "c": [
-      0.0037,
-      -1.5054,
-      0.915
+      0.0036,
+      -1.4904,
+      0.9058
      ],
      "h": [
-      1.5087,
-      1.4722,
-      0.7826
+      1.4936,
+      1.4575,
+      0.7748
      ],
      "k": "box",
      "u": [
@@ -58524,14 +58524,14 @@
     },
     {
      "c": [
-      -0.0118,
-      0.1314,
-      0.7014
+      -0.0117,
+      0.1301,
+      0.6944
      ],
      "h": [
-      2.1172,
-      1.1931,
-      0.6868
+      2.096,
+      1.1812,
+      0.6799
      ],
      "k": "box",
      "u": [
@@ -58554,15 +58554,15 @@
     }
    ],
    "source": "fuzzy",
-   "zmax": 4.2787,
-   "zmin": -1.824
+   "zmax": 4.2359,
+   "zmin": -1.8057
   },
   "InfestedSiegeBreakerSieged": {
    "actor": "InfestedSiegeBreakerSieged",
    "actorScale": [
-    2.0,
-    2.0,
-    2.0
+    2.2,
+    2.2,
+    2.2
    ],
    "actors": [
     "InfestedSiegeBreakerSieged",
@@ -58575,7 +58575,7 @@
    "files": [
     "Assets\\Units\\Terran\\SiegeTankMercenary\\SiegeTankMercenary.m3"
    ],
-   "inputs": "b657a18b29f4d96b211076cc3ad1b2e08729e4417d18c4d621fde98c09cc63c8",
+   "inputs": "267ade7bf29edb58a72260cb830a58659f660eb677b6bd9f3059f5326d580242",
    "m3": "Assets\\Units\\Terran\\SiegeTankMercenary\\SiegeTankMercenary.m3",
    "model": "InfestedSiegeBreakerSieged",
    "modelScale": [
@@ -58587,23 +58587,23 @@
     "InfestedSiegeBreakerSieged",
     "Unit"
    ],
-   "reach": 3.3912,
+   "reach": 3.7303,
    "scale": [
-    1.8,
-    1.8,
-    1.8
+    1.98,
+    1.98,
+    1.98
    ],
    "shapes": [
     {
      "c": [
-      -0.0037,
-      0.3072,
-      1.7081
+      -0.0041,
+      0.3379,
+      1.8789
      ],
      "h": [
-      1.3371,
-      0.5898,
-      0.3151
+      1.4708,
+      0.6488,
+      0.3467
      ],
      "k": "box",
      "u": [
@@ -58626,14 +58626,14 @@
     },
     {
      "c": [
-      0.0043,
-      -0.9251,
-      2.0995
+      0.0047,
+      -1.0176,
+      2.3095
      ],
      "h": [
-      1.0773,
-      1.9527,
-      0.3653
+      1.185,
+      2.148,
+      0.4018
      ],
      "k": "box",
      "u": [
@@ -58656,14 +58656,14 @@
     },
     {
      "c": [
-      -0.014,
-      0.081,
-      0.2249
+      -0.0154,
+      0.089,
+      0.2474
      ],
      "h": [
-      2.8598,
-      0.6671,
-      0.2249
+      3.1457,
+      0.7338,
+      0.2474
      ],
      "k": "box",
      "u": [
@@ -58686,42 +58686,42 @@
     },
     {
      "a": [
-      1.5294,
-      -2.0569,
-      0.8094
+      1.6823,
+      -2.2626,
+      0.8903
      ],
      "b": [
-      -1.0679,
-      1.8967,
-      0.6729
+      -1.1746,
+      2.0863,
+      0.7402
      ],
      "k": "capsule",
-     "r": 0.828
+     "r": 0.9108
     },
     {
      "a": [
-      -1.4505,
-      -2.047,
-      0.8094
+      -1.5956,
+      -2.2517,
+      0.8903
      ],
      "b": [
-      1.0218,
-      1.9107,
-      0.6747
+      1.124,
+      2.1018,
+      0.7422
      ],
      "k": "capsule",
-     "r": 0.828
+     "r": 0.9108
     },
     {
      "c": [
-      -0.014,
-      -0.2238,
-      1.0286
+      -0.0154,
+      -0.2462,
+      1.1315
      ],
      "h": [
-      1.575,
-      1.575,
-      0.6433
+      1.7325,
+      1.7325,
+      0.7076
      ],
      "k": "box",
      "u": [
@@ -58744,8 +58744,8 @@
     }
    ],
    "source": "fuzzy",
-   "zmax": 4.3594,
-   "zmin": -2.7203
+   "zmax": 4.7954,
+   "zmin": -2.9922
   },
   "InfestedStarport": {
    "actor": "InfestedStarport",
@@ -59598,7 +59598,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Infestor_Ex3\\Infestor_Ex3.m3"
    ],
-   "inputs": "7cb6e9f282f155944d8ed303a1846cb3fbd581f2bc98dcad80172c347f26ab8c",
+   "inputs": "aa7d1edd53606ce6fd9c1abfde6266437b212b66903a62424772cbf479b78738",
    "m3": "Assets\\Units\\Zerg\\Infestor_Ex3\\Infestor_Ex3.m3",
    "model": "Infestor",
    "modelScale": [
@@ -59712,7 +59712,7 @@
    "files": [
     "Assets\\Units\\Zerg\\InfestedMarine_Ex3\\InfestedMarine_Ex3.m3"
    ],
-   "inputs": "01289f13fcbfcf1f9c171d9e3300258ea3faad97f1d4e2cf64b34e354381d433",
+   "inputs": "2f76894febbf65bba98b6f1a67257f49007c5cd8fcf94ce94ade9680882e4cfb",
    "m3": "Assets\\Units\\Zerg\\InfestedMarine_Ex3\\InfestedMarine_Ex3.m3",
    "model": "InfestorTerran",
    "modelScale": [
@@ -65129,7 +65129,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Kraith\\Kraith.m3"
    ],
-   "inputs": "a23b2d054331c7d5b12012596ad0896f812f6b97feacd229dbbdb7882e63ca87",
+   "inputs": "37a0a7df814b5ebfbacd40f8d8ecd9b0134f8bc1e6348dfb934246b83fc398cd",
    "m3": "Assets\\Units\\Zerg\\Kraith\\Kraith.m3",
    "model": "Kraith",
    "modelScale": [
@@ -65219,9 +65219,9 @@
   "KraithSpineVolleyWeapon": {
    "actor": "KraithSpineVolleyAttackMissile",
    "actorScale": [
-    1.0,
-    1.0,
-    1.0
+    2.0,
+    2.0,
+    2.0
    ],
    "actors": [
     "KraithSpineVolleyAttackMissile",
@@ -65230,7 +65230,7 @@
    "files": [
     "Assets\\Effects\\Zerg\\KraithSpineMissile\\KraithSpineMissile.m3"
    ],
-   "inputs": "af767249e53ea2e7d10efda35b04df4fef64d25065ec971ed3268db15c04c0e7",
+   "inputs": "849246d1ede05e3ad7e99c51780ec678e48fb7b0b1a27f0d91856e314a06ed6f",
    "m3": "Assets\\Effects\\Zerg\\KraithSpineMissile\\KraithSpineMissile.m3",
    "model": "KraithSpineVolleyAttackMissile",
    "modelScale": [
@@ -65243,23 +65243,23 @@
     "MissileFX",
     "FX"
    ],
-   "reach": 0.6147,
+   "reach": 1.2295,
    "scale": [
-    0.8,
-    0.8,
-    0.8
+    1.6,
+    1.6,
+    1.6
    ],
    "shapes": [
     {
      "c": [
-      -0.0109,
-      0.0725,
-      0.0728
+      -0.0217,
+      0.1451,
+      0.1457
      ],
      "h": [
-      0.2894,
-      0.3806,
-      0.2539
+      0.5788,
+      0.7613,
+      0.5077
      ],
      "k": "box",
      "u": [
@@ -65282,8 +65282,8 @@
     }
    ],
    "source": "bounds",
-   "zmax": 0.6142,
-   "zmin": -0.4686
+   "zmax": 1.2284,
+   "zmin": -0.937
   },
   "L800ETC_Ad": {
    "actor": "L800ETC_Ad",
@@ -66785,7 +66785,7 @@
    "files": [
     "Assets\\Units\\Terran\\Liberator\\Liberator.m3"
    ],
-   "inputs": "5af85a49468e2fa7bf5baa01cf8bd70ffcc4b714bbe5981450ba5638c6362489",
+   "inputs": "4bf79164e30cfe137ffa55da95bd577bed6ba19fd63e04d24b40cbf374a11345",
    "m3": "Assets\\Units\\Terran\\Liberator\\Liberator.m3",
    "model": "Liberator",
    "modelScale": [
@@ -66835,7 +66835,7 @@
    "files": [
     "Assets\\Units\\Terran\\Liberator\\Liberator.m3"
    ],
-   "inputs": "7221c080029a142415a42999c86117e7788712d7b2edd5bb508ffd277321f220",
+   "inputs": "6f14f5ab597069e663ddcfe24be902ad11079ad023c42b204db4e0c6dc63c555",
    "m3": "Assets\\Units\\Terran\\Liberator\\Liberator.m3",
    "model": "LiberatorAG",
    "modelScale": [
@@ -68207,9 +68207,9 @@
   "LocustMP": {
    "actor": "LocustMP",
    "actorScale": [
-    3.0,
-    3.0,
-    3.0
+    1.0,
+    1.0,
+    1.0
    ],
    "actors": [
     "LocustMP",
@@ -68222,7 +68222,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHostSpawn\\SwarmHostSpawn.m3"
    ],
-   "inputs": "6c4638696a1f4c10e3f90a52b22a9a6df22e0808ff38db61b24f95f6559abb0c",
+   "inputs": "9e288a62f87e4179b778ca0047cd4a46cb39e77c3aeba16e67224297b1cd67a9",
    "m3": "Assets\\Units\\Zerg\\SwarmHostSpawn\\SwarmHostSpawn.m3",
    "model": "LocustMP",
    "modelScale": [
@@ -68235,51 +68235,51 @@
     "LocustBase",
     "Unit"
    ],
-   "reach": 1.8914,
+   "reach": 0.6305,
    "scale": [
-    2.7,
-    2.7,
-    2.7
+    0.9,
+    0.9,
+    0.9
    ],
    "shapes": [
     {
      "c": [
-      -0.5694,
-      -0.7434,
-      0.4329
+      -0.1898,
+      -0.2478,
+      0.1443
      ],
      "k": "sphere",
-     "r": 0.8036
+     "r": 0.2679
     },
     {
      "c": [
-      0.5694,
-      -0.7434,
-      0.4329
+      0.1898,
+      -0.2478,
+      0.1443
      ],
      "k": "sphere",
-     "r": 0.8036
+     "r": 0.2679
     },
     {
      "c": [
       0.0,
-      0.356,
-      0.7944
+      0.1187,
+      0.2648
      ],
      "k": "sphere",
-     "r": 1.5354
+     "r": 0.5118
     }
    ],
    "source": "fuzzy",
-   "zmax": 2.3298,
-   "zmin": -0.741
+   "zmax": 0.7766,
+   "zmin": -0.247
   },
   "LocustMPFlying": {
    "actor": "LocustMPFlying",
    "actorScale": [
-    3.0,
-    3.0,
-    3.0
+    1.0,
+    1.0,
+    1.0
    ],
    "actors": [
     "LocustMPFlying",
@@ -68290,7 +68290,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHostSpawnFlyer\\SwarmHostSpawnFlyer.m3"
    ],
-   "inputs": "f5a60e9e13abfafc7bd73e8a07be1ffc50f35af9dd60d0f42c9a13e2456c0091",
+   "inputs": "b9302562ee56122ae61153d83743081efa9fb92b3ec18d85b56be793cd972605",
    "m3": "Assets\\Units\\Zerg\\SwarmHostSpawnFlyer\\SwarmHostSpawnFlyer.m3",
    "model": "LocustMPFlying",
    "modelScale": [
@@ -68303,35 +68303,35 @@
     "LocustFlyerBase",
     "Unit"
    ],
-   "reach": 3.0455,
+   "reach": 1.0152,
    "scale": [
-    2.7,
-    2.7,
-    2.7
+    0.9,
+    0.9,
+    0.9
    ],
    "shapes": [
     {
      "c": [
       0.0,
-      -0.1928,
-      0.0534
+      -0.0643,
+      0.0178
      ],
      "k": "sphere",
-     "r": 1.3473
+     "r": 0.4491
     },
     {
      "c": [
       0.0,
-      1.1405,
-      0.3987
+      0.3802,
+      0.1329
      ],
      "k": "sphere",
-     "r": 1.905
+     "r": 0.635
     }
    ],
    "source": "fuzzy",
-   "zmax": 2.3037,
-   "zmin": -1.5063
+   "zmax": 0.7679,
+   "zmin": -0.5021
   },
   "LocustMPPrecursor": {
    "actor": "LocustMPPrecursor",
@@ -68649,7 +68649,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Lurker_Ex2\\Lurker_Ex2.m3"
    ],
-   "inputs": "8568b4c33753e42894fcca1df765727c1486dc1e9333db1b0455a08d34b4b06b",
+   "inputs": "587f3b011925f8b37823c19ae1528e37501a56b19eb372711d36219bb9389c5f",
    "m3": "Assets\\Units\\Zerg\\Lurker_Ex2\\Lurker_Ex2.m3",
    "model": "Lurker",
    "modelScale": [
@@ -68963,7 +68963,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Lurker_Ex2\\Lurker_Ex2.m3"
    ],
-   "inputs": "52a16656e2fe6e12ed0c7d94d8abdefd12e90ff2c148fac87ff3fb61a2034697",
+   "inputs": "bb809732f63bc4b9243d7fdc8de4a3aee189d68417fc9c5258a912f85b28c13a",
    "m3": "Assets\\Units\\Zerg\\Lurker_Ex2\\Lurker_Ex2.m3",
    "model": "LurkerMP",
    "modelScale": [
@@ -69057,7 +69057,7 @@
    "files": [
     "Assets\\Units\\Zerg\\LurkerEgg\\LurkerEgg.m3"
    ],
-   "inputs": "b0061d266ee44f0ee9fddf263fd8315201f8409df026c4ad59b2e11ac9520543",
+   "inputs": "1a9c7898af2275300561d96d844781b366eef2b071104c24837acfce819dbc37",
    "m3": "Assets\\Units\\Zerg\\LurkerEgg\\LurkerEgg.m3",
    "model": "LurkerMPEgg",
    "modelScale": [
@@ -69709,7 +69709,7 @@
    "files": [
     "Assets\\Units\\Terran\\Marauder\\Marauder.m3"
    ],
-   "inputs": "b71a0c1abf19e8881a89c9d9a1795840845e4892c47e95a96249ff8d81a2af13",
+   "inputs": "ecdeadf2854e21c115215db1aa12218cb368c20bbab913f31231ea3a9b86cec8",
    "m3": "Assets\\Units\\Terran\\Marauder\\Marauder.m3",
    "model": "Marauder",
    "modelScale": [
@@ -69856,7 +69856,7 @@
    "files": [
     "Assets\\Units\\Terran\\Marine_Remastered\\Marine_Remastered.m3"
    ],
-   "inputs": "b8f80521a6e0614dd18fcf1eb82665fd5037ac782894f6d4758d16ed60b88a7b",
+   "inputs": "83cebf930d5cb71077a6b3f8e7f4e7a3056798986e5a996a4634819281b4352a",
    "m3": "Assets\\Units\\Terran\\Marine_Remastered\\Marine_Remastered.m3",
    "model": "Marine",
    "modelScale": [
@@ -70358,7 +70358,7 @@
    "files": [
     "Assets\\Units\\Terran\\MedivacEX1\\MedivacEX1.m3"
    ],
-   "inputs": "4d10f4200dc3630376314e12ea344fc913b87687a636ea6c704c1550f066f2df",
+   "inputs": "67d27416163f094531c41b674ca84eea155ca77320c2fab519764230e32a3509",
    "m3": "Assets\\Units\\Terran\\MedivacEX1\\MedivacEX1.m3",
    "model": "Medivac",
    "modelScale": [
@@ -75213,7 +75213,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Kraith\\Kraith.m3"
    ],
-   "inputs": "d0ff8ed8ac39d040826363d7336ab9e2ee8ebba54566f3618c2879ee4fb458e9",
+   "inputs": "dfcb145faea08e9bf1b90ab8f348006c5a4db582a8c3d6b80d6e75b8092de1ed",
    "m3": "Assets\\Units\\Zerg\\Kraith\\Kraith.m3",
    "model": "Mitosaurus",
    "modelScale": [
@@ -75319,7 +75319,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Kraith\\Kraith.m3"
    ],
-   "inputs": "394074a8690904363ce7ab0d67642d8f2881c892920033e359bdce74f20d2621",
+   "inputs": "9a4ff5abf0aa30562507c219c49bfae8fa07537af3527e131ee04d0aad02793a",
    "m3": "Assets\\Units\\Zerg\\Kraith\\Kraith.m3",
    "model": "MitosaurusB",
    "modelScale": [
@@ -75425,7 +75425,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Kraith\\Kraith.m3"
    ],
-   "inputs": "cb2734a2421c6887ea089b2b43b691aad0de38942c65873b5dd5914a147d8fde",
+   "inputs": "9a9de44ccadee4938e564029c7ea279dd32b80939c13eefa1fd8a78f35cbea47",
    "m3": "Assets\\Units\\Zerg\\Kraith\\Kraith.m3",
    "model": "MitosaurusC",
    "modelScale": [
@@ -77271,7 +77271,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Mutalisk\\Mutalisk.m3"
    ],
-   "inputs": "79aefc493e94f6bf0dd83631793f08feb500b03a6d5b93c3882d33b5be9466bf",
+   "inputs": "c647db31cc7957436554789458c36816ffd4438626b40943a1b7742cb00c5b9a",
    "m3": "Assets\\Units\\Zerg\\Mutalisk\\Mutalisk.m3",
    "model": "Mutalisk",
    "modelScale": [
@@ -91913,7 +91913,7 @@
    "files": [
     "Assets\\Units\\Terran\\Predator\\Predator.m3"
    ],
-   "inputs": "cd4abe61bbd423ebefd70914487dfdecfebffdb445d9ffc8dd42fbf540fc6c8b",
+   "inputs": "ec58d4e0b27eed7486c9716f9b75a39b420564474f763b4dac7233c6c11be95f",
    "m3": "Assets\\Units\\Terran\\Predator\\Predator.m3",
    "model": "Predator",
    "modelScale": [
@@ -98635,7 +98635,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Queen\\Queen.m3"
    ],
-   "inputs": "d1dbcd65d1e99decd4e7784fad0f170b45953c7b8e1ff2924bbbb2b1ff404692",
+   "inputs": "511826ae3a8fa87bc853b1ace0b0f9e46d80e127f702311805cf7b4c05b212e8",
    "m3": "Assets\\Units\\Zerg\\Queen\\Queen.m3",
    "model": "Queen",
    "modelScale": [
@@ -98760,7 +98760,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Queen\\Queen.m3"
    ],
-   "inputs": "171dcdccf44753c011ef49c22d7e947d7a90aaeadc180949938b7ff8cd6b680a",
+   "inputs": "7934686793e358e0c42a7d404ae7c85e2665778f4273b2a08c42b9d04dcb910e",
    "m3": "Assets\\Units\\Zerg\\Queen\\Queen.m3",
    "model": "Queen",
    "modelScale": [
@@ -99687,7 +99687,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Ravager\\Ravager.m3"
    ],
-   "inputs": "cb6fe4602b3de60b86d4946a750671e2872a9f595dd04af903aebff8817d0d53",
+   "inputs": "c96f6081eb45484e63b60d64baaf42d7e2928882554002713238f98a02001146",
    "m3": "Assets\\Units\\Zerg\\Ravager\\Ravager.m3",
    "model": "Ravager",
    "modelScale": [
@@ -99846,7 +99846,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Ravager_Egg\\Ravager_Egg.m3"
    ],
-   "inputs": "a0fc02785196c4af45ccd470aebb56150f427b9715fbfd1f0797e67cab9ae00b",
+   "inputs": "e8f321b3f8d0dc80304097672a04b7dbc1d915b74e14544ae1458bf00c446dcb",
    "m3": "Assets\\Units\\Zerg\\Ravager_Egg\\Ravager_Egg.m3",
    "model": "RavagerCocoon",
    "modelScale": [
@@ -100007,7 +100007,7 @@
    "files": [
     "Assets\\Units\\Terran\\Raven\\Raven.m3"
    ],
-   "inputs": "bb8512ed19825570a4e75edf3665c6069130eab2eb9016d4ba082ee5fdb44247",
+   "inputs": "9242c03020f2793af6e6e745d9d43aa93ac34fb87c50791cf17a100c2b2e4bda",
    "m3": "Assets\\Units\\Terran\\Raven\\Raven.m3",
    "model": "Raven",
    "modelScale": [
@@ -102725,7 +102725,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Roach\\Roach.m3"
    ],
-   "inputs": "e736d60df208061a62f2bce29511f112cabe11ddf689938c3fa066bdd4b04eb7",
+   "inputs": "8e3f3ea255085e6e328f5b5a55e917a2264b15b253ef9281bf0a9a7a0b7b78f4",
    "m3": "Assets\\Units\\Zerg\\Roach\\Roach.m3",
    "model": "Roach",
    "modelScale": [
@@ -102820,7 +102820,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Roach\\Roach.m3"
    ],
-   "inputs": "dbae191b88957bc234c978db938eefe84e6f907e1c8e5ae10204857f84de58bf",
+   "inputs": "2553e4123e192b475c4c31e07fa742279fd322d91f85a1416b3ef17fcc32c22b",
    "m3": "Assets\\Units\\Zerg\\Roach\\Roach.m3",
    "model": "Roach",
    "modelScale": [
@@ -102903,7 +102903,7 @@
    "files": [
     "Assets\\Units\\Zerg\\RoachEx1A\\RoachEx1A.m3"
    ],
-   "inputs": "5e702fdcdd9919e506084888dcbe8daeffd26faadb9391d032db0c72f0823db6",
+   "inputs": "cc7d0063811d897672da5eedf57f81df38e310d388bfebc63bd196b807fe8793",
    "m3": "Assets\\Units\\Zerg\\RoachEx1A\\RoachEx1A.m3",
    "model": "RoachCorpser",
    "modelScale": [
@@ -102985,7 +102985,7 @@
    "files": [
     "Assets\\Units\\Zerg\\RoachEx1A\\RoachEx1A.m3"
    ],
-   "inputs": "638334b30595e70f0a731409a3e13926d90a1b488a343e89aed0a2b81847cf5c",
+   "inputs": "7f2c4439f4192ee53bc794f8c347018531681439c2ae06143a6f4936eda454d3",
    "m3": "Assets\\Units\\Zerg\\RoachEx1A\\RoachEx1A.m3",
    "model": "RoachCorpser",
    "modelScale": [
@@ -166527,7 +166527,7 @@
    "files": [
     "Assets\\Units\\Terran\\TankEx1\\TankEx1.m3"
    ],
-   "inputs": "01cb5d8d9d8f143f550297862ba639943e1eaba2b61cf1b515c6f059712fbc37",
+   "inputs": "ca1484b7dbd5c615962458fb3c64252767ae7f288ea5ec20ea54965118a7256d",
    "m3": "Assets\\Units\\Terran\\TankEx1\\TankEx1.m3",
    "model": "SiegeTank",
    "modelScale": [
@@ -166714,7 +166714,7 @@
    "files": [
     "Assets\\Units\\Terran\\SiegeTank\\SiegeTank.m3"
    ],
-   "inputs": "dd633c63c30c99a62ce7c140b7ef8c9aa4fd88b3b4ac967ff5f2d51127e5a5d3",
+   "inputs": "deefd3d64f227bcf6f82c15975d19f022982f5efb89710cc976fbe2a166f6d31",
    "m3": "Assets\\Units\\Terran\\SiegeTank\\SiegeTank.m3",
    "model": "SiegeTankSieged",
    "modelScale": [
@@ -175634,7 +175634,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3"
    ],
-   "inputs": "932b1863740f64f0b2ada025fa729d771a5fc9ad7bb78b64b498cde2e045f53a",
+   "inputs": "14ad411d0d0a40235b780fa4121451dd34da163f4a5c5fa6d6c419fc4f360ffe",
    "m3": "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3",
    "model": "SwarmHost",
    "modelScale": [
@@ -175759,7 +175759,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3"
    ],
-   "inputs": "932b1863740f64f0b2ada025fa729d771a5fc9ad7bb78b64b498cde2e045f53a",
+   "inputs": "14ad411d0d0a40235b780fa4121451dd34da163f4a5c5fa6d6c419fc4f360ffe",
    "m3": "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3",
    "model": "SwarmHost",
    "modelScale": [
@@ -175873,7 +175873,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3"
    ],
-   "inputs": "0c029d50981fe20e3dcc9ee7d6aed72daa2838afa432cadb960e88818b24f127",
+   "inputs": "3d4fbf6365f3469445cb05b9ee8b5bd4e22074e1e4eb8bd17cacce52a6ecd4ba",
    "m3": "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3",
    "model": "SwarmHostMP",
    "modelScale": [
@@ -175987,7 +175987,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3"
    ],
-   "inputs": "5339af61d9266b2400a71fc9d07859451913b250c4d988ba12ddf82555f2d00d",
+   "inputs": "fd5570e50191d7b9ce6ab59856d78326b5ef247a920b9b9b36591686e8c0437a",
    "m3": "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3",
    "model": "SwarmHostMP",
    "modelScale": [
@@ -176100,7 +176100,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3"
    ],
-   "inputs": "932b1863740f64f0b2ada025fa729d771a5fc9ad7bb78b64b498cde2e045f53a",
+   "inputs": "14ad411d0d0a40235b780fa4121451dd34da163f4a5c5fa6d6c419fc4f360ffe",
    "m3": "Assets\\Units\\Zerg\\SwarmHost\\SwarmHost.m3",
    "model": "SwarmHost",
    "modelScale": [
@@ -180204,7 +180204,7 @@
    "files": [
     "Assets\\Units\\Terran\\ThorEx1\\ThorEx1.m3"
    ],
-   "inputs": "82b72d5c6a6474d2027e64bb682543602af1b83df5f0854cc94fdf3cf153a7d7",
+   "inputs": "69a40c416445399d9b0122987974cb16c659a3a55cc260bd40f22540ab0059a4",
    "m3": "Assets\\Units\\Terran\\ThorEx1\\ThorEx1.m3",
    "model": "Thor",
    "modelScale": [
@@ -180345,7 +180345,7 @@
    "files": [
     "Assets\\Units\\Terran\\ThorEx1\\ThorEx1.m3"
    ],
-   "inputs": "376416454ae61da87786a3dc2bb3ab7e7e55114594fa082999e31cc03a76e7cd",
+   "inputs": "a89c91b7d858ce96f43742d792a85a520a5fc011f3835f88b0608270387f67c5",
    "m3": "Assets\\Units\\Terran\\ThorEx1\\ThorEx1.m3",
    "model": "Thor",
    "modelScale": [
@@ -180488,7 +180488,7 @@
    "files": [
     "Assets\\Units\\Terran\\ThorWrecked\\ThorWrecked.m3"
    ],
-   "inputs": "bfbfb199164ae663474cd580b189804d165f9f7ffbae4855f3cc09893ab7de0f",
+   "inputs": "2abbc500c1648ec91e915187bd5d8bbd71065b4f5b2ebf2e520c7fd28545bf31",
    "m3": "Assets\\Units\\Terran\\ThorWrecked\\ThorWrecked.m3",
    "model": "ThorWreckage",
    "modelScale": [
@@ -182394,7 +182394,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Ultralisk_Remastered\\Ultralisk_Remastered.m3"
    ],
-   "inputs": "d7a48a1ba16463b9a35919d10ac5927d1cb68031bae87a8034ac8bcd5a2f5eb5",
+   "inputs": "16694043960d4d6e0fd45fbe48672a9088873caf830854ea5fd8be3e573b08d6",
    "m3": "Assets\\Units\\Zerg\\Ultralisk_Remastered\\Ultralisk_Remastered.m3",
    "model": "Ultralisk",
    "modelScale": [
@@ -182546,7 +182546,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Ultralisk_Remastered\\Ultralisk_Remastered.m3"
    ],
-   "inputs": "9212dc37ee1014f24c5a4b205a3a3aec730e2149b3a0c1a78a1b7a7b52786aaa",
+   "inputs": "1e8e489c2cda40511a2263e04232de3e8bbe293defbff0022115fdbf60149a22",
    "m3": "Assets\\Units\\Zerg\\Ultralisk_Remastered\\Ultralisk_Remastered.m3",
    "model": "Ultralisk",
    "modelScale": [
@@ -187156,7 +187156,7 @@
    "files": [
     "Assets\\Units\\Terran\\VikingAssault\\VikingAssault.m3"
    ],
-   "inputs": "688d4a407052a65204e1657832f08055cc4ef053d7e453f74abadf7adea46aef",
+   "inputs": "339185637cd8f9305f5b10e289e64d8607b636faf2af11663a2ebe772d6e75cc",
    "m3": "Assets\\Units\\Terran\\VikingAssault\\VikingAssault.m3",
    "model": "VikingAssault",
    "modelScale": [
@@ -187251,7 +187251,7 @@
    "files": [
     "Assets\\Units\\Terran\\VikingAssault\\VikingAssault.m3"
    ],
-   "inputs": "b7123f589f845bedebe33b296dc59e37b5a68c56faeb93264b5e172bede61af1",
+   "inputs": "8331a746aadf9aebf7f3200f178f3e8cb626f7ffc7d0ac368062bd7e4df7a530",
    "m3": "Assets\\Units\\Terran\\VikingAssault\\VikingAssault.m3",
    "model": "VikingAssault",
    "modelScale": [
@@ -187336,7 +187336,7 @@
    "files": [
     "Assets\\Units\\Terran\\VikingFighter\\VikingFighter.m3"
    ],
-   "inputs": "979b998a6e86b9891fed077800e805297d34589406842297363b08b42be05075",
+   "inputs": "18c1f744466f405a13f342254ad58788bb4dff755cc74ccff3a44094ec72b929",
    "m3": "Assets\\Units\\Terran\\VikingFighter\\VikingFighter.m3",
    "model": "VikingFighter",
    "modelScale": [
@@ -187484,7 +187484,7 @@
    "files": [
     "Assets\\Units\\Zerg\\SnakeCasterEx1B\\SnakeCasterEx1B.m3"
    ],
-   "inputs": "5e0eac3c3f16b92b6e7156bd10b38f2e17b9dc45108b3ec37b9dce43f1bbe84e",
+   "inputs": "aff3e01db0185cd9aab40c4b402324780f54a0898e8b6a18da37530356ac00c8",
    "m3": "Assets\\Units\\Zerg\\SnakeCasterEx1B\\SnakeCasterEx1B.m3",
    "model": "Viper",
    "modelScale": [
@@ -191503,7 +191503,7 @@
    "files": [
     "Assets\\Units\\Terran\\WidowMine\\WidowMine.m3"
    ],
-   "inputs": "6a6a82726bc9f863954c56383c9c7f744c0262b409163cefe73457ddcf462516",
+   "inputs": "80ca62491d8694a259fda91b119ec3dc560b13931520d87543c7de2ec853da0d",
    "m3": "Assets\\Units\\Terran\\WidowMine\\WidowMine.m3",
    "model": "WidowMine",
    "modelScale": [
@@ -191590,7 +191590,7 @@
    "files": [
     "Assets\\Units\\Terran\\WidowMine\\WidowMine.m3"
    ],
-   "inputs": "eea1b0146a916f3b59a570b6cb0b326825034999d6fc9d42ab6acb760ebf55cc",
+   "inputs": "866c4e009ebb0f4b990ac0d87a07a9afc3f551859b4d4b51d2d0e2f657c4ecb5",
    "m3": "Assets\\Units\\Terran\\WidowMine\\WidowMine.m3",
    "model": "WidowMine",
    "modelScale": [
@@ -200938,7 +200938,7 @@
    "files": [
     "Assets\\Units\\Zerg\\Zergling\\Zergling.m3"
    ],
-   "inputs": "3b9237e61b3d6926e4a190720be9bca7bcc07e0d50412ad010e93d3194f3fbaa",
+   "inputs": "c7d96ba70f802f66dccc47b01478add50fc816e965df8e594cdb95ce3795fe50",
    "m3": "Assets\\Units\\Zerg\\Zergling\\Zergling.m3",
    "model": "Zergling",
    "modelScale": [

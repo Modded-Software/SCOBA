@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Iterable
 from pathlib import Path
+from typing import NamedTuple
 
 from pydantic import JsonValue
 
+from mapgen import unitpatch
+from mapgen.unitpatch import Patch
 from project_root import project_root
 from records import Frozen
 from skillsheet.stack import Stack
 
-from .select import Select, ladder_units, roster
+from .select import Select, is_air, ladder_units, roster
 
 PROFILES = project_root() / "scripts" / "data" / "unit_scale.json"
 PLAN = project_root() / "scripts" / "data" / "unit_scale_plan.json"
@@ -79,25 +83,34 @@ class Rule(Frozen):
     footprint_owner: str = ""
     # Set: the map owns the placement footprint; this names why.
     placement_owner: str = ""
-    # Unit factors (R-USC-43); 1 for the buildings.
+    # Unit factors (R-USC-43); 1 for the buildings. speed: the factor for an
+    # air unit, 1 for a ground unit (speed_factor). turn: 1 / the factor
+    # (turn_factor, R-USC-50): TurningRate and StationaryTurningRate.
     speed: float = 1.0
+    turn: float = 1.0
     height: float = 1.0
     sight: float = 1.0
     armor: float = 1.0
-    # Walk animation pace kept: WalkAnimMoveSpeed x speed (R-USC-44).
+    # True: a ladder unit (it moves). Its walk pace is the engine's; the tool
+    # writes no WalkAnimMoveSpeed (R-USC-44).
     walk: bool = False
     # Ability damage and range, upgrade bonuses, projectile visuals (R-USC-45).
     abilities: float = 1.0
     upgrades: float = 1.0
     missiles: float = 1.0
-    # Death never faster than the map's hand death slowdown (R-USC-46).
-    death_floor: bool = False
+    # The tool alone slows the death: by the unit's own factor, with the
+    # DeathTime stretched to match; no hand On UnitDeath time scale (R-USC-46).
+    owns_death: bool = False
     # Declared floors: a hand value the rule must not go below, field ->
     # value (R-USC-47, operator 2026-12-07: the larger wins).
     floors: tuple[tuple[str, str], ...] = ()
     # Entries shared with a map unit that may still be scaled, "kind id"
     # (weapon GlaiveWurm) -> why the other user never shows it (R-USC-48).
     shared_ok: tuple[tuple[str, str], ...] = ()
+    # The map's hand values that stay final (unit_patches.toml `keep`,
+    # operator 2026-12-09): a unit field tag ("LifeMax"), or "kind id tag"
+    # ("weapon BrakkClaws Range"). The plan writes none of them.
+    keep: tuple[str, ...] = ()
 
     def factor(self, name: str) -> float:
         """The numeric factor `name` (a field of this rule) by an explicit table."""
@@ -110,6 +123,7 @@ class Rule(Frozen):
             "anim": self.anim,
             "death": float(self.death),
             "speed": self.speed,
+            "turn": self.turn,
             "height": self.height,
             "sight": self.sight,
             "armor": self.armor,
@@ -129,8 +143,9 @@ class UnknownFactor(KeyError):
 
 SCALARS = ("footprint", "cost", "life", "energy", "weapon", "anim", "death")
 FLAGS = ("legs", "footprint_owner", "placement_owner", "base")
-# Fields a unit profile may declare a floor for: unit and actor fields, and
-# Death, the death slowdown (the former hand On UnitDeath time scale, R-USC-46).
+# Fields a unit profile may declare a floor for: unit and actor fields. The
+# death slowdown has no floor; it is the unit's own factor (R-USC-46). The
+# walk pace has none either: the engine owns it (R-USC-44).
 FLOOR_FIELDS = (
     "Scale",
     "Height",
@@ -138,8 +153,6 @@ FLOOR_FIELDS = (
     "InnerRadius",
     "SeparationRadius",
     "Speed",
-    "WalkAnimMoveSpeed",
-    "Death",
 )
 # Fields a profile may give a base value for.
 BASE_FIELDS = ("LifeStart", "LifeMax", "EnergyStart", "EnergyMax", "Food")
@@ -212,7 +225,16 @@ class NeedsData(ConfigError):
         super().__init__(f"profile {profile} selects its units from the data: pass the unit stack")
 
 
-SELECT_KEYS = ("factor", "floor", "footprint_owner", "placement_owner")
+SELECT_KEYS = ("factor", "visual", "floor", "footprint_owner", "placement_owner", "keep", "base")
+KEEP_PARTS = (1, 3)  # "Tag" of the unit, or "kind id tag"
+
+
+def _keep(unit: str, value: object) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not all(isinstance(v, str) and len(v.split()) in KEEP_PARTS for v in value):
+        raise BadShape(unit, "'keep' as a list of 'Tag' or 'kind id tag' strings")
+    return tuple(sorted(str(v) for v in value))
 
 
 def select_of(name: str, value: JsonValue) -> Select:
@@ -239,16 +261,65 @@ def _floors(unit: str, value: object) -> tuple[tuple[str, str], ...]:
     return tuple(sorted(out))
 
 
+# A ground unit keeps its stock speed (operator 2026-12-08, third rule of
+# the day: at the full factor and then at its square root the ground units
+# were still too fast). Operator 2026-12-09: the largest ground units (the
+# large footfall size: factor = stock supply >= LARGE_FROM; Thor, Ultralisk)
+# were too slow: twice stock. Air units: the factor, then twice that.
+GROUND_SPEED = 1.0
+LARGE_FROM = 6.0  # also footfall/roster.py: the large footfall size
+LARGE_GROUND_SPEED = 2.0
+AIR_SPEED_BOOST = 2.0
+
+
+def speed_factor(f: float, air: bool) -> float:
+    """The speed factor of a unit with factor f (R-USC-43)."""
+    if air:
+        return f * AIR_SPEED_BOOST
+    return LARGE_GROUND_SPEED if f >= LARGE_FROM else GROUND_SPEED
+
+
+def turn_factor(f: float) -> float:
+    """The turn rate factor of a unit with factor f, ground or air: a unit
+    scaled by f turns f times slower (R-USC-50, operator 2026-12-08)."""
+    return 1.0 / f
+
+
+class UnitFactor(NamedTuple):
+    """A ladder unit's factor, and whether the unit flies."""
+
+    value: float
+    air: bool
+
+
 def unit_rule(
-    profile: str, unit: str, f: float, own: dict[str, JsonValue], shared: tuple[tuple[str, str], ...] = ()
+    profile: str,
+    unit: str,
+    factor: UnitFactor,
+    own: dict[str, JsonValue],
+    shared: tuple[tuple[str, str], ...] = (),
 ) -> Rule:
-    """Every factor is the unit's own factor f; animations stay stock (R-USC-43, 44)."""
+    """Every factor is the unit's own factor, but a ground unit's speed
+    (speed_factor) and the turn rate (turn_factor); animations stay stock
+    (R-USC-43, 44, 50).
+
+    `own["visual"]`: the size of the unit's look alone (actor scale, the
+    actors it creates, its splats and placement ghost), in place of the
+    factor (R-USC-42: the Viking). Every other factor stays the unit's.
+    `own["keep"]`: the map's hand values that stay; `own["base"]`: declared
+    base values in place of stock. A factor of 1 (a look alone, the
+    Predator) leaves the death to the map.
+    """
     unknown = sorted(set(own) - set(SELECT_KEYS))
     if unknown:
         raise UnknownKey(unit, unknown)
+    f = factor.value
+    visual = _visual(unit, own["visual"]) if "visual" in own else (f, f, f)
+    if any(v <= 0 for v in visual):
+        raise BadFactor(unit, "visual", visual)
     return Rule(
         profile=profile,
-        visual=(f, f, f),
+        visual=visual,
         footprint=f,
         cost=f,
         life=f,
@@ -256,7 +327,8 @@ def unit_rule(
         weapon=f,
         anim=1.0,
         death=max(1, math.ceil(f)),
-        speed=f,
+        speed=speed_factor(f, factor.air),
+        turn=turn_factor(f),
         height=f,
         sight=f,
         armor=f,
@@ -264,16 +336,28 @@ def unit_rule(
         abilities=f,
         upgrades=f,
         missiles=f,
-        death_floor=True,
+        owns_death=f != 1,
         floors=_floors(unit, own.get("floor")),
         shared_ok=shared,
         footprint_owner=str(own.get("footprint_owner", "")),
         placement_owner=str(own.get("placement_owner", "")),
+        keep=_keep(unit, own.get("keep")),
+        base=_base(unit, own.get("base")),
     )
 
 
-def select_rules(name: str, body: dict[str, JsonValue], stack: Stack | None, stock_dir: Path | None) -> dict[str, Rule]:
-    """The roster of the data (select.roster) with the profile's own factors on top."""
+def patched(own: dict[str, dict[str, JsonValue]], units: Iterable[str], patches: dict[str, Patch]) -> None:
+    """Each of `units` with a scale patch (unit_patches.toml) gets its keys on top of its own."""
+    for unit in units:
+        keys = patches[unit].scale if unit in patches else {}
+        if keys:
+            own[unit] = {**own.get(unit, {}), **keys}
+
+
+def select_rules(
+    name: str, body: dict[str, JsonValue], stack: Stack | None, stock_dir: Path | None, patches: dict[str, Patch]
+) -> dict[str, Rule]:
+    """The roster of the data (select.roster) with the profile's own factors, then the patches, on top."""
     if stack is None or stock_dir is None:
         raise NeedsData(name)
     units = body.get("units", {})
@@ -286,6 +370,8 @@ def select_rules(name: str, body: dict[str, JsonValue], stack: Stack | None, sto
         if not isinstance(value, dict):
             raise BadShape(str(unit), "an object")
         own[unit] = value
+    patched(own, sorted(set(found) | set(own)), patches)
+    for unit, value in own.items():
         if "factor" in value:
             found[unit] = _positive(unit, "factor", value["factor"])
     # A factor of 1 changes nothing: the unit and its hand values stay as they are.
@@ -293,13 +379,48 @@ def select_rules(name: str, body: dict[str, JsonValue], stack: Stack | None, sto
     if not isinstance(shared_body, dict) or not all(isinstance(v, str) for v in shared_body.values()):
         raise BadShape(name, "'shared' mapping entry ids to reasons")
     shared = tuple(sorted((str(k), str(v)) for k, v in shared_body.items()))
-    return {unit: unit_rule(name, unit, f, own.get(unit, {}), shared) for unit, f in sorted(found.items()) if f != 1}
+    return {
+        unit: unit_rule(name, unit, UnitFactor(f, is_air(stack, unit)), own.get(unit, {}), shared)
+        for unit, f in sorted(found.items())
+        if f != 1
+    }
 
 
-def rules(data: dict[str, JsonValue], stack: Stack | None = None, stock_dir: Path | None = None) -> dict[str, Rule]:
+class PatchUnused(SystemExit):
+    def __init__(self, units: list[str]) -> None:
+        super().__init__(
+            f"unit_patches.toml: scale patches for units no active profile scales and no factor adds: {units}"
+        )
+
+
+PATCH_PROFILE = "unit_patches"
+
+
+def patch_rules(stack: Stack | None, patches: dict[str, Patch], taken: set[str]) -> dict[str, Rule]:
+    """A scale patch with a factor adds a unit no profile takes (operator
+    2026-12-09: the map's hand-scaled walkers get the whole rule)."""
+    adds = {u: p for u, p in patches.items() if "factor" in p.scale and u not in taken}
+    if adds and stack is None:
+        raise NeedsData(PATCH_PROFILE)
+    out: dict[str, Rule] = {}
+    for unit, patch in sorted(adds.items()):
+        keys = dict(patch.scale)
+        f = _positive(unit, "factor", keys.pop("factor"))
+        air = is_air(stack, unit) if stack is not None else False
+        out[unit] = unit_rule(PATCH_PROFILE, unit, UnitFactor(f, air), keys)
+    return out
+
+
+def rules(
+    data: dict[str, JsonValue],
+    stack: Stack | None = None,
+    stock_dir: Path | None = None,
+    patches: dict[str, Patch] | None = None,
+) -> dict[str, Rule]:
     """Unit type -> its rule, over every active profile. stack and stock_dir:
     the unit stack and the stock folder, needed by a profile that selects its
-    units from the data."""
+    units from the data. patches: unit_patches.toml (None: read it)."""
+    found_patches = unitpatch.read() if patches is None else patches
     profiles = data.get("profiles")
     active = data.get("active")
     if not isinstance(profiles, dict) or not isinstance(active, list):
@@ -309,27 +430,41 @@ def rules(data: dict[str, JsonValue], stack: Stack | None = None, stock_dir: Pat
         body = profiles.get(name) if isinstance(name, str) else None
         if not isinstance(body, dict):
             raise NoProfile(str(name))
-        found = select_rules(str(name), body, stack, stock_dir) if "select" in body else explicit_rules(str(name), body)
+        if "select" in body:
+            found = select_rules(str(name), body, stack, stock_dir, found_patches)
+        else:
+            found = explicit_rules(str(name), body, found_patches)
         for unit, rule in found.items():
             if unit in out:
                 raise TwoProfiles(unit)
             out[unit] = rule
+    out.update(patch_rules(stack, found_patches, set(out)))
+    # Negative: a scale patch that reaches no rule is a mistake (a typo, a unit no profile takes).
+    unused = sorted(u for u, p in found_patches.items() if p.scale and u not in out)
+    if unused:
+        raise PatchUnused(unused)
     return out
 
 
-def explicit_rules(name: str, body: dict[str, JsonValue]) -> dict[str, Rule]:
+def explicit_rules(name: str, body: dict[str, JsonValue], patches: dict[str, Patch]) -> dict[str, Rule]:
     base = body.get("factors")
     units = body.get("units")
     if not isinstance(base, dict) or not isinstance(units, dict):
         raise BadShape(name, "'factors' and 'units' objects")
-    out: dict[str, Rule] = {}
-    for unit, own in sorted(units.items()):
-        if not isinstance(own, dict):
+    own: dict[str, dict[str, JsonValue]] = {}
+    for unit, value in units.items():
+        if not isinstance(value, dict):
             raise BadShape(str(unit), "an object")
-        out[unit] = make_rule(name, unit, base, own)
-    return out
+        own[unit] = value
+    patched(own, list(own), patches)
+    return {unit: make_rule(name, unit, base, own[unit]) for unit in sorted(own)}
 
 
-def load(path: Path | None = None, stack: Stack | None = None, stock_dir: Path | None = None) -> dict[str, Rule]:
+def load(
+    path: Path | None = None,
+    stack: Stack | None = None,
+    stock_dir: Path | None = None,
+    patches: dict[str, Patch] | None = None,
+) -> dict[str, Rule]:
     text = (PROFILES if path is None else path).read_text(encoding="utf-8")
-    return rules(json.loads(text), stack, stock_dir)
+    return rules(json.loads(text), stack, stock_dir, patches)

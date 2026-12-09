@@ -1,0 +1,239 @@
+// Footfall clock (operator 2026-12-08): stomps, camera shake, crush and the
+// doodad shake sync to the real footfalls, not to a timer.
+// The engine plays the footfall: a model event per foot (ScobaFoot<n> on
+// the Walk clip, at the landing measured by scripts/footfall/soles.py)
+// creates that foot's dust actor, or its splash in water
+// (scripts/footfall/build.py unit_on_xml). Actors are client side and not
+// synced, so the game script does not read them. It runs the same clock
+// the engine runs: the walk clip advances unit speed / pace divisor clip
+// seconds per game second (mapgen/unitscale/pace.py, fit within 2 % in
+// crushtest/20261208-174406). Every c_STEP_PERIOD a moving walker's clip
+// phase advances by its current speed; a foot whose landing time (data/
+// foot_points, the same times as the model events) is crossed has landed.
+// The engine's baseline Walk starts at a random offset (anim flag
+// RandomStartOffset), per client: crushtest/20261209-121511 found one
+// constant offset per spawn, up to half a cycle. So the clock drives the
+// clip: when a walker starts moving, the phase is 0 and the script plays
+// the named clip c_STEP_ANIM from 0 at the clock's rate (speed / pace
+// divisor), over the baseline; the rate follows the speed; at a stop it is
+// cleared and the baseline returns. The foot events on the clip still make
+// the dust. The crushtest foot group compares the clock with that dust.
+// Tried and dropped (crushtest/20261209-111012, 113427): reading the dust
+// actors. ActorFromScope gives a new handle on every call and never null.
+// The foot place: the unit position plus the foot's offset (data/
+// foot_points: left of the facing and ahead, at the drawn scale), turned
+// by the unit facing. Rows with effects off create no dust actors but still
+// have footfalls (systems/stomp). Each footfall of a medium or large walker
+// leaves a footprint (systems/footfall/footprint).
+
+const fixed c_STEP_PERIOD = 0.0625;  // one game loop
+const string c_STEP_ANIM = "ScobaWalk";      // the named walk clip the clock drives
+const string c_STEP_ANIM_PROPS = "Walk,00";  // the clip the foot table measured (footfall/fx.py), variation 00
+const fixed c_STEP_ANIM_BLEND = 0.25;        // blend back to the stand baseline
+const fixed c_STEP_RATE_SLACK = 0.02;        // resend the rate when the speed moved this share
+const fixed c_STEP_RATE_MIN = 0.05;          // below this clip rate the walker counts as standing
+
+trigger gt_StepTick;
+unit[c_QUAKE_UNITS] gv_stepUnit;     // the unit the slot's state belongs to
+int[c_QUAKE_UNITS] gv_stepRow;       // foot points row; -1 = none
+fixed[c_QUAKE_UNITS] gv_stepPhase;   // walk clip seconds
+bool[c_QUAKE_UNITS] gv_stepMoving;   // moving at the last tick
+fixed[c_QUAKE_UNITS] gv_stepRate;    // clip seconds per second last sent to the actor
+int[c_QUAKE_UNITS] gv_stepClipStartsOf;  // per slot: named walk clips played, for tests
+int[c_QUAKE_UNITS] gv_stepClipStopsOf;   // and cleared, for tests
+int gv_stepFalls;                    // footfalls seen, for tests
+int[c_QUAKE_UNITS] gv_stepFallsOf;   // per slot, for tests
+fixed[c_QUAKE_UNITS] gv_stepLastX;   // last foot place per slot, for tests
+fixed[c_QUAKE_UNITS] gv_stepLastY;
+int[c_QUAKE_UNITS] gv_stepLastFoot;  // its foot, from 0, for tests
+int[c_QUAKE_UNITS][c_FOOT_MAX] gv_stepFootFalls;   // per foot, for tests
+fixed[c_QUAKE_UNITS][c_FOOT_MAX] gv_stepFootX;     // per foot, its last place, for tests
+fixed[c_QUAKE_UNITS][c_FOOT_MAX] gv_stepFootY;
+
+int gf_StepRowOf (unit lp_u) {
+    string lv_t = UnitGetType(lp_u);
+    int lv_r;
+
+    for (lv_r = 0; lv_r < c_FOOT_TYPES; lv_r += 1) {
+        if (gv_footType[lv_r] == lv_t) {
+            return lv_r;
+        }
+    }
+    return -1;
+}
+
+// A foot of the unit in slot lp_s landed now, lp_left left of its facing:
+// the camera kick (systems/quake gf_QuakeAddUnits), rolled to that side.
+void gf_QuakeFootfall (int lp_s, fixed lp_left) {
+    gv_quakeStepAt[lp_s] = GameGetMissionTime();
+    gv_quakeStepSide[lp_s] = 1.0;
+    if (lp_left < 0.0) {
+        gv_quakeStepSide[lp_s] = -1.0;
+    }
+}
+
+// Foot lp_f of slot lp_s landed: crush, camera kick and doodad shake there.
+void gf_StepLand (int lp_s, int lp_f) {
+    unit lv_u = gv_quakeUnit[lp_s];
+    int lv_row = gv_quakeRow[lp_s];
+    int lv_p = gv_stepRow[lp_s];
+    point lv_at = UnitGetPosition(lv_u);
+    fixed lv_face = UnitGetFacing(lv_u);
+    fixed lv_left = gv_footLeft[lv_p][lp_f];
+    fixed lv_ahead = gv_footAhead[lv_p][lp_f];
+    // Left of facing f is (-sin f, cos f); ahead is (cos f, sin f).
+    fixed lv_x = PointGetX(lv_at) - lv_left * Sin(lv_face) + lv_ahead * Cos(lv_face);
+    fixed lv_y = PointGetY(lv_at) + lv_left * Cos(lv_face) + lv_ahead * Sin(lv_face);
+
+    gv_stepFalls += 1;
+    gv_stepFallsOf[lp_s] += 1;
+    gv_stepLastX[lp_s] = lv_x;
+    gv_stepLastY[lp_s] = lv_y;
+    gv_stepLastFoot[lp_s] = lp_f;
+    gv_stepFootFalls[lp_s][lp_f] += 1;
+    gv_stepFootX[lp_s][lp_f] = lv_x;
+    gv_stepFootY[lp_s][lp_f] = lv_y;
+    gf_PrintAt(lp_s, lv_u, lv_p, lv_x, lv_y);
+    if (gv_stompShake[lv_row] > 0.0) {
+        gf_QuakeFootfall(lp_s, lv_left);
+    }
+    if (gv_stompCrush[lv_row]) {
+        if (c_CRUSH_COUNT > 0) {
+            gf_CrushAround(Point(lv_x, lv_y), gv_stompCrushReach[lv_row]);
+        }
+        gf_SwayKick(lv_x, lv_y, gv_stompCrushReach[lv_row]);
+    }
+}
+
+// Landing lp_t crossed when the phase went from lp_old to lp_new (clip lp_clip, may wrap).
+bool gf_StepCrossed (fixed lp_t, fixed lp_old, fixed lp_new, fixed lp_clip) {
+    if (lp_new < lp_clip) {
+        return (lp_old < lp_t) && (lp_t <= lp_new);
+    }
+    return (lp_old < lp_t) || (lp_t <= lp_new - lp_clip);
+}
+
+// The walk clip the clock drives (see the head of this file).
+// The baseline stops meanwhile: its Walk fires the same foot events at its
+// own random offset (crushtest/20261209-123119: dust at twice the pace).
+// Variation 00 only: PlayForever picks a random variation each loop, and the
+// events and the clock are for Walk (Kraith: Walk 3.3 s and Walk 01 2.0 s at
+// equal odds, crushtest/20261209-162210: dust 47 and 29 ticks apart).
+void gf_StepClipStart (int lp_s, unit lp_u, fixed lp_rate) {
+    actor lv_a = libNtve_gf_MainActorofUnit(lp_u);
+
+    ActorSend(lv_a, libNtve_gf_AnimBaselineStop());
+    libNtve_gf_PlayAnimation(lv_a, c_STEP_ANIM, c_STEP_ANIM_PROPS, c_animFlagPlayForever | c_animFlagVariationMatch, c_animTimeDefault);
+    ActorSend(lv_a, "AnimSetTime " + c_STEP_ANIM + " 0 0");
+    ActorSend(lv_a, libNtve_gf_AnimSetTimeScale(c_STEP_ANIM, lp_rate));
+    gv_stepClipStartsOf[lp_s] += 1;
+}
+
+void gf_StepClipStop (int lp_s) {
+    actor lv_a;
+
+    if (gv_stepUnit[lp_s] != null) {
+        lv_a = libNtve_gf_MainActorofUnit(gv_stepUnit[lp_s]);
+        ActorSend(lv_a, libNtve_gf_AnimClear(c_STEP_ANIM, c_STEP_ANIM_BLEND));
+        ActorSend(lv_a, libNtve_gf_AnimBaselineStart());
+        gv_stepClipStopsOf[lp_s] += 1;
+    }
+}
+
+// Slot lp_s lets go of its unit: a live walker gets its baseline back.
+void gf_StepRelease (int lp_s) {
+    if (gv_stepMoving[lp_s] && UnitIsAlive(gv_stepUnit[lp_s])) {
+        gf_StepClipStop(lp_s);
+    }
+    gv_stepMoving[lp_s] = false;
+    gv_stepUnit[lp_s] = null;
+}
+
+// Slot lp_s: advance its walk clip by its speed now; crossed landings are footfalls.
+void gf_StepWatch (int lp_s) {
+    unit lv_u = gv_quakeUnit[lp_s];
+    fixed lv_v = UnitGetPropertyFixed(lv_u, c_unitPropMovementSpeedCurrent, c_unitPropCurrent);
+    int lv_p;
+    int lv_f;
+    int lv_k;
+    fixed lv_clip;
+    fixed lv_old;
+    fixed lv_new;
+    fixed lv_rate;
+
+    if (lv_u != gv_stepUnit[lp_s]) {
+        gf_StepRelease(lp_s);
+        gv_stepUnit[lp_s] = lv_u;
+        gv_stepRow[lp_s] = gf_StepRowOf(lv_u);
+    }
+    lv_p = gv_stepRow[lp_s];
+    if ((lv_p < 0) || (lv_v <= 0.0)) {
+        if (gv_stepMoving[lp_s]) {
+            gf_StepClipStop(lp_s);
+        }
+        gv_stepMoving[lp_s] = false;
+        return;
+    }
+    lv_clip = gv_footClip[lv_p];
+    if ((lv_clip <= 0.0) || (gv_footPaceK[lv_p] <= 0.0)) {
+        return;
+    }
+    lv_rate = lv_v / gv_footPaceK[lv_p];
+    if (lv_rate < c_STEP_RATE_MIN) {
+        // Slowing to a stop: the engine refuses a near-zero time scale
+        // (AnimSetTimeScale 0.0002, crushtest/20261209-151626); it stands.
+        if (gv_stepMoving[lp_s]) {
+            gf_StepClipStop(lp_s);
+        }
+        gv_stepMoving[lp_s] = false;
+        return;
+    }
+    if (!gv_stepMoving[lp_s]) {
+        gv_stepMoving[lp_s] = true;
+        gv_stepPhase[lp_s] = 0.0;
+        gv_stepRate[lp_s] = lv_rate;
+        gf_StepClipStart(lp_s, lv_u, lv_rate);
+    }
+    else if (AbsF(lv_rate - gv_stepRate[lp_s]) > c_STEP_RATE_SLACK * gv_stepRate[lp_s]) {
+        gv_stepRate[lp_s] = lv_rate;
+        ActorSend(libNtve_gf_MainActorofUnit(lv_u), libNtve_gf_AnimSetTimeScale(c_STEP_ANIM, lv_rate));
+    }
+    lv_old = gv_stepPhase[lp_s];
+    // The engine plays the sent rate times the actor's global time scale.
+    lv_new = lv_old + c_STEP_PERIOD * lv_rate * gv_footTimeScale[lv_p];
+    for (lv_f = 0; lv_f < gv_footCount[lv_p]; lv_f += 1) {
+        for (lv_k = 0; lv_k < gv_footTimeCount[lv_p][lv_f]; lv_k += 1) {
+            if (gf_StepCrossed(gv_footTime[lv_p][lv_f][lv_k], lv_old, lv_new, lv_clip)) {
+                gf_StepLand(lp_s, lv_f);
+            }
+        }
+    }
+    while (lv_new >= lv_clip) {
+        lv_new -= lv_clip;
+    }
+    gv_stepPhase[lp_s] = lv_new;
+}
+
+bool gt_StepTick_Func (bool testConds, bool runActions) {
+    int lv_s;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_s = 0; lv_s < c_QUAKE_UNITS; lv_s += 1) {
+        if ((gv_quakeUnit[lv_s] != null) && UnitIsAlive(gv_quakeUnit[lv_s])) {
+            gf_StepWatch(lv_s);
+        }
+        else {
+            gf_StepRelease(lv_s);
+        }
+    }
+    return true;
+}
+
+void gt_StepTick_Init () {
+    gf_FootPointsLoad();
+    gf_SwayInit();
+    gt_StepTick = TriggerCreate("gt_StepTick_Func");
+    TriggerAddEventTimePeriodic(gt_StepTick, c_STEP_PERIOD, c_timeGame);
+}

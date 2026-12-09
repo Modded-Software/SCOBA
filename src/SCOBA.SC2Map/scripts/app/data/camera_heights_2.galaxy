@@ -86,7 +86,7 @@ void gf_CamHeightLoad2 () {
     gf_CamHeightType("GlaciusDefenseCannon", 13.0692);
     gf_CamHeightType("GlaciusTechnologyVault", 12.0161);
     gf_CamHeightType("GlobeStatue", 3.0210);
-    gf_CamHeightType("Goliath", 3.9316);
+    gf_CamHeightType("Goliath", 3.9246);
     gf_CamHeightType("GreaterNydusWorm", 6.2953);
     gf_CamHeightType("GreaterSpire", 4.7339);
     gf_CamHeightType("Guardian", 0.7015);
@@ -167,7 +167,7 @@ void gf_CamHeightLoad2 () {
     gf_CamHeightType("HybridSecurityWallRight", 4.7474);
     gf_CamHeightType("HybridSecurityWallRightLowered", 4.7474);
     gf_CamHeightType("HybridTestTubeUnit", 2.4147);
-    gf_CamHeightType("HybridUltraliskShackled", 6.2514);
+    gf_CamHeightType("HybridUltraliskShackled", 6.1993);
     gf_CamHeightType("Hydralisk", 2.7417);
     gf_CamHeightType("HydraliskBurrowed", 2.7417);
     gf_CamHeightType("HydraliskDen", 2.7603);
@@ -215,8 +215,8 @@ void gf_CamHeightLoad2 () {
     gf_CamHeightType("InfestedMercHaven", 8.3398);
     gf_CamHeightType("InfestedMissileTurret", 6.4173);
     gf_CamHeightType("InfestedRefinery", 7.4131);
-    gf_CamHeightType("InfestedSiegeBreaker", 2.5367);
-    gf_CamHeightType("InfestedSiegeBreakerSieged", 3.2426);
+    gf_CamHeightType("InfestedSiegeBreaker", 2.5113);
+    gf_CamHeightType("InfestedSiegeBreakerSieged", 3.5669);
     gf_CamHeightType("InfestedStarport", 7.4098);
     gf_CamHeightType("InfestedStukov", 1.7269);
     gf_CamHeightType("InfestedSupply", 2.3888);
@@ -287,7 +287,7 @@ void gf_CamHeightLoad2 () {
     gf_CamHeightType("KorhalPalaceTurretRight", 7.7135);
     gf_CamHeightType("KorhalSporeCannon", 4.7816);
     gf_CamHeightType("Kraith", 9.9342);
-    gf_CamHeightType("KraithSpineVolleyWeapon", 0.3267);
+    gf_CamHeightType("KraithSpineVolleyWeapon", 0.6534);
     gf_CamHeightType("L800ETC_Ad", 23.8408);
     gf_CamHeightType("LabBot", 1.3480);
     gf_CamHeightType("LabExtendingBridge", 2.6325);
@@ -313,8 +313,8 @@ void gf_CamHeightLoad2 () {
     gf_CamHeightType("LittleTastyCorpse", 0.8049);
     gf_CamHeightType("Locust", 0.7766);
     gf_CamHeightType("LocustFlying", 0.5119);
-    gf_CamHeightType("LocustMP", 2.3298);
-    gf_CamHeightType("LocustMPFlying", 2.3037);
+    gf_CamHeightType("LocustMP", 0.7766);
+    gf_CamHeightType("LocustMPFlying", 0.7679);
     gf_CamHeightType("LocustMPPrecursor", 0.7766);
     gf_CamHeightType("LogisticsHeadquarters", 11.6253);
     gf_CamHeightType("Loki", 1.0618);

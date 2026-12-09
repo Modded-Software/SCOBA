@@ -10,12 +10,12 @@ import shutil
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-import footfall.fx
+import footfall.build
 import hdtex.sc2.model_backfaces
 from flora.lift import lift_doodads, sink_trees
 from hdtex.sc2.game import package_map as package_hd_textures
 from heroanim import assets as hero_assets
-from mapgen import skybox_flip, slow_death_assets
+from mapgen import footprint_splat, skybox_flip, slow_death_assets
 from mapgen.attack_cooldown_link import apply as apply_attack_cooldown_link
 from mapgen.bootstrap_galaxy import write_bootstrap
 from mapgen.cine_dot import apply as apply_cine_dot
@@ -47,7 +47,14 @@ StockGenerator = Callable[[Path, Mapping[str, Path]], object]
 
 # The model generators of the assets layer. Each names the stock models it
 # reads (its STOCK); the stock step extracts them all at once.
-GENERATORS = (hero_assets, slow_death_assets, skybox_flip, footfall.fx, hdtex.sc2.model_backfaces)
+GENERATORS = (
+    hero_assets,
+    slow_death_assets,
+    skybox_flip,
+    footfall.build,
+    footprint_splat,
+    hdtex.sc2.model_backfaces,
+)
 STOCK_ENTRIES = tuple(entry for module in GENERATORS for entry in module.STOCK)
 
 
@@ -206,9 +213,19 @@ ASSETS = Layer(
         Step("skybox flip", from_stock(skybox_flip.generate), writes=(ASSET_FILES,)),
         Step(
             "footfall effects",
-            from_stock(footfall.fx.generate),
-            writes=(ACTORS, MODELS, GAME_DATA + "SoundData.xml", GAME_DATA + "AttachMethodData.xml", ASSET_FILES),
+            from_stock(footfall.build.generate),
+            writes=(
+                ACTORS,
+                MODELS,
+                GAME_DATA + "SoundData.xml",
+                GAME_DATA + "AttachMethodData.xml",
+                ASSET_FILES,
+                report("footfall_report.json"),
+                SCRIPT_DATA + "foot_points.galaxy",
+            ),
         ),
+        # REQ-FLORA-CRUSH 19: the footprint decal, our own textures on the stock splat model.
+        Step("footprint splat", from_stock(footprint_splat.generate), writes=(ASSET_FILES,)),
         Step("back faces", from_stock(hdtex.sc2.model_backfaces.generate), writes=(ASSET_FILES,)),
         Step("audio", on_map(import_audio), writes=("map:Assets/Sounds/*",)),
     ),

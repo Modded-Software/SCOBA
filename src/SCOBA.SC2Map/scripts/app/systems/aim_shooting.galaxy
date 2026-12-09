@@ -292,6 +292,37 @@ void gf_TpsShotExpire (int lp_player) {
     gf_TpsShotClear(lp_player);
 }
 
+// A driven squad member's aim shot runs its weapon effect, not its weapon,
+// so the engine sends no WeaponStart / WeaponStop and its stock actor
+// (GenericUnitStandard: "AnimBracketStart Attack Attack" ... "AnimBracketStop
+// Attack") plays no attack (operator 2026-12-09). Send the same two messages:
+// start at the shot, stop after the weapon's interval.
+unit[16] gv_aimMemberAttackUnit;
+fixed[16] gv_aimMemberAttackUntil;
+int gv_aimMemberAttacks;  // attack brackets started, for tests
+
+void gf_AimMemberAttackStart (int lp_player, unit lp_u, fixed lp_hold) {
+    if (!gv_squadLimited[lp_player]) {
+        return;
+    }
+    ActorSend(libNtve_gf_MainActorofUnit(lp_u), "AnimBracketStart Attack Attack");
+    gv_aimMemberAttackUnit[lp_player] = lp_u;
+    gv_aimMemberAttackUntil[lp_player] = GameGetMissionTime() + lp_hold;
+    gv_aimMemberAttacks += 1;
+}
+
+void gf_AimMemberAttackTick (int lp_player) {
+    unit lv_u = gv_aimMemberAttackUnit[lp_player];
+
+    if ((lv_u == null) || (GameGetMissionTime() < gv_aimMemberAttackUntil[lp_player])) {
+        return;
+    }
+    if (UnitIsValid(lv_u)) {
+        ActorSend(libNtve_gf_MainActorofUnit(lv_u), "AnimBracketStop Attack");
+    }
+    gv_aimMemberAttackUnit[lp_player] = null;
+}
+
 // The aim click: exactly one hero shot (R-TPS-50). The engine runs the
 // weapon's effect from the hero at the target: damage, launch, sound, and
 // the button clock are the weapon's own data. The shot holds no order, so a
@@ -306,6 +337,7 @@ void gf_AimShotPress (int lp_player) {
     int lv_index;
     string lv_weapon;
     string lv_effect;
+    fixed lv_cooldown;
 
     if (!gf_IsHeroPlayer(lp_player) || !gv_aIMACTIVE[lp_player]) {
         return;
@@ -347,8 +379,10 @@ void gf_AimShotPress (int lp_player) {
     gv_tpsShotTarget[lp_player] = lv_target;
     gv_tpsShotAt[lp_player] = GameGetMissionTime();
     gv_tpsShotEffect[lp_player] = lv_effect;
+    lv_cooldown = StringToFixed(CatalogFieldValueGet(c_gameCatalogWeapon, lv_weapon, "Cost.Cooldown.TimeUse", lp_player));
     UnitCreateEffectUnit(lv_hero, lv_effect, lv_target);
-    UnitAddCooldown(lv_hero, c_SCOBA_ATTACK_COOLDOWN, StringToFixed(CatalogFieldValueGet(c_gameCatalogWeapon, lv_weapon, "Cost.Cooldown.TimeUse", lp_player)));
+    gf_AimMemberAttackStart(lp_player, lv_hero, lv_cooldown);
+    UnitAddCooldown(lv_hero, c_SCOBA_ATTACK_COOLDOWN, lv_cooldown);
 }
 
 // Held left button while aiming: chain fire (operator 2026-11-16). Each
@@ -359,6 +393,7 @@ int gv_aimHoldShots;  // chained shots after the press shot, for tests
 void gf_AimShotHold (int lp_player) {
     unit lv_hero = gv_tPSUNIT[lp_player];
 
+    gf_AimMemberAttackTick(lp_player);  // each tick, before the gates below
     if (!gv_tpsPressed[lp_player] || !gv_aIMACTIVE[lp_player] || gv_mOUSEMIDDLE[lp_player]) {
         return;
     }

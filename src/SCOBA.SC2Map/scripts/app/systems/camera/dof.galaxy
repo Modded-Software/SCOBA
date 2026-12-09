@@ -13,7 +13,8 @@
 // share of the arm (aim focus 2: start 0.1, end 0.9 of it); the far DOF
 // stays by distance (R-DOF-7).
 // Low health (R-DOF-8): h = gf_HurtShare, 0 healthy to 1 near death. Near
-// k rises with h to c_CAM_DOF_K_MAX; aim and cinematic mode keep their own
+// k rises with h to c_CAM_DOF_HURT_NEAR and the near start moves toward the
+// focus (c_CAM_DOF_HURT_NEAR_START_FRAC); aim and cinematic mode keep their own
 // near blur, already the strongest. Far kf rises with h to
 // c_CAM_DOF_HURT_FAR, also while aiming (the one exception to R-DOF-4): at
 // h = 1 only a band around the focus, the hero, stays sharp.
@@ -46,7 +47,7 @@ void gf_CameraDofApply (int lp_player) {
     lv_h = gf_HurtShare(lp_player);
     gv_hurtDofShare[lp_player] = lv_h;
     if (!lv_aim && !lv_cine) {
-        lv_k = lv_k + (c_CAM_DOF_K_MAX - lv_k) * lv_h;
+        lv_k = lv_k + (c_CAM_DOF_HURT_NEAR - lv_k) * lv_h;
     }
     lv_kf = lv_kf + MaxF(c_CAM_DOF_HURT_FAR - lv_kf, 0.0) * lv_h;
     gv_cameraDofCine[lp_player] = lv_cine;
@@ -74,7 +75,7 @@ void gf_CameraDofApply (int lp_player) {
         CameraSetValue(lp_player, c_cameraValueFalloffEndNear, lv_d * c_CAM_DOF_AIM_NEAR_END / c_CAM_DOF_AIM_FOCUS, c_CAM_DOF_BLEND, 0.0, 0.0);
     }
     else {
-        CameraSetValue(lp_player, c_cameraValueFalloffStartNear, lv_d * c_CAM_DOF_NEAR_START_FRAC, c_CAM_DOF_BLEND, 0.0, 0.0);
+        CameraSetValue(lp_player, c_cameraValueFalloffStartNear, lv_d * (c_CAM_DOF_NEAR_START_FRAC + (c_CAM_DOF_HURT_NEAR_START_FRAC - c_CAM_DOF_NEAR_START_FRAC) * lv_h), c_CAM_DOF_BLEND, 0.0, 0.0);
         CameraSetValue(lp_player, c_cameraValueFalloffEndNear, lv_d * (1.0 - (1.0 - c_CAM_DOF_NEAR_REACH) * lv_k), c_CAM_DOF_BLEND, 0.0, 0.0);
     }
     if (lv_kf > 0.0) {

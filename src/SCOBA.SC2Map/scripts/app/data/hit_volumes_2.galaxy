@@ -114,8 +114,8 @@ void gf_HvLoad2 () {
     gf_HvSphere(0.6079, 0.7131, 1.2391, 0.6746);
     gf_HvCapsule(0.0000, 0.0651, 1.6024, 0.0000, -0.7260, -0.6877, 0.8183, 0.6615);
     gf_HvCapsule(0.0507, 0.7549, 0.3184, -0.0269, -0.9996, 0.0000, 0.7402, 0.5638);
-    gf_HvType("Broodling", 5.9343, false);
-    gf_HvSphere(-0.1026, -0.7463, -0.0727, 5.1774);
+    gf_HvType("Broodling", 0.7418, false);
+    gf_HvSphere(-0.0128, -0.0933, -0.0091, 0.6472);
     gf_HvType("BroodlingEscort", 0.5934, false);
     gf_HvSphere(-0.0102, -0.0746, -0.0072, 0.5177);
     gf_HvType("Brutalisk", 4.0331, false);

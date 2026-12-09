@@ -697,9 +697,10 @@ Status: in work. Order of the work:
    Storm, Stunning Blast, Berserk, Cloak, Implosion, Vortex, Summon
    Companion, Shadow Veil, Nuclear Strike, Psionic Shockwave.
    The Psi Barrier bubble (the shield visual of a hero with shields) is
-   half size (R-PROG-92, operator 2026-12-06): `ActorData.xml` overrides
-   `ProtossShieldFull` and `ProtossShieldFacer` with radius 0.35..1.0 and
-   damage scale 2.5..22.5 (stock 0.7..2.0 and 5..45). The look is O-PSI-1.
+   0.325 x stock (R-PROG-92: operator 2026-12-06 half, 2026-12-09 65 % of
+   that): `ActorData.xml` overrides `ProtossShieldFull` and
+   `ProtossShieldFacer` with radius 0.2275..0.65 and damage scale
+   1.625..14.625 (stock 0.7..2.0 and 5..45). The look is O-PSI-1.
 5. Command card (R-PROG-88): row N of every tree at row 2, column N-1,
    keys Q E C F V (operator 2026-12-07: R moved to C, R has no hero key);
    the ultimates at row 1, column 4, key T (was C). Kerrigan's

@@ -1,0 +1,420 @@
+// Tilt ring and shake ring around crushing walkers (operator 2026-12-08,
+// REQ-FLORA-CRUSH, SPEC-FLORA-CRUSH "Sway").
+// - Tilt ring: standing flora within c_SWAY_TILT_REACH x the row's crush
+//   reach of a crushing walker leans away from it, pivot at the base. The
+//   lean is c_SWAY_TILT_MAX at the crush reach and 0 at the ring edge. It
+//   is stateless: each sweep computes it from the distance, so a plant
+//   springs back when the walker leaves.
+// - Shake ring: each footfall (systems/footfall/footstep, gf_SwayKick) shakes the
+//   flora and the solid doodads (trees, rocks: data/flora_crush gv_solid*)
+//   within c_SWAY_SHAKE_REACH x the crush reach. The shake is the camera
+//   kick's wave (systems/quake gf_QuakeStep: a jolt, then a vibration that
+//   flips sign and fades), leaning away from the foot, c_SWAY_SHAKE_MAX at
+//   the foot, 0 at the ring edge. Kicks add up.
+// - Hero ring (operator 2026-12-09: "grass and small vegetation lean / bend
+//   away from the hero in a very small radius, same logic as the 2nd radius,
+//   no doodad destruction"; "way more subtle and also affect the TallGrass"):
+//   each player's ground hero (gv_tPSUNIT) leans the plants (the crush table:
+//   grass, tall grass and small flora; never trees or rocks) whose edge is
+//   within 2 x c_SWAY_HERO_REACH x its radius, at most c_SWAY_HERO_MAX.
+//   The edge: a wide tall-grass cluster bends when the hero brushes it, not
+//   only at its middle. Nothing is crushed. "Briefly shake and lean away":
+//   a plant entering the ring gets one footfall wave (gf_QuakeStep,
+//   c_SWAY_HERO_SHAKE) on top of the lean, then holds the lean.
+// Crushed plants get the shake on top of their fall (systems/crush,
+// gf_CrushSinkPose). How it looks is an operator check; the sizes are not
+// tuned in game.
+
+const fixed c_SWAY_TILT_REACH = 2.0;    // tilt ring = crush reach x this
+const fixed c_SWAY_SHAKE_REACH = 4.0;   // shake ring = crush reach x this
+const fixed c_SWAY_TILT_MAX = 15.0;     // degrees at the crush reach
+const fixed c_SWAY_SHAKE_MAX = 4.0;     // degrees at the foot, first tick
+const int c_SWAY_SLOTS = 256;           // doodads posed at one time
+const int c_SWAY_KICKS = 64;            // footfalls shaking at one time
+const fixed c_SWAY_HERO_REACH = 0.5;    // hero ring: full lean inside this x radius of a plant's edge, 0 at twice it
+                                        // (operator 2026-12-09: 3.0 "larger", 0.75 "25%", then 0.5)
+const fixed c_SWAY_HERO_MAX = 4.0;      // degrees, less than a crusher's 15 (operator 2026-12-09: "way more
+                                        // subtle" 3, "increase the amplitude" 6, "still too much" 4)
+const fixed c_SWAY_HERO_SHAKE = 0.75;   // degrees: a plant entering the ring shakes once (gf_QuakeStep wave, 0.5 s);
+                                        // operator 2026-12-09: 4.0 "way too much", 1.5 "lower as well"
+const fixed c_SWAY_PLANT_RADIUS = 1.5;  // a plant's radius per effect size (half its family spacing at size 1)
+const int c_SWAY_HEROES = 8;            // gv_tPSUNIT slots
+
+// Kicks: one per footfall, over after c_QUAKE_STEP_TICKS ticks.
+fixed[c_SWAY_KICKS] gv_swayKickX;
+fixed[c_SWAY_KICKS] gv_swayKickY;
+fixed[c_SWAY_KICKS] gv_swayKickReach;  // shake ring radius
+fixed[c_SWAY_KICKS] gv_swayKickAt;     // game time; -1 = free
+int gv_swayKickNext;
+int gv_swayKicks;  // kicks started, for tests
+
+// Pose slots: a standing doodad leaned this sweep. Plants first, then solids.
+int[c_CRUSH_COUNT + 1] gv_swayPlantSlot;  // -1 = none
+int[c_SOLID_COUNT + 1] gv_swaySolidSlot;
+int[c_SWAY_SLOTS] gv_swayIndex;           // crush or solid table index; -1 = free
+bool[c_SWAY_SLOTS] gv_swaySolid;
+actor[c_SWAY_SLOTS] gv_swayActor;
+fixed[c_SWAY_SLOTS] gv_swayYaw;           // actor forward, degrees
+fixed[c_SWAY_SLOTS] gv_swayTiltX;         // tilt ring lean this sweep, degrees
+fixed[c_SWAY_SLOTS] gv_swayTiltY;
+bool[c_SWAY_SLOTS] gv_swayTouched;
+int gv_swayFull;      // slots wanted with none free, for tests
+int gv_swayPosed;     // poses written, for tests
+int gv_swayReleased;  // doodads set upright again, for tests
+int gv_swayHeroRings; // hero rings swept, for tests
+fixed[c_SWAY_SLOTS] gv_swayHeroAt;        // game time the plant entered a hero ring; -1 = not in one
+int gv_swayHeroShakes; // hero shakes started, for tests
+fixed gv_swayHeroPeak;  // largest hero shake given, degrees, for tests
+
+// gf_SwayShakeAt output.
+fixed gv_swayShakeX;
+fixed gv_swayShakeY;
+
+void gf_SwayInit () {
+    int lv_i;
+
+    for (lv_i = 0; lv_i <= c_CRUSH_COUNT; lv_i += 1) {
+        gv_swayPlantSlot[lv_i] = -1;
+    }
+    for (lv_i = 0; lv_i <= c_SOLID_COUNT; lv_i += 1) {
+        gv_swaySolidSlot[lv_i] = -1;
+    }
+    for (lv_i = 0; lv_i < c_SWAY_SLOTS; lv_i += 1) {
+        gv_swayIndex[lv_i] = -1;
+        gv_swayHeroAt[lv_i] = -1.0;
+    }
+    for (lv_i = 0; lv_i < c_SWAY_KICKS; lv_i += 1) {
+        gv_swayKickAt[lv_i] = -1.0;
+    }
+}
+
+// A foot landed at (lp_x, lp_y) of a walker with crush reach lp_reach.
+void gf_SwayKick (fixed lp_x, fixed lp_y, fixed lp_reach) {
+    int lv_k = gv_swayKickNext;
+
+    gv_swayKickX[lv_k] = lp_x;
+    gv_swayKickY[lv_k] = lp_y;
+    gv_swayKickReach[lv_k] = lp_reach * c_SWAY_SHAKE_REACH;
+    gv_swayKickAt[lv_k] = GameGetMissionTime();
+    gv_swayKickNext = ModI(lv_k + 1, c_SWAY_KICKS);
+    gv_swayKicks += 1;
+}
+
+bool gf_SwayKickLive (int lp_k, fixed lp_now) {
+    if (gv_swayKickAt[lp_k] < 0.0) {
+        return false;
+    }
+    if (lp_now - gv_swayKickAt[lp_k] >= IntToFixed(c_QUAKE_STEP_TICKS) * c_QUAKE_PERIOD) {
+        gv_swayKickAt[lp_k] = -1.0;
+        return false;
+    }
+    return true;
+}
+
+// The sum of the live kicks at (lp_x, lp_y) now, into gv_swayShakeX/Y.
+void gf_SwayShakeAt (fixed lp_x, fixed lp_y, fixed lp_now) {
+    int lv_k;
+    fixed lv_dx;
+    fixed lv_dy;
+    fixed lv_d;
+    fixed lv_w;
+
+    gv_swayShakeX = 0.0;
+    gv_swayShakeY = 0.0;
+    for (lv_k = 0; lv_k < c_SWAY_KICKS; lv_k += 1) {
+        if (gv_swayKickAt[lv_k] < 0.0) {
+            continue;
+        }
+        lv_dx = lp_x - gv_swayKickX[lv_k];
+        lv_dy = lp_y - gv_swayKickY[lv_k];
+        lv_d = SquareRoot(lv_dx * lv_dx + lv_dy * lv_dy);
+        if ((lv_d >= gv_swayKickReach[lv_k]) || (lv_d < 0.01)) {
+            continue;
+        }
+        lv_w = c_SWAY_SHAKE_MAX * (1.0 - lv_d / gv_swayKickReach[lv_k]) * gf_QuakeStep(gv_swayKickAt[lv_k], lp_now) / lv_d;
+        gv_swayShakeX += lv_w * lv_dx;
+        gv_swayShakeY += lv_w * lv_dy;
+    }
+}
+
+// gf_SwayShakeAt output, for systems/crush (included before this file).
+fixed gf_SwayShakeOutX () {
+    return gv_swayShakeX;
+}
+
+fixed gf_SwayShakeOutY () {
+    return gv_swayShakeY;
+}
+
+// The slot of a plant (lp_solid false) or solid, made if needed; -1 if full.
+int gf_SwayTouch (int lp_i, bool lp_solid) {
+    int lv_s;
+    actor lv_a = null;
+
+    if (lp_solid) {
+        lv_s = gv_swaySolidSlot[lp_i];
+    }
+    else {
+        lv_s = gv_swayPlantSlot[lp_i];
+    }
+    if (lv_s >= 0) {
+        gv_swayTouched[lv_s] = true;
+        return lv_s;
+    }
+    if (lp_solid) {
+        lv_a = ActorFromDoodad(DoodadFromId(gv_solidId[lp_i]));
+    }
+    else if (gv_crushId[lp_i] > 0) {
+        lv_a = ActorFromDoodad(DoodadFromId(gv_crushId[lp_i]));
+    }
+    if (lv_a == null) {
+        return -1;
+    }
+    for (lv_s = 0; lv_s < c_SWAY_SLOTS; lv_s += 1) {
+        if (gv_swayIndex[lv_s] < 0) {
+            break;
+        }
+    }
+    if (lv_s >= c_SWAY_SLOTS) {
+        gv_swayFull += 1;
+        return -1;
+    }
+    gv_swayIndex[lv_s] = lp_i;
+    gv_swaySolid[lv_s] = lp_solid;
+    gv_swayActor[lv_s] = lv_a;
+    gv_swayTiltX[lv_s] = 0.0;
+    gv_swayTiltY[lv_s] = 0.0;
+    gv_swayTouched[lv_s] = true;
+    // Same forward offset as the plants (crushtest 20261207). Trees and
+    // rocks are not measured yet (crushtest probe: solid forward).
+    if (lp_solid) {
+        gv_swayYaw[lv_s] = gv_solidYaw[lp_i] + c_CRUSH_YAW_OFFSET;
+        gv_swaySolidSlot[lp_i] = lv_s;
+    }
+    else {
+        gv_swayYaw[lv_s] = gv_crushYaw[lp_i] + c_CRUSH_YAW_OFFSET;
+        gv_swayPlantSlot[lp_i] = lv_s;
+    }
+    return lv_s;
+}
+
+// Slot lp_s left both rings: upright once (not if it was crushed: the sink
+// poses it now), then free.
+void gf_SwayRelease (int lp_s) {
+    int lv_i = gv_swayIndex[lp_s];
+    bool lv_up = true;
+
+    if (gv_swaySolid[lp_s]) {
+        gv_swaySolidSlot[lv_i] = -1;
+    }
+    else {
+        gv_swayPlantSlot[lv_i] = -1;
+        lv_up = !gv_crushGone[lv_i];
+    }
+    if (lv_up) {
+        gf_DoodadTilt(gv_swayActor[lp_s], gv_swayYaw[lp_s], 0.0, 0.0);
+        gv_swayReleased += 1;
+    }
+    gv_swayIndex[lp_s] = -1;
+    gv_swayActor[lp_s] = null;
+    gv_swayHeroAt[lp_s] = -1.0;
+}
+
+// Buckets around (lp_x, lp_y) that a circle of lp_r can reach.
+int gf_SwayBucketLo (fixed lp_c, fixed lp_r) {
+    return MaxI(0, FixedToInt((lp_c - lp_r) / c_CRUSH_BUCKET));
+}
+
+int gf_SwayBucketHi (fixed lp_c, fixed lp_r) {
+    return MinI(c_CRUSH_GRID - 1, FixedToInt((lp_c + lp_r) / c_CRUSH_BUCKET));
+}
+
+// The tilt ring of one walker at (lp_x, lp_y), crush reach lp_reach.
+void gf_SwayTiltAround (fixed lp_x, fixed lp_y, fixed lp_reach) {
+    fixed lv_r = lp_reach * c_SWAY_TILT_REACH;
+    int lv_bx;
+    int lv_by;
+    int lv_b;
+    int lv_i;
+    int lv_s;
+    fixed lv_dx;
+    fixed lv_dy;
+    fixed lv_d;
+    fixed lv_w;
+
+    for (lv_by = gf_SwayBucketLo(lp_y, lv_r); lv_by <= gf_SwayBucketHi(lp_y, lv_r); lv_by += 1) {
+        for (lv_bx = gf_SwayBucketLo(lp_x, lv_r); lv_bx <= gf_SwayBucketHi(lp_x, lv_r); lv_bx += 1) {
+            lv_b = lv_by * c_CRUSH_GRID + lv_bx;
+            for (lv_i = gv_crushStart[lv_b]; lv_i < gv_crushStart[lv_b] + gv_crushLen[lv_b]; lv_i += 1) {
+                if (gv_crushGone[lv_i]) {
+                    continue;
+                }
+                lv_dx = gv_crushX[lv_i] - lp_x;
+                lv_dy = gv_crushY[lv_i] - lp_y;
+                lv_d = SquareRoot(lv_dx * lv_dx + lv_dy * lv_dy);
+                if ((lv_d >= lv_r) || (lv_d < 0.01)) {
+                    continue;
+                }
+                lv_s = gf_SwayTouch(lv_i, false);
+                if (lv_s < 0) {
+                    continue;
+                }
+                // Full lean inside the crush reach, 0 at the ring edge.
+                lv_w = c_SWAY_TILT_MAX * MinF(1.0, (lv_r - lv_d) / (lv_r - lp_reach)) / lv_d;
+                gv_swayTiltX[lv_s] += lv_w * lv_dx;
+                gv_swayTiltY[lv_s] += lv_w * lv_dy;
+            }
+        }
+    }
+}
+
+// The hero ring at (lp_x, lp_y), reach lp_reach: to each plant's edge. A
+// plant entering it shakes once (the footfall wave), then holds its lean.
+void gf_SwayHeroAround (fixed lp_x, fixed lp_y, fixed lp_reach, fixed lp_now) {
+    fixed lv_r = lp_reach * c_SWAY_TILT_REACH;
+    fixed lv_big = lv_r + c_SWAY_PLANT_RADIUS * c_CRUSH_SIZE_MAX;
+    int lv_bx;
+    int lv_by;
+    int lv_b;
+    int lv_i;
+    int lv_s;
+    fixed lv_dx;
+    fixed lv_dy;
+    fixed lv_d;
+    fixed lv_gap;
+    fixed lv_w;
+    fixed lv_shake;
+
+    for (lv_by = gf_SwayBucketLo(lp_y, lv_big); lv_by <= gf_SwayBucketHi(lp_y, lv_big); lv_by += 1) {
+        for (lv_bx = gf_SwayBucketLo(lp_x, lv_big); lv_bx <= gf_SwayBucketHi(lp_x, lv_big); lv_bx += 1) {
+            lv_b = lv_by * c_CRUSH_GRID + lv_bx;
+            for (lv_i = gv_crushStart[lv_b]; lv_i < gv_crushStart[lv_b] + gv_crushLen[lv_b]; lv_i += 1) {
+                if (gv_crushGone[lv_i]) {
+                    continue;
+                }
+                lv_dx = gv_crushX[lv_i] - lp_x;
+                lv_dy = gv_crushY[lv_i] - lp_y;
+                lv_d = SquareRoot(lv_dx * lv_dx + lv_dy * lv_dy);
+                lv_gap = MaxF(0.0, lv_d - c_SWAY_PLANT_RADIUS * gv_crushS[lv_i]);
+                if ((lv_gap >= lv_r) || (lv_d < 0.01)) {
+                    continue;
+                }
+                lv_s = gf_SwayTouch(lv_i, false);
+                if (lv_s < 0) {
+                    continue;
+                }
+                if (gv_swayHeroAt[lv_s] < 0.0) {
+                    gv_swayHeroAt[lv_s] = lp_now;
+                    gv_swayHeroShakes += 1;
+                }
+                lv_w = c_SWAY_HERO_MAX * MinF(1.0, (lv_r - lv_gap) / (lv_r - lp_reach));
+                lv_shake = c_SWAY_HERO_SHAKE * gf_QuakeStep(gv_swayHeroAt[lv_s], lp_now);
+                gv_swayHeroPeak = MaxF(gv_swayHeroPeak, AbsF(lv_shake));
+                lv_w = (lv_w + lv_shake) / lv_d;
+                gv_swayTiltX[lv_s] += lv_w * lv_dx;
+                gv_swayTiltY[lv_s] += lv_w * lv_dy;
+            }
+        }
+    }
+}
+
+// Every standing doodad within the shake ring of kick lp_k gets a slot.
+void gf_SwayShakeTouch (int lp_k) {
+    fixed lv_x = gv_swayKickX[lp_k];
+    fixed lv_y = gv_swayKickY[lp_k];
+    fixed lv_r = gv_swayKickReach[lp_k];
+    int lv_bx;
+    int lv_by;
+    int lv_b;
+    int lv_i;
+
+    for (lv_by = gf_SwayBucketLo(lv_y, lv_r); lv_by <= gf_SwayBucketHi(lv_y, lv_r); lv_by += 1) {
+        for (lv_bx = gf_SwayBucketLo(lv_x, lv_r); lv_bx <= gf_SwayBucketHi(lv_x, lv_r); lv_bx += 1) {
+            lv_b = lv_by * c_CRUSH_GRID + lv_bx;
+            for (lv_i = gv_crushStart[lv_b]; lv_i < gv_crushStart[lv_b] + gv_crushLen[lv_b]; lv_i += 1) {
+                if (!gv_crushGone[lv_i] && DistanceBetweenPoints(Point(lv_x, lv_y), Point(gv_crushX[lv_i], gv_crushY[lv_i])) < lv_r) {
+                    gf_SwayTouch(lv_i, false);
+                }
+            }
+            for (lv_i = gv_solidStart[lv_b]; lv_i < gv_solidStart[lv_b] + gv_solidLen[lv_b]; lv_i += 1) {
+                if (DistanceBetweenPoints(Point(lv_x, lv_y), Point(gv_solidX[lv_i], gv_solidY[lv_i])) < lv_r) {
+                    gf_SwayTouch(lv_i, true);
+                }
+            }
+        }
+    }
+}
+
+// A hero on the ground, alive and shown: its ring leans the plants.
+bool gf_SwayHeroLeans (unit lp_u) {
+    if ((lp_u == null) || !UnitIsAlive(lp_u) || UnitTestState(lp_u, c_unitStateHidden)) {
+        return false;
+    }
+    // Negative: a flying hero bends no grass.
+    return UnitFilterMatch(lp_u, UnitGetOwner(lp_u), UnitFilter(0, 0, (1 << c_targetFilterAir), 0));
+}
+
+// Each game loop (systems/crush gt_CrushLate), before the sink poses.
+void gf_SwaySweep () {
+    fixed lv_now = GameGetMissionTime();
+    int lv_s;
+    int lv_k;
+    int lv_i;
+    unit lv_u;
+    point lv_p;
+
+    for (lv_s = 0; lv_s < c_SWAY_SLOTS; lv_s += 1) {
+        gv_swayTouched[lv_s] = false;
+        gv_swayTiltX[lv_s] = 0.0;
+        gv_swayTiltY[lv_s] = 0.0;
+    }
+    if (c_CRUSH_COUNT > 0) {
+        for (lv_s = 0; lv_s < c_QUAKE_UNITS; lv_s += 1) {
+            lv_u = gv_quakeUnit[lv_s];
+            if ((lv_u == null) || !UnitIsAlive(lv_u) || !gv_stompCrush[gv_quakeRow[lv_s]]) {
+                continue;
+            }
+            lv_p = UnitGetPosition(lv_u);
+            gf_SwayTiltAround(PointGetX(lv_p), PointGetY(lv_p), gv_stompCrushReach[gv_quakeRow[lv_s]]);
+        }
+        for (lv_s = 0; lv_s < c_SWAY_HEROES; lv_s += 1) {
+            lv_u = gv_tPSUNIT[lv_s];
+            if (!gf_SwayHeroLeans(lv_u)) {
+                continue;
+            }
+            lv_p = UnitGetPosition(lv_u);
+            gf_SwayHeroAround(PointGetX(lv_p), PointGetY(lv_p), c_SWAY_HERO_REACH * UnitGetPropertyFixed(lv_u, c_unitPropRadius, c_unitPropCurrent), lv_now);
+            gv_swayHeroRings += 1;
+        }
+    }
+    for (lv_k = 0; lv_k < c_SWAY_KICKS; lv_k += 1) {
+        if (gf_SwayKickLive(lv_k, lv_now)) {
+            gf_SwayShakeTouch(lv_k);
+        }
+    }
+    for (lv_s = 0; lv_s < c_SWAY_SLOTS; lv_s += 1) {
+        lv_i = gv_swayIndex[lv_s];
+        if (lv_i < 0) {
+            continue;
+        }
+        if (!gv_swayTouched[lv_s]) {
+            gf_SwayRelease(lv_s);
+            continue;
+        }
+        if (gv_swaySolid[lv_s]) {
+            gf_SwayShakeAt(gv_solidX[lv_i], gv_solidY[lv_i], lv_now);
+            // Larger trees shake less (operator 2026-12-09): 1 / scale, data/flora_crush.
+            gv_swayShakeX *= gv_solidDamp[lv_i];
+            gv_swayShakeY *= gv_solidDamp[lv_i];
+        }
+        else if (gv_crushGone[lv_i]) {
+            gf_SwayRelease(lv_s);  // crushed: the sink poses it now
+            continue;
+        }
+        else {
+            gf_SwayShakeAt(gv_crushX[lv_i], gv_crushY[lv_i], lv_now);
+        }
+        gf_DoodadLean(gv_swayActor[lv_s], gv_swayYaw[lv_s], gv_swayTiltX[lv_s] + gv_swayShakeX, gv_swayTiltY[lv_s] + gv_swayShakeY);
+        gv_swayPosed += 1;
+    }
+}

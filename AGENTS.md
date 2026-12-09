@@ -69,6 +69,10 @@ Read these from Galaxy and write them to the bank:
 
 ### How tests are run
 
+- Never run an in-game test without the operator's permission (operator
+  2026-12-08). Ask first, every time: name the profiles and wait for a
+  yes. A permission covers only the runs it names. `scripts/playtest.sh
+  build` and host tests need no permission.
 - `scripts/playtest.sh <profile>` is the only entrypoint. It rebuilds the
   map, builds the profile map, launches the game, and checks the bank.
 - `scripts/playtest.sh build` rebuilds and validates without launching.

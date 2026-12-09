@@ -87,7 +87,7 @@ def _dof(h: float, aim: bool = False) -> dict[str, int | bool]:
     near, far = 30.0, 20.0
     return {
         "DofShare1000": round(h * 1000),
-        "DofNear100": 100 if aim else round(near + (hurt.DOF_K_MAX * 100 - near) * h),
+        "DofNear100": 100 if aim else round(near + (hurt.DOF_HURT_NEAR * 100 - near) * h),
         "DofFar100": round((0.0 if aim else far) + (hurt.DOF_HURT_FAR * 100 - (0.0 if aim else far)) * h),
         "Aim": aim,
     }
@@ -204,7 +204,7 @@ class ConstantsTest(unittest.TestCase):
         self.assertEqual(whole(text, "c_HURT_SET_CRACK"), hurt.SET_CRACK)
         self.assertEqual(fixed(text, "c_HURT_ARC_TURN"), hurt.ARC_TURN)
         text = galaxy_source.read(APP / "core" / "constants.galaxy")
-        self.assertEqual(fixed(text, "c_CAM_DOF_K_MAX"), hurt.DOF_K_MAX)
+        self.assertEqual(fixed(text, "c_CAM_DOF_HURT_NEAR"), hurt.DOF_HURT_NEAR)
         self.assertEqual(fixed(text, "c_CAM_DOF_HURT_FAR"), hurt.DOF_HURT_FAR)
 
     def test_the_stage_count_is_the_texture_count(self) -> None:

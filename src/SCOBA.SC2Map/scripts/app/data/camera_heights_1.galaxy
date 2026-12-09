@@ -184,7 +184,7 @@ void gf_CamHeightLoad1 () {
     gf_CamHeightType("BroodLordEgg", 1.2034);
     gf_CamHeightType("BroodMother", 1.9686);
     gf_CamHeightType("BroodMotherBurrowed", 1.9686);
-    gf_CamHeightType("Broodling", 4.4389);
+    gf_CamHeightType("Broodling", 0.5549);
     gf_CamHeightType("BroodlingEscort", 0.4439);
     gf_CamHeightType("Brutalisk", 3.4903);
     gf_CamHeightType("BubbaCommercial", 0.7296);

@@ -1,8 +1,6 @@
 // Unit scale test (REQ-UNIT-SCALE). Written, run only on the operator's
-// word (O-USC-6). Groups:
-//   stats   - the catalog values of every planned unit and weapon, as the
-//             engine reads them (ladder units: speed, height, sight, armor
-//             and walk pace too); stock sight and armor for the negative case;
+// word (O-USC-6). No catalog readback: the build writes the data, the
+// build checks it (operator 2026-12-09). Groups:
 //   supply  - R-USC-49: gf_BaseAiSupplySet called directly, every player's
 //             supply limit and supply made read back;
 //   acquire - R-USC-14 / O-USC-7: does a scaled weapon acquire and hit a
@@ -12,7 +10,6 @@
 //             inside the scaled range (the probe), past the scaled range
 //             (negative). The shooter's order, target and distance are
 //             banked raw.
-// The unit and weapon lists come from the plan (init call).
 // Shooters belong to player 8, targets to player 7, as in defenses.galaxy.
 
 trigger gt_UscTest;
@@ -22,8 +19,6 @@ const fixed c_USC_CLEAR = 36.0;
 const fixed c_USC_REVEAL = 40.0;
 const fixed c_USC_TARGET_LIFE = 5000.0;
 const fixed c_USC_TICK = 0.0625;
-string gv_uscUnits;
-string gv_uscWeapons;
 point gv_uscAt;
 unitgroup gv_uscMade;
 
@@ -97,47 +92,6 @@ unit gf_UscTarget (string lp_type, fixed lp_dx) {
     UnitSetPropertyFixed(lv_u, c_unitPropLife, c_USC_TARGET_LIFE);
     UnitSetPropertyFixed(lv_u, c_unitPropLifeRegen, 0.0);
     return lv_u;
-}
-
-void gf_UscField (string lp_key, int lp_catalog, string lp_id, string lp_field) {
-    BankValueSetFromString(gv_dbgBank, "stats", lp_key, CatalogFieldValueGet(lp_catalog, lp_id, lp_field, c_USC_OWNER));
-}
-
-// Catalog values as the engine has them after the build.
-void gf_UscStats () {
-    int lv_i = 1;
-    string lv_u = StringWord(gv_uscUnits, 1);
-
-    while (lv_u != "") {
-        gf_UscField(lv_u + "LifeMax", c_gameCatalogUnit, lv_u, "LifeMax");
-        gf_UscField(lv_u + "EnergyMax", c_gameCatalogUnit, lv_u, "EnergyMax");
-        gf_UscField(lv_u + "Food", c_gameCatalogUnit, lv_u, "Food");
-        gf_UscField(lv_u + "CostMinerals", c_gameCatalogUnit, lv_u, "CostResource[Minerals]");
-        gf_UscField(lv_u + "CostVespene", c_gameCatalogUnit, lv_u, "CostResource[Vespene]");
-        gf_UscField(lv_u + "Radius", c_gameCatalogUnit, lv_u, "Radius");
-        gf_UscField(lv_u + "Footprint", c_gameCatalogUnit, lv_u, "Footprint");
-        gf_UscField(lv_u + "PlacementFootprint", c_gameCatalogUnit, lv_u, "PlacementFootprint");
-        gf_UscField(lv_u + "Sight", c_gameCatalogUnit, lv_u, "Sight");
-        gf_UscField(lv_u + "LifeArmor", c_gameCatalogUnit, lv_u, "LifeArmor");
-        gf_UscField(lv_u + "Speed", c_gameCatalogUnit, lv_u, "Speed");
-        gf_UscField(lv_u + "Height", c_gameCatalogUnit, lv_u, "Height");
-        if (CatalogEntryIsValid(c_gameCatalogActor, lv_u)) {
-            gf_UscField(lv_u + "Scale", c_gameCatalogActor, lv_u, "Scale");
-            gf_UscField(lv_u + "WalkAnimMoveSpeed", c_gameCatalogActor, lv_u, "WalkAnimMoveSpeed");
-        }
-        lv_i += 1;
-        lv_u = StringWord(gv_uscUnits, lv_i);
-    }
-    lv_i = 1;
-    lv_u = StringWord(gv_uscWeapons, 1);
-    while (lv_u != "") {
-        gf_UscField(lv_u + "Range", c_gameCatalogWeapon, lv_u, "Range");
-        gf_UscField(lv_u + "MinScanRange", c_gameCatalogWeapon, lv_u, "MinScanRange");
-        lv_i += 1;
-        lv_u = StringWord(gv_uscWeapons, lv_i);
-    }
-    BankValueSetFromFlag(gv_dbgBank, "stats", "done", true);
-    BankSave(gv_dbgBank);
 }
 
 // One acquire scenario: reset, arrange the shooter and a stunned target
@@ -236,9 +190,6 @@ bool gt_UscTest_Func (bool testConds, bool runActions) {
     BankValueSetFromInt(gv_dbgBank, "meta", "ready", 1);
     BankValueSetFromString(gv_dbgBank, "meta", "group", gv_dbgGroup);
     BankSave(gv_dbgBank);
-    if (gf_DbgGroup("stats")) {
-        gf_UscStats();
-    }
     if (gf_DbgGroup("acquire")) {
         gf_UscAcquire();
     }

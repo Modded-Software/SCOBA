@@ -34,10 +34,11 @@ Camera distance range: 1 (minimum zoom) to 40 (maximum zoom).
 - R-DOF-8 Low health (operator 2026-12-05; REQ-DAMAGE-FX). The blur grows
   as the player's hero loses life: nothing added at 60 % life and above,
   the most at 15 % and below, a line between. It applies everywhere, also
-  while aiming (operator 2026-12-05). Near DOF rises toward the strongest
-  near value (`c_CAM_DOF_K_MAX`); while aiming and in cinematic mode the
+  while aiming (operator 2026-12-05). Near DOF rises toward
+  `c_CAM_DOF_HURT_NEAR` (1.5, above the zoom cap; operator 2026-12-09:
+  more near DOF); while aiming and in cinematic mode the
   near DOF stays as R-DOF-2 and R-DOF-7 say, already at aim strength. Far
-  DOF rises toward `c_CAM_DOF_HURT_FAR` (4, the agent's value; the
+  DOF rises toward `c_CAM_DOF_HURT_FAR` (2.5; operator 2026-12-09: less, was 4; the
   distance maximum is 1), also while aiming: at the lowest health only a
   band around the hero stays sharp. Only that player's camera. A scene
   (intro, hero drop) is left alone.

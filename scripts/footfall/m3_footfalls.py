@@ -23,6 +23,7 @@ SD4Q_KIND = 3
 VEC3_SIZE = 3
 QUAT_SIZE = 4
 CONTACT_BAND = 0.2  # a footfall is in the lowest 20 % of the swing
+RISE_BAND = 0.5  # and follows a rise through half of it
 
 type Key = tuple[float, ...]
 
@@ -115,7 +116,8 @@ def rotation_at(ref: m3.QuaternionAnimationReference, keyed: dict[int, Track], t
     return lerp_keys(track.frames, track.keys, t, QUAT_SIZE)
 
 
-def world_height(model: m3.MODL, keyed: dict[int, Track], bone_index: int, t: float) -> float:
+def world_position(model: m3.MODL, keyed: dict[int, Track], bone_index: int, t: float) -> Key:
+    """Where the bone is in model space at `t` (x, y, z)."""
     chain = []
     i = bone_index
     while i != -1:
@@ -128,28 +130,67 @@ def world_height(model: m3.MODL, keyed: dict[int, Track], bone_index: int, t: fl
         loc = location_at(bone.location, keyed, t)
         pos = tuple(p + d for p, d in zip(pos, qrot(rot, loc), strict=True))
         rot = qmul(rot, rotation_at(bone.rotation, keyed, t))
-    return pos[2]
+    return pos
+
+
+def world_height(model: m3.MODL, keyed: dict[int, Track], bone_index: int, t: float) -> float:
+    return world_position(model, keyed, bone_index, t)[2]
+
+
+def clip_span(model: m3.MODL, clip: str) -> tuple[int, int]:
+    """Start and end of the clip in ms."""
+    sequence = model.sequences[clip_index(model, clip)]
+    return int(sequence.animStartInMS), int(sequence.animEndInMS)
+
+
+def falls(heights: Sequence[tuple[int, float]]) -> list[int]:
+    """Indices of the samples (time, height) where the bone lands.
+
+    The clip loops: a footfall is the first sample in the lowest band of the
+    swing after the foot was up (above RISE_BAND). A foot that dips twice
+    near the ground lands once: the Ravager's centre feet gave four landings
+    for two steps without the rise (2026-12-08).
+    """
+    low = min(h for _, h in heights)
+    span = max(h for _, h in heights) - low
+    band, rise = low + CONTACT_BAND * span, low + RISE_BAND * span
+    count = len(heights)
+    out = []
+    up = False
+    # Two rounds of the loop: the first only settles whether the foot is up.
+    for k in range(2 * count):
+        height = heights[k % count][1]
+        if height > rise:
+            up = True
+        elif up and height <= band:
+            up = False
+            if k >= count:
+                out.append(k - count)
+    return sorted(out)
+
+
+type Landing = tuple[int, float, float]  # ms into the clip, x (across the model, left positive), y
+
+
+def landings(path: Path, clip: str, bones: Sequence[str], step_ms: int = 10) -> dict[str, list[Landing]]:
+    """Per bone: where and when it lands in the clip."""
+    model = m3.loadModel(str(path))
+    keyed = tracks(model, clip)
+    start, end = clip_span(model, clip)
+    names = [b.name for b in model.bones]
+    result: dict[str, list[Landing]] = {}
+    for bone in bones:
+        index = names.index(bone)
+        spots = [(t, world_position(model, keyed, index, t)) for t in range(start, end, step_ms)]
+        heights = [(t, spot[2]) for t, spot in spots]
+        result[bone] = [(spots[k][0] - start, spots[k][1][0], spots[k][1][1]) for k in falls(heights)]
+    return result
 
 
 def footfalls(path: Path, clip: str, bones: Sequence[str], step_ms: int = 10) -> dict[str, list[int]]:
-    model = m3.loadModel(str(path))
-    keyed = tracks(model, clip)
-    sequence = model.sequences[clip_index(model, clip)]
-    start, end = int(sequence.animStartInMS), int(sequence.animEndInMS)
-    names = [b.name for b in model.bones]
-    result: dict[str, list[int]] = {}
-    for bone in bones:
-        index = names.index(bone)
-        heights = [(t, world_height(model, keyed, index, t)) for t in range(start, end, step_ms)]
-        low = min(h for _, h in heights)
-        span = max(h for _, h in heights) - low
-        # Loop the clip: a footfall is the first sample in the lowest band of
-        # the swing after a sample above it (the foot coming down).
-        band = low + CONTACT_BAND * span
-        result[bone] = [
-            heights[k][0] - start for k in range(len(heights)) if heights[k][1] <= band and heights[k - 1][1] > band
-        ]
-    return result
+    """Per bone: the times (ms into the clip) it lands."""
+    found = landings(path, clip, bones, step_ms)
+    return {bone: [ms for ms, _x, _y in found[bone]] for bone in bones}
 
 
 def main() -> int:
