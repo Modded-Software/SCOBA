@@ -23,8 +23,9 @@ POD_SPACING_100 = 900  # c_POD_SPOT_SPACING: two pod radii (3.7) and a buffer
 GOLIATH_NEAR_100 = 1400  # c_POD_SPOT_HERO_MAX plus the cell snap
 S6_GAP_100 = 800  # S6 pods apart on the ground
 TRAVEL_TOL = 1.0  # degrees
-# One escort wave (operator 2026-11-20): always one Goliath.
-WAVE_UNITS = {"Marine": 4, "Marauder": 2, "Firebat": 1, "Goliath": 1}
+# One escort wave: always one Goliath (operator 2026-11-20); 6 Marines,
+# 2 Firebats, 2 Medics (operator 2026-12-09).
+WAVE_UNITS = {"Marine": 6, "Marauder": 2, "Firebat": 2, "Medic": 2, "Goliath": 1}
 # The escort lag (operator 2026-12-05): c_ESCORT_LAG_MIN, c_ESCORT_LAG_MAX.
 LAG_MIN_1000 = 500
 LAG_MAX_1000 = 1500
@@ -106,6 +107,7 @@ def check_escort(checks: Checks) -> None:
         "unitsOwned",
         "unitsHidden",
         "unitsOrdered",
+        "medicsListed",
         "unitTypes",
         "podsLeft",
         "goliathsBefore",
@@ -145,10 +147,11 @@ def check_escort(checks: Checks) -> None:
     checks.between(s, "", "goliathPodHero100", POD_SPACING_100, GOLIATH_NEAR_100)
     checks.true(s, "", "landed")
     checks.true(s, "", "heroAlive")
-    # The wave's own units: 4 Marines, 2 Marauders, 1 Firebat and always a
-    # Goliath (operator 2026-11-20), here with the seat already owning one
-    # (a reinforcement wave would bring none). All alive, the seat's, out
-    # of the pods (shown), with their lane order.
+    # The wave's own units (WAVE_UNITS) and always a Goliath (operator
+    # 2026-11-20), here with the seat already owning one (a reinforcement
+    # wave would bring none). All alive, the seat's, out of the pods
+    # (shown). Every one but the Medics has its lane order; the Medics are
+    # on the wave Medic list instead (REQ-LANE-GATES 4).
     checks.at_least(s, "", "goliathsBefore", 1)
     # Negative: the wave's Goliath is not the one the seat had.
     checks.false(s, "", "ownGoliathInWave")
@@ -165,5 +168,7 @@ def check_escort(checks: Checks) -> None:
     checks.eq(s, "", "unitsAlive", n)
     checks.eq(s, "", "unitsOwned", n)
     checks.eq(s, "", "unitsHidden", 0)
-    checks.eq(s, "", "unitsOrdered", n)
+    medics = WAVE_UNITS["Medic"]
+    checks.eq(s, "", "medicsListed", medics)
+    checks.eq(s, "", "unitsOrdered", n - medics)
     checks.eq(s, "", "podsLeft", 0)

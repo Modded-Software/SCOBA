@@ -29,18 +29,39 @@ void gf_GateSend (unit lp_unit, int lp_side, int lp_lane, region lp_dest) {
     UnitIssueOrder(lp_unit, OrderTargetingPoint(AbilityCommand("attack", 0), RegionRandomPoint(lp_dest)), c_orderQueueAddToEnd);
 }
 
+// Wave Medics take no lane order: systems/wave_medic moves them.
 void gf_GateSendGroup (unitgroup lp_group, int lp_side, int lp_lane, region lp_dest) {
     UnitGroupLoopBegin(lp_group);
     for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
-        gf_GateSend(UnitGroupLoopCurrent(), lp_side, lp_lane, lp_dest);
+        if (!gf_WaveMedicIs(UnitGroupLoopCurrent())) {
+            gf_GateSend(UnitGroupLoopCurrent(), lp_side, lp_lane, lp_dest);
+        }
     }
     UnitGroupLoopEnd();
 }
 
 // A unit entered the X region of lp_lane: on to the enemy spawn through the
 // gate on the enemy's half. Air creeps keep their patrol (REQ-AIR-CREEP).
+// A unit a player controls, or a hero: it takes no lane order. The X region
+// gate gave the walking hero an attack-move back to the spawn on every
+// entry; the walk sent it in again: it shook at the region edge (operator
+// 2026-12-10, stuck marks at 114.8;106.6, run combat/20261210-132611).
+bool gf_GateControlled (unit lp_unit) {
+    int lv_p;
+
+    if (gf_UnitIsHero(lp_unit)) {
+        return true;
+    }
+    for (lv_p = 0; lv_p < 8; lv_p += 1) {
+        if (gv_tPSUNIT[lv_p] == lp_unit) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void gf_GateFromX (unit lp_unit, int lp_lane) {
-    if (gf_AirCreepIs(lp_unit)) {
+    if (gf_AirCreepIs(lp_unit) || gf_WaveMedicIs(lp_unit) || gf_GateControlled(lp_unit)) {
         return;
     }
     // The AI's units and hired units take no lane orders (REQ-BASE-AI).

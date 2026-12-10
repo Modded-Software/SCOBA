@@ -24,10 +24,10 @@ void gf_UgsFile (string lp_s, string lp_t) {
     BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "FileCommander", BankValueGetAsString(lv_b, c_HERO_SAVE_SECTION, "commander"));
     for (lv_i = 0; lv_i < c_UPG_HERO_ROWS; lv_i += 1) {
         if (BankKeyExists(lv_b, c_HERO_SAVE_SECTION, gf_UpgSaveKey(lv_i))) {
-            lv_ranks = lv_ranks + IntToString(BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, gf_UpgSaveKey(lv_i)));
+            lv_ranks = lv_ranks + gf_UgWord(lv_i, IntToString(BankValueGetAsInt(lv_b, c_HERO_SAVE_SECTION, gf_UpgSaveKey(lv_i))));
         }
         else {
-            lv_ranks = lv_ranks + "-";
+            lv_ranks = lv_ranks + gf_UgWord(lv_i, "-");
         }
     }
     for (lv_i = 0; lv_i < BankKeyCount(lv_b, c_HERO_SAVE_SECTION); lv_i += 1) {

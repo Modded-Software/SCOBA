@@ -1,4 +1,4 @@
-// Module: systems/combat_fsm
+// Module: systems/combat/combat_fsm
 // The engine owns acquisition, chase, and firing.
 // This module reads the two toggles, keeps the stand root, and issues
 // the attack and cancel orders.

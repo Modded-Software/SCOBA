@@ -1,0 +1,149 @@
+// Group mark: the stuck marker of the shipped map (key M,
+// systems/recorders/move_log_mark). The harness runs the mark trigger as the
+// key does and copies what the mark bank holds into the test bank. Included
+// before combat.galaxy, which calls gf_DbgMarkGroup.
+
+const fixed c_DBG_MARK_SUNKEN = 2.5;   // the Sunken this far east of the hero
+
+// One mark, then the mark bank's section of it, in test section lp_s.
+void gf_DbgMarkOnce (string lp_s) {
+    int lv_before = 0;
+    int lv_seq;
+    string lv_m;
+    int lv_j;
+    int lv_r;
+    int lv_n;
+    int lv_blocked = 0;
+    string lv_row;
+    string lv_units = "";
+
+    if (gv_markBankOpen && BankKeyExists(gv_markBank, "meta", "next")) {
+        lv_before = BankValueGetAsInt(gv_markBank, "meta", "next");
+    }
+    TriggerExecute(gt_MoveLogMark, true, true);
+    lv_seq = BankValueGetAsInt(gv_markBank, "meta", "next") - 1;
+    lv_m = "mark" + IntToString(100000 + lv_seq);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "seqBefore", lv_before);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "seq", lv_seq);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "hasSection", BankSectionExists(gv_markBank, lv_m));
+    BankValueSetFromString(gv_dbgBank, lp_s, "pos", BankValueGetAsString(gv_markBank, lv_m, "pos"));
+    BankValueSetFromString(gv_dbgBank, lp_s, "posSource", BankValueGetAsString(gv_markBank, lv_m, "posSource"));
+    BankValueSetFromString(gv_dbgBank, lp_s, "heroPos", gf_MarkXY(UnitGetPosition(gv_tPSUNIT[1])));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "hasState", StringLength(BankValueGetAsString(gv_markBank, lv_m, "state")) > 100);
+    lv_n = 0;
+    for (lv_j = 0; lv_j < 17; lv_j += 1) {
+        if (BankKeyExists(gv_markBank, lv_m, "g" + IntToString(100 + lv_j))) {
+            lv_row = BankValueGetAsString(gv_markBank, lv_m, "g" + IntToString(100 + lv_j));
+            lv_n += 1;
+            for (lv_r = 1; lv_r <= StringLength(lv_row); lv_r += 1) {
+                if (StringSub(lv_row, lv_r, lv_r) == "#") {
+                    lv_blocked += 1;
+                }
+            }
+            BankValueSetFromString(gv_dbgBank, lp_s, "g" + IntToString(100 + lv_j), lv_row);
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "gridRows", lv_n);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "blocked", lv_blocked);
+    lv_n = 0;
+    for (lv_r = 0; lv_r < 16; lv_r += 1) {
+        if (BankKeyExists(gv_markBank, lv_m, "ray" + IntToString(1000 + FixedToInt(IntToFixed(lv_r) * 22.5)))) {
+            lv_n += 1;
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "rays", lv_n);
+    BankValueSetFromString(gv_dbgBank, lp_s, "ray1000", BankValueGetAsString(gv_markBank, lv_m, "ray1000"));
+    lv_n = BankValueGetAsInt(gv_markBank, lv_m, "unitCount");
+    for (lv_j = 1; lv_j <= lv_n; lv_j += 1) {
+        lv_units = lv_units + BankValueGetAsString(gv_markBank, lv_m, "u" + IntToString(100 + lv_j)) + " | ";
+    }
+    BankValueSetFromString(gv_dbgBank, lp_s, "units", lv_units);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "sunkenListed", StringFind(lv_units, "SunkenColony", c_stringCase) > 0);
+    BankSave(gv_dbgBank);
+}
+
+// The recorder's shake entry (move_log `shook`): the hero steps back and
+// forth with steady keys. lp_mode 0: steady W, teleports 0.19 out and back
+// each loop, engine motion suppressed. 1: the same, but the key flips W/S
+// each loop (keys never steady: no entry). 2: a plain walk, no teleports.
+void gf_DbgShakeCase (string lp_s, int lp_mode) {
+    unit lv_hero;
+    point lv_base;
+    int lv_shooks;
+    int lv_stucks;
+    int lv_k;
+
+    gf_DbgKeysReset(lp_s, false);
+    lv_hero = gv_tPSUNIT[1];
+    lv_shooks = gv_moveLogShooks;
+    lv_stucks = gv_moveLogStucks;
+    lv_base = UnitGetPosition(lv_hero);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "supA", UnitTestState(lv_hero, c_unitStateMoveSuppressed));
+    if (lp_mode != 2) {
+        UnitSetState(lv_hero, c_unitStateMoveSuppressed, true);
+    }
+    gf_MoveLogKey(c_MOVE_KEY_FWD, true);
+    gf_DbgKey(c_MOVE_KEY_FWD, true);
+    for (lv_k = 0; lv_k < 24; lv_k += 1) {
+        if (lp_mode != 2) {
+            if (ModI(lv_k, 2) == 0) {
+                UnitSetPosition(lv_hero, PointWithOffsetPolar(lv_base, 0.19, 45.0), false);
+            }
+            else {
+                UnitSetPosition(lv_hero, lv_base, false);
+            }
+        }
+        if (lp_mode == 1) {
+            if (ModI(lv_k, 2) == 0) {
+                gf_MoveLogKey(c_MOVE_KEY_FWD, false);
+                gf_DbgKey(c_MOVE_KEY_FWD, false);
+                gf_MoveLogKey(c_MOVE_KEY_BACK, true);
+                gf_DbgKey(c_MOVE_KEY_BACK, true);
+            }
+            else {
+                gf_MoveLogKey(c_MOVE_KEY_BACK, false);
+                gf_DbgKey(c_MOVE_KEY_BACK, false);
+                gf_MoveLogKey(c_MOVE_KEY_FWD, true);
+                gf_DbgKey(c_MOVE_KEY_FWD, true);
+            }
+        }
+        Wait(0.0625, c_timeGame);
+    }
+    // Before the release: the release adds the stand root, whose
+    // SuppressMoving holds the same state; clearing under it does nothing.
+    UnitSetState(lv_hero, c_unitStateMoveSuppressed, false);
+    gf_DbgKeysRelease();
+    gf_MoveLogKey(c_MOVE_KEY_FWD, false);
+    gf_MoveLogKey(c_MOVE_KEY_BACK, false);
+    Wait(0.3, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "shooks", gv_moveLogShooks - lv_shooks);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "stucks", gv_moveLogStucks - lv_stucks);
+    BankValueSetFromString(gv_dbgBank, lp_s, "last", gv_moveLogLast);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "supB", UnitTestState(lv_hero, c_unitStateMoveSuppressed));
+    BankSave(gv_dbgBank);
+}
+
+void gf_DbgMarkGroup () {
+    point lv_anchor = gv_dbgAnchor;
+    unit lv_sunken;
+
+    gv_dbgAnchor = gf_DbgKeySpot();
+    // Open ground: the mark holds the hero, the grid, 16 rays; no Sunken.
+    gf_DbgKeysReset("mark_open", false);
+    gf_DbgMarkOnce("mark_open");
+    // A Sunken east of the hero: its blocked cells and the unit in the mark.
+    gf_DbgKeysReset("mark_sunken", false);
+    UnitCreate(1, "SunkenColony", c_unitCreateIgnorePlacement, 0, PointWithOffsetPolar(UnitGetPosition(gv_tPSUNIT[1]), c_DBG_MARK_SUNKEN, 0.0), 0.0);
+    lv_sunken = UnitLastCreated();
+    Wait(0.25, c_timeGame);
+    gf_DbgMarkOnce("mark_sunken");
+    UnitRemove(lv_sunken);
+    // The shake entry of the recorder: one on steady keys, none when the
+    // keys change, none on a plain walk.
+    // The plain walk first: once a case sets the script move suppression
+    // the engine keeps it for the launch, so no walk may follow one.
+    gf_DbgShakeCase("mark_shook_walk", 2);
+    gf_DbgShakeCase("mark_shook", 0);
+    gf_DbgShakeCase("mark_shook_keys", 1);
+    gv_dbgAnchor = lv_anchor;
+}

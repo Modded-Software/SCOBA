@@ -17,9 +17,6 @@ int gf_UpgCost (int lp_row, int lp_rank, int lp_resource) {
         }
         return gv_upgRowMinerals[lp_row][lp_rank];
     }
-    if (lp_row == c_UPG_AMMUNITION && lp_rank == 1) {
-        return c_UPG_AMMO_FIRST_COST;
-    }
     // Open level x step, doubled per rank; minerals and gas the same.
     lv_cost = gv_upgRowLevel[lp_row] * c_UPG_COST_STEP;
     for (lv_r = 1; lv_r < lp_rank; lv_r += 1) {

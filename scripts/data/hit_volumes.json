@@ -45464,7 +45464,7 @@
    "files": [
     "Assets\\Units\\Terran\\Goliath\\Goliath.m3"
    ],
-   "inputs": "1f1bd547b66a58b6233e8be8da95b30da06c7c25ffd1c9895945a9a7c0ebdf38",
+   "inputs": "233749094b66429b8913d03c418cd3f5846941be87b85f3f86f07980846fab38",
    "m3": "Assets\\Units\\Terran\\Goliath\\Goliath.m3",
    "model": "Goliath",
    "modelScale": [
@@ -70218,7 +70218,7 @@
    "files": [
     "Assets\\Units\\Terran\\Medic\\Medic.m3"
    ],
-   "inputs": "2ef45e6fc6c12834a0caad82162893897fcf8c786dac5d7c434eac5ebfcafbd3",
+   "inputs": "ede87dfadd5d38b6f38c982a7cc4990463a7e0578036f7ded066a861357136c1",
    "m3": "Assets\\Units\\Terran\\Medic\\Medic.m3",
    "model": "Medic",
    "modelScale": [

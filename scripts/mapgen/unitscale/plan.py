@@ -16,6 +16,7 @@ from records import replaced
 
 from . import config
 from .config import Rule
+from .deathcopy import death_actor_users, event_fields, live_size, no_actor_scale, own_size_actor, size_fields
 from .entries import Death, Entry, Field, Plan, Skip
 from .footprint import scale_footprint, scaled_id, whole
 from .links import Data
@@ -384,6 +385,7 @@ class Planner:
             if slow is not None:
                 attrs = (("index", index), ("ModelLink", slow))
                 self.add("actor", cls, actor, [Field(tag="DeathArray", attrs=attrs, stock=model, why=why)])
+                self.death_size(actor, slow, rule, own)
         # DeathCustoms has no index: the stock entry is slowed in place when
         # only scaled units show it.
         users = self.data.model_users
@@ -437,11 +439,30 @@ class Planner:
             return None
         why = f"death /{rule.death} (slow copy)"
         fields = [field("Model", target, self.data.model_file(model) or "", why)]
+        fields += event_fields(self.data.model, model, rule.death)
         low = self.data.low_model(model)
         if low is not None and low != model and (low_copy := self.slow_copy(low, rule)) is not None:
             fields.append(field("LowQualityModel", low_copy, low, why))
         self.add("model", "CModel", copy, fields, parent=model)
         return copy
+
+    @cached_property
+    def death_users(self) -> dict[str, set[str]]:
+        return death_actor_users(self.data)
+
+    def death_size(self, actor: str, copy: str, rule: Rule, own: set[str]) -> None:
+        """A death actor that sizes the wreck by the model alone: the copy
+        gets the live look's size and the actor no actor scale (deathcopy)."""
+        death = own_size_actor(self.data, actor)
+        size = live_size(self.data, actor, rule)
+        if death is None or size is None:
+            return
+        others = self.death_users.get(death, set()) - own
+        if others:
+            self.skip(f"actor {death}", f"death actor shared with {sorted(others)}; the wreck keeps the actor scale")
+            return
+        self.add("actor", self.data.actor.cls(death), death, [no_actor_scale()])
+        self.add("model", "CModel", copy, size_fields(size, self.data.model.first(copy, "ScaleMax")))
 
     # The plan ------------------------------------------------------------
 

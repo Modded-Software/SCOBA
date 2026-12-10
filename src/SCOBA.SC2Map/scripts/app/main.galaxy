@@ -41,6 +41,7 @@ include "scripts/app/systems/turn_rate"
 include "scripts/app/systems/crush"
 include "scripts/app/data/lane_gates"
 include "scripts/app/systems/air_creep"
+include "scripts/app/systems/wave_medic"
 include "scripts/app/systems/lanegates"
 include "scripts/app/systems/hurt"
 include "scripts/app/systems/quake"
@@ -50,6 +51,7 @@ include "scripts/app/systems/footfall/footstep"
 include "scripts/app/systems/podimpact"
 include "scripts/app/systems/stomp_land"
 include "scripts/app/systems/aim"
+include "scripts/app/systems/attack_clock"
 include "scripts/app/systems/aim_shooting"
 include "scripts/app/systems/camera/camera"
 include "scripts/app/systems/camera/collision"
@@ -73,8 +75,8 @@ include "scripts/app/systems/controls"
 include "scripts/app/systems/squad/squad"
 include "scripts/app/systems/squad/squad_level"
 include "scripts/app/systems/combat_cooldown"
-include "scripts/app/systems/combat_fsm"
-include "scripts/app/systems/combat_tick"
+include "scripts/app/systems/combat/combat_fsm"
+include "scripts/app/systems/combat/combat_tick"
 include "scripts/app/systems/companion"
 include "scripts/app/systems/damage_floaters"
 include "scripts/app/systems/blood"
@@ -118,6 +120,7 @@ include "scripts/app/systems/upgrades/angel"
 include "scripts/app/systems/recorders/aim_log"
 include "scripts/app/systems/recorders/move_log_keys"
 include "scripts/app/systems/recorders/move_log"
+include "scripts/app/systems/recorders/move_log_mark"
 include "scripts/app/ui/abilities_dialog"
 include "scripts/app/ui/abilities_dialog_update"
 include "scripts/app/ui/boss_bar"
@@ -223,6 +226,8 @@ void main () {
     gt_Target_Init();
     gt_ZerusSpawn_Init();
     gt_TerranSpawn_Init();
+    gt_WaveMedicTick_Init();
+    gt_AttackClockTick_Init();
     gt_AirCreep_Init();
     gt_Scenery_Init();
     gt_HeroDrop_Init();

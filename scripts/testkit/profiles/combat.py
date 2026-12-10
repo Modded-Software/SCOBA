@@ -21,6 +21,7 @@ from testkit.runner import TestContext, TestRunSpec
 from .bank_checks import _delta, _no_damage, _report, _shots, _still
 from .camheight import check_camclamp, check_camheight
 from .combat_parts.combat_hold import check_hold
+from .combat_parts.combat_jitter import check_jitter
 from .combat_parts.combat_kerrigan import (
     check_breath,
     check_psi_probe,
@@ -32,9 +33,16 @@ from .combat_parts.combat_keys import check_keys, press_real_key
 from .combat_parts.combat_keys_log import check_host_log
 from .combat_parts.combat_keys_race import check_race_host, play_race, sent_presses
 from .combat_parts.combat_keys_real import BankReader, Driver, play_combo, sent_buttons
+from .combat_parts.combat_mark import check_mark
+from .combat_parts.combat_skillstuck import check_skill_stuck
 from .pose import check_combat_pose
 from .registry import PROFILE_BANKS, profile_output
-from .tps_shot import shot_clocks
+from .tps_shot import RING_SLACK_MS, ring_matches, shot_clocks
+
+# The old fixed Psi Blast ring (1 s) 0.5 s after the shot.
+OLD_RING_AT_500_MS = 500
+# Tosh's ring set at the shot's impact (run combat/20261210-080921).
+IMPACT_RING_MS = 37
 
 ROOT = project_root()
 
@@ -55,6 +63,9 @@ GROUPS = (
     "psiwatch",
     "camheight",
     "camclamp",
+    "skillstuck",
+    "mark",
+    "jitter",
 )
 
 
@@ -88,6 +99,7 @@ def map_spec() -> TestMapSpec:
         galaxy_files=(
             ROOT / "scripts" / "testkit" / "galaxy" / "common.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "combat" / "combat_cam.galaxy",
+            ROOT / "scripts" / "testkit" / "galaxy" / "combat" / "combat_pose.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "kerrigan" / "combat_kerrigan.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "kerrigan" / "combat_talons.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "combat" / "combat_single.galaxy",
@@ -95,11 +107,15 @@ def map_spec() -> TestMapSpec:
             ROOT / "scripts" / "testkit" / "galaxy" / "combat" / "combat_keys_real.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "combat" / "combat_keys_race.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "combat" / "combat_keys_stuck.galaxy",
+            ROOT / "scripts" / "testkit" / "galaxy" / "combat" / "combat_skillstuck.galaxy",
+            ROOT / "scripts" / "testkit" / "galaxy" / "combat" / "combat_mark.galaxy",
+            ROOT / "scripts" / "testkit" / "galaxy" / "combat" / "combat_jitter.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "combat" / "combat.galaxy",
         ),
         galaxy_includes=(
             "scripts/test/combat/common",
             "scripts/test/combat/combat_cam",
+            "scripts/test/combat/combat_pose",
             "scripts/test/combat/combat_kerrigan",
             "scripts/test/combat/combat_talons",
             "scripts/test/combat/combat_single",
@@ -107,6 +123,9 @@ def map_spec() -> TestMapSpec:
             "scripts/test/combat/combat_keys_real",
             "scripts/test/combat/combat_keys_race",
             "scripts/test/combat/combat_keys_stuck",
+            "scripts/test/combat/combat_skillstuck",
+            "scripts/test/combat/combat_mark",
+            "scripts/test/combat/combat_jitter",
             "scripts/test/combat/combat",
         ),
         init_calls=(f'gv_dbgGroup = "{selected_group()}";', "gt_DbgTest_Init();"),
@@ -361,7 +380,8 @@ def _check_wasd(checks: Checks) -> None:
 
 
 def _check_button(checks: Checks) -> None:
-    checks.eq("done", "tend", "StatusExecs", 1)
+    # Three button presses: weapon_button, button_ring, button_start.
+    checks.eq("done", "tend", "StatusExecs", 3)
     # R-PNC-45, R-PNC-46: Weapon Attack button.
     _shots(checks, "weapon_button", "t0000", "tend", 1)
     checks.damage("weapon_button", "t0000", "tend")
@@ -370,6 +390,50 @@ def _check_button(checks: Checks) -> None:
     checks.between("weapon_button", "tend", "ButtonCdMs", -62, 0)
     checks.between("weapon_button", "tend", "CooldownMs", -62, 0)
     checks.false("weapon_button", "tend", "AttackOrder")
+    _check_button_ring(checks)
+    _check_button_start(checks)
+
+
+def _check_button_start(checks: Checks) -> None:
+    """The ring starts full at attack start (operator 2026-12-10). Set at the
+    shot's impact it read 37 of Tosh's 150 ms (run combat/20261210-080921)."""
+    s = "button_start"
+    checks.raw(s, "", ("ringMaxMs", "ringMaxLoop", "shots", "periodMs"))
+    checks.raw(s, "", tuple(f"l{i}RingMs" for i in range(16)))
+    checks.eq(s, "", "shots", 1)
+    period = checks.num(s, "", "periodMs")
+    ring = checks.num(s, "", "ringMaxMs")
+    # Read once a loop: the start can fall up to one loop before the read.
+    full = period is not None and ring is not None and period - RING_SLACK_MS <= ring <= period + RING_SLACK_MS
+    checks.report(s, "ring starts full", full, f"ringMaxMs={ring} periodMs={period} slack={RING_SLACK_MS}")
+    # Negative: not the impact-time value of the run before.
+    checks.gt(s, "", "ringMaxMs", IMPACT_RING_MS)
+
+
+def _check_button_ring(checks: Checks) -> None:
+    """The ring is the real cooldown (operator 2026-12-10): Kerrigan's Psi
+    Blast under the ATTACKSPEED buff (x1.5); the old fixed ring was 1 s."""
+    s = "button_ring"
+    reads = ("r0000", "r0500", "r1000", "r2500")
+    raw: tuple[str, ...] = ("RingMs", "LeftMs", "AttackCdMs", "Weapons", "W1Ms", "P1Ms", "W1Name", "W1CatPeriod")
+    raw = (*raw, "W2Ms", "P2Ms", "W2Name", "W2CatPeriod", "CmdCd")
+    checks.raw("weapon_button", "r0000", raw)
+    for tag in ("p0", "padd", "pneg", "ploop"):
+        checks.raw("button_probe", tag, raw)
+    checks.raw(s, "tclock", ("ShotSeen", "EarlyBtnMs", "EarlyLeftMs", "EarlyCdMs"))
+    for tag in reads:
+        checks.raw(s, tag, raw)
+    checks.true(s, "tclock", "ShotSeen")
+    ring_matches(checks, s, "tclock", "EarlyBtnMs", "EarlyLeftMs")
+    for tag in reads:
+        ring_matches(checks, s, tag, "RingMs", "LeftMs")
+    checks.eq(s, "", "speedBuff", 1)
+    checks.gt(s, "r0000", "RingMs", 0)
+    checks.true(s, "r0000", "CmdCd")
+    # Negative: not the old fixed 1 s ring, which read 500 here.
+    checks.at_most(s, "r0500", "RingMs", OLD_RING_AT_500_MS - RING_SLACK_MS)
+    # Negative: long after the period, no ring is left.
+    checks.at_most(s, "r2500", "RingMs", 0)
 
 
 def _check_switch(checks: Checks) -> None:
@@ -416,6 +480,9 @@ GROUP_CHECKS = {
     "psiwatch": check_psi_watch,
     "camheight": check_camheight,
     "camclamp": check_camclamp,
+    "skillstuck": check_skill_stuck,
+    "mark": check_mark,
+    "jitter": check_jitter,
 }
 
 

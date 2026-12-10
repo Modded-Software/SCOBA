@@ -2,7 +2,7 @@
 
 The toggle abilities, their behaviors and buttons, the hero units that carry
 them, the command card faces, the hero weapons with their auto twins and
-ranges, and the button clock every hero shot sets.
+ranges, and no fixed button clock (the script mirrors the weapon cooldown).
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from .aim_shot import TOSH_CLOCK, check_aim_shot_data
+from .aim_shot import PRESS_COST, REMOVED_CLOCKS, TOSH_PERIOD, check_aim_shot_data
 from .report import GAMEDATA, catalog, entry, fail, ids_of, read
 
 CUSTOM_ABILITIES = ["SCOBAAutoAttackToggle", "SCOBARightClickToggle", "SCOBATPSToggle", "SCOBAAutoAttackStatus"]
@@ -50,10 +50,30 @@ HERO_WEAPONS = ("Tosh", "RazorTalons", "QueenOfBladesPsiBlast")
 # Ranged hero weapons: twice the stock in-game range, less the +2 of
 # UnitDirectControl. The auto twins inherit.
 HERO_RANGES = (("Tosh", "12"), ("QueenOfBladesPsiBlast", "10"), ("RazorTalons", None))
-# Cooldown clock: every hero weapon shot sets the Weapon Attack button
-# cooldown to the weapon period, in data.
-CLOCKS = (("SCOBAAttackCooldown10", "1"), TOSH_CLOCK)
-CLOCK_ABILITY = "SCOBAAutoAttackStatus,Execute"
+# The Attack & Cooldown buttons, the hero's and the squad member's copy. Their
+# ring is the unit's real weapon cooldown, set by the script
+# (systems/attack_clock.galaxy, operator 2026-12-10).
+BUTTON_ABILITIES = ("SCOBAAutoAttackStatus", "SCOBASquadAttackStatus")
+# The targeted hero skills (systems/progress/skills.galaxy): each casts in any facing.
+TARGETED_SKILLS = (
+    "ArtanisVortex",
+    "BlindingCloud",
+    "ForceField",
+    "Frenzy",
+    "heal",
+    "HeroNuclearStrike",
+    "Implosion",
+    "InvulnerabilityShield",
+    "Irradiate",
+    "KarassPsiStorm",
+    "MindBlast",
+    "NanoRepair",
+    "SpectreShield",
+    "StunningBlast",
+    "TemporalField",
+    "ZeratulBlink",
+    "ZHybridGravitonPrison",
+)
 
 
 def check_custom_entries(abilities: ET.Element, behaviors: ET.Element, buttons: ET.Element) -> None:
@@ -192,35 +212,47 @@ def effect_set(effects: ET.Element, set_id: str) -> list[str | None]:
     return [e.get("value") for e in effects.findall(f"CEffectSet[@id='{set_id}']/EffectArray")]
 
 
-def check_clock_effects(effects: ET.Element) -> None:
-    for effect_id, period in CLOCKS:
-        cost = effects.find(f"CEffectModifyUnit[@id='{effect_id}']/Cost")
-        if cost is None:
-            fail(f"missing cooldown effect: {effect_id}")
-        if cost.get("Abil") != CLOCK_ABILITY or cost.get("CooldownOperation") != "Set":
-            fail(f"{effect_id} must set the Weapon Attack button cooldown")
-        if cost.get("CooldownTimeUse") != period:
-            fail(f"{effect_id} must set the cooldown to {period}")
-
-
 def check_attack_clock(effects: ET.Element, weapons: ET.Element) -> None:
-    check_clock_effects(effects)
+    """No fixed button clock in data (operator 2026-12-10): the script
+    mirrors the real weapon cooldown (systems/attack_clock.galaxy)."""
+    for effect_id in REMOVED_CLOCKS:
+        if effects.find(f"*[@id='{effect_id}']") is not None:
+            fail(f"{effect_id} must be gone: the button ring is the weapon's cooldown")
     tosh_effect = weapons.find("CWeaponLegacy[@id='Tosh']/Effect")
     if tosh_effect is None or tosh_effect.get("value") != "SCOBAToshShot":
         fail("Tosh weapon must fire SCOBAToshShot")
-    if effect_set(effects, "SCOBAToshShot") != ["ToshU", TOSH_CLOCK[0]]:
-        fail(f"SCOBAToshShot must run ToshU and {TOSH_CLOCK[0]}")
+    if effect_set(effects, "SCOBAToshShot") != ["ToshU"]:
+        fail("SCOBAToshShot must run ToshU only")
     tosh_time = weapons.find("CWeaponLegacy[@id='Tosh']/Cost/Cooldown")
-    if tosh_time is None or tosh_time.get("TimeUse") != TOSH_CLOCK[1]:
-        fail(f"Tosh weapon cooldown must be {TOSH_CLOCK[1]}, as its button clock")
-    talons = effects.find("CEffectCreatePersistent[@id='RazorTalonsPersistent']/InitialEffect")
-    if talons is None or talons.get("value") != "SCOBAAttackCooldown10":
-        fail("RazorTalonsPersistent must start SCOBAAttackCooldown10")
+    if tosh_time is None or tosh_time.get("TimeUse") != TOSH_PERIOD:
+        fail(f"Tosh weapon cooldown must be {TOSH_PERIOD}")
+    if effects.find("CEffectCreatePersistent[@id='RazorTalonsPersistent']/InitialEffect") is not None:
+        fail("RazorTalonsPersistent must start no button clock")
     psi_effect = weapons.find("CWeaponLegacy[@id='QueenOfBladesPsiBlast']/Effect")
     if psi_effect is None or psi_effect.get("value") != "SCOBAPsiBlastShot":
         fail("QueenOfBladesPsiBlast must fire SCOBAPsiBlastShot")
-    if effect_set(effects, "SCOBAPsiBlastShot") != ["PsiBlastLaunchMissile", "SCOBAAttackCooldown10"]:
-        fail("SCOBAPsiBlastShot must run PsiBlastLaunchMissile and SCOBAAttackCooldown10")
+    if effect_set(effects, "SCOBAPsiBlastShot") != ["PsiBlastLaunchMissile"]:
+        fail("SCOBAPsiBlastShot must run PsiBlastLaunchMissile only")
+
+
+def check_button_press_cost(abilities: ET.Element) -> None:
+    """A press of the Attack & Cooldown button costs one game loop only: its
+    ring is the weapon's cooldown. 0 left the command out of its cooldown
+    state (run combat/20261210-080507)."""
+    for abil in BUTTON_ABILITIES:
+        cooldown = abilities.find(f"CAbilEffectTarget[@id='{abil}']/Cost/Cooldown")
+        if cooldown is None or cooldown.get("Link") != f"Abil/{abil}" or cooldown.get("TimeUse") != PRESS_COST:
+            fail(f"{abil} press must cost one loop only (TimeUse {PRESS_COST} on Abil/{abil})")
+
+
+def check_skill_arcs(abilities: ET.Element) -> None:
+    """Every targeted hero skill casts in any facing (Arc 360). The no-turn
+    buff blocks the turn; a facing cast hung and held the WASD move behind it
+    (operator 2026-12-10, move log)."""
+    for abil in TARGETED_SKILLS:
+        arc = abilities.find(f"CAbilEffectTarget[@id='{abil}']/Arc")
+        if arc is None or arc.get("value") != "360":
+            fail(f"{abil} must cast in any facing (Arc 360)")
 
 
 def check_hero_data(map_dir: Path) -> None:
@@ -236,3 +268,5 @@ def check_hero_data(map_dir: Path) -> None:
     weapons = catalog(map_dir, "WeaponData.xml")
     check_hero_weapons(weapons, read(map_dir / GAMEDATA / "BehaviorData.xml"))
     check_attack_clock(catalog(map_dir, "EffectData.xml"), weapons)
+    check_button_press_cost(catalog(map_dir, "AbilData.xml"))
+    check_skill_arcs(catalog(map_dir, "AbilData.xml"))

@@ -57,8 +57,16 @@ void gf_SquadTestSnapButton (string lp_s, string lp_t, unit lp_a, unit lp_b, uni
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HeroHasMember", UnitAbilityExists(lv_hero, c_SQUAD_ATTACK_ABIL));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ButtonCdMs", FixedToInt(UnitAbilityGetCooldown(lp_a, c_SQUAD_ATTACK_ABIL, c_SQUAD_ATTACK_CD) * 1000.0));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "WeaponCdMs", FixedToInt(UnitWeaponPeriodRemaining(lp_a, 1) * 1000.0));
+    // The ring must show the real time left (operator 2026-12-10).
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LeftMs", FixedToInt(gf_AttackClockLeft(lp_a) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "PeriodMs", FixedToInt(UnitWeaponPeriod(lp_a, 1) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BButtonCdMs", FixedToInt(UnitAbilityGetCooldown(lp_b, c_SQUAD_ATTACK_ABIL, c_SQUAD_ATTACK_CD) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BWeaponCdMs", FixedToInt(UnitWeaponPeriodRemaining(lp_b, 1) * 1000.0));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ButtonAttacks", gv_squadButtonAttacks[1]);
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "AttackOrder", UnitOrderHasAbil(lp_a, "attack"));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AOrders", UnitOrderCount(lp_a));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "FireShots", gv_aimFireShots);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AAttackCdMs", FixedToInt(UnitGetCooldown(lp_a, c_SCOBA_ATTACK_COOLDOWN) * 1000.0));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "AExec", gv_sqtExecA);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "BExec", gv_sqtExecB);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ExecCdMs", gv_sqtExecCdMs);
@@ -71,7 +79,7 @@ void gf_SquadTestSnapButton (string lp_s, string lp_t, unit lp_a, unit lp_b, uni
 
 // The button: on the Marine from the build, hidden until it is driven;
 // driven, it replaces the stock attack; a press attacks with the Marine's
-// weapon; the button's own cooldown runs; release hides it.
+// weapon; the ring shows the Marine's real cooldown; release hides it.
 // Negatives: an undriven Marine and the hero's own button do not change.
 void gf_SquadTestButton () {
     string lv_s = "squad_button";
@@ -81,7 +89,9 @@ void gf_SquadTestButton () {
 
     gf_SquadTestReset();
     lv_a = gf_SquadTestMarine(3.0);
-    lv_b = gf_SquadTestMarine(4.0);
+    // Far: its own shots must not hurt the target (run squad/20261210-081910:
+    // the damage came from it).
+    lv_b = gf_SquadTestMarine(20.0);
     gv_sqtA = lv_a;
     gv_sqtB = lv_b;
     gf_SquadJoin(1, lv_a);
@@ -103,8 +113,19 @@ void gf_SquadTestButton () {
     BankValueSetFromFlag(gv_dbgBank, lv_s, "drivenAOrderOk", UnitIssueOrder(lv_a, OrderTargetingUnit(AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), lv_enemy), c_orderQueueReplace));
     Wait(0.25, c_timeGame);
     gf_SquadTestSnapButton(lv_s, "pressed", lv_a, lv_b, lv_enemy);
+    // Negative: a press while the weapon cools fires nothing.
+    UnitIssueOrder(lv_a, OrderTargetingUnit(AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), lv_enemy), c_orderQueueReplace);
     Wait(0.25, c_timeGame);
     gf_SquadTestSnapButton(lv_s, "later", lv_a, lv_b, lv_enemy);
+    Wait(0.25, c_timeGame);
+    gf_SquadTestSnapButton(lv_s, "later2", lv_a, lv_b, lv_enemy);
+    // Negative: out of range, after the cooldown: no shot, no ring.
+    Wait(1.0, c_timeGame);
+    UnitSetPosition(lv_enemy, PointWithOffsetPolar(UnitGetPosition(lv_a), 15.0, CameraGetYaw(1)), false);
+    gf_SquadTestSnapButton(lv_s, "far0", lv_a, lv_b, lv_enemy);
+    UnitIssueOrder(lv_a, OrderTargetingUnit(AbilityCommand(c_SQUAD_ATTACK_ABIL, 0), lv_enemy), c_orderQueueReplace);
+    Wait(0.25, c_timeGame);
+    gf_SquadTestSnapButton(lv_s, "far", lv_a, lv_b, lv_enemy);
     gf_DbgClearEnemies();
     gf_SquadRestore(1);
     Wait(0.3, c_timeGame);

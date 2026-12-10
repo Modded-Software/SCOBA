@@ -40,7 +40,6 @@ SWING_PERIODS = ["0", "0.3"]
 SWING_COUNT = "2"  # the swing's PeriodCount: two hits
 SWING_SCRIPT = (
     'const string c_SCOBA_EFFECT_TALONS_SWING = "SCOBATalonsSwingHit";',
-    'const string c_SCOBA_EFFECT_TALONS_CLOCK = "SCOBAAttackCooldown10";',
     "const fixed c_SCOBA_TALONS_ARC = 90.0;",
     "const fixed c_SCOBA_TALONS_REACH = 1.0;",
 )
@@ -56,10 +55,12 @@ KERRIGAN_REMOVED_ABILITY = "PoisonNova"
 AIR_EFFECT = "SCOBAToshAirU"
 AIR_SHOT = "SCOBAToshAirShot"
 AIR_ACTOR = "SCOBAToshAirAttack"
-# Tosh's button clock and its period: 0.15 s (operator 2026-11-27: 0.1 was
-# too fast; 0.25 from 2026-11-16). The release value is
-# ("SCOBAAttackCooldown10", "1").
-TOSH_CLOCK = ("SCOBAAttackCooldown01", "0.15")
+# Tosh's weapon period and cooldown: 0.15 s (operator 2026-11-27: 0.1 was
+# too fast; 0.25 from 2026-11-16).
+TOSH_PERIOD = "0.15"
+# The fixed button clocks are gone (operator 2026-12-10): the script mirrors
+# the real weapon cooldown (systems/attack_clock.galaxy).
+REMOVED_CLOCKS = ("SCOBAAttackCooldown10", "SCOBAAttackCooldown01")
 # Tosh's shot damage, Amount and Random of ToshU: 1 plus 0..3, so 1 to 4 a
 # hit (R-PROG-40, operator 2026-11-30; 8 and 4 before).
 TOSH_DAMAGE = ("1", "3")
@@ -74,6 +75,14 @@ REMOVED_AIM_SHOT_IDS = (
     "SCOBAToshPointAttack",
     "SCOBAPsiBlastPointAttack",
 )
+
+# The one place the script may set the button ring: the engine's remaining
+# weapon time, read, never a weapon value copied (operator 2026-12-10).
+ATTACK_CLOCK_FILE = "attack_clock.galaxy"
+ATTACK_CLOCK_NATIVE = "UnitAbilityAddCooldown"
+# The button press cost: one game loop. 0 left the command out of its
+# cooldown state while the ring ran (run combat/20261210-080507).
+PRESS_COST = "0.0625"
 
 REMOVED_SHOOTER_NAMES = (
     "SCOBAAimShooter",
@@ -161,9 +170,9 @@ def _check_swing_script(map_dir: Path) -> None:
 
 
 def _check_weapon_clocks(map_dir: Path) -> None:
-    """RazorTalons: period and cooldown 1 s (operator 2026-11-23). Tosh: both the button clock."""
+    """RazorTalons: period and cooldown 1 s (operator 2026-11-23). Tosh: 0.15 s."""
     weapons = ET.parse(map_dir / GAMEDATA / "WeaponData.xml").getroot()
-    for weapon_id, time in (("RazorTalons", "1"), ("Tosh", TOSH_CLOCK[1])):
+    for weapon_id, time in (("RazorTalons", "1"), ("Tosh", TOSH_PERIOD)):
         weapon = weapons.find(f"CWeaponLegacy[@id='{weapon_id}']")
         period = None if weapon is None else weapon.find("Period")
         cost = None if weapon is None else weapon.find("Cost/Cooldown")
@@ -201,14 +210,15 @@ def check_aim_shot_data(map_dir: Path) -> None:
     status = abilities.get(STATUS_ABILITY)
     if status is None:
         fail(f"{STATUS_ABILITY} must be CAbilEffectTarget")
-    # The button shows its own ability cooldown. Weapon effects set it.
+    # The button shows its own ability cooldown. The script sets it to the
+    # real weapon cooldown (systems/attack_clock); a press costs no time.
     button = status.find("Cost/Cooldown")
     if button is None:
         fail(f"{STATUS_ABILITY} missing Cost/Cooldown")
     if button.get("Location") != "Ability" or button.get("Link") != f"Abil/{STATUS_ABILITY}":
         fail(f"{STATUS_ABILITY} cooldown must be its own ability cooldown")
-    if button.get("TimeUse") != "1":
-        fail(f"{STATUS_ABILITY} cooldown TimeUse must be 1")
+    if button.get("TimeUse") != PRESS_COST:
+        fail(f"{STATUS_ABILITY} cooldown TimeUse must be {PRESS_COST}: one loop; the ring is the weapon's cooldown")
 
     weapons = {
         wid: weapon
@@ -257,8 +267,8 @@ def check_air_shot_data(gamedata: Path) -> None:
     if shot is None:
         fail(f"missing effect set: {AIR_SHOT}")
     parts = [element.get("value") for element in shot.findall("EffectArray")]
-    if parts != [AIR_EFFECT, TOSH_CLOCK[0]]:
-        fail(f"{AIR_SHOT} must run {AIR_EFFECT} and the Tosh button clock, got {parts}")
+    if parts != [AIR_EFFECT]:
+        fail(f"{AIR_SHOT} must run {AIR_EFFECT} only, no button clock, got {parts}")
     actors = ET.parse(gamedata / "ActorData.xml").getroot()
     actor = actors.find(f"CActorAction[@id='{AIR_ACTOR}']")
     if actor is None or actor.get("parent") != "GenericAttack" or actor.get("effectAttack") != AIR_EFFECT:
@@ -312,9 +322,26 @@ def check_aim_shot_script(map_dir: Path, combined: str) -> None:
     _check_pick(t)
 
 
+def _without_attack_clock(t: Texts) -> str:
+    """The combined script less systems/attack_clock.galaxy, the one module
+    that may set the button ring (operator 2026-12-10, R-TPS-1 amended). It
+    calls UnitAbilityAddCooldown exactly once."""
+    path = t.map_dir / SYSTEMS / ATTACK_CLOCK_FILE
+    if not path.exists():
+        fail(f"{ATTACK_CLOCK_FILE} must exist: it sets the button ring")
+    clock = path.read_text(encoding="utf-8")
+    if clock.count(ATTACK_CLOCK_NATIVE) != 1:
+        fail(f"{ATTACK_CLOCK_FILE} must call {ATTACK_CLOCK_NATIVE} exactly once")
+    if clock not in t.combined:
+        fail(f"{ATTACK_CLOCK_FILE} must be in the combined script as is")
+    return t.combined.replace(clock, "")
+
+
 def _check_removed_shooter(t: Texts) -> None:
+    rest = _without_attack_clock(t)
     for name in REMOVED_SHOOTER_NAMES + REMOVED_AIM_SHOT_IDS:
-        if name in t.combined or name in t.unit or name in t.actor:
+        script = rest if name == ATTACK_CLOCK_NATIVE else t.combined
+        if name in script or name in t.unit or name in t.actor:
             fail(f"removed shooter design name still present: {name}")
     if (t.map_dir / SYSTEMS / "aim_shooter.galaxy").exists():
         fail("aim_shooter.galaxy must not exist")
@@ -323,8 +350,9 @@ def _check_removed_shooter(t: Texts) -> None:
 def _check_shot_effect(t: Texts) -> None:
     """The aim shot runs the weapon's effect once and holds no order, so it
     cannot stop a walking hero (R-TPS-61)."""
-    if t.aim.count("UnitCreateEffectUnit(") != 1 or "UnitCreateEffectUnit(lv_hero, lv_effect, lv_target);" not in t.aim:
-        fail("the aim shot must run the weapon effect once, in aim_shooting.galaxy")
+    if t.aim.count("UnitCreateEffectUnit(") != 1 or "UnitCreateEffectUnit(lv_hero, lv_effect, lp_target);" not in t.aim:
+        fail("the aim shot must run the weapon effect once, in aim_shooting.galaxy (gf_AimShotFire)")
+    _check_press_and_ring(t)
     # Two: the aim shot and the talons swing hit (operator 2026-11-23).
     if (
         t.app.count("UnitCreateEffectUnit(") != EFFECT_STARTS
@@ -337,13 +365,24 @@ def _check_shot_effect(t: Texts) -> None:
         fail("the aim shot effect must be read from the weapon data")
     if "c_TPS_PROXY_AIR_HEIGHT" not in t.aim or "c_SCOBA_SHOT_TOSH_AIR" not in t.aim:
         fail("a shot at the proxy in the air must run the air effect")
-    for name in ("strafe.galaxy", "combat_fsm.galaxy"):
+    for name in (Path("strafe.galaxy"), Path("combat") / "combat_fsm.galaxy"):
         if "gv_tpsShotKind" in read(t.map_dir / SYSTEMS / name):
             fail(f"{name} must not hold the hero for a pending aim shot")
     if "gf_AnimAttackStart" in t.aim or "gf_AnimAimAttackStart" in t.aim:
         fail("an aim press must not start the attack animation")
     if "gf_UnitTargetSet" in t.aim:
         fail("an aim click must not set the UI target")
+
+
+def _check_press_and_ring(t: Texts) -> None:
+    """A driven member's press fires by the aim shot path (R-SQUAD-9,
+    operator 2026-12-10): an attack order was refused on a driven member.
+    The ring starts at attack start, not at the shot's impact: set at
+    impact it showed 37 of Tosh's 150 ms."""
+    if "if (gf_AimShotPressAt(lv_player, lv_target)) {" not in t.swing:
+        fail("a driven member's button press must fire by gf_AimShotPressAt")
+    if "gf_AttackClockShot" in t.handler:
+        fail("the shot effect handler must not set the button ring")
 
 
 def _check_shot_cooldown(t: Texts) -> None:

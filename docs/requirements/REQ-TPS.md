@@ -49,7 +49,7 @@ Implementation lives in [SPEC-TPS](../specifications/SPEC-TPS.md).
 
 | ID | Requirement |
 | --- | --- |
-| R-TPS-1 | The aim shot MUST run the hero weapon's own effect in the engine: damage, muzzle effect, launch effect, sound, and the button clock. The weapon cooldown MUST use the time stated in the weapon data. Script MUST NOT copy any weapon value. Changed 2026-11-14 with O-TPS-4: the text was "a real hero attack"; an attack order stops a walking hero. |
+| R-TPS-1 | The aim shot MUST run the hero weapon's own effect in the engine: damage, muzzle effect, launch effect and sound. The weapon cooldown MUST use the time stated in the weapon data. Script MUST NOT copy any weapon value into a shot. Changed 2026-11-14 with O-TPS-4: the text was "a real hero attack"; an attack order stops a walking hero. Changed 2026-12-10 (operator): the button clock is no longer run by the weapon effect; the Attack & Cooldown ring shows the engine's remaining weapon time, set by `systems/attack_clock.galaxy` only. |
 | R-TPS-2 | TPS MUST reuse the Point & Click code for the strafe walk, the UI target, the toggles, the floaters, and the weapon effect handler. It MUST NOT keep a second copy. Changed 2026-11-14 with O-TPS-4: the aim shot no longer uses the Point & Click attack order (R-TPS-1, R-TPS-61). |
 | R-TPS-3 | TPS MUST NOT add abilities to the hero. |
 

@@ -150,6 +150,15 @@ void gf_UgRanksClear (int lp_player) {
     gf_UpgHeroSync(lp_player);
 }
 
+// One word of a rank list: the rank, a "." before every row but the
+// first (a rank can have two digits).
+string gf_UgWord (int lp_row, string lp_word) {
+    if (lp_row == 0) {
+        return lp_word;
+    }
+    return "." + lp_word;
+}
+
 // The upgrade state of a player: the wallet (engine), the level, the rank
 // of each hero row, the engine's level of each hero upgrade, the last buy.
 void gf_UgState (string lp_s, string lp_t, int lp_player) {
@@ -158,8 +167,8 @@ void gf_UgState (string lp_s, string lp_t, int lp_player) {
     int lv_row;
 
     for (lv_row = 0; lv_row < c_UPG_HERO_ROWS; lv_row += 1) {
-        lv_ranks = lv_ranks + IntToString(gf_UpgRankOf(lp_player, lv_row));
-        lv_on = lv_on + IntToString(gf_UpgRankOn(lp_player, lv_row));
+        lv_ranks = lv_ranks + gf_UgWord(lv_row, IntToString(gf_UpgRankOf(lp_player, lv_row)));
+        lv_on = lv_on + gf_UgWord(lv_row, IntToString(gf_UpgRankOn(lp_player, lv_row)));
     }
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Minerals", PlayerGetPropertyInt(lp_player, c_playerPropMinerals));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Vespene", PlayerGetPropertyInt(lp_player, c_playerPropVespene));

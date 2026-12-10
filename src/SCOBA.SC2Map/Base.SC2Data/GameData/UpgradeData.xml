@@ -15,11 +15,11 @@
         <AffectedUnitArray value="ToshSCOBA"/>
         <EffectArray Operation="Subtract" Reference="Behavior,SCOBAUpgArmor,DamageResponse.ModifyFraction" Value="0.05"/>
     </CUpgrade>
-    <!-- Ammunition (R-UPG-22): +1 base damage of Tosh's shot per level.
-         Only Tosh's weapon fires ToshU. -->
+    <!-- Ammunition (R-UPG-22): +1 base damage of Tosh's shot per level,
+         21 levels. Only Tosh's weapon fires ToshU. -->
     <CUpgrade id="SCOBAUpgAmmo">
         <Race value="Terr"/>
-        <MaxLevel value="7"/>
+        <MaxLevel value="21"/>
         <AffectedUnitArray value="ToshSCOBA"/>
         <EffectArray Reference="Effect,ToshU,Amount" Value="1"/>
     </CUpgrade>

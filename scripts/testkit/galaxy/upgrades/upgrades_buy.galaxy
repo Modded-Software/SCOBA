@@ -159,8 +159,8 @@ void gf_UgbBuyRefuse () {
     gf_UgbRefuse(lv_s, "max", 1, lv_row);
 }
 
-// Seven buys of a 7-rank row (R-UPG-6): ranks 1 to 7, each cost taken once.
-// Negative: an eighth buy does nothing.
+// Every buy of Ammunition (R-UPG-6): ranks 1 to 21, each cost taken once.
+// Negative: one more buy does nothing.
 void gf_UgbBuyOrder () {
     string lv_s = "buy_order";
     int lv_row = c_UPG_AMMUNITION;

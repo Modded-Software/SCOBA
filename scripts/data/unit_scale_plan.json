@@ -155,6 +155,13 @@
    "target": "Assets\\UnitScale\\GhostAcademyDeathEx1Slow6.m3"
   },
   {
+   "entry": "mods\\liberty.sc2mod\\base.sc2assets\\assets\\units\\terran\\goliathdeath\\goliathdeath.m3",
+   "model": "GoliathDeath",
+   "source": "Assets\\Units\\Terran\\GoliathDeath\\GoliathDeath.m3",
+   "stretch": 2,
+   "target": "Assets\\UnitScale\\GoliathDeathSlow2.m3"
+  },
+  {
    "entry": "mods\\liberty.sc2mod\\base.sc2assets\\assets\\units\\terran\\helliondeathragdoll\\helliondeathragdoll.m3",
    "model": "HellionDeathRagdoll",
    "source": "Assets\\Units\\Terran\\HellionDeathRagdoll\\HellionDeathRagdoll.m3",
@@ -695,7 +702,7 @@
   },
   {
    "entry": "mods\\liberty.sc2mod\\base.sc2assets\\assets\\effects\\terran\\terransmallunitdeath\\terransmallunitdeath_low.m3",
-   "model": "TerranSmallUnitDeathLow",
+   "model": "TerranMediumUnitDeathLow",
    "source": "Assets\\Effects\\Terran\\TerranSmallUnitDeath\\TerranSmallUnitDeath_Low.m3",
    "stretch": 2,
    "target": "Assets\\UnitScale\\TerranSmallUnitDeath_LowSlow2.m3"
@@ -4284,6 +4291,22 @@
      "stock": "Goliath",
      "tag": "PlacementModel",
      "why": "visual (placement ghost copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "Normal"
+      ],
+      [
+       "ModelLink",
+       "GoliathDeathSlow2"
+      ]
+     ],
+     "replace": false,
+     "stock": "GoliathDeath",
+     "tag": "DeathArray",
+     "why": "death /2"
     }
    ],
    "id": "Goliath",
@@ -4307,6 +4330,30 @@
     }
    ],
    "id": "GoliathAirAttackMissile",
+   "parent": ""
+  },
+  {
+   "catalog": "actor",
+   "cls": "CActorModel",
+   "fields": [
+    {
+     "attrs": [
+      [
+       "index",
+       "Scale"
+      ],
+      [
+       "value",
+       "0"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "Inherits",
+     "why": "death size: the live look (stock live model scale x visual)"
+    }
+   ],
+   "id": "GoliathDeath",
    "parent": ""
   },
   {
@@ -7019,6 +7066,78 @@
     }
    ],
    "id": "MitosaurusCAttackMissile",
+   "parent": ""
+  },
+  {
+   "catalog": "actor",
+   "cls": "CActorModel",
+   "fields": [
+    {
+     "attrs": [
+      [
+       "index",
+       "Scale"
+      ],
+      [
+       "value",
+       "0"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "Inherits",
+     "why": "death size: the live look (stock live model scale x visual)"
+    }
+   ],
+   "id": "MitosaurusDeath",
+   "parent": ""
+  },
+  {
+   "catalog": "actor",
+   "cls": "CActorModel",
+   "fields": [
+    {
+     "attrs": [
+      [
+       "index",
+       "Scale"
+      ],
+      [
+       "value",
+       "0"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "Inherits",
+     "why": "death size: the live look (stock live model scale x visual)"
+    }
+   ],
+   "id": "MitosaurusDeathB",
+   "parent": ""
+  },
+  {
+   "catalog": "actor",
+   "cls": "CActorModel",
+   "fields": [
+    {
+     "attrs": [
+      [
+       "index",
+       "Scale"
+      ],
+      [
+       "value",
+       "0"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "Inherits",
+     "why": "death size: the live look (stock live model scale x visual)"
+    }
+   ],
+   "id": "MitosaurusDeathC",
    "parent": ""
   },
   {
@@ -13260,6 +13379,102 @@
      "stock": "Assets\\Buildings\\Terran\\ArmoryDeathEx1\\ArmoryDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "3.798"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.633",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "ArmoryDeathSlow6",
@@ -13516,6 +13731,38 @@
     {
      "attrs": [
       [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "2.4"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.4",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "2.4"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.4",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
        "value",
        "TerranLargeUnitDeathLowSlow6"
       ]
@@ -13576,6 +13823,134 @@
      "stock": "Assets\\Buildings\\Terran\\BarracksDeathEx1\\BarracksDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "1.398"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.233",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "3"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "5.598"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.933",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "1.398"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.233",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "6"
+      ],
+      [
+       "Time",
+       "3"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "7"
+      ],
+      [
+       "Time",
+       "5.598"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.933",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "BarracksDeathSlow6",
@@ -13672,6 +14047,150 @@
     {
      "attrs": [
       [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.12"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /12 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "2.7996"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.2333",
+     "tag": "Events",
+     "why": "death /12 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "6"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /12 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "9.9996"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.8333",
+     "tag": "Events",
+     "why": "death /12 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "18"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.5",
+     "tag": "Events",
+     "why": "death /12 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "0.7992"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.0666",
+     "tag": "Events",
+     "why": "death /12 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "6"
+      ],
+      [
+       "Time",
+       "7.9992"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.6666",
+     "tag": "Events",
+     "why": "death /12 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "7"
+      ],
+      [
+       "Time",
+       "0.7992"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.0666",
+     "tag": "Events",
+     "why": "death /12 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "8"
+      ],
+      [
+       "Time",
+       "7.9992"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.6666",
+     "tag": "Events",
+     "why": "death /12 (event time)"
+    },
+    {
+     "attrs": [
+      [
        "value",
        "BattlecruiserDeathLowSlow12"
       ]
@@ -13700,6 +14219,22 @@
      "stock": "Assets\\Effects\\Terran\\TerranLargeUnitDeath\\TerranLargeUnitDeath_Low.m3",
      "tag": "Model",
      "why": "death /12 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.12"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /12 (event time)"
     }
    ],
    "id": "BattlecruiserDeathLowSlow12",
@@ -13752,6 +14287,54 @@
      "stock": "Assets\\Units\\Zerg\\PrimalKingDeath\\PrimalKingDeath.m3",
      "tag": "Model",
      "why": "death /3 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "1.473"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.491",
+     "tag": "Events",
+     "why": "death /3 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "0.903"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.301",
+     "tag": "Events",
+     "why": "death /3 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "2.508"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.836",
+     "tag": "Events",
+     "why": "death /3 (event time)"
     },
     {
      "attrs": [
@@ -13920,6 +14503,70 @@
      "stock": "Assets\\Buildings\\Terran\\BunkerDeathEx1\\BunkerDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "5.598"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.933",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "2.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.466",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "BunkerDeathSlow6",
@@ -14032,6 +14679,166 @@
      "stock": "Assets\\Buildings\\Terran\\CommandCenter_Remastered_Death\\CommandCenter_Remastered_Death.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.42"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.07",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "1.38"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.23",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "3.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.51",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "4.8"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.8",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "9.78"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.63",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "0.42"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.07",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "6"
+      ],
+      [
+       "Time",
+       "1.38"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.23",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "7"
+      ],
+      [
+       "Time",
+       "3.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.51",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "8"
+      ],
+      [
+       "Time",
+       "4.8"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.8",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "9"
+      ],
+      [
+       "Time",
+       "9.78"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.63",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "CommandCenterDeathSlow6",
@@ -14104,6 +14911,22 @@
      "stock": "Assets\\Effects\\Zerg\\ZergSmallUnitDeath\\ZergSmallUnitDeath_Low.m3",
      "tag": "Model",
      "why": "death /4 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.04"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /4 (event time)"
     }
    ],
    "id": "CorruptorDeathLowSlow4",
@@ -14124,6 +14947,134 @@
      "stock": "Assets\\Units\\Zerg\\CorruptorDeathEx1\\CorruptorDeathEx1.m3",
      "tag": "Model",
      "why": "death /4 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.04"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /4 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "3.0664"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.7666",
+     "tag": "Events",
+     "why": "death /4 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "0.04"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /4 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "3.0664"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.7666",
+     "tag": "Events",
+     "why": "death /4 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "0.04"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /4 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "3.6"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.9",
+     "tag": "Events",
+     "why": "death /4 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "6"
+      ],
+      [
+       "Time",
+       "0.04"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /4 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "7"
+      ],
+      [
+       "Time",
+       "2.2664"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5666",
+     "tag": "Events",
+     "why": "death /4 (event time)"
     },
     {
      "attrs": [
@@ -14240,6 +15191,118 @@
      "stock": "Assets\\Buildings\\Terran\\EngineeringBayDeathEx1\\EngineeringBayDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "1.998"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.333",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "6.018"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.003",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "0.996"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.166",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "6"
+      ],
+      [
+       "Time",
+       "3.996"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.666",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "EngineeringBayDeathSlow6",
@@ -14292,6 +15355,118 @@
      "stock": "Assets\\Buildings\\Terran\\FactoryDeathEx1\\FactoryDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "3.798"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.633",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "3.996"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.666",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "6"
+      ],
+      [
+       "Time",
+       "6"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "FactoryDeathSlow6",
@@ -14364,6 +15539,134 @@
      "stock": "Assets\\Buildings\\Terran\\FusionCoreDeathEx1\\FusionCoreDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "3.798"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.633",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "3.798"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.633",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "6"
+      ],
+      [
+       "Time",
+       "9.996"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.666",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "7"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "FusionCoreDeathSlow6",
@@ -14416,6 +15719,86 @@
      "stock": "Assets\\Buildings\\Terran\\GhostAcademyDeathEx1\\GhostAcademyDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "4.8"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.8",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "GhostAcademyDeathSlow6",
@@ -14452,6 +15835,126 @@
    ],
    "id": "GhostAcademyPlacementScaled",
    "parent": "GhostAcademyPlacement"
+  },
+  {
+   "catalog": "model",
+   "cls": "CModel",
+   "fields": [
+    {
+     "attrs": [
+      [
+       "value",
+       "Assets\\UnitScale\\GoliathDeathSlow2.m3"
+      ]
+     ],
+     "replace": false,
+     "stock": "Assets\\Units\\Terran\\GoliathDeath\\GoliathDeath.m3",
+     "tag": "Model",
+     "why": "death /2 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.02"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "0.02"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "4"
+      ]
+     ],
+     "replace": false,
+     "stock": "2",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "1.74"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.87",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "value",
+       "TerranMediumUnitDeathLowSlow2"
+      ]
+     ],
+     "replace": false,
+     "stock": "TerranMediumUnitDeathLow",
+     "tag": "LowQualityModel",
+     "why": "death /2 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "value",
+       "1.397500,1.397500,1.397500"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "ScaleMin",
+     "why": "death size: the live look (stock live model scale x visual)"
+    },
+    {
+     "attrs": [
+      [
+       "value",
+       "1.397500,1.397500,1.397500"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "ScaleMax",
+     "why": "death size: the live look (stock live model scale x visual)"
+    }
+   ],
+   "id": "GoliathDeathSlow2",
+   "parent": "GoliathDeath"
   },
   {
    "catalog": "model",
@@ -14604,6 +16107,38 @@
      "stock": "Assets\\Units\\Terran\\HellionEx1TankDeath\\HellionEx1TankDeath.m3",
      "tag": "Model",
      "why": "death /2 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "1.2"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.6",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "1.2"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.6",
+     "tag": "Events",
+     "why": "death /2 (event time)"
     },
     {
      "attrs": [
@@ -15040,6 +16575,22 @@
      "stock": "Assets\\Effects\\Terran\\TerranLargeBuildingDeath\\TerranLargeBuildingDeath_Low.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "InfestedMercHavenDeathLowSlow6",
@@ -15444,6 +16995,22 @@
      "stock": "Assets\\Effects\\Zerg\\ZergSmallUnitDeath\\ZergSmallUnitDeath_Low.m3",
      "tag": "Model",
      "why": "death /2 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.02"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /2 (event time)"
     }
    ],
    "id": "InfestorDeathLowSlow2",
@@ -15484,6 +17051,70 @@
      "stock": "Assets\\Units\\Zerg\\InfestorDeathEx1\\InfestorDeathEx1.m3",
      "tag": "Model",
      "why": "death /2 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.02"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "1"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "0.02"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "1"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /2 (event time)"
     },
     {
      "attrs": [
@@ -15696,6 +17327,310 @@
      "stock": "Assets\\Units\\Zerg\\KraithDeath\\KraithDeath.m3",
      "tag": "Model",
      "why": "death /2 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "1.3"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.65",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "3.8"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.9",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "1"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "2.68"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.34",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "3.64"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.82",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "3.64"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.82",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "6"
+      ],
+      [
+       "Time",
+       "3.94"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.97",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "7"
+      ],
+      [
+       "Time",
+       "4.3"
+      ]
+     ],
+     "replace": false,
+     "stock": "2.15",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "8"
+      ],
+      [
+       "Time",
+       "5.28"
+      ]
+     ],
+     "replace": false,
+     "stock": "2.64",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "9"
+      ],
+      [
+       "Time",
+       "5.76"
+      ]
+     ],
+     "replace": false,
+     "stock": "2.88",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "10"
+      ],
+      [
+       "Time",
+       "6.74"
+      ]
+     ],
+     "replace": false,
+     "stock": "3.37",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "11"
+      ],
+      [
+       "Time",
+       "7.3"
+      ]
+     ],
+     "replace": false,
+     "stock": "3.65",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "12"
+      ],
+      [
+       "Time",
+       "8.32"
+      ]
+     ],
+     "replace": false,
+     "stock": "4.16",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "13"
+      ],
+      [
+       "Time",
+       "8.78"
+      ]
+     ],
+     "replace": false,
+     "stock": "4.39",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "14"
+      ],
+      [
+       "Time",
+       "10.04"
+      ]
+     ],
+     "replace": false,
+     "stock": "5.02",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "15"
+      ],
+      [
+       "Time",
+       "10.24"
+      ]
+     ],
+     "replace": false,
+     "stock": "5.12",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "16"
+      ],
+      [
+       "Time",
+       "10.44"
+      ]
+     ],
+     "replace": false,
+     "stock": "5.22",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "17"
+      ],
+      [
+       "Time",
+       "12.32"
+      ]
+     ],
+     "replace": false,
+     "stock": "6.16",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "18"
+      ],
+      [
+       "Time",
+       "12.78"
+      ]
+     ],
+     "replace": false,
+     "stock": "6.39",
+     "tag": "Events",
+     "why": "death /2 (event time)"
     }
    ],
    "id": "KraithDeathSlow2",
@@ -15780,6 +17715,22 @@
      "stock": "Assets\\Units\\Terran\\LiberatorMorph_Death\\LiberatorMorph_Death.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     },
     {
      "attrs": [
@@ -16068,6 +18019,38 @@
     {
      "attrs": [
       [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "1.9"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.95",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "1.9"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.95",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
        "value",
        "TerranSmallUnitDeathLowSlow2"
       ]
@@ -16280,6 +18263,86 @@
     {
      "attrs": [
       [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "1.188"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.594",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "4.008"
+      ]
+     ],
+     "replace": false,
+     "stock": "2.004",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "0.66"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.33",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "1.448"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.724",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "1.75"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.875",
+     "tag": "Events",
+     "why": "death /2 (event time)"
+    },
+    {
+     "attrs": [
+      [
        "value",
        "TerranBloodDeathLowSlow2"
       ]
@@ -16372,6 +18435,22 @@
      "stock": "Assets\\Effects\\Terran\\TerranBuildingDeath\\TerranBuildingDeath_Low.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "MissileTurretDeathLowSlow6",
@@ -16392,6 +18471,54 @@
      "stock": "Assets\\Buildings\\Terran\\MissileTurretDeathEx1\\MissileTurretDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "3.996"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.666",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "MissileTurretDeathSlow6",
@@ -16540,6 +18667,78 @@
      "stock": "ZergLargeUnitDeathLow",
      "tag": "LowQualityModel",
      "why": "death /3 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "value",
+       "2.000000,2.000000,2.000000"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "ScaleMin",
+     "why": "death size: the live look (stock live model scale x visual)"
+    },
+    {
+     "attrs": [
+      [
+       "value",
+       "2.000000,2.000000,2.000000"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "ScaleMax",
+     "why": "death size: the live look (stock live model scale x visual)"
+    },
+    {
+     "attrs": [
+      [
+       "value",
+       "1.250000,1.250000,1.250000"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "ScaleMin",
+     "why": "death size: the live look (stock live model scale x visual)"
+    },
+    {
+     "attrs": [
+      [
+       "value",
+       "1.250000,1.250000,1.250000"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "ScaleMax",
+     "why": "death size: the live look (stock live model scale x visual)"
+    },
+    {
+     "attrs": [
+      [
+       "value",
+       "0.875000,0.875000,0.875000"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "ScaleMin",
+     "why": "death size: the live look (stock live model scale x visual)"
+    },
+    {
+     "attrs": [
+      [
+       "value",
+       "0.875000,0.875000,0.875000"
+      ]
+     ],
+     "replace": false,
+     "stock": "1",
+     "tag": "ScaleMax",
+     "why": "death size: the live look (stock live model scale x visual)"
     }
    ],
    "id": "MitosaurusDeathSlow3",
@@ -16624,6 +18823,38 @@
      "stock": "Assets\\Buildings\\Terran\\OrbitalCommand_Remastered_Death\\OrbitalCommand_Remastered_Death.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "3"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "OrbitalCommandDeathSlow6",
@@ -16676,6 +18907,102 @@
      "stock": "Assets\\Buildings\\Terran\\PlanetaryFortress_Remastered_Death\\PlanetaryFortress_Remastered_Death.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "2.598"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.433",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "2.598"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.433",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "PlanetaryFortressDeathSlow6",
@@ -17148,6 +19475,86 @@
      "stock": "Assets\\Buildings\\Terran\\RefineryDeathEx1\\RefineryDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "4.8"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.8",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "2.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.466",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "RefineryDeathSlow6",
@@ -17468,6 +19875,22 @@
     {
      "attrs": [
       [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "1.5"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /3 (event time)"
+    },
+    {
+     "attrs": [
+      [
        "value",
        "TerranLargeUnitDeathLowSlow3"
       ]
@@ -17548,6 +19971,22 @@
      "stock": "Assets\\Units\\Terran\\SiegeTankSiegedDeathEx1\\SiegeTankSiegedDeathEx1.m3",
      "tag": "Model",
      "why": "death /3 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "1.5"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /3 (event time)"
     },
     {
      "attrs": [
@@ -17644,6 +20083,118 @@
      "stock": "Assets\\Buildings\\Terran\\StarportDeathEx1\\StarportDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "3.996"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.666",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "2.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.466",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "1.8"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.3",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "6"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "StarportDeathSlow6",
@@ -17716,6 +20267,70 @@
      "stock": "Assets\\Buildings\\Terran\\SupplyDepotDeathEx1\\SupplyDepotDeathEx1.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "5.796"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.966",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "SupplyDepotDeathSlow6",
@@ -18218,6 +20833,26 @@
      "why": "death /2 (slow copy)"
     }
    ],
+   "id": "TerranMediumUnitDeathLowSlow2",
+   "parent": "TerranMediumUnitDeathLow"
+  },
+  {
+   "catalog": "model",
+   "cls": "CModel",
+   "fields": [
+    {
+     "attrs": [
+      [
+       "value",
+       "Assets\\UnitScale\\TerranSmallUnitDeath_LowSlow2.m3"
+      ]
+     ],
+     "replace": false,
+     "stock": "Assets\\Effects\\Terran\\TerranSmallUnitDeath\\TerranSmallUnitDeath_Low.m3",
+     "tag": "Model",
+     "why": "death /2 (slow copy)"
+    }
+   ],
    "id": "TerranSmallUnitDeathLowSlow2",
    "parent": "TerranSmallUnitDeathLow"
   },
@@ -18308,6 +20943,22 @@
      "stock": "Assets\\Effects\\Terran\\TerranLargeUnitDeath\\TerranLargeUnitDeath_Low.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     }
    ],
    "id": "ThorWreckageDeathLowSlow6",
@@ -18328,6 +20979,70 @@
      "stock": "Assets\\Units\\Terran\\ThorWrecked\\ThorWrecked.m3",
      "tag": "Model",
      "why": "death /6 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "0.06"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.01",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "1.2"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.2",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "4.8"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.8",
+     "tag": "Events",
+     "why": "death /6 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "9.198"
+      ]
+     ],
+     "replace": false,
+     "stock": "1.533",
+     "tag": "Events",
+     "why": "death /6 (event time)"
     },
     {
      "attrs": [
@@ -18548,6 +21263,118 @@
      "stock": "Assets\\Units\\Terran\\VikingAssaultDeathEx1\\VikingAssaultDeathEx1.m3",
      "tag": "Model",
      "why": "death /3 (slow copy)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "0"
+      ],
+      [
+       "Time",
+       "1.5"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /3 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "1"
+      ],
+      [
+       "Time",
+       "8.7"
+      ]
+     ],
+     "replace": false,
+     "stock": "2.9",
+     "tag": "Events",
+     "why": "death /3 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "2"
+      ],
+      [
+       "Time",
+       "1.5"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /3 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "3"
+      ],
+      [
+       "Time",
+       "8.7"
+      ]
+     ],
+     "replace": false,
+     "stock": "2.9",
+     "tag": "Events",
+     "why": "death /3 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "4"
+      ],
+      [
+       "Time",
+       "1.5"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /3 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "5"
+      ],
+      [
+       "Time",
+       "1.5"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /3 (event time)"
+    },
+    {
+     "attrs": [
+      [
+       "index",
+       "6"
+      ],
+      [
+       "Time",
+       "1.5"
+      ]
+     ],
+     "replace": false,
+     "stock": "0.5",
+     "tag": "Events",
+     "why": "death /3 (event time)"
     },
     {
      "attrs": [
@@ -49518,7 +52345,7 @@
    "what": "ability KerriganEnhance (scaled)"
   },
   {
-   "reason": "shared with ['SCOBAAngelMedivac']",
+   "reason": "shared with ['Medic', 'SCOBAAngelMedivac']",
    "what": "ability MedivacHeal"
   },
   {
@@ -49600,10 +52427,6 @@
   {
    "reason": "also created by ['EggPurple']",
    "what": "actor EggsplosionPurpleGeneric0"
-  },
-  {
-   "reason": "kept: the map's hand death (unit_patches.toml keep)",
-   "what": "actor Goliath DeathArray"
   },
   {
    "reason": "also created by ['RefineryRich', 'RefineryTerrazine']",

@@ -16,6 +16,10 @@
         <UseMarkerArray index="Channel" value="0"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="HeroNuclearStrike">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <Effect index="0" value="HeroNukePersistent"/>
         <!-- The face of the command card here too, so the skills panel shows
              the same name and tooltip (R-PROG-87). -->
@@ -37,6 +41,10 @@
          override needs index 0 (run 20261202-122933: without it a Zergling
          was refused, a Hellion was not). -->
     <CAbilEffectTarget id="Implosion">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <TargetFilters index="0" value="Visible;Self,Player,Ally,Neutral,Structure,Worker,Missile,Dead,Hidden,Invulnerable"/>
         <Cost index="0">
             <Vital index="Energy" value="55"/>
@@ -50,6 +58,10 @@
          cooldowns +2 s; was 14 and 6/10/14/18/24). Arrays need index 0 to
          override (see Implosion). -->
     <CAbilEffectTarget id="heal">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <!-- Row 1 support: one cast, +40 life, on an ally or self; no
              autocast, no Medic channel (R-PROG-85). -->
         <Effect index="0" value="SCOBASkillHeal"/>
@@ -75,6 +87,10 @@
         </Cost>
     </CAbilEffectInstant>
     <CAbilEffectTarget id="ZHybridGravitonPrison">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <Cost index="0">
             <Vital index="Energy" value="15"/>
             <Cooldown Link="Abil/ZHybridGravitonPrison" Location="Unit" TimeUse="8"/>
@@ -88,6 +104,10 @@
         </Cost>
     </CAbilEffectInstant>
     <CAbilEffectTarget id="BlindingCloud">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <Cost index="0">
             <Vital index="Energy" value="25"/>
             <Cooldown Link="Abil/BlindingCloud" Location="Unit" TimeUse="12"/>
@@ -95,6 +115,10 @@
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="Irradiate">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <Cost index="0">
             <Vital index="Energy" value="25"/>
             <Cooldown Link="Abil/Irradiate" Location="Unit" TimeUse="12"/>
@@ -102,6 +126,10 @@
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="ForceField">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <Cost index="0">
             <Vital index="Energy" value="25"/>
             <Cooldown Link="Abil/ForceField" Location="Unit" TimeUse="12"/>
@@ -109,6 +137,10 @@
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="InvulnerabilityShield">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <!-- An ally or self (stock: own units but self). -->
         <TargetFilters index="0" value="Visible;Neutral,Enemy,Structure,Missile,UnderConstruction,Dead,Hidden,Invulnerable"/>
         <Cost index="0">
@@ -118,6 +150,10 @@
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="SpectreShield">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <!-- Row 3 defense, replaces Disabling Cloud (R-PROG-84). The stock
              ability has no effect; this one halves the damage an ally or
              self takes for 9 s. -->
@@ -131,6 +167,10 @@
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="MindBlast">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <Cost index="0">
             <Vital index="Energy" value="35"/>
             <Cooldown Link="Abil/MindBlast" Location="Unit" TimeUse="16"/>
@@ -138,6 +178,10 @@
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="TemporalField">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <Cost index="0">
             <Vital index="Energy" value="35"/>
             <Cooldown Link="Abil/TemporalField" Location="Unit" TimeUse="16"/>
@@ -145,6 +189,10 @@
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="NanoRepair">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <!-- Row 4 support, replaces Building Stasis (R-PROG-84): allies
              within 7.5 of the target ally get +10 life a second for 9 s. Any
              ally, not only mechanical ones; one cast, no autocast. -->
@@ -160,6 +208,10 @@
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="ZeratulBlink">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <CmdButtonArray index="Execute" DefaultButtonFace="Blink"/>
         <Cost index="0">
             <Vital index="Energy" value="45"/>
@@ -168,6 +220,10 @@
         <Range index="0" value="40"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="KarassPsiStorm">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <Cost index="0">
             <Vital index="Energy" value="45"/>
             <Cooldown Link="Abil/KarassPsiStorm" Location="Unit" TimeUse="20"/>
@@ -175,6 +231,10 @@
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="StunningBlast">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <Cost index="0">
             <Vital index="Energy" value="45"/>
             <Cooldown Link="Abil/StunningBlast" Location="Unit" TimeUse="20"/>
@@ -182,6 +242,10 @@
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
     <CAbilEffectTarget id="Frenzy">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <!-- Berserk: allies and self only (R-PROG-86). -->
         <TargetFilters index="0" value="Visible;Enemy,Neutral,Structure,Missile,Stasis,Dead,Hidden,Invulnerable"/>
         <Cost index="0">
@@ -197,6 +261,10 @@
         </Cost>
     </CAbilBehavior>
     <CAbilEffectTarget id="ArtanisVortex">
+        <!-- Casts in any facing: the no-turn buff of strafe and aim blocks
+             the turn, so a facing cast hung in the queue and held the WASD
+             move behind it (operator 2026-12-10, move log). -->
+        <Arc value="360"/>
         <Cost index="0">
             <Vital index="Energy" value="55"/>
             <Cooldown Link="Abil/ArtanisVortex" Location="Unit" TimeUse="26"/>
@@ -280,8 +348,12 @@
         <Effect index="0" value="SCOBAWeaponAttackDummy"/>
         <TargetFilters value="Visible;Self,Ally,Neutral,Missile,Dead,Hidden,Invulnerable"/>
         <Range value="500"/>
+        <!-- A one-loop press cost: the ring is the unit's weapon cooldown,
+             set by the script (systems/attack_clock.galaxy, operator
+             2026-12-10). TimeUse 0 left the command out of its cooldown
+             state while the ring ran (run combat/20261210-080507). -->
         <Cost index="0">
-            <Cooldown Link="Abil/SCOBAAutoAttackStatus" Location="Ability" TimeUse="1"/>
+            <Cooldown Link="Abil/SCOBAAutoAttackStatus" Location="Ability" TimeUse="0.0625"/>
         </Cost>
         <EditorCategories value="AbilityorEffectType:Units"/>
         <CmdButtonArray index="Execute" DefaultButtonFace="SCOBAAutoAttackStatus"/>
@@ -307,7 +379,7 @@
          with the SCOBASquadDriven behavior; the hero's original is unchanged. -->
     <CAbilEffectTarget id="SCOBASquadAttackStatus" parent="SCOBAAutoAttackStatus">
         <Cost index="0">
-            <Cooldown Link="Abil/SCOBASquadAttackStatus" Location="Ability" TimeUse="1"/>
+            <Cooldown Link="Abil/SCOBASquadAttackStatus" Location="Ability" TimeUse="0.0625"/>
         </Cost>
         <CmdButtonArray index="Execute" DefaultButtonFace="SCOBAAutoAttackStatus" State="Restricted" Requirements="SCOBASquadDriven"/>
     </CAbilEffectTarget>

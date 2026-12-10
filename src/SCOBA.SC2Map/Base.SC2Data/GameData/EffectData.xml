@@ -159,17 +159,9 @@
         <Death value="Normal"/>
     </CEffectDamage>
     <CEffectSet id="SCOBAWeaponAttackDummy"/>
-    <!-- Cooldown clock on the Weapon Attack button. Each hero weapon shot
-         sets the button cooldown to the weapon period. -->
-    <CEffectModifyUnit id="SCOBAAttackCooldown10">
-        <ImpactUnit Value="Caster"/>
-        <Cost Abil="SCOBAAutoAttackStatus,Execute" CooldownOperation="Set" CooldownTimeUse="1"/>
-    </CEffectModifyUnit>
-    <!-- Tosh 0.15 s (operator 2026-11-27; was 0.1, before that 0.25); his shots used SCOBAAttackCooldown10. -->
-    <CEffectModifyUnit id="SCOBAAttackCooldown01">
-        <ImpactUnit Value="Caster"/>
-        <Cost Abil="SCOBAAutoAttackStatus,Execute" CooldownOperation="Set" CooldownTimeUse="0.15"/>
-    </CEffectModifyUnit>
+    <!-- No button clock in data: fixed clocks (1 s, 0.15 s) missed the real
+         weapon cooldown (operator 2026-12-10). The script mirrors it
+         (systems/attack_clock.galaxy). -->
     <!-- Tosh shot damage 1-4 (R-PROG-40, operator 2026-11-30; was 8-12 since
          2026-11-16): Amount plus 0..Random. -->
     <CEffectDamage id="ToshU">
@@ -178,7 +170,6 @@
     </CEffectDamage>
     <CEffectSet id="SCOBAToshShot">
         <EffectArray value="ToshU"/>
-        <EffectArray value="SCOBAAttackCooldown01"/>
     </CEffectSet>
     <!-- TPS aim shot that ends in the air: the Tosh shot with no hit. It
          launches as ToshU does and deals nothing. Its actor
@@ -189,10 +180,8 @@
     </CEffectDamage>
     <CEffectSet id="SCOBAToshAirShot">
         <EffectArray value="SCOBAToshAirU"/>
-        <EffectArray value="SCOBAAttackCooldown01"/>
     </CEffectSet>
     <CEffectCreatePersistent id="RazorTalonsPersistent">
-        <InitialEffect value="SCOBAAttackCooldown10"/>
         <WhichLocation Value="TargetUnitOrPoint"/>
     </CEffectCreatePersistent>
     <!-- Talons swing on the TPS left click (operator 2026-11-23). The script picks the
@@ -206,13 +195,12 @@
         <PeriodicPeriodArray value="0"/>
         <PeriodicPeriodArray value="0.3"/>
     </CEffectCreatePersistent>
-    <!-- Psi Blast shot (operator 2026-11-22): the stock missile beside the
-         button clock, as SCOBAToshShot. PsiBlastLaunchMissile is stock: as
-         its LaunchEffect the clock, an effect on the caster, sat in the
+    <!-- Psi Blast shot (operator 2026-11-22): the stock missile in a set of
+         its own (it held the button clock until 2026-12-10). PsiBlastLaunchMissile
+         is stock: as its LaunchEffect an effect on the caster sat in the
          missile's effect tree, and the missile was drawn at the shooter. -->
     <CEffectSet id="SCOBAPsiBlastShot">
         <EffectArray value="PsiBlastLaunchMissile"/>
-        <EffectArray value="SCOBAAttackCooldown10"/>
     </CEffectSet>
     <!-- Glaive bounces (REQ-AIR-CREEP): air targets with User1 only, like
          SCOBAAirGlaive. These two effects belong to the stock glaive chain.

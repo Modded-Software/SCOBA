@@ -1,0 +1,126 @@
+// Group jitter: the spot of the operator's stuck marks (2026-12-10, bank
+// SCOBAMARKS mark 1 and 2: (114.81, 106.57), heading 21, TPS strafe). The
+// move log showed the hero 0.19 forward, 0.17 back, each loop, a new 30
+// cell move order every second loop. This group walks the same line with
+// the real strafe step and with plain engine orders, and banks every loop.
+// Included before combat.galaxy, which calls gf_DbgJitterGroup.
+
+const fixed c_DBG_JIT_X = 112.9;     // 2 cells before the marks on the heading
+const fixed c_DBG_JIT_Y = 105.9;
+const fixed c_DBG_JIT_HEADING = 21.0;
+const int c_DBG_JIT_LOOPS = 48;      // 3 s
+
+string gf_DbgJitPt (point lp_p) {
+    return FixedToString(PointGetX(lp_p), 2) + ";" + FixedToString(PointGetY(lp_p), 2);
+}
+
+// One loop row: position, order count, the order's point, its path cost.
+string gf_DbgJitRow (unit lp_u) {
+    point lv_at = UnitGetPosition(lp_u);
+    order lv_o;
+    point lv_t;
+    string lv_r = gf_DbgJitPt(lv_at) + " n" + IntToString(UnitOrderCount(lp_u));
+
+    if (UnitOrderCount(lp_u) > 0) {
+        lv_o = UnitOrder(lp_u, 0);
+        lv_t = OrderGetTargetPoint(lv_o);
+        if (lv_t != null) {
+            lv_r = lv_r + " t" + gf_DbgJitPt(lv_t) + " c" + IntToString(PointPathingCost(lv_at, lv_t));
+        }
+    }
+    return lv_r;
+}
+
+// Back steps: loops whose step goes against the heading by over 0.05.
+void gf_DbgJitWalk (string lp_s, int lp_mode, fixed lp_far) {
+    unit lv_hero;
+    point lv_start = Point(c_DBG_JIT_X, c_DBG_JIT_Y);
+    point lv_last;
+    point lv_now;
+    fixed lv_along;
+    fixed lv_total = 0.0;
+    int lv_back = 0;
+    int lv_k;
+    int lv_attacks = 0;
+
+    gv_dbgAnchor = lv_start;
+    gf_DbgKeysReset(lp_s, false);
+    lv_hero = gv_tPSUNIT[1];
+    UnitSetState(lv_hero, c_unitStateInvulnerable, true);
+    UnitSetPosition(lv_hero, lv_start, false);
+    UnitSetFacing(lv_hero, c_DBG_JIT_HEADING, 0.0);
+    CameraSetValue(1, c_cameraValueYaw, c_DBG_JIT_HEADING + 90.0, 0.0, -1, 10.0);
+    if (lp_mode == 0) {
+        // The strafe step as TPS walks: a right hold (no-turn buff).
+        gf_DbgHold(true, false);
+    }
+    Wait(0.25, c_timeGame);
+    lv_last = UnitGetPosition(lv_hero);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "strafe", gf_StrafeMoveActive(1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "noTurn", UnitBehaviorCount(lv_hero, c_SCOBA_NO_TURN_BEHAVIOR));
+    if (lp_mode == 1) {
+        UnitIssueOrder(lv_hero, OrderTargetingPoint(AbilityCommand("move", 0), PointWithOffsetPolar(lv_last, lp_far, c_DBG_JIT_HEADING)), c_orderQueueReplace);
+    }
+    for (lv_k = 0; lv_k < c_DBG_JIT_LOOPS; lv_k += 1) {
+        if (lp_mode == 0) {
+            gf_AimMoveStep(1, c_DBG_JIT_HEADING);
+        }
+        Wait(0.0625, c_timeGame);
+        lv_now = UnitGetPosition(lv_hero);
+        if (UnitOrderHasAbil(lv_hero, "attack")) {
+            lv_attacks += 1;
+        }
+        lv_along = DistanceBetweenPoints(lv_last, lv_now) * Cos(AngleBetweenPoints(lv_last, lv_now) - c_DBG_JIT_HEADING);
+        if (DistanceBetweenPoints(lv_last, lv_now) < 0.001) {
+            lv_along = 0.0;
+        }
+        if (lv_along < -0.05) {
+            lv_back += 1;
+        }
+        lv_total += lv_along;
+        BankValueSetFromString(gv_dbgBank, lp_s, "l" + IntToString(100 + lv_k), gf_DbgJitRow(lv_hero));
+        lv_last = lv_now;
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "backSteps", lv_back);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "heroAttackLoops", lv_attacks);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "along1000", FixedToInt(lv_total * 1000.0));
+    gf_DbgHold(false, false);
+    UnitIssueOrder(lv_hero, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    UnitSetState(lv_hero, c_unitStateInvulnerable, false);
+    BankSave(gv_dbgBank);
+}
+
+// Negative of the fix: a wave unit of the hero's player, not controlled,
+// still takes the gate order on the same line.
+void gf_DbgJitWave (string lp_s) {
+    unit lv_m;
+    int lv_attacks = 0;
+    int lv_k;
+
+    gf_DbgKeysReset(lp_s, false);
+    UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, 1, Point(c_DBG_JIT_X, c_DBG_JIT_Y), c_DBG_JIT_HEADING);
+    lv_m = UnitLastCreated();
+    UnitIssueOrder(lv_m, OrderTargetingPoint(AbilityCommand("move", 0), PointWithOffsetPolar(Point(c_DBG_JIT_X, c_DBG_JIT_Y), 8.0, c_DBG_JIT_HEADING)), c_orderQueueReplace);
+    for (lv_k = 0; lv_k < 32; lv_k += 1) {
+        Wait(0.0625, c_timeGame);
+        if (UnitOrderHasAbil(lv_m, "attack")) {
+            lv_attacks += 1;
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "attackLoops", lv_attacks);
+    UnitRemove(lv_m);
+    BankSave(gv_dbgBank);
+}
+
+void gf_DbgJitterGroup () {
+    point lv_anchor = gv_dbgAnchor;
+
+    // The operator's case: the strafe step, its 30 cell targets.
+    gf_DbgJitWalk("jit_strafe", 0, 0.0);
+    // One engine order 30 ahead, no script step.
+    gf_DbgJitWalk("jit_engine30", 1, 30.0);
+    // One engine order 12 ahead.
+    gf_DbgJitWalk("jit_engine12", 1, 12.0);
+    gf_DbgJitWave("jit_marine");
+    gv_dbgAnchor = lv_anchor;
+}

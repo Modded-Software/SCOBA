@@ -41,51 +41,12 @@
         <ScaleMax value="0.000500,0.000500,0.000500"/>
         <ScaleMin value="0.000500,0.000500,0.000500"/>
     </CModel>
-    <!-- Goliath: look x2.15 is the unit scale tool's (unit_patches.toml,
-         operator 2026-12-09); no hand model scale. Its death stays the hand
-         2x copy below (operator 2026-11-17: 3x rejected), kept by the patch. -->
+    <!-- Goliath: look x2.15 and its 2x death are the unit scale tool's
+         (unit_patches.toml, operator 2026-12-09 and 2026-12-10); no hand
+         model scale and no hand death copy. -->
     <CModel id="Goliath">
         <!-- Footstep events: generated into the built map by
              scripts/footfall/fx.py. The effect models are shared sizes. -->
-    </CModel>
-    <!-- 2x slow copy of GoliathDeath, built by scripts/slow_death_assets.py. -->
-    <!-- No AnimSpeed, no low model. The stock sound events are kept, times x2. -->
-    <CModel id="GoliathDeathSlow" parent="UnitDeath">
-        <Model value="Assets\Units\Terran\GoliathDeath\GoliathDeathSlow.m3"/>
-        <EditorCategories value="Race:Terran"/>
-        <!-- The live model's stock 0.65: under the actor's x2.15 the wreck is
-             drawn as large as the Goliath (1.4, as before 2026-12-09). -->
-        <ScaleMax value="0.650000,0.650000,0.650000"/>
-        <ScaleMin value="0.650000,0.650000,0.650000"/>
-        <Occlusion value="Show"/>
-        <Events>
-            <Anim value="Death,00"/>
-            <Name value="GoliathDeathFXA"/>
-            <Type value="Sound"/>
-            <Time value="0.020000"/>
-            <Payload value="Goliath_DeathFXA"/>
-        </Events>
-        <Events>
-            <Anim value="Death,01"/>
-            <Name value="GoliathDeathFXA"/>
-            <Type value="Sound"/>
-            <Time value="0.020000"/>
-            <Payload value="Goliath_DeathFXA"/>
-        </Events>
-        <Events>
-            <Anim value="Death,00"/>
-            <Name value="GoliathDeathFXB"/>
-            <Type value="Sound"/>
-            <Time value="4.000000"/>
-            <Payload value="Goliath_DeathFXB"/>
-        </Events>
-        <Events>
-            <Anim value="Death,02"/>
-            <Name value="GoliathDeathFXB"/>
-            <Type value="Sound"/>
-            <Time value="1.740000"/>
-            <Payload value="Goliath_DeathFXB"/>
-        </Events>
     </CModel>
     <CModel id="HeroNukeExplode">
         <ScaleMax value="3.000000,3.000000,3.000000"/>

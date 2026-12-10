@@ -65,7 +65,7 @@ Implementation lives in
 | --- | --- |
 | R-UPG-10 | The hero upgrades MUST be the nine of the table below, with these ranks and open levels. |
 | R-UPG-11 | Rank 1 MUST need the open level: a hero below it MUST NOT be able to buy. The later ranks need no higher level. |
-| R-UPG-12 | Rank r MUST cost the open level x 100 x 2^(r - 1) in minerals and the same in gas. Open level 3: 300, 600, 1200. Open level 5: 500 up to 32000 at rank 7. Exception: Ammunition rank 1 MUST cost 300 minerals and 300 gas (operator 2026-12-02); its ranks 2 to 7 keep the rule. |
+| R-UPG-12 | Rank r MUST cost the open level x 100 x 2^(r - 1) in minerals and the same in gas. Open level 3: 300, 600, 1200. Open level 5: 500 up to 32000 at rank 7. Exception: Ammunition rank r MUST cost round(100 x 1.25^(r - 1)) minerals and the same in gas, rounded half up: 100, 125, 156, 195, 244, 305, 381 up to 8674 at rank 21, 42,967 for all 21 (operator 2026-12-09; was 300 for rank 1 and the rule after, operator 2026-12-02). |
 | R-UPG-13 | Hero upgrades are the commander's. They MUST act on Tosh only. Kerrigan and the Alt+3 / Alt+4 test units MUST get nothing from them. |
 | R-UPG-14 | The ranks MUST be kept in the hero save (REQ-PROGRESSION 3.6) and written at once on a buy. At the start of a game they MUST be read with the rest of the save. Tosh MUST have their effects from the moment he is bound: at the start, after a return, after a switch back to him. |
 | R-UPG-15 | A saved rank below 0 MUST become 0. A saved rank above the upgrade's last MUST become the last. A seat with no save starts with no rank. |
@@ -78,7 +78,7 @@ Implementation lives in
 | Dash | 3 | 3 | 300 |
 | Damage Reduction | 7 | 5 | 500 |
 | Ability Energy Cost Reduction | 7 | 5 | 500 |
-| Ammunition | 7 | 5 | 500 |
+| Ammunition | 21 | 5 | 100 |
 | Stun Grenades | 5 | 11 | 1100 |
 | Explosive Grenades | 5 | 13 | 1300 |
 | Burning Grenades | 5 | 15 | 1500 |
@@ -90,7 +90,7 @@ Implementation lives in
 | --- | --- |
 | R-UPG-20 | Damage Reduction: each rank MUST take 5 % off every damage Tosh takes. The ranks add: 35 % at rank 7. |
 | R-UPG-21 | Ability Energy Cost Reduction: each rank MUST take 5 % of the data cost off the energy cost of every ability of Tosh. The ranks add: 35 % at rank 7. An ability with no energy cost stays as it is. The energy is not paid and given back: the cost itself is lower. |
-| R-UPG-22 | Ammunition: each rank MUST add 1 to the base damage of Tosh's weapon. A hit at rank r is 1 + r to 4 + r before the victim's armor: 8 to 11 at rank 7. The random part stays 0 to 3. This changes R-PROG-40, which holds for rank 0. |
+| R-UPG-22 | Ammunition: each rank MUST add 1 to the base damage of Tosh's weapon. A hit at rank r is 1 + r to 4 + r before the victim's armor: 8 to 11 at rank 7, 22 to 25 at rank 21 (21 ranks, operator 2026-12-09). The random part stays 0 to 3. This changes R-PROG-40, which holds for rank 0. |
 
 ### 3.4 Grenades
 
@@ -172,7 +172,7 @@ Each is the agent's reading or proposal. The operator has not confirmed it.
 
 | ID | Point |
 | --- | --- |
-| O-UPG-20 | The economy is not balanced. All hero ranks together cost 318,400 minerals and as much gas. A bounty is 10 % of the victim's cost (R-PROG-21): 5 minerals for a Marine. The wallet carries over, so the ranks are bought over many games. |
+| O-UPG-20 | The economy is not balanced. All hero ranks together cost 298,067 minerals and as much gas (318,400 before Ammunition's 21 ranks of 2026-12-09). A bounty is 10 % of the victim's cost (R-PROG-21): 5 minerals for a Marine. The wallet carries over, so the ranks are bought over many games. |
 | O-UPG-21 | A player on Kerrigan or an Alt+3 / Alt+4 test unit can still buy hero ranks. They act when Tosh is played again. |
 | O-UPG-22 | Dash values, proposed: 3, 4.5 and 6 far at ranks 1, 2 and 3 (operator 2026-12-05: shorter, scaled together; 4, 6 and 8 before); 0.25 s long; the arc 0.25 high; the trail copy starts at opacity 0.75 and fades linearly. The leg trail: 45 degrees at the hips along the body, 35 sideways, reached in 0.08 s. |
 | O-UPG-23 | Replaced by R-UPG-56 (operator 2026-12-05): a dash no longer starts in a jump. |

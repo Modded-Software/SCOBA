@@ -392,10 +392,10 @@ not repeated here.
   release no longer targets. PNC left click is unchanged. F has no swing;
   Order mode and hire are Ctrl + E only (`input.galaxy`).
 - `gf_TalonsSwing` acts only for `KerriganSCOBA`, alive, with the
-  `SCOBA/Attack` cooldown at 0. It runs the button clock
-  `SCOBAAttackCooldown10` and adds the `RazorTalons` cooldown (1 s; its
-  `Period` is 1 too, for the auto twin; operator 2026-11-23), as
-  the aim shot does. It does not stop a walk. Other heroes do nothing.
+  `SCOBA/Attack` cooldown at 0. It adds the `RazorTalons` cooldown (1 s;
+  its `Period` is 1 too, for the auto twin; operator 2026-11-23), as the
+  aim shot does, then sets the button ring from it (`gf_AttackClockShot`,
+  SPEC-POINT-AND-CLICK 5.9). It does not stop a walk. Other heroes do nothing.
 - The arc is picked in script (`gf_TalonsInSwing`): an enemy, ground,
   neither hidden, dead, in stasis nor invulnerable, within 1 edge to edge
   (`c_SCOBA_TALONS_REACH`), its centre within 45 degrees of her facing
@@ -430,8 +430,8 @@ not repeated here.
 - R-TPS-64: Psi Blast is a stock projectile (operator 2026-11-22: no
   special handling). The map does not override `PsiBlastLaunchMissile`.
   `QueenOfBladesPsiBlast` fires `SCOBAPsiBlastShot`, a set of the stock
-  missile and the button clock `SCOBAAttackCooldown10`, as Tosh's
-  `SCOBAToshShot`. Before, the clock was the missile's `LaunchEffect`:
+  missile only (the button clock `SCOBAAttackCooldown10` sat beside it
+  until 2026-12-10). Before, that clock was the missile's `LaunchEffect`:
   the missile was drawn from the shooter's feet to its head, with any
   shooter (T41). The stock impact `TargetUnit` gives `PsiBlastDamage`
   the target unit; the map override `TargetUnitOrPoint` caused T32 (T37)
@@ -702,7 +702,7 @@ not repeated here.
 | `scripts/hitvolumes/` | Volume measurement, Galaxy generator, host ray reference. |
 | `scripts/hitvolumes/camera_heights.py`, `data/camera_heights.galaxy`, `systems/camera/camera_height.galaxy` | Camera target height and arm by unit height (5.10). |
 | `systems/ui_floaters.galaxy` | UI-layer floaters. |
-| `systems/combat_fsm.galaxy` | `gf_AttackOrder` (Point & Click), root rules. |
+| `systems/combat/combat_fsm.galaxy` | `gf_AttackOrder` (Point & Click), root rules. |
 | `systems/combat_cooldown.galaxy` | Weapon effect event: animation, pending shot, single shot. |
 | `systems/targeting.galaxy` | The clicks: `gf_LeftClickTarget`, `gf_TpsLeftClick`, `gf_TpsLeftPress`. |
 | `systems/targeting/ui_target.galaxy` | The UI target: `gf_UnitTargetSet`, `gf_UnitTargetValid`, `gf_UnitTargetAtPoint`. |
@@ -939,8 +939,9 @@ Close Roach out of range (operator 2026-11-27, section 5.8a):
 - `pncprobe/20261127-102904`: group `all`, 0 failures.
 
 Tosh cooldown 0.15 s (operator 2026-11-27: 0.1 was too fast; before that
-0.25): `Tosh` Period and cooldown TimeUse, `SCOBAAttackCooldown01`.
-`mapgen.checks.aim_shot` checks all three against `TOSH_CLOCK`. 0.15 s is 2.4
+0.25): `Tosh` Period and cooldown TimeUse (`SCOBAAttackCooldown01`, the
+fixed button clock, is gone since 2026-12-10).
+`mapgen.checks.aim_shot` checks both against `TOSH_PERIOD`. 0.15 s is 2.4
 game loops. Galaxy fixed point holds it as 614 / 4096, so a read in ms gives
 149 or 150. The clock checks allow one loop below 0. No run at 0.15 s yet.
 

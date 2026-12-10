@@ -24,117 +24,6 @@ void gf_DbgAutoRun (string lp_section, fixed lp_dx, fixed lp_wait) {
     gf_DbgSnap(lp_section, "tend");
 }
 
-// Pose hold (R-PNC-80). The sample helpers are in common.galaxy.
-// gf_DbgUseKerrigan is declared in combat_cam.galaxy (included first).
-
-// "len/rem" ms of the attack bracket on the hero's main actor.
-string gf_DbgAttackClip (bool lp_scaled) {
-    generichandle lv_q;
-
-    AnimLengthQueryByName(libNtve_gf_MainActorofUnit(gv_tPSUNIT[1]), c_ANIM_BRACKET_ATTACK, lp_scaled);
-    AnimLengthQueryWait();
-    lv_q = AnimLengthQueryLastCreated();
-    return IntToString(FixedToInt(AnimLengthSync(lv_q) * 1000.0)) + "/" + IntToString(FixedToInt(AnimLengthRemainingSync(lv_q) * 1000.0));
-}
-
-// Tosh attack clip rate (operator 2026-11-17: 2x). Unit: the speed factor
-// for Tosh and Kerrigan weapons. Integration: one Tosh shot, the factor the
-// FSM stored, the attack hold, and the engine's raw and scaled clip lengths.
-void gf_DbgAttackRate () {
-    string lv_s = "attack_rate";
-    int lv_shots;
-
-    gf_DbgReset(lv_s, false, true);
-    BankValueSetFromInt(gv_dbgBank, lv_s, "toshSpeed1000", FixedToInt(gf_AnimAttackSpeed(1, "Tosh") * 1000.0));
-    // The period in fixed point units: ms would round 0.15 s (614 / 4096).
-    BankValueSetFromInt(gv_dbgBank, lv_s, "toshPeriod4096", FixedToInt(StringToFixed(CatalogFieldValueGet(c_gameCatalogWeapon, "Tosh", "Period", 1)) * 4096.0));
-    gf_DbgSpawnOne(lv_s, 3.0, 500.0);
-    lv_shots = gv_aimShotEffectEvents;
-    gf_PncAttack(1, gv_dbgEnemy);
-    BankValueSetFromFlag(gv_dbgBank, lv_s, "shotSeen", gf_DbgWaitShot(lv_shots));
-    BankValueSetFromInt(gv_dbgBank, lv_s, "storedSpeed1000", FixedToInt(gv_animAttackSpeed[1] * 1000.0));
-    BankValueSetFromInt(gv_dbgBank, lv_s, "holdMs", FixedToInt((gv_animAttackUntil[1] - TimerGetElapsed(gv_sCOBA_Clock)) * 1000.0));
-    BankValueSetFromString(gv_dbgBank, lv_s, "clipRaw", gf_DbgAttackClip(false));
-    BankValueSetFromString(gv_dbgBank, lv_s, "clipScaled", gf_DbgAttackClip(true));
-    BankValueSetFromInt(gv_dbgBank, lv_s, "timeScale1000", FixedToInt(c_ANIM_ATTACK_TIME_SCALE * 1000.0));
-    BankSave(gv_dbgBank);
-    // Negative: Kerrigan keeps the weapon-period factor alone.
-    gf_DbgReset(lv_s, false, true);
-    gf_DbgUseKerrigan();
-    BankValueSetFromInt(gv_dbgBank, lv_s, "kerriganSpeed1000", FixedToInt(gf_AnimAttackSpeed(1, "QueenOfBladesPsiBlast") * 1000.0));
-    BankValueSetFromInt(gv_dbgBank, lv_s, "kerriganPeriod4096", FixedToInt(StringToFixed(CatalogFieldValueGet(c_gameCatalogWeapon, "QueenOfBladesPsiBlast", "Period", 1)) * 4096.0));
-    BankSave(gv_dbgBank);
-}
-
-void gf_DbgPoseGroup () {
-    int lv_shots;
-
-    // Single: three commands 1 s apart. The pose holds from the first shot
-    // to the last, then drops after the linger.
-    gf_DbgReset("pose_single_seq", false, true);
-    gf_DbgSpawnOne("pose_single_seq", 3.0, 500.0);
-    gf_DbgPoseStart("pose_single_seq");
-    gf_DbgSnap("pose_single_seq", "t0000");
-    lv_shots = gv_aimShotEffectEvents;
-    gf_PncAttack(1, gv_dbgEnemy);
-    BankValueSetFromFlag(gv_dbgBank, "pose_single_seq", "shot1Seen", gf_DbgWaitShot(lv_shots));
-    gf_DbgSnap("pose_single_seq", "tshot1");
-    gf_DbgPoseSample("pose_single_seq", 16);
-    lv_shots = gv_aimShotEffectEvents;
-    gf_PncAttack(1, gv_dbgEnemy);
-    BankValueSetFromFlag(gv_dbgBank, "pose_single_seq", "shot2Seen", gf_DbgWaitShot(lv_shots));
-    gf_DbgSnap("pose_single_seq", "tshot2");
-    gf_DbgPoseSample("pose_single_seq", 16);
-    lv_shots = gv_aimShotEffectEvents;
-    gf_PncAttack(1, gv_dbgEnemy);
-    BankValueSetFromFlag(gv_dbgBank, "pose_single_seq", "shot3Seen", gf_DbgWaitShot(lv_shots));
-    gf_DbgSnap("pose_single_seq", "tshot3");
-    gf_DbgPoseSample("pose_single_seq", 16);
-    gf_DbgSnap("pose_single_seq", "thold");
-    Wait(3.0, c_timeGame);
-    gf_DbgSnap("pose_single_seq", "ttail");
-
-    // Auto: the pose holds through the whole attack.
-    gf_DbgReset("pose_auto", true, true);
-    lv_shots = gv_aimShotEffectEvents;
-    gf_DbgSpawnOne("pose_auto", 3.0, 500.0);
-    gf_DbgPoseStart("pose_auto");
-    BankValueSetFromFlag(gv_dbgBank, "pose_auto", "shot1Seen", gf_DbgWaitShot(lv_shots));
-    gf_DbgSnap("pose_auto", "t0000");
-    gf_DbgPoseSample("pose_auto", 64);
-    gf_DbgSnap("pose_auto", "tend");
-
-    // Cancel drops the pose at once.
-    gf_DbgReset("pose_cancel", false, true);
-    gf_DbgSpawnOne("pose_cancel", 3.0, 500.0);
-    lv_shots = gv_aimShotEffectEvents;
-    gf_PncAttack(1, gv_dbgEnemy);
-    BankValueSetFromFlag(gv_dbgBank, "pose_cancel", "shot1Seen", gf_DbgWaitShot(lv_shots));
-    Wait(0.3, c_timeGame);
-    gf_DbgSnap("pose_cancel", "t0000");
-    gf_PncCancel(1);
-    Wait(0.25, c_timeGame);
-    gf_DbgSnap("pose_cancel", "tend");
-
-    // Negative: no attack, no pose.
-    gf_DbgReset("pose_idle", false, true);
-    gf_DbgSpawnOne("pose_idle", 3.0, 500.0);
-    gf_DbgPoseStart("pose_idle");
-    gf_DbgSnap("pose_idle", "t0000");
-    gf_DbgPoseSample("pose_idle", 32);
-    gf_DbgSnap("pose_idle", "tend");
-
-    // Negative: Kerrigan is unchanged. No pose after her attack clip.
-    gf_DbgReset("pose_kerrigan", false, true);
-    gf_DbgUseKerrigan();
-    gf_DbgSpawnOne("pose_kerrigan", 3.0, 500.0);
-    gf_DbgSnap("pose_kerrigan", "t0000");
-    lv_shots = gv_aimShotEffectEvents;
-    gf_PncAttack(1, gv_dbgEnemy);
-    BankValueSetFromFlag(gv_dbgBank, "pose_kerrigan", "shot1Seen", gf_DbgWaitShot(lv_shots));
-    Wait(1.0, c_timeGame);
-    gf_DbgSnap("pose_kerrigan", "tend");
-}
 
 // Switch to Kerrigan after a reset. The switch copies both toggles.
 void gf_DbgUseKerrigan () {
@@ -400,6 +289,20 @@ bool gt_DbgTest_Func (bool testConds, bool runActions) {
         // The stuck recorder of the map (combat_keys_stuck.galaxy).
         gf_DbgKeysStuckGroup();
     }
+    if (gf_DbgGroup("skillstuck")) {
+        // A skill cast behind the hero under the no-turn buff
+        // (combat_skillstuck.galaxy; operator 2026-12-10, move log).
+        gf_DbgSkillStuckGroup();
+    }
+    if (gf_DbgGroup("mark")) {
+        // The stuck marker of the map, key M (combat_mark.galaxy;
+        // systems/recorders/move_log_mark; operator 2026-12-10).
+        gf_DbgMarkGroup();
+    }
+    if (gf_DbgGroup("jitter")) {
+        // The operator's stuck spot (combat_jitter.galaxy; 2026-12-10).
+        gf_DbgJitterGroup();
+    }
     if (gf_DbgGroup("hold")) {
         // Right hold: facing locked to the camera yaw. S backpedals.
         gf_DbgHoldMove("hold_right_back", true, false);
@@ -431,10 +334,47 @@ bool gt_DbgTest_Func (bool testConds, bool runActions) {
         UnitIssueOrder(gv_tPSUNIT[1], OrderTargetingUnit(AbilityCommand("SCOBAAutoAttackStatus", 0), gv_dbgEnemy), c_orderQueueReplace);
         // The clocks in the loop that saw the shot (0.15 s Tosh period).
         gf_DbgClockRead("weapon_button", "tclock", lv_shots);
+        gf_DbgRingRead("weapon_button", "r0000");
         Wait(0.25, c_timeGame);
         gf_DbgSnap("weapon_button", "t0500");
         Wait(2.5, c_timeGame);
         gf_DbgSnap("weapon_button", "tend");
+
+        // The ring is the real cooldown (operator 2026-12-10). Kerrigan's
+        // Psi Blast period is 1 s, as the old fixed ring (run
+        // combat/20261210-080507); the map's ATTACKSPEED buff (x1.5) makes
+        // it shorter. Read at the shot and 0.5 s and 1.0 s after it.
+        // Negatives: no old 1 s ring; after the period the ring is over.
+        gf_DbgReset("button_ring", false, true);
+        gf_DbgUseKerrigan();
+        UnitBehaviorAdd(gv_tPSUNIT[1], "ATTACKSPEED", gv_tPSUNIT[1], 1);
+        BankValueSetFromInt(gv_dbgBank, "button_ring", "speedBuff", UnitBehaviorCount(gv_tPSUNIT[1], "ATTACKSPEED"));
+        gf_DbgSpawnOne("button_ring", 3.0, 500.0);
+        lv_shots = gv_aimShotEffectEvents;
+        UnitIssueOrder(gv_tPSUNIT[1], OrderTargetingUnit(AbilityCommand("SCOBAAutoAttackStatus", 0), gv_dbgEnemy), c_orderQueueReplace);
+        gf_DbgClockRead("button_ring", "tclock", lv_shots);
+        gf_DbgRingRead("button_ring", "r0000");
+        Wait(0.5, c_timeGame);
+        gf_DbgRingRead("button_ring", "r0500");
+        Wait(0.5, c_timeGame);
+        gf_DbgRingRead("button_ring", "r1000");
+        Wait(1.5, c_timeGame);
+        gf_DbgRingRead("button_ring", "r2500");
+        gf_DbgSnap("button_ring", "tend");
+
+        // The ring starts full at attack start (operator 2026-12-10: set at
+        // the shot it read 37 of Tosh's 150 ms). One press, one shot; the
+        // ring read every loop for 1 s.
+        gf_DbgReset("button_start", false, true);
+        gf_DbgSpawnOne("button_start", 3.0, 500.0);
+        lv_shots = gv_aimShotEffectEvents;
+        UnitIssueOrder(gv_tPSUNIT[1], OrderTargetingUnit(AbilityCommand("SCOBAAutoAttackStatus", 0), gv_dbgEnemy), c_orderQueueReplace);
+        gf_DbgRingMax("button_start", 16, lv_shots);
+
+        // Raw: the ring natives on an idle Tosh (no assertion on them).
+        gf_DbgReset("button_probe", false, true);
+        Wait(0.5, c_timeGame);
+        gf_DbgRingProbe("button_probe");
     }
     if (gf_DbgGroup("switch")) {
         // Hero switch keeps both toggles.

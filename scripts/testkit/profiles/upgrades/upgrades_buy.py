@@ -282,7 +282,7 @@ def check_buy_refuse(checks: Checks) -> None:
 
 
 def check_buy_order(checks: Checks) -> None:
-    """R-UPG-6: seven buys are ranks 1 to 7, each cost taken once; an eighth does nothing."""
+    """R-UPG-6: Ammunition bought to the last rank (21), each cost taken once; one more does nothing."""
     s = "buy_order"
     top = HERO_ROWS[ROW_AMMO][1]
     state_raw(checks, s, tuple(f"b{n}" for n in range(top + 2)))

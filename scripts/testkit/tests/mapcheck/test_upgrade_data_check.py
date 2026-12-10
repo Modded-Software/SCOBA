@@ -124,12 +124,21 @@ class UpgradeDataTest(unittest.TestCase):
     def test_upgrade_for_another_body(self) -> None:
         problems = self.data(
             "UpgradeData.xml",
-            '<MaxLevel value="7"/>\n        <AffectedUnitArray value="ToshSCOBA"/>\n'
+            '<MaxLevel value="21"/>\n        <AffectedUnitArray value="ToshSCOBA"/>\n'
             '        <EffectArray Reference="Effect,ToshU',
-            '<MaxLevel value="7"/>\n        <AffectedUnitArray value="KerriganSCOBA"/>\n'
+            '<MaxLevel value="21"/>\n        <AffectedUnitArray value="KerriganSCOBA"/>\n'
             '        <EffectArray Reference="Effect,ToshU',
         )
         self.fails(problems, "SCOBAUpgAmmo", "KerriganSCOBA", "commander")
+
+    def test_ammunition_left_at_seven_levels(self) -> None:
+        # Operator 2026-12-09: Ammunition has 21 ranks; the data at 7 fails.
+        self.fails(
+            self.data("UpgradeData.xml", '<MaxLevel value="21"/>', '<MaxLevel value="7"/>'),
+            "SCOBAUpgAmmo",
+            "MaxLevel 7",
+            "21 ranks",
+        )
 
     def test_row_names_an_unknown_constant(self) -> None:
         self.fails(

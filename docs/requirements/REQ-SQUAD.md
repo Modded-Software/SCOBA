@@ -58,3 +58,8 @@ revive verified on engine state. The portrait looks (translucent slots,
 left margin, hover) and the indicator's command-card form are operator
 checks. Each row gets an in-game test before it is reported working
 (AGENTS.md).
+
+R-SQUAD-9, 2026-12-10: a driven member's button press fires one shot and
+the indicator's ring is the member's real cooldown, started at attack
+start (run `squad/20261210-085752`, failures 0; hero: `combat/20261210-085509`,
+failures 0). How the ring draws is an operator check.

@@ -60,7 +60,7 @@ const fixed c_UPG_DIM = 45.0;       // percent of the icon's colour
 const string c_UPG_COMMANDER = "ToshSCOBA";     // hero upgrades act on this body only (R-UPG-13)
 const int c_UPG_PLAYERS = 8;        // the size of the per-player arrays
 const int c_UPG_ROWS = 160;         // rows of both tabs
-const int c_UPG_RANKS = 8;          // the rank is the index: 1 to 7
+const int c_UPG_RANKS = 22;         // the rank is the index: 1 to 21
 const int c_UPG_SLOTS = 15;         // cells of the card: c_UPG_COLS x c_UPG_CARD_ROWS
 const int c_UPG_GROUPS = 20;        // groups of the Army tab, both races
 const int c_UPG_NO_ROW_ID = -1;
@@ -76,9 +76,10 @@ const int c_UPG_ARMY_RACE = c_UPG_RACE_TERRAN;
 const int c_UPG_COST_LEVEL = 0;     // open level x c_UPG_COST_STEP x 2^(rank - 1)
 const int c_UPG_COST_DATA = 1;      // the row's own numbers
 const int c_UPG_COST_STEP = 100;
-// Ammunition rank 1 costs this in minerals and in gas, not the formula's
-// 500 (operator 2026-12-02). Ranks 2 to 7 keep the formula.
-const int c_UPG_AMMO_FIRST_COST = 300;
+// Ammunition has its own costs, c_UPG_COST_DATA (operator 2026-12-09):
+// 21 ranks, rank r costs round(100 x 1.25^(r - 1)) in minerals and the
+// same in gas: 100, 125, 156 ... 8674. The numbers: gf_UpgAmmoCosts
+// (systems/upgrades/table).
 const int c_UPG_RES_MINERALS = 0;
 const int c_UPG_RES_VESPENE = 1;
 

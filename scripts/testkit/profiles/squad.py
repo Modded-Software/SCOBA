@@ -13,8 +13,9 @@ from testkit.checks import Checks
 from testkit.map_builder import TestMapSpec
 from testkit.runner import TestContext, TestRunSpec
 
-from .bank_checks import _report
+from .bank_checks import _delta, _report
 from .registry import PROFILE_BANKS, profile_output
+from .tps_shot import RING_SLACK_MS, ring_matches
 
 ROOT = project_root()
 
@@ -52,8 +53,8 @@ OPEN_START = 2
 ARM_TOL_100 = 30
 # The hero holds: it moves less than half a unit while a member is driven.
 HOLD_MAX_100 = 50
-# AbilData SCOBASquadAttackStatus Cost Cooldown TimeUse.
-BUTTON_CD_MS = 1000
+# UnitWeaponPeriod reads game loops (run combat/20261210-080507).
+WEAPON_LOOPS = 16
 
 
 def _close(checks: Checks, where: tuple[str, str], keys: tuple[str, str], tol: int) -> None:
@@ -333,19 +334,51 @@ def _check_button(checks: Checks) -> None:
     checks.eq(s, "pressed", "AExec", 1)
     for t in ("t0", "pressed", "released"):
         checks.eq(s, t, "BExec", 0)
-    # A press: one member attack, no hero shot; the weapon fires.
+    # A press: one member shot by the aim shot path (an attack order was
+    # refused on a driven member: runs squad/20261210-042112, -081910).
     checks.eq(s, "pressed", "ButtonAttacks", 1)
+    fired = _delta(checks, s, "driven", "pressed", "FireShots")
+    _report(checks, f"{s} the press fired one shot", fired == 1, f"FireShots delta={fired}")
     life0 = checks.num(s, "", "EnemyLife0")
     life = checks.num(s, "later", "EnemyLife")
     hurt = life0 is not None and life is not None and life < life0
     _report(checks, f"{s} the press hurt the target", hurt, f"life0={life0} later={life}")
-    # The ring: the button's own press cooldown (AbilData, 1 s) runs after a
-    # press and is idle before. No script writes it (mapgen/checks/aim_shot).
-    cd_keys = ("pressedButtonCdMs", "laterButtonCdMs", "pressedWeaponCdMs", "pressedExecCdMs", "pressedHeroAbilCdMs")
-    checks.raw(s, "", cd_keys)
-    checks.eq(s, "driven", "ButtonCdMs", 0)
+    # The ring: the Marine's real cooldown (operator 2026-12-10; it was the
+    # button's own 1 s press cost). The press costs one loop.
+    cd_keys = ("pressedButtonCdMs", "laterButtonCdMs", "later2ButtonCdMs", "pressedWeaponCdMs", "pressedExecCdMs")
+    checks.raw(s, "", (*cd_keys, "pressedHeroAbilCdMs"))
+    snap_raw = (
+        "LeftMs",
+        "PeriodMs",
+        "WeaponCdMs",
+        "AAttackCdMs",
+        "FireShots",
+        "ButtonAttacks",
+        "AttackOrder",
+        "AOrders",
+    )
+    for t in ("driven", "pressed", "later", "later2", "far0", "far"):
+        checks.raw(s, t, (*snap_raw, "BButtonCdMs", "BWeaponCdMs"))
+        ring_matches(checks, s, t, "ButtonCdMs", "LeftMs")
+        # Negative: the undriven Marine's button gets no ring.
+        checks.at_most(s, t, "BButtonCdMs", 0)
+    # No ring before the press. Below 0 is an expired clock's last step
+    # (run squad/20261210-081910: -13), not a running ring.
+    checks.at_most(s, "driven", "ButtonCdMs", 0)
     cd = checks.num(s, "pressed", "ButtonCdMs")
-    _report(checks, f"{s} pressed the ring runs", cd is not None and 0 < cd <= BUTTON_CD_MS, f"ButtonCdMs={cd}")
+    loops = checks.num(s, "pressed", "PeriodMs")
+    # UnitWeaponPeriod is in game loops: ms = loops x 1000 / 16.
+    period = None if loops is None else loops / WEAPON_LOOPS
+    runs = cd is not None and period is not None and 0 < cd <= period + RING_SLACK_MS
+    _report(checks, f"{s} pressed the ring runs within the weapon period", runs, f"ButtonCdMs={cd} periodMs={period}")
+    # Negative: a press while the weapon cools fires nothing.
+    again = _delta(checks, s, "pressed", "later", "FireShots")
+    _report(checks, f"{s} a press on cooldown fires nothing", again == 0, f"FireShots delta={again}")
+    checks.eq(s, "later", "ButtonAttacks", 1)
+    # Negative: out of range, no shot and no ring.
+    far = _delta(checks, s, "far0", "far", "FireShots")
+    _report(checks, f"{s} an out of range press fires nothing", far == 0, f"FireShots delta={far}")
+    checks.at_most(s, "far", "ButtonCdMs", 0)
     # Released: hidden again, the stock buttons back.
     checks.eq(s, "released", "ADriven", 0)
     checks.true(s, "released", "AHidden")

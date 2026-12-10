@@ -138,6 +138,20 @@ class HeroDataTest(unittest.TestCase):
         weapons = report.catalog(SRC_MAP, "WeaponData.xml")
         passes(hero_data.check_hero_weapons, weapons, report.read(SRC_MAP / report.GAMEDATA / "BehaviorData.xml"))
         passes(hero_data.check_attack_clock, report.catalog(SRC_MAP, "EffectData.xml"), weapons)
+        passes(hero_data.check_skill_arcs, report.catalog(SRC_MAP, "AbilData.xml"))
+
+    def test_a_skill_without_arc_360_fails(self) -> None:
+        skills = hero_data.TARGETED_SKILLS
+        full = "".join(f'<CAbilEffectTarget id="{a}"><Arc value="360"/></CAbilEffectTarget>' for a in skills)
+        passes(hero_data.check_skill_arcs, catalog(full))
+        # Negative: MindBlast with the stock facing (no Arc) fails.
+        rest = "".join(f'<CAbilEffectTarget id="{a}"><Arc value="360"/></CAbilEffectTarget>' for a in skills[:-1])
+        narrow = rest + f'<CAbilEffectTarget id="{skills[-1]}"><Arc value="90"/></CAbilEffectTarget>'
+        self.assertIn("Arc 360", failure(hero_data.check_skill_arcs, catalog(narrow)))
+        missing = full.replace(
+            '<CAbilEffectTarget id="MindBlast"><Arc value="360"/>', '<CAbilEffectTarget id="MindBlast">'
+        )
+        self.assertIn("MindBlast must cast in any facing", failure(hero_data.check_skill_arcs, catalog(missing)))
 
     def test_stand_root(self) -> None:
         passes(hero_data.check_stand_root, catalog(STAND_ROOT.format(extra="")))

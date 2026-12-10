@@ -9,6 +9,11 @@
 //   the short state of the last c_MOVELOG_STUCK_ROWS loops, and `edges`:
 //   the input edges kept by systems/recorders/move_log_keys.
 // - `free`: the hero travels again with the key still down.
+// - `shook`: the keys never changed for the window, the path is at least
+//   c_MOVELOG_WALK long, but the net displacement is under c_MOVELOG_STILL:
+//   the hero steps back and forth (operator 2026-12-10, the X gate bounce;
+//   `stuck` alone missed it, the path sum reads as a walk). Its `free`
+//   comes when the net travel returns or a key changes.
 // - `released`: every key went up while it stood.
 // - `keys`: the script key state differs from the key events.
 // - `mark`: key M. The state now, then `before` (the last c_MOVELOG_RING
@@ -25,6 +30,8 @@ const int c_MOVELOG_LOOPS = 8;       // 0.5 s: the stuck window
 const int c_MOVELOG_KEY_LOOPS = 2;   // loops of differing key state
 const fixed c_MOVELOG_POLL = 0.0625;
 const fixed c_MOVELOG_STILL = 0.15;  // travel in the window; a walk: about 1.5
+const fixed c_MOVELOG_WALK = 1.0;    // path this long with no net travel: a shake
+const fixed c_MOVELOG_SHAKE_FREE = 0.3;  // net travel that ends a shake (over one bounce)
 const fixed c_MOVELOG_NEAR = 2.5;
 const string c_MOVELOG_BANK = "SCOBAMOVELOG";
 const string c_MOVELOG_SECTION = "movelog";
@@ -47,6 +54,12 @@ string[c_MOVELOG_RING] gv_moveLogRing;
 int gv_moveLogRingAt;
 int gv_moveLogRingN;
 fixed[c_MOVELOG_LOOPS] gv_moveLogStep;  // travel of each loop of the window
+point[c_MOVELOG_LOOPS] gv_moveLogWinPos;   // position of each loop of the window
+int[c_MOVELOG_LOOPS] gv_moveLogWinKeys;    // key bits of each loop of the window
+fixed gv_moveLogNetNow = -1.0;   // net displacement of the window
+bool gv_moveLogKeysSame;         // the window's key bits all equal the current
+bool gv_moveLogShookMode;        // the open stuck case is a shake, not a stand
+int gv_moveLogShooks;
 int gv_moveLogStepAt;
 int gv_moveLogStepN;
 point gv_moveLogLastPos;
@@ -138,6 +151,7 @@ string gf_MoveLogBrief (fixed lp_travel) {
     lv_text = "ms=" + IntToString(FixedToInt(GameGetMissionTime() * 1000.0));
     lv_text = lv_text + " pos=" + FixedToString(PointGetX(lv_at), 2) + ";" + FixedToString(PointGetY(lv_at), 2);
     lv_text = lv_text + " travel=" + FixedToString(lp_travel, 2);
+    lv_text = lv_text + " net=" + FixedToString(gv_moveLogNetNow, 2);
     lv_text = lv_text + " raw=" + IntToString(gv_moveLogRaw);
     lv_text = lv_text + " keys=" + IntToString(gf_MoveLogScriptKeys(lv_p));
     lv_text = lv_text + " flags=" + IntToString(gf_MoveLogBits(gv_fORWARD[lv_p], gv_bACKWARD[lv_p], gv_lEFT[lv_p], gv_rIGHT[lv_p]));
@@ -280,10 +294,16 @@ void gf_MoveLogWriteEdges (string lp_n) {
 // Travel over the stuck window: the length of the path, the sum of the
 // steps of its loops. A turn-around walks out and back: end to end it is
 // no travel (run combat/20261127-162040). -1 until the window is full.
+// Also the net displacement of the window and whether its key bits never
+// changed: a shake (steps back and forth, steady keys) has a long path
+// and no net travel (operator 2026-12-10, the X gate bounce).
 fixed gf_MoveLogTravel (point lp_now) {
     fixed lv_travel = 0.0;
+    int lv_keys = gv_moveLogRaw | (gf_MoveLogScriptKeys(c_MOVELOG_PLAYER) << 4);
     int lv_i;
 
+    gv_moveLogWinPos[gv_moveLogStepAt] = lp_now;
+    gv_moveLogWinKeys[gv_moveLogStepAt] = lv_keys;
     if (!gv_moveLogHasPos) {
         gv_moveLogHasPos = true;
         gv_moveLogLastPos = lp_now;
@@ -301,6 +321,14 @@ fixed gf_MoveLogTravel (point lp_now) {
     for (lv_i = 0; lv_i < c_MOVELOG_LOOPS; lv_i += 1) {
         lv_travel += gv_moveLogStep[lv_i];
     }
+    // The oldest slot: the position c_MOVELOG_LOOPS loops ago.
+    gv_moveLogNetNow = DistanceBetweenPoints(lp_now, gv_moveLogWinPos[gv_moveLogStepAt]);
+    gv_moveLogKeysSame = true;
+    for (lv_i = 0; lv_i < c_MOVELOG_LOOPS; lv_i += 1) {
+        if (gv_moveLogWinKeys[lv_i] != lv_keys) {
+            gv_moveLogKeysSame = false;
+        }
+    }
     return lv_travel;
 }
 
@@ -308,26 +336,45 @@ void gf_MoveLogStuckStep (bool lp_down, fixed lp_travel) {
     string lv_n;
 
     if (!gv_moveLogStuck) {
-        if (gv_moveLogDownLoops < c_MOVELOG_LOOPS || lp_travel < 0.0 || lp_travel >= c_MOVELOG_STILL) {
+        if (gv_moveLogDownLoops < c_MOVELOG_LOOPS || lp_travel < 0.0) {
+            return;
+        }
+        if (lp_travel < c_MOVELOG_STILL) {
+            gv_moveLogShookMode = false;
+            gv_moveLogStucks += 1;
+            lv_n = "n=" + IntToString(gv_moveLogStucks) + " ";
+            gv_moveLogLast = gf_MoveLogState(lp_travel);
+            gf_MoveLogWrite("stuck", lv_n + gv_moveLogLast);
+        }
+        else if (gv_moveLogKeysSame && gv_moveLogNetNow < c_MOVELOG_STILL && lp_travel >= c_MOVELOG_WALK) {
+            // A shake: steady keys, a long path, no net travel.
+            gv_moveLogShookMode = true;
+            gv_moveLogShooks += 1;
+            lv_n = "n=" + IntToString(gv_moveLogShooks) + " ";
+            gv_moveLogLast = gf_MoveLogState(lp_travel);
+            gf_MoveLogWrite("shook", lv_n + gv_moveLogLast);
+        }
+        else {
             return;
         }
         gv_moveLogStuck = true;
-        gv_moveLogStucks += 1;
-        lv_n = "n=" + IntToString(gv_moveLogStucks) + " ";
-        gv_moveLogLast = gf_MoveLogState(lp_travel);
-        gf_MoveLogWrite("stuck", lv_n + gv_moveLogLast);
         gf_MoveLogWriteRing(lv_n, c_MOVELOG_STUCK_ROWS);
         gf_MoveLogWriteEdges(lv_n);
         BankSave(gv_moveLogBank);
         return;
     }
-    lv_n = "n=" + IntToString(gv_moveLogStucks) + " ";
+    if (gv_moveLogShookMode) {
+        lv_n = "n=" + IntToString(gv_moveLogShooks) + " ";
+    }
+    else {
+        lv_n = "n=" + IntToString(gv_moveLogStucks) + " ";
+    }
     if (!lp_down) {
         gv_moveLogStuck = false;
         gf_MoveLogWrite("released", lv_n + gf_MoveLogState(lp_travel));
         BankSave(gv_moveLogBank);
     }
-    else if (lp_travel >= c_MOVELOG_STILL) {
+    else if ((gv_moveLogShookMode && (gv_moveLogNetNow >= c_MOVELOG_SHAKE_FREE || !gv_moveLogKeysSame)) || (!gv_moveLogShookMode && lp_travel >= c_MOVELOG_STILL)) {
         gv_moveLogStuck = false;
         gv_moveLogFrees += 1;
         gf_MoveLogWrite("free", lv_n + gf_MoveLogState(lp_travel));
@@ -391,6 +438,8 @@ bool gt_MoveLogMark_Func (bool testConds, bool runActions) {
     gf_MoveLogWriteRing(lv_n, c_MOVELOG_RING);
     gf_MoveLogWriteEdges(lv_n);
     BankSave(gv_moveLogBank);
+    // The blocker data, kept across launches (systems/recorders/move_log_mark).
+    gf_MoveLogMarkDeep(gv_moveLogLastMark);
     return true;
 }
 

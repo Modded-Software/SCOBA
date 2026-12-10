@@ -451,6 +451,20 @@
         <Radius value="0.3125"/>
         <EnergyStart value="200"/>
         <Speed value="2.6015"/>
+        <!-- The stock Medivac heal in place of `heal` (REQ-LANE-GATES 4,
+             operator 2026-12-10 "stock-like"). `heal` is the hero skill,
+             no autocast (R-PROG-85); the Medic never healed with it (run
+             20261209-214737). The Medic heal's own effect `heal` heals
+             nothing here: Void Story adds DisableMedicHealing to it. A copy
+             of the ability on MedivacHeal's effect healed nothing either;
+             MedivacHeal itself did (run 20261210-032913). Its values are
+             the Medic heal's: 9 life a second, 0.33 energy a life, autocast
+             on; range 4 (the Medic heal 2). Stock slots: stop, Flare, move,
+             heal; stock button 6 is MedicHeal. -->
+        <AbilArray index="3" Link="MedivacHeal"/>
+        <CardLayouts index="0">
+            <LayoutButtons index="6" Face="MedicHeal" Type="AbilCmd" AbilCmd="MedivacHeal,Execute" Row="2" Column="0"/>
+        </CardLayouts>
     </CUnit>
     <CUnit id="MengskBC">
         <LifeStart value="100000"/>

@@ -225,8 +225,20 @@ class NeedsData(ConfigError):
         super().__init__(f"profile {profile} selects its units from the data: pass the unit stack")
 
 
-SELECT_KEYS = ("factor", "visual", "floor", "footprint_owner", "placement_owner", "keep", "base")
+SELECT_KEYS = ("factor", "visual", "floor", "footprint_owner", "placement_owner", "keep", "base", "death")
 KEEP_PARTS = (1, 3)  # "Tag" of the unit, or "kind id tag"
+
+
+def _death(unit: str, value: object, f: float) -> int:
+    """The death slowdown: a declared whole number (a patch, operator choice),
+    else the unit's factor rounded up (R-USC-46)."""
+    if value is None:
+        return max(1, math.ceil(f))
+    if isinstance(value, bool) or not isinstance(value, int | float) or value < 1:
+        raise BadShape(unit, "'death' as a whole number of at least 1")
+    if value != int(value):
+        raise WholeDeath(unit, float(value))
+    return int(value)
 
 
 def _keep(unit: str, value: object) -> tuple[str, ...]:
@@ -307,8 +319,9 @@ def unit_rule(
     actors it creates, its splats and placement ghost), in place of the
     factor (R-USC-42: the Viking). Every other factor stays the unit's.
     `own["keep"]`: the map's hand values that stay; `own["base"]`: declared
-    base values in place of stock. A factor of 1 (a look alone, the
-    Predator) leaves the death to the map.
+    base values in place of stock; `own["death"]`: a declared whole death
+    slowdown in place of ceil(factor) (the Goliath: 2). A factor of 1 (a
+    look alone, the Predator) leaves the death to the map.
     """
     unknown = sorted(set(own) - set(SELECT_KEYS))
     if unknown:
@@ -326,7 +339,7 @@ def unit_rule(
         energy=f,
         weapon=f,
         anim=1.0,
-        death=max(1, math.ceil(f)),
+        death=_death(unit, own.get("death"), f),
         speed=speed_factor(f, factor.air),
         turn=turn_factor(f),
         height=f,

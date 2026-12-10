@@ -1,6 +1,7 @@
 // Module: systems/combat_cooldown
-// Data sets the Weapon Attack button cooldown on each shot.
-// This module only reacts to the fired weapon effect.
+// A hero weapon shot: counters and attack animation. Not the button ring:
+// it starts at attack start (systems/attack_clock); set here, at the shot,
+// it showed what was left, 37 of Tosh's 150 ms (operator 2026-12-10).
 
 string gf_AttackEffectWeapon (string lp_effect) {
     if (lp_effect == c_SCOBA_EFFECT_TOSH || lp_effect == c_SCOBA_EFFECT_TOSH_AIR) {

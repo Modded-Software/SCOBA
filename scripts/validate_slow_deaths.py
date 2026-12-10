@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -21,17 +22,10 @@ HD_COPIES = HD_MODEL_DIR + "\\"
 SLOW_DEATH_MODELS = (
     ("BattlecruiserLokiDeathSlow", ("MengskBC", "DukesRevenge"), True),
     ("LeviathanDeathSlow", ("Leviathan",), True),
-    ("GoliathDeathSlow", ("Goliath",), False),
 )
-
-# Stock GoliathDeath sound event times (s), per (anim, name).
-GOLIATH_EVENT_TIMES = {
-    ("Death,00", "GoliathDeathFXA"): 0.01,
-    ("Death,01", "GoliathDeathFXA"): 0.01,
-    ("Death,00", "GoliathDeathFXB"): 2.0,
-    ("Death,02", "GoliathDeathFXB"): 0.87,
-}
-EVENT_TIME_TOLERANCE = 1e-4  # s
+# The Goliath's death is the unit scale tool's since 2026-12-10 (operator):
+# its copy, size and sound event times (mapgen/unitscale/deathcopy.py).
+TOOL_DEATH_ACTORS = ("Goliath",)
 
 
 def stands_for(model_value: str | None, values: list[str]) -> str | None:
@@ -97,26 +91,6 @@ def check_soundless_model(map_dir: Path, value: str) -> None:
             fail(f"{relative} carries model events {extra}; sounds must stay out")
 
 
-def event_value(model_id: str, event: ET.Element, tag: str) -> str:
-    node = event.find(tag)
-    value = None if node is None else node.get("value")
-    if value is None:
-        fail(f"CModel {model_id} has an event without {tag}")
-    return value
-
-
-def check_event_times(model_id: str, node: ET.Element, stretch: int) -> None:
-    found = {}
-    for event in node.findall("Events"):
-        key = (event_value(model_id, event, "Anim"), event_value(model_id, event, "Name"))
-        found[key] = float(event_value(model_id, event, "Time"))
-    if set(found) != set(GOLIATH_EVENT_TIMES):
-        fail(f"CModel {model_id} events {sorted(found)} differ from the stock {sorted(GOLIATH_EVENT_TIMES)}")
-    for key, base in GOLIATH_EVENT_TIMES.items():
-        if abs(found[key] - base * stretch) > EVENT_TIME_TOLERANCE:
-            fail(f"CModel {model_id} event {key} at {found[key]} s, want {base * stretch} s")
-
-
 def check_death_model(map_dir: Path, models: ET.Element, model_id: str, soundless: bool) -> None:
     """The CModel: a generated slow death model, parent UnitDeath, no speed factor or low model."""
     node = models.find(f"./CModel[@id='{model_id}']")
@@ -132,12 +106,11 @@ def check_death_model(map_dir: Path, models: ET.Element, model_id: str, soundles
     for child in ("AnimSpeed", "LowQualityModel"):
         if node.find(child) is not None:
             fail(f"CModel {model_id} must not define {child}")
-    if soundless:
-        if node.find("Events") is not None:
-            fail(f"CModel {model_id} must not define Events")
-        check_soundless_model(map_dir, value)
-    else:
-        check_event_times(model_id, node, stretch_of(value))
+    if not soundless:
+        fail(f"CModel {model_id}: a hand slow death with sound; sound deaths belong to the unit scale tool")
+    if node.find("Events") is not None:
+        fail(f"CModel {model_id} must not define Events")
+    check_soundless_model(map_dir, value)
 
 
 def check_death_actor(actors: ET.Element, actor_id: str, model_id: str, soundless: bool) -> None:
@@ -156,6 +129,20 @@ def check_death_actor(actors: ET.Element, actor_id: str, model_id: str, soundles
             fail(f"{actor_id} must not also scale death time on the unit actor")
 
 
+def check_tool_death(actors: ET.Element, models: ET.Element, actor_id: str) -> None:
+    """A unit whose death the tool owns: its Normal death is a tool copy with
+    its own size and retimed sound events; no hand death is left."""
+    actor = actors.find(f"./CActorUnit[@id='{actor_id}']")
+    normal = [] if actor is None else [d for d in actor.findall("DeathArray") if d.get("index") == "Normal"]
+    link = normal[0].get("ModelLink") if len(normal) == 1 else None
+    copy = None if link is None else models.find(f"./CModel[@id='{link}']")
+    if copy is None or not re.fullmatch(r"[A-Za-z]+Slow\d+", link or ""):
+        fail(f"{actor_id} Normal death must be the unit scale tool's slow copy, got {link}")
+    for tag in ("ScaleMax", "Events"):
+        if copy.find(tag) is None:
+            fail(f"CModel {link} has no {tag}: the tool's death size and event times are missing")
+
+
 def check_slow_death_data(map_dir: Path) -> None:
     models = ET.parse(map_dir / GAMEDATA / "ModelData.xml").getroot()
     actors = ET.parse(map_dir / GAMEDATA / "ActorData.xml").getroot()
@@ -163,6 +150,8 @@ def check_slow_death_data(map_dir: Path) -> None:
         check_death_model(map_dir, models, model_id, soundless)
         for actor_id in actor_ids:
             check_death_actor(actors, actor_id, model_id, soundless)
+    for actor_id in TOOL_DEATH_ACTORS:
+        check_tool_death(actors, models, actor_id)
 
 
 # (CModel id, generated model it must use).

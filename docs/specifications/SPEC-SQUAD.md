@@ -111,6 +111,13 @@ seat reaches it. Revive: `gf_SquadReviveMin(level) = 50 × level`,
 `gf_SquadAttack(p)` issues one `attack` order on `gv_unitTarget[p]`.
 `gf_SquadAttackCdMs(p)` reads the unit's own first weapon
 (`UnitWeaponPeriodRemaining(u, 1) × 1000`, 0 when no weapon), kept for tests.
+That native returns game loops, 16 per second (run `combat/20261210-080507`):
+the value is 16 times the ms.
+
+The ring of the member's button is the member's real cooldown, set as the
+hero's (`systems/attack_clock.galaxy`, SPEC-POINT-AND-CLICK 5.9; operator
+2026-12-10). It was the button's own 1 s press cost, and no member shot set
+it.
 
 The engine cannot add abilities at runtime, so the build adds them
 (`scripts/mapgen/squad_attack_status.py`, list
@@ -160,13 +167,29 @@ script stops a driven member with a `move` to where it stands
 A driven member has no jump: `gf_JumpPress` rejects the press while
 `gv_squadLimited` is set (R-SQUAD-15).
 
-A press of the member button (`gt_WeaponAttackCmd`, any unit) is one
-`attack` order of the member's own weapon, queued after the press so the
-button's 1 s cooldown ring runs (R-SQUAD-9). A press by any unit other
-than the driven body does nothing.
+A press of the member button (`gt_WeaponAttackCmd`, any unit) is one shot
+of the member's weapon by the aim shot path (`gf_AimShotPressAt`,
+`gf_AimShotFire`; R-SQUAD-9, operator 2026-12-10): its effect at the
+target, its cooldown, its ring. No shot on cooldown, without a weapon, or
+out of range. A press by any unit other than the driven body does nothing.
+It was an `attack` order: the driven Marine's weapon stayed idle and no
+attack order held (runs `squad/20261210-042112`, `-081910`). The stock
+Attack command is hidden on a driven member; a hidden command refuses
+script orders (above).
+
+The shot's cooldown is the weapon's cost cooldown; a stock weapon has
+none, so its period (`UnitWeaponPeriod / 16`): a Marine fires at most
+every 0.86 s, by press or aim. Attack speed buffs did not change
+`UnitWeaponPeriod` (Kerrigan with `ATTACKSPEED`: 16 loops, run
+`combat/20261210-080921`).
+
+[tested] `squad/20261210-085752`: a press fires one shot (`FireShots` +1)
+and hurts the target with Marine B 20 away; the ring reads 610, 360, 110
+ms at 0.25, 0.5, 0.75 s, the time left; a press on cooldown fires nothing;
+an out of range press fires nothing and starts no ring; B's ring stays 0.
 
 Attack auto / single is the attack button's autocast for the hero and the
-member (R-SQUAD-14, `systems/combat_fsm`): a right click on the button
+member (R-SQUAD-14, `systems/combat/combat_fsm`): a right click on the button
 toggles autocast; `gt_AttackAutoCast` sets `SCOBAAttackSingle` to the
 opposite. `gf_AttackSingleSet` sets the autocast back, so the script's own
 switches stay in step. Control applies the member's autocast state (off at

@@ -38,14 +38,6 @@ SLOW_DEATHS = (
         100,
         12.5,
     ),
-    # Goliath: the whole death 2x slower, children included (operator
-    # 2026-11-17; 3x was rejected).
-    (
-        r"mods\liberty.sc2mod\base.sc2assets\assets\units\terran\goliathdeath\goliathdeath.m3",
-        Path("Assets") / "Units" / "Terran" / "GoliathDeath" / "GoliathDeathSlow.m3",
-        2,
-        2,
-    ),
 )
 
 # (CASC entry, target in the map, simulation stretch). Keyframes keep their

@@ -8,6 +8,7 @@ snapshot (gf_UgPanelSnap). The groups are the other modules of this package;
 from __future__ import annotations
 
 import re
+from fractions import Fraction
 
 from testkit.bank import BankValue
 from testkit.checks import Checks
@@ -62,7 +63,7 @@ HERO_ROWS = (
     ("Dash", 3, 3, ""),
     ("Damage Reduction", 7, 5, "SCOBAUpgArmor"),
     ("Ability Energy Cost Reduction", 7, 5, "SCOBAUpgEnergy"),
-    ("Ammunition", 7, 5, "SCOBAUpgAmmo"),
+    ("Ammunition", 21, 5, "SCOBAUpgAmmo"),
     ("Stun Grenades", 5, 11, "SCOBAUpgGrenadeStun"),
     ("Explosive Grenades", 5, 13, "SCOBAUpgGrenadeBlast"),
     ("Burning Grenades", 5, 15, "SCOBAUpgGrenadeBurn"),
@@ -71,8 +72,10 @@ HERO_ROWS = (
 ROW_DOUBLE_JUMP, ROW_DASH, ROW_ARMOR, ROW_ENERGY, ROW_AMMO = 0, 1, 2, 3, 4
 ROW_STUN, ROW_BLAST, ROW_BURN, ROW_ANGEL = 5, 6, 7, 8
 COST_STEP = 100  # c_UPG_COST_STEP (R-UPG-12)
-AMMO_FIRST_COST = 300  # c_UPG_AMMO_FIRST_COST (operator 2026-12-02)
-ALL_HERO_COST = 318400  # every hero rank, one resource (O-UPG-20)
+# Ammunition: rank r costs round(100 x 1.25^(r - 1)) (operator 2026-12-09).
+AMMO_BASE = 100
+AMMO_GROWTH = Fraction(5, 4)
+ALL_HERO_COST = 298067  # every hero rank, one resource (O-UPG-20)
 COMMANDER = "ToshSCOBA"  # c_UPG_COMMANDER (R-UPG-13)
 OTHER_BODY = "KerriganSCOBA"
 
@@ -118,17 +121,25 @@ STATE_KEYS = (
 TICK_MS = 62.5  # one game loop
 
 
+def ammo_cost(rank: int) -> int:
+    """Ammunition rank `rank`: 100 x 1.25^(rank - 1), rounded half up, exact."""
+    return int(AMMO_BASE * AMMO_GROWTH ** (rank - 1) + Fraction(1, 2))
+
+
 def hero_cost(row: int, rank: int) -> int:
     """R-UPG-12: open level x 100 x 2^(rank - 1), minerals and gas each.
-    Ammunition rank 1 is 300 (operator 2026-12-02)."""
-    if row == ROW_AMMO and rank == 1:
-        return AMMO_FIRST_COST
+    Ammunition has its own curve (ammo_cost)."""
+    if row == ROW_AMMO:
+        return ammo_cost(rank)
     return HERO_ROWS[row][2] * COST_STEP << (rank - 1)
 
 
+RANK_SEP = "."  # gf_UgWord: between the rows of a rank list
+
+
 def ranks_word(ranks: dict[int, int]) -> str:
-    """The rank of each hero row as gf_UgState writes it: one digit a row."""
-    return "".join(str(ranks.get(row, 0)) for row in range(len(HERO_ROWS)))
+    """The rank of each hero row as gf_UgState writes it: one number a row, "." between."""
+    return RANK_SEP.join(str(ranks.get(row, 0)) for row in range(len(HERO_ROWS)))
 
 
 def words(checks: Checks, s: str, tag: str, key: str) -> list[str]:

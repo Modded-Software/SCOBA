@@ -98,12 +98,15 @@ def check_armor(checks: Checks) -> None:
 
 
 def check_ammo(checks: Checks) -> None:
-    """R-UPG-22: each rank adds 1 to the base damage of Tosh's shot."""
+    """R-UPG-22: each rank adds 1 to the base damage of Tosh's shot, up to the last rank."""
     s = "passive_ammo"
-    for tag in ("r0", "r1", "r7"):
+    top = HERO_ROWS[ROW_AMMO][1]
+    steps = (("r0", 0), ("r1", 1), ("r7", 7), ("rTop", top))
+    for tag, _rank in steps:
         raw_keys(checks, s, tag, SHOT_KEYS)
+    checks.eq(s, "", "top", top)
     base = _mean(checks, s, "r0")
-    for tag, rank in (("r0", 0), ("r1", 1), ("r7", 7)):
+    for tag, rank in steps:
         checks.eq(s, tag, "Tech", rank)
         checks.between(s, tag, "Min", SHOT_LOW + 1000 * rank - 10, SHOT_HIGH + 1000 * rank + 10)
         checks.between(s, tag, "Max", SHOT_LOW + 1000 * rank - 10, SHOT_HIGH + 1000 * rank + 10)

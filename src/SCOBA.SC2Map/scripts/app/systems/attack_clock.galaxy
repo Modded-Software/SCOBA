@@ -1,0 +1,103 @@
+// Module: systems/attack_clock
+// The Attack & Cooldown button's ring is the controlled unit's real weapon
+// cooldown (operator 2026-12-10), for the hero and a driven squad member.
+// Fixed data clocks (1 s, 0.15 s) missed it: attack speed upgrades and
+// Stim change it, a press drew its own 1 s, and a member's shots set
+// nothing. The ring starts at attack start (operator 2026-12-10), never at
+// the shot's impact: a script shot (aim click, member press, talons swing)
+// sets it in its own loop (gf_AttackClockShot); an engine attack starts the
+// weapon period, and a tick each game loop sees it rise. Time left: the
+// longest remaining period of the unit's weapons, or the script attack
+// cooldown, the larger.
+
+const fixed c_ATTACK_CLOCK_TICK = 0.0625;  // one game loop
+const fixed c_ATTACK_CLOCK_RISE = 0.02;    // a rise above this is a new shot
+// UnitWeaponPeriod and UnitWeaponPeriodRemaining are in game loops, not
+// seconds: Tosh's 0.15 s period read 2.398, a 1 s period 16 (run
+// combat/20261210-080507).
+const fixed c_ATTACK_CLOCK_LOOPS = 16.0;
+
+unit[16] gv_attackClockUnit;
+fixed[16] gv_attackClockLast;
+int gv_attackClockSets;  // button clocks set, for tests
+trigger gt_AttackClockTick;
+
+// Time left before the unit can attack again, seconds.
+fixed gf_AttackClockLeft (unit lp_u) {
+    fixed lv_left = UnitGetCooldown(lp_u, c_SCOBA_ATTACK_COOLDOWN);
+    int lv_n = UnitWeaponCount(lp_u);
+    int lv_i;
+
+    for (lv_i = 1; lv_i <= lv_n; lv_i += 1) {
+        lv_left = MaxF(lv_left, UnitWeaponPeriodRemaining(lp_u, lv_i) / c_ATTACK_CLOCK_LOOPS);
+    }
+    return lv_left;
+}
+
+// Sets the button cooldown of lp_u to lp_time. The engine has no Set for an
+// ability cooldown: add the difference. The hero's button wins over a
+// member copy it may inherit (as gf_AttackAbil, systems/combat_fsm).
+void gf_AttackClockSet (unit lp_u, fixed lp_time) {
+    string lv_abil = c_SQUAD_ATTACK_ABIL;
+    string lv_link;
+
+    if (UnitAbilityExists(lp_u, c_HERO_ATTACK_ABIL)) {
+        lv_abil = c_HERO_ATTACK_ABIL;
+    }
+    if (!UnitAbilityExists(lp_u, lv_abil)) {
+        return;
+    }
+    lv_link = "Abil/" + lv_abil;
+    UnitAbilityAddCooldown(lp_u, lv_abil, lv_link, lp_time - UnitAbilityGetCooldown(lp_u, lv_abil, lv_link));
+    gv_attackClockSets += 1;
+}
+
+// A shot the script starts (aim click, member press, talons swing): the
+// ring starts in the same loop. The tick then sees no rise.
+void gf_AttackClockShot (int lp_player) {
+    unit lv_u = gv_tPSUNIT[lp_player];
+
+    if (!UnitIsValid(lv_u) || !UnitIsAlive(lv_u)) {
+        return;
+    }
+    gv_attackClockUnit[lp_player] = lv_u;
+    gv_attackClockLast[lp_player] = gf_AttackClockLeft(lv_u);
+    gf_AttackClockSet(lv_u, gv_attackClockLast[lp_player]);
+}
+
+void gf_AttackClockStep (int lp_player) {
+    unit lv_u = gv_tPSUNIT[lp_player];
+    fixed lv_left;
+
+    if (!UnitIsValid(lv_u) || !UnitIsAlive(lv_u)) {
+        gv_attackClockUnit[lp_player] = null;
+        return;
+    }
+    lv_left = gf_AttackClockLeft(lv_u);
+    if (lv_u != gv_attackClockUnit[lp_player]) {
+        // A new controlled unit: its ring starts at what is left now.
+        gv_attackClockUnit[lp_player] = lv_u;
+        gf_AttackClockSet(lv_u, lv_left);
+    }
+    else if (lv_left > gv_attackClockLast[lp_player] + c_ATTACK_CLOCK_RISE) {
+        gf_AttackClockSet(lv_u, lv_left);
+    }
+    gv_attackClockLast[lp_player] = lv_left;
+}
+
+bool gt_AttackClockTick_Func (bool testConds, bool runActions) {
+    int lv_p;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        gf_AttackClockStep(lv_p);
+    }
+    return true;
+}
+
+void gt_AttackClockTick_Init () {
+    gt_AttackClockTick = TriggerCreate("gt_AttackClockTick_Func");
+    TriggerAddEventTimePeriodic(gt_AttackClockTick, c_ATTACK_CLOCK_TICK, c_timeGame);
+}

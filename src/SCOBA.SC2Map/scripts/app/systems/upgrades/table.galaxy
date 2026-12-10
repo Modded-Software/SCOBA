@@ -54,6 +54,47 @@ int gf_UpgHeroRow (string lp_name, string lp_icon, int lp_ranks, int lp_level) {
     return gf_UpgRowAdd(c_UPG_TAB_HERO, -1, c_UPG_RACE_NONE, lp_name, StringToText(lp_name), lp_icon, lp_ranks, lp_level, c_UPG_COST_LEVEL);
 }
 
+// The cost of one rank of a c_UPG_COST_DATA row: minerals and gas the same.
+void gf_UpgRowCost (int lp_row, int lp_rank, int lp_cost) {
+    if (!gf_UpgRowIs(lp_row) || lp_rank < 1 || lp_rank >= c_UPG_RANKS) {
+        return;
+    }
+    gv_upgRowMinerals[lp_row][lp_rank] = lp_cost;
+    gv_upgRowVespene[lp_row][lp_rank] = lp_cost;
+}
+
+// Ammunition's own costs (operator 2026-12-09): rank r costs
+// round(100 x 1.25^(r - 1)), r = 1 to 21. Fixed math is not exact past
+// rank 7, so the numbers are written out. The host test computes them
+// again (test_upgrades_buy).
+void gf_UpgAmmoCosts (int lp_row) {
+    if (!gf_UpgRowIs(lp_row)) {
+        return;
+    }
+    gv_upgRowCostKind[lp_row] = c_UPG_COST_DATA;
+    gf_UpgRowCost(lp_row, 1, 100);
+    gf_UpgRowCost(lp_row, 2, 125);
+    gf_UpgRowCost(lp_row, 3, 156);
+    gf_UpgRowCost(lp_row, 4, 195);
+    gf_UpgRowCost(lp_row, 5, 244);
+    gf_UpgRowCost(lp_row, 6, 305);
+    gf_UpgRowCost(lp_row, 7, 381);
+    gf_UpgRowCost(lp_row, 8, 477);
+    gf_UpgRowCost(lp_row, 9, 596);
+    gf_UpgRowCost(lp_row, 10, 745);
+    gf_UpgRowCost(lp_row, 11, 931);
+    gf_UpgRowCost(lp_row, 12, 1164);
+    gf_UpgRowCost(lp_row, 13, 1455);
+    gf_UpgRowCost(lp_row, 14, 1819);
+    gf_UpgRowCost(lp_row, 15, 2274);
+    gf_UpgRowCost(lp_row, 16, 2842);
+    gf_UpgRowCost(lp_row, 17, 3553);
+    gf_UpgRowCost(lp_row, 18, 4441);
+    gf_UpgRowCost(lp_row, 19, 5551);
+    gf_UpgRowCost(lp_row, 20, 6939);
+    gf_UpgRowCost(lp_row, 21, 8674);
+}
+
 // The nine hero rows (R-UPG-10). Their order is the order of the tab and
 // of the constants c_UPG_DOUBLE_JUMP to c_UPG_GUARDIAN_ANGEL.
 void gf_UpgTableHero () {
@@ -61,7 +102,8 @@ void gf_UpgTableHero () {
     gf_UpgHeroRow("Dash", "Assets\\Textures\\btn-ability-protoss-blink-color.dds", 3, 3);
     gf_UpgRowTechLevels(gf_UpgHeroRow("Damage Reduction", "Assets\\Textures\\btn-techupgrade-terran-combatshield-color.dds", 7, 5), c_UPG_TECH_ARMOR);
     gf_UpgRowTechLevels(gf_UpgHeroRow("Ability Energy Cost Reduction", "Assets\\Textures\\btn-tips-terran-energynova.dds", 7, 5), c_UPG_TECH_ENERGY);
-    gf_UpgRowTechLevels(gf_UpgHeroRow("Ammunition", "Assets\\Textures\\btn-upgrade-terran-infantryweaponslevel1.dds", 7, 5), c_UPG_TECH_AMMO);
+    gf_UpgRowTechLevels(gf_UpgHeroRow("Ammunition", "Assets\\Textures\\btn-upgrade-terran-infantryweaponslevel1.dds", 21, 5), c_UPG_TECH_AMMO);
+    gf_UpgAmmoCosts(c_UPG_AMMUNITION);
     gf_UpgRowTechLevels(gf_UpgHeroRow("Stun Grenades", "Assets\\Textures\\btn-ability-terran-tosh-mindblast.dds", 5, 11), c_UPG_TECH_STUN);
     gf_UpgRowTechLevels(gf_UpgHeroRow("Explosive Grenades", "Assets\\Textures\\btn-ability-terran-nuclearstrike-color.dds", 5, 13), c_UPG_TECH_BLAST);
     gf_UpgRowTechLevels(gf_UpgHeroRow("Burning Grenades", "Assets\\Textures\\btn-unit-terran-shredderirradiate.dds", 5, 15), c_UPG_TECH_BURN);

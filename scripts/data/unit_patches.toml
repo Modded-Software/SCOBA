@@ -32,8 +32,8 @@ scale = { visual = 3 }
 # the whole rule: stats, cost, footfalls; a hand stat stays final).
 
 [Goliath]
-reason = "operator 2026-12-09: was a hand model scale 1.4 on stock 0.65 (x2.15); everything x2.15. Its life 150 (the map's, stock 125) is the base. Its death stays the hand 2x (operator 2026-11-17: 3x rejected)"
-scale = { factor = 2.15, base = { LifeStart = 150, LifeMax = 150 }, keep = ["actor Goliath DeathArray", "DeathTime"] }
+reason = "operator 2026-12-09: was a hand model scale 1.4 on stock 0.65 (x2.15); everything x2.15. Its life 150 (the map's, stock 125) is the base. Its death 2x slower, not ceil(2.15) = 3 (operator 2026-11-17: 3x rejected; 2026-12-10: the tool owns it)"
+scale = { factor = 2.15, base = { LifeStart = 150, LifeMax = 150 }, death = 2 }
 
 [Predator]
 reason = "operator 2026-12-09: keep it small (hand actor scale 0.8); its hand life 600 stays, no stat scaling"

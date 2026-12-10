@@ -221,6 +221,8 @@ void gf_TerranLaneWave (int lp_map, point lp_podA, point lp_podB, unitgroup lp_i
     lv_group = gf_CreateSpawnGroup(2, "Marauder", lv_playerIndex, lp_podB);
     UnitGroupAddUnitGroup(lv_group, gf_CreateSpawnGroup(2, "Firebat", lv_playerIndex, lp_podB));
     UnitGroupAddUnitGroup(lv_group, gf_CreateSpawnGroup(2, "Medic", lv_playerIndex, lp_podB));
+    // The Medics stay behind the wave and heal (systems/wave_medic).
+    gf_WaveMedicAdd(lv_group);
     UnitGroupAddUnitGroup(lp_into, lv_group);
     gf_PodImpactQueue(libVCMI_ge_DropPodRace_Terran, lp_podB);
     libVCMI_gf_CreateDropPod(libVCMI_ge_DropPodRace_Terran, lp_podB, lv_group, true, lv_playerIndex);

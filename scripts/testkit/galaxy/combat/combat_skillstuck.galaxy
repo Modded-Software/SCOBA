@@ -1,0 +1,76 @@
+// Group skillstuck: a targeted skill cast behind the hero while the no-turn
+// buff (strafe and aim hold) is on (operator 2026-12-10, move log: the stuck
+// entries held MindBlast@point first, the WASD move behind it, turnSup=1).
+// Included after combat_keys.galaxy and before combat.galaxy, which calls
+// gf_DbgSkillStuckGroup.
+
+const string c_DBG_SKILL = "MindBlast";
+const string c_DBG_SKILL_CD = "Abil/MindBlast";
+const fixed c_DBG_SKILL_DIST = 8.0;   // the cast point, behind the hero
+
+// The cast and walk state at a tag.
+void gf_DbgSkillSnap (string lp_s, string lp_tag) {
+    unit lv_hero = gv_tPSUNIT[1];
+
+    gf_DbgSnap(lp_s, lp_tag);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "X1000", FixedToInt(PointGetX(UnitGetPosition(lv_hero)) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Y1000", FixedToInt(PointGetY(UnitGetPosition(lv_hero)) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Facing", FixedToInt(UnitGetFacing(lv_hero)));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "SkillOrder", UnitOrderHasAbil(lv_hero, c_DBG_SKILL));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Orders", UnitOrderCount(lv_hero));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Cd1000", FixedToInt(UnitGetCooldown(lv_hero, c_DBG_SKILL_CD) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Energy", FixedToInt(UnitGetPropertyFixed(lv_hero, c_unitPropEnergy, c_unitPropCurrent)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "NoTurn", UnitBehaviorCount(lv_hero, c_SCOBA_NO_TURN_BEHAVIOR));
+}
+
+// One scenario: reset, the no-turn buff on or off, a cast lp_angle degrees
+// off the facing, W held or not, then snapshots.
+void gf_DbgSkillCase (string lp_s, bool lp_noTurn, fixed lp_angle, bool lp_walk) {
+    unit lv_hero;
+    point lv_at;
+
+    gf_DbgKeysReset(lp_s, false);
+    lv_hero = gv_tPSUNIT[1];
+    UnitAbilityAddCooldown(lv_hero, c_DBG_SKILL, c_DBG_SKILL_CD, -1000.0);
+    UnitSetPropertyFixed(lv_hero, c_unitPropEnergyPercent, 100.0);
+    // The skill as learned (progress/skills gf_SkillGrant): enabled, shown.
+    UnitAbilityEnable(lv_hero, c_DBG_SKILL, true);
+    UnitAbilityShow(lv_hero, c_DBG_SKILL, true);
+    // The no-turn buff as the game sets it: a right orbit hold. The camera
+    // tick recomputes the buff from the hold (strafe.gf_StrafeHoldSync).
+    gf_DbgHold(lp_noTurn, false);
+    Wait(0.25, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "abilExists", UnitAbilityExists(lv_hero, c_DBG_SKILL));
+    lv_at = PointWithOffsetPolar(UnitGetPosition(lv_hero), c_DBG_SKILL_DIST, UnitGetFacing(lv_hero) + lp_angle);
+    gf_DbgSkillSnap(lp_s, "a");
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "issued", UnitIssueOrder(lv_hero, OrderTargetingPoint(AbilityCommand(c_DBG_SKILL, 0), lv_at), c_orderQueueReplace));
+    Wait(0.0625, c_timeGame);
+    gf_DbgSkillSnap(lp_s, "b");
+    if (lp_walk) {
+        gf_DbgKey(c_MOVE_KEY_FWD, true);
+    }
+    Wait(0.5, c_timeGame);
+    gf_DbgSkillSnap(lp_s, "c");
+    Wait(1.0, c_timeGame);
+    gf_DbgSkillSnap(lp_s, "d");
+    gf_DbgKeysRelease();
+    gf_DbgHold(false, false);
+    UnitAbilityEnable(lv_hero, c_DBG_SKILL, false);
+    UnitAbilityShow(lv_hero, c_DBG_SKILL, false);
+    BankSave(gv_dbgBank);
+}
+
+void gf_DbgSkillStuckGroup () {
+    point lv_anchor = gv_dbgAnchor;
+
+    gv_dbgAnchor = gf_DbgKeySpot();
+    // The log's case: cast behind, no turn, W held.
+    gf_DbgSkillCase("skill_behind_walk", true, 180.0, true);
+    // The cast itself: behind, no turn, no key. It must fire, not hang.
+    gf_DbgSkillCase("skill_behind_still", true, 180.0, false);
+    // Control: behind with turning allowed.
+    gf_DbgSkillCase("skill_behind_turn", false, 180.0, false);
+    // Control: in front, no turn.
+    gf_DbgSkillCase("skill_front_still", true, 0.0, false);
+    gv_dbgAnchor = lv_anchor;
+}

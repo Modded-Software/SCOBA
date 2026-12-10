@@ -323,6 +323,9 @@ void gf_AimMemberAttackTick (int lp_player) {
     gv_aimMemberAttackUnit[lp_player] = null;
 }
 
+int gv_aimFireShots;  // shots by gf_AimShotFire (aim and member press), for tests
+void gf_AimShotFire (int lp_player, int lp_index, unit lp_target, int lp_kind);
+
 // The aim click: exactly one hero shot (R-TPS-50). The engine runs the
 // weapon's effect from the hero at the target: damage, launch, sound, and
 // the button clock are the weapon's own data. The shot holds no order, so a
@@ -335,9 +338,6 @@ void gf_AimShotPress (int lp_player) {
     unit lv_target;
     int lv_kind;
     int lv_index;
-    string lv_weapon;
-    string lv_effect;
-    fixed lv_cooldown;
 
     if (!gf_IsHeroPlayer(lp_player) || !gv_aIMACTIVE[lp_player]) {
         return;
@@ -373,16 +373,61 @@ void gf_AimShotPress (int lp_player) {
     if (lv_target == null) {
         lv_target = gf_TpsProxyPlace(lp_player);
     }
-    lv_weapon = UnitWeaponGet(lv_hero, lv_index);
-    lv_effect = gf_AimShotEffect(lp_player, lv_weapon, lv_target);
-    gv_tpsShotKind[lp_player] = lv_kind;
-    gv_tpsShotTarget[lp_player] = lv_target;
-    gv_tpsShotAt[lp_player] = GameGetMissionTime();
-    gv_tpsShotEffect[lp_player] = lv_effect;
-    lv_cooldown = StringToFixed(CatalogFieldValueGet(c_gameCatalogWeapon, lv_weapon, "Cost.Cooldown.TimeUse", lp_player));
-    UnitCreateEffectUnit(lv_hero, lv_effect, lv_target);
-    gf_AimMemberAttackStart(lp_player, lv_hero, lv_cooldown);
+    gf_AimShotFire(lp_player, lv_index, lv_target, lv_kind);
+}
+
+// The shot's cooldown: the weapon's cost cooldown. A stock weapon (a squad
+// member's) has none: its period, so the member cannot fire faster than its
+// weapon (operator 2026-12-10). The period native is in game loops.
+fixed gf_AimShotCooldown (int lp_player, int lp_index, string lp_weapon) {
+    fixed lv_cooldown = StringToFixed(CatalogFieldValueGet(c_gameCatalogWeapon, lp_weapon, "Cost.Cooldown.TimeUse", lp_player));
+
+    if (lv_cooldown > 0.0) {
+        return lv_cooldown;
+    }
+    return UnitWeaponPeriod(gv_tPSUNIT[lp_player], lp_index) / c_ATTACK_CLOCK_LOOPS;
+}
+
+// One shot of the controlled unit's weapon lp_index at lp_target: the
+// weapon's effect, its cooldown, the button ring from that loop (attack
+// start). lp_kind c_TPS_SHOT_NONE: no pending aim shot, so no floater (a
+// button press, R-SQUAD-9).
+void gf_AimShotFire (int lp_player, int lp_index, unit lp_target, int lp_kind) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+    string lv_weapon = UnitWeaponGet(lv_hero, lp_index);
+    string lv_effect = gf_AimShotEffect(lp_player, lv_weapon, lp_target);
+    fixed lv_cooldown = gf_AimShotCooldown(lp_player, lp_index, lv_weapon);
+
+    if (lp_kind != c_TPS_SHOT_NONE) {
+        gv_tpsShotKind[lp_player] = lp_kind;
+        gv_tpsShotTarget[lp_player] = lp_target;
+        gv_tpsShotAt[lp_player] = GameGetMissionTime();
+        gv_tpsShotEffect[lp_player] = lv_effect;
+    }
     UnitAddCooldown(lv_hero, c_SCOBA_ATTACK_COOLDOWN, lv_cooldown);
+    UnitCreateEffectUnit(lv_hero, lv_effect, lp_target);
+    gf_AimMemberAttackStart(lp_player, lv_hero, lv_cooldown);
+    gf_AttackClockShot(lp_player);
+    gv_aimFireShots += 1;
+}
+
+// A driven squad member's button press (R-SQUAD-9): one shot of its weapon
+// at lp_target, by the aim shot path. An attack order is refused: the stock
+// Attack command is hidden on a driven member (runs squad/20261210-042112,
+// -081910: no attack order, the weapon idle). On cooldown, with no weapon,
+// or out of range: no shot. Returns whether it fired.
+bool gf_AimShotPressAt (int lp_player, unit lp_target) {
+    unit lv_u = gv_tPSUNIT[lp_player];
+    int lv_index = gf_AimWeaponIndex(lp_player);
+
+    if (!UnitIsValid(lv_u) || !UnitIsAlive(lv_u) || lv_index <= 0) {
+        return false;
+    }
+    if (UnitGetCooldown(lv_u, c_SCOBA_ATTACK_COOLDOWN) > 0.0 || !gf_AimTargetInRange(lp_player, lp_target)) {
+        return false;
+    }
+    gf_AimShotFire(lp_player, lv_index, lp_target, c_TPS_SHOT_NONE);
+    return true;
 }
 
 // Held left button while aiming: chain fire (operator 2026-11-16). Each

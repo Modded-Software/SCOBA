@@ -441,10 +441,7 @@
         <DeathArray index="Normal" ModelLink="BattlecruiserLokiDeathSlow" SoundLink=""/>
     </CActorUnit>
     <CActorUnit id="Goliath">
-        <!-- Look: the unit scale tool (unit_patches.toml). The death stays the
-             hand 2x copy (operator 2026-11-17), kept by the patch. A unit-actor
-             time scale never reaches the death model. -->
-        <DeathArray index="Normal" ModelLink="GoliathDeathSlow"/>
+        <!-- Look and death: the unit scale tool (unit_patches.toml). -->
         <!-- Footfall effects (dust/splash, thump, idle ripples): generated
              into the built map by scripts/footfall_fx.py. -->
     </CActorUnit>
@@ -457,8 +454,14 @@
     <CActorUnit id="InfestedTerranCampaign">
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
     </CActorUnit>
+    <!-- The Medic heals with MedivacHeal (UnitData Medic slot 3). The stock
+         Medic actor plays Spell on Abil.heal only (liberty.sc2campaign
+         actordata.xml 16166), so the same events for MedivacHeal. How it
+         looks is an operator check. -->
     <CActorUnit id="Medic">
         <On Terms="UnitDeath" Send="AnimSetTimeScaleGlobal 0.125000"/>
+        <On Terms="Abil.MedivacHeal.SourceChannelStart" Send="$Spell PlayForever"/>
+        <On Terms="Abil.MedivacHeal.SourceChannelStop" Send="AnimClear Spell"/>
     </CActorUnit>
     <CActorUnit id="MercCompound">
         <On Terms="UnitBirth" Send="AnimSetTimeScaleGlobal 0.500000"/>

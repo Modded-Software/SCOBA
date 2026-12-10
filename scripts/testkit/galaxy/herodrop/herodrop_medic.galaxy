@@ -1,0 +1,407 @@
+// Hero drop harness, group `medic`: the wave Medics (REQ-LANE-GATES 4,
+// systems/wave_medic). Engine state: positions, life, the current order of
+// each unit. Script state: the Medic list and its counters. Tosh is hidden
+// during the group, so he is no friend of the Medics; the start Medic is
+// parked (gf_HdReset) and is no wave Medic.
+
+const fixed c_HDM_OUT = 6.0;        // the scene: this far from the anchor, away from home
+const fixed c_HDM_AHEAD = 9.0;      // a Medic this far ahead of its friend
+const fixed c_HDM_HURT_PCT = 30.0;  // the hurt Marine's life percent
+unitgroup gv_hdmUnits;              // what a scenario made
+
+// The own spawn of player 1: the Medic's way home.
+point gf_HdmHome () {
+    int lv_lane = gf_RosterLaneOf(1);
+
+    if (lv_lane <= 0) {
+        return gv_dbgAnchor;
+    }
+    return RegionGetCenter(gv_sPAWNLOCATIONS[lv_lane]);
+}
+
+// The point lp_dist from the scene, away from home (toward the enemy).
+point gf_HdmAhead (point lp_at, fixed lp_dist) {
+    return PointWithOffsetPolar(lp_at, lp_dist, AngleBetweenPoints(gf_HdmHome(), lp_at));
+}
+
+point gf_HdmScene () {
+    return gf_HdmAhead(gv_dbgAnchor, c_HDM_OUT);
+}
+
+// The follow scene on open ground: a Marine spot and an angle such that the
+// whole line to the Medic (c_HDM_AHEAD) is passable, so a Medic that walks
+// back has no wall to go around (run 20261209-215055: the spot behind the
+// Marine was not passable). Tries outs and angles in a fixed order.
+fixed gv_hdmOpenAngle;
+int gv_hdmOpenTries;  // raw: how many tries it took; 0: none found
+
+bool gf_HdmLineOpen (point lp_at, fixed lp_angle, fixed lp_len) {
+    fixed lv_d = 0.0;
+
+    while (lv_d <= lp_len) {
+        if (!PointPathingPassable(PointWithOffsetPolar(lp_at, lv_d, lp_angle))) {
+            return false;
+        }
+        lv_d += 0.5;
+    }
+    return true;
+}
+
+point gf_HdmOpenScene () {
+    fixed[4] lv_outs;
+    fixed[8] lv_turns;
+    point[2] lv_from;
+    int lv_f;
+    int lv_o;
+    int lv_t;
+    point lv_at;
+    fixed lv_angle;
+    fixed lv_base = AngleBetweenPoints(gf_HdmHome(), gv_dbgAnchor);
+
+    lv_from[0] = gv_dbgAnchor;
+    lv_from[1] = gf_HdmHome();
+    lv_outs[0] = c_HDM_OUT;
+    lv_outs[1] = 3.0;
+    lv_outs[2] = 10.0;
+    lv_outs[3] = 14.0;
+    lv_turns[0] = 0.0;
+    lv_turns[1] = 45.0;
+    lv_turns[2] = -45.0;
+    lv_turns[3] = 90.0;
+    lv_turns[4] = -90.0;
+    lv_turns[5] = 135.0;
+    lv_turns[6] = -135.0;
+    lv_turns[7] = 180.0;
+    gv_hdmOpenTries = 0;
+    for (lv_f = 0; lv_f < 2; lv_f += 1) {
+        for (lv_o = 0; lv_o < 4; lv_o += 1) {
+            lv_at = PointWithOffsetPolar(lv_from[lv_f], lv_outs[lv_o], lv_base);
+            for (lv_t = 0; lv_t < 8; lv_t += 1) {
+                gv_hdmOpenTries += 1;
+                lv_angle = lv_base + lv_turns[lv_t];
+                // The Marine's own side too: the spot behind it lies on the line.
+                if (gf_HdmLineOpen(lv_at, lv_angle, c_HDM_AHEAD + 0.5)) {
+                    gv_hdmOpenAngle = lv_angle;
+                    return lv_at;
+                }
+            }
+        }
+    }
+    gv_hdmOpenTries = 0;
+    gv_hdmOpenAngle = lv_base;
+    return gf_HdmScene();
+}
+
+unit gf_HdmMake (string lp_type, point lp_at, bool lp_stun) {
+    UnitCreate(1, lp_type, c_unitCreateIgnorePlacement, 1, lp_at, 0.0);
+    UnitGroupAdd(gv_hdmUnits, UnitLastCreated());
+    // Whole: a Marine may start below its max life, and a Medic heals it.
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLifePercent, 100.0);
+    if (lp_stun) {
+        UnitSetState(UnitLastCreated(), c_unitStateStunned, true);
+    }
+    return UnitLastCreated();
+}
+
+unit gf_HdmMedic (point lp_at) {
+    unit lv_medic = gf_HdmMake("Medic", lp_at, false);
+    unitgroup lv_g = UnitGroupEmpty();
+
+    UnitSetPropertyFixed(lv_medic, c_unitPropEnergyPercent, 100.0);
+    UnitGroupAdd(lv_g, lv_medic);
+    gf_WaveMedicAdd(lv_g);
+    return lv_medic;
+}
+
+// Each scenario: the drop reset, Tosh hidden, no unit of before, an empty
+// Medic list, the counters banked as they are.
+void gf_HdmReset (string lp_s) {
+    // The drop reset moves and orders Tosh: shown for it, hidden after.
+    UnitSetState(gv_tPSUNIT[1], c_unitStateHidden, false);
+    gf_HdReset(lp_s, false);
+    UnitSetState(gv_tPSUNIT[1], c_unitStateHidden, true);
+    if (gv_hdmUnits == null) {
+        gv_hdmUnits = UnitGroupEmpty();
+    }
+    UnitGroupLoopBegin(gv_hdmUnits);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        UnitRemove(UnitGroupLoopCurrent());
+    }
+    UnitGroupLoopEnd();
+    UnitGroupClear(gv_hdmUnits);
+    UnitGroupClear(gv_waveMedics);
+    TriggerEnable(gt_WaveMedicTick, true);
+    Wait(0.25, c_timeGame);
+    // Raw: player 1's other units near the scene (any is a friend).
+    BankValueSetFromInt(gv_dbgBank, lp_s, "friends0", UnitGroupCount(gf_WaveMedicFriends(1, gf_HdmScene(), c_WAVE_MEDIC_FRIEND_SEEK), c_unitCountAlive));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "lane", gf_RosterLaneOf(1));
+    BankSave(gv_dbgBank);
+}
+
+// -1 for a unit that is gone (a killed one has no position).
+int gf_HdmDist100 (unit lp_a, point lp_b) {
+    if (!UnitIsAlive(lp_a)) {
+        return -1;
+    }
+    return FixedToInt(DistanceBetweenPoints(UnitGetPosition(lp_a), lp_b) * 100.0);
+}
+
+string gf_HdmOrder (unit lp_u) {
+    if (!UnitIsAlive(lp_u) || UnitOrderCount(lp_u) == 0) {
+        return "none";
+    }
+    return AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(lp_u, 0)));
+}
+
+// Which of two units the current order aims at: "whole", "hurt", "other"
+// or "none".
+string gf_HdmTargetName (unit lp_u, unit lp_whole, unit lp_hurt) {
+    unit lv_t;
+
+    if (!UnitIsAlive(lp_u) || UnitOrderCount(lp_u) == 0) {
+        return "none";
+    }
+    lv_t = OrderGetTargetUnit(UnitOrder(lp_u, 0));
+    if (lv_t == null) {
+        return "none";
+    }
+    if (lv_t == lp_whole) {
+        return "whole";
+    }
+    if (lv_t == lp_hurt) {
+        return "hurt";
+    }
+    return "other";
+}
+
+// The type of the unit the current order aims at; "none" for no unit.
+string gf_HdmTargetType (unit lp_u) {
+    unit lv_t;
+
+    if (!UnitIsAlive(lp_u) || UnitOrderCount(lp_u) == 0) {
+        return "none";
+    }
+    lv_t = OrderGetTargetUnit(UnitOrder(lp_u, 0));
+    if (lv_t == null) {
+        return "none";
+    }
+    return UnitGetType(lv_t);
+}
+
+// The Medic and its counters at one moment.
+void gf_HdmSnap (string lp_s, string lp_t, unit lp_medic) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "Alive", UnitIsAlive(lp_medic));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Order", gf_HdmOrder(lp_medic));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Home100", gf_HdmDist100(lp_medic, gf_HdmHome()));
+    if (UnitIsAlive(lp_medic)) {
+        BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Energy", FixedToInt(UnitGetPropertyFixed(lp_medic, c_unitPropEnergy, c_unitPropCurrent)));
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Listed", UnitGroupCount(gv_waveMedics, c_unitCountAll));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Orders", gv_waveMedicOrders);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HomeOrders", gv_waveMedicHome);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HurtFollows", gv_waveMedicHurt);
+    BankSave(gv_dbgBank);
+}
+
+// A friend's distance to the Medic and its life.
+void gf_HdmFriend (string lp_s, string lp_t, string lp_name, unit lp_medic, unit lp_friend) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + lp_name + "Dist100", gf_HdmDist100(lp_medic, UnitGetPosition(lp_friend)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + lp_name + "Life10", FixedToInt(UnitGetPropertyFixed(lp_friend, c_unitPropLife, c_unitPropCurrent) * 10.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + lp_name + "Last", gv_waveMedicLastFriend == lp_friend);
+    BankSave(gv_dbgBank);
+}
+
+// A Medic ahead of its Marine, toward the enemy: it comes back behind it.
+// Negative: it does not stay ahead, the point ahead gets farther.
+void gf_HdmFollow () {
+    string lv_s = "medic_follow";
+    point lv_at;
+    point lv_ahead;
+    point lv_spot;
+    unit lv_marine;
+    unit lv_medic;
+    int lv_i;
+
+    gf_HdmReset(lv_s);
+    lv_at = gf_HdmOpenScene();
+    lv_ahead = PointWithOffsetPolar(lv_at, c_HDM_AHEAD, gv_hdmOpenAngle);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "openTries", gv_hdmOpenTries);
+    // Raw: is ground passable at all here (the anchor, home, the scene)?
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "anchorPassable", PointPathingPassable(gv_dbgAnchor));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "homePassable", PointPathingPassable(gf_HdmHome()));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "scenePassable", PointPathingPassable(lv_at));
+    lv_marine = gf_HdmMake("Marine", lv_at, true);
+    lv_medic = gf_HdmMedic(lv_ahead);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t0Ahead100", gf_HdmDist100(lv_medic, lv_ahead));
+    gf_HdmSnap(lv_s, "t0", lv_medic);
+    gf_HdmFriend(lv_s, "t0", "Marine", lv_medic, lv_marine);
+    // Raw: the spot behind the Marine (toward the Medic) is passable and
+    // reachable from where the Medic starts.
+    lv_spot = PointWithOffsetPolar(lv_at, c_WAVE_MEDIC_TRAIL, gv_hdmOpenAngle);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "spotPassable", PointPathingPassable(lv_spot));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "spotConnected", PointPathingIsConnected(lv_ahead, lv_spot));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "marineConnected", PointPathingIsConnected(lv_ahead, lv_at));
+    // Raw: the Medic's way, once a second (why it stops short).
+    for (lv_i = 1; lv_i <= 5; lv_i += 1) {
+        Wait(1.0, c_timeGame);
+        BankValueSetFromInt(gv_dbgBank, lv_s, "s" + IntToString(lv_i) + "Marine100", gf_HdmDist100(lv_medic, UnitGetPosition(lv_marine)));
+        BankValueSetFromString(gv_dbgBank, lv_s, "s" + IntToString(lv_i) + "Order", gf_HdmOrder(lv_medic));
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1Ahead100", gf_HdmDist100(lv_medic, lv_ahead));
+    gf_HdmSnap(lv_s, "t1", lv_medic);
+    gf_HdmFriend(lv_s, "t1", "Marine", lv_medic, lv_marine);
+}
+
+// A hurt Marine farther off than a whole one: the Medic goes to the hurt
+// one and its life rises (the MedivacHeal autocast), the Medic's energy
+// falls. Negative: the whole one's life stays; the Medic has no `heal`.
+void gf_HdmHurt () {
+    string lv_s = "medic_hurt";
+    point lv_at;
+    unit lv_whole;
+    unit lv_hurt;
+    unit lv_medic;
+    int lv_i;
+    string lv_k;
+
+    gf_HdmReset(lv_s);
+    lv_at = gf_HdmScene();
+    // Not stunned: a stunned Marine got no heal (run 20261210-030246; the
+    // unstunned lane Marine did get a heal order).
+    lv_whole = gf_HdmMake("Marine", lv_at, false);
+    lv_hurt = gf_HdmMake("Marine", gf_HdmAhead(lv_at, -8.0), false);
+    UnitSetPropertyFixed(lv_hurt, c_unitPropLifePercent, c_HDM_HURT_PCT);
+    lv_medic = gf_HdmMedic(gf_HdmAhead(lv_at, -1.0));
+    // Raw (run 20261210-033551: the Medic held the heal order and closed
+    // only 1.3 in 6 s): is the hurt Marine's spot open and reachable.
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "hurtPassable", PointPathingPassable(gf_HdmAhead(lv_at, -8.0)));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "hurtConnected", PointPathingIsConnected(gf_HdmAhead(lv_at, -1.0), gf_HdmAhead(lv_at, -8.0)));
+    // Its own heal with autocast on; not `heal`, the hero skill. There is
+    // no ability `MedicHeal` (herodrop medic run, 2026-12-09).
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "hasWaveHeal", UnitAbilityExists(lv_medic, "MedivacHeal"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "waveHealAuto", UnitCheckAbilCmdState(lv_medic, AbilityCommand("MedivacHeal", 0), c_cmdStateIsAutoCast));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "hasHeal", UnitAbilityExists(lv_medic, "heal"));
+    gf_HdmSnap(lv_s, "t0", lv_medic);
+    gf_HdmFriend(lv_s, "t0", "Whole", lv_medic, lv_whole);
+    gf_HdmFriend(lv_s, "t0", "Hurt", lv_medic, lv_hurt);
+    // Raw: each second, the Medic's order and its target, the hurt
+    // Marine's life, the Medic's energy.
+    for (lv_i = 1; lv_i <= 6; lv_i += 1) {
+        Wait(1.0, c_timeGame);
+        lv_k = "s" + IntToString(lv_i);
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_k + "Order", gf_HdmOrder(lv_medic));
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_k + "Target", gf_HdmTargetName(lv_medic, lv_whole, lv_hurt));
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Hurt100", gf_HdmDist100(lv_medic, UnitGetPosition(lv_hurt)));
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "HurtLife10", FixedToInt(UnitGetPropertyFixed(lv_hurt, c_unitPropLife, c_unitPropCurrent) * 10.0));
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Energy", FixedToInt(UnitGetPropertyFixed(lv_medic, c_unitPropEnergy, c_unitPropCurrent)));
+    }
+    gf_HdmSnap(lv_s, "t1", lv_medic);
+    gf_HdmFriend(lv_s, "t1", "Whole", lv_medic, lv_whole);
+    gf_HdmFriend(lv_s, "t1", "Hurt", lv_medic, lv_hurt);
+}
+
+// The heal alone (a unit test of MedivacHeal): the tick is off, one
+// direct order on a hurt Marine 1 away. Its life rises, the Medic's energy
+// falls. Raw: the order, life and energy every 0.25 s, the order result.
+void gf_HdmCast () {
+    string lv_s = "medic_cast";
+    point lv_at;
+    unit lv_hurt;
+    unit lv_medic;
+    int lv_i;
+    string lv_k;
+    bool lv_issued;
+
+    gf_HdmReset(lv_s);
+    TriggerEnable(gt_WaveMedicTick, false);
+    lv_at = gf_HdmScene();
+    lv_hurt = gf_HdmMake("Marine", lv_at, false);
+    UnitSetPropertyFixed(lv_hurt, c_unitPropLifePercent, c_HDM_HURT_PCT);
+    lv_medic = gf_HdmMedic(gf_HdmAhead(lv_at, -1.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t0Life10", FixedToInt(UnitGetPropertyFixed(lv_hurt, c_unitPropLife, c_unitPropCurrent) * 10.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t0Energy", FixedToInt(UnitGetPropertyFixed(lv_medic, c_unitPropEnergy, c_unitPropCurrent)));
+    lv_issued = UnitIssueOrder(lv_medic, OrderTargetingUnit(AbilityCommand("MedivacHeal", 0), lv_hurt), c_orderQueueReplace);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "issued", lv_issued);
+    for (lv_i = 1; lv_i <= 12; lv_i += 1) {
+        Wait(0.25, c_timeGame);
+        lv_k = "q" + IntToString(lv_i);
+        BankValueSetFromString(gv_dbgBank, lv_s, lv_k + "Order", gf_HdmOrder(lv_medic));
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Life10", FixedToInt(UnitGetPropertyFixed(lv_hurt, c_unitPropLife, c_unitPropCurrent) * 10.0));
+        BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "Energy", FixedToInt(UnitGetPropertyFixed(lv_medic, c_unitPropEnergy, c_unitPropCurrent)));
+    }
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1Life10", FixedToInt(UnitGetPropertyFixed(lv_hurt, c_unitPropLife, c_unitPropCurrent) * 10.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1Energy", FixedToInt(UnitGetPropertyFixed(lv_medic, c_unitPropEnergy, c_unitPropCurrent)));
+    BankSave(gv_dbgBank);
+    TriggerEnable(gt_WaveMedicTick, true);
+}
+
+// No friend near: the Medic goes home on a move order. Negative: no
+// follow order. A dead Medic leaves the list.
+void gf_HdmAlone () {
+    string lv_s = "medic_alone";
+    unit lv_medic;
+
+    gf_HdmReset(lv_s);
+    lv_medic = gf_HdmMedic(gf_HdmScene());
+    gf_HdmSnap(lv_s, "t0", lv_medic);
+    Wait(3.0, c_timeGame);
+    gf_HdmSnap(lv_s, "t1", lv_medic);
+    UnitKill(lv_medic);
+    Wait(1.0, c_timeGame);
+    gf_HdmSnap(lv_s, "dead", lv_medic);
+}
+
+// The lane order skips a wave Medic, at the spawn and at the X region; the
+// Marine of the same group gets it. The tick is off for the reads, so only
+// the lane code can have ordered.
+void gf_HdmLane () {
+    string lv_s = "medic_lane";
+    point lv_at;
+    unit lv_marine;
+    unit lv_medic;
+    unitgroup lv_g = UnitGroupEmpty();
+    int lv_lane;
+    int lv_gates;
+
+    gf_HdmReset(lv_s);
+    TriggerEnable(gt_WaveMedicTick, false);
+    lv_at = gf_HdmScene();
+    lv_lane = MaxI(gf_RosterLaneOf(1), 1);
+    lv_marine = gf_HdmMake("Marine", lv_at, false);
+    lv_medic = gf_HdmMedic(gf_HdmAhead(lv_at, 1.0));
+    UnitIssueOrder(lv_medic, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    Wait(0.125, c_timeGame);
+    UnitGroupAdd(lv_g, lv_marine);
+    UnitGroupAdd(lv_g, lv_medic);
+    lv_gates = gv_gateOrders;
+    gf_GateSendGroup(lv_g, 1, lv_lane, gv_xLOCATIONS[lv_lane]);
+    gf_GateFromX(lv_medic, lv_lane);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "gateOrders", gv_gateOrders - lv_gates);
+    // Raw: the unit a Medic order aims at, and that unit's life percent.
+    BankValueSetFromString(gv_dbgBank, lv_s, "medicTarget", gf_HdmTargetType(lv_medic));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "marineLifePct", FixedToInt(UnitGetPropertyFixed(lv_marine, c_unitPropLifePercent, c_unitPropCurrent)));
+    BankValueSetFromString(gv_dbgBank, lv_s, "marineOrder", gf_HdmOrder(lv_marine));
+    BankValueSetFromString(gv_dbgBank, lv_s, "medicOrder", gf_HdmOrder(lv_medic));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "medicListed", gf_WaveMedicIs(lv_medic));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "marineListed", gf_WaveMedicIs(lv_marine));
+    // Negative: the hero skill is as it was. Tosh has `heal` with no
+    // autocast and not the Medic's heal (R-PROG-85).
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "toshHeal", UnitAbilityExists(gv_tPSUNIT[1], "heal"));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "toshHealAuto", UnitCheckAbilCmdState(gv_tPSUNIT[1], AbilityCommand("heal", 0), c_cmdStateIsAutoCast));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "toshWaveHeal", UnitAbilityExists(gv_tPSUNIT[1], "MedivacHeal"));
+    BankSave(gv_dbgBank);
+    TriggerEnable(gt_WaveMedicTick, true);
+}
+
+void gf_HdMedicGroups () {
+    if (!gf_DbgGroup("medic")) {
+        return;
+    }
+    gf_HdmLane();
+    gf_HdmFollow();
+    gf_HdmCast();
+    gf_HdmHurt();
+    gf_HdmAlone();
+    gf_HdmReset("medic_end");
+    UnitSetState(gv_tPSUNIT[1], c_unitStateHidden, false);
+}

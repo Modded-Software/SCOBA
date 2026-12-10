@@ -1,0 +1,148 @@
+// Module: systems/recorders/move_log_mark
+// The stuck marker (operator 2026-12-10: "implement a marker key for me to
+// press when I get stuck"). Key M (c_MOVELOG_MARK_KEY) writes, beside the
+// move log's own `mark` entry, what a blocker needs, to bank SCOBAMARKS.
+// That bank is never cleared: marks of every launch stay, numbered on. One
+// section per mark, `mark<seq>`:
+// - where: the hero's position in the game, and in the source map's cells
+//   (half: the build doubles the map, mapbuild/terrain SCALE 2), its ground
+//   height, its own height, facing, the camera yaw, the keys and orders;
+// - grid rows g100..: passable (.) or not (#) over +-c_MARK_GRID around the
+//   hero, step c_MARK_STEP, north row first; c100..: the cliff level less
+//   the hero's; h100..: the ground height less the hero's, in tenths;
+// - ray<heading>: for 16 headings, passable at 0.5, 1, 2, 3 and the
+//   engine's path cost and connection to 4 ahead (a cost far over 4: a
+//   detour, so something blocks the straight line);
+// - units: every unit within c_MARK_NEAR, any owner, hidden ones too: type,
+//   owner, distance, position, catalog radius and inner radius, footprint,
+//   hidden, alive;
+// - the full move log state (the same text as the `mark` entry).
+// It changes no game state but a short text on the player's screen.
+
+const string c_MARK_BANK = "SCOBAMARKS";
+const fixed c_MARK_GRID = 2.0;
+const fixed c_MARK_STEP = 0.25;
+const fixed c_MARK_NEAR = 4.0;
+const int c_MARK_RAYS = 16;
+const fixed c_MARK_RAY_FAR = 4.0;
+
+bank gv_markBank;
+bool gv_markBankOpen;
+
+string gf_MarkXY (point lp_p) {
+    return FixedToString(PointGetX(lp_p), 2) + ";" + FixedToString(PointGetY(lp_p), 2);
+}
+
+string gf_MarkUnitField (unit lp_u, string lp_field) {
+    return CatalogFieldValueGet(c_gameCatalogUnit, UnitGetType(lp_u), lp_field, UnitGetOwner(lp_u));
+}
+
+void gf_MarkGrid (string lp_s, point lp_at) {
+    int lv_n = FixedToInt(c_MARK_GRID * 2.0 / c_MARK_STEP) + 1;
+    fixed lv_h0 = WorldHeight(c_heightMapGround, lp_at);
+    fixed lv_c0 = PointPathingCliffLevel(lp_at);
+    int lv_i;
+    int lv_j;
+    point lv_p;
+    string lv_g;
+    string lv_c;
+    string lv_h;
+
+    for (lv_j = 0; lv_j < lv_n; lv_j += 1) {
+        lv_g = "";
+        lv_c = "";
+        lv_h = "";
+        for (lv_i = 0; lv_i < lv_n; lv_i += 1) {
+            lv_p = Point(PointGetX(lp_at) - c_MARK_GRID + IntToFixed(lv_i) * c_MARK_STEP, PointGetY(lp_at) + c_MARK_GRID - IntToFixed(lv_j) * c_MARK_STEP);
+            if (PointPathingPassable(lv_p)) {
+                lv_g = lv_g + ".";
+            }
+            else {
+                lv_g = lv_g + "#";
+            }
+            lv_c = lv_c + IntToString(FixedToInt(PointPathingCliffLevel(lv_p) - lv_c0)) + ",";
+            lv_h = lv_h + IntToString(FixedToInt((WorldHeight(c_heightMapGround, lv_p) - lv_h0) * 10.0)) + ",";
+        }
+        BankValueSetFromString(gv_markBank, lp_s, "g" + IntToString(100 + lv_j), lv_g);
+        BankValueSetFromString(gv_markBank, lp_s, "c" + IntToString(100 + lv_j), lv_c);
+        BankValueSetFromString(gv_markBank, lp_s, "h" + IntToString(100 + lv_j), lv_h);
+    }
+}
+
+void gf_MarkRays (string lp_s, point lp_at) {
+    int lv_r;
+    fixed lv_a;
+    fixed lv_d;
+    point lv_far;
+    string lv_t;
+
+    for (lv_r = 0; lv_r < c_MARK_RAYS; lv_r += 1) {
+        lv_a = IntToFixed(lv_r) * 360.0 / IntToFixed(c_MARK_RAYS);
+        lv_t = "";
+        for (lv_d = 0.5; lv_d <= 3.0; lv_d += 0.5) {
+            lv_t = lv_t + gf_MoveLogFlag(PointPathingPassable(PointWithOffsetPolar(lp_at, lv_d, lv_a)));
+        }
+        lv_far = PointWithOffsetPolar(lp_at, c_MARK_RAY_FAR, lv_a);
+        lv_t = lv_t + " cost=" + IntToString(PointPathingCost(lp_at, lv_far));
+        lv_t = lv_t + " conn=" + gf_MoveLogFlag(PointPathingIsConnected(lp_at, lv_far));
+        BankValueSetFromString(gv_markBank, lp_s, "ray" + IntToString(1000 + FixedToInt(lv_a)), lv_t);
+    }
+}
+
+void gf_MarkUnits (string lp_s, point lp_at) {
+    unitgroup lv_g = UnitGroup(null, c_playerAny, RegionCircle(lp_at, c_MARK_NEAR), UnitFilter(0, 0, 0, 0), 0);
+    int lv_n = UnitGroupCount(lv_g, c_unitCountAll);
+    int lv_i;
+    unit lv_u;
+    string lv_t;
+
+    BankValueSetFromInt(gv_markBank, lp_s, "unitCount", lv_n);
+    for (lv_i = 1; lv_i <= lv_n; lv_i += 1) {
+        lv_u = UnitGroupUnit(lv_g, lv_i);
+        lv_t = UnitGetType(lv_u) + " o" + IntToString(UnitGetOwner(lv_u));
+        lv_t = lv_t + " d" + FixedToString(DistanceBetweenPoints(lp_at, UnitGetPosition(lv_u)), 2);
+        lv_t = lv_t + " at" + gf_MarkXY(UnitGetPosition(lv_u));
+        lv_t = lv_t + " r" + gf_MarkUnitField(lv_u, "Radius") + " ir" + gf_MarkUnitField(lv_u, "InnerRadius");
+        lv_t = lv_t + " sep" + gf_MarkUnitField(lv_u, "SeparationRadius");
+        lv_t = lv_t + " fp" + gf_MarkUnitField(lv_u, "Footprint");
+        lv_t = lv_t + " hid" + gf_MoveLogFlag(UnitTestState(lv_u, c_unitStateHidden));
+        lv_t = lv_t + " alive" + gf_MoveLogFlag(UnitIsAlive(lv_u));
+        BankValueSetFromString(gv_markBank, lp_s, "u" + IntToString(100 + lv_i), lv_t);
+    }
+}
+
+// The deep mark of the hero now; lp_state: the move log state text.
+void gf_MoveLogMarkDeep (string lp_state) {
+    int lv_p = c_MOVELOG_PLAYER;
+    unit lv_hero = gv_tPSUNIT[lv_p];
+    point lv_at = UnitGetPosition(lv_hero);
+    int lv_seq;
+    string lv_s;
+
+    if (!gv_markBankOpen) {
+        gv_markBank = BankLoad(c_MARK_BANK, lv_p);
+        gv_markBankOpen = true;
+    }
+    lv_seq = 1;
+    if (BankKeyExists(gv_markBank, "meta", "next")) {
+        lv_seq = BankValueGetAsInt(gv_markBank, "meta", "next");
+    }
+    BankValueSetFromInt(gv_markBank, "meta", "next", lv_seq + 1);
+    lv_s = "mark" + IntToString(100000 + lv_seq);
+    BankValueSetFromString(gv_markBank, lv_s, "build", c_SCOBA_BUILD_STAMP);
+    BankValueSetFromInt(gv_markBank, lv_s, "gameMs", FixedToInt(GameGetMissionTime() * 1000.0));
+    BankValueSetFromString(gv_markBank, lv_s, "pos", gf_MarkXY(lv_at));
+    BankValueSetFromString(gv_markBank, lv_s, "posSource", gf_MarkXY(Point(PointGetX(lv_at) / 2.0, PointGetY(lv_at) / 2.0)));
+    BankValueSetFromString(gv_markBank, lv_s, "ground", FixedToString(WorldHeight(c_heightMapGround, lv_at), 3));
+    BankValueSetFromString(gv_markBank, lv_s, "unitHeight", FixedToString(UnitGetHeight(lv_hero), 3));
+    BankValueSetFromString(gv_markBank, lv_s, "facing", FixedToString(UnitGetFacing(lv_hero), 1));
+    BankValueSetFromString(gv_markBank, lv_s, "camYaw", FixedToString(CameraGetYaw(lv_p), 1));
+    BankValueSetFromString(gv_markBank, lv_s, "heading", FixedToString(gf_AnimInputHeading(lv_p), 1));
+    BankValueSetFromString(gv_markBank, lv_s, "radius", gf_MarkUnitField(lv_hero, "Radius"));
+    BankValueSetFromString(gv_markBank, lv_s, "state", lp_state);
+    gf_MarkGrid(lv_s, lv_at);
+    gf_MarkRays(lv_s, lv_at);
+    gf_MarkUnits(lv_s, lv_at);
+    BankSave(gv_markBank);
+    UIDisplayMessage(PlayerGroupSingle(lv_p), c_messageAreaError, StringToText("Stuck mark " + IntToString(lv_seq) + " saved at " + gf_MarkXY(lv_at)));
+}

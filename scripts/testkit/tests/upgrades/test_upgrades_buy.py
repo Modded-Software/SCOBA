@@ -3,6 +3,7 @@ rows a correct game banks and fail on each fault (R-UPG-4 to 7, 10 to 12)."""
 
 from __future__ import annotations
 
+import re
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -35,6 +36,13 @@ from testkit.profiles.upgrades.upgrades_base import (
 from testkit.tests.upgrades.checkrun import SectionCase, State, failed, run, tagged, text_of
 
 ROOMY, RICH = buy.ROOMY, buy.RICH
+# Ammunition (operator 2026-12-09), written out here so the curve is checked
+# against numbers, not against itself.
+AMMO_RANKS = 21
+AMMO_COSTS = [100, 125, 156, 195, 244, 305, 381, 477, 596, 745, 931]
+AMMO_COSTS += [1164, 1455, 1819, 2274, 2842, 3553, 4441, 5551, 6939, 8674]
+AMMO_TOTAL = 42967
+AMMO_COST_RE = re.compile(r"gf_UpgRowCost\(lp_row, (\d+), (\d+)\);")
 ROOMY_STATE = State(minerals=ROOMY, vespene=ROOMY)
 
 
@@ -202,22 +210,31 @@ class CostTableTests(SectionCase):
         total = sum(hero_cost(row, rank) for row, entry in enumerate(HERO_ROWS) for rank in range(1, entry[1] + 1))
         self.assertEqual(total, ALL_HERO_COST)
 
-    def test_ammunition_rank_one_costs_300(self) -> None:
-        self.assertEqual(hero_cost(ROW_AMMO, 1), 300)
-        self.assertEqual(hero_cost(ROW_AMMO, 2), 1000)
+    def test_ammunition_has_21_ranks_on_its_own_curve(self) -> None:
+        # Operator 2026-12-09: 21 ranks, round(100 x 1.25^(r - 1)).
+        self.assertEqual(HERO_ROWS[ROW_AMMO][1], AMMO_RANKS)
+        self.assertEqual([hero_cost(ROW_AMMO, rank) for rank in range(1, AMMO_RANKS + 1)], AMMO_COSTS)
+        self.assertEqual(sum(AMMO_COSTS), AMMO_TOTAL)
         # Negative: the other rows at the same open level keep the formula.
         self.assertEqual(hero_cost(ROW_ARMOR, 1), 500)
-        # Negative: the map still at the formula's 500 for rank 1 fails.
-        self.assertIn("minerals4", self.fails(minerals4="500 1000 2000 4000 8000 16000 32000 "))
+        # Negative: the old 7 ranks of 300 to 32000 fail.
+        self.assertIn("minerals4", self.fails(minerals4="300 1000 2000 4000 8000 16000 32000 "))
+        self.assertIn("ranks4", self.fails(ranks4=7))
 
-    def test_the_map_has_the_same_first_cost(self) -> None:
+    def test_the_map_has_the_same_ammunition_costs(self) -> None:
         app = Path(__file__).resolve().parents[4] / "src" / "SCOBA.SC2Map" / "scripts" / "app"
+        table = galaxy_source.read(app / "systems" / "upgrades" / "table.galaxy")
+        body = table.split("void gf_UpgAmmoCosts (int lp_row) {", 1)[1].split("\n}\n", 1)[0]
+        got = [(int(rank), int(cost)) for rank, cost in AMMO_COST_RE.findall(body)]
+        self.assertEqual(got, list(enumerate(AMMO_COSTS, start=1)))
+        self.assertIn("gv_upgRowCostKind[lp_row] = c_UPG_COST_DATA;", body)
+        self.assertIn('gf_UpgHeroRow("Ammunition", ', table)
+        self.assertIn(f'.dds", {AMMO_RANKS}, 5), c_UPG_TECH_AMMO);\n    gf_UpgAmmoCosts(c_UPG_AMMUNITION);', table)
+        # Negative: the old rank 1 exception is gone.
         core = galaxy_source.read(app / "core" / "upgrades.galaxy")
-        self.assertEqual(int(galaxy_source.constant(core, "int", "c_UPG_AMMO_FIRST_COST")), 300)
         buy_text = galaxy_source.read(app / "systems" / "upgrades" / "buy.galaxy")
-        self.assertIn(
-            "if (lp_row == c_UPG_AMMUNITION && lp_rank == 1) {\n        return c_UPG_AMMO_FIRST_COST;", buy_text
-        )
+        self.assertNotIn("c_UPG_AMMO_FIRST_COST", core + buy_text)
+        self.assertGreaterEqual(int(galaxy_source.constant(core, "int", "c_UPG_RANKS")), AMMO_RANKS + 1)
 
     def test_a_cost_that_does_not_double_fails(self) -> None:
         got = self.fails(minerals2="500 1000 1500 2000 2500 3000 3500 ")
@@ -419,9 +436,15 @@ class BuyOrderTests(SectionCase):
     def test_an_engine_level_behind_the_rank_fails(self) -> None:
         self.assertEqual(self.fails(b7TechAmmo=6), ["b7TechAmmo"])
 
-    def test_an_eighth_buy_fails(self) -> None:
-        self.assertEqual(self.fails(b8Bought=True), ["b8Bought"])
-        self.assertEqual(self.fails(b8TechAmmo=8), ["b8TechAmmo"])
+    def test_a_buy_past_the_last_rank_fails(self) -> None:
+        past = HERO_ROWS[ROW_AMMO][1] + 1
+        self.assertEqual(self.fails(**{f"b{past}Bought": True}), [f"b{past}Bought"])
+        self.assertEqual(self.fails(**{f"b{past}TechAmmo": past}), [f"b{past}TechAmmo"])
+
+    def test_a_two_digit_rank_read_as_digits_fails(self) -> None:
+        # The rank list is "." separated: rank 12 must not read as 1 and 2.
+        wrong = "".join(str(r) for r in (0, 0, 0, 0, 12, 0, 0, 0, 0))
+        self.assertEqual(self.fails(b12Ranks=wrong), ["b12Ranks"])
 
 
 class BuyGroupTests(unittest.TestCase):

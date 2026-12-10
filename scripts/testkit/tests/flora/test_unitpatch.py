@@ -133,12 +133,27 @@ def planned(catalog: str, ident: str, tag: str) -> list[str]:
 class CommittedPlanTest(unittest.TestCase):
     """The committed plan: the hand-scaled walkers get the rule; their kept hand values stay out."""
 
-    def test_the_goliath_is_x215_on_its_base_life_and_keeps_its_death(self) -> None:
+    def test_the_goliath_is_x215_on_its_base_life_with_the_tools_2x_death(self) -> None:
         self.assertEqual(planned("unit", "Goliath", "LifeMax"), ["322.5"])  # base 150 x 2.15
         self.assertEqual(planned("actor", "Goliath", "Scale"), ["2.150000,2.150000,2.150000"])
-        # Negative: its hand 2x death (operator 2026-11-17) is not replaced.
-        self.assertEqual(planned("actor", "Goliath", "DeathArray"), [])
-        self.assertEqual(planned("unit", "Goliath", "DeathTime"), [])
+        # The death: the patch's 2x copy (operator 2026-12-10), not ceil(2.15) = 3.
+        plan = Plan.model_validate_json(config.PLAN.read_text(encoding="utf-8"))
+        links = [
+            f.attr("ModelLink")
+            for e in plan.entries
+            if e.catalog == "actor" and e.id == "Goliath"
+            for f in e.fields
+            if f.tag == "DeathArray"
+        ]
+        self.assertEqual(links, ["GoliathDeathSlow2"])
+        # One size layer: the copy is drawn as the live look, the death actor takes no actor scale.
+        self.assertEqual(
+            planned("model", "GoliathDeathSlow2", "ScaleMax"), planned("model", "GoliathScaled", "ScaleMax")
+        )
+        inherits = [f.attrs for e in plan.entries if e.id == "GoliathDeath" and e.catalog == "actor" for f in e.fields]
+        self.assertEqual(inherits, [(("index", "Scale"), ("value", "0"))])
+        # Negative: no 3x copy.
+        self.assertEqual(planned("model", "GoliathDeathSlow3", "Model"), [])
 
     def test_kept_hand_values_are_not_written(self) -> None:
         self.assertEqual(planned("unit", "Brakk", "LifeMax"), [])

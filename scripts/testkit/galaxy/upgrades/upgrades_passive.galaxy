@@ -80,8 +80,9 @@ void gf_UgpShots (string lp_s, string lp_t, unit lp_from, unit lp_v) {
     BankSave(gv_dbgBank);
 }
 
-// Ammunition (R-UPG-22): Tosh's shot at ranks 0, 1 and 7, the last in one
-// step of seven levels. Negative: player 2's amount stays the data's.
+// Ammunition (R-UPG-22): Tosh's shot at ranks 0, 1, 7 and the last (21),
+// 7 in one step of seven levels, the last in one step from 7. Negative:
+// player 2's amount stays the data's.
 void gf_UgpAmmo () {
     string lv_s = "passive_ammo";
     unit lv_foe;
@@ -89,11 +90,14 @@ void gf_UgpAmmo () {
     gf_UgReset(lv_s);
     lv_foe = gf_UgUnit("Marine", 4, gf_UgAt(3.0));
     BankValueSetFromString(gv_dbgBank, lv_s, "random", CatalogFieldValueGet(c_gameCatalogEffect, c_UGP_SHOT, "Random", 1));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "top", gv_upgRowRanks[c_UPG_AMMUNITION]);
     gf_UgpShots(lv_s, "r0", gv_tPSUNIT[1], lv_foe);
     gf_UgRank(1, c_UPG_AMMUNITION, 1);
     gf_UgpShots(lv_s, "r1", gv_tPSUNIT[1], lv_foe);
     gf_UgRank(1, c_UPG_AMMUNITION, 7);
     gf_UgpShots(lv_s, "r7", gv_tPSUNIT[1], lv_foe);
+    gf_UgRank(1, c_UPG_AMMUNITION, gv_upgRowRanks[c_UPG_AMMUNITION]);
+    gf_UgpShots(lv_s, "rTop", gv_tPSUNIT[1], lv_foe);
     UnitRemove(lv_foe);
 }
 

@@ -33,7 +33,7 @@ def map_path() -> Path:
     return workpaths.path("SC2_BUILT_MAP")
 
 
-GOLIATH_SLOW = Path("Assets") / "Units" / "Terran" / "GoliathDeath" / "GoliathDeathSlow.m3"
+GOLIATH_SLOW = Path("Assets") / "UnitScale" / "GoliathDeathSlow2.m3"  # the unit scale tool's copy
 RATE_ID = 0x1111
 START = 2.0  # every emitter field starts here
 
@@ -327,10 +327,11 @@ class RetimeTest(unittest.TestCase):
         self.assertEqual(rows["Walk"]["dur"], 3000)
         self.assertEqual(rows["Spell"]["dur"], 1833)
 
-    def test_goliath_death_is_two_times_slower(self) -> None:
-        # Hull and children both 2x; negative: no other stretch for the Goliath.
-        goliath = [(stretch, child) for _, target, stretch, child in SLOW_DEATHS if target == GOLIATH_SLOW]
-        self.assertEqual(goliath, [(2, 2)])
+    def test_goliath_death_is_not_a_hand_copy(self) -> None:
+        # The unit scale tool owns the Goliath death (2026-12-10); negative:
+        # no hand copy of GoliathDeath is left.
+        hand = [target for entry, target, _, _ in SLOW_DEATHS if "goliathdeath" in entry]
+        self.assertEqual(hand, [])
 
     def test_child_stretch_below_one_fails(self) -> None:
         with self.assertRaises(ValueError):

@@ -83,9 +83,11 @@ bool gt_WeaponAttackCmd_Func (bool testConds, bool runActions) {
         if (!gv_squadLimited[lv_player] || EventUnit() != lv_hero) {
             return true;
         }
-        // Queued: the button's command ends and pays its cooldown first.
-        UnitIssueOrder(lv_hero, OrderTargetingUnit(AbilityCommand("attack", 0), lv_target), c_orderQueueAddToEnd);
-        gv_squadButtonAttacks[lv_player] += 1;
+        // One shot by the aim shot path: an attack order is refused, the
+        // stock Attack is hidden on a driven member (SPEC-SQUAD 5).
+        if (gf_AimShotPressAt(lv_player, lv_target)) {
+            gv_squadButtonAttacks[lv_player] += 1;
+        }
         return true;
     }
     gf_PncAttack(lv_player, lv_target);
@@ -150,7 +152,6 @@ void gf_TalonsSwing (int lp_player) {
         return;
     }
     gv_talonsSwings[lp_player] += 1;
-    UnitCreateEffectPoint(lv_hero, c_SCOBA_EFFECT_TALONS_CLOCK, UnitGetPosition(lv_hero));
     lv_near = UnitGroup(null, c_playerAny, RegionCircle(UnitGetPosition(lv_hero), gf_TalonsRadius(lv_hero) + c_SCOBA_TALONS_REACH + 2.0), UnitFilter(0, 0, (1 << c_targetFilterMissile), (1 << (c_targetFilterStasis - 32)) | (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32)) | (1 << (c_targetFilterInvulnerable - 32))), 0);
     for (lv_i = 1; lv_i <= UnitGroupCount(lv_near, c_unitCountAll); lv_i += 1) {
         lv_u = UnitGroupUnit(lv_near, lv_i);
@@ -159,5 +160,6 @@ void gf_TalonsSwing (int lp_player) {
         }
     }
     UnitAddCooldown(lv_hero, c_SCOBA_ATTACK_COOLDOWN, StringToFixed(CatalogFieldValueGet(c_gameCatalogWeapon, c_SCOBA_WEAPON_TALONS, "Cost.Cooldown.TimeUse", lp_player)));
+    gf_AttackClockShot(lp_player);
     gf_AnimAttackStart(lp_player, c_SCOBA_WEAPON_TALONS, null);
 }

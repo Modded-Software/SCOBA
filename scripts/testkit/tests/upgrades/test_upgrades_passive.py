@@ -57,8 +57,11 @@ def shots(rank: int) -> BankSection:
     }
 
 
+AMMO_TOP = 21  # Ammunition's last rank (operator 2026-12-09)
+
+
 def ammo_rows() -> BankSection:
-    return tagged({"r0": shots(0), "r1": shots(1), "r7": shots(7)}, random="3")
+    return tagged({"r0": shots(0), "r1": shots(1), "r7": shots(7), "rTop": shots(AMMO_TOP)}, random="3", top=AMMO_TOP)
 
 
 def cast(rank: int) -> BankSection:
@@ -143,6 +146,16 @@ class AmmoTests(SectionCase):
 
     def test_the_amount_of_the_other_player_moving_fails(self) -> None:
         self.assertEqual(self.fails(r1Amount2="2"), ["r1Amount2"])
+
+    def test_the_last_rank_capped_at_seven_fails(self) -> None:
+        # The engine upgrade left at 7 levels: rank 21 hits as rank 7.
+        got = self.fails(**{"rTop" + key: value for key, value in shots(7).items()})
+        self.assertIn("rTopTech", got)
+        self.assertIn("rTopMin", got)
+        self.assertIn("rTop mean shot", got)
+
+    def test_a_row_of_seven_ranks_fails(self) -> None:
+        self.assertEqual(self.fails(top=7), ["top"])
 
 
 class EnergyTests(SectionCase):

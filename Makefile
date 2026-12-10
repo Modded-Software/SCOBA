@@ -266,6 +266,10 @@ footfall-roster: ## Rewrite scripts/data/footfall_roster.json, the ground units 
 measure-foot-bones: ## Survey the bones of a walk clip for feet, from the game storage (ARGS="--unit Queen" | "--find thorex1.m3" | "--model <file>"; --clip Walk, --all, --clips; with --unit: --soles, --trace, --contacts)
 	$(PATHS) $(PYMOD) footfall.bones $(ARGS)
 
+.PHONY: m3-bounds
+m3-bounds: ## Print the model-space bounds and clip lengths of m3 files (ARGS="<file.m3> ..." ; --bones)
+	$(PATHS) $(PYMOD) hitvolumes.dump_m3_bounds $(ARGS)
+
 .PHONY: ability-sheet
 ability-sheet: ## Write the hero skill data sheet from the stock data and the built map to $SC2_WORK/skills (ARGS=--print)
 	$(PATHS) $(PYMOD) skillsheet.sheet $(ARGS)

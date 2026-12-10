@@ -153,7 +153,7 @@ Hero rows, `gf_UpgTableHero`, in this order (the order of the tab):
 | 1 | `c_UPG_DASH` | 3 | 3 | none | the script, on W/A/S/D |
 | 2 | `c_UPG_DAMAGE_REDUCTION` | 7 | 5 | `SCOBAUpgArmor` | a buff of `ToshSCOBA` |
 | 3 | `c_UPG_ENERGY` | 7 | 5 | `SCOBAUpgEnergy` | the skills' cost fields |
-| 4 | `c_UPG_AMMUNITION` | 7 | 5 | `SCOBAUpgAmmo` | effect `ToshU` |
+| 4 | `c_UPG_AMMUNITION` | 21 | 5 | `SCOBAUpgAmmo` | effect `ToshU` |
 | 5 | `c_UPG_GRENADE_STUN` | 5 | 11 | `SCOBAUpgGrenadeStun` | the script on G, the grenade's effects |
 | 6 | `c_UPG_GRENADE_EXPLOSIVE` | 5 | 13 | `SCOBAUpgGrenadeBlast` | the same |
 | 7 | `c_UPG_GRENADE_BURNING` | 5 | 15 | `SCOBAUpgGrenadeBurn` | the same |
@@ -187,9 +187,15 @@ the engine's level follow the rank.
 
 - `gf_UpgCost(row, rank, resource)`: the cost of buying `rank`.
   `c_UPG_COST_LEVEL`: open level x `c_UPG_COST_STEP` (100) x 2^(rank - 1),
-  the same for minerals and gas. One exception: Ammunition rank 1 is
-  `c_UPG_AMMO_FIRST_COST` (300) instead of 500 (operator 2026-12-02); its ranks
-  2 to 7 keep the formula. `c_UPG_COST_DATA`: the row's own numbers.
+  the same for minerals and gas. `c_UPG_COST_DATA`: the row's own numbers.
+  Ammunition is a hero row of `c_UPG_COST_DATA` (operator 2026-12-09):
+  `gf_UpgAmmoCosts` (`systems/upgrades/table.galaxy`) sets rank r to
+  round(100 x 1.25^(r - 1)), half up, minerals and gas the same: 100, 125,
+  156, 195, 244, 305, 381, 477, 596, 745, 931, 1164, 1455, 1819, 2274,
+  2842, 3553, 4441, 5551, 6939, 8674. The numbers are written out: fixed
+  math is exact only to 1/4096, too coarse past rank 7. The host test
+  `test_upgrades_buy` computes them again with exact fractions.
+- `c_UPG_RANKS` (22) is the size of the per-rank arrays: ranks 1 to 21.
 - `gf_UpgCheck(player, row)` returns one of: `c_UPG_OK`, `c_UPG_NO_ROW`,
   `c_UPG_NO_PLAYER` (no wallet player), `c_UPG_MAX`, `c_UPG_LEVEL` (rank 0
   and the hero level below the open level), `c_UPG_POOR`. The order of the
@@ -355,7 +361,7 @@ no button on a unit and no requirement: only the script gives a level.
 
 ### 8.3 Ammunition (R-UPG-22)
 
-- `SCOBAUpgAmmo`, 7 levels: each adds 1 to `Effect,ToshU,Amount`.
+- `SCOBAUpgAmmo`, 21 levels: each adds 1 to `Effect,ToshU,Amount`.
   `Random` stays 3.
 - Only Tosh's weapon fires `ToshU`, so no other body changes.
 - The data stays `Amount` 1, `Random` 3. The build validator's check
@@ -760,11 +766,11 @@ clicks are not checked (operator 2026-12-05).
 | `panel_rows` | R-UPG-4, 5 | The card in four states: below the level, too poor, open, bought. The card is 5 by 3 cells. Per cell: its upgrade, the button, the icon and the rank number shown to the player (`DialogControlIsVisible`), the icon's image as the engine gives it back against the row's icon, the gray property, and the texts kept by the script: the rank number `n/m`, the cost, the reason, the hover lines. An icon is gray exactly when a reason exists. Negative: a cell with no upgrade is hidden; no upgrade is lost; player 2's panel is not refreshed. How it looks: O-UPG-1, 2. |
 | `buy_ok` | R-UPG-6 | Level and wallet enough: minerals and gas (engine) fall by the cost, the rank is 1, the engine's level is 1. Negative: player 2 is unchanged. |
 | `buy_refuse` | R-UPG-5, 6, 11 | Negative, each alone: level one below the open level; 1 mineral short; 1 gas short; a missing row; a player that is no seat; the last rank bought. No rank, no cost taken. Rank 2 needs no level. |
-| `buy_order` | R-UPG-6 | Seven buys of Ammunition: ranks 1 to 7, each cost taken once. Negative: an eighth buy does nothing. |
+| `buy_order` | R-UPG-6 | 21 buys of Ammunition: ranks 1 to 21, each cost taken once. Negative: a 22nd buy does nothing. A rank list in the bank is one number a row, "." between (`gf_UgWord`), so a rank of two digits reads as one. |
 | `save_ranks` | R-UPG-14, 15, 76 | Ranks written, the player cleared, the save loaded: the ranks and the engine's levels are back. A file edited to below 0 and above the ranks: 0 and the last rank. A save without the keys: rank 0, the rest loads. A save of another commander: rank 0, counted. The file's keys are `commander` and `upg0` to `upg8` only. Negative: an army rank is in no key. |
 | `save_buy` | R-UPG-14, 76 | A hero buy writes the save at once. Negative: an army buy writes nothing. |
 | `passive_armor` | R-UPG-20 | A fixed damage on Tosh at ranks 0 to 7, then down to 3 and 0: the life it takes, the engine's level and the buff's `ModifyFraction` as the game reads it. Raw: every value. |
-| `passive_ammo` | R-UPG-22 | 40 shots of `ToshU` at ranks 0, 1, 7: every one in 1 + r to 4 + r, the mean, the `Amount` as the game reads it. Negative: none outside; player 2 reads the data value. |
+| `passive_ammo` | R-UPG-22 | 40 shots of `ToshU` at ranks 0, 1, 7, 21: every one in 1 + r to 4 + r, the mean, the `Amount` as the game reads it. Negative: none outside; player 2 reads the data value. |
 | `passive_energy` | R-UPG-21 | `VoodooShield` cast by order at ranks 0, 1, 7 and back at 0: the energy it takes. Every skill's cost at level 0 against the table; 14 skills cost energy. Negative: player 2 reads the data cost. |
 | `passive_body` | R-UPG-13, 16 | Ranks 7 on Tosh, a switch to Kerrigan: the damage she takes is whole, she has no buff, the costs are the data costs. Back on Tosh: the ranks act again. |
 | `jump_air` | R-UPG-45, 46, 48, 57 | Ranks 0 to 3, five presses in the air of one flight: jumps started is rank + 1, the peak rises with each rank, the height is 0 at the end, one thump, one swoosh per jump started, the camera's jump part follows the height. Negative: rank 0 starts none in the air; a press in the takeoff crouch is refused; a refused press plays no swoosh. |
@@ -800,19 +806,20 @@ hear (OPERATOR-CHECKS).
 
 The full run is `upgrades/20261202-141911`: 46 failures, every one listed
 below. Later changes to the tree: Ammunition rank 1 at 300 (group `buy`
-run again), the tab font, the X button (REQ-UI-PANELS R-UI-8, `ui` run
+run again), Ammunition at 21 ranks of 100 x 1.25^(r - 1) (2026-12-09, unverified in a
+run), the tab font, the X button (REQ-UI-PANELS R-UI-8, `ui` run
 `20261202-172318`) and the skill order of SPEC-PROGRESSION 9. No full
 `upgrades` run has been made on the tree as it is now.
 
 | Requirement | State | Run |
 | --- | --- | --- |
 | R-UPG-1 to R-UPG-8 | verified (`panel_toggle`, `panel_cine`, `panel_tabs`, `panel_rows`, `buy_*`). The look is O-UPG-1 to O-UPG-3. | `upgrades/20261202-141911`; first panel `upgrades/20261202-082138` |
-| R-UPG-10 to R-UPG-12 | verified (`cost_table`, `buy_ok`, `buy_refuse`, `buy_order`), with Ammunition rank 1 at 300 and the sum 318,400. | `upgrades/20261202-150703` (group `buy`) |
+| R-UPG-10 to R-UPG-12 | verified (`cost_table`, `buy_ok`, `buy_refuse`, `buy_order`) with the old Ammunition (7 ranks, rank 1 at 300, sum 318,400). Ammunition at 21 ranks on its own curve (sum 298,067, operator 2026-12-09): implemented, unverified; no in-game run yet. | `upgrades/20261202-150703` (group `buy`) |
 | R-UPG-13 to R-UPG-16 | verified (`save_ranks`, `save_buy`, `passive_body`, `jump_body`). Two games in a row are O-UPG-10. | `upgrades/20261202-141911` |
 | R-UPG-17 | build check: the validator (`scripts/mapgen/checks/upgrade_data.py`) fails on an ability added to a hero. | every build (`playtest.sh build`) |
 | R-UPG-20 | fails at rank 7: 14178 life taken, wanted 14909 +- 688. Ranks 0 to 6 and back to 3 and 0 pass. Raw: each rank takes about 1251 off (5.45 % of 22937) instead of 1147 (5 %); the gap grows with the rank and leaves the window at 7. Not explained. | `upgrades/20261202-141911` |
 | R-UPG-21 | verified for the casts at ranks 0, 1, 7. One check fails: the scenario wants 14 skills with an energy cost and reads 16. `MindBlast` and `Implosion` cost energy since the skill change of 2026-12-02; the test's count is out of date. | `upgrades/20261202-141911` |
-| R-UPG-22 | verified (`passive_ammo`). | `upgrades/20261202-141911` |
+| R-UPG-22 | verified to rank 7 (`passive_ammo`). Ranks 8 to 21 (operator 2026-12-09): implemented, unverified. | `upgrades/20261202-141911` |
 | R-UPG-30 to R-UPG-41 | verified (`grenade_cycle`, `grenade_blast`, `grenade_stun`, `grenade_burn`, `grenade_pitch`, `grenade_end`). In `angel_none` the grenade part passes. The pose, throw and effects as seen are O-UPG-4 and O-UPG-5. | `upgrades/20261202-141911` |
 | R-UPG-45 to R-UPG-48 | verified (`jump_air`, `jump_again`, `jump_body`). The look is O-UPG-7. | `upgrades/20261202-141911` |
 | R-UPG-50 to R-UPG-55 | fails. Every dash ends at once as `Blocked`, after 0.25: `dash_ranks`, `dash_cooldown`, `dash_wall` (also `wallFreeBefore`), `dash_air`, `dash_body` `onBefore`, `angel_none` `dashBefore`. Only the negatives of `dash_not` pass. Not worked on (operator 2026-12-02). | `upgrades/20261202-141911` |

@@ -235,7 +235,7 @@ class ScriptTest(unittest.TestCase):
         self.assertEqual(operand.get("value"), "SCOBASquadDrivenCount")
 
     def test_attack_auto_is_the_button_autocast(self) -> None:
-        fsm = galaxy_source.read(APP / "systems" / "combat_fsm.galaxy")
+        fsm = galaxy_source.read(APP / "systems" / "combat" / "combat_fsm.galaxy")
         handler = galaxy_source.body(fsm, "bool gt_AttackAutoCast_Func (bool testConds, bool runActions) {")
         self.assertIn("!gf_AttackAutoCastOn(lv_u)", handler)
         init = galaxy_source.body(fsm, "void gt_AttackAutoCast_Init () {")
@@ -256,7 +256,10 @@ class ScriptTest(unittest.TestCase):
         body = galaxy_source.body(text, "bool gt_WeaponAttackCmd_Func (bool testConds, bool runActions) {")
         member = body.index("if (AbilityCommandGetAbility(EventUnitAbility()) == c_SQUAD_ATTACK_ABIL) {")
         self.assertLess(member, body.index("gf_PncAttack(lv_player, lv_target);"))
-        self.assertIn('OrderTargetingUnit(AbilityCommand("attack", 0), lv_target)', body[member:])
+        # One shot by the aim shot path; an attack order was refused on a
+        # driven member (runs squad/20261210-042112, -081910).
+        self.assertIn("if (gf_AimShotPressAt(lv_player, lv_target)) {", body[member:])
+        self.assertNotIn('OrderTargetingUnit(AbilityCommand("attack", 0), lv_target)', body[member:])
         # Negative: an undriven or foreign press does nothing.
         self.assertIn("if (!gv_squadLimited[lv_player] || EventUnit() != lv_hero) {", body)
         self.assertIn("if (lv_player < 1 || lv_player > 6) {", body)

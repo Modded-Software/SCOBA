@@ -22,6 +22,7 @@ from testkit.profiles.upgrades.upgrades_base import (
 from testkit.tests.upgrades.checkrun import SectionCase, State, failed, run, tagged
 
 KEYS = "level xp points commander " + " ".join(save.RANK_KEYS) + " "
+NO_KEYS = "-.-.-.-.-.-.-.-.-"  # gf_UgsFile of a file with no rank key
 
 
 class File(Frozen):
@@ -59,17 +60,19 @@ def ranks_rows() -> BankSection:
             "edited": {
                 "Loaded": True,
                 **State(ranks=edited, level=save.SAVED_LEVEL).row(),
-                **File(ranks="10-30990000").row(),
+                **File(ranks="1.0.-3.0.99.0.0.0.0").row(),
             },
             "noKeys": {
                 "Loaded": True,
                 **at_level,
-                **File(ranks="-" * len(HERO_ROWS), commander="", keys="level xp points ").row(),
+                **File(ranks=NO_KEYS, commander="", keys="level xp points ").row(),
             },
             "other": {
                 "Loaded": True,
                 **at_level,
-                **File(ranks="----4----", other=1, commander=OTHER_BODY, keys="level xp points upg4 commander ").row(),
+                **File(
+                    ranks="-.-.-.-.4.-.-.-.-", other=1, commander=OTHER_BODY, keys="level xp points upg4 commander "
+                ).row(),
             },
         },
         armyRow=len(HERO_ROWS),
@@ -139,7 +142,13 @@ class SaveRanksTests(SectionCase):
         self.assertEqual(self.fails(otherSaveOther=0), ["otherSaveOther"])
 
     def test_the_other_save_with_no_rank_proves_nothing(self) -> None:
-        self.assertEqual(self.fails(otherFileRanks="-" * len(HERO_ROWS)), ["the other save holds a rank"])
+        self.assertEqual(self.fails(otherFileRanks=NO_KEYS), ["otherFileRanks"])
+
+    def test_a_two_digit_rank_is_one_word(self) -> None:
+        # The edited file: 99 is one word, not 9 and 9.
+        self.assertIn("editedFileRanks", self.fails(editedFileRanks="10-30990000"))
+        # A rank above the row's 21 ranks loads as 21.
+        self.assertIn("editedRanks", self.fails(editedRanks=ranks_word({ROW_DOUBLE_JUMP: 1, ROW_AMMO: 7})))
 
 
 class SaveBuyTests(SectionCase):

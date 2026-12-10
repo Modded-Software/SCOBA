@@ -102,7 +102,7 @@ The `RazorTalons` damage checks were removed on operator order.
 - The toggle ability `SCOBAAutoAttackToggle` toggles that behavior. It has
   no card button since 2026-12-06 (R-PNC-49a): slot 3 is empty.
   `SCOBAAutoAttackStatus` has `AutoCast`; a right click on it toggles the
-  autocast, and `gt_AttackAutoCast` (systems/combat_fsm) sets the behavior
+  autocast, and `gt_AttackAutoCast` (systems/combat/combat_fsm) sets the behavior
   to the opposite. `gf_AttackSingleSet` sets the autocast back. Its
   `AutoCastFilters` exclude every target, so the engine never casts it.
   [tested] `squad/squad_card`. The autocast ring look is [operator].
@@ -404,6 +404,11 @@ the hero walked straight ahead. `key_combo` did not show it:
 - Failing: `key_real`. The game saw no W down. The same key was seen in
   the run before. Cause not known.
 - Failing: `key_strafe` at the block, as above.
+- 2026-12-10, runs `combat/20261210-142310` and `combat/20261210-142953`
+  (after the `shook` entry): `key_stuck` and every script-key section
+  passed; `key_combo` failed on lost key edges again (seen 4,3,4,3 of 4
+  sent; the host log shows the focus leaving the game). The recorder
+  change is not the cause: the missing edges are upstream of it.
 
 Open: the defect of the operator's report is not reproduced. Not covered
 by `key_combo`: the real start (intro, drop, touchdown), enemies and
@@ -428,6 +433,17 @@ hits, a real keyboard and mouse, holds longer than 2 s, the jump key.
     walks out and back and is not a stand. Once per case. Then `before`:
     the short state of the last 32 loops.
   - `free`: the hero travels again with the key still down.
+  - `shook` (2026-12-10): the window's key bits never changed, its path
+    is at least 1.0 long, but its net displacement is under 0.15: the
+    hero steps back and forth. `stuck` alone missed the X gate bounce
+    (the path sum reads as a walk). Its `free` comes at net travel 0.3
+    or a key change. Every brief row carries `net=` beside `travel=`.
+    Test, group `mark`, sections `mark_shook*`: a teleported bounce with
+    steady W writes one `shook` and no `stuck`; flipping W/S each loop
+    writes none; a plain walk writes neither. Run
+    `combat/20261210-142004` (failures: 0). The walk case runs first:
+    once a case sets the script move suppression the engine keeps it
+    for the launch (`UnitSetState` false does not clear it).
   - `released`: every key went up while it stood.
   - `keys`: the script key state differs from the key events for 2 loops.
   - `mark`: key M, the key of the crosshair recorder: the state now and
@@ -633,26 +649,94 @@ hits, a real keyboard and mouse, holds longer than 2 s, the jump key.
   and the test runs both start through it. Not verified: that the game
   process gets the value, and that it ends the lost keys. [plan]
 
+### 5.8b2 Stuck marker (`systems/recorders/move_log_mark.galaxy`)
+
+- Operator 2026-12-10: "implement a marker key for me to press when I get
+  stuck". Key M (the move log's mark) also writes bank `SCOBAMARKS`,
+  never cleared, one section `mark<100000+n>` per press, numbered on
+  across launches, and shows "Stuck mark n saved at x;y" on screen.
+- A section: build stamp, game time, position (game and source map cells,
+  half), ground and unit height, facing, camera yaw, key heading, the
+  hero's radius, the move log state text; a 17 x 17 grid at 0.25 over
+  +-2 (`g`: passable or `#`; `c`: cliff level less the hero's; `h`:
+  ground height less the hero's, tenths); 16 rays (passable at 0.5 to 3,
+  path cost and connection to 4 ahead); every unit within 4, hidden ones
+  too, with radius, inner and separation radius and footprint.
+- Test, group `mark` (`galaxy/combat/combat_mark.galaxy`,
+  `profiles/combat_parts/combat_mark.py`): a mark on open ground and one
+  beside a Sunken Colony. Run `combat/20261210-131650` (stamp
+  `648c1f7e38ce-8ecb8a4dc6aec605`, failures: 0; the notice in the error
+  area, as every player notice): both sections complete at the hero's position,
+  numbered 1 and 2; the Sunken listed (radius 1.125, `Footprint2x2Contour`)
+  with 5 blocked grid cells and the east ray blocked from 2.0, cost 6;
+  on open ground no Sunken. The test marks were removed from the bank.
+  Rerun with the shake cases: `combat/20261210-142004`, failures: 0.
+
+### 5.8c A skill cast behind the hero held the walk (operator 2026-12-10)
+
+- Seen: near the Sunken Colonies the hero stood for seconds with W held,
+  for every hero, sometimes again on the same spot unhurt.
+- The operator's `SCOBAMOVELOG` bank (session of 2026-12-10, written 09:53)
+  held three `stuck` entries with the hero alive. Each: `order0=MindBlast@point`,
+  `order1=move`, `turnSup=1` (behavior `SCOBAAimNoTurn`), `stun=0`,
+  `root=0`, the ground ahead passable. Each ended in a `free` entry once
+  the skill order was gone. The Sunkens were the skill's target; the
+  cause lay elsewhere; their weapon is plain damage.
+- Cause, from the log and the data: a targeted skill casts only within its
+  `Arc` of the facing (stock: none set, `ArcSlop` 11.25). The no-turn buff
+  of the strafe and aim hold (`strafe.gf_StrafeHoldSet`) blocks the turn,
+  so the cast waits, and the walk step keeps a move queued behind it.
+- Fix: every targeted hero skill (17, `hero_data.TARGETED_SKILLS`) has
+  `Arc 360` in `AbilData.xml`; `hero_data.check_skill_arcs` fails a build
+  without it.
+- Test, group `skillstuck` (`galaxy/combat/combat_skillstuck.galaxy`,
+  `profiles/combat_parts/combat_skillstuck.py`): Mind Blast 8 behind the
+  hero under the no-turn buff, with W held (it walks at least 1.0 in
+  1.5 s, no skill order left) and without (the cast fires: its cooldown
+  runs); controls: behind with turning, in front. Run `combat/20261210-115940`
+  (stamp `648c1f7e38ce-89012e8d29b68661`, failures: 0). Raw: the walk
+  case travelled 1.94 in 1.5 s (no cast: 4.65, run `combat/20261210-115611`,
+  where the harness left the skill disabled): the hero still stands about
+  0.9 s, the skill's stock `FinishTime` 1 with an uninterruptible finish.
+  Not proven: that the old data hangs in this harness (the build check
+  rejects it).
+
 ### 5.9 Weapon Attack button and cooldown clock
 
 - The button is `SCOBAAutoAttackStatus`. Its handler calls `gf_PncAttack`.
   [tested] `weapon_button`
 - The clock is drawn by the engine from the button ability's own cooldown:
-  `<Cooldown Link="Abil/SCOBAAutoAttackStatus" Location="Ability" TimeUse="1"/>`.
-- Data starts it on every shot (F14). `SCOBAAttackCooldown10` sets it to
-  1 s; the talons used `SCOBAAttackCooldown15` (1.5 s) until 2026-11-23.
-  [tested]
-  - `Tosh` fires the set `SCOBAToshShot`: `ToshU`, then the cooldown effect.
-  - `RazorTalonsPersistent` runs it as `InitialEffect`.
-  - `PsiBlastLaunchMissile` runs it as `LaunchEffect`.
-- The auto weapons are children of the stock weapons and run the same effects.
-- `TimeUse` is `1`: the engine draws the clock only when it is above 0. The
-  ability therefore starts a 1 s clock whenever it executes, also on an
-  enemy out of weapon range in Chase `stand`, where no shot fires. Accepted
-  by the operator; R-PNC-49 was dropped.
-- Script never sets, reads, or times the cooldown.
-- The weapons keep the unit link `SCOBA/Attack`. The button no longer uses it.
-- Whether the clock draws is [operator].
+  `<Cooldown Link="Abil/SCOBAAutoAttackStatus" Location="Ability" TimeUse="0.0625"/>`.
+- The ring is the controlled unit's real cooldown (operator 2026-12-10;
+  the fixed data clocks `SCOBAAttackCooldown10` (1 s) and
+  `SCOBAAttackCooldown01` (0.15 s) are gone). `systems/attack_clock.galaxy`:
+  - Time left = the larger of the longest `UnitWeaponPeriodRemaining` of
+    the unit's weapons and the unit cooldown `SCOBA/Attack` (aim shot,
+    talons swing, weapon costs). The weapon natives return game loops;
+    divide by 16 (Tosh 0.15 s read 2.398, a 1 s period 16;
+    run `combat/20261210-080507`).
+  - The ring starts at attack start (operator 2026-12-10), never at the
+    shot's impact: set at impact it read 37 of Tosh's 150 ms (run
+    `combat/20261210-080921`). A script shot (aim click, member press,
+    talons swing) sets it in its own loop (`gf_AttackClockShot`). An engine
+    attack starts the weapon period; a tick each game loop sets the ring
+    when the time left rises, and when the controlled unit changes.
+  - Tosh's engine attack: the ring starts at 99 ms (attack start), and once
+    more at 74 ms when the shot pays the weapon's `SCOBA/Attack` cost (run
+    `combat/20261210-085509`, loops 0 to 3: 99, 37, 74, 12).
+  - Set = `UnitAbilityAddCooldown` of the difference; a negative add
+    shortens it (probe: 500, then -200, read 300). The one module allowed
+    that native (`mapgen.checks.aim_shot`, R-TPS-1 amended).
+  - A driven member's copy `SCOBASquadAttackStatus` is set the same way.
+- `TimeUse` is one game loop. At 0 the command did not enter its cooldown
+  state while the ring ran (`CmdCd` False; run `combat/20261210-080507`).
+  At 1 a press drew a 1 s ring unrelated to the weapon's.
+- [tested] `combat/20261210-085509` group `button`: Tosh and Kerrigan
+  with `ATTACKSPEED` (x1.5); the ring equals the time left at the shot,
+  0.5 s, 1 s and 2.5 s after it, within one loop; the old 1 s ring is gone;
+  `button_start`: the largest ring is Tosh's period within one loop (99 of
+  149 ms); the impact value 37 stays out.
+- Whether the ring draws is [operator].
 
 ### 5.10 Naming
 
@@ -723,7 +807,7 @@ ready linger (2 s) does not depend on it. Kerrigan is unchanged. Test:
 shared modules. Shared modules never test the mode. A mode switch calls
 `gf_MouseInputReset(player)`.
 
-Today the PNC functions live in `systems/combat_fsm.galaxy`
+Today the PNC functions live in `systems/combat/combat_fsm.galaxy`
 (`gf_PncAttack`, `gf_PncAttackEnd`, `gf_PncShotFired`, `gf_PncCancel`, root
 sync) and the handlers in `systems/targeting.galaxy`, `camera.galaxy`,
 `combat_attack.galaxy`.
