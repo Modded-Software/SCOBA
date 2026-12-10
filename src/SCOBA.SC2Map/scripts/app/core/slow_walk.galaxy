@@ -31,10 +31,9 @@ const fixed c_ANIM_SLOW_BLEND = 0.45;
 
 // Caps Lock edges (operator 2026-12-07: one press flipped the walk mode on
 // and off without end). Only a down after a release toggles; repeated
-// downs are dropped. If the engine reports a locked Caps Lock as a held
-// key (downs until the next press, then a release), a release after a
-// hold this long counts as that next press. Unconfirmed in game.
-const fixed c_SLOW_CAPS_LOCK_HOLD = 1.0;  // game s
+// downs are dropped. A release only clears the held state, whatever the
+// hold length (operator 2026-12-10: a release that toggled after a long
+// hold turned the slow walk back off when the finger rested on the key).
 
 trigger gt_SlowKeyDown;
 trigger gt_SlowKeyUp;
@@ -42,11 +41,9 @@ trigger gt_SlowKeyUp;
 bool[16] gv_slowKey;        // the slow walk is switched on (Caps Lock)
 int[16] gv_slowToggles;     // slow key presses that switched it (tests)
 bool[16] gv_slowCapsDown;   // a Caps Lock down seen, no release yet
-fixed[16] gv_slowCapsDownAt; // game time of that down
 int[16] gv_slowCapsDowns;   // raw down events (tests)
 int[16] gv_slowCapsRepeats; // downs dropped as repeats (tests)
 int[16] gv_slowCapsUps;     // raw release events (tests)
-int[16] gv_slowCapsUpToggles; // releases after a long hold that toggled (tests)
 bool[16] gv_slowOn;         // the slow walk is wanted (key and rules)
 unit[16] gv_slowUnit;       // the unit that carries the level buff
 int[16] gv_slowLevel;       // the level buff on it, 0 none

@@ -300,21 +300,13 @@ void gf_SlowCapsDown (int lp_player) {
         return;
     }
     gv_slowCapsDown[lp_player] = true;
-    gv_slowCapsDownAt[lp_player] = GameGetMissionTime();
     gf_SlowWalkToggle(lp_player);
 }
-// A Caps Lock release: ends the held state. After a hold of at least
-// c_SLOW_CAPS_LOCK_HOLD it is the next press of a lock the engine reported
-// as held, so it toggles (lp_toggle false: the input hold drops that).
-void gf_SlowCapsUp (int lp_player, bool lp_toggle) {
-    bool lv_long = gv_slowCapsDown[lp_player] && GameGetMissionTime() - gv_slowCapsDownAt[lp_player] >= c_SLOW_CAPS_LOCK_HOLD;
-
+// A Caps Lock release: ends the held state. It never toggles, whatever the
+// hold length (operator 2026-12-10). The next down is the next press.
+void gf_SlowCapsUp (int lp_player) {
     gv_slowCapsUps[lp_player] += 1;
     gv_slowCapsDown[lp_player] = false;
-    if (lv_long && lp_toggle) {
-        gv_slowCapsUpToggles[lp_player] += 1;
-        gf_SlowWalkToggle(lp_player);
-    }
 }
 bool gt_SlowKeyDown_Func (bool testConds, bool runActions) {
     if (!runActions) {
@@ -332,7 +324,7 @@ bool gt_SlowKeyUp_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    gf_SlowCapsUp(EventPlayer(), !gf_InputHeld(EventPlayer()));
+    gf_SlowCapsUp(EventPlayer());
     return true;
 }
 void gt_SlowKeyDown_Init () {

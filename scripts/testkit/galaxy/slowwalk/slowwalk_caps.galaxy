@@ -9,7 +9,6 @@ void gf_SwCapsSnap (string lp_s, string lp_k) {
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Downs", gv_slowCapsDowns[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Repeats", gv_slowCapsRepeats[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Ups", gv_slowCapsUps[1]);
-    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "UpToggles", gv_slowCapsUpToggles[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "Buff", UnitBehaviorCount(gv_tPSUNIT[1], c_SLOW_WALK_BUFF));
 }
 
@@ -19,7 +18,6 @@ void gf_SwCapsZero () {
     gv_slowCapsDowns[1] = 0;
     gv_slowCapsRepeats[1] = 0;
     gv_slowCapsUps[1] = 0;
-    gv_slowCapsUpToggles[1] = 0;
 }
 
 // The real keys of slow_keys: the raw edges the engine sent.
@@ -27,7 +25,6 @@ void gf_SwCapsRaw (string lp_s) {
     BankValueSetFromInt(gv_dbgBank, lp_s, "capsDowns", gv_slowCapsDowns[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, "capsRepeats", gv_slowCapsRepeats[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, "capsUps", gv_slowCapsUps[1]);
-    BankValueSetFromInt(gv_dbgBank, lp_s, "capsUpToggles", gv_slowCapsUpToggles[1]);
     BankSave(gv_dbgBank);
 }
 
@@ -46,31 +43,26 @@ void gf_SwCaps () {
     Wait(c_SLOW_WALK_RAMP + 0.3, c_timeGame);
     gf_SwCapsSnap(lv_s, "rep");
     // Its short release: nothing changes (negative).
-    gf_SlowCapsUp(1, true);
+    gf_SlowCapsUp(1);
     gf_SwCapsSnap(lv_s, "short");
     // The next press and release: off.
     gf_SlowCapsDown(1);
     Wait(0.15, c_timeGame);
-    gf_SlowCapsUp(1, true);
+    gf_SlowCapsUp(1);
     Wait(c_SLOW_WALK_RAMP + 0.3, c_timeGame);
     gf_SwCapsSnap(lv_s, "off");
-    // A lock the engine reports as held: on at the down, off at the
-    // release after the long hold.
+    // A long hold with repeated downs: on at the down, and the release
+    // after the hold keeps it on (negative: the release never toggles).
     gf_SlowCapsDown(1);
     for (lv_i = 0; lv_i < 3; lv_i += 1) {
         Wait(0.25, c_timeGame);
         gf_SlowCapsDown(1);
     }
-    gf_SwCapsSnap(lv_s, "lockOn");
-    Wait(c_SLOW_CAPS_LOCK_HOLD, c_timeGame);
-    gf_SlowCapsUp(1, true);
+    Wait(1.25, c_timeGame);
+    gf_SwCapsSnap(lv_s, "longOn");
+    gf_SlowCapsUp(1);
     Wait(c_SLOW_WALK_RAMP + 0.3, c_timeGame);
-    gf_SwCapsSnap(lv_s, "lockOff");
-    // A held-back release clears the held state and toggles nothing.
-    gf_SlowCapsDown(1);
-    Wait(c_SLOW_CAPS_LOCK_HOLD + 0.25, c_timeGame);
-    gf_SlowCapsUp(1, false);
-    gf_SwCapsSnap(lv_s, "held");
+    gf_SwCapsSnap(lv_s, "longOff");
     gf_SlowWalkSet(1, false);
     gf_SwCapsZero();
     gf_DbgSnap(lv_s, "end");

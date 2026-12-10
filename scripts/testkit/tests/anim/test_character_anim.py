@@ -295,6 +295,11 @@ class SlowWalkTest(unittest.TestCase):
         # Negative: the down trigger never toggles directly.
         body = must_search(r"bool gt_SlowKeyDown_Func \(.*?\n\}", text, re.DOTALL).group(0)
         self.assertNotIn("gf_SlowWalkToggle", body)
+        # The release only clears the held state; it never toggles, whatever
+        # the hold length (operator 2026-12-10).
+        up = must_search(r"void gf_SlowCapsUp \(int lp_player\) \{(.*?)\n\}", text, re.DOTALL).group(1)
+        self.assertNotIn("gf_SlowWalkToggle", up)
+        self.assertIn("gv_slowCapsDown[lp_player] = false;", up)
 
     def test_alt_digit_keys_unchanged(self) -> None:
         # R-SLOW-7: hero switch and hall paint still require Alt.
