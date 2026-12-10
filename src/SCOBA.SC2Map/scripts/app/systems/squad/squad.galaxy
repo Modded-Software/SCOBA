@@ -423,7 +423,8 @@ int gf_SquadAttackCdMs (int lp_player) {
     if (!UnitIsValid(lv_u) || UnitWeaponCount(lv_u) < 1) {
         return 0;
     }
-    return FixedToInt(UnitWeaponPeriodRemaining(lv_u, 1) * 1000.0);
+    // The native returns game loops, 16 per second: ms = loops x 1000 / 16.
+    return FixedToInt(UnitWeaponPeriodRemaining(lv_u, 1) * 1000.0 / 16.0);
 }
 
 bool gt_SquadTick_Func (bool testConds, bool runActions) {

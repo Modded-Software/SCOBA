@@ -304,6 +304,7 @@ void gf_DbgRingRead (string lp_section, string lp_tag) {
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "RingMs", FixedToInt(UnitAbilityGetCooldown(lv_hero, "SCOBAAutoAttackStatus", c_DBG_BUTTON_COOLDOWN) * 1000.0));
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LeftMs", FixedToInt(gf_AttackClockLeft(lv_hero) * 1000.0));
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "AttackCdMs", FixedToInt(UnitGetCooldown(lv_hero, c_SCOBA_ATTACK_COOLDOWN) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "SquadCdMs", gf_SquadAttackCdMs(1));
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Weapons", UnitWeaponCount(lv_hero));
     if (UnitWeaponCount(lv_hero) >= 1) {
         BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "W1Ms", FixedToInt(UnitWeaponPeriodRemaining(lv_hero, 1) * 1000.0));

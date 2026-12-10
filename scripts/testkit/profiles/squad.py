@@ -351,6 +351,7 @@ def _check_button(checks: Checks) -> None:
         "LeftMs",
         "PeriodMs",
         "WeaponCdMs",
+        "StoredCdMs",
         "AAttackCdMs",
         "FireShots",
         "ButtonAttacks",

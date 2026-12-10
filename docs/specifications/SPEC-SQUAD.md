@@ -110,9 +110,12 @@ seat reaches it. Revive: `gf_SquadReviveMin(level) = 50 × level`,
 
 `gf_SquadAttack(p)` issues one `attack` order on `gv_unitTarget[p]`.
 `gf_SquadAttackCdMs(p)` reads the unit's own first weapon
-(`UnitWeaponPeriodRemaining(u, 1) × 1000`, 0 when no weapon), kept for tests.
-That native returns game loops, 16 per second (run `combat/20261210-080507`):
-the value is 16 times the ms.
+(`UnitWeaponPeriodRemaining(u, 1) × 1000 / 16`, 0 when no weapon), kept for
+tests. That native returns game loops, 16 per second (run
+`combat/20261210-080507`); until 2026-12-10 the function skipped the
+division and stored 16 times the ms. A driven member's weapon clock never
+runs (its shots are script-driven), so the conversion is checked on the
+hero in the combat `button` group: `SquadCdMs` against `W1Ms / 16`.
 
 The ring of the member's button is the member's real cooldown, set as the
 hero's (`systems/attack_clock.galaxy`, SPEC-POINT-AND-CLICK 5.9; operator

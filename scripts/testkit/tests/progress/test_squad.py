@@ -171,6 +171,7 @@ class RulesTest(unittest.TestCase):
         self.assertIn('OrderTargetingUnit(AbilityCommand("attack", 0), lv_target)', body)
         cd = galaxy_source.body(squad(), "int gf_SquadAttackCdMs (int lp_player) {")
         self.assertIn("UnitWeaponPeriodRemaining(lv_u, 1)", cd)
+        self.assertIn("* 1000.0 / 16.0", cd)
         self.assertIn("UnitWeaponCount(lv_u) < 1", cd)
 
     def test_a_driven_member_has_no_jump(self) -> None:

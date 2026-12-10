@@ -57,6 +57,7 @@ void gf_SquadTestSnapButton (string lp_s, string lp_t, unit lp_a, unit lp_b, uni
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "HeroHasMember", UnitAbilityExists(lv_hero, c_SQUAD_ATTACK_ABIL));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ButtonCdMs", FixedToInt(UnitAbilityGetCooldown(lp_a, c_SQUAD_ATTACK_ABIL, c_SQUAD_ATTACK_CD) * 1000.0));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "WeaponCdMs", FixedToInt(UnitWeaponPeriodRemaining(lp_a, 1) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "StoredCdMs", gf_SquadAttackCdMs(1));
     // The ring must show the real time left (operator 2026-12-10).
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LeftMs", FixedToInt(gf_AttackClockLeft(lp_a) * 1000.0));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "PeriodMs", FixedToInt(UnitWeaponPeriod(lp_a, 1) * 1000.0));

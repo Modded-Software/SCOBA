@@ -20,6 +20,7 @@ from testkit.runner import TestContext, TestRunSpec
 
 from .bank_checks import _delta, _no_damage, _report, _shots, _still
 from .camheight import check_camclamp, check_camheight
+from .combat_parts.combat_button import check_button_ring
 from .combat_parts.combat_hold import check_hold
 from .combat_parts.combat_jitter import check_jitter
 from .combat_parts.combat_kerrigan import (
@@ -37,10 +38,8 @@ from .combat_parts.combat_mark import check_mark
 from .combat_parts.combat_skillstuck import check_skill_stuck
 from .pose import check_combat_pose
 from .registry import PROFILE_BANKS, profile_output
-from .tps_shot import RING_SLACK_MS, ring_matches, shot_clocks
+from .tps_shot import RING_SLACK_MS, shot_clocks
 
-# The old fixed Psi Blast ring (1 s) 0.5 s after the shot.
-OLD_RING_AT_500_MS = 500
 # Tosh's ring set at the shot's impact (run combat/20261210-080921).
 IMPACT_RING_MS = 37
 
@@ -390,7 +389,7 @@ def _check_button(checks: Checks) -> None:
     checks.between("weapon_button", "tend", "ButtonCdMs", -62, 0)
     checks.between("weapon_button", "tend", "CooldownMs", -62, 0)
     checks.false("weapon_button", "tend", "AttackOrder")
-    _check_button_ring(checks)
+    check_button_ring(checks)
     _check_button_start(checks)
 
 
@@ -408,32 +407,6 @@ def _check_button_start(checks: Checks) -> None:
     checks.report(s, "ring starts full", full, f"ringMaxMs={ring} periodMs={period} slack={RING_SLACK_MS}")
     # Negative: not the impact-time value of the run before.
     checks.gt(s, "", "ringMaxMs", IMPACT_RING_MS)
-
-
-def _check_button_ring(checks: Checks) -> None:
-    """The ring is the real cooldown (operator 2026-12-10): Kerrigan's Psi
-    Blast under the ATTACKSPEED buff (x1.5); the old fixed ring was 1 s."""
-    s = "button_ring"
-    reads = ("r0000", "r0500", "r1000", "r2500")
-    raw: tuple[str, ...] = ("RingMs", "LeftMs", "AttackCdMs", "Weapons", "W1Ms", "P1Ms", "W1Name", "W1CatPeriod")
-    raw = (*raw, "W2Ms", "P2Ms", "W2Name", "W2CatPeriod", "CmdCd")
-    checks.raw("weapon_button", "r0000", raw)
-    for tag in ("p0", "padd", "pneg", "ploop"):
-        checks.raw("button_probe", tag, raw)
-    checks.raw(s, "tclock", ("ShotSeen", "EarlyBtnMs", "EarlyLeftMs", "EarlyCdMs"))
-    for tag in reads:
-        checks.raw(s, tag, raw)
-    checks.true(s, "tclock", "ShotSeen")
-    ring_matches(checks, s, "tclock", "EarlyBtnMs", "EarlyLeftMs")
-    for tag in reads:
-        ring_matches(checks, s, tag, "RingMs", "LeftMs")
-    checks.eq(s, "", "speedBuff", 1)
-    checks.gt(s, "r0000", "RingMs", 0)
-    checks.true(s, "r0000", "CmdCd")
-    # Negative: not the old fixed 1 s ring, which read 500 here.
-    checks.at_most(s, "r0500", "RingMs", OLD_RING_AT_500_MS - RING_SLACK_MS)
-    # Negative: long after the period, no ring is left.
-    checks.at_most(s, "r2500", "RingMs", 0)
 
 
 def _check_switch(checks: Checks) -> None:
