@@ -364,6 +364,31 @@ not repeated here.
   (`tps_shot_stop`).
 - `gf_TpsShotExpire` drops a pending shot after `c_TPS_SHOT_TIMEOUT` (2 s).
 
+### 5.5b Friendlies clear the line of fire (operator 2026-12-11)
+
+- `systems/aim_clear.galaxy`, tick `c_AIM_CLEAR_TICK` 0.1 game seconds. While
+  the hero fires at a target (`gf_AimClearFiring`: the fire button held, or an
+  attack order, and a valid living target other than the hero), a friendly
+  ground unit of the hero's owner in the line of fire sidesteps.
+- Line of fire: the hero-target vector. A friendly is in it when its
+  projection lies between hero and target and its perpendicular offset is
+  within `c_AIM_CLEAR_CORRIDOR` 1.0. No structure, air, missile; the hero
+  itself is skipped. The target dodges too when it is friendly.
+- Sidestep: a move order `c_AIM_CLEAR_STEP` 2.5 along the aim normal (90
+  degrees off the vector). The side is opposite the hero's lateral movement
+  (its velocity from the last tick's position, along the normal), so the aim
+  clears as fast as possible. A still hero (lateral speed below
+  `c_AIM_CLEAR_VEL_EPS` 0.2) lets the friendly exit to its own side. An
+  impassable spot tries the other side; both impassable: no order.
+- Friendly fire stays blocked (`SCOBAFriendlyFireBlock`, 5.5); this clears the
+  aim line and the crosshair, it does not enable damage to friendlies.
+- Counters for tests: `gv_aimClearSteps`, `gv_aimClearLastSide` (1 left of the
+  aim, -1 right), `gv_aimClearLastUnit`, `gv_aimClearLat`, `gv_aimClearPerp`.
+- In game: `tps` group `clear` (`clear_left`, `clear_right`, `clear_still`,
+  `clear_live`), harness `tpsclear.galaxy`. The scene turns until both
+  sidestep spots are passable, so the side is the logic's choice. Movement is
+  read along the aim normal. How it looks is an operator check.
+
 ### 5.5a Kerrigan: Psi Blast and the talons twin (R-TPS-63)
 
 - `KerriganSCOBA` weapon slots: stock slot 0 `QueenOfBladesPsiBlast`

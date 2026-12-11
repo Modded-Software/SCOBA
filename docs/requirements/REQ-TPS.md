@@ -134,6 +134,7 @@ Implementation lives in [SPEC-TPS](../specifications/SPEC-TPS.md).
 | ID | Requirement |
 | --- | --- |
 | R-TPS-79 | Changed 2026-11-17 by the operator: the `Miss`, `Out of range`, and `Friendly Fire Disabled` floaters MUST NOT appear, in TPS and in Point & Click (R-PNC-24). R-TPS-70 to 76 and the shot-text part of R-TPS-78 are suspended while the texts are off. Damage numbers stay. |
+| R-TPS-80 | Added 2026-12-11 by the operator. A friendly unit in the hero's line of fire MUST move away laterally (90 degrees off the hero-target vector) while the hero fires at a target. It MUST pick the side opposite the hero's lateral movement, to clear the aim as fast as possible; a still hero lets it exit to its own side. It MUST stay out of the aim corridor. Friendly fire stays blocked (R-TPS-55); this clears the aim, it does not enable damage to friendlies. |
 | R-TPS-70 | `Miss` and `Out of range` MUST appear only when a proxy shot was executed. A mouse press alone MUST NOT create them. |
 | R-TPS-71 | `Friendly Fire Disabled` MUST appear only when the shot at the friendly unit was executed. |
 | R-TPS-72 | One executed shot MUST create exactly one floater. |

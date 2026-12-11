@@ -208,7 +208,8 @@ void gf_TerranLaneWave (int lp_map, point lp_podA, point lp_podB, unitgroup lp_i
     int lv_lane = lp_map;
     unitgroup lv_group;
 
-    // Operator 2026-12-09: 6 Marines (was 4), 2 Firebats (was 1), 2 Medics (new).
+    // Operator 2026-12-09: 6 Marines (was 4), 2 Firebats (was 1), Medics (new).
+    // Operator 2026-12-10: 1 Medic (was 2); it stays in the back and heals.
     lv_group = gf_CreateSpawnGroup(6, "Marine", lv_playerIndex, lp_podA);
     if (lp_goliath || (TechTreeUnitCount(lv_playerIndex, "Goliath", c_techCountQueuedOrBetter) == 0)) {
         UnitGroupAddUnitGroup(lv_group, gf_CreateSpawnGroup(1, "Goliath", lv_playerIndex, lp_podA));
@@ -220,7 +221,7 @@ void gf_TerranLaneWave (int lp_map, point lp_podA, point lp_podB, unitgroup lp_i
 
     lv_group = gf_CreateSpawnGroup(2, "Marauder", lv_playerIndex, lp_podB);
     UnitGroupAddUnitGroup(lv_group, gf_CreateSpawnGroup(2, "Firebat", lv_playerIndex, lp_podB));
-    UnitGroupAddUnitGroup(lv_group, gf_CreateSpawnGroup(2, "Medic", lv_playerIndex, lp_podB));
+    UnitGroupAddUnitGroup(lv_group, gf_CreateSpawnGroup(1, "Medic", lv_playerIndex, lp_podB));
     // The Medics stay behind the wave and heal (systems/wave_medic).
     gf_WaveMedicAdd(lv_group);
     UnitGroupAddUnitGroup(lp_into, lv_group);

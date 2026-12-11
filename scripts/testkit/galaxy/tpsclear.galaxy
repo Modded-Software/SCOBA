@@ -1,0 +1,176 @@
+// TPS harness, group `clear`: friendlies in the hero's line of fire sidestep
+// (systems/aim_clear, operator 2026-12-11). The hero fires at an enemy; a
+// friendly Marine stands in the corridor. The side picks opposite the hero's
+// lateral movement; a still hero lets it exit to its own side. The scene is
+// turned until both sidestep spots are passable, so the side is the logic's
+// choice, not a pathing flip. Movement is read along the aim normal. Engine
+// state: the friendly's position and order. Script state: the counters. The
+// hero does not really fire; the firing flag drives the mechanic.
+
+fixed gv_tpsClearNx;   // the aim normal (left of the hero-target vector)
+fixed gv_tpsClearNy;
+fixed gv_tpsClearAngle; // the aim direction found, degrees
+
+// A friendly Marine of player 1 at lp_at, unstunned so it walks.
+unit gf_TpsClearAlly (point lp_at) {
+    libNtve_gf_CreateUnitsAtPoint2(1, "Marine", 0, 1, lp_at);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLifePercent, 100.0);
+    return UnitLastCreated();
+}
+
+string gf_TpsClearOrder (unit lp_u) {
+    if (!UnitIsAlive(lp_u) || UnitOrderCount(lp_u) == 0) {
+        return "none";
+    }
+    return AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(lp_u, 0)));
+}
+
+// The friendly's offset along the aim normal, x100: its sidestep progress.
+int gf_TpsClearPerp100 (unit lp_ally) {
+    point lv_h = UnitGetPosition(gv_tPSUNIT[1]);
+    point lv_a = UnitGetPosition(lp_ally);
+    return FixedToInt(((PointGetX(lv_a) - PointGetX(lv_h)) * gv_tpsClearNx + (PointGetY(lv_a) - PointGetY(lv_h)) * gv_tpsClearNy) * 100.0);
+}
+
+void gf_TpsClearSnap (string lp_s, string lp_t, unit lp_ally) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Perp100", gf_TpsClearPerp100(lp_ally));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Order", gf_TpsClearOrder(lp_ally));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Side", gv_aimClearLastSide);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Steps", gv_aimClearSteps);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "LastIsAlly", gv_aimClearLastUnit == lp_ally);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Lat100", FixedToInt(gv_aimClearLat * 100.0));
+    BankSave(gv_dbgBank);
+}
+
+// Turn the aim until both sidestep spots (the ally +/- the normal x step)
+// are passable. Spawn the enemy there, stunned, on the +aim axis. The ally
+// stands 5 along the aim, 0.3 along the normal. Returns the ally spot.
+point gf_TpsClearScene (string lp_s) {
+    fixed[8] lv_turns;
+    point lv_enemy;
+    point lv_ally;
+    point lv_plus;
+    point lv_minus;
+    fixed lv_a;
+    fixed lv_ux;
+    fixed lv_uy;
+    int lv_i;
+
+    lv_turns[0] = 0.0;
+    lv_turns[1] = 45.0;
+    lv_turns[2] = -45.0;
+    lv_turns[3] = 90.0;
+    lv_turns[4] = -90.0;
+    lv_turns[5] = 135.0;
+    lv_turns[6] = -135.0;
+    lv_turns[7] = 180.0;
+    for (lv_i = 0; lv_i < 8; lv_i += 1) {
+        lv_a = lv_turns[lv_i];
+        lv_ux = Cos(lv_a);
+        lv_uy = Sin(lv_a);
+        lv_enemy = PointWithOffsetPolar(gv_dbgAnchor, 10.0, lv_a);
+        lv_ally = PointWithOffsetPolar(gv_dbgAnchor, 5.0, lv_a);
+        lv_ally = PointWithOffset(lv_ally, (0.0 - lv_uy) * 0.3, lv_ux * 0.3);
+        lv_plus = PointWithOffset(lv_ally, (0.0 - lv_uy) * c_AIM_CLEAR_STEP, lv_ux * c_AIM_CLEAR_STEP);
+        lv_minus = PointWithOffset(lv_ally, (0.0 - lv_uy) * (0.0 - c_AIM_CLEAR_STEP), lv_ux * (0.0 - c_AIM_CLEAR_STEP));
+        if (PointPathingPassable(lv_plus) && PointPathingPassable(lv_minus) && PointPathingPassable(lv_enemy)) {
+            gv_tpsClearNx = 0.0 - lv_uy;
+            gv_tpsClearNy = lv_ux;
+            gv_tpsClearAngle = lv_a;
+            libNtve_gf_CreateUnitsAtPoint2(1, "Zergling", 0, 4, lv_enemy);
+            gv_dbgEnemy = UnitLastCreated();
+            UnitSetState(gv_dbgEnemy, c_unitStateStunned, true);
+            UnitSetPropertyFixed(gv_dbgEnemy, c_unitPropLife, 500.0);
+            BankValueSetFromInt(gv_dbgBank, lp_s, "angle", FixedToInt(lv_a));
+            BankValueSetFromInt(gv_dbgBank, lp_s, "tries", lv_i + 1);
+            return lv_ally;
+        }
+    }
+    // None found: the +X scene, the checks read the raw passability.
+    gv_tpsClearNx = 0.0;
+    gv_tpsClearNy = 1.0;
+    gv_tpsClearAngle = 0.0;
+    gv_dbgEnemy = gf_DbgSpawnOne(lp_s, 10.0, 500.0);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "angle", 0);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "tries", 0);
+    return PointWithOffset(gv_dbgAnchor, 5.0, 0.3);
+}
+
+// Seed the hero's velocity along the aim normal: lp_lat game units/s.
+void gf_TpsClearVel (fixed lp_lat) {
+    point lv_h = UnitGetPosition(gv_tPSUNIT[1]);
+    fixed lv_now = GameGetMissionTime();
+
+    gv_aimClearLastX[1] = PointGetX(lv_h) - gv_tpsClearNx * lp_lat * 0.1;
+    gv_aimClearLastY[1] = PointGetY(lv_h) - gv_tpsClearNy * lp_lat * 0.1;
+    gv_aimClearLastAt[1] = lv_now - 0.1;
+}
+
+// One direct-call case: the hero fires at the enemy, a friendly stands in
+// the corridor at +0.3 along the normal, the hero moves lp_lat along it. The
+// trigger is off, so only this call orders; the friendly then walks.
+void gf_TpsClearCase (string lp_s, fixed lp_lat) {
+    point lv_at;
+    unit lv_ally;
+
+    gf_DbgReset(lp_s, false, true);
+    lv_at = gf_TpsClearScene(lp_s);
+    lv_ally = gf_TpsClearAlly(lv_at);
+    gv_unitTarget[1] = gv_dbgEnemy;
+    gv_tpsPressed[1] = true;
+    gv_aimClearSteps = 0;
+    gv_aimClearLastSide = 0;
+    gv_aimClearLastUnit = null;
+    TriggerEnable(gt_AimClearTick, false);
+    gf_TpsClearVel(lp_lat);
+    gf_TpsClearSnap(lp_s, "t0", lv_ally);
+    gf_AimClearStep(1);
+    gf_TpsClearSnap(lp_s, "tcall", lv_ally);
+    Wait(1.0, c_timeGame);
+    gf_TpsClearSnap(lp_s, "t1", lv_ally);
+    gv_tpsPressed[1] = false;
+    gv_unitTarget[1] = null;
+    UnitRemove(lv_ally);
+    TriggerEnable(gt_AimClearTick, true);
+    BankSave(gv_dbgBank);
+}
+
+// The live tick: a friendly in the corridor sidesteps out of it; a friendly
+// off the line stays. The hero is still, so the in-line one exits to its own
+// side (+normal). Negative: the off-line one gets no sidestep.
+void gf_TpsClearLive () {
+    string lv_s = "clear_live";
+    point lv_at;
+    unit lv_in;
+    unit lv_off;
+
+    gf_DbgReset(lv_s, false, true);
+    lv_at = gf_TpsClearScene(lv_s);
+    lv_in = gf_TpsClearAlly(lv_at);
+    lv_off = gf_TpsClearAlly(PointWithOffset(lv_at, gv_tpsClearNx * 2.7, gv_tpsClearNy * 2.7));
+    gv_unitTarget[1] = gv_dbgEnemy;
+    gv_tpsPressed[1] = true;
+    gv_aimClearSteps = 0;
+    gf_TpsClearSnap(lv_s, "t0", lv_in);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t0OffPerp100", gf_TpsClearPerp100(lv_off));
+    Wait(2.0, c_timeGame);
+    gf_TpsClearSnap(lv_s, "t1", lv_in);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "t1OffPerp100", gf_TpsClearPerp100(lv_off));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "offLastIsAlly", gv_aimClearLastUnit == lv_off);
+    gv_tpsPressed[1] = false;
+    gv_unitTarget[1] = null;
+    UnitRemove(lv_in);
+    UnitRemove(lv_off);
+    BankSave(gv_dbgBank);
+}
+
+void gf_TpsClearRun () {
+    // Hero moving +normal: the friendly sidesteps -normal, opposite.
+    gf_TpsClearCase("clear_left", 5.0);
+    // Hero moving -normal: the friendly sidesteps +normal.
+    gf_TpsClearCase("clear_right", -5.0);
+    // Hero still: the friendly exits to its own side (+normal, it stands at +0.3).
+    gf_TpsClearCase("clear_still", 0.0);
+    gf_TpsClearLive();
+    gf_DbgReset("clear_end", false, true);
+}

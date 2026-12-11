@@ -51,8 +51,9 @@ Implements REQ-LANE-GATES.
 
 ## Wave Medics (`scripts/app/systems/wave_medic.galaxy`, REQ-LANE-GATES 4)
 
-- `gf_TerranLaneWave` puts its 2 Medics on `gv_waveMedics`
-  (`gf_WaveMedicAdd`), before the lane order. The start Medic is not on it.
+- `gf_TerranLaneWave` puts its 1 Medic on `gv_waveMedics`
+  (`gf_WaveMedicAdd`), before the lane order (operator 2026-12-10, was 2).
+  The start Medic is not on it.
 - A tick every 0.5 game seconds steps each listed Medic. A dead or hired
   Medic leaves the list.
 - A Medic whose current order is neither attack nor move is left alone, so
@@ -60,15 +61,25 @@ Implements REQ-LANE-GATES.
   range) is not kept: the Medic held such an order and stood still (run
   20261210-033930).
 - Friend: same owner, ground, alive, visible; no structure, air,
-  missile or Medic.
-- Target: the most hurt friend within 10; else the nearest friend within 16.
-- The Medic goes to a spot 2.5 from the friend, on the Medic's
-  side of it: a plain move while the friend is farther than 4, so the
-  autocast cannot stop it short; an attack-move within 4, so it heals.
-  Within 2.5 already, the spot is where the Medic stands. A
-  moving wave walks away from it, so the Medic trails the wave. An
-  impassable spot falls back to the friend's own position. An idle
-  Medic within 1.5 of the spot gets no order.
+  missile or Medic. Enemy (`gf_WaveMedicEnemies`): not allied to the owner,
+  ground, alive, visible; no structure, air, missile or Medic.
+- Target: the most hurt friend within 10 that no other Medic has claimed
+  this tick; else the nearest unclaimed friend within 16. `gf_WaveMedicTickAll`
+  builds a claim group, pre-claiming the targets of Medics already healing,
+  so different Medics take different hurt units (operator 2026-12-10).
+- The Medic goes to a spot `c_WAVE_MEDIC_TRAIL` 2.5 from the friend, on the
+  far side from the nearest enemy within `c_WAVE_MEDIC_THREAT_SEEK` 14
+  (`AngleBetweenPoints(enemy, friend)`). With no enemy near, the Medic's own
+  side of the friend, as before; within 2.5 already it stands still. An enemy
+  closer than `c_WAVE_MEDIC_SAFE` 6.5 to the spot pushes it farther back, up
+  to `c_WAVE_MEDIC_SAFE_PUSH` 4 more, so it stays out of weapon range (Marine
+  5, Marauder 6, Roach 4, Queen 5). It keeps healing at range, never flees
+  home while a friend is near (operator 2026-12-10). A plain move while the
+  friend is farther than 4, so the autocast cannot stop it short; an
+  attack-move within 4, so it heals. A moving wave walks away from it, so the
+  Medic trails the wave. An impassable spot falls back to the friend's own
+  position. An idle Medic within `c_WAVE_MEDIC_SLACK` 1.5 of the spot gets no
+  order.
 - Heal: the stock ability `MedivacHeal`, in the Medic's stock slot 3 and
   button 6 (UnitData `Medic`; operator 2026-12-10, "stock-like"). Stock
   values (liberty.sc2mod): 9 life a second for 0.33 energy a life,
@@ -92,4 +103,10 @@ Implements REQ-LANE-GATES.
 - No friend within 16: a move order to the center of its lane's spawn
   region (`gv_sPAWNLOCATIONS[gf_RosterLaneOf(owner)]`).
 - Counters for tests: `gv_waveMedicOrders`, `gv_waveMedicHome`,
-  `gv_waveMedicHurt`, `gv_waveMedicLastFriend`.
+  `gv_waveMedicHurt`, `gv_waveMedicBacks` (follows placed behind a friend
+  relative to an enemy), `gv_waveMedicLastFriend`.
+- In game: `herodrop` group `medic` scenarios `medic_back` (farther from the
+  enemy than its friend), `medic_avoid` (keeps ≥ 6.5 from the enemy, still
+  heals), `medic_spread` (two Medics, two hurt Marines, distinct targets,
+  both healed), plus lane, follow, cast, hurt, alone. Harness
+  `herodrop_medic.galaxy` and `herodrop_medic_ai.galaxy`.

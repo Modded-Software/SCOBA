@@ -53,6 +53,7 @@ include "scripts/app/systems/stomp_land"
 include "scripts/app/systems/aim"
 include "scripts/app/systems/attack_clock"
 include "scripts/app/systems/aim_shooting"
+include "scripts/app/systems/targeting/aim_clear"
 include "scripts/app/systems/camera/camera"
 include "scripts/app/systems/camera/collision"
 include "scripts/app/systems/flight"
@@ -213,6 +214,7 @@ void main () {
     gt_CameraDofTick_Init();
     gt_AimInit_Init();
     gt_AimShootingInit_Init();
+    gt_AimClearTick_Init();
     gt_AimCameraTick_Init();
     gt_AimCursorTick_Init();
     gt_AimMoveTick_Init();

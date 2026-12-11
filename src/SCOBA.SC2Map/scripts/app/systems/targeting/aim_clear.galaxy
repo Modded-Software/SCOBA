@@ -1,0 +1,161 @@
+// Module: systems/aim_clear
+// Friendlies in the hero's line of fire sidestep to clear it (operator
+// 2026-12-11). While the hero fires at a target, a friendly ground unit
+// between it and the target, within the aim corridor, moves 90 degrees off
+// the hero-target vector. It picks the side opposite the hero's lateral
+// movement, so the aim clears as fast as possible; a still hero lets it
+// exit to its own side. The target itself dodges when it is friendly.
+
+const fixed c_AIM_CLEAR_TICK = 0.1;        // game seconds
+const fixed c_AIM_CLEAR_CORRIDOR = 1.0;    // half-width of the line of fire
+const fixed c_AIM_CLEAR_STEP = 2.5;        // sidestep this far, clear of the corridor
+const fixed c_AIM_CLEAR_MIN_LEN = 0.5;     // a target closer than this has no line
+const fixed c_AIM_CLEAR_VEL_EPS = 0.2;     // hero lateral speed below this counts as still
+
+fixed[8] gv_aimClearLastX;   // hero position last tick, for its velocity
+fixed[8] gv_aimClearLastY;
+fixed[8] gv_aimClearLastAt;
+int gv_aimClearSteps;        // sidestep orders given (tests)
+int gv_aimClearLastSide;     // side of the last sidestep: 1 left of the aim, -1 right (tests)
+unit gv_aimClearLastUnit;    // the unit of the last sidestep (tests)
+fixed gv_aimClearLat;        // hero lateral speed of the last step (tests)
+fixed gv_aimClearPerp;       // perpendicular offset of the last friendly seen (tests)
+trigger gt_AimClearTick;
+
+// The hero is firing at a valid target: the fire button held while aiming,
+// or an attack order (Point & Click).
+bool gf_AimClearFiring (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+
+    if (!UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero)) {
+        return false;
+    }
+    if (!gv_tpsPressed[lp_player] && !UnitOrderHasAbil(lv_hero, "attack")) {
+        return false;
+    }
+    return UnitIsValid(gv_unitTarget[lp_player]) && UnitIsAlive(gv_unitTarget[lp_player]) && gv_unitTarget[lp_player] != lv_hero;
+}
+
+// One hero, one tick: sidestep the friendlies in its line of fire.
+void gf_AimClearStep (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+    fixed lv_now = GameGetMissionTime();
+    point lv_h;
+    fixed lv_vx = 0.0;
+    fixed lv_vy = 0.0;
+    fixed lv_dt;
+    unitgroup lv_friends;
+    int lv_n;
+    int lv_i;
+    unit lv_f;
+    point lv_t;
+    fixed lv_dx;
+    fixed lv_dy;
+    fixed lv_len;
+    fixed lv_ux;
+    fixed lv_uy;
+    fixed lv_nx;
+    fixed lv_ny;
+    fixed lv_lat;
+    fixed lv_along;
+    fixed lv_perp;
+    int lv_side;
+    point lv_dest;
+
+    if (!UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero)) {
+        gv_aimClearLastAt[lp_player] = 0.0;
+        return;
+    }
+    lv_h = UnitGetPosition(lv_hero);
+    // The hero's velocity from its last position: its lateral part picks the
+    // sidestep side.
+    if (gv_aimClearLastAt[lp_player] > 0.0) {
+        lv_dt = lv_now - gv_aimClearLastAt[lp_player];
+        if (lv_dt > 0.0) {
+            lv_vx = (PointGetX(lv_h) - gv_aimClearLastX[lp_player]) / lv_dt;
+            lv_vy = (PointGetY(lv_h) - gv_aimClearLastY[lp_player]) / lv_dt;
+        }
+    }
+    gv_aimClearLastX[lp_player] = PointGetX(lv_h);
+    gv_aimClearLastY[lp_player] = PointGetY(lv_h);
+    gv_aimClearLastAt[lp_player] = lv_now;
+    if (!gf_AimClearFiring(lp_player)) {
+        return;
+    }
+    lv_t = UnitGetPosition(gv_unitTarget[lp_player]);
+    lv_dx = PointGetX(lv_t) - PointGetX(lv_h);
+    lv_dy = PointGetY(lv_t) - PointGetY(lv_h);
+    lv_len = SquareRoot(lv_dx * lv_dx + lv_dy * lv_dy);
+    if (lv_len < c_AIM_CLEAR_MIN_LEN) {
+        return;
+    }
+    lv_ux = lv_dx / lv_len;
+    lv_uy = lv_dy / lv_len;
+    // The left normal of the aim vector; the hero's lateral speed along it.
+    lv_nx = 0.0 - lv_uy;
+    lv_ny = lv_ux;
+    lv_lat = lv_vx * lv_nx + lv_vy * lv_ny;
+    gv_aimClearLat = lv_lat;
+    lv_friends = UnitGroup(null, lp_player, RegionCircle(lv_h, lv_len + c_AIM_CLEAR_CORRIDOR), UnitFilter(0, 0, (1 << c_targetFilterStructure) | (1 << c_targetFilterAir) | (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32))), 0);
+    lv_n = UnitGroupCount(lv_friends, c_unitCountAll);
+    for (lv_i = 1; lv_i <= lv_n; lv_i += 1) {
+        lv_f = UnitGroupUnit(lv_friends, lv_i);
+        if (lv_f == lv_hero) {
+            continue;
+        }
+        lv_along = (PointGetX(UnitGetPosition(lv_f)) - PointGetX(lv_h)) * lv_ux + (PointGetY(UnitGetPosition(lv_f)) - PointGetY(lv_h)) * lv_uy;
+        lv_perp = (PointGetX(UnitGetPosition(lv_f)) - PointGetX(lv_h)) * lv_nx + (PointGetY(UnitGetPosition(lv_f)) - PointGetY(lv_h)) * lv_ny;
+        // In front of the hero, before the target, inside the corridor.
+        if (lv_along < 0.0 || lv_along > lv_len || AbsF(lv_perp) > c_AIM_CLEAR_CORRIDOR) {
+            continue;
+        }
+        // Opposite the hero's lateral movement; a still hero: the unit's own
+        // side, the shortest way out.
+        if (AbsF(lv_lat) > c_AIM_CLEAR_VEL_EPS) {
+            lv_side = -1;
+            if (lv_lat < 0.0) {
+                lv_side = 1;
+            }
+        }
+        else {
+            lv_side = 1;
+            if (lv_perp < 0.0) {
+                lv_side = -1;
+            }
+        }
+        lv_dest = Point(PointGetX(UnitGetPosition(lv_f)) + lv_nx * IntToFixed(lv_side) * c_AIM_CLEAR_STEP, PointGetY(UnitGetPosition(lv_f)) + lv_ny * IntToFixed(lv_side) * c_AIM_CLEAR_STEP);
+        if (!PointPathingPassable(lv_dest)) {
+            lv_side = 0 - lv_side;
+            lv_dest = Point(PointGetX(UnitGetPosition(lv_f)) + lv_nx * IntToFixed(lv_side) * c_AIM_CLEAR_STEP, PointGetY(UnitGetPosition(lv_f)) + lv_ny * IntToFixed(lv_side) * c_AIM_CLEAR_STEP);
+            if (!PointPathingPassable(lv_dest)) {
+                continue;
+            }
+        }
+        UnitIssueOrder(lv_f, OrderTargetingPoint(AbilityCommand("move", 0), lv_dest), c_orderQueueReplace);
+        gv_aimClearSteps += 1;
+        gv_aimClearLastSide = lv_side;
+        gv_aimClearLastUnit = lv_f;
+        gv_aimClearPerp = lv_perp;
+    }
+}
+
+void gf_AimClearTickAll () {
+    int lv_p;
+
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        gf_AimClearStep(lv_p);
+    }
+}
+
+bool gt_AimClearTick_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    gf_AimClearTickAll();
+    return true;
+}
+
+void gt_AimClearTick_Init () {
+    gt_AimClearTick = TriggerCreate("gt_AimClearTick_Func");
+    TriggerAddEventTimePeriodic(gt_AimClearTick, c_AIM_CLEAR_TICK, c_timeGame);
+}

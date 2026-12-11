@@ -2,16 +2,22 @@
 // The Medics of the Terran lane waves (REQ-LANE-GATES 4, SPEC-LANE-GATES
 // "Wave Medics"; operator 2026-12-09: they walked into the enemy camp
 // ahead of the army). A wave Medic takes no lane order. Each tick it
-// stays behind a friend of its owner: the most hurt one near it, else the
-// nearest. It scan-moves there, so its Heal autocast keeps working. With
-// no friend near it goes back toward its own spawn. A Medic that is
-// healing is left alone.
+// stays behind a friend of its owner: the most hurt one near it that no
+// other Medic has claimed, else the nearest unclaimed. It sits on the far
+// side of that friend from the nearest enemy, out of enemy weapon range,
+// and scan-moves there so its Heal autocast keeps working (operator
+// 2026-12-10: stay in the back, avoid the line of fire, keep healing at
+// range; different Medics take different hurt units). With no friend near
+// it goes back toward its own spawn. A Medic that is healing is left alone.
 
 const fixed c_WAVE_MEDIC_TICK = 0.5;        // game seconds
 const fixed c_WAVE_MEDIC_HURT_SEEK = 10.0;  // a hurt friend this close is followed first
 const fixed c_WAVE_MEDIC_FRIEND_SEEK = 16.0; // the nearest friend this close is followed
-const fixed c_WAVE_MEDIC_TRAIL = 2.5;       // behind the friend, on the Medic's side
+const fixed c_WAVE_MEDIC_TRAIL = 2.5;       // behind the friend, away from the enemy
 const fixed c_WAVE_MEDIC_SLACK = 1.5;       // no new order closer than this to the spot
+const fixed c_WAVE_MEDIC_THREAT_SEEK = 14.0; // an enemy this close to the friend sets the back side
+const fixed c_WAVE_MEDIC_SAFE = 6.5;        // keep at least this far from an enemy (out of Marine 5, Marauder 6, Roach 4, Queen 5)
+const fixed c_WAVE_MEDIC_SAFE_PUSH = 4.0;   // push the spot at most this much farther to reach safety
 const string c_WAVE_MEDIC_TYPE = "Medic";
 const string c_WAVE_MEDIC_HEAL = "MedivacHeal";  // UnitData Medic slot 3
 const fixed c_WAVE_MEDIC_HEAL_RANGE = 4.0;      // its stock Range
@@ -20,6 +26,7 @@ unitgroup gv_waveMedics;    // made by gt_WaveMedicTick_Init
 int gv_waveMedicOrders;     // follow orders given (tests)
 int gv_waveMedicHome;       // orders back home, no friend near (tests)
 int gv_waveMedicHurt;       // follows of a hurt friend (tests)
+int gv_waveMedicBacks;      // follows placed behind a friend relative to an enemy (tests)
 unit gv_waveMedicLastFriend; // the friend of the last follow order (tests)
 trigger gt_WaveMedicTick;
 
@@ -60,8 +67,27 @@ unitgroup gf_WaveMedicFriends (int lp_owner, point lp_at, fixed lp_radius) {
     return lv_out;
 }
 
-// The friend with the least life percent below full; null for none.
-unit gf_WaveMedicHurtOf (unitgroup lp_friends) {
+// Living ground combat units within lp_radius of lp_at that are not allied
+// to lp_owner: the threat the Medic stays away from. No structure, air,
+// missile or Medic.
+unitgroup gf_WaveMedicEnemies (int lp_owner, point lp_at, fixed lp_radius) {
+    unitgroup lv_all = UnitGroup(null, c_playerAny, RegionCircle(lp_at, lp_radius), UnitFilter(0, 0, (1 << c_targetFilterStructure) | (1 << c_targetFilterAir) | (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32))), 0);
+    unitgroup lv_out = UnitGroupEmpty();
+    int lv_i;
+    unit lv_u;
+
+    for (lv_i = 1; lv_i <= UnitGroupCount(lv_all, c_unitCountAll); lv_i += 1) {
+        lv_u = UnitGroupUnit(lv_all, lv_i);
+        if (UnitGetType(lv_u) != c_WAVE_MEDIC_TYPE && libNtve_gf_PlayerIsEnemy(lp_owner, UnitGetOwner(lv_u), libNtve_ge_PlayerRelation_Ally) == false) {
+            UnitGroupAdd(lv_out, lv_u);
+        }
+    }
+    return lv_out;
+}
+
+// The friend with the least life percent below full that no other Medic
+// has claimed; null for none.
+unit gf_WaveMedicHurtOf (unitgroup lp_friends, unitgroup lp_claimed) {
     unit lv_best = null;
     fixed lv_bestLife = 100.0;
     fixed lv_life;
@@ -70,6 +96,9 @@ unit gf_WaveMedicHurtOf (unitgroup lp_friends) {
 
     for (lv_i = 1; lv_i <= UnitGroupCount(lp_friends, c_unitCountAll); lv_i += 1) {
         lv_u = UnitGroupUnit(lp_friends, lv_i);
+        if (UnitGroupHasUnit(lp_claimed, lv_u)) {
+            continue;
+        }
         lv_life = UnitGetPropertyFixed(lv_u, c_unitPropLifePercent, c_unitPropCurrent);
         if (lv_life < lv_bestLife) {
             lv_bestLife = lv_life;
@@ -77,6 +106,21 @@ unit gf_WaveMedicHurtOf (unitgroup lp_friends) {
         }
     }
     return lv_best;
+}
+
+// The nearest friend no other Medic has claimed; null for none.
+unit gf_WaveMedicNearestFree (unitgroup lp_friends, unitgroup lp_claimed, point lp_at) {
+    unitgroup lv_open = UnitGroupEmpty();
+    int lv_i;
+    unit lv_u;
+
+    for (lv_i = 1; lv_i <= UnitGroupCount(lp_friends, c_unitCountAll); lv_i += 1) {
+        lv_u = UnitGroupUnit(lp_friends, lv_i);
+        if (!UnitGroupHasUnit(lp_claimed, lv_u)) {
+            UnitGroupAdd(lv_open, lv_u);
+        }
+    }
+    return UnitGroupClosestToPoint(lv_open, lp_at);
 }
 
 // Idle, or on a move or scan-move: the Medic may get a new spot. A heal
@@ -122,32 +166,55 @@ void gf_WaveMedicGo (unit lp_medic, point lp_to, unit lp_friend) {
     UnitIssueOrder(lp_medic, OrderTargetingPoint(AbilityCommand(lv_abil, 0), lp_to), c_orderQueueReplace);
 }
 
-// One Medic, one tick.
-void gf_WaveMedicStep (unit lp_medic) {
+// One Medic, one tick. lp_claimed holds the friends other Medics took
+// this tick, so each Medic picks a different one.
+void gf_WaveMedicStep (unit lp_medic, unitgroup lp_claimed) {
     int lv_owner = UnitGetOwner(lp_medic);
     point lv_at = UnitGetPosition(lp_medic);
-    unit lv_friend = gf_WaveMedicHurtOf(gf_WaveMedicFriends(lv_owner, lv_at, c_WAVE_MEDIC_HURT_SEEK));
+    unit lv_friend = gf_WaveMedicHurtOf(gf_WaveMedicFriends(lv_owner, lv_at, c_WAVE_MEDIC_HURT_SEEK), lp_claimed);
     point lv_spot;
+    point lv_f;
+    unit lv_enemy;
+    fixed lv_angle;
+    fixed lv_off;
     int lv_lane;
 
     if (lv_friend != null) {
         gv_waveMedicHurt += 1;
     }
     else {
-        lv_friend = UnitGroupClosestToPoint(gf_WaveMedicFriends(lv_owner, lv_at, c_WAVE_MEDIC_FRIEND_SEEK), lv_at);
+        lv_friend = gf_WaveMedicNearestFree(gf_WaveMedicFriends(lv_owner, lv_at, c_WAVE_MEDIC_FRIEND_SEEK), lp_claimed, lv_at);
     }
     if (lv_friend != null) {
-        lv_spot = UnitGetPosition(lv_friend);
-        if (DistanceBetweenPoints(lv_at, lv_spot) > c_WAVE_MEDIC_TRAIL) {
-            lv_spot = PointWithOffsetPolar(lv_spot, c_WAVE_MEDIC_TRAIL, AngleBetweenPoints(lv_spot, lv_at));
+        UnitGroupAdd(lp_claimed, lv_friend);
+        lv_f = UnitGetPosition(lv_friend);
+        lv_enemy = UnitGroupClosestToPoint(gf_WaveMedicEnemies(lv_owner, lv_f, c_WAVE_MEDIC_THREAT_SEEK), lv_f);
+        // Behind the friend, on the far side from the enemy. No enemy: the
+        // Medic's own side of the friend, as before.
+        if (lv_enemy != null) {
+            lv_angle = AngleBetweenPoints(UnitGetPosition(lv_enemy), lv_f);
+            gv_waveMedicBacks += 1;
         }
         else {
+            lv_angle = AngleBetweenPoints(lv_f, lv_at);
+        }
+        lv_off = c_WAVE_MEDIC_TRAIL;
+        lv_spot = PointWithOffsetPolar(lv_f, lv_off, lv_angle);
+        // An enemy close to the friend: push the spot farther back until it
+        // is out of weapon range, capped. Keep healing at range, never flee.
+        if (lv_enemy != null) {
+            while (lv_off < c_WAVE_MEDIC_TRAIL + c_WAVE_MEDIC_SAFE_PUSH && DistanceBetweenPoints(lv_spot, UnitGetPosition(lv_enemy)) < c_WAVE_MEDIC_SAFE) {
+                lv_off += 1.0;
+                lv_spot = PointWithOffsetPolar(lv_f, lv_off, lv_angle);
+            }
+        }
+        else if (DistanceBetweenPoints(lv_at, lv_f) <= c_WAVE_MEDIC_TRAIL) {
             lv_spot = lv_at;
         }
         // A spot off the ground (a doodad, a cliff): to the friend itself,
         // or the Medic stops short at the nearest point it can reach.
         if (!PointPathingPassable(lv_spot)) {
-            lv_spot = UnitGetPosition(lv_friend);
+            lv_spot = lv_f;
         }
         gv_waveMedicOrders += 1;
         gv_waveMedicLastFriend = lv_friend;
@@ -165,10 +232,22 @@ void gf_WaveMedicStep (unit lp_medic) {
 void gf_WaveMedicTickAll () {
     // A copy: removing from the list does not shift this loop.
     unitgroup lv_list = UnitGroupCopy(gv_waveMedics);
+    unitgroup lv_claimed = UnitGroupEmpty();
     int lv_n = UnitGroupCount(lv_list, c_unitCountAll);
     int lv_i;
     unit lv_medic;
+    unit lv_target;
 
+    // A Medic already healing keeps its target: claim it before the rest.
+    for (lv_i = 1; lv_i <= lv_n; lv_i += 1) {
+        lv_medic = UnitGroupUnit(lv_list, lv_i);
+        if (UnitIsAlive(lv_medic) && !gf_WaveMedicFree(lv_medic) && UnitOrderCount(lv_medic) > 0) {
+            lv_target = OrderGetTargetUnit(UnitOrder(lv_medic, 0));
+            if (UnitIsValid(lv_target)) {
+                UnitGroupAdd(lv_claimed, lv_target);
+            }
+        }
+    }
     for (lv_i = 1; lv_i <= lv_n; lv_i += 1) {
         lv_medic = UnitGroupUnit(lv_list, lv_i);
         // Dead, gone or hired: off the list.
@@ -177,7 +256,7 @@ void gf_WaveMedicTickAll () {
             continue;
         }
         if (gf_WaveMedicFree(lv_medic)) {
-            gf_WaveMedicStep(lv_medic);
+            gf_WaveMedicStep(lv_medic, lv_claimed);
         }
     }
 }

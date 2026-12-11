@@ -196,6 +196,7 @@ const int c_DBG_SHOT_FRIENDLY = 4;
 const int c_DBG_SHOT_NO_AIM = 5;
 
 void gf_DbgTpsShotClocks (string lp_section, string lp_tag, int lp_shots, bool lp_again);  // tpsclock.galaxy
+void gf_TpsClearRun ();  // tpsclear.galaxy
 
 // One scenario: arrange the case, aim, click, click again on cooldown.
 void gf_DbgTpsShot (string lp_section, int lp_case, fixed lp_dx) {
@@ -494,6 +495,7 @@ bool gt_TpsTest_Func (bool testConds, bool runActions) {
     if (gf_DbgGroup("pose")) {
         gf_DbgTpsPose();
     }
+    if (gf_DbgGroup("clear")) { gf_TpsClearRun(); }
 
     gf_DbgTpsReset("done");
     gf_DbgTpsSnap("done", "tend");

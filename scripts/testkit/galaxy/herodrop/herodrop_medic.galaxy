@@ -200,6 +200,7 @@ void gf_HdmSnap (string lp_s, string lp_t, unit lp_medic) {
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Orders", gv_waveMedicOrders);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HomeOrders", gv_waveMedicHome);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HurtFollows", gv_waveMedicHurt);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Backs", gv_waveMedicBacks);
     BankSave(gv_dbgBank);
 }
 
@@ -393,6 +394,11 @@ void gf_HdmLane () {
     TriggerEnable(gt_WaveMedicTick, true);
 }
 
+// The enemy-aware back-line scenarios live in herodrop_medic_ai.galaxy.
+void gf_HdmBack ();
+void gf_HdmAvoid ();
+void gf_HdmSpread ();
+
 void gf_HdMedicGroups () {
     if (!gf_DbgGroup("medic")) {
         return;
@@ -401,6 +407,9 @@ void gf_HdMedicGroups () {
     gf_HdmFollow();
     gf_HdmCast();
     gf_HdmHurt();
+    gf_HdmBack();
+    gf_HdmAvoid();
+    gf_HdmSpread();
     gf_HdmAlone();
     gf_HdmReset("medic_end");
     UnitSetState(gv_tPSUNIT[1], c_unitStateHidden, false);

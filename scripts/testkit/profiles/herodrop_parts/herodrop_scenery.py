@@ -24,8 +24,8 @@ GOLIATH_NEAR_100 = 1400  # c_POD_SPOT_HERO_MAX plus the cell snap
 S6_GAP_100 = 800  # S6 pods apart on the ground
 TRAVEL_TOL = 1.0  # degrees
 # One escort wave: always one Goliath (operator 2026-11-20); 6 Marines,
-# 2 Firebats, 2 Medics (operator 2026-12-09).
-WAVE_UNITS = {"Marine": 6, "Marauder": 2, "Firebat": 2, "Medic": 2, "Goliath": 1}
+# 2 Firebats (operator 2026-12-09), 1 Medic (operator 2026-12-10, was 2).
+WAVE_UNITS = {"Marine": 6, "Marauder": 2, "Firebat": 2, "Medic": 1, "Goliath": 1}
 # The escort lag (operator 2026-12-05): c_ESCORT_LAG_MIN, c_ESCORT_LAG_MAX.
 LAG_MIN_1000 = 500
 LAG_MAX_1000 = 1500

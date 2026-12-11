@@ -23,12 +23,13 @@ from .combat_parts.combat_hold import _walk_scale, _yaw_off
 from .pose import check_tps_pose
 from .registry import PROFILE_BANKS, profile_output
 from .tps_fire import HALF_TURN, check_shot
+from .tps_parts.tps_clear import check_clear
 from .tps_pick import check_pick
 from .tps_sends import check_sends
 
 GALAXY = project_root() / "scripts" / "testkit" / "galaxy"
 # The harness files of the profile, in include order.
-HARNESS = ("common", "tps", "tpspick", "tpshead", "tpshold", "tpsclock", "tpssends", "tpspose")
+HARNESS = ("common", "tps", "tpsclear", "tpspick", "tpshead", "tpshold", "tpsclock", "tpssends", "tpspose")
 
 # Facing off the camera yaw, degrees: turned away at the start, on the yaw in TPS.
 TURNED_AWAY_DEG, ON_YAW_DEG = 90, 15
@@ -320,7 +321,7 @@ def _check_hold(checks: Checks) -> None:
     checks.eq(section, "", "ReleasedChain", 0)
 
 
-GROUPS = ("move", "cursor", "aim", "head", "target", "pick", "shot", "hold", "pose")
+GROUPS = ("move", "cursor", "aim", "head", "target", "pick", "shot", "hold", "pose", "clear")
 
 GROUP_CHECKS = {
     "pick": check_pick,
@@ -332,6 +333,7 @@ GROUP_CHECKS = {
     "shot": check_shot,
     "hold": _check_hold,
     "pose": check_tps_pose,
+    "clear": check_clear,
 }
 
 
