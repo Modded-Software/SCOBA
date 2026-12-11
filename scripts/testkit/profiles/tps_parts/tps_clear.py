@@ -21,6 +21,7 @@ STILL = "clear_still"
 LIVE = "clear_live"
 CLEAR_GAIN_100 = 150  # the sidestep moves the friendly at least this far (1.5)
 OFF_TOL_100 = 50  # a friendly off the line moves at most this (0.5)
+ON_LINE_100 = 120  # the friendly starts on the aim line: within corridor + slack
 
 
 def _step(key: str, before: str, after: str) -> Change:
@@ -76,3 +77,20 @@ def check_clear(checks: Checks) -> None:
     still = off is not None and abs(off[1] - off[0]) <= OFF_TOL_100
     checks.report(s, "off-line friendly stays", still, f"OffPerp100={off} want move <= {OFF_TOL_100}")
     checks.false(s, "", "offLastIsAlly")
+    _fire(checks)
+
+
+def _fire(checks: Checks) -> None:
+    # The real fire path: aiming at a friendly and firing sidesteps it off the
+    # aim line (operator 2026-12-11). The side may flip to passable ground.
+    s = "clear_fire"
+    checks.raw(
+        s, "", ("perp0_100", "perp1_100", "steps0", "steps1", "allyAlive", "aimActive", "tpsPressed", "crossType")
+    )
+    checks.true(s, "", "aimActive")
+    checks.true(s, "", "tpsPressed")
+    st = checks.nums(s, [("", "steps0"), ("", "steps1")])
+    checks.report(s, "fire sidesteps the friendly", st is not None and st[1] > st[0], f"steps={st}")
+    p = checks.nums(s, [("", "perp0_100"), ("", "perp1_100")])
+    ok = p is not None and abs(p[0]) <= ON_LINE_100 and abs(p[1]) >= CLEAR_GAIN_100
+    checks.report(s, "friendly clears the aim line", ok, f"perp100={p} want |t0|<={ON_LINE_100} |t1|>={CLEAR_GAIN_100}")

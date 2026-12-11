@@ -1,4 +1,4 @@
-// Module: systems/aim_clear
+// Module: systems/targeting/aim_clear
 // Friendlies in the hero's line of fire sidestep to clear it (operator
 // 2026-12-11). While the hero fires at a target, a friendly ground unit
 // between it and the target, within the aim corridor, moves 90 degrees off
@@ -22,18 +22,42 @@ fixed gv_aimClearLat;        // hero lateral speed of the last step (tests)
 fixed gv_aimClearPerp;       // perpendicular offset of the last friendly seen (tests)
 trigger gt_AimClearTick;
 
-// The hero is firing at a valid target: the fire button held while aiming,
-// or an attack order (Point & Click).
+// The hero is firing: the fire button held while aiming, or an attack order
+// (Point & Click). The line of fire comes from the aim, not the UI target:
+// shooting a friendly never sets gv_unitTarget (operator 2026-12-11).
 bool gf_AimClearFiring (int lp_player) {
     unit lv_hero = gv_tPSUNIT[lp_player];
 
     if (!UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero)) {
         return false;
     }
-    if (!gv_tpsPressed[lp_player] && !UnitOrderHasAbil(lv_hero, "attack")) {
-        return false;
+    return gv_tpsPressed[lp_player] || UnitOrderHasAbil(lv_hero, "attack");
+}
+
+// The unit the hero's line of fire aims at: the crosshair unit while aiming,
+// else the last shot's target, else the UI target, else the aim proxy place.
+unit gf_AimClearTarget (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+    unit lv_t;
+
+    if (gv_aIMACTIVE[lp_player]) {
+        lv_t = gf_AimUnitAtCrosshair(lp_player, false);
+        if (UnitIsValid(lv_t) && UnitIsAlive(lv_t) && lv_t != lv_hero) {
+            return lv_t;
+        }
     }
-    return UnitIsValid(gv_unitTarget[lp_player]) && UnitIsAlive(gv_unitTarget[lp_player]) && gv_unitTarget[lp_player] != lv_hero;
+    lv_t = gv_tpsShotTarget[lp_player];
+    if (UnitIsValid(lv_t) && UnitIsAlive(lv_t) && lv_t != lv_hero) {
+        return lv_t;
+    }
+    lv_t = gv_unitTarget[lp_player];
+    if (UnitIsValid(lv_t) && UnitIsAlive(lv_t) && lv_t != lv_hero) {
+        return lv_t;
+    }
+    if (gv_aIMACTIVE[lp_player]) {
+        return gf_TpsProxyPlace(lp_player);
+    }
+    return null;
 }
 
 // One hero, one tick: sidestep the friendlies in its line of fire.
@@ -48,6 +72,7 @@ void gf_AimClearStep (int lp_player) {
     int lv_n;
     int lv_i;
     unit lv_f;
+    unit lv_target;
     point lv_t;
     fixed lv_dx;
     fixed lv_dy;
@@ -82,7 +107,11 @@ void gf_AimClearStep (int lp_player) {
     if (!gf_AimClearFiring(lp_player)) {
         return;
     }
-    lv_t = UnitGetPosition(gv_unitTarget[lp_player]);
+    lv_target = gf_AimClearTarget(lp_player);
+    if (!UnitIsValid(lv_target)) {
+        return;
+    }
+    lv_t = UnitGetPosition(lv_target);
     lv_dx = PointGetX(lv_t) - PointGetX(lv_h);
     lv_dy = PointGetY(lv_t) - PointGetY(lv_h);
     lv_len = SquareRoot(lv_dx * lv_dx + lv_dy * lv_dy);

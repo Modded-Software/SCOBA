@@ -43,12 +43,26 @@ def live_rows() -> BankSection:
     }
 
 
+def fire_rows() -> BankSection:
+    return {
+        "perp0_100": 0,
+        "perp1_100": -250,
+        "steps0": 0,
+        "steps1": 3,
+        "allyAlive": True,
+        "aimActive": True,
+        "tpsPressed": True,
+        "crossType": "Marine",
+    }
+
+
 def data() -> dict[str, BankSection]:
     return {
         "clear_left": case_rows(-1, -220),
         "clear_right": case_rows(1, 280),
         "clear_still": case_rows(1, 280),
         "clear_live": live_rows(),
+        "clear_fire": fire_rows(),
     }
 
 
@@ -86,6 +100,14 @@ class GroupTests(unittest.TestCase):
         d["clear_live"]["t1Perp100"] = 30
         self.assertIn("in-line friendly clears the corridor", failed(run(check_clear, d)))
 
+    def test_a_real_shot_that_does_not_sidestep_fails(self) -> None:
+        d = data()
+        d["clear_fire"]["perp1_100"] = 0
+        d["clear_fire"]["steps1"] = 0
+        got = failed(run(check_clear, d))
+        self.assertIn("fire sidesteps the friendly", got)
+        self.assertIn("friendly clears the aim line", got)
+
 
 class SourceTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -103,11 +125,21 @@ class SourceTests(unittest.TestCase):
         )
         self.assertIn("    gt_AimClearTick_Init();\n", main)
 
-    def test_firing_needs_the_fire_button_or_an_attack_order_and_a_target(self) -> None:
+    def test_firing_needs_the_fire_button_or_an_attack_order(self) -> None:
         firing = galaxy_source.body(self.module, "bool gf_AimClearFiring (")
         self.assertIn("gv_tpsPressed[lp_player]", firing)
         self.assertIn('UnitOrderHasAbil(lv_hero, "attack")', firing)
-        self.assertIn("gv_unitTarget[lp_player]", firing)
+        # The gate no longer needs the UI target: shooting a friendly never
+        # sets it (operator 2026-12-11).
+        self.assertNotIn("gv_unitTarget", firing)
+
+    def test_the_line_of_fire_comes_from_the_aim_not_the_ui_target(self) -> None:
+        target = galaxy_source.body(self.module, "unit gf_AimClearTarget (")
+        self.assertIn("gf_AimUnitAtCrosshair(lp_player, false)", target)
+        self.assertIn("gv_tpsShotTarget[lp_player]", target)
+        self.assertIn("gf_TpsProxyPlace(lp_player)", target)
+        step = galaxy_source.body(self.module, "void gf_AimClearStep (")
+        self.assertIn("lv_target = gf_AimClearTarget(lp_player);", step)
 
     def test_the_side_is_opposite_the_hero_lateral_movement(self) -> None:
         step = galaxy_source.body(self.module, "void gf_AimClearStep (")

@@ -164,6 +164,52 @@ void gf_TpsClearLive () {
     BankSave(gv_dbgBank);
 }
 
+// The real fire path (operator 2026-12-11: shooting straight at a friendly
+// played the hit but no sidestep). TPS on, aim at a friendly in front, fire:
+// the shot target is the friendly, and it sidesteps off the aim line. The
+// side may flip to passable ground, so the offset is read in absolute value.
+void gf_TpsClearFire () {
+    string lv_s = "clear_fire";
+    point lv_at;
+    unit lv_ally;
+    fixed lv_perp0;
+    fixed lv_perp1;
+
+    gf_DbgTpsReset(lv_s);
+    gf_DbgTpsSet(true);
+    lv_at = PointWithOffset(gv_dbgAnchor, 4.0, 0.0);
+    lv_ally = gf_TpsClearAlly(lv_at);
+    gf_DbgTpsLook(lv_ally, 0.0);
+    Wait(0.3, c_timeGame);
+    lv_perp0 = PointGetY(UnitGetPosition(lv_ally)) - PointGetY(UnitGetPosition(gv_tPSUNIT[1]));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "perp0_100", FixedToInt(lv_perp0 * 100.0));
+    gv_aimClearSteps = 0;
+    BankValueSetFromInt(gv_dbgBank, lv_s, "steps0", gv_aimClearSteps);
+    gf_TpsMouseDown(1, gv_fIRE);
+    Wait(0.4, c_timeGame);
+    // Aiming moves the ray origin: put the crosshair back on the friendly.
+    gf_DbgTpsLook(lv_ally, 0.0);
+    // The real fire is the left button held while aiming: set the pressed
+    // flag. The mechanic reads the crosshair target, no real shot needed.
+    gv_tpsPressed[1] = true;
+    Wait(1.5, c_timeGame);
+    lv_perp1 = PointGetY(UnitGetPosition(lv_ally)) - PointGetY(UnitGetPosition(gv_tPSUNIT[1]));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "perp1_100", FixedToInt(lv_perp1 * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "steps1", gv_aimClearSteps);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "allyAlive", UnitIsAlive(lv_ally));
+    BankValueSetFromString(gv_dbgBank, lv_s, "allyType", UnitGetType(lv_ally));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "allyOwner", UnitGetOwner(lv_ally));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "aimActive", gv_aIMACTIVE[1]);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "tpsPressed", gv_tpsPressed[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "allyX100", FixedToInt(PointGetX(UnitGetPosition(lv_ally)) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "heroX100", FixedToInt(PointGetX(UnitGetPosition(gv_tPSUNIT[1])) * 100.0));
+    gv_tpsPressed[1] = false;
+    gf_TpsMouseUp(1, gv_fIRE);
+    gf_DbgTpsSet(false);
+    UnitRemove(lv_ally);
+    BankSave(gv_dbgBank);
+}
+
 void gf_TpsClearRun () {
     // Hero moving +normal: the friendly sidesteps -normal, opposite.
     gf_TpsClearCase("clear_left", 5.0);
@@ -172,5 +218,6 @@ void gf_TpsClearRun () {
     // Hero still: the friendly exits to its own side (+normal, it stands at +0.3).
     gf_TpsClearCase("clear_still", 0.0);
     gf_TpsClearLive();
+    gf_TpsClearFire();
     gf_DbgReset("clear_end", false, true);
 }

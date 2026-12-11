@@ -366,10 +366,14 @@ not repeated here.
 
 ### 5.5b Friendlies clear the line of fire (operator 2026-12-11)
 
-- `systems/aim_clear.galaxy`, tick `c_AIM_CLEAR_TICK` 0.1 game seconds. While
-  the hero fires at a target (`gf_AimClearFiring`: the fire button held, or an
-  attack order, and a valid living target other than the hero), a friendly
-  ground unit of the hero's owner in the line of fire sidesteps.
+- `systems/targeting/aim_clear.galaxy`, tick `c_AIM_CLEAR_TICK` 0.1 game
+  seconds. While the hero fires (`gf_AimClearFiring`: the fire button held, or
+  an attack order), a friendly ground unit of the hero's owner in the line of
+  fire sidesteps. The line of fire comes from the aim rather than the UI target
+  (`gf_AimClearTarget`: the crosshair unit while aiming, else the last shot's
+  target `gv_tpsShotTarget`, else `gv_unitTarget`, else the aim proxy place):
+  shooting a friendly never sets `gv_unitTarget` (operator 2026-12-11: the hit
+  played but no sidestep).
 - Line of fire: the hero-target vector. A friendly is in it when its
   projection lies between hero and target and its perpendicular offset is
   within `c_AIM_CLEAR_CORRIDOR` 1.0. No structure, air, missile; the hero
@@ -385,7 +389,8 @@ not repeated here.
 - Counters for tests: `gv_aimClearSteps`, `gv_aimClearLastSide` (1 left of the
   aim, -1 right), `gv_aimClearLastUnit`, `gv_aimClearLat`, `gv_aimClearPerp`.
 - In game: `tps` group `clear` (`clear_left`, `clear_right`, `clear_still`,
-  `clear_live`), harness `tpsclear.galaxy`. The scene turns until both
+  `clear_live`, `clear_fire` (the real held-fire path)), harness
+  `tpsclear.galaxy`. The scene turns until both
   sidestep spots are passable, so the side is the logic's choice. Movement is
   read along the aim normal. How it looks is an operator check.
 
