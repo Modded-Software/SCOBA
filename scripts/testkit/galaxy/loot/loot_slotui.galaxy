@@ -1,0 +1,157 @@
+// Slotui group (SPEC-LOOT-UI 6, design D drag only): the slot Buttons, the
+// hover tooltip, bag close, the bank take, control lookup, the pager and the
+// backend cancel. The functions the event triggers call are called directly;
+// the bank records engine dialog state (visibility, relative control, images,
+// text). No Wait runs between arrange and snapshot.
+
+// Every slot Button is top-level, pinned to its face, shown with its bag.
+void gf_LootSlotuiPins (string lp_s) {
+    int lv_cid;
+    int lv_slot;
+    int lv_bad = 0;
+
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        if (lv_cid != c_LOOT_CID_BANK) {
+            for (lv_slot = 0; lv_slot < gv_lootSlots[lv_cid]; lv_slot += 1) {
+                if (DialogControlGetRelativeControl(gv_lootBagSlotBtn[lv_cid][lv_slot], 1) != gv_lootBagFace[lv_cid][lv_slot]) {
+                    lv_bad += 1;
+                }
+            }
+        }
+    }
+    gf_LootBI(lp_s, "pinBad", lv_bad);
+    gf_LootBI(lp_s, "btnShut", gf_LootCtlVis(gv_lootBagSlotBtn[0][0], 1));
+    gf_LootBagToggle(1, 0);
+    gf_LootBI(lp_s, "btnOpen", gf_LootCtlVis(gv_lootBagSlotBtn[0][0], 1));
+    gf_LootBI(lp_s, "btnEmpty", gf_LootCtlVis(gv_lootBagSlotBtn[0][15], 1));
+    // RenderPriority cannot be read back (ScriptError, loot 2026-12-14
+    // 00.43.02): the script ranks are banked; the drawing is an operator check.
+    gf_LootBI(lp_s, "zBag0", gv_lootZ[1][0]);
+    gf_LootBagToggle(1, 1);
+    gf_LootBI(lp_s, "zBag1", gv_lootZ[1][1]);
+    gf_LootBI(lp_s, "zBag0After", gv_lootZ[1][0]);
+    gf_LootBI(lp_s, "zBag0Other", gv_lootZ[2][0]);
+    gf_LootBagToggle(1, 1);
+    gf_LootBI(lp_s, "btnOther", gf_LootCtlVis(gv_lootBagSlotBtn[1][0], 1));
+    gf_LootBI(lp_s, "btnOtherPlayer", gf_LootCtlVis(gv_lootBagSlotBtn[0][0], 2));
+    gf_LootBagToggle(1, 0);
+    gf_LootBI(lp_s, "btnClosed", gf_LootCtlVis(gv_lootBagSlotBtn[0][15], 1));
+}
+
+// Tooltip attached to the hovered slot Button; a stale exit is ignored; bag
+// close ends the hover; an empty slot shows no tooltip.
+void gf_LootSlotuiTip (string lp_s) {
+    int lv_b0 = gv_lootBagSlotBtn[0][0];
+    int lv_b1 = gv_lootBagSlotBtn[0][1];
+
+    gf_LootBagToggle(1, 0);
+    gf_LootHoverEnter(1, lv_b0);
+    gf_LootBI(lp_s, "tipVis", gf_LootCtlVis(gv_lootTipDialog, 1));
+    gf_LootBF(lp_s, "tipRel", DialogControlGetRelativeControl(gv_lootTipDialog, 1) == lv_b0);
+    gf_LootBS(lp_s, "tipName", gf_LootText(gv_lootTipLine[0], 1));
+    gf_LootBF(lp_s, "iconOk", gf_LootImg(gv_lootBagSlotIcon[0][0], 1) == gv_lootItems[1].lv_icon);
+    gf_LootBS(lp_s, "count", gf_LootText(gv_lootBagSlotCount[0][0], 1));
+    gf_LootHoverEnter(1, lv_b1);
+    gf_LootBI(lp_s, "tipEmpty", gf_LootCtlVis(gv_lootTipDialog, 1));
+    gf_LootHoverExit(1, lv_b0);
+    gf_LootBF(lp_s, "staleExitKept", gv_lootHoverCtl[1] == lv_b1);
+    gf_LootHoverExit(1, lv_b1);
+    gf_LootBF(lp_s, "exitCleared", gv_lootHoverCtl[1] == c_invalidDialogControlId);
+    gf_LootHoverEnter(1, lv_b0);
+    gf_LootBagToggle(1, 0);
+    gf_LootBF(lp_s, "closeCleared", gv_lootHoverCtl[1] == c_invalidDialogControlId);
+    gf_LootBI(lp_s, "closeTip", gf_LootCtlVis(gv_lootTipDialog, 1));
+}
+
+// Control lookup: doll and own bank map to positions; another player's bank
+// and the bag bar do not.
+void gf_LootSlotuiLookup (string lp_s) {
+    int lv_hand = gf_LootPos(c_LOOT_CID_DOLL, c_LOOT_SLOT_MAINHAND);
+
+    gf_LootBF(lp_s, "posDoll", gf_LootControlPos(1, gv_lootBagSlotBtn[c_LOOT_CID_DOLL][c_LOOT_SLOT_MAINHAND]) == lv_hand);
+    gf_LootBF(lp_s, "posBank", gf_LootControlPos(1, gv_lootBankSlot[1][0]) == gf_LootPos(c_LOOT_CID_BANK, 0));
+    gf_LootBI(lp_s, "posBankOther", gf_LootControlPos(1, gv_lootBankSlot[2][0]));
+    gf_LootBI(lp_s, "posBar", gf_LootControlPos(1, gv_lootBagBarButton[0]));
+    gf_LootBF(lp_s, "posFace", gf_LootControlPos(1, gv_lootBagFace[0][3]) == gf_LootPos(0, 3));
+}
+
+// A bank slot click takes its item into the bags (stack first); a click on
+// an empty bank slot moves nothing.
+void gf_LootSlotuiBank (string lp_s, int lp_total0) {
+    int lv_bank = gf_LootPos(c_LOOT_CID_BANK, 0);
+
+    gf_LootSet(1, lv_bank, 1, 4);
+    gf_LootBI(lp_s, "bankTake", gf_LootBankTake(1, lv_bank));
+    gf_LootBI(lp_s, "bankAfter", gf_LootItem(1, lv_bank));
+    gf_LootBI(lp_s, "bankStack", gf_LootCount(1, gf_LootPos(0, 0)));
+    gf_LootBI(lp_s, "bankEmpty", gf_LootBankTake(1, gf_LootPos(c_LOOT_CID_BANK, 1)));
+    gf_LootBI(lp_s, "bankBag", gf_LootBankTake(1, gf_LootPos(0, 0)));
+    gf_LootBF(lp_s, "bankTotal", gf_LootTotalUnits(1) == lp_total0 + 4);
+}
+
+// The backend cancel (used by every drag move): back to the origin, or
+// auto-placed when the origin is taken. Nothing is lost.
+void gf_LootSlotuiCancel (string lp_s) {
+    int lv_p1 = gf_LootPos(0, 1);
+    int lv_total;
+
+    gf_LootBF(lp_s, "cancelIdle", gf_LootCancel(1));
+    gf_LootSet(1, lv_p1, 2, 1);
+    lv_total = gf_LootTotalUnits(1);
+    gf_LootBF(lp_s, "cancelPick", gf_LootPickup(1, lv_p1));
+    gf_LootSet(1, lv_p1, 4, 1);
+    gf_LootBF(lp_s, "cancel", gf_LootCancel(1));
+    gf_LootBI(lp_s, "cancelCur", gv_lootCurItem[1]);
+    gf_LootBI(lp_s, "cancelSlot1", gf_LootItem(1, lv_p1));
+    gf_LootBF(lp_s, "cancelTotal", gf_LootTotalUnits(1) == lv_total + 1);
+}
+
+void gf_LootSlotuiPager (string lp_s) {
+    gf_LootOpen(1, gv_lootCorpse[1]);
+    gf_LootBI(lp_s, "page0", gv_lootPage[1]);
+    gf_LootPageNext(1);
+    gf_LootBI(lp_s, "page1", gv_lootPage[1]);
+    gf_LootPageNext(1);
+    gf_LootBI(lp_s, "pageWrap", gv_lootPage[1]);
+}
+
+// Each frame names its container; each paperdoll slot shows its slot name;
+// an empty paperdoll slot gets a tooltip with that name, an empty bag slot
+// none (checked in gf_LootSlotuiTip).
+void gf_LootSlotuiLabels (string lp_s) {
+    int lv_head = gv_lootBagSlotBtn[c_LOOT_CID_DOLL][0];
+
+    gf_LootBS(lp_s, "title0", gf_LootText(gv_lootBagTitle[0], 1));
+    gf_LootBS(lp_s, "title1", gf_LootText(gv_lootBagTitle[1], 1));
+    gf_LootBS(lp_s, "titleDoll", gf_LootText(gv_lootBagTitle[c_LOOT_CID_DOLL], 1));
+    gf_LootBS(lp_s, "dollLabel0", gf_LootText(gv_lootDollLabel[0], 1));
+    gf_LootBS(lp_s, "dollLabel14", gf_LootText(gv_lootDollLabel[c_LOOT_SLOT_MAINHAND], 1));
+    gf_LootBS(lp_s, "dollLabel18", gf_LootText(gv_lootDollLabel[18], 1));
+    gf_LootBI(lp_s, "dollLabelGap", DialogControlGetOffsetX(gv_lootDollLabel[1], 1) - DialogControlGetOffsetX(gv_lootDollLabel[0], 1));
+    gf_LootBI(lp_s, "dollW", gv_lootBagW[c_LOOT_CID_DOLL]);
+    gf_LootBagToggle(1, c_LOOT_CID_DOLL);
+    gf_LootHoverEnter(1, lv_head);
+    gf_LootBI(lp_s, "dollTipVis", gf_LootCtlVis(gv_lootTipDialog, 1));
+    gf_LootBS(lp_s, "dollTipName", gf_LootText(gv_lootTipLine[0], 1));
+    gf_LootBS(lp_s, "dollTipEmpty", gf_LootText(gv_lootTipLine[1], 1));
+    gf_LootHoverExit(1, lv_head);
+    gf_LootBagToggle(1, c_LOOT_CID_DOLL);
+}
+
+void gf_LootScSlotui () {
+    string lv_s = "slotui";
+    int lv_total0;
+
+    gf_LootReset();
+    gf_LootSet(1, gf_LootPos(0, 0), 1, 5);
+    gf_LootUIRefresh(1);
+    lv_total0 = gf_LootTotalUnits(1);
+    gf_LootSlotuiPins(lv_s);
+    gf_LootSlotuiTip(lv_s);
+    gf_LootSlotuiLabels(lv_s);
+    gf_LootSlotuiLookup(lv_s);
+    gf_LootSlotuiBank(lv_s, lv_total0);
+    gf_LootSlotuiCancel(lv_s);
+    gf_LootSlotuiPager(lv_s);
+    BankSave(gv_lootBank);
+}

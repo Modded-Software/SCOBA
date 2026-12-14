@@ -188,7 +188,7 @@ test('gallery rows open it: an actor of the actors pane and a file of the models
   expectSound(await layout(page));
   // The models pane: the same file, by its own id.
   await closeWindow(page);
-  await page.locator('#tab-models').click();
+  await page.selectOption('#category-select', 'models');
   await page.fill('#search-models', 'zergling');
   const row = page.locator('#models li[data-id]', { has: page.locator('.name', { hasText: /^zergling(\.nod)?$/i }) }).first();
   await expect(row).toBeVisible();

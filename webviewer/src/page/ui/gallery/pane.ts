@@ -10,6 +10,7 @@ import type { CategoryInfo, FilterInfo, RecordSummary } from '../../../shared/pr
 import type { Page } from '../../../shared/records';
 import type { ApiClient, GalleryTool, GameRegistry, RowDrag, SceneService, StatusService, UiService } from '../../core/context';
 import { make, rows } from '../../core/dom';
+import { createPreviews } from '../../core/previews';
 import { PagedList } from '../components/pagedlist';
 import { stepSelect } from '../components/stepper';
 
@@ -20,10 +21,14 @@ const IS = 'is:';
 
 export interface Pane {
   readonly node: HTMLElement;
+  /** Its first page loads when its tab is first shown; at startup it loads nothing. */
+  readonly loadsWhenShown: boolean;
   /** The query as shown: `q` and each filter that is set. */
   query(): Record<string, string>;
   /** Load the first page again. */
   relist(): Promise<void>;
+  /** Free the decoded thumbnails of its rows and card. */
+  dispose(): void;
 }
 
 /** A filter's control: buttons or a select. `chosen` is null for "any". */
@@ -64,14 +69,17 @@ export interface PaneDeps {
   readonly api: ApiClient;
   readonly status: StatusService;
   readonly iconNode: UiService['iconNode'];
+  readonly modelThumbnail: UiService['modelThumbnail'];
   readonly tools: readonly GalleryTool[];
   readonly drag: RowDrag | null;
 }
 
 export function buildPane(deps: PaneDeps, category: CategoryInfo, text: string): Pane {
-  const { scene, games, api, status, iconNode } = deps;
+  const { scene, games, api, status, iconNode, modelThumbnail } = deps;
   const c = category.id;
   const files = category.rows === 'files';
+  // The decoded DDS thumbnails of the rows and the card (a texture record); freed when the pane goes.
+  const previews = createPreviews();
   const search = make('input', { id: `search-${c}`, type: 'search', value: text, placeholder: files ? `search ${category.label}` : `search ${category.label} by name or id`, autocomplete: 'off', spellcheck: false });
   const list = make('ul', { id: c, className: files ? 'rows files' : 'rows records' });
   const count = make('span', { id: `count-${c}`, className: 'count' });
@@ -107,23 +115,73 @@ export function buildPane(deps: PaneDeps, category: CategoryInfo, text: string):
     tools.push(button);
   }
 
+  // Model thumbnails (R-VIEW-166): drawn offscreen once per file, when its row
+  // scrolls into view; the result is cached for the pane's life.
+  const thumbs = new Map<string, string | null>();
+  const thumbWatcher = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const row = entry.target as HTMLLIElement;
+        thumbWatcher.unobserve(row);
+        const path = row.dataset.path ?? '';
+        const img = row.querySelector('img.thumb');
+        if (img instanceof HTMLImageElement) loadThumb(path, img).catch(status.reportFailure);
+      }
+    },
+    { root: list, rootMargin: '120px' },
+  );
+  async function loadThumb(path: string, img: HTMLImageElement): Promise<void> {
+    const cached = thumbs.get(path);
+    if (cached !== undefined) {
+      if (cached) setImage(img, cached);
+      return;
+    }
+    try {
+      const url = await modelThumbnail(path);
+      thumbs.set(path, url);
+      if (url) setImage(img, url);
+    } catch {
+      thumbs.set(path, null);
+    }
+  }
+  function setImage(img: HTMLImageElement, url: string): void {
+    img.src = url;
+    img.classList.remove('none');
+  }
+
   function fileRow(path: string): HTMLLIElement {
+    const img = make('img', { className: 'icon thumb none', alt: '', draggable: false });
     const button = make('button', { textContent: path, title: path });
     button.dataset.path = path;
     button.addEventListener('click', () => scene.add(path).catch(status.reportFailure));
-    return make('li', {}, [button]);
+    const row = make('li', { draggable: true, title: 'click to add, double-click for its textures, drag into the view to place' }, [img, button]);
+    row.dataset.path = path;
+    row.addEventListener('dblclick', () => {
+      const open = games.partsOf(games.game()).openFile;
+      if (open) open(path).catch(status.reportFailure);
+    });
+    const { drag } = deps;
+    if (drag) {
+      row.addEventListener('dragstart', (e) => drag.startFile(e, path));
+      row.addEventListener('dragend', () => drag.end());
+    }
+    thumbWatcher.observe(row);
+    return row;
   }
 
   function recordRow(record: RecordSummary): HTMLLIElement {
     const text = make('div', { className: 'text' }, [make('div', { className: 'name', textContent: record.name }), make('div', { className: 'sub', textContent: record.sub })]);
-    // (The list is the current dataset's, and so is the icon.)
-    const row = make('li', { draggable: true, title: 'click to preview, double-click for what the game shows, drag into the view to place' }, category.icons ? [iconNode(record.icon), text] : [text]);
+    // (The list is the current dataset's, and so is the icon.) A texture record's box is decoded from its file.
+    const placeable = record.placeable !== false;
+    const icon = record.texture ? previews.node(api.modelUrl(record.texture)) : iconNode(record.icon);
+    const row = make('li', { draggable: placeable, title: placeable ? 'click to preview, double-click for what the game shows, drag into the view to place' : 'click to preview, double-click for what the game shows' }, category.icons ? [icon, text] : [text]);
     row.dataset.id = record.id;
     row.classList.toggle('selected', record.id === selected);
     row.addEventListener('click', () => select(record.id).catch(status.reportFailure));
     row.addEventListener('dblclick', () => games.partsOf(games.game()).openRecord(c, record.id).catch(status.reportFailure));
     const { drag } = deps;
-    if (drag) {
+    if (drag && placeable) {
       row.addEventListener('dragstart', (e) => drag.start(e, record, category.noun));
       row.addEventListener('dragend', () => drag.end());
     }
@@ -145,19 +203,27 @@ export function buildPane(deps: PaneDeps, category: CategoryInfo, text: string):
     ? new PagedList<string>({ list, pageSize: PAGE_SIZE, fetchPage: fetchFiles, renderItem: fileRow, onTotal, onError })
     : new PagedList<RecordSummary>({ list, pageSize: PAGE_SIZE, fetchPage: fetchRecords, renderItem: recordRow, onTotal, onError });
 
-  /** Show one record's preview card: the game's lines, and "add to scene". */
+  /** Show one record's preview card: the game's lines, and "add to scene" when it is placeable. */
   async function select(id: string): Promise<void> {
     selected = id;
     for (const row of rows(list)) row.classList.toggle('selected', row.dataset.id === id);
     const record = await api.record(c, id);
     if (selected !== id) return; // another record was selected meanwhile
     const card = games.plugin().describe(c, record);
-    const addButton = make('button', { id: `preview-add-${c}`, className: 'preview-add', textContent: 'add to scene' });
-    addButton.addEventListener('click', () => scene.addRecord(c, record.id).catch(status.reportFailure));
-    const picture = card.picture ? make('img', { className: 'portrait', src: api.iconUrl(card.picture, record.dataset), alt: card.name }) : make('span', { className: 'portrait' });
+    const top: HTMLElement[] = [make('div', { className: 'name', textContent: card.name })];
+    if (record.placeable !== false) {
+      const addButton = make('button', { id: `preview-add-${c}`, className: 'preview-add', textContent: 'add to scene' });
+      addButton.addEventListener('click', () => scene.addRecord(c, record.id).catch(status.reportFailure));
+      top.push(addButton);
+    }
+    const picture = card.texture
+      ? previews.node(api.modelUrl(card.texture, record.dataset))
+      : card.picture
+        ? make('img', { className: 'portrait', src: api.iconUrl(card.picture, record.dataset), alt: card.name })
+        : make('span', { className: 'portrait' });
     // Name and add on one line; the facts scroll inside the fixed-height card.
     const body = make('div', { className: 'body' }, [
-      make('div', { className: 'top' }, [make('div', { className: 'name', textContent: card.name }), addButton]),
+      make('div', { className: 'top' }, top),
       make('div', { className: 'facts' }, card.facts.map((line) => make('div', { textContent: line, title: line }))),
     ]);
     preview.replaceChildren(...(category.icons ? [picture, body] : [body]));
@@ -169,5 +235,5 @@ export function buildPane(deps: PaneDeps, category: CategoryInfo, text: string):
   parts.push(list);
   if (!files) parts.push(preview);
   const node = make('section', { id: `pane-${c}`, className: 'pane' }, parts);
-  return { node, query, relist: () => pages.reset() };
+  return { node, loadsWhenShown: category.loadsWhenShown === true, query, relist: () => pages.reset(), dispose: () => { previews.clear(); thumbWatcher.disconnect(); } };
 }

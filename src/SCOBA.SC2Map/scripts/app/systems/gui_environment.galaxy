@@ -61,7 +61,7 @@ bool gt_GUIEnvironmentSetup_Func (bool testConds, bool runActions) {
     // Hidden while the intro runs; gf_IntroEnd shows it.
     UISetFrameVisible(PlayerGroupAll(), c_syncFrameTypeMinimapPanel, !c_INTRO_ENABLED);
     UISetMiniMapBackGroundColor(Color(0,0,0));
-    UISetMiniMapCameraFoVVisible(true);  // operator: the minimap shows the current view
+    UISetMiniMapCameraFoVVisible(false);  // operator 2026-12-13: the view projection does not fit the free TPS camera; the hero arrow replaces it
     UISetFrameVisible(PlayerGroupAll(), c_syncFrameTypeVictoryPanel, false);
     UISetFrameVisible(PlayerGroupAll(), c_syncFrameTypeTipAlertPanel, false);
     UISetFrameVisible(PlayerGroupAll(), c_syncFrameTypeTextTag, true);

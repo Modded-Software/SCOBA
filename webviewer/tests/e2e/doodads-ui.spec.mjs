@@ -18,7 +18,7 @@ const row = (page, id) => page.locator(`#doodads li[data-id="${id}"]`);
 const add = (page, id, options = {}) => page.evaluate(([id, options]) => window.scobaeditor.addDoodad(id, options), [id, options]);
 
 async function showDoodads(page) {
-  await page.click('#tab-doodads');
+  await page.selectOption('#category-select', 'doodads');
   await expect(page.locator('#pane-doodads')).toBeVisible();
 }
 
@@ -29,7 +29,7 @@ test('the doodads tab lists the doodads; search and the two filters narrow the l
   await expect(page.locator('#pane-units')).toBeVisible();
   await showDoodads(page);
   await expect(page.locator('#pane-units')).toBeHidden();
-  await expect(page.locator('#tab-doodads')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#category-select')).toHaveValue('doodads');
   await expect(page.locator('#doodads li').first()).toBeVisible();
   const total = (text) => Number.parseInt(text, 10);
   const all = total(await page.locator('#count-doodads').textContent());

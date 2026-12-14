@@ -1,0 +1,48 @@
+// Loot reference harness base (REQ-LOOT-UI): the bank, the writers, the
+// scenario reset. Included before every loot scenario file.
+
+bank gv_lootBank;
+string gv_lootGroup = "all";
+
+bool gf_LootGroup (string lp_name) {
+    return gv_lootGroup == "all" || gv_lootGroup == lp_name;
+}
+
+void gf_LootBI (string lp_s, string lp_k, int lp_v) {
+    BankValueSetFromInt(gv_lootBank, lp_s, lp_k, lp_v);
+}
+
+void gf_LootBF (string lp_s, string lp_k, bool lp_v) {
+    BankValueSetFromFlag(gv_lootBank, lp_s, lp_k, lp_v);
+}
+
+void gf_LootBS (string lp_s, string lp_k, string lp_v) {
+    BankValueSetFromString(gv_lootBank, lp_s, lp_k, lp_v);
+}
+
+int gf_LootVis (int lp_dialog, int lp_p) {
+    return BoolToInt(DialogIsVisible(lp_dialog, lp_p));
+}
+
+int gf_LootCtlVis (int lp_control, int lp_p) {
+    return BoolToInt(DialogControlIsVisible(lp_control, lp_p));
+}
+
+string gf_LootImg (int lp_control, int lp_p) {
+    return DialogControlGetPropertyAsString(lp_control, c_triggerControlPropertyImage, lp_p);
+}
+
+string gf_LootText (int lp_control, int lp_p) {
+    return TextToString(DialogControlGetPropertyAsText(lp_control, c_triggerControlPropertyText, lp_p));
+}
+
+// Reset backend and UI of every player, then let the engine settle.
+void gf_LootReset () {
+    int lv_p;
+
+    for (lv_p = 1; lv_p <= c_LOOT_PLAYERS; lv_p += 1) {
+        gf_LootResetPlayer(lv_p);
+        gf_LootUIResetPlayer(lv_p);
+    }
+    Wait(0.2, c_timeGame);
+}

@@ -1,0 +1,228 @@
+// Module: loot/ui_hover
+// The hover state, the tooltip on hover, bag toggles, the loot pager and the
+// per-player UI reset (SPEC-LOOT-UI 6). Items move only by an engine drag of
+// a slot Button (loot_ui_drag, operator 2026-12-13 option A): no item ever
+// follows the mouse by script, and the engine cursor is never hidden.
+
+// Defined in loot_ui_drag (included after this module).
+void gf_LootDragReset (int lp_player);
+
+// Draw order (operator 2026-12-13: each bag drawn with its own contents, in
+// order). Each open frame has a rank per player, 0 bottom; the frame draws
+// at c_LOOT_UI_Z + rank * c_LOOT_UI_ZSTEP and its slot Buttons 5 above, so
+// a bag above another covers its items too. The tooltip (900) stays on top.
+const int c_LOOT_UI_Z = 500;
+const int c_LOOT_UI_ZSTEP = 10;
+int[16][7] gv_lootZ;
+
+void gf_LootZApply (int lp_player, int lp_cid) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_z = c_LOOT_UI_Z + gv_lootZ[lp_player][lp_cid] * c_LOOT_UI_ZSTEP;
+    int lv_i;
+
+    DialogControlSetPropertyAsInt(gv_lootBagDialog[lp_cid], c_triggerControlPropertyRenderPriority, lv_one, lv_z);
+    for (lv_i = 0; lv_i < gv_lootSlots[lp_cid]; lv_i += 1) {
+        DialogControlSetPropertyAsInt(gv_lootBagSlotBtn[lp_cid][lv_i], c_triggerControlPropertyRenderPriority, lv_one, lv_z + 5);
+    }
+}
+
+// Raise reasons, for the raise log.
+const int c_LOOT_RAISE_OPEN = 1;
+const int c_LOOT_RAISE_DRAG = 2;    // a slot drag started
+const int c_LOOT_RAISE_CLICK = 3;   // a plain click on an item
+const int c_LOOT_RAISE_DROPTO = 4;  // the bag a drop landed in
+const int c_LOOT_RAISE_BAG = 5;     // a Click on the bag frame (click or drag release)
+const int c_LOOT_RAISE_DROP = 6;    // the bag a dragged item came from
+const int c_LOOT_RAISE_HOVER = 7;   // the pointer entered the bag (operator 2026-12-14)
+
+// The raise log: the last c_LOOT_RAISELOG raises per player (raw data for
+// the operator check: which bag, why, when, and its rank before).
+const int c_LOOT_RAISELOG = 20;
+int[16] gv_lootRaiseN;
+int[16][c_LOOT_RAISELOG] gv_lootRaiseCid;
+int[16][c_LOOT_RAISELOG] gv_lootRaiseWhy;
+int[16][c_LOOT_RAISELOG] gv_lootRaiseMs;
+int[16][c_LOOT_RAISELOG] gv_lootRaiseRank;
+int[16][c_LOOT_RAISELOG] gv_lootRaiseRun;    // the last slot Button hover run at the raise
+int[16][c_LOOT_RAISELOG] gv_lootRaiseRunMs;  // ms since that Button's last event
+// The latest slot Button hover run of a player (set by loot_ui_drag): a
+// hover raise right after a long run would be one the drag guard missed.
+int[16] gv_lootBtnRun;
+fixed[16] gv_lootBtnRunT;
+
+// Bring a frame to the top: every frame above it moves down one rank. Only
+// a real change is logged (a hover raise fires on every Enter).
+void gf_LootRaise (int lp_player, int lp_cid, int lp_why) {
+    int lv_top = 0;
+    int lv_old = gv_lootZ[lp_player][lp_cid];
+    int lv_cid;
+    int lv_i = ModI(gv_lootRaiseN[lp_player], c_LOOT_RAISELOG);
+
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        if (lv_cid != c_LOOT_CID_BANK) {
+            lv_top = MaxI(lv_top, gv_lootZ[lp_player][lv_cid]);
+        }
+    }
+    if (lv_old == lv_top) {
+        return;
+    }
+    gv_lootRaiseCid[lp_player][lv_i] = lp_cid;
+    gv_lootRaiseWhy[lp_player][lv_i] = lp_why;
+    gv_lootRaiseMs[lp_player][lv_i] = FixedToInt(GameGetMissionTime() * 1000.0);
+    gv_lootRaiseRank[lp_player][lv_i] = lv_old;
+    gv_lootRaiseRun[lp_player][lv_i] = gv_lootBtnRun[lp_player];
+    gv_lootRaiseRunMs[lp_player][lv_i] = MinI(99999, FixedToInt((GameGetMissionTime() - gv_lootBtnRunT[lp_player]) * 1000.0));
+    gv_lootRaiseN[lp_player] += 1;
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        if (lv_cid != c_LOOT_CID_BANK && gv_lootZ[lp_player][lv_cid] > lv_old) {
+            gv_lootZ[lp_player][lv_cid] -= 1;
+            gf_LootZApply(lp_player, lv_cid);
+        }
+    }
+    gv_lootZ[lp_player][lp_cid] = lv_top;
+    gf_LootZApply(lp_player, lp_cid);
+}
+
+// Initial ranks: bag 0 bottom .. paperdoll top, all distinct.
+void gf_LootZReset (int lp_player) {
+    int lv_cid;
+    int lv_r = 0;
+
+    gv_lootRaiseN[lp_player] = 0;
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        if (lv_cid != c_LOOT_CID_BANK) {
+            gv_lootZ[lp_player][lv_cid] = lv_r;
+            gf_LootZApply(lp_player, lv_cid);
+            lv_r += 1;
+        }
+    }
+}
+
+
+// The tooltip for whatever is hovered now: the hovered control's item gets a
+// tooltip attached to it; an empty paperdoll slot shows its slot name;
+// nothing hovered, or an empty bag slot, hides it.
+void gf_LootHoverRefresh (int lp_player) {
+    int lv_ctl = gv_lootHoverCtl[lp_player];
+    int lv_pos = gv_lootHoverPos[lp_player];
+    int lv_item = 0;
+
+    if (lv_ctl != c_invalidDialogControlId) {
+        lv_item = gf_LootControlItem(lp_player, lv_ctl);
+    }
+    if (lv_item > 0) {
+        gf_LootTipShow(lp_player, lv_item);
+        gf_LootTipAttach(lp_player, lv_ctl);
+    }
+    else if (lv_ctl != c_invalidDialogControlId && lv_pos >= 0 && gf_LootPosCid(lv_pos) == c_LOOT_CID_DOLL) {
+        gf_LootTipSlotShow(lp_player, gf_LootPosSlot(lv_pos));
+        gf_LootTipAttach(lp_player, lv_ctl);
+    }
+    else {
+        gf_LootTipHide(lp_player);
+    }
+}
+
+// Forget the hovered control and hide the tooltip.
+void gf_LootHoverClear (int lp_player) {
+    gv_lootHoverCtl[lp_player] = c_invalidDialogControlId;
+    gv_lootHoverPos[lp_player] = -1;
+    gf_LootTipHide(lp_player);
+}
+
+void gf_LootHoverEnter (int lp_player, int lp_control) {
+    gv_lootHoverCount[lp_player] += 1;
+    gv_lootHoverCtl[lp_player] = lp_control;
+    gv_lootHoverPos[lp_player] = gf_LootControlPos(lp_player, lp_control);
+    gf_LootHoverRefresh(lp_player);
+}
+
+// Only the control that is hovered may end the hover: an exit of a control
+// that was already replaced by a later enter is ignored.
+void gf_LootHoverExit (int lp_player, int lp_control) {
+    if (lp_control != gv_lootHoverCtl[lp_player]) {
+        return;
+    }
+    gf_LootHoverClear(lp_player);
+}
+
+// Open or close a bag with its slot Buttons. Closing the bag under the
+// pointer ends that hover, because a hidden control sends no MouseExit.
+void gf_LootBagToggle (int lp_player, int lp_cid) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    bool lv_open;
+    int lv_pos = gv_lootHoverPos[lp_player];
+
+    if (lp_cid == c_LOOT_CID_DOLL) {
+        gv_lootDollOpen[lp_player] = !gv_lootDollOpen[lp_player];
+        lv_open = gv_lootDollOpen[lp_player];
+    }
+    else {
+        gv_lootBagOpen[lp_player][lp_cid] = !gv_lootBagOpen[lp_player][lp_cid];
+        lv_open = gv_lootBagOpen[lp_player][lp_cid];
+    }
+    if (!lv_open && lv_pos >= 0 && gf_LootPosCid(lv_pos) == lp_cid) {
+        gf_LootHoverClear(lp_player);
+    }
+    DialogControlSetVisible(gv_lootBagDialog[lp_cid], lv_one, lv_open);
+    gf_LootSlotsShow(lp_player, lp_cid);
+    if (lv_open) {
+        gf_LootRaise(lp_player, lp_cid, c_LOOT_RAISE_OPEN);
+    }
+    gf_LootUIRefresh(lp_player);
+    gf_LootHoverRefresh(lp_player);
+}
+
+// Next loot page; wraps to the first page after the last one.
+void gf_LootPageNext (int lp_player) {
+    gv_lootPage[lp_player] += 1;
+    if (gv_lootPage[lp_player] * c_LOOT_PAGE >= gv_lootN[lp_player]) {
+        gv_lootPage[lp_player] = 0;
+    }
+    gf_LootUIRefresh(lp_player);
+    gf_LootHoverRefresh(lp_player);
+}
+
+// A bank slot is a trigger dialog button and cannot be dragged: a click on
+// it moves its item into the bags (stack first, then the first empty slot).
+// What does not fit stays in the bank. Returns the count moved.
+int gf_LootBankTake (int lp_player, int lp_pos) {
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+    int lv_count = gf_LootCount(lp_player, lp_pos);
+    int lv_moved;
+
+    if (lv_item == 0 || gf_LootPosCid(lp_pos) != c_LOOT_CID_BANK) {
+        return 0;
+    }
+    lv_moved = gf_LootAddItem(lp_player, lv_item, lv_count);
+    if (lv_moved >= lv_count) {
+        gf_LootClear(lp_player, lp_pos);
+    }
+    else {
+        gf_LootSet(lp_player, lp_pos, lv_item, lv_count - lv_moved);
+    }
+    gf_LootUIRefresh(lp_player);
+    gf_LootHoverRefresh(lp_player);
+    return lv_moved;
+}
+
+// Reset the per-player UI state to match a reset backend (a scenario start):
+// every bag, its slot Buttons and the bank closed, no hover, no drag.
+void gf_LootUIResetPlayer (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_cid;
+
+    for (lv_cid = 0; lv_cid <= 4; lv_cid += 1) {
+        DialogControlSetVisible(gv_lootBagDialog[lv_cid], lv_one, false);
+        gf_LootSlotsShow(lp_player, lv_cid);
+    }
+    DialogControlSetVisible(gv_lootBagDialog[c_LOOT_CID_DOLL], lv_one, false);
+    gf_LootSlotsShow(lp_player, c_LOOT_CID_DOLL);
+    gf_LootZReset(lp_player);
+    DialogSetVisible(gv_lootBankDialog[lp_player], lv_one, false);
+    gf_LootWinHide(lp_player);
+    gf_LootHoverClear(lp_player);
+    gv_lootHoverCount[lp_player] = 0;
+    gf_LootDragReset(lp_player);
+    gf_LootUIRefresh(lp_player);
+}

@@ -100,8 +100,9 @@ class HeadAxisTest(unittest.TestCase):
     def test_bake_reads_the_axes_from_the_rig(self) -> None:
         head = (SCRIPTS / "heroanim" / "head.py").read_text(encoding="utf-8")
         self.assertIn("    nod_axis, pitch_sign = pitch_axis(model, head)\n", head)
+        aim = (SCRIPTS / "heroanim" / "aim.py").read_text(encoding="utf-8")
+        self.assertIn("    nod_axis, nod_sign = shared_pitch_axis(model, rig.pitch_bones)\n", aim)
         source = (SCRIPTS / "heroanim" / "assets.py").read_text(encoding="utf-8")
-        self.assertIn("    nod_axis, nod_sign = shared_pitch_axis(model, rig.pitch_bones)\n", source)
         self.assertIn("    head = make_head_groups(model, groups, rig.head_bone)\n", source)
 
 

@@ -69,16 +69,62 @@
             </Frame>
         </Frame>
 
-        <Frame type="Image" name="ScobaCrosshair">
+        <!-- The drawn TPS crosshair (REQ-WEAPONS R-WPN-40 to 44): a 64 x 64
+             frame at the screen centre, a centre dot and four solid arms.
+             The script moves the arms out with the recoil spread, tints all
+             five by kind, and shows the frame. No part takes the mouse. The
+             arms start at the minimum gap; the script positions them. -->
+        <Frame type="Frame" name="ScobaCrosshair">
             <Anchor side="Top" relative="$parent" pos="Mid" offset="0"/>
             <Anchor side="Bottom" relative="$parent" pos="Mid" offset="0"/>
             <Anchor side="Left" relative="$parent" pos="Mid" offset="0"/>
             <Anchor side="Right" relative="$parent" pos="Mid" offset="0"/>
-            <Width val="32"/>
-            <Height val="32"/>
-            <Texture val="Assets\Textures\cursor-target-none.dds"/>
+            <Width val="64"/>
+            <Height val="64"/>
             <AcceptsMouse val="false"/>
             <Visible val="false"/>
+
+            <Frame type="Image" name="Dot" template="ScobaTps/CineDotTemplate">
+                <Anchor side="Top" relative="$parent" pos="Mid" offset="-1"/>
+                <Anchor side="Left" relative="$parent" pos="Mid" offset="-1"/>
+                <AcceptsMouse val="false"/>
+            </Frame>
+            <Frame type="Image" name="Arm0">
+                <Width val="2"/>
+                <Height val="6"/>
+                <TextureType val="None"/>
+                <Color val="255,255,255"/>
+                <AcceptsMouse val="false"/>
+                <Anchor side="Top" relative="$parent" pos="Min" offset="22"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="31"/>
+            </Frame>
+            <Frame type="Image" name="Arm1">
+                <Width val="2"/>
+                <Height val="6"/>
+                <TextureType val="None"/>
+                <Color val="255,255,255"/>
+                <AcceptsMouse val="false"/>
+                <Anchor side="Top" relative="$parent" pos="Min" offset="36"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="31"/>
+            </Frame>
+            <Frame type="Image" name="Arm2">
+                <Width val="6"/>
+                <Height val="2"/>
+                <TextureType val="None"/>
+                <Color val="255,255,255"/>
+                <AcceptsMouse val="false"/>
+                <Anchor side="Top" relative="$parent" pos="Min" offset="31"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="22"/>
+            </Frame>
+            <Frame type="Image" name="Arm3">
+                <Width val="6"/>
+                <Height val="2"/>
+                <TextureType val="None"/>
+                <Color val="255,255,255"/>
+                <AcceptsMouse val="false"/>
+                <Anchor side="Top" relative="$parent" pos="Min" offset="31"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="36"/>
+            </Frame>
         </Frame>
 
         <!-- The lower edge is 40 above the screen center: no text covers

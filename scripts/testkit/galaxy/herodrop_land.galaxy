@@ -190,4 +190,5 @@ void gf_HdLandGroups () {
         gf_HdSpot();
     }
     gf_HdSceneryGroups();  // herodrop_scenery.galaxy
+    gf_HdIdleGroups();  // herodrop_idle.galaxy
 }

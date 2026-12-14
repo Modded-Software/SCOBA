@@ -45,13 +45,14 @@ import { editsFeature } from './features/edits';
 import { m3Format } from '../formats/m3/format';
 import { DISPLACEMENT } from '../formats/m3/displacement';
 import { nodFormat } from '../formats/nod/format';
+import { spriteFormat } from '../formats/sprite/format';
 import { sc2Game } from '../games/sc2/page/game';
 import { installSc2Page } from '../games/sc2/page/parts';
 import { ghostGame } from '../games/ghost/page/game';
 import { installGhostPage } from '../games/ghost/page/parts';
 
 // The model formats, the games and the features: one line each (SPEC-VIEWER 1, 4, 6.6).
-const FORMATS = [m3Format, nodFormat];
+const FORMATS = [m3Format, nodFormat, spriteFormat];
 const GAMES = [
   { game: sc2Game, install: installSc2Page },
   { game: ghostGame, install: installGhostPage },
@@ -86,7 +87,17 @@ const sky = createSky({ host, games, api, status, store, events, skins });
 const scene = createScene({ host, games, api, status, events, sky, skins });
 const selection = createSelection({ host, camera, items: scene.items, events });
 const render = createFrame({ host, camera, scene, selection, games, events });
-const ui = installUi({ games, api, scene, selection, camera, status, store, events });
+// A model file's thumbnail (R-VIEW-166): drawn offscreen from its rest pose.
+const modelThumbnail = async (path: string, dataset?: string, game?: string): Promise<string | null> => {
+  const g = game ?? games.game();
+  const d = api.requireDataset(dataset ?? api.currentDataset(g), g);
+  const url = api.modelUrl(path, d, g);
+  const solver = api.pathSolver(d, g);
+  const model = await host.loadModel(url, solver);
+  if (!model) return null;
+  return host.thumbnail(url, solver, games.pluginOf(g).restSequence(model.addInstance().sequences));
+};
+const ui = installUi({ games, api, scene, selection, camera, status, store, events, modelThumbnail });
 const tests = createTestApi();
 // Ctrl+L (the loop choice) stays the viewer's inside the texture window's frame.
 const textureWindow = createTextureWindow(ui, render, events, ['l'], status.reportFailure);
@@ -161,6 +172,8 @@ tests.builder.viewer({
     if (!item) throw new Error(`no instance ${id}`);
     await skins.set(item, skin);
   },
+  /** A model file's thumbnail data URL (R-VIEW-166), for the tests. */
+  modelThumbnail,
 });
 
 const scobaeditor = tests.viewer();

@@ -12,7 +12,8 @@ from pydantic import BaseModel, ConfigDict
 
 from character_anim_m3 import Bake, PitchSteps, Quat, axis_quaternion, quat_multiply
 from heroanim import throw
-from heroanim.assets import AIM_PITCH_STEPS, make_clip
+from heroanim.aim import AIM_PITCH_STEPS
+from heroanim.assets import make_clip
 from heroanim.rig import HEROES, HeroRig
 from heroanim.validate import check_throw, check_throw_script
 from jumpanim.kin import conj, rotate

@@ -48,6 +48,8 @@ PROFILE_MAPS = {
     "hurt": "SCOBA256_hurt.SC2Map",
     "squad": "SCOBA256_squad.SC2Map",
     "unitscale": "SCOBA256_unitscale.SC2Map",
+    "weapons": "SCOBA256_weapons.SC2Map",
+    "loot": "SCOBA256_loot.SC2Map",
 }
 
 
@@ -99,6 +101,8 @@ PROFILE_BANKS = {
     "hurt": ("SCOBAHURT",),
     "squad": ("SCOBASQUAD",),
     "unitscale": ("SCOBAUNITSCALE",),
+    "weapons": ("SCOBAWEAPONS",),
+    "loot": ("LOOTREF",),
 }
 
 # Seconds a profile's cases may take, when SC2_CASE_TIMEOUT does not say.
@@ -129,6 +133,8 @@ PROFILE_TIMEOUTS = {
     "baseai": 300.0,
     "pitch": 30.0,
     "aimfreeze": 20.0,
+    "weapons": 120.0,
+    "loot": 90.0,
 }
 # Profile -> (the full suite, one group).
 SUITE_TIMEOUTS = {

@@ -66,3 +66,15 @@ export async function decodeDdsBytes(bytes: ArrayBuffer, name: string, urls: str
   if (!flat) planes.push({ plane: 'alpha', image: await pngUrl(width, height, alpha, urls) });
   return { texture: name, format: fourCC || 'uncompressed', size: [width, height], planes };
 }
+
+/**
+ * The first level of a fetched DDS file as one picture with its alpha applied:
+ * a thumbnail as the game shows it. A texture whose shape lives in its alpha
+ * (a button icon) keeps that shape; an opaque one is unchanged.
+ */
+export async function decodeDdsThumbnail(bytes: ArrayBuffer, urls: string[]): Promise<string> {
+  const image = new DdsImage();
+  image.load(bytes);
+  const { width, height, data } = image.getMipmap(0);
+  return pngUrl(width, height, new Uint8ClampedArray(data), urls);
+}

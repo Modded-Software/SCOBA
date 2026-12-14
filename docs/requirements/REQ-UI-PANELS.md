@@ -68,6 +68,19 @@ seconds by themselves").
   area. Chat carries only player chat and
   the zone lines of R-ZONE-9. A message MUST leave the chat untouched.
 
+- R-UI-14 The minimap reads 50 % transparent to the actual scene (operator
+  2026-12-13). The minimap's metal backing model (`ConsolePanel/MinimapModel`)
+  is hidden so the world shows through, and the terrain is 50 % transparent
+  (`Minimap` frame Alpha 128 of 255). The thin border is gone: its dark centre
+  would block the scene. The stock camera view projection
+  (`CameraViewFrustumFrame`) is hidden: it does not fit the free TPS camera
+  (`UISetMiniMapCameraFoVVisible` false). In its place the controlled unit
+  shows a direction arrow (`ScobaHeroArrow`, 32 px, the HotS hero tracker
+  texture) at the unit's minimap spot, rotated to its facing, hidden when the
+  unit is dead. Placement and rotation are read from the engine (`weapons`
+  group `minimap`); the scene-through fade, the arrow look and its on-screen
+  direction are an operator check (O-UI-8).
+
 The rows of the stats panel and what a stat point buys: REQ-PROGRESSION
 section 3.3.
 

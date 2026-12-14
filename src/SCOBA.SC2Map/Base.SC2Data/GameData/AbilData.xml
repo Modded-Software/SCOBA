@@ -398,4 +398,19 @@
     <CAbilAttack id="attack">
         <CmdButtonArray index="Execute" Requirements="SCOBASquadCardHide"/>
     </CAbilAttack>
+    <!-- Weapon Reload (REQ-WEAPONS R-WPN-2 to 7, 20). Tosh only. The cast is
+         1.5 s (CastIntroTime, the stock Snipe field), the cooldown 1 s. The
+         right click autocast is auto-reload; the script reads its state and
+         does the auto reload itself, so the engine never casts it on its
+         own (the SCOBAAutoAttackStatus pattern). Transient: the cast does
+         not stop the walk. -->
+    <CAbilEffectInstant id="SCOBAWeaponReload">
+        <Effect index="0" value="SCOBAWeaponAttackDummy"/>
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="SCOBAWeaponReload"/>
+        <Flags index="AutoCast" value="1"/>
+        <Flags index="Transient" value="1"/>
+        <AutoCastFilters value="-;Self,Player,Ally,Neutral,Enemy"/>
+        <AutoCastRange value="0"/>
+    </CAbilEffectInstant>
 </Catalog>

@@ -142,6 +142,30 @@ these records (SPEC-VIEWER 17.7).
 - [plan] Filters `set` and `state`; the editor icon; a count of entries
   left out.
 
+### 5.5 `textures`
+
+R-VIEW-163. `server/textures.ts`. The texture browser (SPEC-VIEWER 17.9):
+every `.dds` file the dataset can serve, by in-model asset path.
+
+- Filters: `group` (buttons): `buttons` (button icons, `btn-`), `ui`
+  (`ui_`), `terrain` (the pipeline's kind), `other`. Search: every word
+  must be in the asset path. Order: the asset path. No "add all".
+- The files are the map layer's over the game storage's; the sorted keys
+  are kept until the dataset's reload. Each file lies where the
+  pipeline's origin table says (R-VIEW-112).
+- Record data: the group, the servable file (`file` and `texture`),
+  `indexed` (the state index holds a texture row for it), the dataset.
+  The grey line: the group, "map layer", "not in the texture index".
+- Picture: a thumbnail decoded from the file in the page (SPEC-VIEWER
+  16.8). Placeable as a camera-facing sprite of the file (R-VIEW-165,
+  SPEC-VIEWER 6.3): add and drag place it; a flipbook grid animates it.
+  Loads when shown: the first page loads when the category is first shown.
+- A double-click opens the texture window on the one file, with no
+  owner. An unindexed file (a button icon) is shown bare there.
+- A bare model file (`models`, a `files` category) is placed by its path;
+  a double-click opens the texture window on every texture its model
+  names (`openFile`, `page/textures/index.ts`), owned by the model.
+
 ## 6. From record to instance
 
 | Rule | Detail |
@@ -218,7 +242,7 @@ SPEC-VIEWER section 17.
 
 | Part | Holds |
 | --- | --- |
-| `server/` | storage index, datasets, catalogs, units, doodads, skyboxes, terrain, and the backend |
+| `server/` | storage index, datasets, catalogs, units, doodads, skyboxes, terrain, the texture browser's listing, and the backend |
 | `page/` | placement and play rate, data scale, record checks, preview cards, landmark names, test members, the game's parts, and `textures/`: what the texture window opens on |
 | `shared/` | the record types |
 | `src/formats/m3/` | the adapter, the format module, the displacement pass, the probes |
@@ -238,7 +262,7 @@ In `webviewer/tests/`.
 | Gallery | `units-ui`, `doodads-ui`, `paged-list`, `add-all`, `add-all-view` |
 | Record to instance | `units-ui`, `doodads-ui`, `anim-speed` |
 | Backdrops | `skyboxes`, `skybox-units`, `ground-sky` |
-| Textures | `texture-window`, `texture-service`, `ground-texture`; [plan] `texture-variants`, `texture-skins`, `texture-bake` in place of `texture-sets` |
+| Textures | `texture-window`, `texture-service`, `ground-texture`, `texture-browser`, `textures-api` (unit); [plan] `texture-variants`, `texture-skins`, `texture-bake` in place of `texture-sets` |
 | Format `m3` | `geometry`, `shader`, `uv`, `uv-anim`, `bounds`, `draw-order`, `constant-color`, `wide-index`, `cutout`, `displacement`, `fresnel`, `ground-lights`, `billboards`, `particles`, `particle-materials`, `particle-motion`, `particle-ground`, `doodads-survey` |
 
 Negative cases:

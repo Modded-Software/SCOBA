@@ -86,6 +86,8 @@ void gf_AimClearStep (int lp_player) {
     fixed lv_perp;
     int lv_side;
     point lv_dest;
+    order lv_prev;
+    string lv_abil;
 
     if (!UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero)) {
         gv_aimClearLastAt[lp_player] = 0.0;
@@ -138,6 +140,16 @@ void gf_AimClearStep (int lp_player) {
         if (lv_along < 0.0 || lv_along > lv_len || AbsF(lv_perp) > c_AIM_CLEAR_CORRIDOR) {
             continue;
         }
+        // Keep the unit's order: it only gets out of the way, then resumes.
+        // Already on a move (the sidestep under way): let it finish.
+        lv_prev = null;
+        if (UnitOrderCount(lv_f) > 0) {
+            lv_prev = UnitOrder(lv_f, 0);
+            lv_abil = AbilityCommandGetAbility(OrderGetAbilityCommand(lv_prev));
+            if (lv_abil == "move") {
+                continue;
+            }
+        }
         // Opposite the hero's lateral movement; a still hero: the unit's own
         // side, the shortest way out.
         if (AbsF(lv_lat) > c_AIM_CLEAR_VEL_EPS) {
@@ -161,6 +173,10 @@ void gf_AimClearStep (int lp_player) {
             }
         }
         UnitIssueOrder(lv_f, OrderTargetingPoint(AbilityCommand("move", 0), lv_dest), c_orderQueueReplace);
+        // The order it had before the sidestep, queued after it: it resumes.
+        if (lv_prev != null) {
+            UnitIssueOrder(lv_f, lv_prev, c_orderQueueAddToEnd);
+        }
         gv_aimClearSteps += 1;
         gv_aimClearLastSide = lv_side;
         gv_aimClearLastUnit = lv_f;

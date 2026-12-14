@@ -1,0 +1,7 @@
+// Module: ui/minimap_hero_head
+// The minimap hero direction arrow interfaces (ui/minimap_hero, R-UI-14).
+
+void gf_MmHeroCreate ();
+void gf_MmHeroPlayer (int lp_player);
+void gf_MmHeroRefresh ();
+void gt_MmHeroTick_Init ();

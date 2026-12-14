@@ -80,6 +80,9 @@ int[c_HUD_MAP_SLOTS] gv_hudMapDialog;
 int[c_HUD_MAP_SLOTS] gv_hudMapButton;
 int[c_HUD_MAP_SLOTS] gv_hudMapIcon;
 trigger gt_HudMapClick;
+// The six aux buttons (three by the action panel, three by the map) hide in
+// TPS unless the middle-click free cursor is shown (operator 2026-12-12).
+bool gv_hudAuxCreated;
 
 int gf_HudMapY (int lp_slot) {
     if (lp_slot == 0) {
@@ -115,6 +118,28 @@ void gf_HudMapButtonsCreate () {
     gf_HudMapButtonCreate(c_HUD_SLOT_MODE, c_HUD_ICON_PNC, gf_HudModeTip(false));
     gf_HudMapButtonCreate(1, c_HUD_ICON_EMPTY, gf_Tip(c_HUD_TIP_SOON, ""));
     gf_HudMapButtonCreate(2, c_HUD_ICON_EMPTY, gf_Tip(c_HUD_TIP_SOON, ""));
+    gv_hudAuxCreated = true;
+}
+
+// Show the six aux buttons outside TPS and in the TPS free-cursor state; hide
+// them in TPS while the cursor is hidden (operator 2026-12-12, R-TPS-94).
+// Called from gf_ControlApply on every mode and cursor change, and from the
+// stats/abilities button show paths so a point award cannot force them back.
+void gf_HudAuxButtonsUpdate (int lp_player) {
+    playergroup lv_one;
+    bool lv_show;
+
+    if (!gv_hudAuxCreated) {
+        return;
+    }
+    lv_show = !gf_TpsActive(lp_player) || gf_TpsFreeCursor(lp_player);
+    lv_one = PlayerGroupSingle(lp_player);
+    DialogSetVisible(gv_singleButtonDialog, lv_one, lv_show);
+    DialogSetVisible(gv_singleButtonDialogAbilities, lv_one, lv_show);
+    DialogSetVisible(gv_singleButtonDialogUpgrades, lv_one, lv_show);
+    DialogSetVisible(gv_hudMapDialog[0], lv_one, lv_show);
+    DialogSetVisible(gv_hudMapDialog[1], lv_one, lv_show);
+    DialogSetVisible(gv_hudMapDialog[2], lv_one, lv_show);
 }
 
 // The mode button shows the mode the player is in; called on every mode change.

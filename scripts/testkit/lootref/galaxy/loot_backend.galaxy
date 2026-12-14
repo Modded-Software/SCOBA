@@ -1,0 +1,407 @@
+// Module: loot/backend
+// The loot operations (SPEC-LOOT-UI 5, 6, 7, 8, 9, 10). Script state only:
+// the engine holds no items. Every operation returns what it did so a test
+// can assert the result, and writes the loot history.
+
+void gf_LootHistoryAdd (int lp_player, string lp_text) {
+    if (gv_lootHistN[lp_player] < c_LOOT_MAXHIST) {
+        gv_lootHistText[lp_player][gv_lootHistN[lp_player]] = lp_text;
+        gv_lootHistN[lp_player] += 1;
+    }
+}
+
+string gf_LootMoneyText (int lp_player) {
+    int lv_c = gv_lootMoney[lp_player];
+    int lv_g = lv_c / 10000;
+    int lv_s = ModI(lv_c, 10000) / 100;
+    int lv_cc = ModI(lv_c, 100);
+
+    return IntToString(lv_g) + "g " + IntToString(lv_s) + "s " + IntToString(lv_cc) + "c";
+}
+
+// Auto-place into the bags (0..4): stack first, then the first empty slot.
+// Returns the count placed.
+int gf_LootAddItem (int lp_player, int lp_item, int lp_count) {
+    int lv_cid;
+    int lv_slot;
+    int lv_pos;
+    int lv_left = lp_count;
+    int lv_max;
+    int lv_have;
+    int lv_room;
+
+    if (lp_item <= 0 || lp_item >= gv_lootItemCount || lp_count <= 0) {
+        return 0;
+    }
+    lv_max = gv_lootItems[lp_item].lv_stack;
+    for (lv_cid = 0; lv_cid <= 4 && lv_left > 0; lv_cid += 1) {
+        for (lv_slot = 0; lv_slot < gv_lootSlots[lv_cid] && lv_left > 0; lv_slot += 1) {
+            lv_pos = gf_LootPos(lv_cid, lv_slot);
+            if (gf_LootItem(lp_player, lv_pos) == lp_item) {
+                lv_have = gf_LootCount(lp_player, lv_pos);
+                lv_room = lv_max - lv_have;
+                if (lv_room > 0) {
+                    if (lv_left <= lv_room) {
+                        gf_LootSet(lp_player, lv_pos, lp_item, lv_have + lv_left);
+                        lv_left = 0;
+                    }
+                    else {
+                        gf_LootSet(lp_player, lv_pos, lp_item, lv_max);
+                        lv_left -= lv_room;
+                    }
+                }
+            }
+        }
+    }
+    for (lv_cid = 0; lv_cid <= 4 && lv_left > 0; lv_cid += 1) {
+        lv_pos = gf_LootFirstEmpty(lp_player, lv_cid);
+        if (lv_pos >= 0) {
+            if (lv_left <= lv_max) {
+                gf_LootSet(lp_player, lv_pos, lp_item, lv_left);
+                lv_left = 0;
+            }
+            else {
+                gf_LootSet(lp_player, lv_pos, lp_item, lv_max);
+                lv_left -= lv_max;
+            }
+        }
+    }
+    return lp_count - lv_left;
+}
+
+// The first catalog id equippable to a paperdoll slot, or 0.
+int gf_LootFirstItemForSlot (int lp_slot) {
+    int lv_id;
+
+    for (lv_id = 1; lv_id < gv_lootItemCount; lv_id += 1) {
+        if (gv_lootItems[lv_id].lv_slot == lp_slot) {
+            return lv_id;
+        }
+    }
+    return 0;
+}
+
+// Dummy fill: give one of every catalog item. Returns the count placed.
+int gf_LootGiveAll (int lp_player) {
+    int lv_id;
+    int lv_total = 0;
+
+    for (lv_id = 1; lv_id < gv_lootItemCount; lv_id += 1) {
+        lv_total += gf_LootAddItem(lp_player, lv_id, 1);
+    }
+    return lv_total;
+}
+
+// Dummy launch fill: stackable items get a visible stack (7, capped), others
+// one. Returns the number of distinct items placed.
+int gf_LootDummyFill (int lp_player) {
+    int lv_id;
+    int lv_count;
+    int lv_cap;
+    int lv_placed = 0;
+
+    for (lv_id = 1; lv_id < gv_lootItemCount; lv_id += 1) {
+        lv_cap = gv_lootItems[lv_id].lv_stack;
+        lv_count = 1;
+        if (lv_cap > 1) {
+            lv_count = 7;
+            if (lv_count > lv_cap) {
+                lv_count = lv_cap;
+            }
+        }
+        if (gf_LootAddItem(lp_player, lv_id, lv_count) > 0) {
+            lv_placed += 1;
+        }
+    }
+    return lv_placed;
+}
+
+// Cursor operations (pickup, place, split, combine, cancel): loot_cursor.
+
+// Use a consumable: remove one, heal the hero, log it.
+bool gf_LootUse (int lp_player, int lp_pos) {
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+    int lv_count = gf_LootCount(lp_player, lp_pos);
+
+    if (lv_item == 0 || gv_lootItems[lv_item].lv_slot >= 0) {
+        return false;
+    }
+    if (lv_count <= 1) {
+        gf_LootClear(lp_player, lp_pos);
+    }
+    else {
+        gf_LootSet(lp_player, lp_pos, lv_item, lv_count - 1);
+    }
+    if (UnitIsValid(gv_lootHero[lp_player])) {
+        UnitSetPropertyFixed(gv_lootHero[lp_player], c_unitPropLifePercent, 100.0);
+    }
+    gf_LootHistoryAdd(lp_player, "Used " + gv_lootItems[lv_item].lv_name);
+    return true;
+}
+
+bool gf_LootDestroy (int lp_player, int lp_pos) {
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+
+    if (lv_item == 0) {
+        return false;
+    }
+    gf_LootHistoryAdd(lp_player, "Destroyed " + gv_lootItems[lv_item].lv_name);
+    gf_LootClear(lp_player, lp_pos);
+    return true;
+}
+
+// Sell a stack to a vendor: remove it, add its sell price.
+int gf_LootSell (int lp_player, int lp_pos) {
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+    int lv_count = gf_LootCount(lp_player, lp_pos);
+    int lv_gain;
+
+    if (lv_item == 0) {
+        return 0;
+    }
+    lv_gain = gv_lootItems[lv_item].lv_sell * lv_count;
+    gv_lootMoney[lp_player] += lv_gain;
+    gf_LootHistoryAdd(lp_player, "Sold " + gv_lootItems[lv_item].lv_name + " x" + IntToString(lv_count));
+    gf_LootClear(lp_player, lp_pos);
+    return lv_gain;
+}
+
+// Move a bag item to the first empty bank slot.
+bool gf_LootAutoStore (int lp_player, int lp_pos) {
+    int lv_cid = gf_LootPosCid(lp_pos);
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+    int lv_count = gf_LootCount(lp_player, lp_pos);
+    int lv_bank;
+
+    if (lv_item == 0 || lv_cid < 0 || lv_cid > 4) {
+        return false;
+    }
+    lv_bank = gf_LootFirstEmpty(lp_player, c_LOOT_CID_BANK);
+    if (lv_bank < 0) {
+        return false;
+    }
+    gf_LootSet(lp_player, lv_bank, lv_item, lv_count);
+    gf_LootClear(lp_player, lp_pos);
+    gf_LootHistoryAdd(lp_player, "Stored " + gv_lootItems[lv_item].lv_name);
+    return true;
+}
+
+// Equip an item to its paperdoll slot; swap back if occupied.
+bool gf_LootAutoEquip (int lp_player, int lp_pos) {
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+    int lv_count = gf_LootCount(lp_player, lp_pos);
+    int lv_slot;
+    int lv_doll;
+    int lv_old;
+    int lv_oldN;
+
+    if (lv_item == 0 || gv_lootItems[lv_item].lv_slot < 0) {
+        return false;
+    }
+    lv_slot = gv_lootItems[lv_item].lv_slot;
+    lv_doll = gf_LootPos(c_LOOT_CID_DOLL, lv_slot);
+    lv_old = gf_LootItem(lp_player, lv_doll);
+    lv_oldN = gf_LootCount(lp_player, lv_doll);
+    gf_LootSet(lp_player, lv_doll, lv_item, lv_count);
+    if (lv_old != 0) {
+        gf_LootSet(lp_player, lp_pos, lv_old, lv_oldN);
+    }
+    else {
+        gf_LootClear(lp_player, lp_pos);
+    }
+    gf_LootHistoryAdd(lp_player, "Equipped " + gv_lootItems[lv_item].lv_name);
+    return true;
+}
+
+void gf_LootSetEntry (int lp_player, int lp_index, int lp_item, int lp_qty) {
+    gv_lootEntryItem[lp_player][lp_index] = lp_item;
+    gv_lootEntryQty[lp_player][lp_index] = lp_qty;
+    gv_lootEntryTaken[lp_player][lp_index] = false;
+    gv_lootRollChoice[lp_player][lp_index] = c_LOOT_ROLL_NONE;
+    gv_lootRollValue[lp_player][lp_index] = 0;
+}
+
+// Open the loot window on a corpse. The default table is the reference
+// corpse's; a test overrides entries with gf_LootSetEntry.
+void gf_LootOpen (int lp_player, unit lp_source) {
+    int lv_i;
+
+    gv_lootSource[lp_player] = lp_source;
+    gv_lootWinOpen[lp_player] = true;
+    gv_lootN[lp_player] = 5;
+    gv_lootWinMoney[lp_player] = 12345;
+    gv_lootPage[lp_player] = 0;
+    gv_lootMethod[lp_player] = c_LOOT_METHOD_FFA;
+    gv_lootMaster[lp_player] = 0;
+    gv_lootThreshold[lp_player] = c_LOOT_MASTER_THRESHOLD;
+    gv_lootRRNext[lp_player] = 1;
+    gf_LootSetEntry(lp_player, 0, 1, 3);
+    gf_LootSetEntry(lp_player, 1, 2, 2);
+    gf_LootSetEntry(lp_player, 2, 4, 1);
+    gf_LootSetEntry(lp_player, 3, 6, 1);
+    gf_LootSetEntry(lp_player, 4, 3, 1);
+    for (lv_i = 5; lv_i < c_LOOT_MAXLOOT; lv_i += 1) {
+        gv_lootEntryItem[lp_player][lv_i] = 0;
+        gv_lootEntryTaken[lp_player][lv_i] = true;
+    }
+}
+
+void gf_LootClose (int lp_player) {
+    gv_lootWinOpen[lp_player] = false;
+    gv_lootSource[lp_player] = null;
+}
+
+// Take one loot entry into the bags (free for all, round robin, master owner).
+bool gf_LootTake (int lp_player, int lp_index) {
+    int lv_item;
+    int lv_qty;
+    int lv_placed;
+
+    if (!gv_lootWinOpen[lp_player] || lp_index < 0 || lp_index >= gv_lootN[lp_player]) {
+        return false;
+    }
+    if (gv_lootEntryTaken[lp_player][lp_index]) {
+        return false;
+    }
+    lv_item = gv_lootEntryItem[lp_player][lp_index];
+    lv_qty = gv_lootEntryQty[lp_player][lp_index];
+    lv_placed = gf_LootAddItem(lp_player, lv_item, lv_qty);
+    if (lv_placed <= 0) {
+        return false;
+    }
+    gv_lootEntryTaken[lp_player][lp_index] = true;
+    gf_LootHistoryAdd(lp_player, "Looted " + gv_lootItems[lv_item].lv_name + " x" + IntToString(lv_placed));
+    return true;
+}
+
+// Auto-loot: take every entry, then the money. Returns the entries taken.
+int gf_LootAutoLoot (int lp_player) {
+    int lv_i;
+    int lv_taken = 0;
+
+    for (lv_i = 0; lv_i < gv_lootN[lp_player]; lv_i += 1) {
+        if (gf_LootTake(lp_player, lv_i)) {
+            lv_taken += 1;
+        }
+    }
+    if (gv_lootWinMoney[lp_player] > 0) {
+        gv_lootMoney[lp_player] += gv_lootWinMoney[lp_player];
+        gf_LootHistoryAdd(lp_player, "Looted " + gf_LootMoneyText(lp_player));
+        gv_lootWinMoney[lp_player] = 0;
+    }
+    return lv_taken;
+}
+
+// A player rolls on an entry: pass, need, greed or disenchant.
+void gf_LootRoll (int lp_player, int lp_index, int lp_choice) {
+    gv_lootRollChoice[lp_player][lp_index] = lp_choice;
+    if (lp_choice == c_LOOT_ROLL_PASS || lp_choice == c_LOOT_ROLL_NONE) {
+        gv_lootRollValue[lp_player][lp_index] = 0;
+    }
+    else {
+        gv_lootRollValue[lp_player][lp_index] = RandomInt(1, 100);
+    }
+}
+
+// Resolve a roll: need beats greed beats disenchant; the highest value wins
+// a tie. The item goes to the winner. Returns the winner, 0 when none.
+int gf_LootResolve (int lp_player, int lp_index) {
+    int lv_p;
+    int lv_best = 0;
+    int lv_bestRank = -1;
+    int lv_bestVal = -1;
+    int lv_rank;
+    int lv_val;
+    int lv_item;
+    int lv_qty;
+
+    for (lv_p = 1; lv_p <= c_LOOT_PLAYERS; lv_p += 1) {
+        lv_rank = gv_lootRollChoice[lv_p][lp_index];
+        lv_val = gv_lootRollValue[lv_p][lp_index];
+        if (lv_rank == c_LOOT_ROLL_NEED) {
+            lv_rank = 3;
+        }
+        else if (lv_rank == c_LOOT_ROLL_GREED) {
+            lv_rank = 2;
+        }
+        else if (lv_rank == c_LOOT_ROLL_DE) {
+            lv_rank = 1;
+        }
+        else {
+            lv_rank = 0;
+        }
+        if (lv_rank > lv_bestRank || (lv_rank == lv_bestRank && lv_rank > 0 && lv_val > lv_bestVal)) {
+            lv_best = lv_p;
+            lv_bestRank = lv_rank;
+            lv_bestVal = lv_val;
+        }
+    }
+    if (lv_best == 0 || lv_bestRank == 0) {
+        return 0;
+    }
+    lv_item = gv_lootEntryItem[lp_player][lp_index];
+    lv_qty = gv_lootEntryQty[lp_player][lp_index];
+    gf_LootAddItem(lv_best, lv_item, lv_qty);
+    gv_lootEntryTaken[lp_player][lp_index] = true;
+    gf_LootHistoryAdd(lp_player, gv_lootItems[lv_item].lv_name + " won by player " + IntToString(lv_best) + " (" + IntToString(lv_bestVal) + ")");
+    return lv_best;
+}
+
+// The master looter gives an entry to a player. Only the master may.
+bool gf_LootMasterAssign (int lp_player, int lp_index, int lp_target) {
+    int lv_item;
+    int lv_qty;
+
+    if (gv_lootMethod[lp_player] != c_LOOT_METHOD_MASTER) {
+        return false;
+    }
+    if (gv_lootMaster[lp_player] != lp_player) {
+        return false;
+    }
+    if (gv_lootEntryTaken[lp_player][lp_index]) {
+        return false;
+    }
+    lv_item = gv_lootEntryItem[lp_player][lp_index];
+    lv_qty = gv_lootEntryQty[lp_player][lp_index];
+    if (gf_LootAddItem(lp_target, lv_item, lv_qty) <= 0) {
+        return false;
+    }
+    gv_lootEntryTaken[lp_player][lp_index] = true;
+    gf_LootHistoryAdd(lp_player, "Master gave " + gv_lootItems[lv_item].lv_name + " to player " + IntToString(lp_target));
+    return true;
+}
+
+// Reset one player's loot state (a scenario start).
+void gf_LootResetPlayer (int lp_player) {
+    int lv_cid;
+    int lv_slot;
+    int lv_i;
+
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        for (lv_slot = 0; lv_slot < gv_lootSlots[lv_cid]; lv_slot += 1) {
+            gv_lootBagItem[lp_player][lv_cid][lv_slot] = 0;
+            gv_lootBagCount[lp_player][lv_cid][lv_slot] = 0;
+        }
+    }
+    gv_lootMoney[lp_player] = 0;
+    gv_lootCurItem[lp_player] = 0;
+    gv_lootCurCount[lp_player] = 0;
+    gv_lootCurFrom[lp_player] = -1;
+    gv_lootWinOpen[lp_player] = false;
+    gv_lootSource[lp_player] = null;
+    gv_lootN[lp_player] = 0;
+    gv_lootPage[lp_player] = 0;
+    gv_lootHistN[lp_player] = 0;
+    for (lv_i = 0; lv_i < 5; lv_i += 1) {
+        gv_lootBagOpen[lp_player][lv_i] = false;
+    }
+    gv_lootBankOpen[lp_player] = false;
+    gv_lootDollOpen[lp_player] = false;
+    gv_lootHistOpen[lp_player] = false;
+    for (lv_i = 0; lv_i < c_LOOT_MAXLOOT; lv_i += 1) {
+        gv_lootEntryItem[lp_player][lv_i] = 0;
+        gv_lootEntryTaken[lp_player][lv_i] = true;
+        gv_lootRollChoice[lp_player][lv_i] = c_LOOT_ROLL_NONE;
+        gv_lootRollValue[lp_player][lv_i] = 0;
+    }
+}

@@ -40,8 +40,8 @@ test('the gallery panel lists the datasets at its top left; the default one is c
   expect(box.x + box.width).toBeLessThanOrEqual(tabs.x);
   expect(Math.abs(box.y - tabs.y)).toBeLessThan(2);
   expect(box.y + box.height).toBeLessThanOrEqual(search.y);
-  // The three tabs still fit beside it.
-  await expect(page.locator('#tab-models')).toBeVisible();
+  // The category dropdown still fits beside it.
+  await expect(page.locator('#category-select option[value="models"]')).toHaveCount(1);
   expect(tabs.x + tabs.width).toBeLessThanOrEqual(panel.x + panel.width);
   // Negative: it is no longer among the view tools.
   await expect(page.locator('#view-tools #dataset')).toHaveCount(0);
@@ -74,7 +74,7 @@ test('choosing a dataset relists the gallery; new instances come from it; the ch
   expect(item.dataScale).toEqual([1, 1, 1]);
   expect(item.path).toMatch(/\\marine\\marine\.m3$/);
   // Doodads follow too: the stock Zerus tree is not the map's.
-  await page.click('#tab-doodads');
+  await page.selectOption('#category-select', 'doodads');
   await page.fill('#search-doodads', 'zerus tree');
   await expect(page.locator('#doodads li[data-id="ZerusTree"] .sub')).not.toContainText('in map');
 

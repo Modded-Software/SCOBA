@@ -1,0 +1,214 @@
+// Module: systems/upgrades/grenade_view
+// The grenade presentation (REQ-WEAPONS R-WPN-50, 54, 57): the flight path dots
+// and landing marker that visualize the aim, and the command card button that
+// shows the chosen type, its icon and its cooldown. It reads the ability state
+// (systems/upgrades/grenade) and the values (data/grenade); it changes for look
+// reasons, not logic reasons. The pose bracket stays with the ability state.
+
+// The flight path (R-WPN-57).
+const int c_GRENADE_PATH_DOTS = 12;
+const fixed c_GRENADE_FLIGHT = 0.5;         // the mover arc time (MoverData SCOBAGrenade)
+const fixed c_GRENADE_GRAVITY = 12.0;       // the mover ballistic gravity
+const fixed c_GRENADE_LAUNCH_Z = 1.0;       // the throw leaves the hand above the feet
+const string c_GRENADE_DOT_ACTOR = "ScobaGrenadeDot";
+
+// The command card button (R-WPN-50).
+const string c_GRENADE_SLOT_FRAME = "UIContainer/ConsoleUIContainer/CommandPanel/CommandButton05";
+const string c_GRENADE_BTN_FRAME = "UIContainer/ConsoleUIContainer/CommandPanel/CommandButton05/ScobaGrenadeButton";
+const string c_GRENADE_ICON_FRAME = "UIContainer/ConsoleUIContainer/CommandPanel/CommandButton05/ScobaGrenadeButton/Icon";
+const string c_GRENADE_CD_FRAME = "UIContainer/ConsoleUIContainer/CommandPanel/CommandButton05/ScobaGrenadeButton/Cd";
+
+actor[8][c_GRENADE_PATH_DOTS] gv_grenadePath;   // the flight path dots
+actor[8] gv_grenadeTarget;                      // the landing marker
+int[8] gv_grenadePathMade;                      // dots created (tests)
+int[8] gv_grenadePathGone;                      // dots destroyed (tests)
+int[8] gv_grenadePathLive;                      // dots alive now
+fixed[8] gv_grenadePathX;                       // the aim the path was last drawn to
+fixed[8] gv_grenadePathY;
+int gv_grenadeSlot;                             // the hooked command card slot
+int gv_grenadeBtn;                              // the hooked button frame
+int gv_grenadeIcon;                             // the hooked icon image
+int gv_grenadeCd;                               // the hooked cooldown label
+bool[8] gv_grenadeBtnShown;
+int[8] gv_grenadeBtnType;                       // the type whose icon is shown; -1 none
+int[8] gv_grenadeBtnCd;                         // the cooldown seconds shown
+int[8] gv_grenadeBtnClicks;
+
+// One flight path dot: the ballistic arc from the hand to the landing, the
+// mover's gravity and flight time (R-WPN-57). lp_i of c_GRENADE_PATH_DOTS.
+void gf_GrenadePathDot (int lp_player, int lp_i, point lp_from, point lp_to) {
+    fixed lv_frac = IntToFixed(lp_i) / IntToFixed(c_GRENADE_PATH_DOTS - 1);
+    fixed lv_t = lv_frac * c_GRENADE_FLIGHT;
+    fixed lv_x = PointGetX(lp_from) + (PointGetX(lp_to) - PointGetX(lp_from)) * lv_frac;
+    fixed lv_y = PointGetY(lp_from) + (PointGetY(lp_to) - PointGetY(lp_from)) * lv_frac;
+    fixed lv_z0 = PointGetHeight(lp_from) + c_GRENADE_LAUNCH_Z;
+    fixed lv_z1 = PointGetHeight(lp_to);
+    fixed lv_vz = (lv_z1 - lv_z0) / c_GRENADE_FLIGHT + 0.5 * c_GRENADE_GRAVITY * c_GRENADE_FLIGHT;
+    fixed lv_z = lv_z0 + lv_vz * lv_t - 0.5 * c_GRENADE_GRAVITY * lv_t * lv_t;
+    ActorSend(gv_grenadePath[lp_player][lp_i], libNtve_gf_SetPosition(lv_x, lv_y, lv_z));
+}
+
+// Make the path dots and the landing marker once, at the phase start.
+void gf_GrenadePathCreate (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+    point lv_at;
+    int lv_i;
+
+    if (!UnitIsValid(lv_hero)) {
+        return;
+    }
+    lv_at = UnitGetPosition(lv_hero);
+    for (lv_i = 0; lv_i < c_GRENADE_PATH_DOTS; lv_i += 1) {
+        gv_grenadePath[lp_player][lv_i] = libNtve_gf_CreateActorAtPoint(c_GRENADE_DOT_ACTOR, lv_at);
+        gv_grenadePathMade[lp_player] += 1;
+    }
+    gv_grenadeTarget[lp_player] = libNtve_gf_CreateActorAtPoint(c_GRENADE_DOT_ACTOR, lv_at);
+    gv_grenadePathMade[lp_player] += 1;
+    gv_grenadePathLive[lp_player] = c_GRENADE_PATH_DOTS + 1;
+}
+
+// Move the path to the current aim: the crosshair's point cut to the range.
+void gf_GrenadePathMove (int lp_player) {
+    unit lv_hero = gv_grenadeUnit[lp_player];
+    point lv_from;
+    point lv_to;
+    int lv_i;
+
+    if (!gv_grenadeAim[lp_player] || !UnitIsValid(lv_hero) || gv_grenadePathLive[lp_player] <= 0) {
+        return;
+    }
+    lv_from = UnitGetPosition(lv_hero);
+    lv_to = gf_GrenadeCut(lv_from, gf_GrenadeAimPoint(lp_player));
+    if (PointGetX(lv_to) == gv_grenadePathX[lp_player] && PointGetY(lv_to) == gv_grenadePathY[lp_player]) {
+        return;
+    }
+    gv_grenadePathX[lp_player] = PointGetX(lv_to);
+    gv_grenadePathY[lp_player] = PointGetY(lv_to);
+    for (lv_i = 0; lv_i < c_GRENADE_PATH_DOTS; lv_i += 1) {
+        gf_GrenadePathDot(lp_player, lv_i, lv_from, lv_to);
+    }
+    ActorSend(gv_grenadeTarget[lp_player], libNtve_gf_SetPosition(PointGetX(lv_to), PointGetY(lv_to), PointGetHeight(lv_to)));
+}
+
+// Remove the path at the phase end (R-WPN-57).
+void gf_GrenadePathClear (int lp_player) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_GRENADE_PATH_DOTS; lv_i += 1) {
+        if (gv_grenadePath[lp_player][lv_i] != null) {
+            ActorSend(gv_grenadePath[lp_player][lv_i], "Destroy");
+            gv_grenadePath[lp_player][lv_i] = null;
+            gv_grenadePathGone[lp_player] += 1;
+        }
+    }
+    if (gv_grenadeTarget[lp_player] != null) {
+        ActorSend(gv_grenadeTarget[lp_player], "Destroy");
+        gv_grenadeTarget[lp_player] = null;
+        gv_grenadePathGone[lp_player] += 1;
+    }
+    gv_grenadePathLive[lp_player] = 0;
+}
+
+void gf_GrenadeButtonHookup () {
+    if (gv_grenadeBtn != c_invalidDialogControlId) {
+        return;
+    }
+    DialogControlHookupStandard(c_triggerControlTypePanel, c_GRENADE_SLOT_FRAME);
+    gv_grenadeSlot = DialogControlLastCreated();
+    DialogControlHookupStandard(c_triggerControlTypeButton, c_GRENADE_BTN_FRAME);
+    gv_grenadeBtn = DialogControlLastCreated();
+    DialogControlHookupStandard(c_triggerControlTypeImage, c_GRENADE_ICON_FRAME);
+    gv_grenadeIcon = DialogControlLastCreated();
+    DialogControlHookupStandard(c_triggerControlTypeLabel, c_GRENADE_CD_FRAME);
+    gv_grenadeCd = DialogControlLastCreated();
+}
+
+// The button: shown only for a controlled Tosh with a chosen type of rank
+// above 0; the icon is the type's, the label the cooldown seconds (R-WPN-50, 54).
+void gf_GrenadeButtonTick (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    bool lv_show;
+    int lv_type;
+    int lv_cd;
+
+    gf_GrenadeButtonHookup();
+    if (gv_grenadeBtn == c_invalidDialogControlId || gv_grenadeIcon == c_invalidDialogControlId || gv_grenadeCd == c_invalidDialogControlId) {
+        return;
+    }
+    gf_GrenadeTypeFix(lp_player);
+    lv_type = gv_grenadeType[lp_player];
+    lv_show = gf_MagBody(lp_player) && gf_GrenadeTypeIs(lv_type) && gf_GrenadeRank(lp_player, lv_type) > 0;
+    if (lv_show != gv_grenadeBtnShown[lp_player]) {
+        gv_grenadeBtnShown[lp_player] = lv_show;
+        DialogControlSetVisible(gv_grenadeSlot, lv_one, lv_show);
+        DialogControlSetVisible(gv_grenadeBtn, lv_one, lv_show);
+        gv_grenadeBtnType[lp_player] = -1;
+        gv_grenadeBtnCd[lp_player] = -1;
+    }
+    if (!lv_show) {
+        return;
+    }
+    if (lv_type != gv_grenadeBtnType[lp_player]) {
+        gv_grenadeBtnType[lp_player] = lv_type;
+        DialogControlSetPropertyAsString(gv_grenadeIcon, c_triggerControlPropertyImage, lv_one, gf_GrenadeIcon(lv_type));
+    }
+    lv_cd = FixedToInt(gf_GrenadeCooldownLeft(lp_player, lv_type) + 0.999);
+    if (lv_cd != gv_grenadeBtnCd[lp_player]) {
+        gv_grenadeBtnCd[lp_player] = lv_cd;
+        DialogControlSetPropertyAsText(gv_grenadeCd, c_triggerControlPropertyText, lv_one, StringToText(IntToString(lv_cd)));
+    }
+}
+
+// The button click enters the targeting phase (R-WPN-52).
+void gf_GrenadeButtonPress (int lp_player) {
+    if (!gf_IsHeroPlayer(lp_player)) {
+        return;
+    }
+    gf_GrenadeTypeFix(lp_player);
+    if (gv_grenadeType[lp_player] < 0) {
+        gv_grenadeIdle[lp_player] += 1;
+        return;
+    }
+    gv_grenadeBtnClicks[lp_player] += 1;
+    gf_GrenadeAimSet(lp_player, true);
+}
+
+// The hooked frames start invalid; the per-seat icon and label start unset.
+void gf_GrenadeViewInit () {
+    int lv_p;
+
+    gv_grenadeSlot = c_invalidDialogControlId;
+    gv_grenadeBtn = c_invalidDialogControlId;
+    gv_grenadeIcon = c_invalidDialogControlId;
+    gv_grenadeCd = c_invalidDialogControlId;
+    for (lv_p = 0; lv_p < 8; lv_p += 1) {
+        gv_grenadeBtnType[lv_p] = -1;
+        gv_grenadeBtnCd[lv_p] = -1;
+    }
+}
+
+// For the tests: the presentation counters of a seat as before its first grenade.
+void gf_GrenadeViewReset (int lp_player) {
+    gv_grenadePathMade[lp_player] = 0;
+    gv_grenadePathGone[lp_player] = 0;
+    gv_grenadeBtnClicks[lp_player] = 0;
+    gv_grenadeBtnType[lp_player] = -1;
+    gv_grenadeBtnCd[lp_player] = -1;
+}
+
+// A click on the grenade button enters the targeting phase (R-WPN-52).
+bool gt_GrenadeBtnClick_Func (bool testConds, bool runActions) {
+    int lv_player;
+
+    if (!runActions) {
+        return true;
+    }
+    lv_player = EventPlayer();
+    if (gf_InputHeld(lv_player)) {
+        return true;
+    }
+    if (EventDialogControl() == gv_grenadeBtn) {
+        gf_GrenadeButtonPress(lv_player);
+    }
+    return true;
+}

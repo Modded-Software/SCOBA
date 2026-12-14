@@ -1,0 +1,338 @@
+// Dragdrop group (design D, SPEC-LOOT-UI 6 and 14): the drop rule and the
+// moves it makes. The engine drag itself needs real input; here the hover
+// storm and the release Click are fed to the functions the triggers call,
+// with explicit times, so no real input can interleave (no Wait inside a
+// case). Each case resets the state first. The bank records backend state
+// (items, counts, cursor) and engine dialog state (hookups, images, offsets).
+
+const fixed c_DD_STEP = 0.02;
+
+fixed gv_ddT;
+
+// A drag storm as the engine sends it (operator drags, loot 2026-12-13
+// droplog): n events alternating enter/exit on the dragged Button,
+// c_DD_STEP apart; then, when lp_under is valid, the cursor reaches it: an
+// exit of the dragged Button and an enter of lp_under, the newest event.
+void gf_DdStorm (int lp_drag, int lp_under, int lp_n) {
+    int lv_i;
+    bool lv_enter = true;
+
+    for (lv_i = 0; lv_i < lp_n; lv_i += 1) {
+        gv_ddT += c_DD_STEP;
+        gf_LootHoverEvent(1, lp_drag, lv_enter, gv_ddT);
+        lv_enter = !lv_enter;
+    }
+    if (lp_under != c_invalidDialogControlId) {
+        gv_ddT += c_DD_STEP;
+        gf_LootHoverEvent(1, lp_drag, false, gv_ddT);
+        gf_LootHoverEvent(1, lp_under, true, gv_ddT);
+    }
+}
+
+// Reset, open bag 0 and the paperdoll, start a fresh time line.
+void gf_DdCase () {
+    gf_LootResetPlayer(1);
+    gf_LootUIResetPlayer(1);
+    gf_LootBagToggle(1, 0);
+    gf_LootBagToggle(1, c_LOOT_CID_DOLL);
+    gv_ddT += 100.0;
+}
+
+// Drag slot (cid a, slot i) onto lp_under and release 0.05 s later.
+bool gf_DdDrop (int lp_cid, int lp_slot, int lp_under) {
+    int lv_drag = gv_lootBagSlotBtn[lp_cid][lp_slot];
+
+    gf_DdStorm(lv_drag, lp_under, 20);
+    gv_ddT += 0.05;
+    return gf_LootDrop(1, lv_drag, gv_ddT);
+}
+
+int gf_DdItem (int lp_cid, int lp_slot) {
+    return gf_LootItem(1, gf_LootPos(lp_cid, lp_slot));
+}
+
+int gf_DdCount (int lp_cid, int lp_slot) {
+    return gf_LootCount(1, gf_LootPos(lp_cid, lp_slot));
+}
+
+void gf_DdHooks (string lp_s) {
+    int lv_cid;
+    int lv_slot;
+    int lv_bad = 0;
+
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        if (lv_cid != c_LOOT_CID_BANK) {
+            for (lv_slot = 0; lv_slot < gv_lootSlots[lv_cid]; lv_slot += 1) {
+                if (gv_lootBagSlotBtn[lv_cid][lv_slot] == c_invalidDialogControlId || gv_lootBagSlotIcon[lv_cid][lv_slot] == c_invalidDialogControlId || gv_lootBagSlotCount[lv_cid][lv_slot] == c_invalidDialogControlId) {
+                    lv_bad += 1;
+                }
+            }
+        }
+    }
+    gf_LootBI(lp_s, "hookBad", lv_bad);
+}
+
+// A move onto an empty slot; the storm hides the hover; the icon draws.
+void gf_DdMove (string lp_s) {
+    int lv_total;
+
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootUIRefresh(1);
+    lv_total = gf_LootTotalUnits(1);
+    gf_LootHoverEnter(1, gv_lootBagSlotBtn[0][0]);
+    gf_LootBI(lp_s, "tipBefore", gf_LootCtlVis(gv_lootTipDialog, 1));
+    gf_DdStorm(gv_lootBagSlotBtn[0][0], gv_lootBagSlotBtn[0][3], 20);
+    gf_LootBF(lp_s, "dragging", gv_lootDragging[1]);
+    gf_LootBF(lp_s, "stormHoverClear", gv_lootHoverCtl[1] == c_invalidDialogControlId);
+    gf_LootBI(lp_s, "stormTip", gf_LootCtlVis(gv_lootTipDialog, 1));
+    gv_ddT += 0.05;
+    gf_LootBF(lp_s, "moveDrop", gf_LootDrop(1, gv_lootBagSlotBtn[0][0], gv_ddT));
+    gf_LootBF(lp_s, "moveDraggingAfter", gv_lootDragging[1]);
+    gf_LootBI(lp_s, "moveFrom", gf_DdItem(0, 0));
+    gf_LootBI(lp_s, "moveTo", gf_DdItem(0, 3));
+    gf_LootBI(lp_s, "moveCur", gv_lootCurItem[1]);
+    gf_LootBI(lp_s, "moveDropN", gv_lootDropN[1]);
+    gf_LootBF(lp_s, "moveTotal", gf_LootTotalUnits(1) == lv_total);
+    gf_LootBF(lp_s, "moveIconTo", gf_LootImg(gv_lootBagSlotIcon[0][3], 1) == gv_lootItems[4].lv_icon);
+    gf_LootBF(lp_s, "moveIconFrom", gf_LootImg(gv_lootBagSlotIcon[0][0], 1) == c_LOOT_UI_EMPTY);
+    gf_LootBF(lp_s, "homeRel", DialogControlGetRelativeControl(gv_lootBagSlotBtn[0][0], 1) == gv_lootBagFace[0][0]);
+    gf_LootBI(lp_s, "homeX", DialogControlGetOffsetX(gv_lootBagSlotBtn[0][0], 1));
+    gf_LootBI(lp_s, "homeY", DialogControlGetOffsetY(gv_lootBagSlotBtn[0][0], 1));
+    // After the drop the pointer is on the moved item: hovered, tooltip on.
+    gf_LootBF(lp_s, "dropHover", gv_lootHoverCtl[1] == gv_lootBagSlotBtn[0][3]);
+    gf_LootBI(lp_s, "dropTip", gf_LootCtlVis(gv_lootTipDialog, 1));
+    // The emptied origin hides its Button; the filled target shows it.
+    gf_LootBI(lp_s, "fromBtnVis", gf_LootCtlVis(gv_lootBagSlotBtn[0][0], 1));
+    gf_LootBI(lp_s, "toBtnVis", gf_LootCtlVis(gv_lootBagSlotBtn[0][3], 1));
+    // An empty slot is its face: a drag onto the face of slot 5 moves there.
+    gf_LootBF(lp_s, "faceDrop", gf_DdDrop(0, 3, gv_lootBagFace[0][5]));
+    gf_LootBI(lp_s, "faceTo", gf_DdItem(0, 5));
+    gf_LootBI(lp_s, "faceFrom", gf_DdItem(0, 3));
+}
+
+// Negative cases: a plain click, a stale run, a ground drop.
+void gf_DdFlap (string lp_s);
+
+void gf_DdNotDrops (string lp_s) {
+    int lv_a = gv_lootBagSlotBtn[0][0];
+
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootUIRefresh(1);
+    gv_ddT += c_DD_STEP;
+    gf_LootHoverEvent(1, lv_a, true, gv_ddT);
+    gv_ddT += 0.1;
+    gf_LootBF(lp_s, "plainDrop", gf_LootDrop(1, lv_a, gv_ddT));
+    gf_LootBF(lp_s, "plainHover", gv_lootHoverCtl[1] == lv_a);
+    gf_LootBI(lp_s, "plainDropN", gv_lootDropN[1]);
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    // Held 1 s over the target, no event since: still a drop onto it.
+    gf_DdStorm(lv_a, gv_lootBagSlotBtn[0][3], 20);
+    gv_ddT += 1.0;
+    gf_LootBF(lp_s, "holdDrop", gf_LootDrop(1, lv_a, gv_ddT));
+    gf_LootBI(lp_s, "holdTo", gf_DdItem(0, 3));
+    gf_LootBI(lp_s, "holdFrom", gf_DdItem(0, 0));
+    // Over the target, then off it onto the ground and held there: the last
+    // burst is the dragged Button alone, so ground.
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_DdStorm(lv_a, gv_lootBagSlotBtn[0][3], 20);
+    gv_ddT += c_DD_STEP;
+    gf_LootHoverEvent(1, gv_lootBagSlotBtn[0][3], false, gv_ddT);
+    gf_LootHoverEvent(1, lv_a, true, gv_ddT);
+    gv_ddT += 0.3;
+    gf_DdStorm(lv_a, c_invalidDialogControlId, 10);
+    gv_ddT += 0.5;
+    gf_LootBF(lp_s, "offDrop", gf_LootDrop(1, lv_a, gv_ddT));
+    gf_LootBI(lp_s, "offTo", gf_DdItem(0, 3));
+    gf_LootBI(lp_s, "offFrom", gf_DdItem(0, 0));
+    gf_DdFlap(lp_s);
+    // Over the target, then back on the ground (the dragged Button storms).
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_DdStorm(lv_a, gv_lootBagSlotBtn[0][3], 10);
+    gf_DdStorm(lv_a, c_invalidDialogControlId, 30);
+    gv_ddT += 0.05;
+    gf_LootBF(lp_s, "groundDrop", gf_LootDrop(1, lv_a, gv_ddT));
+    gf_LootBI(lp_s, "groundFrom", gf_DdItem(0, 0));
+    gf_LootBI(lp_s, "groundTo", gf_DdItem(0, 3));
+    gf_LootBI(lp_s, "groundCur", gv_lootCurItem[1]);
+}
+
+// Swap, stack, and the bank as a target.
+void gf_DdSwapStack (string lp_s) {
+    int lv_total;
+
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootSet(1, gf_LootPos(0, 3), 1, 5);
+    lv_total = gf_LootTotalUnits(1);
+    gf_LootBF(lp_s, "swapDrop", gf_DdDrop(0, 0, gv_lootBagSlotBtn[0][3]));
+    gf_LootBI(lp_s, "swapFrom", gf_DdItem(0, 0));
+    gf_LootBI(lp_s, "swapFromN", gf_DdCount(0, 0));
+    gf_LootBI(lp_s, "swapTo", gf_DdItem(0, 3));
+    gf_LootBI(lp_s, "swapCur", gv_lootCurItem[1]);
+    gf_LootBF(lp_s, "swapTotal", gf_LootTotalUnits(1) == lv_total);
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 1, 3);
+    gf_LootSet(1, gf_LootPos(0, 3), 1, 5);
+    gf_LootBI(lp_s, "stackCap", gv_lootItems[1].lv_stack);
+    gf_LootBF(lp_s, "stackDrop", gf_DdDrop(0, 0, gv_lootBagSlotBtn[0][3]));
+    gf_LootBI(lp_s, "stackFrom", gf_DdItem(0, 0));
+    gf_LootBI(lp_s, "stackToN", gf_DdCount(0, 3));
+    gf_LootBI(lp_s, "stackCur", gv_lootCurItem[1]);
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootBF(lp_s, "bankDrop", gf_DdDrop(0, 0, gv_lootBankSlot[1][0]));
+    gf_LootBI(lp_s, "bankTo", gf_LootItem(1, gf_LootPos(c_LOOT_CID_BANK, 0)));
+    gf_LootBI(lp_s, "bankFrom", gf_DdItem(0, 0));
+}
+
+// The paperdoll: refused, accepted, and a swap whose item cannot go back.
+void gf_DdDoll (string lp_s) {
+    int lv_hand = c_LOOT_SLOT_MAINHAND;
+
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 1, 5);
+    gf_LootBF(lp_s, "dollBadDrop", gf_DdDrop(0, 0, gv_lootBagSlotBtn[c_LOOT_CID_DOLL][0]));
+    gf_LootBI(lp_s, "dollBadFrom", gf_DdItem(0, 0));
+    gf_LootBI(lp_s, "dollBadFromN", gf_DdCount(0, 0));
+    gf_LootBI(lp_s, "dollBadHead", gf_DdItem(c_LOOT_CID_DOLL, 0));
+    gf_LootBI(lp_s, "dollBadCur", gv_lootCurItem[1]);
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootBF(lp_s, "dollOkDrop", gf_DdDrop(0, 0, gv_lootBagSlotBtn[c_LOOT_CID_DOLL][lv_hand]));
+    gf_LootBI(lp_s, "dollOkHand", gf_DdItem(c_LOOT_CID_DOLL, lv_hand));
+    gf_LootBI(lp_s, "dollOkFrom", gf_DdItem(0, 0));
+    gf_LootSet(1, gf_LootPos(0, 0), 1, 5);
+    gf_LootBF(lp_s, "dollBackDrop", gf_DdDrop(c_LOOT_CID_DOLL, lv_hand, gv_lootBagSlotBtn[0][0]));
+    gf_LootBI(lp_s, "dollBackHand", gf_DdItem(c_LOOT_CID_DOLL, lv_hand));
+    gf_LootBI(lp_s, "dollBackBag", gf_DdItem(0, 0));
+    gf_LootBI(lp_s, "dollBackBagN", gf_DdCount(0, 0));
+    gf_LootBI(lp_s, "dollBackCur", gv_lootCurItem[1]);
+}
+
+// Over a slot the hover flaps between the dragged Button and the slot, and
+// may end on the dragged Button (droplog 2026-12-13 r15, r18): still a drop
+// onto the slot.
+void gf_DdFlap (string lp_s) {
+    int lv_a = gv_lootBagSlotBtn[0][0];
+    int lv_t = gv_lootBagSlotBtn[0][1];
+
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_DdStorm(lv_a, c_invalidDialogControlId, 20);
+    gv_ddT += c_DD_STEP;
+    gf_LootHoverEvent(1, lv_t, false, gv_ddT);
+    gf_LootHoverEvent(1, lv_t, true, gv_ddT);
+    gf_LootHoverEvent(1, lv_a, false, gv_ddT);
+    gf_LootHoverEvent(1, lv_a, true, gv_ddT);
+    gf_LootHoverEvent(1, lv_t, false, gv_ddT);
+    gf_LootHoverEvent(1, lv_a, true, gv_ddT);
+    gv_ddT += 0.4;
+    gf_LootBF(lp_s, "flapDrop", gf_LootDrop(1, lv_a, gv_ddT));
+    gf_LootBI(lp_s, "flapTo", gf_DdItem(0, 1));
+    gf_LootBI(lp_s, "flapFrom", gf_DdItem(0, 0));
+}
+
+// A ground drop asks to destroy: Cancel keeps the item, Destroy removes it,
+// a Destroy after the item moved removes nothing. A refused paperdoll drop
+// names the slot. After a drop every slot Button is pinned and none was off.
+void gf_DdConfirm (string lp_s) {
+    int lv_a = gv_lootBagSlotBtn[0][0];
+    int lv_total;
+
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootBI(lp_s, "confirmIdle", gf_LootVis(gv_lootConfirmDialog, 1));
+    gf_DdDrop(0, 0, c_invalidDialogControlId);
+    gf_LootBI(lp_s, "confirmVis", gf_LootVis(gv_lootConfirmDialog, 1));
+    gf_LootBI(lp_s, "confirmItem", gv_lootConfirmItem[1]);
+    gf_LootBS(lp_s, "confirmText", gf_LootText(gv_lootConfirmLabel, 1));
+    gf_LootBS(lp_s, "confirmName", gf_LootText(gv_lootConfirmName, 1));
+    gf_LootBF(lp_s, "confirmIcon", gf_LootImg(gv_lootConfirmIcon, 1) == gv_lootItems[4].lv_icon);
+    gf_LootBS(lp_s, "confirmYesText", gf_LootText(gv_lootConfirmYes, 1));
+    gf_LootBS(lp_s, "confirmNoText", gf_LootText(gv_lootConfirmNo, 1));
+    gf_LootBI(lp_s, "confirmOther", gf_LootVis(gv_lootConfirmDialog, 2));
+    gf_LootBI(lp_s, "confirmKeepItem", gf_DdItem(0, 0));
+    gf_LootBF(lp_s, "confirmNoClick", gf_LootConfirmClick(1, gv_lootConfirmNo));
+    gf_LootBI(lp_s, "confirmNoItem", gf_DdItem(0, 0));
+    gf_LootBI(lp_s, "confirmNoVis", gf_LootVis(gv_lootConfirmDialog, 1));
+    lv_total = gf_LootTotalUnits(1);
+    gf_DdDrop(0, 0, c_invalidDialogControlId);
+    gf_LootBF(lp_s, "confirmYesClick", gf_LootConfirmClick(1, gv_lootConfirmYes));
+    gf_LootBI(lp_s, "confirmYesItem", gf_DdItem(0, 0));
+    gf_LootBF(lp_s, "confirmYesTotal", gf_LootTotalUnits(1) == lv_total - 1);
+    gf_LootBI(lp_s, "confirmYesVis", gf_LootVis(gv_lootConfirmDialog, 1));
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_DdDrop(0, 0, c_invalidDialogControlId);
+    gf_DdDrop(0, 0, gv_lootBagSlotBtn[0][2]);
+    gf_LootBI(lp_s, "confirmMovedVis", gf_LootVis(gv_lootConfirmDialog, 1));
+    gf_LootBF(lp_s, "confirmMovedYes", gf_LootConfirmYes(1));
+    gf_LootBI(lp_s, "confirmMovedItem", gf_DdItem(0, 2));
+    gf_DdCase();
+    gf_DdStorm(lv_a, c_invalidDialogControlId, 20);
+    gv_ddT += 0.05;
+    gf_LootDrop(1, lv_a, gv_ddT);
+    gf_LootBI(lp_s, "confirmEmpty", gf_LootVis(gv_lootConfirmDialog, 1));
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 1, 5);
+    gf_LootUIRefresh(1);
+    gf_DdDrop(0, 0, gv_lootBagSlotBtn[c_LOOT_CID_DOLL][0]);
+    gf_LootBS(lp_s, "refusedMsg", gv_lootDropMsg[1]);
+    gf_LootBI(lp_s, "stray", gv_lootDropLogStray[1][ModI(gv_lootDropLogN[1] - 1, c_LOOT_DROPLOG)]);
+    gf_LootBI(lp_s, "strayAfter", gf_LootSlotsRehome(1));
+}
+
+// The release decision log: a drop, a plain click, a ground drop, newest
+// last. A plain click on a slot Button moves nothing and never picks up.
+void gf_DdLog (string lp_s) {
+    int lv_a = gv_lootBagSlotBtn[0][0];
+    int lv_i;
+
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_DdDrop(0, 0, gv_lootBagSlotBtn[0][3]);
+    gv_ddT += 1.0;
+    gf_LootDrop(1, gv_lootBagSlotBtn[0][3], gv_ddT);
+    gf_LootBI(lp_s, "clickCur", gv_lootCurItem[1]);
+    gf_LootBI(lp_s, "clickStill", gf_DdItem(0, 3));
+    gf_DdStorm(gv_lootBagSlotBtn[0][3], c_invalidDialogControlId, 20);
+    gv_ddT += 0.05;
+    gf_LootDrop(1, gv_lootBagSlotBtn[0][3], gv_ddT);
+    gf_LootBI(lp_s, "logN", gv_lootDropLogN[1]);
+    for (lv_i = 0; lv_i < 3; lv_i += 1) {
+        gf_LootBI(lp_s, "log" + IntToString(lv_i) + "Result", gv_lootDropLogResult[1][lv_i]);
+        gf_LootBI(lp_s, "log" + IntToString(lv_i) + "From", gv_lootDropLogFrom[1][lv_i]);
+        gf_LootBI(lp_s, "log" + IntToString(lv_i) + "To", gv_lootDropLogTo[1][lv_i]);
+    }
+    gf_LootBI(lp_s, "log0Run", gv_lootDropLogRun[1][0]);
+    gf_LootBI(lp_s, "log0HotMs", gv_lootDropLogHotMs[1][0]);
+    gf_LootBI(lp_s, "pos00", gf_LootPos(0, 0));
+    gf_LootBI(lp_s, "pos03", gf_LootPos(0, 3));
+}
+
+// Defined in loot_dragdrop2 (included after this file).
+void gf_DdGap (string lp_s);
+void gf_DdRaise (string lp_s);
+
+void gf_LootScDragDrop () {
+    string lv_s = "dragdrop";
+
+    gf_LootReset();
+    gv_ddT = GameGetMissionTime() + 1000.0;
+    gf_DdHooks(lv_s);
+    gf_DdMove(lv_s);
+    gf_DdNotDrops(lv_s);
+    gf_DdSwapStack(lv_s);
+    gf_DdDoll(lv_s);
+    gf_DdLog(lv_s);
+    gf_DdConfirm(lv_s);
+    gf_DdGap(lv_s);
+    gf_DdRaise(lv_s);
+    gf_LootResetPlayer(1);
+    gf_LootUIResetPlayer(1);
+    BankSave(gv_lootBank);
+}

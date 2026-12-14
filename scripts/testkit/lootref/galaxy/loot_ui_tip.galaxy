@@ -1,0 +1,153 @@
+// Module: loot/ui_tip
+// Control lookup and the item tooltip (SPEC-LOOT-UI 13). The tooltip is
+// attached to the hovered slot control with DialogControlSetPositionRelative,
+// like WoW SetOwner(frame, "ANCHOR_RIGHT"): the engine resolves the position,
+// so it follows a dragged bag without any cached screen math.
+
+// The slot position of a control (bag and paperdoll slot Buttons and faces,
+// the player's bank), -1.
+int gf_LootControlPos (int lp_player, int lp_control) {
+    int lv_cid;
+    int lv_slot;
+
+    if (lp_control == c_invalidDialogControlId) {
+        return -1;
+    }
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        if (lv_cid != c_LOOT_CID_BANK) {
+            for (lv_slot = 0; lv_slot < gv_lootSlots[lv_cid]; lv_slot += 1) {
+                if (lp_control == gv_lootBagSlotBtn[lv_cid][lv_slot] || lp_control == gv_lootBagFace[lv_cid][lv_slot]) {
+                    return gf_LootPos(lv_cid, lv_slot);
+                }
+            }
+        }
+    }
+    for (lv_slot = 0; lv_slot < gv_lootSlots[c_LOOT_CID_BANK]; lv_slot += 1) {
+        if (lp_control == gv_lootBankSlot[lp_player][lv_slot]) {
+            return gf_LootPos(c_LOOT_CID_BANK, lv_slot);
+        }
+    }
+    return -1;
+}
+
+// The loot window row of a control, -1.
+int gf_LootControlRow (int lp_control) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_LOOT_PAGE; lv_i += 1) {
+        if (lp_control == gv_lootWinBtn[lv_i]) {
+            return lv_i;
+        }
+    }
+    return -1;
+}
+
+// The item a control shows, for the tooltip (0 = none).
+int gf_LootControlItem (int lp_player, int lp_control) {
+    int lv_pos = gf_LootControlPos(lp_player, lp_control);
+    int lv_row = gf_LootControlRow(lp_control);
+    int lv_index;
+
+    if (lv_pos >= 0) {
+        return gf_LootItem(lp_player, lv_pos);
+    }
+    if (lv_row >= 0) {
+        lv_index = gv_lootPage[lp_player] * c_LOOT_PAGE + lv_row;
+        if (lv_index < gv_lootN[lp_player] && !gv_lootEntryTaken[lp_player][lv_index]) {
+            return gv_lootEntryItem[lp_player][lv_index];
+        }
+    }
+    return 0;
+}
+
+void gf_LootTipLine (int lp_player, int lp_i, string lp_text, color lp_color) {
+    libNtve_gf_SetDialogItemText(gv_lootTipLine[lp_i], StringToText(lp_text), PlayerGroupSingle(lp_player));
+    libNtve_gf_SetDialogItemColor(gv_lootTipLine[lp_i], lp_color, PlayerGroupSingle(lp_player));
+}
+
+// Fill the lines in WoW order: name (quality colour), bind, slot and class,
+// sell price, max stack, quest marker. Unused lines are cleared. Shows it.
+void gf_LootTipShow (int lp_player, int lp_item) {
+    color lv_grey = Color(100, 100, 100);
+    int lv_n = 1;
+    int lv_sell = gv_lootItems[lp_item].lv_sell;
+    int lv_bind = gv_lootItems[lp_item].lv_bind;
+    string lv_type = gv_lootItems[lp_item].lv_type;
+
+    gf_LootTipLine(lp_player, 0, gv_lootItems[lp_item].lv_name, gf_LootQualityColor(gv_lootItems[lp_item].lv_quality));
+    if (lv_bind == 1) {
+        gf_LootTipLine(lp_player, lv_n, "Binds when picked up", lv_grey);
+        lv_n += 1;
+    }
+    else if (lv_bind == 2) {
+        gf_LootTipLine(lp_player, lv_n, "Binds when equipped", lv_grey);
+        lv_n += 1;
+    }
+    else if (lv_bind == 3) {
+        gf_LootTipLine(lp_player, lv_n, "Binds when used", lv_grey);
+        lv_n += 1;
+    }
+    if (gv_lootItems[lp_item].lv_slot >= 0) {
+        lv_type = gf_LootSlotName(gv_lootItems[lp_item].lv_slot) + " " + lv_type;
+    }
+    gf_LootTipLine(lp_player, lv_n, lv_type, lv_grey);
+    lv_n += 1;
+    if (lv_sell > 0) {
+        gf_LootTipLine(lp_player, lv_n, "Sell Price: " + IntToString(lv_sell / 10000) + "g " + IntToString(ModI(lv_sell, 10000) / 100) + "s " + IntToString(ModI(lv_sell, 100)) + "c", lv_grey);
+        lv_n += 1;
+    }
+    if (gv_lootItems[lp_item].lv_stack > 1) {
+        gf_LootTipLine(lp_player, lv_n, "Max Stack: " + IntToString(gv_lootItems[lp_item].lv_stack), lv_grey);
+        lv_n += 1;
+    }
+    if (gv_lootItems[lp_item].lv_quest) {
+        gf_LootTipLine(lp_player, lv_n, "This Item Begins a Quest", Color(100, 100, 0));
+        lv_n += 1;
+    }
+    while (lv_n < c_LOOT_UI_TIPLINES) {
+        gf_LootTipLine(lp_player, lv_n, "", lv_grey);
+        lv_n += 1;
+    }
+    DialogControlSetVisible(gv_lootTipDialog, PlayerGroupSingle(lp_player), true);
+}
+
+// Attach the tooltip to a control: right of it, or left of it when a bag
+// sits so far right that the tooltip would leave the screen.
+void gf_LootTipAttach (int lp_player, int lp_control) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_pos = gf_LootControlPos(lp_player, lp_control);
+    int lv_cid;
+    bool lv_flip = false;
+
+    if (lp_control == c_invalidDialogControlId) {
+        return;
+    }
+    if (lv_pos >= 0) {
+        lv_cid = gf_LootPosCid(lv_pos);
+        if (lv_cid != c_LOOT_CID_BANK) {
+            lv_flip = DialogControlGetOffsetX(gv_lootBagDialog[lv_cid], lp_player) + gv_lootBagW[lv_cid] + c_LOOT_UI_TIPGAP + c_LOOT_UI_TIPW > gv_lootScreenW;
+        }
+    }
+    if (lv_flip) {
+        DialogControlSetPositionRelative(gv_lootTipDialog, lv_one, c_anchorTopRight, lp_control, c_anchorTopLeft, -c_LOOT_UI_TIPGAP, 0);
+    }
+    else {
+        DialogControlSetPositionRelative(gv_lootTipDialog, lv_one, c_anchorTopLeft, lp_control, c_anchorTopRight, c_LOOT_UI_TIPGAP, 0);
+    }
+}
+
+void gf_LootTipHide (int lp_player) {
+    DialogControlSetVisible(gv_lootTipDialog, PlayerGroupSingle(lp_player), false);
+}
+
+// An empty paperdoll slot: its slot name (WoW PaperDollItemSlotButton).
+void gf_LootTipSlotShow (int lp_player, int lp_slot) {
+    int lv_n;
+
+    gf_LootTipLine(lp_player, 0, gf_LootSlotName(lp_slot), Color(100, 100, 100));
+    gf_LootTipLine(lp_player, 1, "Empty", Color(62, 62, 62));
+    for (lv_n = 2; lv_n < c_LOOT_UI_TIPLINES; lv_n += 1) {
+        gf_LootTipLine(lp_player, lv_n, "", Color(100, 100, 100));
+    }
+    DialogControlSetVisible(gv_lootTipDialog, PlayerGroupSingle(lp_player), true);
+}

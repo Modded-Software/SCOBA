@@ -1,0 +1,29 @@
+// Module: systems/weapons/weapons_head
+// The weapon mechanics interfaces (REQ-WEAPONS): the magazine and reload, the
+// button numbers, the recoil and dispersion, the drawn crosshair. Included
+// before the weapon modules so every caller sees the prototypes.
+
+// The magazine, the reload, the numbers.
+bool gf_MagBody (int lp_player);
+bool gf_MagCanShoot (int lp_player);
+void gf_MagShot (int lp_player);
+void gf_MagReload (int lp_player);
+void gf_MagEnd (int lp_player);
+void gf_MagReset (int lp_player);
+void gt_Mag_Init ();
+void gf_WeaponsLabelsPulse (int lp_player, bool lp_on);
+void gf_WeaponsLabelsStep (int lp_player);
+// The recoil and dispersion of Tosh's aim shots (REQ-WEAPONS R-WPN-30 to 34).
+int gf_RecoilStance (int lp_player);
+fixed gf_RecoilSpreadOf (int lp_player, int lp_n);
+fixed gf_RecoilSpread (int lp_player);
+void gf_RecoilShot (int lp_player);
+void gf_RecoilStep (int lp_player);
+void gf_RecoilAim (int lp_player);
+void gf_RecoilAimClear ();
+void gf_RecoilReset (int lp_player);
+void gt_Recoil_Init ();
+// The drawn TPS crosshair (REQ-WEAPONS R-WPN-40 to 44).
+void gf_CrosshairHookup ();
+void gf_CrosshairTint (int lp_player, int lp_kind);
+void gf_CrosshairGap (int lp_player);

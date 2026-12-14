@@ -391,7 +391,7 @@ test('units and raw models share one scene', async ({ page }) => {
   const problems = watch(page);
   await open(page);
   await addUnit(page, 'marine', 'Marine');
-  await page.locator('#tab-models').click();
+  await page.selectOption('#category-select', 'models');
   await expect(page.locator('#search-models')).toBeVisible();
   await expect(page.locator('#search-units')).toBeHidden();
   await page.fill('#search-models', 'protoss\\zealot\\zealot.m3');
@@ -401,7 +401,7 @@ test('units and raw models share one scene', async ({ page }) => {
   const s = await state(page);
   expect(s.items.map((i) => i.unit)).toEqual(['Marine', null]);
   expect(s.sceneInstances).toBe(2);
-  await page.locator('#tab-units').click();
+  await page.selectOption('#category-select', 'units');
   await expect(page.locator('#search-units')).toBeVisible();
   expect(problems).toEqual([]);
 });

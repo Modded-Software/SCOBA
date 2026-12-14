@@ -1,0 +1,199 @@
+// Weapon mechanics harness: the reload scenarios (REQ-WEAPONS R-WPN-3, 4, 6,
+// 7, 10, 12). The cast and its cooldown, the blocked shot, autocast, the
+// upper-body reload clip read from the engine's anim-length query, and the
+// aim-drop mid-cast.
+
+// R-WPN-3, 4, 6, 7, 10: the cast, its cooldown, the blocked shot, autocast.
+void gf_WpReload () {
+    string lv_s = "wp_reload";
+    unit lv_enemy;
+    unit lv_hero;
+    int lv_shots;
+
+    gf_WpArrange(lv_s);
+    lv_enemy = gf_DbgSpawnOne(lv_s, 5.0, 500.0);
+    gf_WpAim(lv_s, lv_enemy);
+    gf_WpSnap(lv_s, "pre");
+    // A full clip refuses the reload (operator 2026-12-12).
+    gf_MagReload(1);
+    Wait(0.15, c_timeGame);
+    gf_WpSnap(lv_s, "fullRefused");
+    // Spend rounds so the clip is partial, then R starts the cast.
+    gf_WpSpend(5);
+    gf_MagReload(1);
+    Wait(0.2, c_timeGame);
+    gf_WpSnap(lv_s, "cast");
+    // R-WPN-6: a shot during the cast fires nothing and is counted blocked.
+    lv_shots = gv_aimShotEffectEvents;
+    gf_AimShotPress(1);
+    Wait(0.15, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "blockedShotDelta", gv_aimShotEffectEvents - lv_shots);
+    gf_WpSnap(lv_s, "blocked");
+    // The cast ends at 1.5 s; the cooldown then runs 1 s.
+    Wait(c_WP_CAST - 0.35 + 0.2, c_timeGame);
+    gf_WpSnap(lv_s, "done");
+    // R-WPN-4: a second reload inside the cooldown refuses.
+    gf_WpSpend(5);
+    gf_MagReload(1);
+    Wait(0.15, c_timeGame);
+    gf_WpSnap(lv_s, "refused");
+    Wait(c_WP_COOLDOWN + 0.2, c_timeGame);
+    gf_WpSnap(lv_s, "ready");
+    // The second reload after the cooldown plays the bracket again (the
+    // restart fix, operator 2026-12-12): plays = 2.
+    gf_WpSpend(5);
+    gf_MagReload(1);
+    Wait(0.2, c_timeGame);
+    gf_WpSnap(lv_s, "second");
+    Wait(c_WP_CAST - 0.2 + 0.2, c_timeGame);
+    gf_WpSnap(lv_s, "secondDone");
+    Wait(c_WP_COOLDOWN + 0.2, c_timeGame);
+    // R-WPN-3: the right click autocast is auto-reload.
+    UnitIssueOrder(gv_tPSUNIT[1], OrderSetAutoCast(AbilityCommand(c_WP_ABIL, 0), true), c_orderQueueAddToFront);
+    Wait(0.3, c_timeGame);
+    gf_WpSnap(lv_s, "autoOn");
+    UnitIssueOrder(gv_tPSUNIT[1], OrderSetAutoCast(AbilityCommand(c_WP_ABIL, 0), false), c_orderQueueAddToFront);
+    Wait(0.3, c_timeGame);
+    gf_WpSnap(lv_s, "autoOff");
+    gf_TpsMouseUp(1, gv_fIRE);
+    gf_AimEnd(1);
+    // Negative: a dead hero refuses the reload.
+    lv_hero = gv_tPSUNIT[1];
+    gf_WpSpend(5);
+    UnitKill(lv_hero);
+    Wait(0.5, c_timeGame);
+    gf_MagReload(1);
+    Wait(0.15, c_timeGame);
+    gf_WpSnap(lv_s, "dead");
+    gf_HeroReturn(1, lv_hero, gv_dbgAnchor, 0.0);
+    Wait(0.5, c_timeGame);
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+    gf_MagReset(1);
+    gf_DbgClearEnemies();
+    gf_WpSnap(lv_s, "restored");
+    BankSave(gv_dbgBank);
+}
+
+// The length of the anim the engine is playing on a bracket right now. Zero
+// when nothing plays. This is engine state, not the map's play counter.
+fixed gf_WpBracketLen (string lp_bracket) {
+    generichandle lv_q;
+
+    AnimLengthQueryByName(libNtve_gf_MainActorofUnit(gv_tPSUNIT[1]), lp_bracket, false);
+    AnimLengthQueryWait();
+    lv_q = AnimLengthQueryLastCreated();
+    return AnimLengthSync(lv_q);
+}
+
+// The length of a clip by its props (whether or not it is playing).
+fixed gf_WpClipLen (string lp_props) {
+    generichandle lv_q;
+
+    AnimLengthQueryByProps(libNtve_gf_MainActorofUnit(gv_tPSUNIT[1]), lp_props);
+    AnimLengthQueryWait();
+    lv_q = AnimLengthQueryLastCreated();
+    return AnimLengthSync(lv_q);
+}
+
+// What the upper bracket plays right now, and whether it is the reload (stand)
+// clip. Engine state: the visible upper body, not the map's play counter.
+void gf_WpUpperSnap (string lp_s, string lp_tag, fixed lp_stand) {
+    fixed lv_len = gf_WpBracketLen(c_ANIM_BRACKET_UPPER);
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Len", FixedToInt(lv_len * 1000.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "Playing", lv_len > 0.0);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "IsStand", AbsF(lv_len - lp_stand) < 0.05);
+    BankSave(gv_dbgBank);
+}
+
+// R-WPN-10, engine state: the reload must visibly replace the aim pose on the
+// upper bracket, on the first AND the second reload. The engine's anim-length
+// query reads what the upper bracket plays; during the cast it must be the
+// reload (stand) clip, before/after the aim pose. A play counter cannot prove
+// this (operator 2026-12-12).
+void gf_WpReloadPose () {
+    string lv_s = "wp_reloadpose";
+    unit lv_enemy;
+    fixed lv_stand;
+
+    gf_WpArrange(lv_s);
+    lv_enemy = gf_DbgSpawnOne(lv_s, 5.0, 500.0);
+    gf_WpAim(lv_s, lv_enemy);
+    // Release the fire button: held fire chain-fires and empties the clip, which
+    // auto-reloads (operator 2026-12-12) and gates the aim pose. The aim stays
+    // active, so the pose plays and the reloads below are manual.
+    gf_TpsMouseUp(1, gv_fIRE);
+    Wait(0.3, c_timeGame);
+    lv_stand = gf_WpClipLen("Stand,Arm");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "standLen", FixedToInt(lv_stand * 1000.0));
+    gf_WpUpperSnap(lv_s, "pre", lv_stand);
+    // First reload: the upper bracket must play the reload clip.
+    gf_WpSpend(5);
+    gf_MagReload(1);
+    Wait(0.6, c_timeGame);
+    gf_WpUpperSnap(lv_s, "first", lv_stand);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "firstReloading", gv_magReloading[1]);
+    // The cast ends, the aim pose returns, the cooldown runs out.
+    Wait(c_WP_CAST - 0.6 + 0.2, c_timeGame);
+    gf_WpUpperSnap(lv_s, "gap", lv_stand);
+    Wait(c_WP_COOLDOWN + 0.2, c_timeGame);
+    // Second reload: the upper bracket must play the reload clip again.
+    gf_WpSpend(5);
+    gf_MagReload(1);
+    Wait(0.6, c_timeGame);
+    gf_WpUpperSnap(lv_s, "second", lv_stand);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "secondReloading", gv_magReloading[1]);
+    Wait(c_WP_CAST - 0.6 + 0.2, c_timeGame);
+    gf_WpUpperSnap(lv_s, "post", lv_stand);
+    gf_TpsMouseUp(1, gv_fIRE);
+    gf_AimEnd(1);
+    gf_DbgClearEnemies();
+    BankSave(gv_dbgBank);
+}
+
+// R-WPN-10, engine state: dropping the aim to stand or walk mid-cast must NOT
+// interrupt the reload on the upper bracket (operator 2026-12-12). The reload
+// clip keeps playing through the aim drop and the walk; the cast end clears it.
+void gf_WpReloadDropAim () {
+    string lv_s = "wp_reloaddrop";
+    unit lv_enemy;
+    unit lv_hero;
+    fixed lv_stand;
+
+    gf_WpArrange(lv_s);
+    lv_hero = gv_tPSUNIT[1];
+    lv_enemy = gf_DbgSpawnOne(lv_s, 5.0, 500.0);
+    gf_WpAim(lv_s, lv_enemy);
+    gf_TpsMouseUp(1, gv_fIRE);
+    Wait(0.3, c_timeGame);
+    lv_stand = gf_WpClipLen("Stand,Arm");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "clipLen", FixedToInt(lv_stand * 1000.0));
+    gf_WpSpend(5);
+    gf_MagReload(1);
+    Wait(0.4, c_timeGame);
+    gf_WpUpperSnap(lv_s, "during", lv_stand);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "duringReloading", gv_magReloading[1]);
+    // Drop the aim to stand: the reload must keep playing.
+    gf_AimEnd(1);
+    Wait(0.3, c_timeGame);
+    gf_WpUpperSnap(lv_s, "stand", lv_stand);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "standReloading", gv_magReloading[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "standHeroX", FixedToInt(PointGetX(UnitGetPosition(lv_hero)) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "standHeroY", FixedToInt(PointGetY(UnitGetPosition(lv_hero)) * 100.0));
+    // Walk: hold the forward key so the movement system drives the hero; the
+    // reload must still keep playing on the upper body.
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
+    Wait(0.4, c_timeGame);
+    gf_WpUpperSnap(lv_s, "walk", lv_stand);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "walkReloading", gv_magReloading[1]);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "walkHeroX", FixedToInt(PointGetX(UnitGetPosition(lv_hero)) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "walkHeroY", FixedToInt(PointGetY(UnitGetPosition(lv_hero)) * 100.0));
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    // The cast ends: the reload clip goes.
+    Wait(c_WP_CAST - 1.1 + 0.3, c_timeGame);
+    gf_WpUpperSnap(lv_s, "after", lv_stand);
+    UnitIssueOrder(lv_hero, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    gf_DbgClearEnemies();
+    BankSave(gv_dbgBank);
+}

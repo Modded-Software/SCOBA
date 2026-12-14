@@ -1,0 +1,9 @@
+// Module: systems/squad/squad_head
+// The squad interfaces (systems/squad): the portraits, the ask dialog, the
+// attack apply and the slot record.
+
+void gf_SquadPortraitsApply (int lp_player);
+void gf_SquadAskShow (int lp_player);
+void gf_SquadAskHide (int lp_player);
+void gf_SquadAttackApply (int lp_player);
+void gf_SquadRecord (int lp_player, int lp_slot, unit lp_u);

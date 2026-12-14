@@ -1,0 +1,69 @@
+// Weapon mechanics harness: the magazine scenario (REQ-WEAPONS R-WPN-1, 2, 5,
+// 7, 20). The numbers, shots that spend rounds, the empty clip and auto-reload.
+// Consumption on (operator 2026-12-12).
+
+void gf_WpMagazine () {
+    string lv_s = "wp_mag";
+    unit lv_enemy;
+    int lv_i;
+    int lv_shots;
+    int lv_blocked;
+
+    gf_WpArrange(lv_s);
+    gf_WpSnap(lv_s, "full");
+    lv_enemy = gf_DbgSpawnOne(lv_s, 5.0, 500.0);
+    gf_WpAim(lv_s, lv_enemy);
+    gf_WpSnap(lv_s, "aim");
+    // Ten shots spend ten rounds: 30 -> 20.
+    for (lv_i = 0; lv_i < 10; lv_i += 1) {
+        lv_shots = gv_aimShotEffectEvents;
+        gf_AimShotPress(1);
+        gf_DbgWaitShot(lv_shots);
+        Wait(0.25, c_timeGame);
+    }
+    gf_WpSnap(lv_s, "ten");
+    // Twenty more empty the clip: 20 -> 0.
+    for (lv_i = 0; lv_i < 20; lv_i += 1) {
+        lv_shots = gv_aimShotEffectEvents;
+        gf_AimShotPress(1);
+        gf_DbgWaitShot(lv_shots);
+        Wait(0.25, c_timeGame);
+    }
+    gf_WpSnap(lv_s, "empty");
+    // Negative: an empty clip fires nothing; the press is counted blocked.
+    lv_blocked = gv_magShotsBlocked[1];
+    lv_shots = gv_aimShotEffectEvents;
+    gf_AimShotPress(1);
+    Wait(0.25, c_timeGame);
+    gf_WpSnap(lv_s, "emptyBlock");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "emptyBlockDelta", gv_magShotsBlocked[1] - lv_blocked);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "emptyShotDelta", gv_aimShotEffectEvents - lv_shots);
+    // R-WPN-7: auto-reload on, the shot that empties a fresh clip reloads.
+    gf_MagReset(1);
+    gv_magAuto[1] = true;
+    for (lv_i = 0; lv_i < 30; lv_i += 1) {
+        lv_shots = gv_aimShotEffectEvents;
+        gf_AimShotPress(1);
+        gf_DbgWaitShot(lv_shots);
+        Wait(0.25, c_timeGame);
+    }
+    Wait(0.2, c_timeGame);
+    gf_WpSnap(lv_s, "autoReload");
+    gv_magAuto[1] = false;
+    gf_MagReset(1);
+    gf_TpsMouseUp(1, gv_fIRE);
+    // Negative: a driven squad member shows no numbers and has no magazine.
+    gf_TestUnitTake(4);
+    Wait(0.5, c_timeGame);
+    gf_WpSnap(lv_s, "member");
+    gf_SquadRestore(1);
+    // Negative: Kerrigan shows no numbers and has no magazine.
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(0.5, c_timeGame);
+    gf_WpSnap(lv_s, "kerrigan");
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+    gf_WpSnap(lv_s, "back");
+    gf_DbgClearEnemies();
+    BankSave(gv_dbgBank);
+}

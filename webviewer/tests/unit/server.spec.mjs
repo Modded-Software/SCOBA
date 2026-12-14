@@ -117,9 +117,14 @@ test('health and games name the games; no counts', async ({ request }) => {
 
 test('the categories are the gallery tabs, with their filters', async ({ request }) => {
   const categories = await (await request.get(api.categories())).json();
-  expect(categories.map((c) => c.id)).toEqual(['units', 'doodads', 'models', 'terrain']);
+  expect(categories.map((c) => c.id)).toEqual(['units', 'doodads', 'models', 'textures', 'terrain']);
   // The ground textures (SPEC-VIEWER 17.5): listed as records, without filters, and never added all at once.
   expect(categories.find((c) => c.id === 'terrain')).toMatchObject({ noun: 'ground texture', rows: 'records', addAll: false, filters: [] });
+  // The texture browser (SPEC-VIEWER 17.9): records with decoded thumbnails, a group filter, loaded when shown.
+  expect(categories.find((c) => c.id === 'textures')).toMatchObject({ noun: 'texture', rows: 'records', icons: true, addAll: false, loadsWhenShown: true });
+  expect(categories.find((c) => c.id === 'textures').filters).toEqual([
+    { id: 'group', label: 'group', kind: 'buttons', values: [{ value: 'buttons', label: 'button icons' }, { value: 'ui', label: 'ui' }, { value: 'terrain', label: 'terrain' }, { value: 'other', label: 'other' }] },
+  ]);
   const units = categories.find((c) => c.id === 'units');
   expect(units.filters.map((f) => f.id)).toEqual(expect.arrayContaining(['race', 'kind', 'family']));
   expect(units.filters.find((f) => f.id === 'race').values.map((v) => v.value)).toEqual(expect.arrayContaining(['Terran', 'Zerg']));

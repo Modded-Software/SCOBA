@@ -1,0 +1,261 @@
+// Module: systems/weapons/magazine
+// The magazine and Weapon Reload (REQ-WEAPONS R-WPN-1 to 7, 20). Tosh only.
+// Consumption is on (operator 2026-12-12): each shot spends one loaded round,
+// the reload refills the clip, the reserve is infinite. c_MAG_INFINITE keeps
+// the loaded count at the capacity when consumption is off. The ability is a
+// CAbilEffectInstant: it gives the button, the auto-reload autocast and the
+// order, and executes at once. The script owns the 1.5 s cast (the tick ends
+// it) and sets the 1 s cooldown at the cast end through gf_AbilClockSet
+// (systems/attack_clock, the one place the map sets an ability cooldown). The
+// upper body holds the idle clip on its own bracket for the cast (R-WPN-10);
+// the legs keep their clips.
+
+const string c_MAG_ABIL = "SCOBAWeaponReload";
+const string c_MAG_CD_LINK = "Abil/SCOBAWeaponReload";
+const int c_MAG_CAPACITY = 30;
+const bool c_MAG_INFINITE = false;
+const fixed c_MAG_CAST = 1.5;
+const fixed c_MAG_COOLDOWN = 1.0;
+const string c_MAG_CLIP = "Stand,Arm";
+const string c_MAG_BEHAVIOR = "SCOBAReloading";
+const fixed c_MAG_BLEND = 0.15;
+const fixed c_MAG_TICK = 0.0625;
+// The CS 1.6 reload foley at the cast start (operator 2026-12-12, SoundData
+// ScobaReload). 2D, for the reloading seat.
+const string c_MAG_RELOAD_SOUND = "ScobaReload";
+const fixed c_MAG_RELOAD_VOLUME = 30.0;
+
+void gf_WeaponsLabelsPulse (int lp_player, bool lp_on);
+void gf_WeaponsLabelsStep (int lp_player);
+
+int[16] gv_magLoaded;
+int[16] gv_magCapacity;
+bool[16] gv_magReloading;
+bool[16] gv_magAuto;
+fixed[16] gv_magCastAt;
+fixed[16] gv_magCastEnd;
+fixed[16] gv_magCastUntil;
+int[16] gv_magReloads;
+int[16] gv_magRefused;
+int[16] gv_magShotsBlocked;
+int[16] gv_magAutoChanges;
+int gv_magBracketPlays;
+int gv_magBracketClears;
+trigger gt_MagKeyDown;
+trigger gt_MagAutoCast;
+trigger gt_MagTick;
+
+// The magazine binds Tosh, in both his forms (systems/controls gf_UnitIsHero).
+bool gf_MagBody (int lp_player) {
+    unit lv_u = gv_tPSUNIT[lp_player];
+    string lv_t;
+
+    if (!UnitIsValid(lv_u)) {
+        return false;
+    }
+    lv_t = UnitGetType(lv_u);
+    return lv_t == "ToshSCOBA" || lv_t == "Tosh";
+}
+
+// A shot may fire: not during the reload cast (R-WPN-6), and Tosh's clip is
+// not empty (consumption, R-WPN-20). A squad member keeps its own weapon.
+bool gf_MagCanShoot (int lp_player) {
+    if (gv_magReloading[lp_player]) {
+        return false;
+    }
+    if (c_MAG_INFINITE == false && gf_MagBody(lp_player) && gv_magLoaded[lp_player] <= 0) {
+        return false;
+    }
+    return true;
+}
+
+// One shot of Tosh's weapon spends a round (R-WPN-20). An empty magazine
+// reloads automatically (operator 2026-12-12: running out triggers the cast,
+// it does not merely disable the attack).
+void gf_MagReload (int lp_player);
+void gf_MagCast (int lp_player);
+void gf_MagShot (int lp_player) {
+    if (!gf_MagBody(lp_player)) {
+        return;
+    }
+    if (c_MAG_INFINITE) {
+        return;
+    }
+    gv_magLoaded[lp_player] = MaxI(0, gv_magLoaded[lp_player] - 1);
+    if (gv_magLoaded[lp_player] == 0) {
+        gf_MagReload(lp_player);
+    }
+}
+
+void gf_MagBracket (int lp_player, bool lp_on) {
+    unit lv_u = gv_tPSUNIT[lp_player];
+
+    if (!UnitIsValid(lv_u)) {
+        return;
+    }
+    if (lp_on) {
+        // Play on the upper bracket the aim pose uses, so the reload replaces the
+        // aim pose and is visible (operator 2026-12-12: the weapon stayed pointed
+        // up because the reload hid on a side bracket). The aim re-play is held
+        // during the cast (animation_aim reads gv_magReloading). Between reloads
+        // the aim pose re-plays here, so each reload is a fresh play.
+        ActorSend(libNtve_gf_MainActorofUnit(lv_u), MakeMsgAnimPlay(c_ANIM_BRACKET_UPPER, c_MAG_CLIP, c_animFlagFullMatch | c_animFlagPlayForever, c_MAG_BLEND, c_MAG_BLEND, c_animTimeDefault, c_animTimeVariantAsAutomatic));
+        gv_magBracketPlays += 1;
+        return;
+    }
+    ActorSend(libNtve_gf_MainActorofUnit(lv_u), "AnimClear " + c_ANIM_BRACKET_UPPER + " " + FixedToString(c_MAG_BLEND, 3));
+    // Let the aim pose re-play on the next pitch tick.
+    gv_animAimPitchStep[lp_player] = 0;
+    gv_animTargetPitchStep[lp_player] = 0;
+    // The FSM upper state was held while the reload owned the bracket; reset it so
+    // the next tick re-plays the walk / stand / aim pose (operator 2026-12-12).
+    gv_animUpperState[lp_player] = c_ANIM_UPPER_NONE;
+    gv_animUpperClipIndex[lp_player] = -1;
+    gv_magBracketClears += 1;
+}
+
+// The cast ended: the magazine is full, the pose goes back, the 1 s cooldown
+// starts so the button shows it and a second reload refuses (R-WPN-4, 10).
+void gf_MagEnd (int lp_player) {
+    if (!gv_magReloading[lp_player]) {
+        return;
+    }
+    gv_magReloading[lp_player] = false;
+    gv_magCastEnd[lp_player] = TimerGetElapsed(gv_sCOBA_Clock);
+    gv_magLoaded[lp_player] = gv_magCapacity[lp_player];
+    gv_magReloads[lp_player] += 1;
+    if (UnitIsValid(gv_tPSUNIT[lp_player])) {
+        UnitBehaviorRemove(gv_tPSUNIT[lp_player], c_MAG_BEHAVIOR, c_unitBehaviorCountAll);
+        gf_AbilClockSet(gv_tPSUNIT[lp_player], c_MAG_ABIL, c_MAG_COOLDOWN);
+    }
+    gf_MagBracket(lp_player, false);
+    gf_WeaponsLabelsPulse(lp_player, false);
+}
+
+// R, the button, or auto-reload. The script refuses a dead hero, a second
+// cast, a body without the magazine, a full clip (operator 2026-12-12), and a
+// reload inside the cooldown (R-WPN-4). The reload starts when the order is accepted.
+void gf_MagReload (int lp_player) {
+    unit lv_u = gv_tPSUNIT[lp_player];
+
+    if (!gf_MagBody(lp_player) || !UnitIsAlive(lv_u) || gv_magReloading[lp_player]) {
+        gv_magRefused[lp_player] += 1;
+        return;
+    }
+    if (gv_magCapacity[lp_player] > 0 && gv_magLoaded[lp_player] >= gv_magCapacity[lp_player]) {
+        gv_magRefused[lp_player] += 1;
+        return;
+    }
+    if (UnitAbilityGetCooldown(lv_u, c_MAG_ABIL, c_MAG_CD_LINK) > 0.0) {
+        gv_magRefused[lp_player] += 1;
+        return;
+    }
+    if (UnitIssueOrder(lv_u, Order(AbilityCommand(c_MAG_ABIL, 0)), c_orderQueueAddToFront)) {
+        gf_MagCast(lp_player);
+    }
+    else {
+        gv_magRefused[lp_player] += 1;
+    }
+}
+
+// The cast starts: reloading for c_MAG_CAST, the behavior and the bracket on.
+void gf_MagCast (int lp_player) {
+    if (!gf_MagBody(lp_player) || gv_magReloading[lp_player]) {
+        return;
+    }
+    // A reload ends a grenade targeting phase first: the two upper-body
+    // brackets never stack (SPEC-WEAPONS 3).
+    gf_GrenadeEnd(lp_player);
+    gv_magReloading[lp_player] = true;
+    gv_magCastAt[lp_player] = TimerGetElapsed(gv_sCOBA_Clock);
+    gv_magCastUntil[lp_player] = gv_magCastAt[lp_player] + c_MAG_CAST;
+    UnitBehaviorAdd(gv_tPSUNIT[lp_player], c_MAG_BEHAVIOR, gv_tPSUNIT[lp_player], 1);
+    gf_MagBracket(lp_player, true);
+    SoundPlay(SoundLink(c_MAG_RELOAD_SOUND, c_soundIndexAny), PlayerGroupSingle(lp_player), c_MAG_RELOAD_VOLUME, 0.0);
+    gf_WeaponsLabelsPulse(lp_player, true);
+}
+
+// The body's capacity: 30 on Tosh, 0 elsewhere. A new body starts full. The
+// tick ends the cast when its time is up.
+void gf_MagStep (int lp_player) {
+    int lv_cap = 0;
+
+    if (gv_magReloading[lp_player] && TimerGetElapsed(gv_sCOBA_Clock) >= gv_magCastUntil[lp_player]) {
+        gf_MagEnd(lp_player);
+    }
+    if (gf_MagBody(lp_player)) {
+        lv_cap = c_MAG_CAPACITY;
+    }
+    if (lv_cap != gv_magCapacity[lp_player]) {
+        gv_magCapacity[lp_player] = lv_cap;
+        gv_magLoaded[lp_player] = lv_cap;
+        if (gv_magReloading[lp_player]) {
+            gf_MagEnd(lp_player);
+        }
+    }
+    gf_WeaponsLabelsStep(lp_player);
+}
+
+// For the tests: a seat as before its first magazine.
+void gf_MagReset (int lp_player) {
+    gv_magLoaded[lp_player] = gv_magCapacity[lp_player];
+    gv_magReloading[lp_player] = false;
+    gv_magAuto[lp_player] = false;
+    gv_magCastAt[lp_player] = 0.0;
+    gv_magCastEnd[lp_player] = 0.0;
+    gv_magCastUntil[lp_player] = 0.0;
+    gv_magReloads[lp_player] = 0;
+    gv_magRefused[lp_player] = 0;
+    gv_magShotsBlocked[lp_player] = 0;
+    gv_magAutoChanges[lp_player] = 0;
+}
+
+bool gt_MagKeyDown_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    if (gf_InputHeld(EventPlayer())) {
+        return true;
+    }
+    gf_MagReload(EventPlayer());
+    return true;
+}
+
+// The right click autocast of the button is auto-reload (R-WPN-3).
+bool gt_MagAutoCast_Func (bool testConds, bool runActions) {
+    int lv_player;
+    unit lv_u;
+
+    if (!runActions) {
+        return true;
+    }
+    lv_u = EventUnit();
+    lv_player = gf_HeroPlayerFromUnit(lv_u);
+    if (lv_player < c_SCOBA_HERO_FIRST || lv_player > c_SCOBA_HERO_LAST) {
+        return true;
+    }
+    gv_magAuto[lv_player] = UnitCheckAbilCmdState(lv_u, AbilityCommand(c_MAG_ABIL, 0), c_cmdStateIsAutoCast);
+    gv_magAutoChanges[lv_player] += 1;
+    return true;
+}
+
+bool gt_MagTick_Func (bool testConds, bool runActions) {
+    int lv_p;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        gf_MagStep(lv_p);
+    }
+    return true;
+}
+
+void gt_Mag_Init () {
+    gt_MagKeyDown = TriggerCreate("gt_MagKeyDown_Func");
+    TriggerAddEventKeyPressed(gt_MagKeyDown, c_playerAny, c_keyR, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_MagAutoCast = TriggerCreate("gt_MagAutoCast_Func");
+    TriggerAddEventUnitAbilityAutoCastChange(gt_MagAutoCast, null, AbilityCommand(c_MAG_ABIL, 0), c_unitAbilAutoCastChangeAll, false);
+    gt_MagTick = TriggerCreate("gt_MagTick_Func");
+    TriggerAddEventTimePeriodic(gt_MagTick, c_MAG_TICK, c_timeGame);
+}

@@ -35,6 +35,7 @@ int gf_TpsClearPerp100 (unit lp_ally) {
 void gf_TpsClearSnap (string lp_s, string lp_t, unit lp_ally) {
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Perp100", gf_TpsClearPerp100(lp_ally));
     BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Order", gf_TpsClearOrder(lp_ally));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Orders", UnitOrderCount(lp_ally));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Side", gv_aimClearLastSide);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Steps", gv_aimClearSteps);
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "LastIsAlly", gv_aimClearLastUnit == lp_ally);
@@ -210,6 +211,36 @@ void gf_TpsClearFire () {
     BankSave(gv_dbgBank);
 }
 
+// A friendly with an attack order (a lane wave unit) in the corridor: it
+// sidesteps and then resumes the attack, it does not forget it (operator
+// 2026-12-11). The sidestep is queued before the kept order.
+void gf_TpsClearResume () {
+    string lv_s = "clear_resume";
+    point lv_at;
+    unit lv_ally;
+
+    gf_DbgReset(lv_s, false, true);
+    lv_at = gf_TpsClearScene(lv_s);
+    lv_ally = gf_TpsClearAlly(lv_at);
+    UnitIssueOrder(lv_ally, OrderTargetingPoint(AbilityCommand("attack", 0), UnitGetPosition(gv_dbgEnemy)), c_orderQueueReplace);
+    Wait(0.2, c_timeGame);
+    gv_unitTarget[1] = gv_dbgEnemy;
+    gv_tpsPressed[1] = true;
+    gv_aimClearSteps = 0;
+    TriggerEnable(gt_AimClearTick, false);
+    gf_TpsClearVel(0.0);
+    gf_TpsClearSnap(lv_s, "t0", lv_ally);
+    gf_AimClearStep(1);
+    gf_TpsClearSnap(lv_s, "tcall", lv_ally);
+    Wait(2.5, c_timeGame);
+    gf_TpsClearSnap(lv_s, "t1", lv_ally);
+    gv_tpsPressed[1] = false;
+    gv_unitTarget[1] = null;
+    UnitRemove(lv_ally);
+    TriggerEnable(gt_AimClearTick, true);
+    BankSave(gv_dbgBank);
+}
+
 void gf_TpsClearRun () {
     // Hero moving +normal: the friendly sidesteps -normal, opposite.
     gf_TpsClearCase("clear_left", 5.0);
@@ -219,5 +250,6 @@ void gf_TpsClearRun () {
     gf_TpsClearCase("clear_still", 0.0);
     gf_TpsClearLive();
     gf_TpsClearFire();
+    gf_TpsClearResume();
     gf_DbgReset("clear_end", false, true);
 }

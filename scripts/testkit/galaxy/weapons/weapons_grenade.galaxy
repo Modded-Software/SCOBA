@@ -1,0 +1,230 @@
+// Weapon mechanics harness: the grenade scenarios (REQ-WEAPONS R-WPN-50 to 57).
+// The button, the cycling, the targeting phase, the path, and the friendly-fire
+// filter measured from life.
+
+// A grenade rank as a buy leaves it, no cost (the upgrades harness rule).
+void gf_WpGrenRank (int lp_row, int lp_rank) {
+    gf_UpgTableInit();
+    gv_upgRank[1][lp_row] = lp_rank;
+    gf_UpgTechSync(1, lp_row);
+}
+
+void gf_WpGrenSnap (string lp_section, string lp_tag) {
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Type", gv_grenadeType[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Cycles", gv_grenadeCycles[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Idle", gv_grenadeIdle[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Aim", gv_grenadeAim[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "AimStarts", gv_grenadeAimStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "AimEnds", gv_grenadeAimEnds[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Throws", gv_grenadeThrows[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "PathMade", gv_grenadePathMade[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "PathGone", gv_grenadePathGone[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "PathLive", gv_grenadePathLive[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "PathActor", gv_grenadePath[1][0] != null);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "PathX100", FixedToInt(gv_grenadePathX[1] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "PathY100", FixedToInt(gv_grenadePathY[1] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "BtnClicks", gv_grenadeBtnClicks[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "BtnShown", gv_grenadeBtnShown[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "BtnType", gv_grenadeBtnType[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "BtnCd", gv_grenadeBtnCd[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "BtnHooked", gv_grenadeBtn != c_invalidDialogControlId);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "IconHooked", gv_grenadeIcon != c_invalidDialogControlId);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "CdHooked", gv_grenadeCd != c_invalidDialogControlId);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "ZoomBlocked", gf_GrenadeZoomBlocked(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Alive", UnitIsAlive(gv_tPSUNIT[1]));
+    if (gv_grenadeBtn != c_invalidDialogControlId) {
+        BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "BtnVisible", DialogControlIsVisible(gv_grenadeBtn, 1));
+    }
+    if (gv_grenadeIcon != c_invalidDialogControlId) {
+        BankValueSetFromString(gv_dbgBank, lp_section, lp_tag + "Icon", DialogControlGetPropertyAsString(gv_grenadeIcon, c_triggerControlPropertyImage, 1));
+    }
+    BankSave(gv_dbgBank);
+}
+
+// R-WPN-56: an Explosive throw hurts the enemy, never Tosh, an own or an
+// allied unit. The search filters are the data's; this measures the life.
+void gf_WpGrenFriendly (string lp_s) {
+    unit lv_hero = gv_tPSUNIT[1];
+    unit lv_a;
+    unit lv_f;
+    unit lv_ally;
+    point lv_to;
+    fixed lv_lhero;
+
+    gf_GrenadeReset(1);
+    gf_WpGrenRank(c_UPG_GRENADE_STUN, 0);
+    gf_WpGrenRank(c_UPG_GRENADE_BURNING, 0);
+    gf_WpGrenRank(c_UPG_GRENADE_EXPLOSIVE, 1);
+    gf_GrenadeTypeFix(1);
+    lv_to = PointWithOffsetPolar(UnitGetPosition(lv_hero), 6.0, UnitGetFacing(lv_hero));
+    UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, 4, lv_to, 0.0);
+    lv_a = UnitLastCreated();
+    UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, 1, PointWithOffsetPolar(lv_to, 0.8, 90.0), 0.0);
+    lv_f = UnitLastCreated();
+    UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, 2, PointWithOffsetPolar(lv_to, 0.8, 270.0), 0.0);
+    lv_ally = UnitLastCreated();
+    UnitSetState(lv_a, c_unitStateStunned, true);
+    UnitSetState(lv_f, c_unitStateStunned, true);
+    UnitSetState(lv_ally, c_unitStateStunned, true);
+    UnitSetPropertyFixed(lv_a, c_unitPropLifeMax, 500.0);
+    UnitSetPropertyFixed(lv_a, c_unitPropLife, 500.0);
+    UnitSetPropertyFixed(lv_f, c_unitPropLifeMax, 500.0);
+    UnitSetPropertyFixed(lv_f, c_unitPropLife, 500.0);
+    UnitSetPropertyFixed(lv_ally, c_unitPropLifeMax, 500.0);
+    UnitSetPropertyFixed(lv_ally, c_unitPropLife, 500.0);
+    UnitSetPropertyFixed(lv_hero, c_unitPropLifePercent, 100.0);
+    lv_lhero = UnitGetPropertyFixed(lv_hero, c_unitPropLife, c_unitPropCurrent);
+    Wait(0.25, c_timeGame);
+    gf_GrenadeThrowAt(1, lv_to);
+    Wait(1.5, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ffLossA", FixedToInt((500.0 - UnitGetPropertyFixed(lv_a, c_unitPropLife, c_unitPropCurrent)) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ffLossOwn", FixedToInt((500.0 - UnitGetPropertyFixed(lv_f, c_unitPropLife, c_unitPropCurrent)) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ffLossAlly", FixedToInt((500.0 - UnitGetPropertyFixed(lv_ally, c_unitPropLife, c_unitPropCurrent)) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ffLossHero", FixedToInt((lv_lhero - UnitGetPropertyFixed(lv_hero, c_unitPropLife, c_unitPropCurrent)) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ffThrows", gv_grenadeThrows[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ffType", gv_grenadeLastType[1]);
+    UnitRemove(lv_a);
+    UnitRemove(lv_f);
+    UnitRemove(lv_ally);
+    gf_GrenadeReset(1);
+    BankSave(gv_dbgBank);
+}
+
+// R-WPN-50 to 57: the button, the cycling, the targeting phase and the path.
+void gf_WpGrenade () {
+    string lv_s = "wp_gren";
+    string lv_seq;
+    unit lv_enemy;
+    unit lv_hero;
+    int lv_i;
+    int lv_shots;
+    int lv_type0;
+    fixed lv_dist;
+
+    gf_WpArrange(lv_s);
+    // The button shows for a controlled Tosh with a chosen type (R-WPN-50).
+    gf_WpGrenRank(c_UPG_GRENADE_STUN, 1);
+    gf_WpGrenRank(c_UPG_GRENADE_EXPLOSIVE, 1);
+    gf_GrenadeReset(1);
+    Wait(0.2, c_timeGame);
+    gf_WpGrenSnap(lv_s, "shown");
+    // The click enters the targeting phase and makes the path (R-WPN-52, 57).
+    gf_GrenadeButtonPress(1);
+    Wait(0.2, c_timeGame);
+    gf_WpGrenSnap(lv_s, "phase");
+    // A throw puts the type's cooldown on the button (R-WPN-54).
+    gf_GrenadeThrowAt(1, PointWithOffsetPolar(UnitGetPosition(gv_tPSUNIT[1]), 6.0, UnitGetFacing(gv_tPSUNIT[1])));
+    Wait(0.2, c_timeGame);
+    gf_WpGrenSnap(lv_s, "cold");
+    // The phase end removes the path (R-WPN-55, 57).
+    gf_GrenadeEnd(1);
+    Wait(0.2, c_timeGame);
+    gf_WpGrenSnap(lv_s, "ended");
+    // Negative: no rank, the button is hidden.
+    gf_WpGrenRank(c_UPG_GRENADE_STUN, 0);
+    gf_WpGrenRank(c_UPG_GRENADE_EXPLOSIVE, 0);
+    gf_GrenadeReset(1);
+    Wait(0.2, c_timeGame);
+    gf_WpGrenSnap(lv_s, "none");
+    // Negative: Kerrigan, the button is hidden.
+    gf_WpGrenRank(c_UPG_GRENADE_STUN, 1);
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(0.5, c_timeGame);
+    gf_WpGrenSnap(lv_s, "kerr");
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+    // Ctrl+G and the wheel cycle the type (R-WPN-51): Stun and Burning only.
+    gf_WpGrenRank(c_UPG_GRENADE_EXPLOSIVE, 0);
+    gf_WpGrenRank(c_UPG_GRENADE_BURNING, 1);
+    gf_GrenadeReset(1);
+    lv_seq = "";
+    for (lv_i = 0; lv_i < 4; lv_i += 1) {
+        gf_GrenadeCycle(1);
+        lv_seq = lv_seq + IntToString(gv_grenadeType[1]);
+    }
+    BankValueSetFromString(gv_dbgBank, lv_s, "ctrlSeq", lv_seq);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "ctrlCycles", gv_grenadeCycles[1]);
+    // The wheel while G held: the type changes, the aim stays, the zoom is held.
+    gf_GrenadeReset(1);
+    gf_GrenadeKey(1, true);
+    Wait(c_GRENADE_TAP + 0.2, c_timeGame);
+    lv_type0 = gv_grenadeType[1];
+    lv_dist = CameraGetDistance(1);
+    gf_GrenadeCycle(1);
+    Wait(0.1, c_timeGame);
+    gf_WpGrenSnap(lv_s, "wheel");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "wheelType0", lv_type0);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "wheelDistDelta100", FixedToInt((CameraGetDistance(1) - lv_dist) * 100.0));
+    gf_GrenadeKey(1, false);
+    Wait(0.1, c_timeGame);
+    gf_WpGrenSnap(lv_s, "up");
+    // The path follows the aim (R-WPN-57).
+    gf_GrenadeReset(1);
+    lv_enemy = gf_DbgSpawnOne(lv_s, 5.0, 500.0);
+    gf_WpAim(lv_s, lv_enemy);
+    gf_GrenadeButtonPress(1);
+    Wait(0.2, c_timeGame);
+    gf_WpGrenSnap(lv_s, "drawn");
+    UnitSetPosition(lv_enemy, PointWithOffsetPolar(UnitGetPosition(gv_tPSUNIT[1]), 5.0, UnitGetFacing(gv_tPSUNIT[1]) + 60.0), false);
+    gf_WpLook(lv_enemy);
+    Wait(0.2, c_timeGame);
+    gf_WpGrenSnap(lv_s, "moved");
+    gf_GrenadeEnd(1);
+    Wait(0.2, c_timeGame);
+    gf_WpGrenSnap(lv_s, "pathEnd");
+    // R-WPN-53: the click in the phase is the throw, no shot, no UI target.
+    gf_GrenadeReset(1);
+    gf_WpGrenRank(c_UPG_GRENADE_EXPLOSIVE, 1);
+    gf_GrenadeButtonPress(1);
+    Wait(0.2, c_timeGame);
+    gv_unitTarget[1] = null;
+    lv_shots = gv_aimFireShots;
+    gf_TpsLeftPress(1);
+    Wait(0.2, c_timeGame);
+    gf_WpGrenSnap(lv_s, "click");
+    BankValueSetFromInt(gv_dbgBank, lv_s, "clickShotDelta", gv_aimFireShots - lv_shots);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "clickTarget", gv_unitTarget[1] != null);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "clickShotKind", gv_tpsShotKind[1]);
+    gf_GrenadeEnd(1);
+    Wait(0.2, c_timeGame);
+    // R-WPN-55: a hero switch ends the button phase, throws nothing.
+    gf_GrenadeReset(1);
+    gf_GrenadeButtonPress(1);
+    Wait(0.2, c_timeGame);
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(0.5, c_timeGame);
+    gf_WpGrenSnap(lv_s, "switch");
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+    // R-WPN-55: death ends the button phase, throws nothing.
+    gf_GrenadeReset(1);
+    gf_WpGrenRank(c_UPG_GRENADE_EXPLOSIVE, 1);
+    gf_GrenadeButtonPress(1);
+    Wait(0.2, c_timeGame);
+    lv_hero = gv_tPSUNIT[1];
+    UnitKill(lv_hero);
+    Wait(0.5, c_timeGame);
+    gf_WpGrenSnap(lv_s, "death");
+    gf_HeroReturn(1, lv_hero, gv_dbgAnchor, 0.0);
+    Wait(0.5, c_timeGame);
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+    gf_MagReset(1);
+    // SPEC-WEAPONS 3: a reload ends the grenade targeting phase, no stack.
+    gf_GrenadeReset(1);
+    gf_WpGrenRank(c_UPG_GRENADE_EXPLOSIVE, 1);
+    gf_GrenadeButtonPress(1);
+    Wait(0.2, c_timeGame);
+    gf_WpSpend(10);
+    gf_MagReload(1);
+    Wait(0.2, c_timeGame);
+    gf_WpGrenSnap(lv_s, "reloadEnds");
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "reloadEndsReloading", gv_magReloading[1]);
+    gf_MagReset(1);
+    // R-WPN-56: the throw hurts the enemy, never own, allied or Tosh.
+    gf_WpGrenFriendly(lv_s);
+    gf_TpsMouseUp(1, gv_fIRE);
+    gf_AimEnd(1);
+    gf_DbgClearEnemies();
+    BankSave(gv_dbgBank);
+}

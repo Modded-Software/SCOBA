@@ -18,6 +18,10 @@ include "scripts/app/data/intro_shots"
 include "scripts/app/core/build_stamp"
 include "scripts/app/data/hit_volumes_size"
 include "scripts/app/header"
+include "scripts/app/systems/weapons/weapons_head"
+include "scripts/app/systems/upgrades/grenade_head"
+include "scripts/app/systems/squad/squad_head"
+include "scripts/app/ui/minimap_hero_head"
 include "scripts/app/ui/tooltips"
 include "scripts/app/data/camera_heights"
 include "scripts/app/systems/camera/camera_height"
@@ -52,6 +56,11 @@ include "scripts/app/systems/podimpact"
 include "scripts/app/systems/stomp_land"
 include "scripts/app/systems/aim"
 include "scripts/app/systems/attack_clock"
+include "scripts/app/data/weapon_recoil"
+include "scripts/app/data/grenade"
+include "scripts/app/systems/weapons/magazine"
+include "scripts/app/systems/weapons/recoil"
+include "scripts/app/systems/weapons/crosshair"
 include "scripts/app/systems/aim_shooting"
 include "scripts/app/systems/targeting/aim_clear"
 include "scripts/app/systems/camera/camera"
@@ -107,6 +116,7 @@ include "scripts/app/systems/progress/xp"
 include "scripts/app/systems/progress/skills"
 include "scripts/app/systems/progress/hero_save"
 include "scripts/app/systems/hire"
+include "scripts/app/systems/idle/idle_orders"
 include "scripts/app/systems/progress/kill_line"
 include "scripts/app/systems/progress/wallet"
 include "scripts/app/systems/upgrades/table"
@@ -117,6 +127,7 @@ include "scripts/app/systems/upgrades/army"
 include "scripts/app/systems/upgrades/dash_ghost"
 include "scripts/app/systems/upgrades/dash"
 include "scripts/app/systems/upgrades/grenade"
+include "scripts/app/systems/upgrades/grenade_view"
 include "scripts/app/systems/upgrades/angel"
 include "scripts/app/systems/recorders/aim_log"
 include "scripts/app/systems/recorders/move_log_keys"
@@ -127,6 +138,7 @@ include "scripts/app/ui/abilities_dialog_update"
 include "scripts/app/ui/boss_bar"
 include "scripts/app/ui/dialog_helpers"
 include "scripts/app/ui/hud_buttons"
+include "scripts/app/ui/weapons_labels"
 include "scripts/app/ui/player_bars"
 include "scripts/app/ui/squad_portraits"
 include "scripts/app/ui/stats_dialog"
@@ -138,6 +150,7 @@ include "scripts/app/ui/panels_reset"
 include "scripts/app/data/zones"
 include "scripts/app/systems/zones/zones"
 include "scripts/app/ui/zones_minimap"
+include "scripts/app/ui/minimap_hero"
 include "scripts/app/ui/hurt_overlay"
 include "scripts/app/systems/zones/hunter_killers"
 include "scripts/app/systems/base/turret_repair"
@@ -229,7 +242,10 @@ void main () {
     gt_ZerusSpawn_Init();
     gt_TerranSpawn_Init();
     gt_WaveMedicTick_Init();
+    gt_IdleOrdersTick_Init();
     gt_AttackClockTick_Init();
+    gt_Mag_Init();
+    gt_Recoil_Init();
     gt_AirCreep_Init();
     gt_Scenery_Init();
     gt_HeroDrop_Init();
@@ -273,6 +289,7 @@ void main () {
     gt_AimLog_Init();
     gt_MoveLog_Init();
     gt_ZoneTick_Init();
+    gt_MmHeroTick_Init();
     gt_HunterKillers_Init();
     gt_RepairTick_Init();
     // Last: it turns off triggers created above (SPEC-INTRO 3.8).

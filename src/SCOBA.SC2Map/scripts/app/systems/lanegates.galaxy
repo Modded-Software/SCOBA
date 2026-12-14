@@ -6,10 +6,27 @@
 
 int gv_gateOrders;  // units sent through a gate (read by the lanegates test)
 
+// The gate lane (1..3) of a roster lane (1..6): Terran 1..3 as-is, Zerg 4..6
+// mirror to 1..3, the wave mapping (spawns.galaxy gf_ZergLaneWave: lp_map - 3).
+// The gate data holds three lanes; a roster lane past 3 must be mapped first.
+int gf_GateLaneOf (int lp_lane) {
+    if (lp_lane < 1 || lp_lane > c_ROSTER_LANES) {
+        return 0;
+    }
+    if (gf_RosterTerran(lp_lane)) {
+        return lp_lane;
+    }
+    return lp_lane - 3;
+}
+
 // Random point inside the gate circle (uniform over its area); null without a gate.
 point gf_GatePick (int lp_side, int lp_lane) {
-    fixed lv_r = gv_gateRadius[lp_side][lp_lane];
+    fixed lv_r;
 
+    if (lp_side < 0 || lp_side > 1 || lp_lane < 1 || lp_lane > 3) {
+        return null;
+    }
+    lv_r = gv_gateRadius[lp_side][lp_lane];
     if (lv_r <= 0.0) {
         return null;
     }

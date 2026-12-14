@@ -204,6 +204,8 @@ trigger gt_DashKeyDown;     // Shift down (gated by the scene hold)
 trigger gt_DashKeyUp;       // Shift up (never held back)
 // systems/upgrades/grenade
 bool gf_GrenadeLeftPress (int lp_player);
+bool gf_GrenadeZoomBlocked (int lp_player);
+void gf_GrenadeEnd (int lp_player);
 // systems/upgrades/angel
 bool gf_AngelStart (int lp_player);
 void gf_AngelEnd (int lp_player);

@@ -1,5 +1,10 @@
 // Module: systems/aim_shooting
 
+// Tosh's rifle shot foley (SoundData ScobaToshShot, the CS 1.6 unsilenced M4A1
+// variations) rides the weapon's launch assets (the muzzle flash) in
+// ActorData ToshAttack / SCOBAToshAirAttack, rather than a script point (operator
+// 2026-12-12).
+
 // Distance only: hero centre to the target's edge within the weapon range,
 // and beyond the weapon's minimum range. The native
 // UnitInRangeAndAbleToAttackTarget also needs the hero to face the target,
@@ -96,6 +101,14 @@ void gf_AimPickRay (int lp_player) {
     gv_aimPickDx = Cos(lv_yaw) * lv_cos;
     gv_aimPickDy = Sin(lv_yaw) * lv_cos;
     gv_aimPickDz = -Sin(lv_pitch);
+    // The shot under way deviates within the recoil cone (REQ-WEAPONS
+    // R-WPN-33); the crosshair colour keeps the true ray (gv_aimPickDeviated
+    // is set only for the shot's pick and proxy).
+    if (gv_aimPickDeviated) {
+        gv_aimPickDx = gv_recoilDevDx;
+        gv_aimPickDy = gv_recoilDevDy;
+        gv_aimPickDz = gv_recoilDevDz;
+    }
 }
 
 // Where the screen-centre ray meets the ground, or its end at max range.
@@ -351,9 +364,20 @@ void gf_AimShotPress (int lp_player) {
     if (UnitGetCooldown(lv_hero, c_SCOBA_ATTACK_COOLDOWN) > 0.0 || gv_tpsShotKind[lp_player] != c_TPS_SHOT_NONE) {
         return;
     }
+    // The reload cast blocks the shot (REQ-WEAPONS R-WPN-6).
+    if (!gf_MagCanShoot(lp_player)) {
+        gv_magShotsBlocked[lp_player] += 1;
+        return;
+    }
     lv_index = gf_AimWeaponIndex(lp_player);
     if (lv_index <= 0) {
         return;
+    }
+    // Tosh's aim shot deviates within the recoil cone (REQ-WEAPONS R-WPN-33,
+    // 34); the pick and the proxy read the deviated ray, the crosshair colour
+    // keeps the true ray.
+    if (gf_MagBody(lp_player)) {
+        gf_RecoilAim(lp_player);
     }
     lv_unit = gf_AimUnitAtCrosshair(lp_player, false);
     lv_kind = c_TPS_SHOT_MISS;
@@ -374,6 +398,10 @@ void gf_AimShotPress (int lp_player) {
         lv_target = gf_TpsProxyPlace(lp_player);
     }
     gf_AimShotFire(lp_player, lv_index, lv_target, lv_kind);
+    if (gf_MagBody(lp_player)) {
+        gf_RecoilShot(lp_player);
+        gf_RecoilAimClear();
+    }
 }
 
 // The shot's cooldown: the weapon's cost cooldown. A stock weapon (a squad
@@ -406,6 +434,7 @@ void gf_AimShotFire (int lp_player, int lp_index, unit lp_target, int lp_kind) {
     }
     UnitAddCooldown(lv_hero, c_SCOBA_ATTACK_COOLDOWN, lv_cooldown);
     UnitCreateEffectUnit(lv_hero, lv_effect, lp_target);
+    gf_MagShot(lp_player);
     gf_AimMemberAttackStart(lp_player, lv_hero, lv_cooldown);
     gf_AttackClockShot(lp_player);
     gv_aimFireShots += 1;
@@ -442,7 +471,7 @@ void gf_AimShotHold (int lp_player) {
     if (!gv_tpsPressed[lp_player] || !gv_aIMACTIVE[lp_player] || gv_mOUSEMIDDLE[lp_player]) {
         return;
     }
-    if (!UnitIsValid(lv_hero) || (UnitGetCooldown(lv_hero, c_SCOBA_ATTACK_COOLDOWN) > 0.0) || (gv_tpsShotKind[lp_player] != c_TPS_SHOT_NONE)) {
+    if (!UnitIsValid(lv_hero) || (UnitGetCooldown(lv_hero, c_SCOBA_ATTACK_COOLDOWN) > 0.0) || (gv_tpsShotKind[lp_player] != c_TPS_SHOT_NONE) || !gf_MagCanShoot(lp_player)) {
         return;
     }
     gv_aimHoldShots += 1;

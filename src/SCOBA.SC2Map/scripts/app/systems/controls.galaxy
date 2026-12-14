@@ -191,6 +191,7 @@ void gf_ControlApply (int lp_player) {
         gv_ctrlSentValid[lp_player] = true;
     }
     gf_SelectionUIApply(lp_player);
+    gf_HudAuxButtonsUpdate(lp_player);
 }
 
 void gf_PncRestore (int lp_player) {

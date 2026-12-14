@@ -1,0 +1,172 @@
+// Module: loot/cursor
+// The held item (SPEC-LOOT-UI 6): pickup, place, split, combine, cancel.
+// Script state only. The UI draws it; these functions decide it.
+
+void gf_LootCurClear (int lp_player) {
+    gv_lootCurItem[lp_player] = 0;
+    gv_lootCurCount[lp_player] = 0;
+    gv_lootCurFrom[lp_player] = -1;
+}
+
+// May an item go into a position? A paperdoll slot takes only an item made
+// for that slot; every other container takes anything.
+bool gf_LootPlaceAllowed (int lp_item, int lp_pos) {
+    if (!gf_LootPosValid(lp_pos) || lp_item <= 0) {
+        return false;
+    }
+    if (gf_LootPosCid(lp_pos) == c_LOOT_CID_DOLL) {
+        return gv_lootItems[lp_item].lv_slot == gf_LootPosSlot(lp_pos);
+    }
+    return true;
+}
+
+// Pick the whole stack up onto an empty cursor.
+bool gf_LootPickup (int lp_player, int lp_pos) {
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+    int lv_count = gf_LootCount(lp_player, lp_pos);
+
+    if (gv_lootCurItem[lp_player] != 0 || lv_item == 0 || lv_count <= 0) {
+        return false;
+    }
+    gv_lootCurItem[lp_player] = lv_item;
+    gv_lootCurCount[lp_player] = lv_count;
+    gv_lootCurFrom[lp_player] = lp_pos;
+    gf_LootClear(lp_player, lp_pos);
+    return true;
+}
+
+// Place the cursor onto a slot. 0 fail, 1 place, 2 stack, 3 swap. A swap
+// that would put the slot's item where it cannot go (the cursor came from a
+// paperdoll slot) is refused too.
+int gf_LootPlace (int lp_player, int lp_pos) {
+    int lv_cur = gv_lootCurItem[lp_player];
+    int lv_curN = gv_lootCurCount[lp_player];
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+    int lv_count = gf_LootCount(lp_player, lp_pos);
+    int lv_max;
+    int lv_room;
+
+    if (lv_cur == 0 || !gf_LootPlaceAllowed(lv_cur, lp_pos)) {
+        return 0;
+    }
+    if (lv_item == 0) {
+        gf_LootSet(lp_player, lp_pos, lv_cur, lv_curN);
+        gf_LootCurClear(lp_player);
+        return 1;
+    }
+    if (lv_item == lv_cur) {
+        lv_max = gv_lootItems[lv_cur].lv_stack;
+        lv_room = lv_max - lv_count;
+        if (lv_room <= 0) {
+            return 0;
+        }
+        if (lv_curN <= lv_room) {
+            gf_LootSet(lp_player, lp_pos, lv_item, lv_count + lv_curN);
+            gf_LootCurClear(lp_player);
+        }
+        else {
+            gf_LootSet(lp_player, lp_pos, lv_item, lv_max);
+            gv_lootCurCount[lp_player] = lv_curN - lv_room;
+        }
+        return 2;
+    }
+    // Different items: swap the cursor and the slot.
+    gf_LootSet(lp_player, lp_pos, lv_cur, lv_curN);
+    gv_lootCurItem[lp_player] = lv_item;
+    gv_lootCurCount[lp_player] = lv_count;
+    gv_lootCurFrom[lp_player] = lp_pos;
+    return 3;
+}
+
+// Split lp_amount off a slot onto an empty (or same-item) cursor.
+bool gf_LootSplit (int lp_player, int lp_pos, int lp_amount) {
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+    int lv_count = gf_LootCount(lp_player, lp_pos);
+
+    if (lv_item == 0 || lp_amount <= 0 || lp_amount >= lv_count) {
+        return false;
+    }
+    if (gv_lootCurItem[lp_player] != 0 && gv_lootCurItem[lp_player] != lv_item) {
+        return false;
+    }
+    gf_LootSet(lp_player, lp_pos, lv_item, lv_count - lp_amount);
+    gv_lootCurItem[lp_player] = lv_item;
+    gv_lootCurCount[lp_player] = gv_lootCurCount[lp_player] + lp_amount;
+    gv_lootCurFrom[lp_player] = lp_pos;
+    return true;
+}
+
+// Merge the cursor into a same-item slot.
+bool gf_LootCombine (int lp_player, int lp_pos) {
+    int lv_cur = gv_lootCurItem[lp_player];
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+    int lv_count = gf_LootCount(lp_player, lp_pos);
+    int lv_max;
+    int lv_room;
+    int lv_curN = gv_lootCurCount[lp_player];
+
+    if (lv_cur == 0 || lv_item != lv_cur) {
+        return false;
+    }
+    lv_max = gv_lootItems[lv_cur].lv_stack;
+    lv_room = lv_max - lv_count;
+    if (lv_room <= 0) {
+        return false;
+    }
+    if (lv_curN <= lv_room) {
+        gf_LootSet(lp_player, lp_pos, lv_item, lv_count + lv_curN);
+        gf_LootCurClear(lp_player);
+    }
+    else {
+        gf_LootSet(lp_player, lp_pos, lv_item, lv_max);
+        gv_lootCurCount[lp_player] = lv_curN - lv_room;
+    }
+    return true;
+}
+
+// Cancel the held item (every drag move ends here). It goes back to the slot it
+// came from when that slot is free or holds the same item; otherwise it is
+// auto-placed into the bags. Returns true when the cursor is empty after.
+// Nothing is ever lost: a part that fits nowhere stays on the cursor.
+bool gf_LootCancel (int lp_player) {
+    int lv_cur = gv_lootCurItem[lp_player];
+    int lv_from = gv_lootCurFrom[lp_player];
+    int lv_placed;
+
+    if (lv_cur == 0) {
+        return true;
+    }
+    if (gf_LootPlaceAllowed(lv_cur, lv_from)) {
+        if (gf_LootItem(lp_player, lv_from) == 0) {
+            gf_LootPlace(lp_player, lv_from);
+        }
+        else if (gf_LootItem(lp_player, lv_from) == lv_cur) {
+            gf_LootCombine(lp_player, lv_from);
+        }
+    }
+    if (gv_lootCurItem[lp_player] == 0) {
+        return true;
+    }
+    lv_placed = gf_LootAddItem(lp_player, lv_cur, gv_lootCurCount[lp_player]);
+    gv_lootCurCount[lp_player] -= lv_placed;
+    if (gv_lootCurCount[lp_player] <= 0) {
+        gf_LootCurClear(lp_player);
+        return true;
+    }
+    return false;
+}
+
+// Every item unit a player holds: all containers plus the cursor. A move
+// must never change it (the conservation check of the carry test).
+int gf_LootTotalUnits (int lp_player) {
+    int lv_cid;
+    int lv_slot;
+    int lv_total = gv_lootCurCount[lp_player];
+
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        for (lv_slot = 0; lv_slot < gv_lootSlots[lv_cid]; lv_slot += 1) {
+            lv_total += gv_lootBagCount[lp_player][lv_cid][lv_slot];
+        }
+    }
+    return lv_total;
+}

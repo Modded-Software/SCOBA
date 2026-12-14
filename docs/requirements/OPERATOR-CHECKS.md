@@ -102,6 +102,7 @@ Added 2026-11-30. The agent's wording rather than the operator's.
 | O-UI-5 | With a panel open, Space closes it and the hero does not jump or climb; the next Space press jumps (R-UI-8). | pending operator look |
 | O-UI-6 | Chat lines stand on the left edge just below the energy bar, about 2/3 of the old size, readable, the first line at the top (R-UI-11). The red error lines stand centred near the bottom edge, clear of the minimap, and cover no panel in use (R-UI-12). | pending operator look |
 | O-UI-7 | The + of each stats row sits in the middle of its button, across and down (operator 2026-12-05; style `SCOBAStatPlus`, centred, size 24). | pending operator look |
+| O-UI-8 | The minimap reads 50 % transparent to the actual scene (R-UI-14): the world shows through the terrain, no black fade, no metal backing, no panel or frame. The stock camera view projection is gone. The controlled unit shows a 32 px direction arrow at its minimap spot, pointing the way the unit faces, gone when the unit dies. | pending operator look |
 
 ## Upgrades (from REQ-UPGRADES)
 
@@ -116,7 +117,7 @@ judge.
 | O-UPG-3 | The Army tab: each group button shows its building's icon and is easy to find in the strip; the chosen one looks pressed; the card shows that building's research icons; the hover names the upgrade and its ranks. | pending operator look |
 | O-UPG-4 | The grenade aim pose fits Tosh: the frame of `Spell A` picked for it (300 ms, `scripts/heroanim/throw.py` `POSE_MS`) is the arm drawn back. It holds still while G is held, it shows over the weapon pose and gives way to it again, and the legs walk under it without a pop. The throw reads as a throw and goes back to the pose. In Actions the torso pitches front to back with the camera and never side to side (2026-12-02). | pending operator look |
 | O-UPG-5 | The grenade flies a believable arc and lands where the aim was. Stun, blast and fire each look and sound like what they do (the game's own grenade, EMP impact and ground fire), and the radius seen fits the radius that hits. | pending operator look |
-| O-UPG-6 | It is clear on screen which grenade type is chosen and when it is ready again. | not built: nothing on screen shows the type or the cooldown |
+| O-UPG-6 | It is clear on screen which grenade type is chosen and when it is ready again. | not built: REQ-WEAPONS R-WPN-50, 54 put the chosen type and its cooldown on the button |
 | O-UPG-7 | An air jump looks like a second push instead of a snap. Each air jump plays the stand jump's takeoff again, then its air clip (R-UPG-49). The camera rides it without a step. | pending operator look |
 | O-UPG-8 | The dash (Shift with W, A, S or D): Tosh flies through the air in the stand jump pose, the way of the keys, fast and without a jerk at its start or end. His legs trail behind the body, turned back from the hips, while the dash runs; the moment it ends they go straight back to standing or walking, with no dangling (R-UPG-51). The trail fits each of the eight ways. The small arc reads as a hop, lower than a jump. Dashes 0.5 s apart look right. | pending operator look |
 | O-UPG-9 | Guardian Angel: the Medivac looks like a Medivac, is easy to fly, the camera fits it, its heal beam shows, the drop reads well, and its flight back to the base looks right. | pending operator look |
@@ -124,6 +125,24 @@ judge.
 | O-UPG-11 | The swoosh (R-UPG-57, `ScobaSwoosh`, the stock Dehaka whoosh) is heard at each jump, air jump and dash, fits a fast body move, and is not too loud. | pending operator look |
 | O-UPG-12 | The dash trail (R-UPG-58): nine copies of Tosh along the dash (every 0.03 s), each in the pose he had then (legs, arms, weapon pose), with his team color, size, facing and height on the arc. They start at opacity 0.75 (never fully opaque), do not move or animate (upper body too), fade out evenly and are gone after 0.5 s. | pending operator look |
 | O-UPG-13 | No hero glow on Tosh (REQ-TPS R-TPS-91): no warm light on him or the ground around him, standing, walking, jumping and dashing, nor on the trail copies. His muzzle flash still lights up when he shoots. | pending operator look |
+
+## Weapon mechanics (from REQ-WEAPONS)
+
+Added 2026-12-12. The agent's wording rather than the operator's. What the
+tests read is in SPEC-WEAPONS 8. These are what only a person can judge.
+
+| ID | Check | Verdict |
+| --- | --- | --- |
+| O-WPN-1 | The Weapon Reload icon reads as a magazine clip (built from the operator's reference image); the one grenade button's icon reads as the chosen type and its cooldown seconds read on it. | pending operator look (reload icon built; magazine clip from reload-clip.jpeg, build step "reload icon") |
+| O-WPN-2 | The two button numbers sit above their buttons, large and legible, with a `/` between the loaded and capacity counts, on the Attack and the Reload button. | pending operator look (built; ScobaWeaponCountAboveTemplate + ScobaSlashLabel) |
+| O-WPN-3 | The reload reads on the Reload button itself: the cooldown clock and the number pulse during the cast. | not built |
+| O-WPN-4 | The path dots and the landing marker read as an arc from Tosh to the aim point and move with it; the throw pose reads; the wheel while G held cycles the type without zooming. | not built |
+| O-WPN-5 | The recoil feel: the burst widens the crosshair, the pause restores it, the weapon model kicks per shot, and the camera stays steady (no view shake from shooting). | pending operator look (built; camera kick removed, dispersion kept, camera pitch/yaw unchanged pre→burst, recoil run 203927) |
+| O-WPN-6 | The drawn crosshair: tight standing and slow walking, wide moving and spraying; the colours still read by kind. | not built |
+| O-WPN-7 | The cinematic crosshair stays minimal beside the drawn one; no spread arms on it. | not built |
+| O-WPN-8 | The reload animation reads as a reload: the right hand and weapon point up in the air while the rest of the upper body holds the stand idle, the legs walk under it without a pop, and every reload animates (the second and later too). The left hand grips near the right hand's handle and the left shoulder reaches naturally rather than shrugging at the collar bone. Dropping the aim mid-cast to a stand or walk keeps it playing. | operator accepted 2026-12-12 (shoulder joint 20 deg + elbow 60 deg, barrel Z 0.61, left hand near handle reach 0.002, closer grip cut the collar bend 54→38 deg, reload clip plays every cast and survives an aim drop, reload run 235417) |
+| O-WPN-9 | The reload sound reads as a rifle reload: the CS 1.6 generic reload foley plays once at the cast start, at a fitting volume (now 60% of the first level). | pending operator look (built; ScobaReload, generic_reload.wav 1.56 s about the 1.5 s cast, play volume 60, reload run 12572bad) |
+| O-WPN-10 | Tosh's rifle shots read as the CS 1.6 M4A1: the unsilenced fire variations ride the weapon's muzzle flash (launch assets), vary shot to shot, and emit from the gun, rather than the target hit, at a fitting volume (now 30% of the first level). | pending operator look (built; ScobaToshShot on ToshAttack / SCOBAToshAirAttack LaunchAssets, m4a1_unsil-1/2.wav random per shot, -4.4 dB, recoil run 12572bad) |
 
 ## Zone control and hunter killers (from REQ-ZONES)
 

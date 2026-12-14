@@ -41,5 +41,6 @@ export function installSc2Page(context: GameContext): GameParts {
     textureOwner,
     openItem: textures.openTexturesOf,
     openRecord: textures.openTexturesFor,
+    openFile: textures.openFile,
   };
 }

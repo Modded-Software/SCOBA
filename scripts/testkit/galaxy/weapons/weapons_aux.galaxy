@@ -1,0 +1,54 @@
+// Weapon mechanics harness: the aux buttons (REQ-TPS R-TPS-94). The six aux
+// buttons (three by the action panel, three by the map): the engine's
+// visibility of each dialog, plus the mode and cursor state.
+
+void gf_WpAuxSnap (string lp_section, string lp_tag) {
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "TpsMode", gf_TpsActive(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "FreeCursor", gf_TpsFreeCursor(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Stats", DialogIsVisible(gv_singleButtonDialog, 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Skills", DialogIsVisible(gv_singleButtonDialogAbilities, 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Upgrades", DialogIsVisible(gv_singleButtonDialogUpgrades, 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Map0", DialogIsVisible(gv_hudMapDialog[0], 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Map1", DialogIsVisible(gv_hudMapDialog[1], 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Map2", DialogIsVisible(gv_hudMapDialog[2], 1));
+    BankSave(gv_dbgBank);
+}
+
+// The six aux buttons hide in TPS unless the middle-click free cursor is shown
+// (operator 2026-12-12). Point & Click shows them.
+void gf_WpAuxToggle (int lp_command) {
+    UnitIssueOrder(gv_tPSUNIT[1], Order(AbilityCommand("SCOBATPSToggle", lp_command)), c_orderQueueReplace);
+}
+
+void gf_WpAux () {
+    string lv_s = "wp_aux";
+
+    gf_WpArrange(lv_s);
+    // Point & Click: the six show.
+    gf_WpAuxToggle(1);
+    Wait(0.5, c_timeGame);
+    gf_WpAuxSnap(lv_s, "pnc");
+    // TPS, cursor hidden: the six hide.
+    gf_WpAuxToggle(0);
+    Wait(0.5, c_timeGame);
+    gf_WpAuxSnap(lv_s, "tps");
+    // A stat / ability point award in TPS must not force the buttons back.
+    gf_SBDialogShowStatsButton(1);
+    gf_SBDialogShowAbilitiesButton(1);
+    Wait(0.2, c_timeGame);
+    gf_WpAuxSnap(lv_s, "tpsPoints");
+    // A middle click frees the cursor: the six show again.
+    gf_TpsMouseDown(1, gv_aBILITYCAMERA);
+    gf_TpsMouseUp(1, gv_aBILITYCAMERA);
+    Wait(0.2, c_timeGame);
+    gf_WpAuxSnap(lv_s, "free");
+    // A second middle click hides the cursor: the six hide.
+    gf_TpsMouseDown(1, gv_aBILITYCAMERA);
+    gf_TpsMouseUp(1, gv_aBILITYCAMERA);
+    Wait(0.2, c_timeGame);
+    gf_WpAuxSnap(lv_s, "tps2");
+    // Back to Point & Click: the six show.
+    gf_WpAuxToggle(1);
+    Wait(0.5, c_timeGame);
+    gf_WpAuxSnap(lv_s, "pnc2");
+}

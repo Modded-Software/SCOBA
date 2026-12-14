@@ -1,0 +1,70 @@
+// Module: systems/weapons/crosshair
+// The drawn TPS crosshair (REQ-WEAPONS R-WPN-40 to 44): a centre dot and four
+// solid arms in place of the stock cursor texture. The gap between the centre
+// and the arms follows the recoil spread (the same value the shot uses); all
+// five parts take the crosshair colours by kind. The cinematic crosshair
+// keeps its minimal pixel form (R-WPN-43). No part takes the mouse (R-TPS-85);
+// the show and hide stay with the reticle tick's rules.
+
+const int c_CROSSHAIR_ARMS = 4;
+const int c_CROSSHAIR_SIZE = 64;
+const int c_CROSSHAIR_MID = 32;
+const fixed c_GAP_MIN = 4.0;
+const fixed c_GAP_MAX = 26.0;
+const fixed c_GAP_SCALE = 300.0;
+
+int gv_crosshairDot;
+int[c_CROSSHAIR_ARMS] gv_crosshairArm;
+int[8] gv_crosshairGap;
+int gv_crosshairGapSets;
+
+// The panel is gv_reticleImage (core/globals); the dot and the arms hang off
+// it. Hooked once, as the cinematic reticle is.
+void gf_CrosshairHookup () {
+    int lv_i;
+
+    if (gv_reticleImage != c_invalidDialogControlId) {
+        return;
+    }
+    DialogControlHookupStandard(c_triggerControlTypePanel, c_UI_RETICLE_FRAME);
+    gv_reticleImage = DialogControlLastCreated();
+    DialogControlHookup(gv_reticleImage, c_triggerControlTypeImage, "Dot");
+    gv_crosshairDot = DialogControlLastCreated();
+    for (lv_i = 0; lv_i < c_CROSSHAIR_ARMS; lv_i += 1) {
+        DialogControlHookup(gv_reticleImage, c_triggerControlTypeImage, "Arm" + IntToString(lv_i));
+        gv_crosshairArm[lv_i] = DialogControlLastCreated();
+    }
+}
+
+// All five parts take the colour of lp_kind (R-WPN-42).
+void gf_CrosshairTint (int lp_player, int lp_kind) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    color lv_color = gf_ReticleColor(lp_kind);
+    int lv_i;
+
+    libNtve_gf_SetDialogItemColor(gv_crosshairDot, lv_color, lv_one);
+    for (lv_i = 0; lv_i < c_CROSSHAIR_ARMS; lv_i += 1) {
+        libNtve_gf_SetDialogItemColor(gv_crosshairArm[lv_i], lv_color, lv_one);
+    }
+}
+
+// The gap follows the spread (R-WPN-41): clamp(4 + spread * 300, 4, 26). The
+// arms move only when the gap changes by a whole unit. Arm0 above, Arm1 below,
+// Arm2 left, Arm3 right; the dot stays centred.
+void gf_CrosshairGap (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    fixed lv_gap = c_GAP_MIN + gv_recoilSpread[lp_player] * c_GAP_SCALE;
+    int lv_g;
+
+    lv_gap = MaxF(c_GAP_MIN, MinF(c_GAP_MAX, lv_gap));
+    lv_g = FixedToInt(lv_gap);
+    if (lv_g == gv_crosshairGap[lp_player]) {
+        return;
+    }
+    gv_crosshairGap[lp_player] = lv_g;
+    gv_crosshairGapSets += 1;
+    DialogControlSetPosition(gv_crosshairArm[0], lv_one, c_anchorTopLeft, c_CROSSHAIR_MID - 1, c_CROSSHAIR_MID - lv_g - 6);
+    DialogControlSetPosition(gv_crosshairArm[1], lv_one, c_anchorTopLeft, c_CROSSHAIR_MID - 1, c_CROSSHAIR_MID + lv_g);
+    DialogControlSetPosition(gv_crosshairArm[2], lv_one, c_anchorTopLeft, c_CROSSHAIR_MID - lv_g - 6, c_CROSSHAIR_MID - 1);
+    DialogControlSetPosition(gv_crosshairArm[3], lv_one, c_anchorTopLeft, c_CROSSHAIR_MID + lv_g, c_CROSSHAIR_MID - 1);
+}

@@ -81,7 +81,7 @@ Implements REQ-LANE-GATES.
   position. An idle Medic within `c_WAVE_MEDIC_SLACK` 1.5 of the spot gets no
   order.
 - Heal: the stock ability `MedivacHeal`, in the Medic's stock slot 3 and
-  button 6 (UnitData `Medic`; operator 2026-12-10, "stock-like"). Stock
+  button 6 (UnitData `Medic`; operator 2026-12-10). Stock
   values (liberty.sc2mod): 9 life a second for 0.33 energy a life,
   autocast on, autocast range 6, biological own and allied units. It
   differs from the old Medic heal: range 4 (not 2), a 15 degree facing
@@ -110,3 +110,21 @@ Implements REQ-LANE-GATES.
   heals), `medic_spread` (two Medics, two hurt Marines, distinct targets,
   both healed), plus lane, follow, cast, hurt, alone. Harness
   `herodrop_medic.galaxy` and `herodrop_medic_ai.galaxy`.
+
+## Idle orders (`scripts/app/systems/idle/idle_orders.galaxy`, REQ-LANE-GATES 6)
+
+- A tick every `c_IDLE_ORDERS_TICK` 1.0 game second loops the six seats
+  (`gf_RosterSeat(lane)`) and scans each player's living ground combat units
+  map-wide (`c_IDLE_ORDERS_SCAN` 200 from `gf_BaseAiCentre`), no structure,
+  air, missile, dead or hidden.
+- Skipped (own behavior): `gf_GateControlled` (hero / controlled),
+  `gf_WaveMedicIs`, `gf_AirCreepIs`, `gf_BaseAiUnitIsAi`, `gf_HireIsHired`,
+  `gf_SquadHired`, `gf_SquadInList`.
+- Only an idle unit (`UnitOrderCount == 0`) is ordered: `gf_GateFromX(unit,
+  gf_RosterLaneOf(owner))`, the lane advance toward the enemy. A unit with an
+  order keeps it.
+- Counters for tests: `gv_idleOrders` (advances given), `gv_idleScanned`.
+- In game: `herodrop` group `idle` (`herodrop_idle.galaxy`): `idle_advance`
+  (a direct step and the real periodic tick each order an idle Marine),
+  `idle_skip` (a busy Marine keeps its move; an idle wave Medic, a benched
+  squad Marine and the hidden hero take no order).

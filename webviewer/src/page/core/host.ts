@@ -7,11 +7,13 @@ import type { Rect, Vec3 } from './types';
 import { createCamera, type CameraRig } from './camera';
 import { byId, byIdAs } from './dom';
 import { ModelViewer } from './library';
+import Model from '@renderer/viewer/model';
 import type { RenderHost } from './context';
 import type { FormatModule, ViewerModel } from './plugin';
 import { createGround } from './render/ground';
 import { createOutline } from './render/outline';
 import { createPickBuffer } from './render/pickbuffer';
+import { createThumbnails } from './render/thumbnail';
 
 const BACKGROUND: Vec3 = [26 / 255, 26 / 255, 31 / 255];
 const LIGHT: Vec3 = [3000, -6000, 8000];
@@ -113,6 +115,18 @@ export function createHost(formats: readonly FormatModule[], setStatus: (text: s
     return format;
   }
 
+  // A model file drawn as a small thumbnail (R-VIEW-166); null when it cannot load.
+  const thumbnails = createThumbnails(viewer);
+  async function thumbnail(url: string, solver: (src: unknown) => unknown, sequence: number): Promise<string | null> {
+    try {
+      const resource = await viewer.load(url, solver);
+      return resource instanceof Model ? thumbnails.of(resource, sequence) : null;
+    } catch (e) {
+      console.warn('viewer: thumbnail not drawn:', url, e);
+      return null;
+    }
+  }
+
   return {
     viewer,
     scene,
@@ -127,6 +141,7 @@ export function createHost(formats: readonly FormatModule[], setStatus: (text: s
     rig,
     loadModel,
     formatOf,
+    thumbnail,
     reportUndrawn,
     resize: rig.resize,
     visibleRect,

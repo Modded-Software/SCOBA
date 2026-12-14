@@ -1,0 +1,143 @@
+// Module: loot/ui_confirm
+// Destroy on a ground drop (operator 2026-12-13: "destroy after a confirm
+// dialog"). A drag released outside every bag leaves the item where it was
+// and asks; only "Destroy" removes it. WoW StaticPopup DELETE_ITEM. Also the
+// drop aftermath used by loot_ui_drag: the slot Button re-pin and the
+// refused-drop error line.
+
+int gv_lootConfirmDialog;
+int gv_lootConfirmLabel;   // "Destroy this item?"
+int gv_lootConfirmName;    // the item name (and count), quality colour
+int gv_lootConfirmIcon;    // the item icon
+int gv_lootConfirmYes;
+int gv_lootConfirmNo;
+// Per player: the pending slot, item and count; item 0 = nothing pending.
+int[16] gv_lootConfirmPos;
+int[16] gv_lootConfirmItem;
+int[16] gv_lootConfirmCount;
+
+// The dialog (operator 2026-12-14: show the item icon; button text in two
+// rows). libNtve_gf_CreateDialogItemButton takes the tooltip first and the
+// shown text second; the shown text was cut off ("Destroy th...").
+void gf_LootConfirmCreate () {
+    color lv_grey = Color(100, 100, 100);
+
+    DialogCreate(440, 240, c_anchorCenter, 0, -120, false);
+    gv_lootConfirmDialog = DialogLastCreated();
+    libNtve_gf_CreateDialogItemImage(gv_lootConfirmDialog, 64, 64, c_anchorTopLeft, 40, 40, StringToText(""), c_LOOT_UI_EMPTY, c_triggerImageTypeNormal, false, lv_grey, c_triggerBlendModeNormal);
+    gv_lootConfirmIcon = DialogControlLastCreated();
+    libNtve_gf_CreateDialogItemLabel(gv_lootConfirmDialog, 280, 26, c_anchorTopLeft, 124, 40, StringToText("Destroy this item?"), lv_grey, false, 2.0);
+    gv_lootConfirmLabel = DialogControlLastCreated();
+    libNtve_gf_CreateDialogItemLabel(gv_lootConfirmDialog, 280, 40, c_anchorTopLeft, 124, 70, StringToText(""), lv_grey, false, 2.0);
+    gv_lootConfirmName = DialogControlLastCreated();
+    libNtve_gf_CreateDialogItemButton(gv_lootConfirmDialog, 170, 70, c_anchorBottomLeft, 40, 30, StringToText("Destroy the item"), StringToText("Destroy<n/>item"), "");
+    gv_lootConfirmYes = DialogControlLastCreated();
+    libNtve_gf_CreateDialogItemButton(gv_lootConfirmDialog, 170, 70, c_anchorBottomRight, 40, 30, StringToText("Keep the item"), StringToText("Keep<n/>item"), "");
+    gv_lootConfirmNo = DialogControlLastCreated();
+    DialogSetVisible(gv_lootConfirmDialog, PlayerGroupAll(), false);
+}
+
+bool gf_LootConfirmShown (int lp_player) {
+    return gv_lootConfirmItem[lp_player] != 0;
+}
+
+void gf_LootConfirmClose (int lp_player) {
+    gv_lootConfirmItem[lp_player] = 0;
+    gv_lootConfirmCount[lp_player] = 0;
+    gv_lootConfirmPos[lp_player] = -1;
+    DialogSetVisible(gv_lootConfirmDialog, PlayerGroupSingle(lp_player), false);
+}
+
+// Ask to destroy the item of lp_pos. An empty slot asks nothing.
+void gf_LootConfirmOpen (int lp_player, int lp_pos) {
+    int lv_item = gf_LootItem(lp_player, lp_pos);
+    int lv_count = gf_LootCount(lp_player, lp_pos);
+    string lv_name;
+
+    if (lv_item == 0) {
+        gf_LootConfirmClose(lp_player);
+        return;
+    }
+    gv_lootConfirmPos[lp_player] = lp_pos;
+    gv_lootConfirmItem[lp_player] = lv_item;
+    gv_lootConfirmCount[lp_player] = lv_count;
+    lv_name = gv_lootItems[lv_item].lv_name;
+    if (lv_count > 1) {
+        lv_name = lv_name + " x" + IntToString(lv_count);
+    }
+    libNtve_gf_SetDialogItemText(gv_lootConfirmName, StringToText(lv_name), PlayerGroupSingle(lp_player));
+    libNtve_gf_SetDialogItemColor(gv_lootConfirmName, gf_LootQualityColor(gv_lootItems[lv_item].lv_quality), PlayerGroupSingle(lp_player));
+    libNtve_gf_SetDialogItemImage(gv_lootConfirmIcon, gv_lootItems[lv_item].lv_icon, PlayerGroupSingle(lp_player));
+    DialogSetVisible(gv_lootConfirmDialog, PlayerGroupSingle(lp_player), true);
+}
+
+// "Destroy": remove the pending item if the slot still holds it (same item,
+// same count). Returns true when it was removed. Always closes.
+bool gf_LootConfirmYes (int lp_player) {
+    int lv_pos = gv_lootConfirmPos[lp_player];
+    bool lv_ok = gf_LootConfirmShown(lp_player);
+
+    if (lv_ok) {
+        lv_ok = gf_LootItem(lp_player, lv_pos) == gv_lootConfirmItem[lp_player] && gf_LootCount(lp_player, lv_pos) == gv_lootConfirmCount[lp_player];
+    }
+    if (lv_ok) {
+        gf_LootClear(lp_player, lv_pos);
+    }
+    gf_LootConfirmClose(lp_player);
+    gf_LootUIRefresh(lp_player);
+    return lv_ok;
+}
+
+// A Click on the dialog. Returns true when it was one of its buttons.
+bool gf_LootConfirmClick (int lp_player, int lp_control) {
+    if (lp_control == gv_lootConfirmYes) {
+        gf_LootConfirmYes(lp_player);
+        return true;
+    }
+    if (lp_control == gv_lootConfirmNo) {
+        gf_LootConfirmClose(lp_player);
+        return true;
+    }
+    return false;
+}
+
+// Pin every bag and paperdoll slot Button of a player back to its face.
+// Returns how many were off their face before (probe: a Button the engine
+// left elsewhere would cover another slot, operator 2026-12-13 "slots
+// become permanently unavailable"). Visibility follows the open bags.
+int gf_LootSlotsRehome (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_cid;
+    int lv_slot;
+    int lv_btn;
+    int lv_bad = 0;
+    bool lv_open;
+    bool lv_on;
+
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        if (lv_cid != c_LOOT_CID_BANK) {
+            lv_open = gf_LootCidOpen(lp_player, lv_cid);
+            for (lv_slot = 0; lv_slot < gv_lootSlots[lv_cid]; lv_slot += 1) {
+                lv_btn = gv_lootBagSlotBtn[lv_cid][lv_slot];
+                lv_on = lv_open && gv_lootBagItem[lp_player][lv_cid][lv_slot] > 0;
+                if (DialogControlGetRelativeControl(lv_btn, lp_player) != gv_lootBagFace[lv_cid][lv_slot] || DialogControlGetOffsetX(lv_btn, lp_player) != 0 || DialogControlGetOffsetY(lv_btn, lp_player) != 0 || DialogControlIsVisible(lv_btn, lp_player) != lv_on) {
+                    lv_bad += 1;
+                }
+                gf_LootSlotHome(lv_cid, lv_slot, lv_one);
+                gf_LootSlotShow(lp_player, lv_cid, lv_slot);
+            }
+        }
+    }
+    return lv_bad;
+}
+
+// The error line for a refused drop (WoW UIErrorsFrame).
+string gf_LootRefusedText (int lp_player, int lp_from, int lp_to) {
+    int lv_item = gf_LootItem(lp_player, lp_from);
+
+    if (gf_LootPosCid(lp_to) == c_LOOT_CID_DOLL) {
+        return gv_lootItems[lv_item].lv_name + " does not fit the " + gf_LootSlotName(gf_LootPosSlot(lp_to)) + " slot";
+    }
+    return "That item cannot go there";
+}
+

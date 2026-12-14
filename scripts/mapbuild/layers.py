@@ -22,10 +22,12 @@ from mapgen.cine_dot import apply as apply_cine_dot
 from mapgen.cinematic_expansion import clear as cine_clear
 from mapgen.doodad_occlusion import disable_doodad_occlusion, disable_unit_silhouettes
 from mapgen.footprints.build import apply_scaled_footprints
+from mapgen.hero_arrow import apply as apply_hero_arrow
 from mapgen.hurt_textures import apply as apply_hurt_textures
 from mapgen.melee_map import apply as apply_melee_map
 from mapgen.player_slots import apply as apply_player_slots
 from mapgen.props_expand import expand_props
+from mapgen.reload_icon import apply as apply_reload_icon
 from mapgen.rimfalls.build import apply_rim_falls
 from mapgen.spore_scale import scale_psi_destroyer, scale_spores, slow_psi_destroyer_animations
 from mapgen.squad_attack_status import apply as apply_squad_attack_status
@@ -204,6 +206,10 @@ ASSETS = Layer(
         Step("cinematic dot", on_map(apply_cine_dot), writes=("map:Ico/ScobaCineDot.dds",)),
         # R-ZONE-10: the flag of the zone markers on the minimap.
         Step("zone flag", on_map(apply_zone_flag), writes=("map:Ico/ScobaZoneFlag.dds",)),
+        # R-WPN-2: the magazine icon of the Weapon Reload button.
+        Step("reload icon", on_map(apply_reload_icon), writes=("map:Ico/ScobaReloadIcon.dds",)),
+        # The minimap hero direction arrow (operator 2026-12-13).
+        Step("hero arrow", on_map(apply_hero_arrow), writes=("map:Ico/ScobaHeroArrow.dds",)),
         # R-HURT-9: the blood, crack and arc textures of the damage indicators.
         Step("hurt textures", on_map(apply_hurt_textures), writes=("map:Ico/ScobaHurt*.dds",)),
         # R-BLD-20: one extraction for the generators below.

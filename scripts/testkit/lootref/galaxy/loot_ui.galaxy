@@ -1,0 +1,469 @@
+// Module: loot/ui
+// The loot frames (SPEC-LOOT-UI 6, 11, 12, 13): creation and drawing from the
+// backend state. Hover, carry and tooltip live in loot_ui_tip/loot_ui_carry;
+// the event triggers in loot_ui_input. What the frames look like is an
+// operator check; visibility, images and positions are the test's.
+
+const int c_LOOT_UI_SLOT = 48;
+const int c_LOOT_UI_GAP = 4;
+const int c_LOOT_UI_BORDER = 8;
+const int c_LOOT_UI_TITLE = 20;
+const int c_LOOT_UI_COLS = 4;
+const int c_LOOT_UI_DOLLCOLS = 2;
+const int c_LOOT_UI_DOLLLABEL = 80;
+const int c_LOOT_UI_SCREENW = 2133;
+const int c_LOOT_UI_SCREENH = 1200;
+const int c_LOOT_UI_BARLIFT = 20;
+const int c_LOOT_UI_TIPW = 300;
+const int c_LOOT_UI_TIPH = 250;
+const int c_LOOT_UI_TIPLINES = 12;
+const int c_LOOT_UI_TIPGAP = 4;
+const string c_LOOT_UI_EMPTY = "Assets\\Textures\\btn-border-queue-trainingslot01-disabled.dds";
+
+int gv_lootBagBarDialog;
+int[5] gv_lootBagBarButton;
+int[7] gv_lootBagDialog;
+int[7] gv_lootBagW;
+int[7][32] gv_lootBagFace;     // the fixed slot face inside the bag frame
+int[7][32] gv_lootBagSlotBtn;  // the top-level draggable slot Button
+int[7][32] gv_lootBagSlotIcon;
+int[7][32] gv_lootBagSlotCount;
+int[7] gv_lootBagTitle;        // the frame title label
+int[32] gv_lootDollLabel;      // the slot name beside each paperdoll slot
+int gv_lootWinDialog;
+int[4] gv_lootWinBtn;
+int[4] gv_lootWinIcon;
+int[4] gv_lootWinCount;
+int gv_lootWinMoneyLabel;
+int gv_lootWinCloseBtn;
+int gv_lootWinPager;
+int gv_lootRollDialog;
+int[4] gv_lootRollIcon;
+int[4] gv_lootRollNeed;
+int[4] gv_lootRollGreed;
+int[4] gv_lootRollPassBtn;
+int gv_lootMasterDialog;
+int[4] gv_lootMasterBtn;
+int gv_lootHistDialog;
+int[40] gv_lootHistLabel;
+int[5] gv_lootBankDialog;
+int[5][24] gv_lootBankSlot;
+int[5][24] gv_lootBankIcon;
+int gv_lootTipDialog;
+int[12] gv_lootTipLine;
+int gv_lootScreenW;
+int gv_lootScreenH;
+
+// Per-player hover state, indexed by EventPlayer (0..15).
+int[16] gv_lootHoverCtl;      // the control under the pointer, 0 none
+int[16] gv_lootHoverPos;      // its slot position, -1 none
+int[16] gv_lootHoverCount;
+
+// Design size of the layout frames (bag spawn, tooltip edge flip only). The
+// engine gives no width of the layout container (DialogControlGetWidth on
+// the hooked container is a script error, run loot/2026-12-13 19.06.10).
+void gf_LootScreenSize () {
+    gv_lootScreenW = c_LOOT_UI_SCREENW;
+    gv_lootScreenH = c_LOOT_UI_SCREENH;
+}
+
+int gf_LootCols (int lp_cid) {
+    if (lp_cid == c_LOOT_CID_DOLL) {
+        return c_LOOT_UI_DOLLCOLS;
+    }
+    return c_LOOT_UI_COLS;
+}
+
+// One column: a slot, and on the paperdoll its slot name beside it.
+int gf_LootColStride (int lp_cid) {
+    if (lp_cid == c_LOOT_CID_DOLL) {
+        return c_LOOT_UI_SLOT + c_LOOT_UI_GAP + c_LOOT_UI_DOLLLABEL;
+    }
+    return c_LOOT_UI_SLOT + c_LOOT_UI_GAP;
+}
+
+// The frame title: what the container is.
+string gf_LootBagName (int lp_cid) {
+    if (lp_cid == c_LOOT_CID_DOLL) {
+        return "Equipment";
+    }
+    if (lp_cid == 0) {
+        return "Backpack (" + IntToString(gv_lootSlots[0]) + " slots)";
+    }
+    return "Bag " + IntToString(lp_cid) + " (" + IntToString(gv_lootSlots[lp_cid]) + " slots)";
+}
+
+// Local top-left of a slot inside its bag frame (one geometry function).
+int gf_LootSlotLocalX (int lp_cid, int lp_slot) {
+    return c_LOOT_UI_BORDER + ModI(lp_slot, gf_LootCols(lp_cid)) * gf_LootColStride(lp_cid);
+}
+
+int gf_LootSlotLocalY (int lp_cid, int lp_slot) {
+    return c_LOOT_UI_BORDER + c_LOOT_UI_TITLE + (lp_slot / gf_LootCols(lp_cid)) * (c_LOOT_UI_SLOT + c_LOOT_UI_GAP);
+}
+
+int gf_LootBarW () {
+    return 5 * (c_LOOT_UI_SLOT + c_LOOT_UI_GAP) + c_LOOT_UI_BORDER * 2;
+}
+
+void gf_LootSlotButton (int lp_dialog, int lp_x, int lp_y) {
+    libNtve_gf_CreateDialogItemButton(lp_dialog, c_LOOT_UI_SLOT, c_LOOT_UI_SLOT, c_anchorTopLeft, lp_x, lp_y, StringToText(""), StringToText(""), c_LOOT_UI_EMPTY);
+}
+
+// An image or label inside a hooked panel that never takes the mouse, so the
+// slot button under it gets the enter, exit and click events.
+int gf_LootPanelChild (int lp_panel, int lp_type, int lp_w, int lp_h, int lp_x, int lp_y) {
+    playergroup lv_all = PlayerGroupAll();
+    int lv_c;
+
+    DialogControlCreateInPanel(lp_panel, lp_type);
+    lv_c = DialogControlLastCreated();
+    DialogControlSetSize(lv_c, lv_all, lp_w, lp_h);
+    DialogControlSetPosition(lv_c, lv_all, c_anchorTopLeft, lp_x, lp_y);
+    libNtve_gf_SetDialogItemAcceptMouse(lv_c, false, lv_all);
+    if (lp_type == c_triggerControlTypeImage) {
+        libNtve_gf_SetDialogItemImageType(lv_c, c_triggerImageTypeNormal, lv_all);
+    }
+    return lv_c;
+}
+
+// Pin a top-level slot Button onto its face (creation, and the snap back
+// after an engine drag). The layout engine keeps it there while the bag is
+// dragged, like the tooltip on its slot.
+void gf_LootSlotHome (int lp_cid, int lp_slot, playergroup lp_players) {
+    DialogControlSetPositionRelative(gv_lootBagSlotBtn[lp_cid][lp_slot], lp_players, c_anchorTopLeft, gv_lootBagFace[lp_cid][lp_slot], c_anchorTopLeft, 0, 0);
+}
+
+// Is a bag or the paperdoll open for a player?
+bool gf_LootCidOpen (int lp_player, int lp_cid) {
+    if (lp_cid == c_LOOT_CID_DOLL) {
+        return gv_lootDollOpen[lp_player];
+    }
+    if (lp_cid >= 0 && lp_cid <= 4) {
+        return gv_lootBagOpen[lp_player][lp_cid];
+    }
+    return false;
+}
+
+// A slot Button is shown only while its bag is open and it holds an item
+// (operator 2026-12-13: empty slots invisible and not draggable). An empty
+// slot is its face, which takes the hover so it stays a drop target. The
+// Buttons are top-level, so the bag's visibility does not reach them.
+void gf_LootSlotShow (int lp_player, int lp_cid, int lp_slot) {
+    bool lv_on = gf_LootCidOpen(lp_player, lp_cid) && gv_lootBagItem[lp_player][lp_cid][lp_slot] > 0;
+
+    DialogControlSetVisible(gv_lootBagSlotBtn[lp_cid][lp_slot], PlayerGroupSingle(lp_player), lv_on);
+}
+
+void gf_LootSlotsShow (int lp_player, int lp_cid) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < gv_lootSlots[lp_cid]; lv_i += 1) {
+        gf_LootSlotShow(lp_player, lp_cid, lv_i);
+    }
+}
+
+// One bag frame: a draggable layout Control hooked by name and sized here,
+// holding the fixed slot faces (build.py SLOT_FACE). The draggable slot
+// Buttons are top-level layout frames (build.py SLOT_BUTTON) pinned to the
+// faces. The engine drags the frame and each slot Button.
+void gf_LootBagFrameCreate (int lp_cid) {
+    playergroup lv_all = PlayerGroupAll();
+    int lv_cols = gf_LootCols(lp_cid);
+    int lv_rows = (gv_lootSlots[lp_cid] + lv_cols - 1) / lv_cols;
+    int lv_width = c_LOOT_UI_BORDER * 2 + lv_cols * gf_LootColStride(lp_cid) - c_LOOT_UI_GAP;
+    int lv_height = c_LOOT_UI_BORDER * 2 + c_LOOT_UI_TITLE + lv_rows * c_LOOT_UI_SLOT + (lv_rows - 1) * c_LOOT_UI_GAP;
+    int lv_barTopY = gv_lootScreenH - c_LOOT_UI_BARLIFT - (c_LOOT_UI_SLOT + c_LOOT_UI_BORDER * 2);
+    int lv_spawnX = 40;
+    int lv_spawnY = 300;
+    int lv_centerX;
+    int lv_i;
+    string lv_name = "LootBag" + IntToString(lp_cid);
+    string lv_path;
+    string lv_btn;
+
+    if (lp_cid == c_LOOT_CID_DOLL) {
+        lv_name = "LootDoll";
+    }
+    if (lp_cid <= 4) {
+        lv_centerX = gv_lootScreenW / 2 - gf_LootBarW() / 2 + c_LOOT_UI_BORDER + lp_cid * (c_LOOT_UI_SLOT + c_LOOT_UI_GAP) + c_LOOT_UI_SLOT / 2;
+        lv_spawnX = lv_centerX - lv_width / 2;
+        lv_spawnY = lv_barTopY - 6 - lv_height;
+    }
+    lv_path = "UIContainer/FullscreenUpperContainer/" + lv_name;
+    gv_lootBagDialog[lp_cid] = DialogControlHookupStandard(c_triggerControlTypeButton, lv_path);
+    gv_lootBagW[lp_cid] = lv_width;
+    DialogControlSetSize(gv_lootBagDialog[lp_cid], lv_all, lv_width, lv_height);
+    DialogControlSetPosition(gv_lootBagDialog[lp_cid], lv_all, c_anchorTopLeft, lv_spawnX, lv_spawnY);
+    gv_lootBagTitle[lp_cid] = DialogControlHookupStandard(c_triggerControlTypeLabel, lv_path + "/Title");
+    libNtve_gf_SetDialogItemText(gv_lootBagTitle[lp_cid], StringToText(gf_LootBagName(lp_cid)), lv_all);
+    for (lv_i = 0; lv_i < gv_lootSlots[lp_cid]; lv_i += 1) {
+        gv_lootBagFace[lp_cid][lv_i] = DialogControlHookupStandard(c_triggerControlTypeImage, lv_path + "/Face" + IntToString(lv_i));
+        DialogControlSetPosition(gv_lootBagFace[lp_cid][lv_i], lv_all, c_anchorTopLeft, gf_LootSlotLocalX(lp_cid, lv_i), gf_LootSlotLocalY(lp_cid, lv_i));
+        if (lp_cid == c_LOOT_CID_DOLL) {
+            gv_lootDollLabel[lv_i] = DialogControlHookupStandard(c_triggerControlTypeLabel, lv_path + "/DollName" + IntToString(lv_i));
+            DialogControlSetPosition(gv_lootDollLabel[lv_i], lv_all, c_anchorTopLeft, gf_LootSlotLocalX(lp_cid, lv_i) + c_LOOT_UI_SLOT + c_LOOT_UI_GAP, gf_LootSlotLocalY(lp_cid, lv_i) + 14);
+            libNtve_gf_SetDialogItemText(gv_lootDollLabel[lv_i], StringToText(gf_LootSlotName(lv_i)), lv_all);
+        }
+        lv_btn = lv_path + "Slot" + IntToString(lv_i);
+        gv_lootBagSlotBtn[lp_cid][lv_i] = DialogControlHookupStandard(c_triggerControlTypeButton, lv_btn);
+        gv_lootBagSlotIcon[lp_cid][lv_i] = DialogControlHookupStandard(c_triggerControlTypeImage, lv_btn + "/Icon");
+        gv_lootBagSlotCount[lp_cid][lv_i] = DialogControlHookupStandard(c_triggerControlTypeLabel, lv_btn + "/Count");
+        gf_LootSlotHome(lp_cid, lv_i, lv_all);
+    }
+    DialogControlSetVisible(gv_lootBagDialog[lp_cid], lv_all, false);
+    for (lv_i = 0; lv_i < gv_lootSlots[lp_cid]; lv_i += 1) {
+        DialogControlSetVisible(gv_lootBagSlotBtn[lp_cid][lv_i], lv_all, false);
+    }
+}
+
+void gf_LootBagBarCreate () {
+    int lv_i;
+
+    DialogCreate(gf_LootBarW(), c_LOOT_UI_SLOT + c_LOOT_UI_BORDER * 2, c_anchorBottom, 0, c_LOOT_UI_BARLIFT, false);
+    gv_lootBagBarDialog = DialogLastCreated();
+    DialogSetImageVisible(gv_lootBagBarDialog, false);
+    for (lv_i = 0; lv_i < 5; lv_i += 1) {
+        gf_LootSlotButton(gv_lootBagBarDialog, c_LOOT_UI_BORDER + lv_i * (c_LOOT_UI_SLOT + c_LOOT_UI_GAP), c_LOOT_UI_BORDER);
+        gv_lootBagBarButton[lv_i] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemBackgroundVisible(gv_lootBagBarButton[lv_i], false, PlayerGroupAll());
+        libNtve_gf_SetDialogItemBorderVisible(gv_lootBagBarButton[lv_i], false, PlayerGroupAll());
+    }
+    DialogSetVisible(gv_lootBagBarDialog, PlayerGroupAll(), true);
+}
+
+void gf_LootWinCreate () {
+    int lv_i;
+    int lv_y;
+
+    DialogCreate(220, 240, c_anchorTopLeft, 40, 40, false);
+    gv_lootWinDialog = DialogLastCreated();
+    libNtve_gf_CreateDialogItemLabel(gv_lootWinDialog, 200, 18, c_anchorTopLeft, 8, 8, StringToText("Loot"), Color(100, 100, 100), false, 2.0);
+    for (lv_i = 0; lv_i < c_LOOT_PAGE; lv_i += 1) {
+        lv_y = 30 + lv_i * (c_LOOT_UI_SLOT + c_LOOT_UI_GAP);
+        gf_LootSlotButton(gv_lootWinDialog, 8, lv_y);
+        gv_lootWinBtn[lv_i] = DialogControlLastCreated();
+        libNtve_gf_CreateDialogItemImage(gv_lootWinDialog, c_LOOT_UI_SLOT - 4, c_LOOT_UI_SLOT - 4, c_anchorTopLeft, 10, lv_y + 2, StringToText(""), c_LOOT_UI_EMPTY, c_triggerImageTypeNormal, false, Color(100, 100, 100), c_triggerBlendModeNormal);
+        gv_lootWinIcon[lv_i] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemAcceptMouse(gv_lootWinIcon[lv_i], false, PlayerGroupAll());
+        libNtve_gf_CreateDialogItemLabel(gv_lootWinDialog, 150, c_LOOT_UI_SLOT, c_anchorTopLeft, 50, lv_y, StringToText(""), Color(100, 100, 100), false, 1.5);
+        gv_lootWinCount[lv_i] = DialogControlLastCreated();
+    }
+    libNtve_gf_CreateDialogItemLabel(gv_lootWinDialog, 200, 18, c_anchorTopLeft, 8, 200, StringToText(""), Color(100, 100, 100), false, 1.5);
+    gv_lootWinMoneyLabel = DialogControlLastCreated();
+    libNtve_gf_CreateDialogItemButton(gv_lootWinDialog, 60, 20, c_anchorTopLeft, 8, 218, StringToText("Close"), StringToText("Close"), "");
+    gv_lootWinCloseBtn = DialogControlLastCreated();
+    libNtve_gf_CreateDialogItemButton(gv_lootWinDialog, 60, 20, c_anchorTopLeft, 140, 218, StringToText("Next page"), StringToText("Page"), "");
+    gv_lootWinPager = DialogControlLastCreated();
+    DialogSetVisible(gv_lootWinDialog, PlayerGroupAll(), false);
+}
+
+// The item tooltip (WoW GameTooltip): a dark panel of coloured text lines.
+void gf_LootTipCreate () {
+    playergroup lv_all = PlayerGroupAll();
+    int lv_i;
+    int lv_img;
+
+    gv_lootTipDialog = DialogControlHookupStandard(c_triggerControlTypePanel, "UIContainer/FullscreenUpperContainer/LootTip");
+    DialogControlSetSize(gv_lootTipDialog, lv_all, c_LOOT_UI_TIPW, c_LOOT_UI_TIPH);
+    lv_img = gf_LootPanelChild(gv_lootTipDialog, c_triggerControlTypeImage, c_LOOT_UI_TIPW, c_LOOT_UI_TIPH, 0, 0);
+    libNtve_gf_SetDialogItemImage(lv_img, "Assets\\Textures\\white.dds", lv_all);
+    libNtve_gf_SetDialogItemColor(lv_img, Color(10, 10, 12), lv_all);
+    for (lv_i = 0; lv_i < c_LOOT_UI_TIPLINES; lv_i += 1) {
+        gv_lootTipLine[lv_i] = gf_LootPanelChild(gv_lootTipDialog, c_triggerControlTypeLabel, c_LOOT_UI_TIPW - 20, 18, 12, 12 + lv_i * 20);
+    }
+    DialogControlSetVisible(gv_lootTipDialog, lv_all, false);
+}
+
+void gf_LootRollCreate () {
+    int lv_i;
+    int lv_y;
+
+    DialogCreate(260, 200, c_anchorTop, 0, 60, false);
+    gv_lootRollDialog = DialogLastCreated();
+    for (lv_i = 0; lv_i < c_LOOT_PAGE; lv_i += 1) {
+        lv_y = 8 + lv_i * (c_LOOT_UI_SLOT + c_LOOT_UI_GAP);
+        libNtve_gf_CreateDialogItemImage(gv_lootRollDialog, c_LOOT_UI_SLOT, c_LOOT_UI_SLOT, c_anchorTopLeft, 8, lv_y, StringToText(""), "", c_triggerImageTypeNormal, false, Color(100, 100, 100), c_triggerBlendModeNormal);
+        gv_lootRollIcon[lv_i] = DialogControlLastCreated();
+        libNtve_gf_CreateDialogItemButton(gv_lootRollDialog, 50, 24, c_anchorTopLeft, 60, lv_y, StringToText("Need"), StringToText("Need"), "");
+        gv_lootRollNeed[lv_i] = DialogControlLastCreated();
+        libNtve_gf_CreateDialogItemButton(gv_lootRollDialog, 50, 24, c_anchorTopLeft, 115, lv_y, StringToText("Greed"), StringToText("Greed"), "");
+        gv_lootRollGreed[lv_i] = DialogControlLastCreated();
+        libNtve_gf_CreateDialogItemButton(gv_lootRollDialog, 50, 24, c_anchorTopLeft, 170, lv_y, StringToText("Pass"), StringToText("Pass"), "");
+        gv_lootRollPassBtn[lv_i] = DialogControlLastCreated();
+    }
+    DialogSetVisible(gv_lootRollDialog, PlayerGroupAll(), false);
+}
+
+void gf_LootMasterCreate () {
+    int lv_i;
+
+    DialogCreate(220, 180, c_anchorTop, 0, 60, false);
+    gv_lootMasterDialog = DialogLastCreated();
+    for (lv_i = 0; lv_i < c_LOOT_PAGE; lv_i += 1) {
+        libNtve_gf_CreateDialogItemButton(gv_lootMasterDialog, 200, 30, c_anchorTopLeft, 8, 8 + lv_i * 34, StringToText("Give"), StringToText("Give"), "");
+        gv_lootMasterBtn[lv_i] = DialogControlLastCreated();
+    }
+    DialogSetVisible(gv_lootMasterDialog, PlayerGroupAll(), false);
+}
+
+void gf_LootHistCreate () {
+    int lv_i;
+
+    DialogCreate(320, 400, c_anchorRight, 20, 0, false);
+    gv_lootHistDialog = DialogLastCreated();
+    for (lv_i = 0; lv_i < c_LOOT_MAXHIST; lv_i += 1) {
+        libNtve_gf_CreateDialogItemLabel(gv_lootHistDialog, 300, 16, c_anchorTopLeft, 8, 8 + lv_i * 16, StringToText(""), Color(100, 100, 100), false, 1.0);
+        gv_lootHistLabel[lv_i] = DialogControlLastCreated();
+    }
+    DialogSetVisible(gv_lootHistDialog, PlayerGroupAll(), false);
+}
+
+// One bank dialog per player (each player sees only its own).
+void gf_LootBankCreate (int lp_player) {
+    int lv_i;
+    int lv_x;
+    int lv_y;
+    int lv_cols = 6;
+    int lv_rows = 4;
+    int lv_width = c_LOOT_UI_BORDER * 2 + lv_cols * c_LOOT_UI_SLOT + (lv_cols - 1) * c_LOOT_UI_GAP;
+    int lv_height = c_LOOT_UI_BORDER * 2 + lv_rows * c_LOOT_UI_SLOT + (lv_rows - 1) * c_LOOT_UI_GAP;
+
+    DialogCreate(lv_width, lv_height, c_anchorLeft, 20, 0, false);
+    gv_lootBankDialog[lp_player] = DialogLastCreated();
+    for (lv_i = 0; lv_i < gv_lootSlots[c_LOOT_CID_BANK]; lv_i += 1) {
+        lv_x = c_LOOT_UI_BORDER + ModI(lv_i, lv_cols) * (c_LOOT_UI_SLOT + c_LOOT_UI_GAP);
+        lv_y = c_LOOT_UI_BORDER + (lv_i / lv_cols) * (c_LOOT_UI_SLOT + c_LOOT_UI_GAP);
+        gf_LootSlotButton(gv_lootBankDialog[lp_player], lv_x, lv_y);
+        gv_lootBankSlot[lp_player][lv_i] = DialogControlLastCreated();
+        libNtve_gf_CreateDialogItemImage(gv_lootBankDialog[lp_player], c_LOOT_UI_SLOT - 4, c_LOOT_UI_SLOT - 4, c_anchorTopLeft, lv_x + 2, lv_y + 2, StringToText(""), c_LOOT_UI_EMPTY, c_triggerImageTypeNormal, false, Color(100, 100, 100), c_triggerBlendModeNormal);
+        gv_lootBankIcon[lp_player][lv_i] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemAcceptMouse(gv_lootBankIcon[lp_player][lv_i], false, PlayerGroupAll());
+    }
+    DialogSetVisible(gv_lootBankDialog[lp_player], PlayerGroupAll(), false);
+}
+
+void gf_LootUICreate () {
+    int lv_p;
+    int lv_cid;
+
+    gf_LootScreenSize();
+    gf_LootBagBarCreate();
+    gf_LootWinCreate();
+    gf_LootRollCreate();
+    gf_LootMasterCreate();
+    gf_LootHistCreate();
+    for (lv_cid = 0; lv_cid <= 4; lv_cid += 1) {
+        gf_LootBagFrameCreate(lv_cid);
+    }
+    gf_LootBagFrameCreate(c_LOOT_CID_DOLL);
+    for (lv_p = 1; lv_p <= c_LOOT_PLAYERS; lv_p += 1) {
+        gf_LootBankCreate(lv_p);
+    }
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_lootHoverPos[lv_p] = -1;
+    }
+    // The tooltip is created last so it draws above every frame.
+    gf_LootTipCreate();
+}
+
+// The icon control of a slot position (bags, paperdoll, bank), 0 none.
+int gf_LootSlotIconCtl (int lp_player, int lp_pos) {
+    int lv_cid = gf_LootPosCid(lp_pos);
+
+    if (!gf_LootPosValid(lp_pos)) {
+        return 0;
+    }
+    if (lv_cid == c_LOOT_CID_BANK) {
+        return gv_lootBankIcon[lp_player][gf_LootPosSlot(lp_pos)];
+    }
+    return gv_lootBagSlotIcon[lv_cid][gf_LootPosSlot(lp_pos)];
+}
+
+// Draw one slot: an item (0 = empty) with a count and a tint. The hover
+// preview draws the carried item the same way (loot_ui_carry).
+void gf_LootSlotDraw (int lp_player, int lp_pos, int lp_item, int lp_count, color lp_tint) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_cid = gf_LootPosCid(lp_pos);
+    int lv_icon = gf_LootSlotIconCtl(lp_player, lp_pos);
+    int lv_label;
+    string lv_img = c_LOOT_UI_EMPTY;
+    string lv_n = "";
+
+    if (lv_icon == 0) {
+        return;
+    }
+    if (lp_item > 0) {
+        lv_img = gv_lootItems[lp_item].lv_icon;
+    }
+    libNtve_gf_SetDialogItemImage(lv_icon, lv_img, lv_one);
+    libNtve_gf_SetDialogItemColor(lv_icon, lp_tint, lv_one);
+    if (lv_cid == c_LOOT_CID_BANK) {
+        return;
+    }
+    gf_LootSlotShow(lp_player, lv_cid, gf_LootPosSlot(lp_pos));
+    if (lp_count > 1) {
+        lv_n = IntToString(lp_count);
+    }
+    lv_label = gv_lootBagSlotCount[lv_cid][gf_LootPosSlot(lp_pos)];
+    libNtve_gf_SetDialogItemText(lv_label, StringToText(lv_n), lv_one);
+}
+
+void gf_LootSlotDrawState (int lp_player, int lp_pos) {
+    gf_LootSlotDraw(lp_player, lp_pos, gf_LootItem(lp_player, lp_pos), gf_LootCount(lp_player, lp_pos), Color(100, 100, 100));
+}
+
+// Redraw every frame of a player from the backend state.
+void gf_LootUIRefresh (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_cid;
+    int lv_slot;
+    int lv_item;
+    int lv_i;
+    int lv_index;
+    string lv_icon;
+    text lv_line;
+
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        for (lv_slot = 0; lv_slot < gv_lootSlots[lv_cid]; lv_slot += 1) {
+            gf_LootSlotDrawState(lp_player, gf_LootPos(lv_cid, lv_slot));
+        }
+    }
+    for (lv_i = 0; lv_i < c_LOOT_PAGE; lv_i += 1) {
+        lv_index = gv_lootPage[lp_player] * c_LOOT_PAGE + lv_i;
+        lv_icon = c_LOOT_UI_EMPTY;
+        lv_line = StringToText("");
+        if (lv_index < gv_lootN[lp_player] && !gv_lootEntryTaken[lp_player][lv_index]) {
+            lv_item = gv_lootEntryItem[lp_player][lv_index];
+            lv_icon = gv_lootItems[lv_item].lv_icon;
+            lv_line = StringToText(gv_lootItems[lv_item].lv_name + " x" + IntToString(gv_lootEntryQty[lp_player][lv_index]));
+        }
+        libNtve_gf_SetDialogItemText(gv_lootWinCount[lv_i], lv_line, lv_one);
+        libNtve_gf_SetDialogItemImage(gv_lootWinIcon[lv_i], lv_icon, lv_one);
+    }
+    libNtve_gf_SetDialogItemText(gv_lootWinMoneyLabel, StringToText(gf_LootMoneyText(lp_player)), lv_one);
+    for (lv_i = 0; lv_i < c_LOOT_MAXHIST; lv_i += 1) {
+        lv_line = StringToText("");
+        if (lv_i < gv_lootHistN[lp_player]) {
+            lv_line = StringToText(gv_lootHistText[lp_player][lv_i]);
+        }
+        libNtve_gf_SetDialogItemText(gv_lootHistLabel[lv_i], lv_line, lv_one);
+    }
+}
+
+void gf_LootWinShow (int lp_player) {
+    gf_LootUIRefresh(lp_player);
+    DialogSetVisible(gv_lootWinDialog, PlayerGroupSingle(lp_player), true);
+    if (gv_lootMethod[lp_player] == c_LOOT_METHOD_GROUP || gv_lootMethod[lp_player] == c_LOOT_METHOD_NBG) {
+        DialogSetVisible(gv_lootRollDialog, PlayerGroupSingle(lp_player), true);
+    }
+    if (gv_lootMethod[lp_player] == c_LOOT_METHOD_MASTER && gv_lootMaster[lp_player] == lp_player) {
+        DialogSetVisible(gv_lootMasterDialog, PlayerGroupSingle(lp_player), true);
+    }
+}
+
+void gf_LootWinHide (int lp_player) {
+    DialogSetVisible(gv_lootWinDialog, PlayerGroupSingle(lp_player), false);
+    DialogSetVisible(gv_lootRollDialog, PlayerGroupSingle(lp_player), false);
+    DialogSetVisible(gv_lootMasterDialog, PlayerGroupSingle(lp_player), false);
+}

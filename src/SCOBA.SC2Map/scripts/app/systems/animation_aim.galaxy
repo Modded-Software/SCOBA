@@ -205,6 +205,11 @@ void gf_AnimAimPitchTick (int lp_player) {
     if (!gv_animAimUpperOn[lp_player]) {
         return;
     }
+    // The reload owns the upper bracket for the cast (weapons/magazine); do not
+    // re-play the aim pose over it.
+    if (gv_magReloading[lp_player]) {
+        return;
+    }
     lv_hero = gv_tPSUNIT[lp_player];
     if (!UnitIsValid(lv_hero)) {
         return;
@@ -298,6 +303,9 @@ void gf_AnimTargetPitchApply (int lp_player, int lp_step) {
     string lv_clip;
 
     if (gv_aIMACTIVE[lp_player]) {
+        return;
+    }
+    if (gv_magReloading[lp_player]) {
         return;
     }
     if (lp_step == gv_animTargetPitchStep[lp_player]) {

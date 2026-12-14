@@ -1,0 +1,105 @@
+// Weapon mechanics harness: the recoil and dispersion scenarios (REQ-WEAPONS
+// R-WPN-30 to 34). The stance ordering, the burst growth and recovery, the
+// unchanged camera, and Kerrigan's unperturbed shot.
+
+void gf_WpRecoilSnap (string lp_section, string lp_tag) {
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Index", gv_recoilShots[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "ShotCount", gv_recoilShotCount[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Steps", gv_recoilSteps[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Spread10000", FixedToInt(gv_recoilSpread[1] * 10000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CalcSpread10000", FixedToInt(gf_RecoilSpreadOf(1, gv_recoilShots[1]) * 10000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Stance", gv_recoilStance[1]);
+    // The camera must not move from shooting (operator 2026-12-12): bank the
+    // engine pitch/yaw so the profile asserts the burst leaves them unchanged.
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamPitch1000", FixedToInt(CameraGetPitch(1) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "CamYaw1000", FixedToInt(CameraGetYaw(1) * 1000.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Deviated", gv_aimPickDeviated);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "FireShots", gv_aimFireShots);
+    BankSave(gv_dbgBank);
+}
+
+// R-WPN-30, 31: the spread orders standing <= slow < moving < airborne.
+void gf_WpRecoilStances (string lp_s) {
+    gf_RecoilReset(1);
+    gv_kEYFORWARD[1] = false;
+    gv_slowRamp[1] = 0.0;
+    gv_jumpPhase[1] = c_JUMP_NONE;
+    gf_RecoilStep(1);
+    gf_WpRecoilSnap(lp_s, "stand");
+    // The slow walk stands in for the crouch: a movement key with the ramp
+    // full reads the duck stance (the standing spread).
+    gv_kEYFORWARD[1] = true;
+    gv_slowRamp[1] = 1.0;
+    gf_RecoilStep(1);
+    gf_WpRecoilSnap(lp_s, "slow");
+    // Moving: the key held, the ramp empty.
+    gv_slowRamp[1] = 0.0;
+    gf_RecoilStep(1);
+    gf_WpRecoilSnap(lp_s, "move");
+    // Airborne: the jump in the air.
+    gv_jumpPhase[1] = c_JUMP_AIR;
+    gf_RecoilStep(1);
+    gf_WpRecoilSnap(lp_s, "air");
+    gv_jumpPhase[1] = c_JUMP_NONE;
+    gv_kEYFORWARD[1] = false;
+    gf_RecoilStep(1);
+}
+
+// R-WPN-30, 32: a burst grows the spread; a pause recovers it. The camera stays
+// put (no kick, operator 2026-12-12).
+void gf_WpRecoilBurst (string lp_s) {
+    unit lv_enemy;
+    int lv_i;
+
+    gf_RecoilReset(1);
+    lv_enemy = gf_DbgSpawnOne(lp_s, 5.0, 500.0);
+    gf_WpAim(lp_s, lv_enemy);
+    gf_WpRecoilSnap(lp_s, "pre");
+    for (lv_i = 0; lv_i < 8; lv_i += 1) {
+        gf_AimShotPress(1);
+        // Faster than the 0.4 s recovery pause, so the index accumulates.
+        if (lv_i < 7) {
+            Wait(0.18, c_timeGame);
+        }
+    }
+    gf_WpRecoilSnap(lp_s, "burst");
+    gf_TpsMouseUp(1, gv_fIRE);
+    gf_AimEnd(1);
+    Wait(0.8, c_timeGame);
+    gf_WpRecoilSnap(lp_s, "settle");
+    Wait(0.7, c_timeGame);
+    gf_WpRecoilSnap(lp_s, "rest");
+    gf_DbgClearEnemies();
+}
+
+// R-WPN-34: Kerrigan's aim shot is unperturbed.
+void gf_WpRecoilOther (string lp_s) {
+    unit lv_enemy;
+    int lv_shots;
+
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(0.5, c_timeGame);
+    gf_RecoilReset(1);
+    lv_enemy = gf_DbgSpawnOne(lp_s, 5.0, 500.0);
+    gf_WpAim(lp_s, lv_enemy);
+    lv_shots = gv_aimShotEffectEvents;
+    gf_AimShotPress(1);
+    gf_DbgWaitShot(lv_shots);
+    Wait(0.25, c_timeGame);
+    gf_WpRecoilSnap(lp_s, "kerr");
+    gf_TpsMouseUp(1, gv_fIRE);
+    gf_AimEnd(1);
+    gf_DbgClearEnemies();
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+}
+
+void gf_WpRecoil () {
+    string lv_s = "wp_recoil";
+
+    gf_WpArrange(lv_s);
+    gf_WpRecoilStances(lv_s);
+    gf_WpRecoilBurst(lv_s);
+    gf_WpRecoilOther(lv_s);
+    BankSave(gv_dbgBank);
+}

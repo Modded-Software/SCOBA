@@ -18,6 +18,7 @@ export const assetOf = (source: string): string => source.replaceAll('/', '\\').
 export interface GhostTextures {
   openTexturesFor(category: string, id: string): Promise<void>;
   openTexturesOf(item: Item): Promise<void>;
+  openFile(path: string): Promise<void>;
 }
 
 /** How a material is drawn, in words. */
@@ -87,5 +88,12 @@ export function installGhostTextures(context: GameContext, ownerOf: (item: Item)
     return openTextures(record ? record.id : fileName, record ? record.name : fileName, item.path, item.dataset, owner, item.id, owner === null ? null : item.skin);
   }
 
-  return { openTexturesFor, openTexturesOf };
+  /** A bare model file of the gallery goes by its file name; its owner is the model. */
+  function openFile(path: string): Promise<void> {
+    const dataset = api.requireDataset(api.currentDataset(GHOST), GHOST);
+    const fileName = path.split('/').pop() ?? path;
+    return openTextures(fileName, fileName, path, dataset, `model:${assetOf(path)}`);
+  }
+
+  return { openTexturesFor, openTexturesOf, openFile };
 }

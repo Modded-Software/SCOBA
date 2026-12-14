@@ -1,0 +1,308 @@
+// Module: loot/data
+// The loot reference data model (SPEC-LOOT-UI 3, 4). Display-only items: no
+// stats, no classes, no attributes. Containers: 0 backpack, 1..4 bags,
+// 5 bank, 6 paperdoll. A position is cid * 256 + slot (SPEC-LOOT-UI 4).
+
+const int c_LOOT_PLAYERS = 4;
+const int c_LOOT_CID_BAG0 = 0;
+const int c_LOOT_CID_BANK = 5;
+const int c_LOOT_CID_DOLL = 6;
+const int c_LOOT_CIDS = 7;
+const int c_LOOT_MAXSLOT = 32;
+const int c_LOOT_MAXLOOT = 18;
+const int c_LOOT_MAXHIST = 40;
+const int c_LOOT_PAGE = 4;
+const int c_LOOT_AUTODELAY = 3;   // tenths of a second (0.3 s)
+const int c_LOOT_AUTORATE = 35;   // hundredths (0.35 s)
+
+// Loot methods (SPEC-LOOT-UI 7): free for all, round robin, master, group,
+// need before greed.
+const int c_LOOT_METHOD_FFA = 0;
+const int c_LOOT_METHOD_RR = 1;
+const int c_LOOT_METHOD_MASTER = 2;
+const int c_LOOT_METHOD_GROUP = 3;
+const int c_LOOT_METHOD_NBG = 4;
+
+// Roll choices: none, pass, need, greed, disenchant.
+const int c_LOOT_ROLL_NONE = -1;
+const int c_LOOT_ROLL_PASS = 0;
+const int c_LOOT_ROLL_NEED = 1;
+const int c_LOOT_ROLL_GREED = 2;
+const int c_LOOT_ROLL_DE = 3;
+
+const int c_LOOT_MASTER_THRESHOLD = 4;
+
+// Equip slots 0..18 (SPEC-LOOT-UI 12). Main hand 14, off hand 15.
+const int c_LOOT_SLOT_MAINHAND = 14;
+const int c_LOOT_SLOT_OFFHAND = 15;
+const int c_LOOT_DOLL_SLOTS = 19;
+
+struct ls_LootItem {
+    string lv_name;
+    int lv_quality;
+    string lv_icon;
+    int lv_stack;
+    int lv_slot;
+    int lv_sell;
+    int lv_de;
+    string lv_type;
+    int lv_bind;
+    bool lv_quest;
+};
+
+ls_LootItem[64] gv_lootItems;
+int gv_lootItemCount;
+int[7] gv_lootSlots;
+
+// Per-player storage. Index 1..c_LOOT_PLAYERS.
+int[5][7][32] gv_lootBagItem;
+int[5][7][32] gv_lootBagCount;
+int[5] gv_lootMoney;
+int[5] gv_lootCurItem;
+int[5] gv_lootCurCount;
+int[5] gv_lootCurFrom;
+bool[5][5] gv_lootBagOpen;
+bool[5] gv_lootBankOpen;
+bool[5] gv_lootDollOpen;
+bool[5] gv_lootHistOpen;
+
+// The open loot window of a player.
+bool[5] gv_lootWinOpen;
+unit[5] gv_lootSource;
+int[5] gv_lootN;
+int[5][18] gv_lootEntryItem;
+int[5][18] gv_lootEntryQty;
+bool[5][18] gv_lootEntryTaken;
+int[5] gv_lootWinMoney;
+int[5] gv_lootPage;
+int[5] gv_lootMethod;
+int[5] gv_lootMaster;
+int[5] gv_lootThreshold;
+int[5][18] gv_lootRollChoice;
+int[5][18] gv_lootRollValue;
+int[5] gv_lootRRNext;
+
+// Loot history.
+int[5] gv_lootHistN;
+string[5][40] gv_lootHistText;
+
+// The hero and the lootable corpse of each player, for the scene.
+unit[5] gv_lootHero;
+unit[5] gv_lootCorpse;
+point gv_lootAnchor;
+
+int gf_LootPos (int lp_cid, int lp_slot) {
+    return lp_cid * 256 + lp_slot;
+}
+
+int gf_LootPosCid (int lp_pos) {
+    return lp_pos / 256;
+}
+
+int gf_LootPosSlot (int lp_pos) {
+    return ModI(lp_pos, 256);
+}
+
+bool gf_LootPosValid (int lp_pos) {
+    int lv_cid = gf_LootPosCid(lp_pos);
+    int lv_slot = gf_LootPosSlot(lp_pos);
+
+    if (lv_cid < 0 || lv_cid >= c_LOOT_CIDS) {
+        return false;
+    }
+    return lv_slot >= 0 && lv_slot < gv_lootSlots[lv_cid];
+}
+
+int gf_LootItem (int lp_player, int lp_pos) {
+    if (!gf_LootPosValid(lp_pos)) {
+        return 0;
+    }
+    return gv_lootBagItem[lp_player][gf_LootPosCid(lp_pos)][gf_LootPosSlot(lp_pos)];
+}
+
+int gf_LootCount (int lp_player, int lp_pos) {
+    if (!gf_LootPosValid(lp_pos)) {
+        return 0;
+    }
+    return gv_lootBagCount[lp_player][gf_LootPosCid(lp_pos)][gf_LootPosSlot(lp_pos)];
+}
+
+void gf_LootSet (int lp_player, int lp_pos, int lp_item, int lp_count) {
+    if (!gf_LootPosValid(lp_pos)) {
+        return;
+    }
+    gv_lootBagItem[lp_player][gf_LootPosCid(lp_pos)][gf_LootPosSlot(lp_pos)] = lp_item;
+    gv_lootBagCount[lp_player][gf_LootPosCid(lp_pos)][gf_LootPosSlot(lp_pos)] = lp_count;
+}
+
+void gf_LootClear (int lp_player, int lp_pos) {
+    gf_LootSet(lp_player, lp_pos, 0, 0);
+}
+
+// The first empty slot of a container, or -1.
+int gf_LootFirstEmpty (int lp_player, int lp_cid) {
+    int lv_slot;
+
+    for (lv_slot = 0; lv_slot < gv_lootSlots[lp_cid]; lv_slot += 1) {
+        if (gv_lootBagItem[lp_player][lp_cid][lv_slot] == 0) {
+            return gf_LootPos(lp_cid, lv_slot);
+        }
+    }
+    return -1;
+}
+
+void gf_LootItemAdd (string lp_name, int lp_quality, string lp_icon, int lp_stack, int lp_slot, int lp_sell, int lp_de) {
+    gv_lootItems[gv_lootItemCount].lv_name = lp_name;
+    gv_lootItems[gv_lootItemCount].lv_quality = lp_quality;
+    gv_lootItems[gv_lootItemCount].lv_icon = lp_icon;
+    gv_lootItems[gv_lootItemCount].lv_stack = lp_stack;
+    gv_lootItems[gv_lootItemCount].lv_slot = lp_slot;
+    gv_lootItems[gv_lootItemCount].lv_sell = lp_sell;
+    gv_lootItems[gv_lootItemCount].lv_de = lp_de;
+    gv_lootItemCount += 1;
+}
+
+// Tooltip metadata (SPEC-LOOT-UI 3 ItemDef): item class, bind type
+// (0 none, 1 BoP, 2 BoE, 3 BoU), and the quest marker.
+void gf_LootItemMeta (int lp_id, string lp_type, int lp_bind, bool lp_quest) {
+    gv_lootItems[lp_id].lv_type = lp_type;
+    gv_lootItems[lp_id].lv_bind = lp_bind;
+    gv_lootItems[lp_id].lv_quest = lp_quest;
+}
+
+// WoW ITEM_QUALITY_COLORS (FrameXML/Constants.lua), as SC2 Color percentages.
+color gf_LootQualityColor (int lp_quality) {
+    if (lp_quality == 0) {
+        return Color(62, 62, 62);
+    }
+    if (lp_quality == 2) {
+        return Color(8, 70, 0);
+    }
+    if (lp_quality == 3) {
+        return Color(0, 57, 95);
+    }
+    if (lp_quality == 4) {
+        return Color(78, 27, 98);
+    }
+    if (lp_quality == 5) {
+        return Color(100, 50, 0);
+    }
+    if (lp_quality == 6) {
+        return Color(90, 80, 50);
+    }
+    return Color(100, 100, 100);
+}
+
+// The paperdoll slot name (WoW inventory slot text).
+string gf_LootSlotName (int lp_slot) {
+    if (lp_slot == 0) { return "Head"; }
+    if (lp_slot == 1) { return "Neck"; }
+    if (lp_slot == 2) { return "Shoulder"; }
+    if (lp_slot == 3) { return "Back"; }
+    if (lp_slot == 4) { return "Chest"; }
+    if (lp_slot == 5) { return "Waist"; }
+    if (lp_slot == 6) { return "Legs"; }
+    if (lp_slot == 7) { return "Feet"; }
+    if (lp_slot == 8) { return "Wrist"; }
+    if (lp_slot == 9) { return "Hands"; }
+    if (lp_slot == 10) { return "Finger"; }
+    if (lp_slot == 11) { return "Finger"; }
+    if (lp_slot == 12) { return "Trinket"; }
+    if (lp_slot == 13) { return "Trinket"; }
+    if (lp_slot == 14) { return "Main Hand"; }
+    if (lp_slot == 15) { return "Off Hand"; }
+    if (lp_slot == 16) { return "Ranged"; }
+    if (lp_slot == 17) { return "Shirt"; }
+    if (lp_slot == 18) { return "Tabard"; }
+    return "";
+}
+
+// The display catalog (SPEC-LOOT-UI 3). Item ids are 1-based; 0 is empty.
+void gf_LootDataInit () {
+    gv_lootSlots[0] = 16;
+    gv_lootSlots[1] = 8;
+    gv_lootSlots[2] = 8;
+    gv_lootSlots[3] = 8;
+    gv_lootSlots[4] = 8;
+    gv_lootSlots[5] = 24;
+    gv_lootSlots[6] = 19;
+    gv_lootItemCount = 1;
+    // id 1: a stackable material.
+    gf_LootItemAdd("Linen Cloth", 1, "Assets\\Textures\\btn-ability-terran-heal-color.dds", 20, -1, 5, 0);
+    // id 2: a stackable potion, usable.
+    gf_LootItemAdd("Healing Potion", 1, "Assets\\Textures\\btn-ability-terran-stimpack-color.dds", 5, -1, 25, 0);
+    // id 3: a poor junk item.
+    gf_LootItemAdd("Broken Tooth", 0, "Assets\\Textures\\btn-upgrade-zerg-stukov-regenrate.dds", 1, -1, 1, 0);
+    // id 4: an uncommon sword, main hand.
+    gf_LootItemAdd("Sharp Sword", 2, "Assets\\Textures\\btn-ability-kerrigan_revive.dds", 1, 14, 120, 1);
+    // id 5: a rare shield, off hand.
+    gf_LootItemAdd("Oak Shield", 3, "Assets\\Textures\\btn-upgrade-terran-nova-liferegen.dds", 1, 15, 300, 1);
+    // id 6: an epic helm.
+    gf_LootItemAdd("Crown of Might", 4, "Assets\\Textures\\icon-energy-nobg.dds", 1, 0, 900, 1);
+    // id 7: a stackable arrow-like ammo, no equip.
+    gf_LootItemAdd("Iron Arrow", 1, "Assets\\Textures\\talent-vorazun-level07-improvedshieldregeneration.dds", 200, -1, 2, 0);
+    // id 8: a uncommon ring, finger 1.
+    gf_LootItemAdd("Silver Band", 2, "Assets\\Textures\\btn-ability-terran-heal-color.dds", 1, 10, 150, 1);
+    // id 9: a rare chest.
+    gf_LootItemAdd("Dragonscale Breastplate", 3, "Assets\\Textures\\btn-upgrade-zerg-stukov-regenrate.dds", 1, 4, 500, 1);
+    // id 10: a common bread, usable.
+    gf_LootItemAdd("Fresh Bread", 1, "Assets\\Textures\\btn-ability-terran-stimpack-color.dds", 10, -1, 3, 0);
+    // ids 11..24: one equippable sample for every remaining paperdoll slot.
+    // Slot map: 0 head, 1 neck, 2 shoulder, 3 back, 4 chest, 5 waist, 6 legs,
+    // 7 feet, 8 wrist, 9 hands, 10 finger1, 11 finger2, 12 trinket1,
+    // 13 trinket2, 14 mainhand, 15 offhand, 16 ranged, 17 shirt, 18 tabard.
+    gf_LootItemAdd("Wolf Pendant", 2, "Assets\\Textures\\btn-ability-terran-heal-color.dds", 1, 1, 80, 1);
+    gf_LootItemAdd("Stone Pauldrons", 3, "Assets\\Textures\\btn-upgrade-terran-nova-liferegen.dds", 1, 2, 200, 1);
+    gf_LootItemAdd("Traveler Cloak", 1, "Assets\\Textures\\btn-upgrade-zerg-stukov-regenrate.dds", 1, 3, 40, 0);
+    gf_LootItemAdd("Cord Belt", 1, "Assets\\Textures\\btn-ability-terran-stimpack-color.dds", 1, 5, 30, 0);
+    gf_LootItemAdd("Hide Leggings", 2, "Assets\\Textures\\btn-upgrade-zerg-stukov-regenrate.dds", 1, 6, 110, 1);
+    gf_LootItemAdd("Trail Boots", 1, "Assets\\Textures\\btn-ability-terran-heal-color.dds", 1, 7, 35, 0);
+    gf_LootItemAdd("Iron Bracers", 1, "Assets\\Textures\\btn-upgrade-terran-nova-liferegen.dds", 1, 8, 28, 0);
+    gf_LootItemAdd("Grip Gloves", 2, "Assets\\Textures\\btn-ability-kerrigan_revive.dds", 1, 9, 90, 1);
+    gf_LootItemAdd("Band of Might", 3, "Assets\\Textures\\btn-ability-terran-heal-color.dds", 1, 11, 250, 1);
+    gf_LootItemAdd("Trinket of Power", 4, "Assets\\Textures\\icon-energy-nobg.dds", 1, 12, 700, 1);
+    gf_LootItemAdd("Trinket of Warding", 3, "Assets\\Textures\\icon-energy-nobg.dds", 1, 13, 320, 1);
+    gf_LootItemAdd("Hunting Bow", 2, "Assets\\Textures\\talent-vorazun-level07-improvedshieldregeneration.dds", 1, 16, 130, 1);
+    gf_LootItemAdd("Linen Shirt", 1, "Assets\\Textures\\btn-ability-terran-stimpack-color.dds", 1, 17, 10, 0);
+    gf_LootItemAdd("Guild Tabard", 1, "Assets\\Textures\\btn-upgrade-terran-nova-liferegen.dds", 1, 18, 50, 0);
+    // id 25: a legendary main hand (quality 5).
+    gf_LootItemAdd("Thunderfury", 5, "Assets\\Textures\\btn-ability-kerrigan_revive.dds", 1, 14, 5000, 0);
+    // id 26: an artifact trinket (quality 6).
+    gf_LootItemAdd("Artifact Relic", 6, "Assets\\Textures\\icon-energy-nobg.dds", 1, 12, 0, 0);
+    // id 27: a quest item (non-equip, no sell, no destroy value).
+    gf_LootItemAdd("Quest Token", 1, "Assets\\Textures\\btn-upgrade-zerg-stukov-regenrate.dds", 1, -1, 0, 0);
+    // id 28: another stackable material.
+    gf_LootItemAdd("Heavy Stone", 1, "Assets\\Textures\\btn-upgrade-zerg-stukov-regenrate.dds", 20, -1, 4, 0);
+    // id 29: an uncommon consumable elixir.
+    gf_LootItemAdd("Elixir of Might", 2, "Assets\\Textures\\btn-ability-terran-heal-color.dds", 5, -1, 60, 0);
+    // Tooltip metadata: class, bind (1 BoP, 2 BoE), quest marker.
+    gf_LootItemMeta(1, "Material", 0, false);
+    gf_LootItemMeta(2, "Consumable", 0, false);
+    gf_LootItemMeta(3, "Junk", 0, false);
+    gf_LootItemMeta(4, "Sword", 2, false);
+    gf_LootItemMeta(5, "Shield", 2, false);
+    gf_LootItemMeta(6, "Cloth", 1, false);
+    gf_LootItemMeta(7, "Ammunition", 0, false);
+    gf_LootItemMeta(8, "Ring", 2, false);
+    gf_LootItemMeta(9, "Mail", 2, false);
+    gf_LootItemMeta(10, "Consumable", 0, false);
+    gf_LootItemMeta(11, "Neck", 2, false);
+    gf_LootItemMeta(12, "Plate", 2, false);
+    gf_LootItemMeta(13, "Cloth", 0, false);
+    gf_LootItemMeta(14, "Cloth", 0, false);
+    gf_LootItemMeta(15, "Leather", 2, false);
+    gf_LootItemMeta(16, "Leather", 0, false);
+    gf_LootItemMeta(17, "Plate", 0, false);
+    gf_LootItemMeta(18, "Mail", 2, false);
+    gf_LootItemMeta(19, "Ring", 2, false);
+    gf_LootItemMeta(20, "Trinket", 1, false);
+    gf_LootItemMeta(21, "Trinket", 2, false);
+    gf_LootItemMeta(22, "Bow", 2, false);
+    gf_LootItemMeta(23, "Shirt", 0, false);
+    gf_LootItemMeta(24, "Tabard", 0, false);
+    gf_LootItemMeta(25, "Sword", 1, false);
+    gf_LootItemMeta(26, "Relic", 1, false);
+    gf_LootItemMeta(27, "Quest", 1, true);
+    gf_LootItemMeta(28, "Material", 0, false);
+    gf_LootItemMeta(29, "Consumable", 0, false);
+}

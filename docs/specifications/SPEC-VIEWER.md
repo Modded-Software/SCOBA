@@ -173,6 +173,16 @@ Optional. A missing one means the instance cannot do it (R-VIEW-6).
   by its id.
 - Probes are reached as `scobaeditor.probe(format, name, ...)`. An unknown
   format or name is an error that names it.
+- The `sprite` format (R-VIEW-165, `formats/sprite`) places a texture as a
+  camera-facing quad. It registers no reader: it adopts the DDS texture the
+  m3 format's DDS handler loaded, and its shaders load when its first model
+  is made. The quad is alpha blended and stands on its ground point. A
+  flipbook grid (cols x rows cells at fps) cycles the cells; a 1x1 grid
+  holds the whole image. Its capabilities are empty (no team colour, tint,
+  texture override or edges). `probe('sprite', 'setGrid', id, cols, rows,
+  fps)` sets the grid; `probe('sprite', 'sprite', id)` reads it, the cell
+  and the playhead. The pipeline stores no flipbook grid for a browse
+  texture, so a placed texture is a whole image until a grid is set.
 
 ### 6.4 Game plugin
 
@@ -360,8 +370,10 @@ The renderer library, `mdx-m3-viewer`, is viewer code (operator
   window edge. A tab click opens the gallery on that game (R-VIEW-23).
 - The tab of an unavailable game is disabled. Its title is the
   reason (R-VIEW-27).
-- Inside the gallery: the dataset select, the category tabs, and one pane
-  per category built from its filters.
+- Inside the gallery: the dataset select, one category drop-down
+  (`#category-select`, R-VIEW-164) for every game, and one pane per
+  category built from its filters. Choosing an option shows that pane and
+  hides the others; a ground category has no option (R-VIEW-107).
 
 ### 10.2 Scene documents
 
@@ -579,6 +591,11 @@ full run of section 13.
 | 93 | [today] | `AGENTS.md` |
 | 100, 107, 108, 110 to 112 | [today] | 17.1, 17.2, 17.7; built and tested. 17.8 lists the passing runs (v4 to v10 of 2026-11-24, and the texture runs of 2026-11-26 and 2026-11-29). |
 | 101, 113 to 137 | [today] | 17.3 to 17.7; built. 17.8 lists the passing texture runs of 2026-11-26 and 2026-11-29. R-VIEW-111's 250 ms deleted 2026-11-29; R-VIEW-115 now factor; R-VIEW-133/130 re-bake reverted 2026-11-29. The rows written from code await individual review (O-VIEW-1). |
+| 163 | [today] | 17.9; built and tested 2026-12-13: `textures-api` (unit), `texture-browser` (e2e). Placement as a sprite added 2026-12-13 (R-VIEW-165). |
+| 164 | [today] | 10.1, 16.8; built and tested 2026-12-13: `doodads-ui`, `texture-browser`, `contract` (e2e). |
+| 165 | [today] | 6.3 (sprite), 16.8, 17.9; built and tested 2026-12-13: `texture-browser`, `models-place`, `units-ui` (e2e). The flipbook grid is set by probe; the pipeline stores none for a browse texture. |
+| 166 | [today] | 16.8; built and tested 2026-12-13: `model-thumbnails` (e2e). |
+| 167 | [today] | theme.css `.rows > li.selected`; the border traces all four sides. How it looks: operator check. |
 
 ## 13. Migration and runs
 
@@ -840,11 +857,29 @@ key is not used: the browser takes it before the page.
 - A list loads a page at a time as it is scrolled. A new search starts at
   the first page. The total is shown. A hidden list loads its first page
   only, and the next once it is shown and scrolled.
+- A category may be `loadsWhenShown`: its first page loads when its tab
+  is first shown. At startup it loads nothing (the texture browser,
+  17.9: a page of large files).
 - A click on a row shows the preview with "add to scene". A double-click
-  adds nothing.
-- A drag shows the record's model on the ground under the pointer. Above
-  the horizon there is no ground: no preview, and a drop places nothing
-  and says why.
+  opens what the game shows for the record. A record the server marks not
+  placeable has no "add to scene" in its preview and its row is not
+  draggable (an SC2 skybox unit). A texture of the browser is placeable as
+  a sprite (R-VIEW-165, 17.9).
+- A `files` category lists model file paths. A click adds the file; a
+  double-click opens its textures (the game's `openFile`); a drag places
+  the file with a preview (`dragPreview.kind` is `file`). Each row shows a
+  thumbnail of the model drawn offscreen from its rest pose
+  (core/render/thumbnail.ts, R-VIEW-166), lazily when the row scrolls into
+  view, cached for the pane's life; a model that cannot load keeps the
+  empty box.
+- A row's icon box is the record's icon, or, when the record names a
+  `texture` file, a thumbnail decoded from that file in the page
+  (core/previews.ts), with the file's alpha applied: a texture whose shape
+  lives in its alpha keeps that shape. The preview card's picture is the
+  same. The decoded pictures are freed when the pane is rebuilt.
+- A drag shows the record's (or file's) model on the ground under the
+  pointer. Above the horizon there is no ground: no preview, and a drop
+  places nothing and says why.
 - A drop places what the preview showed: the same variant and angle.
 - A backdrop record has no preview. Added or dropped, it becomes the
   backdrop.
@@ -988,6 +1023,7 @@ passed yet.
 | Owner of a record | the game's server module | which owner a record or an instance is (SPEC-VIEWER-SC2 8.2) |
 | Owner of an instance | the game's page part `textureOwner` | the owner id of an item, or none |
 | Texture window | `page/core/texturewindow.ts`, the page `texture-viewer.html` with `page/texview` | 17.3; compare, pick, Save to Skin… |
+| Texture browser | SC2: `games/sc2/server/textures.ts`, the gallery's `textures` category; the pane's decoded thumbnails are core's (16.8) | 17.9; every servable DDS file, in groups |
 | Skins of an instance | `page/core/skins.ts`, the instance menu in `features/pick/menu.ts` | 17.4 |
 | Upscale dialog | `features/skins/upscale.ts`, its choices in `features/skins/choices.ts` | 17.5 |
 | Skin dialogs | `features/skins/actions.ts`; edit opens the texture window (`features/skins/index.ts`) | 17.6, 17.6.2 |
@@ -1570,3 +1606,39 @@ enlarges on a GPU.
 | Previews | the ground rows carry a preview image of the entry's file | "none" shows no picture and no broken image | Not tested (removed 2026-11-25) |
 | Texture editing | SPEC-PHOTOCRAFT 12 | SPEC-PHOTOCRAFT 12 | `texture-edit-button`, `texture-edit-window`, `texture-edit-offer`, `photocraft-site`; `texture-edits-api`, `photocraft-absent` (unit) |
 | Doodad owner | a doodad's owner is its actor | | Not tested (`skin-editor` deleted 2026-11-25) |
+| Texture browser | the listing groups every servable DDS file; the group filter, search and pages; a record's file is served; a map layer texture is the layer's file; the category loads when shown, the thumbnails decode with the file's alpha applied (an alpha-shaped icon has holes and solid parts), the preview offers add, a double-click opens the window (bare for a button icon, with asset and tiles for an indexed one); a texture places as a sprite and a flipbook grid animates its cell | an unknown id and a file that is no texture: 404; an unknown group: 400; a search word no button icon holds: 0; a button icon has no state; nothing is listed before the category is shown; a whole-image sprite holds cell 0 and does not animate | `textures-api` (unit), `texture-browser` (e2e), run 2026-12-13 (R-VIEW-163, 165) |
+| Category dropdown | one drop-down chooses a category for every game; choosing shows its pane and hides the others; the choice stays over a dataset change | a ground category has no option | `doodads-ui`, `texture-browser`, `contract` (e2e), run 2026-12-13 (R-VIEW-164) |
+| Model placement | a model file row shows a rendered thumbnail; a double-click opens its textures; a drag shows a `file` preview and the drop places the file at the ground point | the preview is not a scene item before the drop | `model-thumbnails`, `models-place`, `units-ui` (e2e), run 2026-12-13 (R-VIEW-165, 166) |
+
+### 17.9 Texture browser
+
+R-VIEW-163. A `textures` category of the SC2 gallery: every DDS file the
+dataset can serve, one record per in-model asset path, so a person can
+look at e.g. button icons only.
+
+- The files are the game storage's (`storage.stored`) and the dataset's
+  map layer, the layer first. The sorted key list is kept per dataset
+  until its reload; the files change only then.
+- Each file lies where the pipeline's origin table says (R-VIEW-112):
+  `reader_origins.sql`, read whole per request. A `dataset\` origin is the
+  layer's own servable path. The record's `file` and `texture` name it;
+  the page fetches it by the file route and decodes the thumbnail.
+- `indexed`: the pipeline's state index holds a texture row for the asset
+  (`reader_assets.sql`, asset and kind, no states). The window opens with
+  the asset as its pipeline name only then; else the file is shown bare
+  (no states, no variants, no tiles).
+- The groups, in the filter's order: `buttons` (the file name begins
+  `btn-`), `ui` (`ui_`), `terrain` (the pipeline's kind), `other` (the
+  rest). The filter is a button bar; the search holds every word in the
+  asset path. The row's grey line names the group, the map layer, and
+  "not in the texture index" when it holds none.
+- The record is placeable as a sprite (R-VIEW-165, 6.3): "add to scene"
+  and a drag place a camera-facing quad of the file. A double-click opens
+  the texture window on the one file, with no owner: nothing to save to a
+  skin. The pipeline stores no flipbook grid, so the sprite is a whole
+  image until a grid is set by the probe.
+- The category is `loadsWhenShown` (16.8): its first page loads when the
+  category is first shown. A page is 60 rows; each thumbnail is decoded in
+  the page with the file's alpha applied (16.8).
+- The reads run no pipeline code (R-VIEW-111): two whole-table reads of
+  the index, origins and assets, beside the kept key list.

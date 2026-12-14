@@ -1,0 +1,122 @@
+// Module: loot/ui_input
+// The event triggers. Each one maps an engine event to one loot_ui_hover,
+// loot_ui_drag or backend call; no state is kept here. There is no mouse
+// move trigger and no click carry: items move only by an engine drag.
+
+trigger gt_LootUIClick;
+trigger gt_LootTipEnter;
+trigger gt_LootTipExit;
+
+bool gf_LootPlayerOk (int lp_player) {
+    return lp_player >= 1 && lp_player <= c_LOOT_PLAYERS;
+}
+
+// A loot window row click: take the entry, or roll on it.
+bool gf_LootWinClick (int lp_player, int lp_control) {
+    int lv_i;
+    int lv_index;
+
+    for (lv_i = 0; lv_i < c_LOOT_PAGE; lv_i += 1) {
+        lv_index = gv_lootPage[lp_player] * c_LOOT_PAGE + lv_i;
+        if (lp_control == gv_lootWinBtn[lv_i]) {
+            gf_LootTake(lp_player, lv_index);
+            gf_LootUIRefresh(lp_player);
+            gf_LootHoverRefresh(lp_player);
+            return true;
+        }
+        if (lp_control == gv_lootRollNeed[lv_i]) {
+            gf_LootRoll(lp_player, lv_index, c_LOOT_ROLL_NEED);
+            return true;
+        }
+        if (lp_control == gv_lootRollGreed[lv_i]) {
+            gf_LootRoll(lp_player, lv_index, c_LOOT_ROLL_GREED);
+            return true;
+        }
+        if (lp_control == gv_lootRollPassBtn[lv_i]) {
+            gf_LootRoll(lp_player, lv_index, c_LOOT_ROLL_PASS);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool gt_LootUIClick_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+    int lv_control = EventDialogControl();
+    int lv_i;
+    int lv_pos;
+
+    if (!runActions || !gf_LootPlayerOk(lv_p)) {
+        return true;
+    }
+    if (gf_LootConfirmClick(lv_p, lv_control)) {
+        return true;
+    }
+    if (gf_LootBagClick(lv_p, lv_control)) {
+        return true;
+    }
+    for (lv_i = 0; lv_i < 5; lv_i += 1) {
+        if (lv_control == gv_lootBagBarButton[lv_i]) {
+            gf_LootBagToggle(lv_p, lv_i);
+            return true;
+        }
+    }
+    // A bag or paperdoll slot Button: a drop, or a plain click that does
+    // nothing (loot_ui_drag). A bank slot: take its item into the bags.
+    lv_pos = gf_LootControlPos(lv_p, lv_control);
+    if (lv_pos >= 0) {
+        if (gf_LootPosCid(lv_pos) == c_LOOT_CID_BANK) {
+            gf_LootBankTake(lv_p, lv_pos);
+        }
+        else if (gf_LootDragPos(lv_p, lv_control) < 0) {
+            // An empty slot's face (if the engine sends it a Click).
+            gf_LootRaise(lv_p, gf_LootPosCid(lv_pos), c_LOOT_RAISE_BAG);
+        }
+        else {
+            gf_LootDrop(lv_p, lv_control, GameGetMissionTime());
+        }
+        return true;
+    }
+    if (gf_LootWinClick(lv_p, lv_control)) {
+        return true;
+    }
+    if (lv_control == gv_lootWinCloseBtn) {
+        gf_LootClose(lv_p);
+        gf_LootWinHide(lv_p);
+        gf_LootHoverClear(lv_p);
+        return true;
+    }
+    if (lv_control == gv_lootWinPager) {
+        gf_LootPageNext(lv_p);
+    }
+    return true;
+}
+
+bool gt_LootTipEnter_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (!runActions || !gf_LootPlayerOk(lv_p)) {
+        return true;
+    }
+    gf_LootHoverEvent(lv_p, EventDialogControl(), true, GameGetMissionTime());
+    return true;
+}
+
+bool gt_LootTipExit_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (!runActions || !gf_LootPlayerOk(lv_p)) {
+        return true;
+    }
+    gf_LootHoverEvent(lv_p, EventDialogControl(), false, GameGetMissionTime());
+    return true;
+}
+
+void gf_LootUIClickInit () {
+    gt_LootUIClick = TriggerCreate("gt_LootUIClick_Func");
+    TriggerAddEventDialogControl(gt_LootUIClick, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeClick);
+    gt_LootTipEnter = TriggerCreate("gt_LootTipEnter_Func");
+    TriggerAddEventDialogControl(gt_LootTipEnter, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeMouseEnter);
+    gt_LootTipExit = TriggerCreate("gt_LootTipExit_Func");
+    TriggerAddEventDialogControl(gt_LootTipExit, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeMouseExit);
+}

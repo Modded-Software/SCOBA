@@ -70,7 +70,7 @@ export function shown(indexed: Indexed): TextureState {
 }
 
 /** The statements this reader runs: files of the repository's SQL tree, sql/texture-index/ (scripts/hdtex/core/queries.py). */
-const READS = ['dataset_head', 'reader_texture_state', 'reader_of_kind', 'reader_owner_state', 'origin_of', 'reader_original_hash'] as const;
+const READS = ['dataset_head', 'reader_texture_state', 'reader_of_kind', 'reader_owner_state', 'origin_of', 'reader_origins', 'reader_assets', 'reader_original_hash'] as const;
 type Read = (typeof READS)[number];
 
 export class IndexReader {
@@ -143,6 +143,24 @@ export class IndexReader {
     return this.reading(null, (db) => {
       const row = db.prepare(this.sql.origin_of).get(this.game, dataset, asset);
       return row === undefined ? null : String(row['origin']);
+    });
+  }
+
+  /** Where every texture of a dataset lies, by asset; empty when the index holds none. */
+  datasetOrigins(dataset: string): Map<string, string> {
+    return this.reading(new Map<string, string>(), (db) => {
+      const found = new Map<string, string>();
+      for (const row of db.prepare(this.sql.reader_origins).all(this.game, dataset)) found.set(String(row['asset']), String(row['origin']));
+      return found;
+    });
+  }
+
+  /** Every texture of a dataset with its kind, no states; empty when the index holds none. */
+  datasetAssets(dataset: string): Map<string, string> {
+    return this.reading(new Map<string, string>(), (db) => {
+      const found = new Map<string, string>();
+      for (const row of db.prepare(this.sql.reader_assets).all(this.game, dataset)) found.set(String(row['asset']), String(row['kind']));
+      return found;
     });
   }
 

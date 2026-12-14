@@ -53,7 +53,7 @@ test('page: in every available game a record is previewed, added, selected, move
     const ground = new Set(shown.filter((c) => c.ground).map((c) => c.id));
     for (const c of categories) await expect(page.locator(`#pane-${c.id}`), `${game}: pane ${c.id}`).toHaveCount(ground.has(c.id) ? 0 : 1);
     const { category, record } = await firstRecord(request, game, dataset, categories.filter((c) => !ground.has(c.id)));
-    await page.locator(`#tab-${category.id}`).click();
+    await page.selectOption('#category-select', category.id);
     await page.fill(`#search-${category.id}`, record.id);
     const row = page.locator(`#${category.id} li[data-id="${record.id.replaceAll('"', '\\"')}"]`);
     await row.click();

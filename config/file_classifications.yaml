@@ -154,3 +154,18 @@ files:
   assets/ui/hurt-blood2.png:
     class: binary
     owner: sc2
+  assets/ui/hero-arrow-source.dds:
+    class: binary
+    owner: sc2
+  assets/ui/reload-clip.jpeg:
+    class: binary
+    owner: sc2
+  res/audio/ScobaReload.wav:
+    class: binary
+    owner: sc2
+  res/audio/ScobaToshShot1.wav:
+    class: binary
+    owner: sc2
+  res/audio/ScobaToshShot2.wav:
+    class: binary
+    owner: sc2

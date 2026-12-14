@@ -53,13 +53,25 @@ def check_text_template(root: ET.Element) -> None:
 
 
 def check_crosshair(parent: ET.Element) -> None:
+    # The drawn TPS crosshair (REQ-WEAPONS R-WPN-40): a frame with a centre
+    # dot and four solid arms, in place of the stock cursor texture. No part
+    # takes the mouse; it starts hidden.
     crosshair = parent.find("Frame[@name='ScobaCrosshair']")
-    if crosshair is None or crosshair.get("type") != "Image":
-        fail("TPS overlay layout lacks the crosshair image")
+    if crosshair is None or crosshair.get("type") != "Frame":
+        fail("TPS overlay layout lacks the drawn crosshair frame")
     check_no_mouse(crosshair, "ScobaCrosshair")
-    texture = child_value(crosshair, "Texture")
-    if texture is None or "cursor-target-none.dds" not in texture:
-        fail("the crosshair must use the crosshair texture")
+    if child_value(crosshair, "Visible") != "false":
+        fail("the drawn crosshair must start hidden")
+    if child_value(crosshair, "Texture") is not None:
+        fail("the drawn crosshair must not draw the stock cursor texture")
+    parts = crosshair.findall("Frame")
+    names = sorted(part.get("name") or "" for part in parts)
+    if names != sorted(["Dot", "Arm0", "Arm1", "Arm2", "Arm3"]):
+        fail(f"the drawn crosshair must hold Dot and Arm0 to Arm3, has {names}")
+    for part in parts:
+        check_no_mouse(part, part.get("name") or "")
+        if part.get("name") != "Dot" and child_value(part, "TextureType") != "None":
+            fail(f"the drawn crosshair arm {part.get('name')} must be a solid colour, not a texture")
 
 
 def check_layout(map_dir: Path) -> None:

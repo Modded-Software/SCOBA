@@ -34,12 +34,22 @@ fixed gf_AttackClockLeft (unit lp_u) {
     return lv_left;
 }
 
-// Sets the button cooldown of lp_u to lp_time. The engine has no Set for an
-// ability cooldown: add the difference. The hero's button wins over a
+// Sets the button cooldown of ability lp_abil on lp_u to lp_time. The engine
+// has no Set for an ability cooldown: add the difference. The one place the
+// map sets an ability cooldown (the build bans the native elsewhere).
+void gf_AbilClockSet (unit lp_u, string lp_abil, fixed lp_time) {
+    string lv_link = "Abil/" + lp_abil;
+
+    if (!UnitAbilityExists(lp_u, lp_abil)) {
+        return;
+    }
+    UnitAbilityAddCooldown(lp_u, lp_abil, lv_link, lp_time - UnitAbilityGetCooldown(lp_u, lp_abil, lv_link));
+}
+
+// Sets the button cooldown of lp_u to lp_time. The hero's button wins over a
 // member copy it may inherit (as gf_AttackAbil, systems/combat_fsm).
 void gf_AttackClockSet (unit lp_u, fixed lp_time) {
     string lv_abil = c_SQUAD_ATTACK_ABIL;
-    string lv_link;
 
     if (UnitAbilityExists(lp_u, c_HERO_ATTACK_ABIL)) {
         lv_abil = c_HERO_ATTACK_ABIL;
@@ -47,8 +57,7 @@ void gf_AttackClockSet (unit lp_u, fixed lp_time) {
     if (!UnitAbilityExists(lp_u, lv_abil)) {
         return;
     }
-    lv_link = "Abil/" + lv_abil;
-    UnitAbilityAddCooldown(lp_u, lv_abil, lv_link, lp_time - UnitAbilityGetCooldown(lp_u, lv_abil, lv_link));
+    gf_AbilClockSet(lp_u, lv_abil, lp_time);
     gv_attackClockSets += 1;
 }
 

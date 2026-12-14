@@ -42,10 +42,12 @@ from . import (
 )
 from .baseai import spec as baseai_spec
 from .defenses import spec as defenses_spec
+from .loot import spec as loot_spec
 from .pncprobe import spec as pncprobe_spec
 from .progress import spec as progress_spec
 from .unitscale import spec as unitscale_spec
 from .upgrades import spec as upgrades_spec
+from .weapons import spec as weapons_spec
 from .zones import spec as zones_spec
 
 PROFILE_MODULES: dict[str, ModuleType] = {
@@ -86,6 +88,8 @@ PROFILE_MODULES: dict[str, ModuleType] = {
     "hurt": hurt,
     "squad": squad,
     "unitscale": unitscale_spec,
+    "weapons": weapons_spec,
+    "loot": loot_spec,
 }
 
 

@@ -86,7 +86,7 @@ test('negative: a hidden list asks for its first page only; shown, it fills its 
   expect(Object.keys(asked).sort()).toEqual(['doodads', 'units']);
   for (const [category, offsets] of Object.entries(asked)) expect(offsets, category).toEqual([0]);
   // Shown, the doodad list pages as it is scrolled.
-  await page.click('#tab-doodads');
+  await page.selectOption('#category-select', 'doodads');
   await expect(page.locator('#doodads li')).toHaveCount(PAGE);
   await page.locator('#doodads').evaluate((list) => list.scrollTo(0, list.scrollHeight));
   await expect(page.locator('#doodads li')).toHaveCount(2 * PAGE);

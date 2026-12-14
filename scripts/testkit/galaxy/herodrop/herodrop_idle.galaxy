@@ -1,0 +1,118 @@
+// Hero drop harness, group `idle`: the idle-unit supervisor
+// (systems/idle/idle_orders). Every game second it re-tasks an idle lane unit
+// down its lane. Engine state: the current order of each unit, its position.
+// Script state: gv_idleOrders / gv_idleScanned. Tosh is hidden, so he is
+// filtered out of the scan. Only the units a scenario makes are present.
+
+// The drop reset, Tosh hidden, player 1's other ground units gone, the idle
+// and wave-Medic ticks off so only the code under test can order.
+void gf_HdiReset (string lp_s) {
+    unitgroup lv_g;
+
+    UnitSetState(gv_tPSUNIT[1], c_unitStateHidden, false);
+    gf_HdReset(lp_s, false);
+    UnitSetState(gv_tPSUNIT[1], c_unitStateHidden, true);
+    lv_g = UnitGroup(null, 1, RegionEntireMap(), UnitFilter(0, 0, (1 << c_targetFilterStructure) | (1 << c_targetFilterAir) | (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32))), 0);
+    UnitGroupLoopBegin(lv_g);
+    for ( ; !UnitGroupLoopDone() ; UnitGroupLoopStep() ) {
+        if (UnitGroupLoopCurrent() != gv_tPSUNIT[1]) {
+            UnitRemove(UnitGroupLoopCurrent());
+        }
+    }
+    UnitGroupLoopEnd();
+    if (gv_hdmUnits == null) {
+        gv_hdmUnits = UnitGroupEmpty();
+    }
+    UnitGroupClear(gv_hdmUnits);
+    UnitGroupClear(gv_waveMedics);
+    gv_idleOrders = 0;
+    gv_idleScanned = 0;
+    TriggerEnable(gt_IdleOrdersTick, false);
+    TriggerEnable(gt_WaveMedicTick, false);
+    Wait(0.25, c_timeGame);
+}
+
+// An idle Marine gets the advance: a direct step orders it, and the real
+// periodic tick orders a second idle Marine. Negative: a busy unit keeps its
+// order. Raw: the scan count and the movement.
+void gf_HdiAdvance () {
+    string lv_s = "idle_advance";
+    point lv_at;
+    point lv_start;
+    unit lv_m;
+    unit lv_m2;
+    int lv_o0;
+
+    gf_HdiReset(lv_s);
+    lv_at = gf_HdmOpenScene();
+    lv_m = gf_HdmMake("Marine", lv_at, false);
+    UnitIssueOrder(lv_m, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    Wait(0.125, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "t0Order", gf_HdmOrder(lv_m));
+    lv_o0 = gv_idleOrders;
+    gf_IdleOrdersStep(1);
+    BankValueSetFromString(gv_dbgBank, lv_s, "stepOrder", gf_HdmOrder(lv_m));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "stepDelta", gv_idleOrders - lv_o0);
+    BankValueSetFromInt(gv_dbgBank, lv_s, "scanned", gv_idleScanned);
+    // A second idle Marine, ordered only by the real periodic tick.
+    lv_m2 = gf_HdmMake("Marine", PointWithOffsetPolar(lv_at, 2.0, gv_hdmOpenAngle), false);
+    UnitIssueOrder(lv_m2, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    Wait(0.125, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "m2t0Order", gf_HdmOrder(lv_m2));
+    lv_start = UnitGetPosition(lv_m2);
+    TriggerEnable(gt_IdleOrdersTick, true);
+    Wait(2.5, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "tickOrder", gf_HdmOrder(lv_m));
+    BankValueSetFromString(gv_dbgBank, lv_s, "m2tickOrder", gf_HdmOrder(lv_m2));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "m2moved100", FixedToInt(DistanceBetweenPoints(lv_start, UnitGetPosition(lv_m2)) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "idleOrders", gv_idleOrders);
+    BankSave(gv_dbgBank);
+    TriggerEnable(gt_IdleOrdersTick, false);
+}
+
+// Negatives in one scene: a busy Marine keeps its move; an idle wave Medic,
+// an idle benched squad Marine and the hidden hero take no advance order.
+void gf_HdiSkip () {
+    string lv_s = "idle_skip";
+    point lv_at;
+    unit lv_busy;
+    unit lv_medic;
+    unit lv_squad;
+    unitgroup lv_g = UnitGroupEmpty();
+    int lv_o0;
+
+    gf_HdiReset(lv_s);
+    lv_at = gf_HdmOpenScene();
+    lv_busy = gf_HdmMake("Marine", lv_at, false);
+    UnitIssueOrder(lv_busy, OrderTargetingPoint(AbilityCommand("move", 0), PointWithOffsetPolar(lv_at, 3.0, gv_hdmOpenAngle)), c_orderQueueReplace);
+    lv_medic = gf_HdmMake("Medic", PointWithOffsetPolar(lv_at, 1.0, gv_hdmOpenAngle), false);
+    UnitGroupAdd(lv_g, lv_medic);
+    gf_WaveMedicAdd(lv_g);
+    lv_squad = gf_HdmMake("Marine", PointWithOffsetPolar(lv_at, 2.0, gv_hdmOpenAngle), false);
+    gf_SquadBenchAdd(1, lv_squad);
+    Wait(0.125, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lv_s, "busy0", gf_HdmOrder(lv_busy));
+    BankValueSetFromString(gv_dbgBank, lv_s, "medic0", gf_HdmOrder(lv_medic));
+    BankValueSetFromString(gv_dbgBank, lv_s, "squad0", gf_HdmOrder(lv_squad));
+    BankValueSetFromString(gv_dbgBank, lv_s, "hero0", gf_HdmOrder(gv_tPSUNIT[1]));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "medicListed", gf_WaveMedicIs(lv_medic));
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "squadListed", gf_SquadInList(1, lv_squad));
+    lv_o0 = gv_idleOrders;
+    gf_IdleOrdersStep(1);
+    BankValueSetFromString(gv_dbgBank, lv_s, "busy1", gf_HdmOrder(lv_busy));
+    BankValueSetFromString(gv_dbgBank, lv_s, "medic1", gf_HdmOrder(lv_medic));
+    BankValueSetFromString(gv_dbgBank, lv_s, "squad1", gf_HdmOrder(lv_squad));
+    BankValueSetFromString(gv_dbgBank, lv_s, "hero1", gf_HdmOrder(gv_tPSUNIT[1]));
+    BankValueSetFromInt(gv_dbgBank, lv_s, "delta", gv_idleOrders - lv_o0);
+    BankSave(gv_dbgBank);
+}
+
+void gf_HdIdleGroups () {
+    if (!gf_DbgGroup("idle")) {
+        return;
+    }
+    gf_HdiAdvance();
+    gf_HdiSkip();
+    gf_HdiReset("idle_end");
+    UnitSetState(gv_tPSUNIT[1], c_unitStateHidden, false);
+}

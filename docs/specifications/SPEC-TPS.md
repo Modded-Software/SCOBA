@@ -133,6 +133,7 @@ not repeated here.
 | R-TPS-90 | [untested] Tosh, Kerrigan, SCV: applied target height, desired arm, engine camera distance, aim pick eye height; the heights equal the generator's. No unit and a type without a height row are not known (`gf_CameraHeightKnown`, section `cam_known`); asking their height stops with a script error. The framing itself is [operator] (AC-TPS-25). Viking flying and after the stock `AssaultMode` (the Alt+4 test unit, a squad member): applied height = its form's offset (+ flight), arm by `gf_CameraArm`. | `combat` group `camheight`; no run of the current code |
 | R-TPS-92 | [built] `systems/hero_cursor.galaxy`: `c_unitStateCursorable` off on `gv_tPSUNIT[p]`, on while `TriggerAddEventTargetModeUpdate` (any player, any command) reports `c_targetModeStateOn`; a 0.1 s tick and the event apply it; the previous controlled unit gets it back. Engine assumptions, unconfirmed: a non-cursorable unit stays selected and the click passes through it; a null abilcmd in the event means every command. No in-game test yet (operator 2026-12-07: no in-game runs). A program can read the state (`UnitTestState` Cursorable, `gv_heroCursorTargetMode`, `gv_heroCursorModeEvents`); the click-through feel is an operator check. | none |
 | R-TPS-93 | [built] `systems/controls.galaxy`: `gf_TpsMouseDown/Up` start and end a Point & Click hold in the free cursor (`gf_TpsFreeHoldDown/Up`; the press position from `gt_CursorStart`); the orbit start triggers re-run `gf_ControlApply`; its free-cursor branch: `gv_rOTATECAMERA` = left orbit or right orbit, `gv_rOTATEUNIT` = right orbit, mouse look while either, cursor shown while neither; `gt_CameraTurnTick` turns the hero on the right orbit; `gf_StrafeHoldSync` strafes on it; the middle toggle clears the holds (`gf_TpsFreeHoldsClear`). Test written and never run (operator 2026-12-07: no in-game runs): `controls` scenario `controls_free_orbit`, the drag threshold set as the orbit trigger sets it. Engine assumption, unconfirmed: mouse look on hides the cursor and keeps its place. Drag feel: operator check. | none |
+| R-TPS-94 | [verified] `ui/hud_buttons.galaxy` `gf_HudAuxButtonsUpdate`, called from `gf_ControlApply` on every mode and cursor change and from the stats/abilities button show paths (`gf_SBDialogShowStatsButton`, `gf_SBDialogShowAbilitiesButton`) so a point award cannot force them back: the six aux dialogs (stats, skills, upgrades by the action panel; the three `gv_hudMapDialog` by the minimap) show when `!gf_TpsActive \|\| gf_TpsFreeCursor`, else hide. `weapons` group `aux` (`wp_aux`): engine `DialogIsVisible` of all six in Point & Click (shown), TPS cursor-hidden (hidden), a stat/ability point award in TPS (still hidden), the middle-click free cursor (shown), a second middle click (hidden), and back to Point & Click (shown), run 20261213-072753, failures 0. | `weapons` group `aux` |
 
 ## 5. Design
 
@@ -383,7 +384,11 @@ not repeated here.
   (its velocity from the last tick's position, along the normal), so the aim
   clears as fast as possible. A still hero (lateral speed below
   `c_AIM_CLEAR_VEL_EPS` 0.2) lets the friendly exit to its own side. An
-  impassable spot tries the other side; both impassable: no order.
+  impassable spot tries the other side; both impassable: no order. The unit
+  keeps its order: the sidestep replaces the current order, and the order it
+  had is queued after it (`c_orderQueueAddToEnd`), so it gets out of the way
+  and resumes (operator 2026-12-11). A unit already on the sidestep move is
+  left to finish. In game: `clear_resume` (attack, sidestep, attack again).
 - Friendly fire stays blocked (`SCOBAFriendlyFireBlock`, 5.5); this clears the
   aim line and the crosshair, it does not enable damage to friendlies.
 - Counters for tests: `gv_aimClearSteps`, `gv_aimClearLastSide` (1 left of the

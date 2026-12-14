@@ -149,15 +149,6 @@
     <ObjectUnit Id="1899846884" Position="120,124,0" Scale="1,1,1" UnitType="PsiDecimator" Player="7">
         <Flag Index="ForcePlacement" Value="1"/>
     </ObjectUnit>
-    <ObjectUnit Id="308" Position="118,112,0" Rotation="0.0075" Scale="1,1,1" UnitType="RaynorCommando" Player="1">
-        <Flag Index="ForcePlacement" Value="1"/>
-    </ObjectUnit>
-    <ObjectUnit Id="309" Position="121.5,110.5,0" Rotation="0.191" Scale="1,1,1" UnitType="RaynorCommando" Player="1">
-        <Flag Index="ForcePlacement" Value="1"/>
-    </ObjectUnit>
-    <ObjectUnit Id="310" Position="123.5,109.5,0" Rotation="3.8786" Scale="1,1,1" UnitType="RaynorCommando" Player="1">
-        <Flag Index="ForcePlacement" Value="1"/>
-    </ObjectUnit>
     <ObjectUnit Id="130328411" Position="63,89,0" Rotation="5.4975" Scale="1,1,1" UnitType="SensorTower" Player="7">
         <Flag Index="ForcePlacement" Value="1"/>
     </ObjectUnit>

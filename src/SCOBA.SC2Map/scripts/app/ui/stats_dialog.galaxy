@@ -140,7 +140,8 @@ string gf_StatValueString (int lp_player, int lp_stat) {
 void gf_SBDialogShowStatsButton (int lp_iPlayer) {
     // Implementation
     libNtve_gf_SetDialogItemText(gv_singleButtonLabel, IntToText(gv_availableStatPoints[lp_iPlayer]), PlayerGroupSingle(lp_iPlayer));
-    DialogSetVisible(gv_singleButtonDialog, PlayerGroupSingle(lp_iPlayer), true);
+    // Respect the TPS aux-button hide (R-TPS-94), not a force-show.
+    gf_HudAuxButtonsUpdate(lp_iPlayer);
 }
 
 // HUD stats button: open or close the stats panel of one player (R-UI-4).

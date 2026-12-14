@@ -283,3 +283,45 @@ area; every reset line and notice in the error area; only the aim log a
 subtitle; chat only in
 `zones.galaxy`; negative: no `c_messageAreaAll`). Unrun in game; a run
 waits for the operator's approval. How the lines look is an operator check.
+
+## 10. Minimap: scene-through fade, frustum, hero arrow (R-UI-14)
+
+Operator 2026-12-13. Layout `UI/Layout/Custom/ScobaMinimap.SC2Layout`:
+
+- `ConsolePanel/MinimapModel` `Visible` false: the minimap's own metal
+  backing model (a Model frame in the stock `ConsolePanel`, separate from the
+  info and command console models). Hidden so the actual scene shows through
+  the minimap rect; the rest of the console keeps its backing.
+- `Minimap` `Alpha` 128 of 255: the terrain is 50 % transparent, so the world
+  behind it reads through. A black shade overlay was tried first and rejected
+  (operator 2026-12-13): it faded to black, rather than to the scene.
+- The thin border (`ScobaMinimapBorder`) is removed (operator 2026-12-13):
+  its dark centre, once hidden by the opaque map, would block the scene now
+  that the map is transparent.
+- `CameraViewFrustumFrame` `Visible` false; the script also calls
+  `UISetMiniMapCameraFoVVisible(false)` (`systems/gui_environment.galaxy`),
+  the only API that stops the engine drawing the projection.
+- `ScobaHeroArrow`: an Image child of the panel, 32 px, texture
+  `Ico\ScobaHeroArrow.dds`, render priority 601, placed and rotated by
+  `ui/minimap_hero.galaxy` exactly as the zone flags (`ui/zones_minimap`):
+  hooked by name, then position, rotation and visibility only.
+
+Texture: `scripts/mapgen/hero_arrow.py` (the stock HotS hero tracker arrow
+`assets/ui/hero-arrow-source.dds`, margin trimmed, square padded, scaled with
+the colour weighted by alpha as the zone flag, DXT5). A build step in
+`scripts/mapbuild/layers.py`, held by `scripts/mapbuild/validate.py`.
+
+Placement: `gf_ZoneMinimapPx` maps a world point to minimap px (long side
+full, short side centred); screen y is flipped. The arrow top left is the
+spot minus half its size. Rotation `libNtve_gf_SetDialogItemRotation`,
+`rot = 180 - facing` (the texture points west, map facing 0 is east and 90
+north). A 0.1 s tick (`gt_MmHeroTick`) refreshes seats 1 to 7
+(`gv_tPSUNIT` is `unit[8]`); a dead or absent unit hides the arrow. Globals
+in `core/globals.galaxy`; the module is in the `main.galaxy` include list.
+
+Test: `weapons` group `minimap` (`wp_minimap`, tags north, east, moved,
+dead) reads the engine spot, facing, rotation, visibility and the frustum
+hook. Run 20261213-104907, failures 0: the spot tracks the unit (205 to 212
+on a move), facing 90 gives rot 90 and facing 0 gives rot 180, a dead unit
+hides the arrow, the frustum is hooked and invisible. The fade, the arrow
+look and its on-screen direction are an operator check (O-UI-8).

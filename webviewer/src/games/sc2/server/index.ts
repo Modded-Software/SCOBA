@@ -13,13 +13,12 @@ import { loadAll, type Dataset } from './loaded';
 import { searchSkyboxes } from './skyboxes';
 import { createStorage } from './storage';
 import { searchTerrain, terrainRecord } from './terrain';
+import { GROUPS, OWN, TEXTURES, forgetTextures, searchTextures, textureRecord } from './textures';
 import { messageOf } from '../../../server/core/http';
 import { logDirOf, pipelineTextures, storeDirOf } from '../../../server/core/textures';
 
 /** The game id, as the pipeline knows it too (`--game`). */
 const SC2 = 'sc2';
-/** How the pipeline begins the origin of a file of a dataset's own layer (scripts/hdtex/sc2/storage.py). */
-const OWN = 'dataset\\';
 /** The category of the ground textures (SPEC-VIEWER 17.5). */
 const TERRAIN = 'terrain';
 
@@ -29,6 +28,9 @@ const filter = (id: string, label: string, kind: FilterInfo['kind'], values: rea
   kind,
   values: values.map((value) => ({ value, label: labelOf(value) })),
 });
+
+/** A texture group's filter label (17.9). */
+const labelOfGroup = (value: string): string => GROUPS.find((one) => one.value === value)?.label ?? value;
 
 /** The categories of one dataset; the filter values are its catalogs' facets, the most common first. */
 function categories(data: Dataset): CategoryInfo[] {
@@ -47,6 +49,7 @@ function categories(data: Dataset): CategoryInfo[] {
     },
     { id: 'doodads', label: 'doodads', noun: 'doodad', addAll: true, rows: 'records', icons: false, filters: [filter('type', 'type', 'select', d.types, lower), filter('tileset', 'terrain', 'select', [...d.tilesets].sort())] },
     { id: 'models', label: 'models', noun: 'model file', addAll: false, rows: 'files', icons: false, filters: [] },
+    { id: TEXTURES, label: 'textures', noun: 'texture', addAll: false, rows: 'records', icons: true, loadsWhenShown: true, filters: [filter('group', 'group', 'buttons', GROUPS.map((one) => one.value), labelOfGroup)] },
     { id: TERRAIN, label: 'terrain', noun: 'ground texture', addAll: false, rows: 'records', icons: false, filters: [] },
   ];
 }
@@ -107,6 +110,7 @@ export async function startSc2(core: CoreSettings, env: NodeJS.ProcessEnv = proc
     // A reload: the dataset's files changed, so the pipeline lists its textures again.
     reload: async (id) => {
       const view = await loaded.reload(id);
+      forgetTextures(id);
       await indexTextures(id);
       return view;
     },
@@ -121,12 +125,14 @@ export async function startSc2(core: CoreSettings, env: NodeJS.ProcessEnv = proc
       if (category === 'doodads') return data.doodads.search(q, filters['type'] ?? '', filters['tileset'] ?? '', offset, limit);
       // O-SC2-1: the model files of every dataset together, as before.
       if (category === 'models') return storage.search(q, offset, limit);
+      if (category === TEXTURES) return searchTextures(data, storage, textures, q, filters['group'] ?? null, offset, limit);
       if (category === TERRAIN) return searchTerrain(textures, data.id, q, offset, limit);
       throw noCategory(category);
     },
     record(id, category, recordId) {
       const data = dataOf(id);
       if (category === TERRAIN) return { ...terrainRecord(textures, data.id, recordId), dataset: data.id };
+      if (category === TEXTURES) return textureRecord(data, storage, textures, recordId);
       if (category !== 'units' && category !== 'doodads') throw noCategory(category);
       const record = (category === 'units' ? data.units : data.doodads).get(recordId);
       if (!record) throw new HttpError(404, { error: 'not found', id: recordId, dataset: data.id });

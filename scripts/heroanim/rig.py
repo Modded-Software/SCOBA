@@ -81,6 +81,32 @@ class HeroRig(BaseModel):
     # The stock clip the grenade pose and throw are baked from; "" for none
     # (heroanim.throw, REQ-UPGRADES R-UPG-32).
     throw_source: str = ""
+    # The stock clip the reload idle is baked from, upper body only; "" for
+    # none (heroanim.assets make_reload_clip, REQ-WEAPONS R-WPN-10).
+    reload_source: str = ""
+    # The reload raises this shoulder and its arm and weapon to the aim pose;
+    # every other bone keeps the reload source pose. "" keeps the whole stand.
+    reload_arm_root: str = ""
+    # The shoulder turn that raises the weapon: axis, sign and degrees.
+    reload_arm_axis: Axis = "Z"
+    reload_arm_sign: float = 1.0
+    reload_arm_degrees: float = 0.0
+    # The elbow contraction that points the weapon up: bone, axis, sign, degrees.
+    reload_elbow_root: str = ""
+    reload_elbow_axis: Axis = "X"
+    reload_elbow_sign: float = 1.0
+    reload_elbow_degrees: float = 0.0
+    # The off hand stays on the weapon: the hand bone, the weapon bone it grips,
+    # and the arm joints CCD IK turns (end to root) to keep it attached. The grip
+    # point blends from the reference hand's grip (reload_grip_ref, blend 0) toward
+    # the stand off-hand position (blend 1), so the off hand grips near the handle
+    # rather than far along the barrel. The joints exclude the clavicle so the
+    # shoulder joint, not the collar bone, drives the reach.
+    reload_grip_hand: str = ""
+    reload_weapon_bone: str = ""
+    reload_grip_joints: tuple[str, ...] = ()
+    reload_grip_ref: str = ""
+    reload_grip_blend: float = 1.0
     # Bones of always-on model lights the bake switches off (heroanim.lights).
     dark_lights: tuple[str, ...] = ()
 
@@ -126,6 +152,29 @@ HEROES: dict[str, HeroRig] = {
         head_bone="BoneHead",
         # Operator 2026-12-02: the grenade aim pose comes from Spell A.
         throw_source="Spell A",
+        # REQ-WEAPONS R-WPN-10: the reload holds the stand idle, upper body.
+        reload_source="Stand",
+        # Operator: the right arm and weapon rise while reloading, the rest of the
+        # body keeps the stand idle. The shoulder joint is BoneArmR (BoneShoulderR
+        # is the clavicle, off by one). Shoulder 20 deg about X plus a 60 deg elbow
+        # contraction points the gun up (measured barrel Z 0.61, up-forward).
+        reload_arm_root="BoneArmR",
+        reload_arm_axis="X",
+        reload_arm_sign=1.0,
+        reload_arm_degrees=20.0,
+        reload_elbow_root="BoneForeArmR",
+        reload_elbow_axis="X",
+        reload_elbow_sign=1.0,
+        reload_elbow_degrees=60.0,
+        # Operator: the left hand stays on the weapon, gripping near the right
+        # hand's handle (blend 0.25 toward the stand off-hand point), not far along
+        # the barrel. CCD IK turns the elbow and shoulder joint only; the clavicle
+        # BoneShoulderL stays put so the collar does not shrug (operator 2026-12-12).
+        reload_grip_hand="BoneHandL",
+        reload_weapon_bone="Unit_Terran_Tosh_Gun",
+        reload_grip_joints=("BoneForeArmL", "BoneArmL", "BoneShoulderL"),
+        reload_grip_ref="BoneHandR",
+        reload_grip_blend=0.3,
         # Operator 2026-12-05: no hero glow. Star2Omni05 (the muzzle flash) stays.
         dark_lights=("Star2Omni01",),
     ),

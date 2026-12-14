@@ -29,7 +29,8 @@ void gf_ShowAbilityLevelingInterface (int lp_iPlayer) {
 void gf_SBDialogShowAbilitiesButton (int lp_iPlayer) {
     // Implementation
     libNtve_gf_SetDialogItemText(gv_singleButtonLabelAbilities, IntToText(gv_availableAbilityPoints[lp_iPlayer]), PlayerGroupSingle(lp_iPlayer));
-    DialogSetVisible(gv_singleButtonDialogAbilities, PlayerGroupSingle(lp_iPlayer), true);
+    // Respect the TPS aux-button hide (R-TPS-94), not a force-show.
+    gf_HudAuxButtonsUpdate(lp_iPlayer);
 }
 
 void gf_AbilitiesSelectionDialogAddLinestoDialog (int lp_dialog) {

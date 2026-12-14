@@ -51,7 +51,7 @@ Implementation lives in [SPEC-TPS](../specifications/SPEC-TPS.md).
 | --- | --- |
 | R-TPS-1 | The aim shot MUST run the hero weapon's own effect in the engine: damage, muzzle effect, launch effect and sound. The weapon cooldown MUST use the time stated in the weapon data. Script MUST NOT copy any weapon value into a shot. Changed 2026-11-14 with O-TPS-4: the text was "a real hero attack"; an attack order stops a walking hero. Changed 2026-12-10 (operator): the button clock is no longer run by the weapon effect; the Attack & Cooldown ring shows the engine's remaining weapon time, set by `systems/attack_clock.galaxy` only. |
 | R-TPS-2 | TPS MUST reuse the Point & Click code for the strafe walk, the UI target, the toggles, the floaters, and the weapon effect handler. It MUST NOT keep a second copy. Changed 2026-11-14 with O-TPS-4: the aim shot no longer uses the Point & Click attack order (R-TPS-1, R-TPS-61). |
-| R-TPS-3 | TPS MUST NOT add abilities to the hero. |
+| R-TPS-3 | TPS MUST NOT add abilities to the hero. Changed 2026-12-12 (REQ-WEAPONS): Tosh gains the Weapon Reload ability and the three grenade abilities (R-WPN-2, R-WPN-50). No other unit gains any. |
 
 ### 3.2 Movement and body
 
@@ -68,6 +68,7 @@ Implementation lives in [SPEC-TPS](../specifications/SPEC-TPS.md).
 | R-TPS-91 | Added 2026-12-05 by the operator. Tosh MUST show no hero glow at any time: the stock model's always-on warm light (`Star2Omni01`) is off. His muzzle flash light (`Star2Omni05`, keyed by `Attack`) stays. |
 | R-TPS-92 | Added 2026-12-07 by the operator: "make the currently controlled unit unselectable unless an ability is currently being activated and targeted". A click MUST NOT pick the controlled unit during regular selection, targeting, aiming or shooting: the click goes through it. It MUST stay selected (the command card). While the player is in the engine's target mode (an ability pressed, its target asked), the controlled unit MUST be pickable. A unit that stops being the controlled one MUST be pickable again. |
 | R-TPS-93 | Added 2026-12-07 by the operator: "in TPS mode when middle-click shows the mouse cursor - left and right click-hold camera and hero rotation ... should become active as well, so the player has camera control while cursor is free". In the free-cursor state the holds MUST work as in Point & Click: a left hold and drag MUST turn the camera only; a right hold and drag MUST turn the camera and the hero, with strafe. While a hold turns the camera the cursor MUST be hidden; on the release it MUST show again. A short click MUST stay as before (left: UI target; right: nothing); no hold MUST aim or shoot (R-TPS-35). Leaving the free-cursor state MUST end a hold. |
+| R-TPS-94 | Added 2026-12-12 by the operator. The six auxiliary HUD buttons (the three beside the action panel: stats, skills, upgrades; and the three beside the minimap: control mode and two spare buttons) MUST be hidden in TPS while the cursor is hidden. The middle-click free-cursor state (R-TPS-93) MUST show them again. Point & Click MUST show them. |
 | R-TPS-19 | Added 2026-11-22 by the operator. Kerrigan's aim pose MUST breathe: a slow, small, looping motion in place of a still pose. Operator choice: her Psi Blast cast pose, 4 source frames to each side, 4 s per breath. The breath MUST NOT restart when the camera pitch changes. Tosh's aim pose stays still. |
 | R-TPS-17 | In TPS with Attack `auto`, while not aiming, Tosh MUST hold the shooting pose between shots as R-PNC-80 to 82 define it, standing and walking. Aiming MUST own the upper body instead. With Attack `single` no pose is held: no shot fires outside the aim. Switching to `single` MUST end the pose at once. The pose MUST NOT follow the camera pitch (R-TPS-12). Operator 2026-11-16. |
 
@@ -77,7 +78,7 @@ Implementation lives in [SPEC-TPS](../specifications/SPEC-TPS.md).
 | --- | --- |
 | R-TPS-20 | The mouse cursor MUST be hidden in TPS. |
 | R-TPS-21 | Mouse look MUST be on in TPS. |
-| R-TPS-22 | The crosshair MUST be shown at the screen center. |
+| R-TPS-22 | The crosshair MUST be shown at the screen center. Changed 2026-12-12 (REQ-WEAPONS R-WPN-40, 41): it is drawn from map frames, a centre dot and four arms in place of the stock cursor texture; the arm gap follows the current spread. |
 | R-TPS-23 | The crosshair MUST be dark green over an enemy that is out of range (operator 2026-12-01; gray before). It MUST NOT be yellow: yellow is for a friendly unit only (R-TPS-25). |
 | R-TPS-24 | The crosshair MUST be green over an enemy that is in range. |
 | R-TPS-25 | The crosshair MUST be yellow over a friendly unit. |
@@ -113,9 +114,9 @@ Implementation lives in [SPEC-TPS](../specifications/SPEC-TPS.md).
 | --- | --- |
 | R-TPS-50 | While aiming, a left click MUST fire exactly one hero shot. |
 | R-TPS-51 | While not aiming, a left click MUST NOT issue an attack. |
-| R-TPS-52 | In-range enemy under the crosshair: the shot MUST hit that enemy and apply its damage. The damage MUST float. |
-| R-TPS-53 | Out-of-range enemy under the crosshair: the shot MUST still fire. It MUST be a proxy shot. The enemy MUST take no damage. No text MUST float (R-TPS-79). |
-| R-TPS-54 | Ground or sky under the crosshair: the shot MUST fire as a proxy shot. No text MUST float (R-TPS-79). |
+| R-TPS-52 | In-range enemy under the crosshair: the shot MUST hit that enemy and apply its damage. The damage MUST float. Changed 2026-12-12 (REQ-WEAPONS R-WPN-33): the shot deviates within the spread cone, so the hit is no longer guaranteed; the first shot after a pause, standing or slow walking, still hits. |
+| R-TPS-53 | Out-of-range enemy under the crosshair: the shot MUST still fire. It MUST be a proxy shot. The enemy MUST take no damage. No text MUST float (R-TPS-79). The proxy stands on the perturbed ray (R-WPN-33). |
+| R-TPS-54 | Ground or sky under the crosshair: the shot MUST fire as a proxy shot. No text MUST float (R-TPS-79). The proxy stands on the perturbed ray (R-WPN-33). |
 | R-TPS-55 | Friendly unit under the crosshair: a real shot MUST fire at that unit. The unit MUST take no damage. No text MUST float (R-TPS-79). |
 | R-TPS-56 | Every aim shot MUST show the muzzle effect, play the weapon sound, and play the attack animation, whatever its outcome. |
 | R-TPS-57 | Every aim shot MUST start the hero attack cooldown and the cooldown clock on the `Weapon Attack` button (R-PNC-46). |
@@ -188,7 +189,7 @@ uses for each.
 | AC-TPS-7 | Click the middle button and release it: the camera stops turning, the cursor shows, the crosshair hides. Click it again: all three return. |
 | AC-TPS-8 | Press Alt in TPS: nothing changes. |
 | AC-TPS-9 | Hold the right button: the camera moves to the side arm and the field of view drops. Release: both return. |
-| AC-TPS-10 | Aiming, left click an in-range enemy: one shot, the enemy loses the weapon damage, the damage floats. |
+| AC-TPS-10 | Aiming, left click an in-range enemy: one shot, the enemy loses the weapon damage, the damage floats. Paused before the click: the first shot is accurate (R-WPN-30). |
 | AC-TPS-11 | Aiming, left click an out-of-range enemy: one shot fires, the enemy loses no life, no text floats. |
 | AC-TPS-12 | Aiming, left click the ground and the sky: one shot fires each time, no text floats. |
 | AC-TPS-13 | Aiming, left click a friendly unit: one shot fires at it, it loses no life, no text floats. |
@@ -198,7 +199,7 @@ uses for each.
 | AC-TPS-17 | Aiming, left click an enemy other than the UI target: the UI target does not change. |
 | AC-TPS-18 | Not aiming, left click a unit under the crosshair: it becomes the UI target, as in Point & Click. |
 | AC-TPS-19 | Free-cursor state, left click a unit with the cursor: it becomes the UI target, as in Point & Click. |
-| AC-TPS-20 | Both heroes hold no more abilities than before this phase. |
+| AC-TPS-20 | Both heroes hold no more abilities than before this phase. Changed 2026-12-12 (REQ-WEAPONS): Tosh holds the reload and the grenade abilities on top; Kerrigan holds no more than before. |
 | AC-TPS-21 | Switch to Point & Click while aiming and in the free-cursor state: the cursor shows, the crosshair hides, the camera and field of view are restored, and no aim state is left. |
 | AC-TPS-22 | Aiming, hold W, left click: one shot fires and the hero keeps its walking speed. |
 | AC-TPS-23 | Aiming, left click the sky and an enemy out of range: the shot launches, and no hit effect shows or sounds. Left click the ground in range: the hit effect shows. |

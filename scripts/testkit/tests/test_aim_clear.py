@@ -56,6 +56,18 @@ def fire_rows() -> BankSection:
     }
 
 
+def resume_rows() -> BankSection:
+    return tagged(
+        {
+            "t0": {"Perp100": 30, "Order": "attack", "Orders": 1, "Side": 0, "Steps": 0},
+            "tcall": {"Perp100": 30, "Order": "move", "Orders": 2, "Side": 1, "Steps": 1},
+            "t1": {"Perp100": 280, "Order": "attack", "Orders": 1, "Side": 1, "Steps": 1},
+        },
+        angle=0,
+        tries=1,
+    )
+
+
 def data() -> dict[str, BankSection]:
     return {
         "clear_left": case_rows(-1, -220),
@@ -63,6 +75,7 @@ def data() -> dict[str, BankSection]:
         "clear_still": case_rows(1, 280),
         "clear_live": live_rows(),
         "clear_fire": fire_rows(),
+        "clear_resume": resume_rows(),
     }
 
 
@@ -107,6 +120,14 @@ class GroupTests(unittest.TestCase):
         got = failed(run(check_clear, d))
         self.assertIn("fire sidesteps the friendly", got)
         self.assertIn("friendly clears the aim line", got)
+
+    def test_a_friendly_that_forgets_its_order_fails(self) -> None:
+        d = data()
+        d["clear_resume"]["t1Order"] = "none"
+        d["clear_resume"]["tcallOrders"] = 1
+        got = failed(run(check_clear, d))
+        self.assertIn("t1Order", got)
+        self.assertIn("tcallOrders", got)
 
 
 class SourceTests(unittest.TestCase):
@@ -166,6 +187,14 @@ class SourceTests(unittest.TestCase):
         step = galaxy_source.body(self.module, "void gf_AimClearStep (")
         self.assertIn("if (!PointPathingPassable(lv_dest)) {", step)
         self.assertIn("lv_side = 0 - lv_side;", step)
+
+    def test_the_sidestep_keeps_the_units_order(self) -> None:
+        step = galaxy_source.body(self.module, "void gf_AimClearStep (")
+        # The order before the sidestep is captured and queued after it.
+        self.assertIn("lv_prev = UnitOrder(lv_f, 0);", step)
+        self.assertIn("UnitIssueOrder(lv_f, lv_prev, c_orderQueueAddToEnd);", step)
+        # A unit already on the sidestep move is left to finish.
+        self.assertIn('if (lv_abil == "move") {', step)
 
     def test_no_unit_group_loop(self) -> None:
         code = [line.split("//")[0] for line in self.module.splitlines()]

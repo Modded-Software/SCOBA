@@ -314,6 +314,14 @@ int gv_singleButtonDialogUpgrades;
 int gv_singleButtonButtonUpgrades;
 int gv_singleButtonIconUpgrades;
 int gv_singleButtonLabelUpgrades;
+// The minimap hero arrow (ui/minimap_hero).
+int gv_mmHeroArrow;
+int gv_mmHeroFrustum;
+bool gv_mmHeroMade;
+int[16] gv_mmHeroX;
+int[16] gv_mmHeroY;
+int[16] gv_mmHeroRot;
+bool[16] gv_mmHeroShown;
 int gv_abilitiesSelectionAdditionalColumnDialog;
 int[8] gv_abilitiesSelectionAdditionalColumnAllocatedPoints;
 int[gv_abilitiesSelectionTotalColumnButtons + 1] gv_abilitiesSelectionAdditionaColumnKeys;

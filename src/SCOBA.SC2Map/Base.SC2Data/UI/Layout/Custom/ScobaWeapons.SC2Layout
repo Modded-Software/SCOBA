@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<!-- The weapon numbers (REQ-WEAPONS R-WPN-1, 2): one large centered label
+     inside the Attack & Cooldown button (CommandButton00, row 0 column 0)
+     and the Weapon Reload button (CommandButton01, row 0 column 1). The
+     stock command card frames: core mod ui/layout/ui/commandpanel.sc2layout,
+     instance gameui.sc2layout. Script hooks them by name and writes the
+     text (ui/weapons_labels). No mouse: the buttons keep their own input. -->
+<Desc>
+    <Frame type="Label" name="ScobaWeaponCountTemplate">
+        <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+        <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
+        <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+        <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
+        <Style val="SCOBAWeaponCount"/>
+        <RenderPriority val="517"/>
+        <AcceptsMouse val="false"/>
+        <Visible val="false"/>
+    </Frame>
+
+    <!-- The weapon numbers sit right above their command card buttons, not on
+         them (operator 2026-12-12). Same horizontal place as the button, shifted
+         up by the label height; the / separator stands between the two. -->
+    <Frame type="Label" name="ScobaWeaponCountAboveTemplate">
+        <Anchor side="Top" relative="$parent" pos="Min" offset="-44"/>
+        <Anchor side="Bottom" relative="$parent" pos="Min" offset="-4"/>
+        <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+        <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
+        <Style val="SCOBAWeaponCount"/>
+        <RenderPriority val="517"/>
+        <AcceptsMouse val="false"/>
+        <Visible val="false"/>
+    </Frame>
+
+    <Frame type="CommandButton" name="GameUI/UIContainer/ConsoleUIContainer/CommandPanel/CommandButton00" file="GameUI">
+        <Frame type="Label" name="ScobaAmmoLabel" template="ScobaWeapons/ScobaWeaponCountAboveTemplate"/>
+        <Frame type="Label" name="ScobaSlashLabel">
+            <Anchor side="Top" relative="$parent" pos="Min" offset="-44"/>
+            <Anchor side="Bottom" relative="$parent" pos="Min" offset="-4"/>
+            <Anchor side="Left" relative="$parent" pos="Max" offset="-12"/>
+            <Anchor side="Right" relative="$parent" pos="Max" offset="12"/>
+            <Style val="SCOBAWeaponCount"/>
+            <RenderPriority val="517"/>
+            <AcceptsMouse val="false"/>
+            <Visible val="false"/>
+            <Text val="/"/>
+        </Frame>
+    </Frame>
+
+    <Frame type="CommandButton" name="GameUI/UIContainer/ConsoleUIContainer/CommandPanel/CommandButton01" file="GameUI">
+        <Frame type="Label" name="ScobaClipLabel" template="ScobaWeapons/ScobaWeaponCountAboveTemplate"/>
+    </Frame>
+
+    <!-- The grenade button (REQ-WEAPONS R-WPN-50, 54): a map-drawn frame over
+         the empty row 1 column 0 slot (CommandButton05). The grenade takes no
+         engine ability (the list is full at 32, SPEC-UPGRADES 0); the script
+         hooks this frame, swaps the icon per type, writes the cooldown seconds
+         and takes the click to enter the targeting phase. No engine button
+         underneath: the script shows the slot only for a controlled Tosh with
+         a chosen type of rank above 0. -->
+    <Frame type="CommandButton" name="GameUI/UIContainer/ConsoleUIContainer/CommandPanel/CommandButton05" file="GameUI">
+        <Frame type="Button" name="ScobaGrenadeButton">
+            <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+            <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
+            <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+            <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
+            <AcceptsMouse val="true"/>
+            <Visible val="false"/>
+            <Frame type="Image" name="Icon">
+                <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+                <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+                <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
+                <AcceptsMouse val="false"/>
+            </Frame>
+            <Frame type="Label" name="Cd" template="ScobaWeapons/ScobaWeaponCountTemplate"/>
+        </Frame>
+    </Frame>
+</Desc>

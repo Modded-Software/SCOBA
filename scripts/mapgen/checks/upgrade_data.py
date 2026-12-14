@@ -17,7 +17,7 @@ from .report import catalog, entry, read
 APP = Path("scripts") / "app"
 CORE = APP / "core" / "upgrades.galaxy"
 TABLE = APP / "systems" / "upgrades" / "table.galaxy"
-GRENADE = APP / "systems" / "upgrades" / "grenade.galaxy"
+GRENADE = APP / "data" / "grenade.galaxy"
 ANGEL = APP / "systems" / "upgrades" / "angel.galaxy"
 CARD_UI = APP / "ui" / "upgrades_card.galaxy"
 

@@ -143,6 +143,8 @@ export interface GameRecord {
   readonly file: string;
   /** The dataset the record was read from. */
   readonly dataset: string;
+  /** False: the record is not placed (a texture of the browser); the preview card offers no add. Absent: it is. */
+  readonly placeable?: boolean;
 }
 
 /** One record category of a game, as core names it. */
@@ -201,11 +203,12 @@ export interface Placement {
   icon: { readonly name: string | null } | null;
 }
 
-/** The gallery's preview card of a record. `picture`: an icon name, or null. */
+/** The gallery's preview card of a record. `picture`: an icon name, or null. `texture`: a servable DDS file decoded in the page, or null. */
 export interface PreviewCard {
   readonly name: string;
   readonly picture: string | null;
   readonly facts: readonly string[];
+  readonly texture?: string | null;
 }
 
 /** The page side of a game (SPEC-VIEWER 6.4). */

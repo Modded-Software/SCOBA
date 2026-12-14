@@ -1,0 +1,46 @@
+// Module: loot/init
+// The reference scene and map init (SPEC-LOOT-UI 11). A hero and a lootable
+// corpse per player. No SCOBA gameplay runs in this map.
+
+// The bootstrap calls InitLibs (SCOBA defines it in app/init). The loot
+// reference provides its own under a unique name; build.py generates the
+// InitLibs wrapper that calls it, so the tracked source has no duplicate.
+void gf_LootInitLibs () {
+    libNtve_InitLib();
+    libVCMI_InitLib();
+}
+
+void gf_LootScene () {
+    int lv_p;
+    point lv_at;
+    unit lv_u;
+
+    gv_lootAnchor = Point(128.0, 128.0);
+    for (lv_p = 1; lv_p <= 2; lv_p += 1) {
+        lv_at = PointWithOffset(gv_lootAnchor, IntToFixed(lv_p * 6), 0.0);
+        UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, lv_p, lv_at, 0.0);
+        gv_lootHero[lv_p] = UnitLastCreated();
+        lv_at = PointWithOffset(gv_lootAnchor, IntToFixed(lv_p * 6), 4.0);
+        UnitCreate(1, "Zergling", c_unitCreateIgnorePlacement, lv_p, lv_at, 0.0);
+        lv_u = UnitLastCreated();
+        UnitSetState(lv_u, c_unitStateStunned, true);
+        gv_lootCorpse[lv_p] = lv_u;
+    }
+    CameraSetBounds(PlayerGroupAll(), RegionRect(0.0, 0.0, 254.0, 254.0), true);
+}
+
+void gf_LootInit () {
+    int lv_p;
+
+    gf_LootDataInit();
+    for (lv_p = 1; lv_p <= c_LOOT_PLAYERS; lv_p += 1) {
+        gf_LootResetPlayer(lv_p);
+    }
+    gf_LootUICreate();
+    gf_LootConfirmCreate();
+    for (lv_p = 1; lv_p <= c_LOOT_PLAYERS; lv_p += 1) {
+        gf_LootZReset(lv_p);
+    }
+    gf_LootUIClickInit();
+    gf_LootScene();
+}

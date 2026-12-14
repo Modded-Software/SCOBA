@@ -66,6 +66,8 @@ export interface CategoryInfo {
   rows: 'records' | 'files';
   /** Its rows and preview show the record's icon box. */
   icons: boolean;
+  /** Its first page loads when its tab is first shown; at startup it loads nothing (the texture browser: many large files). */
+  loadsWhenShown?: boolean;
 }
 
 /** A row of GET /api/<game>/records/<category> for a 'records' category. A game may add its own fields. */
@@ -79,6 +81,8 @@ export interface RecordSummary {
   placeable: boolean;
   /** The word for it when not placeable: "skybox unit". */
   notPlaceableAs: string | null;
+  /** A servable DDS file: the row's thumbnail is decoded from it in the page (the texture browser). Absent: the icon box. */
+  texture?: string | null;
 }
 
 export type AssetKind = 'model' | 'texture' | 'animation' | 'material';

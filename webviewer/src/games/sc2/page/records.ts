@@ -1,8 +1,8 @@
-// The SC2 unit, doodad and terrain records as the server sends them, checked
-// field by field. A body that is not one is refused with the field that is wrong.
+// The SC2 unit, doodad, terrain and texture records as the server sends them,
+// checked field by field. A body that is not one is refused with the field that is wrong.
 
 import type { Vec3 } from '../../../shared/records';
-import type { DoodadRecord, PlacedRecord, TerrainRecord, UnitRecord } from '../shared/records';
+import type { DoodadRecord, PlacedRecord, TerrainRecord, TextureBrowseRecord, UnitRecord } from '../shared/records';
 
 type Body = Readonly<Record<string, unknown>>;
 
@@ -137,10 +137,30 @@ export function terrainRecord(body: unknown): TerrainRecord {
   };
 }
 
+/** A texture browser record, checked. */
+export function textureBrowseRecord(body: unknown): TextureBrowseRecord {
+  if (!isBody(body)) throw new Error('texture record: not an object');
+  const f = new Fields(body, `texture record ${String(body['id'])}`);
+  return {
+    id: f.text('id'),
+    name: f.text('name'),
+    sub: f.text('sub'),
+    icon: null,
+    placeable: true,
+    notPlaceableAs: null,
+    file: f.text('file'),
+    texture: f.text('texture'),
+    group: f.text('group'),
+    indexed: f.flag('indexed'),
+    dataset: f.text('dataset'),
+  };
+}
+
 /** The record categories of SC2: the route name and the noun. */
 export const UNITS = 'units';
 export const DOODADS = 'doodads';
 export const TERRAIN = 'terrain';
+export const TEXTURES = 'textures';
 
 /** A record of a category, checked. */
 export function placedRecord(category: string, body: unknown): PlacedRecord {

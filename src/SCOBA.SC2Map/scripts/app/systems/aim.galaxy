@@ -242,13 +242,10 @@ color gf_ReticleColor (int lp_kind) {
 
 // The crosshair is a frame of the map's UI layout. It accepts no mouse
 // input, so it never blocks the cursor pick under it (R-TPS-85). The frame
-// is shared; every call names the player.
+// is shared; every call names the player. The drawn crosshair (dot and four
+// arms) hooks up in systems/weapons/crosshair (REQ-WEAPONS R-WPN-40).
 void gf_ReticleHookup () {
-    if (gv_reticleImage != c_invalidDialogControlId) {
-        return;
-    }
-    DialogControlHookupStandard(c_triggerControlTypeImage, c_UI_RETICLE_FRAME);
-    gv_reticleImage = DialogControlLastCreated();
+    gf_CrosshairHookup();
 }
 
 // The pixel crosshair of cinematic mode (R-CINE-12): the frame and its
@@ -331,7 +328,7 @@ bool gt_AimCursorTick_Func (bool testConds, bool runActions) {
             DialogControlSetVisible(gv_reticleImage, lv_group, lv_visible);
             // A shown crosshair starts in its normal color.
             gv_reticleKind[lv_player] = c_RETICLE_NORMAL;
-            libNtve_gf_SetDialogItemColor(gv_reticleImage, gf_ReticleColor(c_RETICLE_NORMAL), lv_group);
+            gf_CrosshairTint(lv_player, c_RETICLE_NORMAL);
         }
         if (!lv_visible) {
             gf_TpsStatusHover(lv_player, null);
@@ -341,8 +338,10 @@ bool gt_AimCursorTick_Func (bool testConds, bool runActions) {
         lv_kind = gf_ReticleKind(lv_player);
         if (lv_kind != gv_reticleKind[lv_player]) {
             gv_reticleKind[lv_player] = lv_kind;
-            libNtve_gf_SetDialogItemColor(gv_reticleImage, gf_ReticleColor(lv_kind), lv_group);
+            gf_CrosshairTint(lv_player, lv_kind);
         }
+        // The drawn crosshair's gap follows the recoil spread (R-WPN-41).
+        gf_CrosshairGap(lv_player);
     }
     return true;
 }

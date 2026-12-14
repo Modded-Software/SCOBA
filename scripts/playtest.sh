@@ -100,6 +100,8 @@ actions:
                          the log goes to the SCOBAPNCPROBE bank, section picklog
   build-profile <name>   rebuild, build one profile map, stop
   run-profile <name>     rebuild, build one profile map, run it
+  rerun <name> [group]   no build: run the profile map as last built again;
+                         the group must be the one it was built with
 
 environment:
   SC2_KEEP_OPEN=1        operator mode: check and write the summary as usual,
@@ -165,6 +167,20 @@ if [ "$ACTION" = launch-built ]; then
     log "launching the built map, no build: stamp $(cat "$FRESH_MAP/BuildStamp.txt")"
     export SC2_MAP_SOURCE="$FRESH_MAP"
     exec bash "$ROOT_DIR/scripts/launch-scoba.sh"
+fi
+# rerun (operator 2026-12-13): run a profile map again as it was last built,
+# with no build step, e.g. a probe that needs the operator's input a second
+# time. The group is baked into the map at its build; the one given here only
+# sets the case timeout and must match it.
+if [ "$ACTION" = rerun ]; then
+    [ $# -ge 1 ] || fail "rerun needs a profile"
+    testmap check "$1"
+    [ -f "$SC2_BUILD_STAMP" ] || fail "no build stamp: run the profile once first"
+    log "rerun, no build: profile $1, group ${2:-all}, stamp $(cat "$SC2_BUILD_STAMP")"
+    export SC2_TEST_GROUP="${2:-all}"
+    testmap run "$1" --launch-timeout "${SC2_LAUNCH_TIMEOUT:-60}"
+    log "done: rerun"
+    exit 0
 fi
 # Any other action is a test profile: a wrong name stops here, before the build.
 case "$ACTION" in

@@ -21,6 +21,7 @@ export interface UiDeps {
   readonly status: StatusService;
   readonly store: Store;
   readonly events: EventBus<ViewerEvents>;
+  readonly modelThumbnail: UiService['modelThumbnail'];
 }
 
 export function installUi(deps: UiDeps): UiService {
@@ -38,6 +39,7 @@ export function installUi(deps: UiDeps): UiService {
     ...drawers,
     ...gallery,
     iconNode,
+    modelThumbnail: deps.modelThumbnail,
     floatingWindow: (spec) => new FloatingWindow(spec),
   };
 }

@@ -567,6 +567,17 @@
         <InfoFlags index="Hidden" value="1"/>
         <EditorCategories value="AbilityorEffectType:Units"/>
     </CBehaviorBuff>
+    <!-- The reload cast blocks the weapon (REQ-WEAPONS R-WPN-6): the attack
+         ability class is off for the cast, as SCOBAAttackEnd does for its
+         0.07 s. The script removes it when the cast ends. -->
+    <CBehaviorBuff id="SCOBAReloading">
+        <Modification>
+            <AbilClassDisableArray index="CAbilAttack" value="1"/>
+        </Modification>
+        <Duration value="1.5"/>
+        <InfoFlags index="Hidden" value="1"/>
+        <EditorCategories value="AbilityorEffectType:Units"/>
+    </CBehaviorBuff>
     <CBehaviorBuff id="SCOBAAttackSingle">
         <Modification>
             <StateFlags index="Passive" value="1"/>

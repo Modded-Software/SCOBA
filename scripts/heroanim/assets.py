@@ -1,4 +1,12 @@
-"""Generate split-body hero model assets (the assets layer, mapbuild/layers.py)."""
+"""Generate split-body hero model assets (the assets layer, mapbuild/layers.py).
+
+The orchestrator: it loads each hero model, splits the upper and lower body
+clips, and delegates the clip algorithms to their own modules: the reload IK
+(heroanim.reload), the aim pitch (heroanim.aim), the breath (heroanim.breath),
+the head (heroanim.head), the throw (heroanim.throw), the lights
+(heroanim.lights), the walk (walkanim) and the jump (jumpanim). The bone sets
+are classified in heroanim.bones.
+"""
 
 from __future__ import annotations
 
@@ -14,7 +22,6 @@ from character_anim_m3 import (
     ClipJob,
     Direction,
     Groups,
-    PitchSteps,
     WalkTurns,
     add_kickback,
     clone_group,
@@ -24,16 +31,16 @@ from character_anim_m3 import (
     make_lower_group,
     sequences_by_name,
 )
-from heroanim.breath import BreathSpec, make_breath_pitch_group
+from heroanim.aim import make_aim_pitch_groups
+from heroanim.bones import BoneIds, classify_bones
 from heroanim.head import bone_chain, make_head_groups
 from heroanim.lights import darken
-from heroanim.pitch import PITCH_SAMPLES, PitchSpec, make_pitch_group
-from heroanim.rig import HEROES, HeroRig, shared_pitch_axis
+from heroanim.reload import make_reload_clip
+from heroanim.rig import HEROES, HeroRig
 from heroanim.throw import make_throw_groups
 from jumpanim.bake import JUMP_HEROES, make_jump_groups
 from jumpanim.donor import DONOR_HEROES, DonorJump, make_donor_groups
 from jumpanim.fling import make_fling_groups
-from jumpanim.kin import L, R, RigBone
 from mapbuild import document
 from vendor.m3addon import m3
 from walkanim.slow import LEG as SLOW_LEG
@@ -64,13 +71,6 @@ AIM_ATTACK_JOBS = (
     ("Attack", "Attack Arm Alternate 01"),
     ("Spell", "Spell Arm Alternate 01"),
 )
-
-AIM_PITCH_GROUP = "Ready Alternate"
-AIM_PITCH_SOURCE_MS = 350
-AIM_PITCH_MIN_DEG = -95.0
-AIM_PITCH_MAX_DEG = 50.0
-AIM_PITCH_FRAME_MS = 100
-AIM_PITCH_STEPS = 99
 
 AIM_DIRECTIONS: tuple[Direction, ...] = (
     ("Forward", 0.0, False),
@@ -110,47 +110,6 @@ class NoClipIds(ValueError):
 class WalkLengthDiffers(ValueError):
     def __init__(self, direction: str) -> None:
         super().__init__(f"Attack Walk {direction} length differs from Walk")
-
-
-def bone_anim_ids(bone: RigBone[L, R]) -> list[int]:
-    return [
-        bone.location.header.animId,
-        bone.rotation.header.animId,
-        bone.scale.header.animId,
-    ]
-
-
-def classify_bones(
-    model: m3.MODL, upper_roots: tuple[str, ...], lower_roots: tuple[str, ...]
-) -> tuple[set[int], set[int]]:
-    names = [bone.name for bone in model.bones]
-    upper_names = set(upper_roots)
-    lower_names = set(lower_roots)
-    groups: dict[int, str] = {}
-    for index, name in enumerate(names):
-        if name in upper_names:
-            groups[index] = "upper"
-        elif name in lower_names:
-            groups[index] = "lower"
-    for index in range(len(names)):
-        if index in groups:
-            continue
-        parent = model.bones[index].parent
-        seen: set[int] = set()
-        while parent >= 0 and parent not in seen:
-            seen.add(parent)
-            if parent in groups:
-                groups[index] = groups[parent]
-                break
-            parent = model.bones[parent].parent
-        if index not in groups:
-            groups[index] = "lower"
-    upper_ids: set[int] = set()
-    lower_ids: set[int] = set()
-    for index, bone in enumerate(model.bones):
-        target = upper_ids if groups.get(index) == "upper" else lower_ids
-        target.update(bone_anim_ids(bone))
-    return upper_ids, lower_ids
 
 
 def clip_priority(job: ClipJob) -> int:
@@ -211,20 +170,6 @@ def make_clip(model: m3.MODL, group: m3.STG_, source_index: int, group_ids: set[
 def validate_model_names(model: m3.MODL) -> None:
     for group in model.sequenceTransformationGroups:
         validate_animation_name(group.name or "")
-
-
-class BoneIds:
-    """The animation ids of a hero's bone sets."""
-
-    def __init__(self, model: m3.MODL, rig: HeroRig) -> None:
-        self.upper, self.lower = classify_bones(model, rig.upper_roots, rig.lower_roots)
-        self.attack, _ = classify_bones(model, rig.attack_roots, rig.lower_roots)
-        pitch: set[int] = set()
-        for bone in model.bones:
-            if bone.name in rig.pitch_bones:
-                pitch.update(bone_anim_ids(bone))
-        # The aim attack keys the arms; the aim pose keys the torso pitch.
-        self.aim_attack = self.attack - pitch
 
 
 def make_split_clips(bake: Bake, rig: HeroRig, ids: BoneIds) -> None:
@@ -288,75 +233,6 @@ def make_slow_clips(bake: Bake, walk: WalkTurns, ids: BoneIds) -> str:
     return slow_log + ", " + make_slow_arms(bake, ids.upper)
 
 
-def aim_pitch_source(model: m3.MODL, groups: Groups, rig: HeroRig, ids: BoneIds) -> m3.STC_:
-    """The aim pose source: the rig's aim source clip, upper body only."""
-    attack_source = model.sequenceTransformationCollections[groups[rig.aim_source].stcIndices[0]]
-    pitch_source = clone_stc(attack_source)
-    pitch_pairs = [
-        (anim_id, anim_ref)
-        for anim_id, anim_ref in zip(attack_source.animIds, attack_source.animRefs, strict=True)
-        if anim_id in ids.upper
-    ]
-    pitch_source.animIds = [pair[0] for pair in pitch_pairs]
-    pitch_source.animRefs = [pair[1] for pair in pitch_pairs]
-    return pitch_source
-
-
-def make_aim_pitch_groups(model: m3.MODL, groups: Groups, rig: HeroRig, ids: BoneIds) -> PitchSteps:
-    """The aim pose: one frame of the rig's aim source clip, upper body
-    only, one clip per pitch step; still or breathing. Returns the steps."""
-    pitch_source = aim_pitch_source(model, groups, rig, ids)
-    # The torso nods about its own left-right axis, read from the rest pose.
-    nod_axis, nod_sign = shared_pitch_axis(model, rig.pitch_bones)
-    breath_log = "breath: none"
-    steps = PitchSteps(
-        axis=nod_axis,
-        sign=nod_sign,
-        angles=tuple(
-            AIM_PITCH_MIN_DEG + (AIM_PITCH_MAX_DEG - AIM_PITCH_MIN_DEG) * step / (AIM_PITCH_STEPS - 1)
-            for step in range(AIM_PITCH_STEPS)
-        ),
-        frame_ms=AIM_PITCH_FRAME_MS,
-    )
-    for step, angle in enumerate(steps.angles):
-        name = f"{AIM_PITCH_GROUP} {step + 1:02d}"
-        if rig.breath_frames > 0:
-            breath = BreathSpec(
-                name=name,
-                upper_name=rig.aim_pose_clip,
-                center_ms=AIM_PITCH_SOURCE_MS,
-                bones=rig.pitch_bones,
-                weights=rig.pitch_weights,
-                axis=nod_axis,
-                sign=nod_sign,
-                degrees=angle,
-                frames=rig.breath_frames,
-                period_ms=rig.breath_ms,
-            )
-            moving = make_breath_pitch_group(model, groups, pitch_source, breath)
-            breath_log = f"breath: +-{rig.breath_frames} frames, {rig.breath_ms} ms, {moving} tracks move"
-        else:
-            spec = PitchSpec(
-                name=name,
-                upper_name=rig.aim_pose_clip,
-                source_ms=AIM_PITCH_SOURCE_MS,
-                bones=rig.pitch_bones,
-                weights=rig.pitch_weights,
-                axis=nod_axis,
-                sign=nod_sign,
-                min_degrees=angle,
-                max_degrees=angle,
-                duration_ms=AIM_PITCH_FRAME_MS,
-                samples=PITCH_SAMPLES,
-            )
-            make_pitch_group(model, groups, pitch_source, spec)
-    print(
-        f"torso {rig.pitch_bones}: pitch {nod_axis} {nod_sign:+.0f}, legs turn {rig.turn_bone} + {rig.leg_roots}, "
-        f"aim pose {rig.aim_source} at {AIM_PITCH_SOURCE_MS} ms, {breath_log}"
-    )
-    return steps
-
-
 def make_jump_clips(bake: Bake, extras: HeroExtras, ids: BoneIds, walk: WalkTurns) -> str:
     if extras.jump:
         # The dash legs swing from the stand jump's Air pose (jumpanim.fling).
@@ -380,6 +256,7 @@ def generate_model(source: Path, target: Path, rig: HeroRig, extras: HeroExtras)
     }
     bake = Bake(model, groups, clips, make_clip)
     make_split_clips(bake, rig, ids)
+    reload_log = make_reload_clip(bake, rig, ids)
     make_aim_attack_clips(bake, rig, ids)
     walk = make_walk_clips(model, groups, rig)
     slow_log = make_slow_clips(bake, walk, ids) if extras.slow else "slow: none"
@@ -390,7 +267,7 @@ def generate_model(source: Path, target: Path, rig: HeroRig, extras: HeroExtras)
     jump_log = make_jump_clips(bake, extras, ids, walk)
     print(
         f"{target.name}: upper={len(ids.upper)} lower={len(ids.lower)} head={bone_chain(model, head)} "
-        f"{jump_log} {slow_log} {throw_log} {darken(model, rig.dark_lights)}"
+        f"{jump_log} {slow_log} {throw_log} {reload_log} {darken(model, rig.dark_lights)}"
     )
     target.parent.mkdir(parents=True, exist_ok=True)
     m3.saveAndInvalidateModel(model, str(target))

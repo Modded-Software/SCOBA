@@ -15,7 +15,7 @@ export async function open(page, { path = '/', grid = true, particles = true, ta
   await expect.poll(() => errors.join(' | ') || page.evaluate(() => Boolean(window.scobaeditor && window.scobaeditor.ready)), { timeout: 20_000 }).toBe(true);
   if (!grid) await page.evaluate(() => window.scobaeditor.setGrid(false));
   if (!particles) await page.evaluate(() => window.scobaeditor.probe('m3', 'setParticles', false));
-  if (tab) await page.locator(`#tab-${tab}`).click();
+  if (tab) await page.selectOption('#category-select', tab);
   return errors;
 }
 

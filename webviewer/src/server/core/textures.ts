@@ -43,6 +43,10 @@ export interface TextureService {
   listKind(dataset: string, kind: string): TextureListing[];
   /** Where the dataset's file of a texture lies, as the pipeline resolves it (R-VIEW-112); null: the pipeline does not know the asset. */
   origin(dataset: string, asset: string): string | null;
+  /** Where every texture of the dataset lies, by asset, as the pipeline resolves it; empty: the index holds none. */
+  origins(dataset: string): Map<string, string>;
+  /** Every texture of the dataset with the kind the pipeline gives it, no states; empty: the index holds none. */
+  assets(dataset: string): Map<string, string>;
   /** A variant's file on disk; null when there is none. */
   file(dataset: string, asset: string, variant: string): string | null;
   /** The index holds the dataset, with a head of this pipeline: it was brought up to date at least once since. */
@@ -444,7 +448,7 @@ export function pipelineTextures(settings: PipelineSettings): TextureService {
     judge: (dataset, asset) => judge(dataset, [asset]).then(() => undefined),
   });
 
-  return { states, owner, lookup, listKind, origin: (dataset, asset) => index.origin(dataset, asset), file, indexed: (dataset) => {
+  return { states, owner, lookup, listKind, origin: (dataset, asset) => index.origin(dataset, asset), origins: (dataset) => index.datasetOrigins(dataset), assets: (dataset) => index.datasetAssets(dataset), file, indexed: (dataset) => {
     const head = index.head(dataset);
     return head !== null && current(head) && sameCode(head);
   }, sync, judge, request, remove, requestLog, skin, bake, unbake, edits };

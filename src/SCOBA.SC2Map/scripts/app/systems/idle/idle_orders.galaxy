@@ -1,0 +1,62 @@
+// Module: systems/idle/idle_orders
+// Idle lane units get their advance back (operator 2026-12-11). Every game
+// second, each seat's living ground combat units are scanned; one with no
+// order is attack-moved down its lane toward the enemy (gf_GateFromX). A
+// unit with an order is left alone. The hero and controlled units, squad
+// members, wave Medics, air creeps, base-AI and hired units keep their own
+// behavior and take no order here.
+
+const fixed c_IDLE_ORDERS_TICK = 1.0;  // game seconds
+const fixed c_IDLE_ORDERS_SCAN = 200.0;  // map-wide scan radius from the centre
+
+int gv_idleOrders;    // advance orders given to idle units (tests)
+int gv_idleScanned;   // units looked at (tests)
+trigger gt_IdleOrdersTick;
+
+// One seat, one tick: re-task its idle lane units.
+void gf_IdleOrdersStep (int lp_player) {
+    unitgroup lv_all = UnitGroup(null, lp_player, RegionCircle(gf_BaseAiCentre(), c_IDLE_ORDERS_SCAN), UnitFilter(0, 0, (1 << c_targetFilterStructure) | (1 << c_targetFilterAir) | (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32))), 0);
+    int lv_n = UnitGroupCount(lv_all, c_unitCountAll);
+    int lv_i;
+    unit lv_u;
+    int lv_lane;
+
+    for (lv_i = 1; lv_i <= lv_n; lv_i += 1) {
+        lv_u = UnitGroupUnit(lv_all, lv_i);
+        gv_idleScanned += 1;
+        // Their own behavior: no order here.
+        if (gf_GateControlled(lv_u) || gf_WaveMedicIs(lv_u) || gf_AirCreepIs(lv_u) || gf_BaseAiUnitIsAi(lv_u) || gf_HireIsHired(lv_u) || gf_SquadHired(lv_u) || gf_SquadInList(lp_player, lv_u)) {
+            continue;
+        }
+        // Only an idle unit: a unit with an order keeps it.
+        if (UnitOrderCount(lv_u) > 0) {
+            continue;
+        }
+        lv_lane = gf_GateLaneOf(gf_RosterLaneOf(lp_player));
+        if (lv_lane > 0) {
+            gf_GateFromX(lv_u, lv_lane);
+            gv_idleOrders += 1;
+        }
+    }
+}
+
+void gf_IdleOrdersTickAll () {
+    int lv_lane;
+
+    for (lv_lane = 1; lv_lane <= c_ROSTER_LANES; lv_lane += 1) {
+        gf_IdleOrdersStep(gf_RosterSeat(lv_lane));
+    }
+}
+
+bool gt_IdleOrdersTick_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    gf_IdleOrdersTickAll();
+    return true;
+}
+
+void gt_IdleOrdersTick_Init () {
+    gt_IdleOrdersTick = TriggerCreate("gt_IdleOrdersTick_Func");
+    TriggerAddEventTimePeriodic(gt_IdleOrdersTick, c_IDLE_ORDERS_TICK, c_timeGame);
+}

@@ -94,3 +94,19 @@ def _fire(checks: Checks) -> None:
     p = checks.nums(s, [("", "perp0_100"), ("", "perp1_100")])
     ok = p is not None and abs(p[0]) <= ON_LINE_100 and abs(p[1]) >= CLEAR_GAIN_100
     checks.report(s, "friendly clears the aim line", ok, f"perp100={p} want |t0|<={ON_LINE_100} |t1|>={CLEAR_GAIN_100}")
+    _resume(checks)
+
+
+def _resume(checks: Checks) -> None:
+    # A friendly with an attack order sidesteps and resumes it: the sidestep
+    # is queued before the kept order (operator 2026-12-11).
+    s = "clear_resume"
+    for tag in ("t0", "tcall", "t1"):
+        checks.raw(s, tag, ("Perp100", "Order", "Orders", "Side", "Steps"))
+    checks.eq(s, "t0", "Order", "attack")
+    checks.eq(s, "tcall", "Order", "move")
+    checks.eq(s, "tcall", "Orders", 2)
+    checks.eq(s, "t1", "Order", "attack")
+    d = checks.nums(s, [("t0", "Perp100"), ("t1", "Perp100")])
+    ok = d is not None and abs(d[1] - d[0]) >= CLEAR_GAIN_100
+    checks.report(s, "sidesteps then resumes the attack", ok, f"Perp100={d} want move >= {CLEAR_GAIN_100}")

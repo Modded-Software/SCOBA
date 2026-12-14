@@ -1,0 +1,65 @@
+// Module: data/weapon_recoil
+// The dispersion profile of Tosh's rifle (REQ-WEAPONS R-WPN-30 to 34), copied
+// verbatim from the CS 1.6 source:
+//   rehlds/ReGameDLL_CS regamedll/dlls/wpn_shared/wpn_ak47.cpp (CAK47::AK47Fire,
+//     PrimaryAttack, Reload): the accuracy curve, the per-stance spread, the
+//     cycle time.
+//   regamedll/dlls/weapons.cpp (ItemPostFrame): the 0.4 s release delay and the
+//     0.0225 s recovery step, the 15-shot cap.
+// AK-47 is the baseline (operator 2026-12-12). Edit this file to tune or to
+// add another weapon; systems/weapons/recoil reads the active profile.
+// The KickBack camera punch and its V_DropPunchAngle decay are removed
+// (operator 2026-12-12): the orbit camera is not at the gun, so a view punch
+// reads as a lurch, not recoil. Dispersion stays; the weapon model keeps its
+// kick animation and damage/environment keep the quake shake.
+
+// The stances. The slow walk stands in for the crouch (operator 2026-12-12).
+const int c_WPR_STAND = 0;
+const int c_WPR_MOVE = 1;
+const int c_WPR_AIR = 2;
+const int c_WPR_DUCK = 3;
+const int c_WPR_STANCES = 4;
+
+// Accuracy: acc(n) = n^3 / div + add, capped; n = shots fired. acc(0) = base
+// (the deploy accuracy). AK47Fire: n^3/200 + 0.35, cap 1.25; Deploy 0.2.
+fixed gv_wprAccDiv;
+fixed gv_wprAccAdd;
+fixed gv_wprAccCap;
+fixed gv_wprAccBase;
+fixed gv_wprCycle;          // the fire cycle time (AK47Fire 0.0955)
+
+// Spread = add + mul * acc, per stance (PrimaryAttack).
+fixed[c_WPR_STANCES] gv_wprSpreadAdd;
+fixed[c_WPR_STANCES] gv_wprSpreadMul;
+
+// Recovery (ItemPostFrame): the release delay, the step period, the shot cap.
+fixed gv_wprRecoverPause;
+fixed gv_wprRecoverStep;
+int gv_wprShotsCap;
+
+// One stance's spread: add + mul * acc.
+void gf_WprSpread (int lp_stance, fixed lp_add, fixed lp_mul) {
+    gv_wprSpreadAdd[lp_stance] = lp_add;
+    gv_wprSpreadMul[lp_stance] = lp_mul;
+}
+
+// The AK-47 baseline, exactly as the source.
+void gf_WeaponRecoilInit () {
+    gv_wprAccDiv = 200.0;
+    gv_wprAccAdd = 0.35;
+    gv_wprAccCap = 1.25;
+    gv_wprAccBase = 0.2;
+    gv_wprCycle = 0.0955;
+
+    // PrimaryAttack: air 0.04 + 0.4*acc; move 0.04 + 0.07*acc; stand
+    // 0.0275*acc. The crouch takes the standing spread.
+    gf_WprSpread(c_WPR_STAND, 0.0, 0.0275);
+    gf_WprSpread(c_WPR_MOVE, 0.04, 0.07);
+    gf_WprSpread(c_WPR_AIR, 0.04, 0.4);
+    gf_WprSpread(c_WPR_DUCK, 0.0, 0.0275);
+
+    // ItemPostFrame: 0.4 s after release, then a step each 0.0225 s; cap 15.
+    gv_wprRecoverPause = 0.4;
+    gv_wprRecoverStep = 0.0225;
+    gv_wprShotsCap = 15;
+}

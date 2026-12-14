@@ -7,7 +7,7 @@ import argparse
 from pathlib import Path
 
 import workpaths
-from heroanim import assets
+from heroanim import bones
 from heroanim.rig import HEROES
 from vendor.m3addon import m3
 
@@ -19,7 +19,7 @@ def main() -> int:
     args = parser.parse_args()
     for name, rig in HEROES.items():
         model = m3.loadModel(str(args.map / rig.target))
-        upper, lower = assets.classify_bones(model, rig.upper_roots, rig.lower_roots)
+        upper, lower = bones.classify_bones(model, rig.upper_roots, rig.lower_roots)
         print(f"model: {name}")
         if args.tree:
             for index, bone in enumerate(model.bones):
@@ -36,7 +36,7 @@ def main() -> int:
             names = sorted(
                 str(bone.name)  # a nameless bone prints as None
                 for bone in model.bones
-                if assets.bone_anim_ids(bone) and set(assets.bone_anim_ids(bone)).issubset(ids)
+                if bones.bone_anim_ids(bone) and set(bones.bone_anim_ids(bone)).issubset(ids)
             )
             print(f"  {group_name} ({len(names)}):")
             print("    " + " ".join(names))

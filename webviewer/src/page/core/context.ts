@@ -103,6 +103,8 @@ export interface RenderHost {
   readonly BACKGROUND: Vec3;
   /** Load a model file through the formats; null when no format reads it. */
   loadModel(url: string, solver: (src: unknown) => unknown): Promise<ViewerModel | null>;
+  /** A model file drawn as a small thumbnail data URL; null when it cannot load (R-VIEW-166). */
+  thumbnail(url: string, solver: (src: unknown) => unknown, sequence: number): Promise<string | null>;
   formatOf(model: ViewerModel): FormatModule;
   reportUndrawn(name: string, model: ViewerModel): void;
   resize(): void;
@@ -255,6 +257,8 @@ export interface GalleryTool {
 /** What a feature does when a gallery row is dragged. */
 export interface RowDrag {
   start(e: DragEvent, record: { id: string; name: string }, noun: string): void;
+  /** A bare model file row: the path is dragged. */
+  startFile(e: DragEvent, path: string): void;
   end(): void;
 }
 
@@ -270,6 +274,8 @@ export interface UiService {
   setRowDrag(drag: RowDrag): void;
   /** A record icon from a dataset of a game, or an empty box. */
   iconNode(name: string | null, dataset?: string, game?: string): HTMLElement;
+  /** A model file drawn as a small thumbnail data URL; null when it cannot load (R-VIEW-166). */
+  modelThumbnail(path: string, dataset?: string, game?: string): Promise<string | null>;
   /** `escape` false: Escape does not close it. `closing`: called for its close button in place of the close. */
   floatingWindow(spec: { id: string; title: string; escape?: boolean; closing?: () => void }): FloatingWindowHandle;
 }
@@ -333,4 +339,6 @@ export interface GameParts {
   openItem(item: Item): Promise<void>;
   /** What a double-click on a gallery row opens. */
   openRecord(category: string, id: string): Promise<void>;
+  /** What a double-click on a bare model file row opens; absent: the game shows nothing for it. */
+  openFile?(path: string): Promise<void>;
 }

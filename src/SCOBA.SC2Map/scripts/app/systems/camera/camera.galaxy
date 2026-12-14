@@ -104,6 +104,10 @@ bool gt_CameraFollowDistance_Func (bool testConds, bool runActions) {
     if (gf_InputHeld(EventPlayer())) {
         return true;
     }
+    // G held: the wheel cycles the grenade type, it does not zoom (R-WPN-51).
+    if (gf_GrenadeZoomBlocked(lv_localPlayer)) {
+        return true;
+    }
 
     if (gv_cameraDistanceDesired[lv_localPlayer] <= 0.0) {
         gv_cameraDistanceDesired[lv_localPlayer] = CameraGetDistance(lv_localPlayer);

@@ -31,6 +31,7 @@ from .herodrop_parts.herodrop_cycles import (
     follow_raw,
     scene_on,
 )
+from .herodrop_parts.herodrop_idle import check_idle
 from .herodrop_parts.herodrop_land import check_land, check_spot, check_start_state
 from .herodrop_parts.herodrop_medic import check_medic
 from .herodrop_parts.herodrop_scenery import check_escort, check_scenery
@@ -59,7 +60,7 @@ from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
 # One group per scenario (herodrop.galaxy). Only "wave" fires the real wave.
-GROUPS = ("main", "land", "alive", "loop", "seat2", "leave", "wave", "spot", "scenery", "escort", "medic")
+GROUPS = ("main", "land", "alive", "loop", "seat2", "leave", "wave", "spot", "scenery", "escort", "medic", "idle")
 YAW_OFF_BEFORE = 10.0  # degrees: the yaw before the drop stands this far off the drop yaw
 FACING_TOL = 1.0  # degrees
 FALL_ROWS = 20  # fall loops traced, at least
@@ -411,6 +412,7 @@ def map_spec() -> TestMapSpec:
             ROOT / "scripts" / "testkit" / "galaxy" / "herodrop.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "herodrop" / "herodrop_medic.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "herodrop" / "herodrop_medic_ai.galaxy",
+            ROOT / "scripts" / "testkit" / "galaxy" / "herodrop" / "herodrop_idle.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "herodrop" / "herodrop_scenery.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "herodrop_land.galaxy",
         ),
@@ -419,6 +421,7 @@ def map_spec() -> TestMapSpec:
             "scripts/test/herodrop/herodrop",
             "scripts/test/herodrop/herodrop_medic",
             "scripts/test/herodrop/herodrop_medic_ai",
+            "scripts/test/herodrop/herodrop_idle",
             "scripts/test/herodrop/herodrop_scenery",
             "scripts/test/herodrop/herodrop_land",
         ),
@@ -445,6 +448,7 @@ def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
         ("scenery", check_scenery),
         ("escort", check_escort),
         ("medic", check_medic),
+        ("idle", check_idle),
     ):
         if group in ("all", name):
             fn(checks)

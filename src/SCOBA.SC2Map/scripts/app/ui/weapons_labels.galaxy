@@ -1,0 +1,86 @@
+// Module: ui/weapons_labels
+// The two weapon numbers (REQ-WEAPONS R-WPN-1, 2): the loaded ammo over the
+// Attack & Cooldown button, the clip capacity over Weapon Reload. Both are
+// labels inside the stock command card buttons (ScobaWeapons.SC2Layout),
+// hooked by name as the zone flags are (ui/zones_minimap). Shown only on a
+// controlled Tosh. The clip number pulses while the reload casts: the
+// animation on the Reload button itself (R-WPN-11), beside the engine
+// cooldown clock.
+
+const string c_WPN_AMMO_FRAME = "UIContainer/ConsoleUIContainer/CommandPanel/CommandButton00/ScobaAmmoLabel";
+const string c_WPN_CLIP_FRAME = "UIContainer/ConsoleUIContainer/CommandPanel/CommandButton01/ScobaClipLabel";
+const string c_WPN_SLASH_FRAME = "UIContainer/ConsoleUIContainer/CommandPanel/CommandButton00/ScobaSlashLabel";
+const fixed c_WPN_PULSE_PERIOD = 0.5;
+const int c_WPN_PULSE_MIN = 40;
+
+int gv_wpnAmmoLabel;
+int gv_wpnClipLabel;
+int gv_wpnSlashLabel;
+int[16] gv_wpnAmmoText;
+int[16] gv_wpnClipText;
+bool[16] gv_wpnShown;
+bool[16] gv_wpnPulse;
+int gv_wpnLabelSets;
+int gv_wpnPulseTicks;
+
+void gf_WeaponsLabelsHookup () {
+    if (gv_wpnAmmoLabel != c_invalidDialogControlId) {
+        return;
+    }
+    DialogControlHookupStandard(c_triggerControlTypeLabel, c_WPN_AMMO_FRAME);
+    gv_wpnAmmoLabel = DialogControlLastCreated();
+    DialogControlHookupStandard(c_triggerControlTypeLabel, c_WPN_CLIP_FRAME);
+    gv_wpnClipLabel = DialogControlLastCreated();
+    DialogControlHookupStandard(c_triggerControlTypeLabel, c_WPN_SLASH_FRAME);
+    gv_wpnSlashLabel = DialogControlLastCreated();
+}
+
+// The cast edge: the clip number pulses, or goes back to full (R-WPN-11).
+void gf_WeaponsLabelsPulse (int lp_player, bool lp_on) {
+    gv_wpnPulse[lp_player] = lp_on;
+    if (!lp_on && gv_wpnClipLabel != c_invalidDialogControlId) {
+        DialogControlSetPropertyAsInt(gv_wpnClipLabel, c_triggerControlPropertyAlpha, PlayerGroupSingle(lp_player), 100);
+    }
+}
+
+void gf_WeaponsLabelsStep (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    bool lv_show;
+    int lv_alpha;
+    fixed lv_phase;
+
+    gf_WeaponsLabelsHookup();
+    if (gv_wpnAmmoLabel == c_invalidDialogControlId || gv_wpnClipLabel == c_invalidDialogControlId) {
+        return;
+    }
+    lv_show = gf_MagBody(lp_player);
+    if (lv_show != gv_wpnShown[lp_player]) {
+        gv_wpnShown[lp_player] = lv_show;
+        DialogControlSetVisible(gv_wpnAmmoLabel, lv_one, lv_show);
+        DialogControlSetVisible(gv_wpnClipLabel, lv_one, lv_show);
+        if (gv_wpnSlashLabel != c_invalidDialogControlId) {
+            DialogControlSetVisible(gv_wpnSlashLabel, lv_one, lv_show);
+        }
+        gv_wpnAmmoText[lp_player] = -1;
+        gv_wpnClipText[lp_player] = -1;
+    }
+    if (!lv_show) {
+        return;
+    }
+    if (gv_magLoaded[lp_player] != gv_wpnAmmoText[lp_player]) {
+        gv_wpnAmmoText[lp_player] = gv_magLoaded[lp_player];
+        DialogControlSetPropertyAsText(gv_wpnAmmoLabel, c_triggerControlPropertyText, lv_one, StringToText(IntToString(gv_magLoaded[lp_player])));
+        gv_wpnLabelSets += 1;
+    }
+    if (gv_magCapacity[lp_player] != gv_wpnClipText[lp_player]) {
+        gv_wpnClipText[lp_player] = gv_magCapacity[lp_player];
+        DialogControlSetPropertyAsText(gv_wpnClipLabel, c_triggerControlPropertyText, lv_one, StringToText(IntToString(gv_magCapacity[lp_player])));
+        gv_wpnLabelSets += 1;
+    }
+    if (gv_wpnPulse[lp_player]) {
+        lv_phase = TimerGetElapsed(gv_sCOBA_Clock) / c_WPN_PULSE_PERIOD;
+        lv_alpha = c_WPN_PULSE_MIN + FixedToInt((100.0 - IntToFixed(c_WPN_PULSE_MIN)) * AbsF(Sin(360.0 * lv_phase)));
+        DialogControlSetPropertyAsInt(gv_wpnClipLabel, c_triggerControlPropertyAlpha, lv_one, lv_alpha);
+        gv_wpnPulseTicks += 1;
+    }
+}

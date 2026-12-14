@@ -1,0 +1,136 @@
+// Dragdrop group, part 2 (SPEC-LOOT-UI 14): drops on a bag between slots,
+// and the draw order raise. Same method as loot_dragdrop: the event
+// sequences of the operator drags are fed to the trigger functions with
+// explicit times (gv_ddT); no Wait inside a case.
+
+// Release lp_drag after its storm, with the last burst over the frame of
+// bag lp_cid (frame enter/exit flapping with the dragged Button).
+bool gf_DdGapDrop (int lp_drag, int lp_cid) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < 3; lv_i += 1) {
+        gv_ddT += c_DD_STEP;
+        gf_LootHoverEvent(1, gv_lootBagDialog[lp_cid], true, gv_ddT);
+        gf_LootHoverEvent(1, lp_drag, false, gv_ddT);
+        gf_LootHoverEvent(1, lp_drag, true, gv_ddT);
+        gf_LootHoverEvent(1, gv_lootBagDialog[lp_cid], false, gv_ddT);
+    }
+    gv_ddT += 0.4;
+    return gf_LootDrop(1, lp_drag, gv_ddT);
+}
+
+// Passing over a slot: enter and exit of its control, then the dragged
+// Button again.
+void gf_DdPass (int lp_drag, int lp_over) {
+    gv_ddT += c_DD_STEP;
+    gf_LootHoverEvent(1, lp_over, true, gv_ddT);
+    gv_ddT += c_DD_STEP;
+    gf_LootHoverEvent(1, lp_over, false, gv_ddT);
+    gf_LootHoverEvent(1, lp_drag, true, gv_ddT);
+}
+
+// A drop on the frame between slots takes the slot hovered last there: in
+// the own bag, in another bag; with no slot hovered: back in the own bag
+// (no dialog), the first empty slot of another bag. Never the dialog.
+void gf_DdGap (string lp_s) {
+    int lv_a = gv_lootBagSlotBtn[0][0];
+
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootUIRefresh(1);
+    gf_DdStorm(lv_a, c_invalidDialogControlId, 20);
+    gf_DdPass(lv_a, gv_lootBagFace[0][6]);
+    gf_LootBF(lp_s, "gapDrop", gf_DdGapDrop(lv_a, 0));
+    gf_LootBI(lp_s, "gapTo", gf_DdItem(0, 6));
+    gf_LootBI(lp_s, "gapFrom", gf_DdItem(0, 0));
+    gf_LootBI(lp_s, "gapDialog", gf_LootVis(gv_lootConfirmDialog, 1));
+    gf_DdCase();
+    gf_LootBagToggle(1, 1);
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootUIRefresh(1);
+    gf_DdStorm(lv_a, c_invalidDialogControlId, 20);
+    gf_DdPass(lv_a, gv_lootBagFace[1][2]);
+    gf_LootBF(lp_s, "gapOtherDrop", gf_DdGapDrop(lv_a, 1));
+    gf_LootBI(lp_s, "gapOtherTo", gf_DdItem(1, 2));
+    gf_LootBI(lp_s, "gapOtherFrom", gf_DdItem(0, 0));
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootUIRefresh(1);
+    gf_DdStorm(lv_a, c_invalidDialogControlId, 20);
+    gf_LootBF(lp_s, "gapBackDrop", gf_DdGapDrop(lv_a, 0));
+    gf_LootBI(lp_s, "gapBackFrom", gf_DdItem(0, 0));
+    gf_LootBI(lp_s, "gapBackDialog", gf_LootVis(gv_lootConfirmDialog, 1));
+    gf_LootBI(lp_s, "gapBackLog", gv_lootDropLogResult[1][ModI(gv_lootDropLogN[1] - 1, c_LOOT_DROPLOG)]);
+    gf_DdCase();
+    gf_LootBagToggle(1, 1);
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootSet(1, gf_LootPos(1, 0), 2, 1);
+    gf_LootUIRefresh(1);
+    gf_DdStorm(lv_a, c_invalidDialogControlId, 20);
+    gf_LootBF(lp_s, "gapEmptyDrop", gf_DdGapDrop(lv_a, 1));
+    gf_LootBI(lp_s, "gapEmptyTo", gf_DdItem(1, 1));
+    // Released over its own slot: the own face flaps with the dragged Button.
+    gf_DdCase();
+    gf_LootSet(1, gf_LootPos(0, 0), 4, 1);
+    gf_LootUIRefresh(1);
+    gf_DdStorm(lv_a, c_invalidDialogControlId, 20);
+    gv_ddT += c_DD_STEP;
+    gf_LootHoverEvent(1, gv_lootBagFace[0][0], true, gv_ddT);
+    gf_LootHoverEvent(1, lv_a, false, gv_ddT);
+    gf_LootHoverEvent(1, lv_a, true, gv_ddT);
+    gf_LootHoverEvent(1, gv_lootBagFace[0][0], false, gv_ddT);
+    gf_LootHoverEvent(1, lv_a, false, gv_ddT);
+    gf_LootHoverEvent(1, lv_a, true, gv_ddT);
+    gv_ddT += 0.4;
+    gf_LootBF(lp_s, "ownDrop", gf_LootDrop(1, lv_a, gv_ddT));
+    gf_LootBI(lp_s, "ownFrom", gf_DdItem(0, 0));
+    gf_LootBI(lp_s, "ownLog", gv_lootDropLogResult[1][ModI(gv_lootDropLogN[1] - 1, c_LOOT_DROPLOG)]);
+    gf_LootBI(lp_s, "ownDialog", gf_LootVis(gv_lootConfirmDialog, 1));
+}
+
+// Draw order (ranks, 5 top). The pointer entering a bag (frame, face, item)
+// raises it; an exit does not; while an item is dragged (run 3 on) a hover
+// raises nothing, so the dragged item's bag stays on top; a Click on a bag
+// frame and a plain click on an item raise it too.
+void gf_DdRaise (string lp_s) {
+    int lv_b1 = gv_lootBagSlotBtn[1][0];
+
+    gf_DdCase();
+    gf_LootBagToggle(1, 1);
+    gf_LootSet(1, gf_LootPos(1, 0), 2, 1);
+    gf_LootUIRefresh(1);
+    gv_ddT += 1.0;
+    gf_LootHoverEvent(1, gv_lootBagDialog[0], true, gv_ddT);
+    gf_LootBI(lp_s, "hoverFrame", gv_lootZ[1][0]);
+    gf_LootBI(lp_s, "hoverFrameOther", gv_lootZ[1][1]);
+    gf_LootBI(lp_s, "hoverWhy", gv_lootRaiseWhy[1][ModI(gv_lootRaiseN[1] - 1, c_LOOT_RAISELOG)]);
+    gv_ddT += 1.0;
+    gf_LootHoverEvent(1, lv_b1, true, gv_ddT);
+    gf_LootBI(lp_s, "hoverItem", gv_lootZ[1][1]);
+    gv_ddT += 1.0;
+    gf_LootHoverEvent(1, gv_lootBagFace[0][5], true, gv_ddT);
+    gf_LootBI(lp_s, "hoverFace", gv_lootZ[1][0]);
+    gv_ddT += 1.0;
+    gf_LootHoverEvent(1, gv_lootBagDialog[1], false, gv_ddT);
+    gf_LootBI(lp_s, "hoverExit", gv_lootZ[1][1]);
+    // Drag the item of bag 1 over bag 0: bag 1 stays on top.
+    gv_ddT += 1.0;
+    gf_DdStorm(lv_b1, c_invalidDialogControlId, 8);
+    gf_LootBI(lp_s, "dragOwn", gv_lootZ[1][1]);
+    gv_ddT += c_DD_STEP;
+    gf_LootHoverEvent(1, gv_lootBagFace[0][5], true, gv_ddT);
+    gf_LootHoverEvent(1, gv_lootBagDialog[0], true, gv_ddT);
+    gf_LootBI(lp_s, "dragOver", gv_lootZ[1][1]);
+    gf_LootBI(lp_s, "dragOverOther", gv_lootZ[1][0]);
+    gv_ddT += 0.4;
+    gf_LootDrop(1, lv_b1, gv_ddT);
+    gf_LootBI(lp_s, "dragDropped", gv_lootZ[1][0]);
+    // After the drop a hover raises again.
+    gv_ddT += 1.0;
+    gf_LootHoverEvent(1, gv_lootBagDialog[1], true, gv_ddT);
+    gf_LootBI(lp_s, "afterDrop", gv_lootZ[1][1]);
+    // A Click on a bag frame raises it; an item Button is no bag frame.
+    gf_LootBF(lp_s, "raiseBagClick", gf_LootBagClick(1, gv_lootBagDialog[0]));
+    gf_LootBI(lp_s, "raisePanel", gv_lootZ[1][0]);
+    gf_LootBF(lp_s, "raiseNotBag", gf_LootBagClick(1, gv_lootBagSlotBtn[1][0]));
+}

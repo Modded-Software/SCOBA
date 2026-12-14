@@ -1,0 +1,51 @@
+// Weapon mechanics harness (REQ-WEAPONS): the dispatcher. One group per run;
+// the scenario modules live in galaxy/weapons/, the scaffolding in
+// weapons_common. Included last so every scenario is defined before use.
+
+trigger gt_WeaponsTest;
+
+bool gt_WeaponsTest_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBAWEAPONS", 1);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    BankValueSetFromString(gv_dbgBank, "meta", "group", gv_dbgGroup);
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    gf_DbgProbeInit();
+    BankValueSetFromInt(gv_dbgBank, "meta", "ready", 1);
+    BankSave(gv_dbgBank);
+    if (gf_DbgGroup("magazine")) {
+        gf_WpMagazine();
+    }
+    if (gf_DbgGroup("reload")) {
+        gf_WpReload();
+        gf_WpReloadPose();
+        gf_WpReloadDropAim();
+    }
+    if (gf_DbgGroup("recoil")) {
+        gf_WpRecoil();
+    }
+    if (gf_DbgGroup("crosshair")) {
+        gf_WpCrosshair();
+    }
+    if (gf_DbgGroup("grenade")) {
+        gf_WpGrenade();
+    }
+    if (gf_DbgGroup("aux")) {
+        gf_WpAux();
+    }
+    if (gf_DbgGroup("minimap")) {
+        gf_WpMinimap();
+    }
+    BankValueSetFromInt(gv_dbgBank, "meta", "RealClicks", gv_dbgRealClicks);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_WeaponsTest_Init () {
+    gt_WeaponsTest = TriggerCreate("gt_WeaponsTest_Func");
+    TriggerAddEventMapInit(gt_WeaponsTest);
+}

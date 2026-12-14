@@ -1,0 +1,11 @@
+// Module: systems/upgrades/grenade_head
+// The grenade presentation interfaces (systems/upgrades/grenade_view) called
+// by the ability state (systems/upgrades/grenade), which is included first.
+
+void gf_GrenadePathCreate (int lp_player);
+void gf_GrenadePathMove (int lp_player);
+void gf_GrenadePathClear (int lp_player);
+void gf_GrenadeButtonTick (int lp_player);
+void gf_GrenadeButtonPress (int lp_player);
+void gf_GrenadeViewInit ();
+void gf_GrenadeViewReset (int lp_player);

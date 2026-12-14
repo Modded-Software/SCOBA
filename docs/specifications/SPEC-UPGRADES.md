@@ -10,7 +10,10 @@ shown is listed in section 11.
 
 - **The hero's ability list is full.** 32 is the most a unit can have
   (SPEC-POINT-AND-CLICK F16). `Tosh` holds 32: move, stop, attack, the 24
-  skills and `Apocalypse`, and the 4 toggles. `Kerrigan` holds 32 too: no
+  skills and `Weapon Reload`, and the 4 toggles. `Weapon Reload` took the
+  slot of the unused `Apocalypse` (operator 2026-12-12, REQ-WEAPONS): the
+  grenade stays a script-driven command-card button, so it takes no ability
+  slot (SPEC-WEAPONS 7). `Kerrigan` holds 32 too: no
   `PoisonNova` (operator 2026-11-22), and `MindBlast` and `Implosion` in
   the skill slots 10 and 18 (operator 2026-12-02, SPEC-PROGRESSION 9). Most of them stay disabled for a
   whole game (a skill not learned), and they still take their place. So

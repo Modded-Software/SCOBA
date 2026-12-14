@@ -27,5 +27,6 @@ export function installGhostPage(context: GameContext): GameParts {
     textureOwner,
     openItem: textures.openTexturesOf,
     openRecord: textures.openTexturesFor,
+    openFile: textures.openFile,
   };
 }

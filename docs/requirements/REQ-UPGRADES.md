@@ -94,12 +94,17 @@ Implementation lives in
 
 ### 3.4 Grenades
 
+Changed 2026-12-12 (REQ-WEAPONS): the grenades become an ability with a
+button below the Attack & Cooldown button. The input and targeting rows
+below are taken over by R-WPN-50 to 57; the values, ranks and immunity rows
+keep holding.
+
 | ID | Requirement |
 | --- | --- |
 | R-UPG-30 | There are three grenade types: Stun, Explosive, Burning. Rank 1 of a type MUST give Tosh that grenade. A type with rank 0 MUST NOT be thrown or chosen. |
-| R-UPG-31 | A tap of G MUST switch to the next type Tosh has. Holding G MUST aim. With no type, G MUST do nothing. |
+| R-UPG-31 | A tap of G MUST switch to the next type Tosh has. Holding G MUST aim. With no type, G MUST do nothing. Changed 2026-12-12 (REQ-WEAPONS R-WPN-51, 52): Ctrl+G and the wheel while G is held also cycle; the hold enters the ability's targeting phase. |
 | R-UPG-32 | While G is held, Tosh's upper body MUST hold the grenade aim pose. The pose MUST come from his `Spell A` clip, made as the weapon aim pose is made from `Attack`: baked ahead of the game, split from the legs, with the same processing. |
-| R-UPG-33 | A left click while G is held MUST throw the chosen type at the aim point. That click MUST NOT fire the weapon. Releasing G with no click MUST throw nothing. |
+| R-UPG-33 | A left click while G is held MUST throw the chosen type at the aim point. That click MUST NOT fire the weapon. Releasing G with no click MUST throw nothing. Changed 2026-12-12 (REQ-WEAPONS R-WPN-52, 53): a press of the ability button also enters the targeting phase; a left click in it throws. |
 | R-UPG-34 | The grenade MUST fly an arc from Tosh to the point and take effect where it lands. Its range is 10. |
 | R-UPG-35 | A grenade MUST cost no energy. Each type MUST have its own cooldown of 8 s. A throw inside the cooldown MUST NOT happen. |
 | R-UPG-36 | The radius of every type MUST be 2.0 at rank 1 and 0.25 more per rank: 3.0 at rank 5. |
@@ -107,7 +112,7 @@ Implementation lives in
 | R-UPG-38 | Explosive: enemies in the radius MUST take 20 damage at rank 1 and 10 more per rank: 60 at rank 5. |
 | R-UPG-39 | Burning: a fire MUST stay on the ground for 5 s. Enemies in its radius MUST take 4 damage per second at rank 1 and 2 more per rank: 12 at rank 5. |
 | R-UPG-40 | A grenade MUST NOT hurt or stun Tosh, his player's units or allied units. |
-| R-UPG-41 | Tosh's death and a hero switch MUST end the aim. No grenade is thrown. |
+| R-UPG-41 | Tosh's death and a hero switch MUST end the aim. No grenade is thrown. An input hold and a reload cast end it too (REQ-WEAPONS R-WPN-55). |
 
 ### 3.5 Double Jump
 

@@ -58,7 +58,7 @@ export const skyFeature: Feature = {
       describe: (r) => ({ id: r.id, name: r.name, sub: r.sub }),
       preview: (r) => {
         const file = fileOf(r);
-        return file ? previews.node(api.assetUrl('texture', file), file) : null;
+        return file ? previews.node(api.assetUrl('texture', file)) : null;
       },
       extra: [groundRow.node],
       onPick: (choice) => {

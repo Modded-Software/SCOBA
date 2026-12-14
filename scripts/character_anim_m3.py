@@ -218,6 +218,35 @@ def set_quat(key: m3.QUAT, q: Quat) -> None:
     key.x, key.y, key.z, key.w = q
 
 
+def close_loop(stc: m3.STC_, end_ms: int) -> int:
+    """Every location and rotation track ends on its first key at end_ms,
+    so the clip loops without a jump. Returns the tracks closed."""
+    closed = 0
+    for block in stc.sd3v:
+        if block.keys and (block.keys[-1].x, block.keys[-1].y, block.keys[-1].z) != (
+            block.keys[0].x,
+            block.keys[0].y,
+            block.keys[0].z,
+        ):
+            _close_block(block, end_ms)
+            closed += 1
+    for qblock in stc.sd4q:
+        if qblock.keys and quat_of(qblock.keys[-1]) != quat_of(qblock.keys[0]):
+            _close_block(qblock, end_ms)
+            closed += 1
+    return closed
+
+
+def _close_block(block: Block, end_ms: int) -> None:
+    if block.frames and block.frames[-1] >= end_ms:
+        block.frames[-1] = end_ms
+        block.keys[-1] = clone_key(block.keys[0])
+    else:
+        block.frames.append(end_ms)
+        block.keys.append(clone_key(block.keys[0]))
+    block.fend = end_ms
+
+
 def freeze_block(block: Block, hold_ms: int = 0) -> None:
     keys = list(block.keys)
     if not keys:

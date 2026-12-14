@@ -1,0 +1,62 @@
+// Weapon mechanics harness: the minimap hero arrow (operator 2026-12-13). Its
+// hooked state, the placed spot and turn, the engine visibility, and the inputs
+// the placement reads.
+
+void gf_WpMinimapSnap (string lp_section, string lp_tag) {
+    unit lv_hero = gv_tPSUNIT[1];
+    point lv_lo = RegionGetBoundsMin(RegionPlayableMap());
+    point lv_hi = RegionGetBoundsMax(RegionPlayableMap());
+
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Hooked", gv_mmHeroArrow != c_invalidDialogControlId);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Shown", gv_mmHeroShown[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "X", gv_mmHeroX[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Y", gv_mmHeroY[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Rot", gv_mmHeroRot[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Facing", FixedToInt(UnitGetFacing(lv_hero)));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "HeroX100", FixedToInt(PointGetX(UnitGetPosition(lv_hero)) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "HeroY100", FixedToInt(PointGetY(UnitGetPosition(lv_hero)) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LoX100", FixedToInt(PointGetX(lv_lo) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "LoY100", FixedToInt(PointGetY(lv_lo) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "HiX100", FixedToInt(PointGetX(lv_hi) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "HiY100", FixedToInt(PointGetY(lv_hi) * 100.0));
+    if (gv_mmHeroArrow != c_invalidDialogControlId) {
+        BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Visible", DialogControlIsVisible(gv_mmHeroArrow, 1));
+    }
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "FrustumHooked", gv_mmHeroFrustum != c_invalidDialogControlId);
+    if (gv_mmHeroFrustum != c_invalidDialogControlId) {
+        BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "FrustumVisible", DialogControlIsVisible(gv_mmHeroFrustum, 1));
+    }
+    BankSave(gv_dbgBank);
+}
+
+// The arrow sits at the controlled unit's minimap spot, turned to its facing;
+// it moves with the unit and hides when the unit dies (operator 2026-12-13).
+void gf_WpMinimap () {
+    string lv_s = "wp_minimap";
+    unit lv_hero;
+
+    gf_WpArrange(lv_s);
+    lv_hero = gv_tPSUNIT[1];
+    UnitSetPosition(lv_hero, gv_dbgAnchor, false);
+    UnitSetFacing(lv_hero, 90.0, 0.0);
+    gf_MmHeroRefresh();
+    Wait(0.2, c_timeGame);
+    gf_WpMinimapSnap(lv_s, "north");
+    // Turn east: the turn follows the facing.
+    UnitSetFacing(lv_hero, 0.0, 0.0);
+    gf_MmHeroRefresh();
+    Wait(0.2, c_timeGame);
+    gf_WpMinimapSnap(lv_s, "east");
+    // Move: the spot follows the unit.
+    UnitSetPosition(lv_hero, PointWithOffsetPolar(UnitGetPosition(lv_hero), 6.0, 0.0), false);
+    gf_MmHeroRefresh();
+    Wait(0.2, c_timeGame);
+    gf_WpMinimapSnap(lv_s, "moved");
+    // Negative: a dead unit hides the arrow.
+    UnitKill(lv_hero);
+    gf_MmHeroRefresh();
+    Wait(0.2, c_timeGame);
+    gf_WpMinimapSnap(lv_s, "dead");
+    gf_HeroReturn(1, lv_hero, gv_dbgAnchor, 0.0);
+    Wait(0.5, c_timeGame);
+}

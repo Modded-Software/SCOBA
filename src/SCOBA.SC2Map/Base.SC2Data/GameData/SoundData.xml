@@ -61,4 +61,29 @@
         <Pitch value="-1.000000,1.000000"/>
         <Volume value="-3.000000,0.000000"/>
     </CSound>
+    <!-- Weapon reload (operator 2026-12-12): the CS 1.6 generic reload foley
+         (cstrike/sound/weapons/generic_reload.wav, 1.56 s, about the 1.5 s cast).
+         The build encodes res/audio/ScobaReload.wav to Assets\Sounds\ScobaReload.ogg.
+         2D, played for the seat at the cast start (systems/weapons/magazine).
+         How it sounds is an operator check. -->
+    <CSound id="ScobaReload" parent="Spell">
+        <AssetArray File="Assets\Sounds\ScobaReload.ogg" FacialGroup=""/>
+        <Category value="Combat"/>
+        <Mode value="2D"/>
+    </CSound>
+    <!-- Tosh's rifle shot (operator 2026-12-12): the CS 1.6 unsilenced M4A1
+         fire, both variations (cstrike/sound/weapons/m4a1_unsil-1.wav,
+         m4a1_unsil-2.wav). The build encodes res/audio/ScobaToshShot1/2.wav to
+         Assets\Sounds\*.ogg. Rides the weapon's launch assets (the muzzle flash)
+         in ActorData ToshAttack / SCOBAToshAirAttack, so it emits from the gun,
+         not the target hit. 3D, a random variation per shot. How it sounds is an
+         operator check. -->
+    <CSound id="ScobaToshShot" parent="Spell">
+        <AssetArray File="Assets\Sounds\ScobaToshShot1.ogg" FacialGroup=""/>
+        <AssetArray File="Assets\Sounds\ScobaToshShot2.ogg" FacialGroup=""/>
+        <Category value="Combat"/>
+        <!-- 30% of the original level (operator 2026-12-12): -10.5 dB is 0.3 amplitude. -->
+        <Volume value="-10.500000,-8.500000"/>
+        <RolloffSize value="30.000000"/>
+    </CSound>
 </Catalog>

@@ -1,0 +1,89 @@
+// Weapon mechanics harness: the drawn crosshair scenarios (REQ-WEAPONS
+// R-WPN-40 to 44). The hookup and show, the gap that follows the spread, the
+// kind tint, and the cinematic swap.
+
+void gf_WpCrosshairSnap (string lp_section, string lp_tag) {
+    int lv_i;
+    int lv_arms = 0;
+
+    for (lv_i = 0; lv_i < c_CROSSHAIR_ARMS; lv_i += 1) {
+        if (gv_crosshairArm[lv_i] != c_invalidDialogControlId) {
+            lv_arms += 1;
+        }
+    }
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Hooked", gv_reticleImage != c_invalidDialogControlId);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "DotHooked", gv_crosshairDot != c_invalidDialogControlId);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "ArmsHooked", lv_arms);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Shown", gv_reticleShown[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "CineShown", gv_cineReticleShown[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Gap", gv_crosshairGap[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "GapSets", gv_crosshairGapSets);
+    BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "Spread10000", FixedToInt(gv_recoilSpread[1] * 10000.0));
+    BankSave(gv_dbgBank);
+}
+
+// R-WPN-42: the dot and an arm take the kind colour the engine holds, read
+// back beside the colour gf_ReticleColor asks for. No wait: the reticle tick
+// would otherwise retint to the live kind before the read.
+void gf_WpCrosshairTintSnap (string lp_s, string lp_t, int lp_kind) {
+    color lv_got;
+    color lv_arm;
+    color lv_want;
+
+    gf_CrosshairTint(1, lp_kind);
+    lv_got = DialogControlGetPropertyAsColor(gv_crosshairDot, c_triggerControlPropertyColor, 1);
+    lv_arm = DialogControlGetPropertyAsColor(gv_crosshairArm[0], c_triggerControlPropertyColor, 1);
+    lv_want = gf_ReticleColor(lp_kind);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "DotR", FixedToInt(ColorGetComponent(lv_got, c_colorComponentRed)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "DotG", FixedToInt(ColorGetComponent(lv_got, c_colorComponentGreen)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "DotB", FixedToInt(ColorGetComponent(lv_got, c_colorComponentBlue)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ArmR", FixedToInt(ColorGetComponent(lv_arm, c_colorComponentRed)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ArmG", FixedToInt(ColorGetComponent(lv_arm, c_colorComponentGreen)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "ArmB", FixedToInt(ColorGetComponent(lv_arm, c_colorComponentBlue)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "WantR", FixedToInt(ColorGetComponent(lv_want, c_colorComponentRed)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "WantG", FixedToInt(ColorGetComponent(lv_want, c_colorComponentGreen)));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "WantB", FixedToInt(ColorGetComponent(lv_want, c_colorComponentBlue)));
+    BankSave(gv_dbgBank);
+}
+
+// R-WPN-40 to 44: the drawn crosshair hooks up, shows in TPS, its gap follows
+// the spread and shrinks back, and the cinematic mode swaps to the pixel one.
+void gf_WpCrosshair () {
+    string lv_s = "wp_cross";
+    unit lv_enemy;
+
+    gf_WpArrange(lv_s);
+    lv_enemy = gf_DbgSpawnOne(lv_s, 5.0, 500.0);
+    gf_WpAim(lv_s, lv_enemy);
+    Wait(0.2, c_timeGame);
+    gf_WpCrosshairSnap(lv_s, "shown");
+    // The gap orders with the spread: standing tight, moving wide, airborne
+    // at the clamp; back to base it shrinks again.
+    gf_RecoilReset(1);
+    gf_CrosshairGap(1);
+    gf_WpCrosshairSnap(lv_s, "stand");
+    gv_recoilSpread[1] = 0.054;
+    gf_CrosshairGap(1);
+    gf_WpCrosshairSnap(lv_s, "move");
+    gv_recoilSpread[1] = 0.12;
+    gf_CrosshairGap(1);
+    gf_WpCrosshairSnap(lv_s, "air");
+    gv_recoilSpread[1] = gf_RecoilSpreadOf(1, 0);
+    gf_CrosshairGap(1);
+    gf_WpCrosshairSnap(lv_s, "back");
+    // R-WPN-42: the dot and arms take the kind colour (enemy, friendly).
+    gf_WpCrosshairTintSnap(lv_s, "tintEnemy", c_RETICLE_ENEMY);
+    gf_WpCrosshairTintSnap(lv_s, "tintFriendly", c_RETICLE_FRIENDLY);
+    // Cinematic mode hides the drawn crosshair and shows the pixel one.
+    gf_CineSet(1, true);
+    Wait(0.3, c_timeGame);
+    gf_WpCrosshairSnap(lv_s, "cine");
+    gf_CineSet(1, false);
+    Wait(0.3, c_timeGame);
+    gf_WpCrosshairSnap(lv_s, "cineOff");
+    gf_TpsMouseUp(1, gv_fIRE);
+    gf_AimEnd(1);
+    gf_RecoilReset(1);
+    gf_DbgClearEnemies();
+    BankSave(gv_dbgBank);
+}

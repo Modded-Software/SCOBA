@@ -60,7 +60,7 @@ test('the filter buttons narrow the lists as the server does; "all" brings the r
   await page.locator('#filter-actors-motion button[data-motion=""]').click();
   await expect.poll(() => page.locator('#count-actors').textContent()).toBe(`${all} actors`);
   // The models pane: skinned and rigid add up to all.
-  await page.locator('#tab-models').click();
+  await page.selectOption('#category-select', 'models');
   const [models, skinned, rigid] = await Promise.all([{}, { skin: 'skinned' }, { skin: 'rigid' }].map(async (q) => (await records(request, 'models', q)).total));
   expect(skinned + rigid).toBe(models);
   await page.locator('#filter-models-skin button[data-skin="rigid"]').click();

@@ -78,6 +78,33 @@ export interface DoodadSummary {
   editorOnly: boolean;
 }
 
+/**
+ * A texture of the browser, /api/sc2/record/textures and a row of
+ * /api/sc2/records/textures: one DDS file the dataset can serve.
+ * Placed as a camera-facing sprite (R-VIEW-165); a double-click opens the
+ * texture window on it.
+ */
+export interface TextureBrowseRecord {
+  /** The in-model asset path: lower case, backslashes, from "assets\". */
+  id: string;
+  /** The file name. */
+  name: string;
+  /** The row's grey line: the group, the map layer, whether the pipeline indexes it. */
+  sub: string;
+  icon: null;
+  placeable: true;
+  notPlaceableAs: null;
+  /** The servable texture file, where the pipeline's origin table says (R-VIEW-112). */
+  file: string;
+  /** The same file, as the gallery's decoded thumbnail (RecordSummary.texture). */
+  texture: string;
+  /** Its group: buttons, ui, terrain or other. */
+  group: string;
+  /** The pipeline's state index holds it: the texture window shows its states and variants. */
+  indexed: boolean;
+  dataset: string;
+}
+
 /** What the gallery filters offer; the page builds it from /api/sc2/categories. */
 export interface Facets {
   races: string[];

@@ -22,6 +22,12 @@ Operator requirements, 2026-11-16.
    walking hero back toward the spawn on every entry: it shook in place
    and looked like a tiny pathing blocker. Wave units keep their lane
    orders.
+6. Idle lane units get their advance back (operator 2026-12-11). Every game
+   second, each seat's living ground combat units are scanned. One with no
+   order is attack-moved down its lane toward the enemy. A unit with an order
+   keeps it. The hero and controlled units, squad members, wave Medics, air
+   creeps, base-AI and hired units keep their own behavior and take no order
+   here.
 
 ## Verification
 
@@ -32,3 +38,6 @@ Operator requirements, 2026-11-16.
   (lane, follow, cast, hurt, back, avoid, spread, alone); `escort`
   (`medicsListed`, one Medic). How the Medics look while they move, the heal
   animation and the beam are operator checks.
+- 6: host tests (`test_idle_orders.py`). In game: `herodrop` group `idle`
+  (advance from a direct step and the real tick; busy, wave-Medic, squad and
+  hero units take no order). How the advance looks is an operator check.

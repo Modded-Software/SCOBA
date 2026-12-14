@@ -11,26 +11,43 @@ import math
 import re
 from collections.abc import Mapping
 from pathlib import Path
+from typing import cast
 
 from pydantic import BaseModel, ConfigDict
 
-from character_anim_m3 import Fail, Vec3, axis_vector
-from heroanim.assets import AIM_DIRECTIONS, AIM_PITCH_GROUP, AIM_PITCH_STEPS, MELEE_CLIP
-from heroanim.assets import bone_anim_ids as bone_ids
+from character_anim_m3 import (
+    Fail,
+    Vec3,
+    axis_quaternion,
+    axis_vector,
+    quat_multiply,
+    quat_of,
+    rotation_track,
+)
+from heroanim.aim import AIM_PITCH_GROUP, AIM_PITCH_STEPS
+from heroanim.assets import AIM_DIRECTIONS, MELEE_CLIP
+from heroanim.bones import bone_anim_ids as bone_ids
+from heroanim.bones import classify_bones
 from heroanim.lights import check_dark
+from heroanim.reload import RELOAD_CLIP, RELOAD_PRIORITY
 from heroanim.rig import HEROES, HeroRig, pitch_axis, rest_axis
 from heroanim.throw import AIM_LEGS, POSE_GROUP, POSE_MS, POSE_PRIORITY, THROW_CLIP, THROW_PRIORITY, pose_clip
 from jumpanim.kin import (
+    BaseTracks,
     ClipTracks,
     L,
     Pose,
     R,
     RigModel,
+    add,
     bone_world,
     clip_pose,
     group_clip,
+    length,
+    mul,
     quat_tuple,
     rotate,
+    sub,
     vec_tuple,
 )
 from vendor.m3addon import m3
@@ -293,6 +310,109 @@ def check_throw_script(galaxy: str, fail: Fail) -> None:
             fail(f'the script does not ask for the baked grenade clip: {const} is not "{value}"')
 
 
+def check_reload_arm(model: m3.MODL, label: str, rig: HeroRig, stc: m3.STC_, fail: Fail) -> str:
+    """The reload turns the right shoulder and contracts the elbow so the arm and
+    weapon point up; every other bone keeps the reload source pose (operator). Each
+    turned track must hold the source bone turned by the rig's raise angle."""
+    turns = []
+    if rig.reload_arm_root and rig.reload_arm_degrees:
+        turns.append((rig.reload_arm_root, rig.reload_arm_axis, rig.reload_arm_sign, rig.reload_arm_degrees))
+    if rig.reload_elbow_root and rig.reload_elbow_degrees:
+        turns.append((rig.reload_elbow_root, rig.reload_elbow_axis, rig.reload_elbow_sign, rig.reload_elbow_degrees))
+    if not turns:
+        return "reload arm stays stand"
+    groups = {group.name: group for group in model.sequenceTransformationGroups}
+    src_stc = model.sequenceTransformationCollections[groups[rig.reload_source].stcIndices[0]]
+    bones = {bone.name: bone for bone in model.bones}
+    checked = 0
+    for root, axis, sign, degrees in turns:
+        bone = bones[root]
+        anim_id = bone.rotation.header.animId
+        turn = axis_quaternion(axis, sign * degrees)
+        src = rotation_track(src_stc, anim_id)
+        base = quat_of(src.keys[0]) if src is not None and src.keys else quat_of(bone.rotation.initValue)
+        block = rotation_track(stc, anim_id)
+        if block is None or not block.keys:
+            fail(f"{label}: reload has no {root} track; the weapon would not rise")
+            continue
+        got = quat_of(block.keys[0])
+        want = quat_multiply(base, turn)
+        if any(abs(a - b) > SAME for a, b in zip(got, want, strict=True)):
+            fail(f"{label}: reload {root} is not turned {degrees} deg; the weapon would not rise")
+        checked += 1
+    if checked == 0:
+        fail(f"{label}: reload turns no arm track ({rig.reload_arm_root})")
+    return f"shoulder {rig.reload_arm_degrees} deg, elbow {rig.reload_elbow_degrees} deg, weapon up"
+
+
+GRIP_TOL = 0.05  # model units: the off hand this close to the weapon grip reads attached
+
+
+def check_reload_grip(model: m3.MODL, label: str, rig: HeroRig, stc: m3.STC_, fail: Fail) -> str:
+    """The off hand stays on the weapon (operator). The grip point blends from the
+    reference hand's handle grip toward the stand off-hand position; in the reload
+    clip the hand must reach that grip."""
+    if not rig.reload_grip_hand or not rig.reload_grip_joints or not rig.reload_weapon_bone:
+        return "grip: free"
+    groups = {group.name: group for group in model.sequenceTransformationGroups}
+    src_stc = model.sequenceTransformationCollections[groups[rig.reload_source].stcIndices[0]]
+    gun, hand = rig.reload_weapon_bone, rig.reload_grip_hand
+    stand = BaseTracks(src_stc).pose(0)
+    names = [gun, hand]
+    if rig.reload_grip_ref:
+        names.append(rig.reload_grip_ref)
+    frames = bone_world(model, stand, names)
+    g_pos, g_rot, _ = frames[gun]
+    inv = (-g_rot[0], -g_rot[1], -g_rot[2], g_rot[3])
+    h_local = rotate(inv, sub(frames[hand][0], g_pos))
+    if rig.reload_grip_ref:
+        r_local = rotate(inv, sub(frames[rig.reload_grip_ref][0], g_pos))
+        grip_offset = add(r_local, mul(sub(h_local, r_local), rig.reload_grip_blend))
+    else:
+        grip_offset = h_local
+    pose = BaseTracks(stc).pose(0)
+    gn_pos, gn_rot, _ = bone_world(model, pose, [gun])[gun]
+    target = add(gn_pos, rotate(gn_rot, grip_offset))
+    hand_pos = bone_world(model, pose, [hand])[hand][0]
+    err = length(sub(hand_pos, target))
+    if err > GRIP_TOL:
+        fail(f"{label}: reload grip hand is {err:.3f} from the weapon, want under {GRIP_TOL}")
+    return f"grip hand {err:.3f} from the weapon"
+
+
+def check_reload(model: m3.MODL, label: str, rig: HeroRig, galaxy: str, fail: Fail) -> str:
+    """The reload idle (REQ-WEAPONS R-WPN-10): the rig's reload source baked
+    upper body only, above the weapon and grenade clips, looping, and the
+    script asks for it. Another rig has none."""
+    names = {group.name for group in model.sequenceTransformationGroups}
+    if not rig.reload_source:
+        if RELOAD_CLIP in names:
+            fail(f"{label}: has {RELOAD_CLIP}, but the rig has no reload source")
+        return f"{label}: no reload idle"
+    if RELOAD_CLIP not in names:
+        fail(f"{label}: {RELOAD_CLIP} missing; the reload would play the default clip")
+    clip, start, end, _ = group_clip(model, RELOAD_CLIP)
+    stc = cast("m3.STC_", clip)
+    if stc.priority != RELOAD_PRIORITY:
+        fail(f"{label}: {RELOAD_CLIP} has priority {stc.priority}, want {RELOAD_PRIORITY}")
+    _, lower = classify_bones(model, rig.upper_roots, rig.lower_roots)
+    if lower & set(stc.animIds):
+        fail(f"{label}: {RELOAD_CLIP} keys lower body bones; the legs must keep their clips")
+    lengths = {sequence.name: sequence.animEndInMS - sequence.animStartInMS for sequence in model.sequences}
+    want_ms = lengths[rig.reload_source]
+    if lengths[RELOAD_CLIP] != want_ms:
+        fail(f"{label}: {RELOAD_CLIP} is {lengths[RELOAD_CLIP]} ms, {rig.reload_source} is {want_ms} ms")
+    moving_tracks(stc, f"{label} {RELOAD_CLIP}", fail)
+    arm = check_reload_arm(model, label, rig, stc, fail)
+    grip = check_reload_grip(model, label, rig, stc, fail)
+    if f'const string c_MAG_CLIP = "{script_clip(RELOAD_CLIP)}";' not in galaxy:
+        fail(f'the script does not ask for the baked reload clip: c_MAG_CLIP is not "{script_clip(RELOAD_CLIP)}"')
+    if "MakeMsgAnimPlay(c_ANIM_BRACKET_UPPER, c_MAG_CLIP" not in galaxy:
+        fail("the reload must play on the upper bracket (c_ANIM_BRACKET_UPPER), replacing the aim pose")
+    base = f"{label}: reload idle {RELOAD_CLIP} from {rig.reload_source}, {end - start} ms"
+    return f"{base}, priority {RELOAD_PRIORITY}, {arm}, {grip}"
+
+
 def check_throw(model: RigModel[L, R], label: str, rig: HeroRig, fail: Fail) -> str:
     """The grenade clips (REQ-UPGRADES R-UPG-32): a rig with a throw source
     has the throw and one still pose per pitch step, above the weapon's
@@ -362,5 +482,6 @@ def check_heroes(models: Mapping[Path, m3.MODL], galaxy: str, fail: Fail) -> Non
         print(f"hero: {check_strafe(model, strafe_rig(key, rig), fail)}")
         print(f"hero: {check_breath(model, key, rig, fail)}")
         print(f"hero: {check_melee(model, key, rig, galaxy, fail)}")
+        print(f"hero: {check_reload(model, key, rig, galaxy, fail)}")
         print(f"hero: {check_dark(model, key, rig.dark_lights, fail)}")
     print(f"hero: {check_breath_script(galaxy, fail)}")

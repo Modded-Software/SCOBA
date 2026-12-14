@@ -32,7 +32,7 @@ section { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 #gallery-top { display: flex; gap: 6px; flex: none; }
 #dataset { flex: none; width: 96px; }
 #tabs { display: flex; flex: 1; min-width: 0; padding: 2px; gap: 2px; background: var(--raised); border-radius: var(--radius); }
-#tabs button { flex: 1; height: 22px; padding: 0; border-radius: calc(var(--radius) - 2px); }
+#tabs select { flex: 1; min-width: 0; height: 26px; }
 #tabs button.on { color: var(--text); background: var(--panel); }
 
 /* A category pane (src/page/ui/gallery/pane.ts). Kept short: the gallery is
@@ -49,6 +49,8 @@ section { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .rows.records li { display: flex; gap: 8px; align-items: center; padding: 2px 4px; min-height: 36px; cursor: grab; }
 .icon { width: 32px; height: 32px; flex: none; object-fit: contain; background: var(--bg); border-radius: 4px; }
 .icon.none { border: 1px dashed var(--line); }
+.rows.files li { display: flex; gap: 6px; align-items: center; }
+.rows.files li button { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .rows.records .text { min-width: 0; }
 .rows.records .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -56,6 +58,7 @@ section { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .preview:empty { display: none; }
 .preview { display: flex; flex: none; height: 72px; gap: 8px; padding: 5px; background: var(--raised); border-radius: var(--radius); }
 .preview .portrait { width: 62px; height: 62px; flex: none; object-fit: contain; background: var(--bg); border-radius: 4px; }
+.preview .tex-preview { width: 62px; height: 62px; }
 .preview .body { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .preview .top { display: flex; gap: 6px; align-items: center; }
 .preview .name { font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

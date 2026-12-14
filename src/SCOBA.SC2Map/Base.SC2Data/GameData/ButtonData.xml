@@ -114,4 +114,15 @@
         <AlertIcon value="Assets\Textures\btn-ability-protoss-hardenedshields-color.dds"/>
         <TintRacially value="0"/>
     </CButton>
+    <!-- Weapon Reload (REQ-WEAPONS R-WPN-2). The stock magazine clip icon
+         (O-WPN-1). Hotkey R (R-WPN-3). -->
+    <CButton id="SCOBAWeaponReload">
+        <Icon value="Ico\ScobaReloadIcon.dds"/>
+        <AlertIcon value="Ico\ScobaReloadIcon.dds"/>
+        <EditorCategories value="Race:Terran"/>
+        <TintRacially value="1"/>
+        <Hotkey value="R"/>
+        <Name value="Weapon Reload"/>
+        <Tooltip value="Reload the weapon. The number is the clip capacity. Right click the button: auto-reload on or off. R reloads too."/>
+    </CButton>
 </Catalog>

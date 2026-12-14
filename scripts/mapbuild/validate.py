@@ -25,12 +25,14 @@ from mapgen.checks.upgrade_data import check as check_upgrade_data
 from mapgen.checks.upgrades import check as check_upgrades
 from mapgen.cinematic_expansion import check as check_cinematic_expansion
 from mapgen.footprints.build import check_scaled_footprints
+from mapgen.hero_arrow import check as check_hero_arrow
 from mapgen.hero_save import check as check_hero_save
 from mapgen.hurt_textures import check as check_hurt_textures
 from mapgen.loading_screen import check as check_loading_screen
 from mapgen.melee_map import check as check_melee_map
 from mapgen.player_slots import check as check_player_slots
 from mapgen.player_slots import check_script as check_roster_script
+from mapgen.reload_icon import check as check_reload_icon
 from mapgen.resources.build import check as check_resources
 from mapgen.squad_attack_status import check as check_squad_attack_status
 from mapgen.wasd_hotkeys import check as check_wasd_hotkeys
@@ -91,6 +93,8 @@ def world(ctx: BuildContext) -> None:
     fail_all(check_melee_map(map_dir))
     fail_all(check_resources(map_dir, placed(ctx)))
     fail_all(check_zone_flag(map_dir))
+    fail_all(check_reload_icon(map_dir))
+    fail_all(check_hero_arrow(map_dir))
     fail_all(check_hurt_textures(map_dir))
     fail_all(check_roster_script(script))
     fail_all(check_base_mode(script))

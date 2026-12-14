@@ -1,0 +1,210 @@
+// Engine drag probe (operator 2026-12-13, design C): find a drop signal.
+// Real input is raw data: nothing here fails on it.
+// Found so far:
+// - run 2026-12-13 20.02: DialogControlGetOffsetX/Y on a hooked layout frame
+//   is a ScriptError (property 19/20); a dragged position cannot be read.
+// - run 2026-12-13 20.10: no global left down/up during a drag; the dragged
+//   frames send MouseEnter/Exit storms.
+// - run 2026-12-13 20.25: a slot under a dragged icon gets enter/exit storms.
+// - run loot/20261213-205957: a draggable Button sends Click on release after
+//   a drag; draggable Controls send none. Global clicks never fire.
+// - run loot/20261213-211238 (probe 4): 6 of 6 drag-releases sent Click; a
+//   plain click had 0-3 Button hover events, a drag 85-137; the last slot
+//   event was 0.0-0.1 s old at a slot drop, 0.5-0.6 s at a ground drop.
+// Probe 5 is probe 4 with a 1 s hold before each release: does the slot
+// event age still tell slot from ground?
+// Probe 4 shows only the draggable Button (LootDragBtn) and the slots. Each
+// Click logs the slot hovered last, whether its last event was an enter, the
+// times of the last slot event and the Button's last hover event, and the
+// Button's storm count; then the script snaps the Button back.
+// Codes: 1 lone Control icon, 2 box, 3 icon in the box, 4 Button icon,
+// 10 + k slot k.
+
+const fixed c_DRAGPROBE_WINDOW = 45.0;
+const fixed c_DRAGPROBE_TICK = 0.1;
+const int c_DRAGPROBE_SLOTS = 4;
+const int c_DRAGPROBE_FRAMES = 8;
+const int c_DRAGPROBE_TYPES = 10;
+const int c_DRAGPROBE_EVENTS = 60;
+const int c_DRAGPROBE_CLICKS = 30;
+
+int gv_dpTop;
+int gv_dpBag;
+int gv_dpItem;
+int gv_dpBtn;
+int[c_DRAGPROBE_SLOTS] gv_dpSlot;
+// Per frame index (0..3 codes 1..4, 4..7 slots) and event type.
+int[c_DRAGPROBE_FRAMES][c_DRAGPROBE_TYPES] gv_dpCount;
+int gv_dpOther;
+int gv_dpEvN;
+int gv_dpClickN;
+int gv_dpLastSlot;
+// Probe 4: the last slot event (1 enter, 0 exit) and its time, the time of
+// the Button's last enter/exit (its drag storm), in tenths.
+int gv_dpLastSlotEnter;
+int gv_dpLastSlotT = -1;
+int gv_dpLastBtnT = -1;
+fixed gv_dpTime;
+trigger gt_DpControl;
+trigger gt_DpClick;
+
+int gf_DpCode (int lp_c) {
+    int lv_k;
+
+    if (lp_c == gv_dpTop) { return 1; }
+    if (lp_c == gv_dpBag) { return 2; }
+    if (lp_c == gv_dpItem) { return 3; }
+    if (lp_c == gv_dpBtn) { return 4; }
+    for (lv_k = 0; lv_k < c_DRAGPROBE_SLOTS; lv_k += 1) {
+        if (lp_c == gv_dpSlot[lv_k]) { return 10 + lv_k; }
+    }
+    return 0;
+}
+
+int gf_DpIndex (int lp_code) {
+    if (lp_code >= 10) { return 4 + lp_code - 10; }
+    return lp_code - 1;
+}
+
+int gf_DpTenths () {
+    return FixedToInt(gv_dpTime * 10.0);
+}
+
+// Every control event. Enter/exit are counted only (they storm); every other
+// type is logged with time, frame, type, mouse button and the slot hovered last.
+bool gt_DpControl_Func (bool testConds, bool runActions) {
+    int lv_code = gf_DpCode(EventDialogControl());
+    int lv_type = EventDialogControlEventType();
+    string lv_k;
+
+    if (!runActions) {
+        return true;
+    }
+    if (lv_code == 0 || lv_type < 0 || lv_type >= c_DRAGPROBE_TYPES) {
+        gv_dpOther += 1;
+        return true;
+    }
+    gv_dpCount[gf_DpIndex(lv_code)][lv_type] += 1;
+    if (lv_type == c_triggerControlEventTypeMouseEnter || lv_type == c_triggerControlEventTypeMouseExit) {
+        if (lv_code >= 10) {
+            gv_dpLastSlot = lv_code;
+            gv_dpLastSlotEnter = BoolToInt(lv_type == c_triggerControlEventTypeMouseEnter);
+            gv_dpLastSlotT = gf_DpTenths();
+        }
+        if (lv_code == 4) {
+            gv_dpLastBtnT = gf_DpTenths();
+        }
+        return true;
+    }
+    if (gv_dpEvN >= c_DRAGPROBE_EVENTS) {
+        return true;
+    }
+    gv_dpEvN += 1;
+    lv_k = "ev" + IntToString(gv_dpEvN);
+    gf_LootBI("dragprobe", lv_k + "T", gf_DpTenths());
+    gf_LootBI("dragprobe", lv_k + "C", lv_code);
+    gf_LootBI("dragprobe", lv_k + "K", lv_type);
+    gf_LootBI("dragprobe", lv_k + "B", EventDialogControlMouseButton());
+    gf_LootBI("dragprobe", lv_k + "Slot", gv_dpLastSlot);
+    gf_LootBI("dragprobe", lv_k + "In", gv_dpLastSlotEnter);
+    gf_LootBI("dragprobe", lv_k + "SlotT", gv_dpLastSlotT);
+    gf_LootBI("dragprobe", lv_k + "BtnT", gv_dpLastBtnT);
+    gf_LootBI("dragprobe", lv_k + "Storm", gv_dpCount[3][c_triggerControlEventTypeMouseEnter]);
+    // Snap the dragged Button back to its start (seen by the operator).
+    if (lv_code == 4 && lv_type == c_triggerControlEventTypeClick) {
+        DialogControlSetPosition(gv_dpBtn, PlayerGroupAll(), c_anchorTopLeft, 600, 300);
+    }
+    BankSave(gv_lootBank);
+    return true;
+}
+
+// Every global mouse click, any button, down and up.
+bool gt_DpClick_Func (bool testConds, bool runActions) {
+    string lv_k;
+
+    if (!runActions || gv_dpClickN >= c_DRAGPROBE_CLICKS) {
+        return true;
+    }
+    gv_dpClickN += 1;
+    lv_k = "click" + IntToString(gv_dpClickN);
+    gf_LootBI("dragprobe", lv_k + "T", gf_DpTenths());
+    gf_LootBI("dragprobe", lv_k + "B", EventMouseClickedButton());
+    gf_LootBI("dragprobe", lv_k + "X", EventMouseClickedPosXUI());
+    gf_LootBI("dragprobe", lv_k + "Y", EventMouseClickedPosYUI());
+    return true;
+}
+
+void gf_DpHook () {
+    string lv_root = "UIContainer/FullscreenUpperContainer/";
+    int lv_k;
+
+    gv_dpTop = DialogControlHookupStandard(c_triggerControlTypePanel, lv_root + "LootDragTop");
+    gv_dpBag = DialogControlHookupStandard(c_triggerControlTypePanel, lv_root + "LootDragBag");
+    gv_dpItem = DialogControlHookupStandard(c_triggerControlTypePanel, lv_root + "LootDragBag/Item");
+    gv_dpBtn = DialogControlHookupStandard(c_triggerControlTypeButton, lv_root + "LootDragBtn");
+    for (lv_k = 0; lv_k < c_DRAGPROBE_SLOTS; lv_k += 1) {
+        gv_dpSlot[lv_k] = DialogControlHookupStandard(c_triggerControlTypeButton, lv_root + "LootDragSlot" + IntToString(lv_k));
+    }
+    gt_DpControl = TriggerCreate("gt_DpControl_Func");
+    TriggerAddEventDialogControl(gt_DpControl, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeAny);
+    gt_DpClick = TriggerCreate("gt_DpClick_Func");
+    for (lv_k = c_mouseButtonLeft; lv_k <= c_mouseButtonRight; lv_k += 1) {
+        TriggerAddEventMouseClicked(gt_DpClick, c_playerAny, lv_k, true);
+        TriggerAddEventMouseClicked(gt_DpClick, c_playerAny, lv_k, false);
+    }
+}
+
+void gf_DpShow (bool lp_on) {
+    playergroup lv_all = PlayerGroupAll();
+    int lv_k;
+
+    DialogControlSetVisible(gv_dpTop, lv_all, false);
+    DialogControlSetVisible(gv_dpBag, lv_all, false);
+    DialogControlSetVisible(gv_dpBtn, lv_all, lp_on);
+    for (lv_k = 0; lv_k < c_DRAGPROBE_SLOTS; lv_k += 1) {
+        DialogControlSetVisible(gv_dpSlot[lv_k], lv_all, lp_on);
+    }
+}
+
+void gf_DpBankCounts () {
+    int lv_i;
+    int lv_t;
+
+    for (lv_i = 0; lv_i < c_DRAGPROBE_FRAMES; lv_i += 1) {
+        for (lv_t = 0; lv_t < c_DRAGPROBE_TYPES; lv_t += 1) {
+            gf_LootBI("dragprobe", "n" + IntToString(lv_i) + "_" + IntToString(lv_t), gv_dpCount[lv_i][lv_t]);
+        }
+    }
+}
+
+void gf_LootScDragProbe () {
+    string lv_s = "dragprobe";
+    playergroup lv_all = PlayerGroupAll();
+    int lv_k;
+
+    gf_LootReset();
+    gf_DpHook();
+    gf_LootBI(lv_s, "hookTop", BoolToInt(gv_dpTop != c_invalidDialogControlId));
+    gf_LootBI(lv_s, "hookBag", BoolToInt(gv_dpBag != c_invalidDialogControlId));
+    gf_LootBI(lv_s, "hookItem", BoolToInt(gv_dpItem != c_invalidDialogControlId));
+    gf_LootBI(lv_s, "hookBtn", BoolToInt(gv_dpBtn != c_invalidDialogControlId));
+    for (lv_k = 0; lv_k < c_DRAGPROBE_SLOTS; lv_k += 1) {
+        gf_LootBI(lv_s, "hookSlot" + IntToString(lv_k), BoolToInt(gv_dpSlot[lv_k] != c_invalidDialogControlId));
+    }
+    gf_DpShow(true);
+    UIDisplayMessage(lv_all, c_messageAreaDirective, StringToText("DRAG PROBE 5 (45 s), hold still. 1) Drag the icon onto the 1st green slot, hold it still 1 s, release. 2) Same on the 3rd. 3) Same on the 4th. 4) Drag across a slot to empty ground, hold still 1 s, release."));
+    gf_LootBI(lv_s, "ran", 1);
+    BankSave(gv_lootBank);
+    gv_dpTime = 0.0;
+    while (gv_dpTime < c_DRAGPROBE_WINDOW) {
+        Wait(c_DRAGPROBE_TICK, c_timeGame);
+        gv_dpTime += c_DRAGPROBE_TICK;
+    }
+    UIClearMessages(lv_all, c_messageAreaDirective);
+    gf_LootBI(lv_s, "evN", gv_dpEvN);
+    gf_LootBI(lv_s, "clickN", gv_dpClickN);
+    gf_LootBI(lv_s, "other", gv_dpOther);
+    gf_DpBankCounts();
+    gf_DpShow(false);
+    BankSave(gv_lootBank);
+}

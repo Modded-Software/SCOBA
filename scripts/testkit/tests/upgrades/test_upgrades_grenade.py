@@ -13,7 +13,7 @@ from testkit.profiles.upgrades import upgrades_grenade as grenade
 from testkit.profiles.upgrades.upgrades_base import COMMANDER, OTHER_BODY
 from testkit.tests.upgrades.checkrun import SectionCase, failed, run, tagged
 
-MAP_GRENADE = upgrades.ROOT / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "systems" / "upgrades" / "grenade.galaxy"
+MAP_GRENADE = upgrades.ROOT / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "data" / "grenade.galaxy"
 STUN, BLAST, BURN = grenade.STUN, grenade.BLAST, grenade.BURN
 
 
@@ -168,7 +168,7 @@ def pitch_rows() -> BankSection:
 
 
 class GrenadeValueTests(unittest.TestCase):
-    """The numbers the checks hold are the map's (systems/upgrades/grenade.galaxy) and R-UPG-36 to 39."""
+    """The numbers the checks hold are the map's (data/grenade.galaxy) and R-UPG-36 to 39."""
 
     def setUp(self) -> None:
         self.text = galaxy_source.read(MAP_GRENADE)

@@ -1,0 +1,191 @@
+// Module: systems/weapons/recoil
+// The dispersion of Tosh's aim shots (REQ-WEAPONS R-WPN-30 to 34), copied from
+// the CS 1.6 source (data/weapon_recoil holds the AK-47 baseline and the
+// citations). Per shot: the accuracy curve n^3/200 + 0.35 (cap 1.25) times the
+// stance spread factor. The shot count recovers 0.4 s after the last shot, then
+// one step each 0.0225 s. The shot ray is perturbed within the cone
+// (FireBullets3 triangular spread), so an enemy under the crosshair is missable;
+// the crosshair colour keeps the true ray. Tosh's aim click and held-left only.
+// The camera kick is removed (operator 2026-12-12): an orbit camera is not at
+// the gun, so a view punch reads as a whole-view lurch, not recoil. The weapon
+// model keeps its kick animation; damage and environment keep the quake shake.
+
+const fixed c_RECOIL_TICK = 0.0625;
+
+int[16] gv_recoilShots;        // m_iShotsFired
+fixed[16] gv_recoilStepAt;     // game time of the next recovery step
+fixed[16] gv_recoilSpread;     // the current cone
+int[16] gv_recoilStance;       // c_WPR_STAND/MOVE/AIR/DUCK (for the tests)
+int[16] gv_recoilShotCount;
+int[16] gv_recoilSteps;
+// The deviated pick ray of the shot under way (aim_shooting reads it).
+bool gv_aimPickDeviated;
+fixed gv_recoilDevDx;
+fixed gv_recoilDevDy;
+fixed gv_recoilDevDz;
+trigger gt_RecoilTick;
+
+// Airborne is the worst; a movement key with the slow ramp up is the crouch
+// (the slow walk); a movement key with the ramp down is moving; else standing.
+int gf_RecoilStance (int lp_player) {
+    if (gf_JumpAirborne(lp_player)) {
+        return c_WPR_AIR;
+    }
+    if (gv_kEYFORWARD[lp_player] || gv_kEYBACKWARD[lp_player] || gv_kEYLEFT[lp_player] || gv_kEYRIGHT[lp_player]) {
+        if (gv_slowRamp[lp_player] >= 0.5) {
+            return c_WPR_DUCK;
+        }
+        return c_WPR_MOVE;
+    }
+    return c_WPR_STAND;
+}
+
+// acc(n) = n^3/div + add, capped; n <= 0 is the deploy accuracy (AK47Fire).
+fixed gf_RecoilAccuracy (int lp_n) {
+    fixed lv_acc;
+
+    if (lp_n <= 0) {
+        return gv_wprAccBase;
+    }
+    lv_acc = IntToFixed(lp_n * lp_n * lp_n) / gv_wprAccDiv + gv_wprAccAdd;
+    return MinF(gv_wprAccCap, lv_acc);
+}
+
+// The cone of count lp_n in the current stance: add + mul * acc (PrimaryAttack).
+fixed gf_RecoilSpreadOf (int lp_player, int lp_n) {
+    int lv_stance = gf_RecoilStance(lp_player);
+
+    return gv_wprSpreadAdd[lv_stance] + gv_wprSpreadMul[lv_stance] * gf_RecoilAccuracy(lp_n);
+}
+
+fixed gf_RecoilSpread (int lp_player) {
+    return gv_recoilSpread[lp_player];
+}
+
+fixed gf_RecoilBase (int lp_player) {
+    return gf_RecoilSpreadOf(lp_player, 0);
+}
+
+// One shot at the attack start: the count rises (capped), the accuracy and the
+// cone follow (CBasePlayerWeapon::PrimaryAttack). No camera kick (operator).
+void gf_RecoilShot (int lp_player) {
+    int lv_stance;
+    int lv_n;
+    fixed lv_now = GameGetMissionTime();
+
+    gv_recoilShots[lp_player] = MinI(gv_wprShotsCap, gv_recoilShots[lp_player] + 1);
+    gv_recoilShotCount[lp_player] += 1;
+    gv_recoilStepAt[lp_player] = lv_now + gv_wprRecoverPause;
+    lv_stance = gf_RecoilStance(lp_player);
+    gv_recoilStance[lp_player] = lv_stance;
+    lv_n = gv_recoilShots[lp_player];
+    gv_recoilSpread[lp_player] = gf_RecoilSpreadOf(lp_player, lv_n);
+}
+
+// Each loop: the count recovers after the release delay, one step each period;
+// the cone follows the stance and the count. No camera write (operator).
+void gf_RecoilStep (int lp_player) {
+    fixed lv_now = GameGetMissionTime();
+
+    if (gv_recoilShots[lp_player] > 0 && lv_now >= gv_recoilStepAt[lp_player]) {
+        while (gv_recoilShots[lp_player] > 0 && lv_now >= gv_recoilStepAt[lp_player]) {
+            gv_recoilShots[lp_player] -= 1;
+            gv_recoilSteps[lp_player] += 1;
+            gv_recoilStepAt[lp_player] += gv_wprRecoverStep;
+        }
+    }
+    gv_recoilStance[lp_player] = gf_RecoilStance(lp_player);
+    gv_recoilSpread[lp_player] = gf_RecoilSpreadOf(lp_player, gv_recoilShots[lp_player]);
+}
+
+// The deviated ray of one shot: the true camera ray perturbed within the cone
+// (FireBullets3: x = two summed randoms, triangular, times the spread, on the
+// right and up axes). The pick and the proxy read it; the crosshair colour
+// keeps the true ray.
+void gf_RecoilAim (int lp_player) {
+    fixed lv_yaw;
+    fixed lv_pitch;
+    fixed lv_cos;
+    fixed lv_dx;
+    fixed lv_dy;
+    fixed lv_dz;
+    fixed lv_rx;
+    fixed lv_ry;
+    fixed lv_ux;
+    fixed lv_uy;
+    fixed lv_uz;
+    fixed lv_spread;
+    fixed lv_offR;
+    fixed lv_offU;
+    fixed lv_nx;
+    fixed lv_ny;
+    fixed lv_nz;
+    fixed lv_len;
+
+    lv_yaw = CameraGetYaw(lp_player);
+    lv_pitch = CameraGetPitch(lp_player);
+    if (lv_pitch > 180.0) {
+        lv_pitch = lv_pitch - 360.0;
+    }
+    lv_cos = Cos(lv_pitch);
+    lv_dx = Cos(lv_yaw) * lv_cos;
+    lv_dy = Sin(lv_yaw) * lv_cos;
+    lv_dz = -Sin(lv_pitch);
+    lv_rx = -Sin(lv_yaw);
+    lv_ry = Cos(lv_yaw);
+    lv_ux = lv_ry * lv_dz;
+    lv_uy = -lv_rx * lv_dz;
+    lv_uz = lv_rx * lv_dy - lv_ry * lv_dx;
+    lv_spread = gv_recoilSpread[lp_player];
+    lv_offR = (RandomFixed(0.0, 1.0) + RandomFixed(0.0, 1.0) - 1.0) * lv_spread;
+    lv_offU = (RandomFixed(0.0, 1.0) + RandomFixed(0.0, 1.0) - 1.0) * lv_spread;
+    lv_nx = lv_dx + lv_rx * lv_offR + lv_ux * lv_offU;
+    lv_ny = lv_dy + lv_ry * lv_offR + lv_uy * lv_offU;
+    lv_nz = lv_dz + lv_uz * lv_offU;
+    lv_len = SquareRoot(lv_nx * lv_nx + lv_ny * lv_ny + lv_nz * lv_nz);
+    if (lv_len <= 0.0) {
+        lv_len = 1.0;
+    }
+    gv_recoilDevDx = lv_nx / lv_len;
+    gv_recoilDevDy = lv_ny / lv_len;
+    gv_recoilDevDz = lv_nz / lv_len;
+    gv_aimPickDeviated = true;
+}
+
+void gf_RecoilAimClear () {
+    gv_aimPickDeviated = false;
+}
+
+// For the tests: a seat as before its first shot.
+void gf_RecoilReset (int lp_player) {
+    gv_recoilShots[lp_player] = 0;
+    gv_recoilStepAt[lp_player] = 0.0;
+    gv_recoilStance[lp_player] = c_WPR_STAND;
+    gv_recoilSpread[lp_player] = gf_RecoilSpreadOf(lp_player, 0);
+    gv_recoilShotCount[lp_player] = 0;
+    gv_recoilSteps[lp_player] = 0;
+    gv_aimPickDeviated = false;
+}
+
+bool gt_RecoilTick_Func (bool testConds, bool runActions) {
+    int lv_p;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        gf_RecoilStep(lv_p);
+    }
+    return true;
+}
+
+void gt_Recoil_Init () {
+    int lv_p;
+
+    gf_WeaponRecoilInit();
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        gf_RecoilReset(lv_p);
+    }
+    gt_RecoilTick = TriggerCreate("gt_RecoilTick_Func");
+    TriggerAddEventTimePeriodic(gt_RecoilTick, c_RECOIL_TICK, c_timeGame);
+}

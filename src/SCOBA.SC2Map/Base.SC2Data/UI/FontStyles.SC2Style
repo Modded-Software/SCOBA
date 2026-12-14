@@ -36,4 +36,8 @@
          from the top, under the bars. -->
     <Style name="SCOBAChat" template="ChatDisplay" height="15" vjustify="Top"/>
     <Style name="SCOBAOrderButton" template="TalentTreeButtonText" styleflags="Underline" textcolor="255,255,255,255" highlightcolor="255,255,255,255"/>
+    <!-- The weapon numbers (REQ-WEAPONS R-WPN-1, 2): centered, big and bold
+         (operator 2026-12-12), over the command button icon, with an outline
+         for legibility. -->
+    <Style name="SCOBAWeaponCount" template="TalentTreeButtonText" height="40" hjustify="Center" vjustify="Middle" styleflags="Shadow|Bold" textcolor="255,255,255,255" outlinecolor="255,0,0,0" outlinewidth="2"/>
 </StyleFile>

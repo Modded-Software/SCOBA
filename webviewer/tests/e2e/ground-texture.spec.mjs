@@ -36,10 +36,10 @@ test('the terrain category lists ground textures with their colour file and norm
   expect((await request.get(api.record('terrain', 'NoSuchEntry'))).status()).toBe(404);
   const errors = await open(page);
   // The ground button is the one place for ground textures (operator 2026-11-25).
-  await expect(page.locator('#tab-units')).toBeVisible();
+  await expect(page.locator('#category-select option[value="units"]')).toHaveCount(1);
   await expect(page.locator('#ground-button')).toBeVisible();
-  // Negative: no terrain tab and no terrain pane.
-  await expect(page.locator('#tab-terrain')).toHaveCount(0);
+  // Negative: no terrain option and no terrain pane.
+  await expect(page.locator('#category-select option[value="terrain"]')).toHaveCount(0);
   await expect(page.locator('#terrain')).toHaveCount(0);
   expect(await ground(page)).toEqual({ ground: null, size: null, items: 0 });
   expect(errors).toEqual([]);

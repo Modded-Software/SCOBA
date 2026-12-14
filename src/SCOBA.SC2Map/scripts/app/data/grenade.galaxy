@@ -1,0 +1,94 @@
+// Module: data/grenade
+// The grenade values and pure queries (REQ-UPGRADES 3.4, SPEC-UPGRADES 8.6).
+// What a grenade does by rank: level 0 plus one step per rank, on the type's
+// engine upgrade (UpgradeData.xml). No state and no UI here: the radius, stun,
+// blast and burn of a rank, the type's launch effect and button icon, the rank
+// of a type on a body, the next type with a rank, and the range cut. The ability
+// state machine is systems/upgrades/grenade; its path and button presentation
+// are systems/upgrades/grenade_view.
+
+const int c_GRENADE_TYPES = 3;              // in the order of the hero rows 5, 6, 7
+const fixed c_GRENADE_RANGE = 10.0;         // R-UPG-34
+const fixed c_GRENADE_COOLDOWN = 8.0;       // per type (R-UPG-35)
+const fixed c_GRENADE_RADIUS_0 = 1.75;      // level 0; rank 1 is 2.0 (R-UPG-36)
+const fixed c_GRENADE_RADIUS_STEP = 0.25;
+const fixed c_GRENADE_STUN_0 = 0.5;         // level 0; rank 1 is 1.0 s (R-UPG-37)
+const fixed c_GRENADE_STUN_STEP = 0.5;
+const int c_GRENADE_BLAST_0 = 10;           // level 0; rank 1 is 20 (R-UPG-38)
+const int c_GRENADE_BLAST_STEP = 10;
+const int c_GRENADE_BURN_0 = 2;             // damage a second, level 0; rank 1 is 4 (R-UPG-39)
+const int c_GRENADE_BURN_STEP = 2;
+
+fixed gf_GrenadeRadius (int lp_rank) {
+    return c_GRENADE_RADIUS_0 + c_GRENADE_RADIUS_STEP * IntToFixed(lp_rank);
+}
+
+fixed gf_GrenadeStunTime (int lp_rank) {
+    return c_GRENADE_STUN_0 + c_GRENADE_STUN_STEP * IntToFixed(lp_rank);
+}
+
+int gf_GrenadeBlast (int lp_rank) {
+    return c_GRENADE_BLAST_0 + c_GRENADE_BLAST_STEP * lp_rank;
+}
+
+// Damage a second of the fire.
+int gf_GrenadeBurn (int lp_rank) {
+    return c_GRENADE_BURN_0 + c_GRENADE_BURN_STEP * lp_rank;
+}
+
+bool gf_GrenadeTypeIs (int lp_type) {
+    return lp_type >= 0 && lp_type < c_GRENADE_TYPES;
+}
+
+// The launch effect of a type (EffectData.xml).
+string gf_GrenadeEffect (int lp_type) {
+    if (lp_type == 0) {
+        return "SCOBAGrenadeStunLaunch";
+    }
+    if (lp_type == 1) {
+        return "SCOBAGrenadeBlastLaunch";
+    }
+    return "SCOBAGrenadeBurnLaunch";
+}
+
+// The button icon of a type: the upgrade card's own (table.galaxy).
+string gf_GrenadeIcon (int lp_type) {
+    if (lp_type == 0) {
+        return "Assets\\Textures\\btn-ability-terran-tosh-mindblast.dds";
+    }
+    if (lp_type == 1) {
+        return "Assets\\Textures\\btn-ability-terran-nuclearstrike-color.dds";
+    }
+    return "Assets\\Textures\\btn-unit-terran-shredderirradiate.dds";
+}
+
+// The rank of a type on the body the player has now. 0: not Tosh, or not
+// bought (R-UPG-30).
+int gf_GrenadeRank (int lp_player, int lp_type) {
+    if (!gf_GrenadeTypeIs(lp_type)) {
+        return 0;
+    }
+    return gf_UpgRankOn(lp_player, c_UPG_GRENADE_STUN + lp_type);
+}
+
+// The next type with a rank after lp_from, around the three. -1: none.
+int gf_GrenadeNext (int lp_player, int lp_from) {
+    int lv_i;
+    int lv_type;
+
+    for (lv_i = 1; lv_i <= c_GRENADE_TYPES; lv_i += 1) {
+        lv_type = ModI(MaxI(lp_from, -1) + lv_i, c_GRENADE_TYPES);
+        if (gf_GrenadeRank(lp_player, lv_type) > 0) {
+            return lv_type;
+        }
+    }
+    return -1;
+}
+
+// A point past the range: the point at the range on the line to it.
+point gf_GrenadeCut (point lp_from, point lp_to) {
+    if (DistanceBetweenPoints(lp_from, lp_to) <= c_GRENADE_RANGE) {
+        return lp_to;
+    }
+    return PointWithOffsetPolar(lp_from, c_GRENADE_RANGE, AngleBetweenPoints(lp_from, lp_to));
+}

@@ -56,6 +56,11 @@ void gf_PncAttack (int lp_player, unit lp_unit) {
     if (!UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero) || !UnitIsValid(lp_unit) || !UnitIsAlive(lp_unit)) {
         return;
     }
+    // The reload cast blocks the shot (REQ-WEAPONS R-WPN-6).
+    if (!gf_MagCanShoot(lp_player)) {
+        gv_magShotsBlocked[lp_player] += 1;
+        return;
+    }
     gf_UnitTargetSet(lp_player, lp_unit);
     gf_CombatSyncRoot(lp_player);
     if (gf_CombatStandOn(lp_player) && !UnitInRangeAndAbleToAttackTarget(lv_hero, lp_unit)) {
