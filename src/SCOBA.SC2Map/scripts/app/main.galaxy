@@ -126,6 +126,7 @@ include "scripts/app/systems/upgrades/buy"
 include "scripts/app/systems/upgrades/army"
 include "scripts/app/systems/upgrades/dash_ghost"
 include "scripts/app/systems/upgrades/dash"
+include "scripts/app/systems/time/bullet_time"
 include "scripts/app/systems/upgrades/grenade"
 include "scripts/app/systems/upgrades/grenade_view"
 include "scripts/app/systems/upgrades/angel"
@@ -266,6 +267,7 @@ void main () {
     gt_HeroSave_Init();
     gf_KillLineInit();
     gt_Wallet_Init();
+    gf_BulletTimeInit();
     gt_DamageCleanup_Init();
     gt_DamageFloater_Init();
     gt_FloaterArcTick_Init();

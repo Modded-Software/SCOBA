@@ -50,10 +50,9 @@ MODELS = """<Catalog>
 <CModel id="Queen"><ScaleMax value="0.8,0.8,0.8"/><ScaleMin value="0.8,0.8,0.8"/></CModel>
 <CModel id="Plain"/>
 </Catalog>"""
-# Run crushtest/20261208-174406: speed in the game, clip length, seconds between the landings of one foot.
-QUEEN_RUN = (4.5, 1.0, 1.5)
-# The same run with the walk pace the tool wrote then: stock x 2.
-QUEEN_OLD = Pace(actor="Queen", model="Queen", walk_speed=3.4062, actor_scale=2.5, model_low=0.8, model_high=0.8)
+# Measured Queen: speed in the game, clip length, seconds between the landings of one foot.
+QUEEN_MEASURED = (4.5, 1.0, 1.5)
+QUEEN_WRITTEN = Pace(actor="Queen", model="Queen", walk_speed=3.4062, actor_scale=2.5, model_low=0.8, model_high=0.8)
 
 
 def stacks() -> tuple[Stack, Stack]:
@@ -81,7 +80,7 @@ class LawTest(unittest.TestCase):
         self.assertEqual((got.model, got.walk_speed, got.actor_scale, got.model_scale), ("Thor", 1.8671, 6.0, 0.5))
 
     def test_the_birth_global_time_scale_slows_the_clip(self) -> None:
-        # Predator: AnimSetTimeScaleGlobal 0.5 at birth (crushtest/20261209-162210: landings 1.05 s, not 0.52).
+        # Predator: AnimSetTimeScaleGlobal 0.5 at birth (landings 1.05 s, not 0.52).
         got = pace_mod.read(*stacks(), "Slow")
         assert got is not None
         self.assertEqual(got.global_scale, 0.5)
@@ -118,12 +117,12 @@ class LawTest(unittest.TestCase):
         stock = scaled.model_copy(update={"actor_scale": 1.0})
         self.assertAlmostEqual(scaled.rate(1.875 * 6), stock.rate(1.875))
 
-    def test_the_law_gives_the_queen_of_run_174406(self) -> None:
-        speed, clip_s, seen = QUEEN_RUN
-        self.assertAlmostEqual(clip_s / QUEEN_OLD.rate(speed), seen, delta=0.03)
+    def test_the_law_gives_the_measured_queen_pace(self) -> None:
+        speed, clip_s, seen = QUEEN_MEASURED
+        self.assertAlmostEqual(clip_s / QUEEN_WRITTEN.rate(speed), seen, delta=0.03)
 
     def test_a_scaled_walk_value_slows_the_clip_by_the_factor(self) -> None:
-        # The defect of 2026-12-08: WalkAnimMoveSpeed x 6 on a model scaled x 6.
+        # WalkAnimMoveSpeed x 6 on a model scaled x 6.
         wrong = thor().model_copy(update={"walk_speed": 1.8671 * 6})
         self.assertAlmostEqual(thor().rate(11.25) / wrong.rate(11.25), 6.0)
 
@@ -167,7 +166,7 @@ class StepsTest(unittest.TestCase):
         self.assertEqual(failed(11.25, thor(), 2.0, [2, 2], [[2, 6, 10, 14], [4, 8, 12]]), [])
 
     def test_feet_at_a_sixth_of_the_pace_fail(self) -> None:
-        # Negative: run crushtest/20261208-174406, one landing of one foot in 30 ticks.
+        # One landing of one foot in 30 ticks fails.
         self.assertEqual(failed(11.25, thor(), 2.0, [1, 1], [[], [21]]), [NAME])
         # Negative: both feet land, six times too far apart.
         self.assertEqual(failed(11.25, thor(), 2.0, [1, 1], [[2, 50], [26, 74]]), [NAME])
@@ -233,8 +232,7 @@ class BuiltMapTest(unittest.TestCase):
     def test_every_row_has_a_pace_and_a_real_model(self) -> None:
         for actor, got in self.found.items():
             assert got is not None, actor
-            # Negative: no token left in the model id (run crushtest/20261208-183111
-            # read `##unitName##` and took every model scale for 1).
+            # Negative: no token left in the model id.
             self.assertNotIn("#", got.model, actor)
             self.assertGreater(got.walk_speed, 0.0, actor)
 
@@ -242,21 +240,20 @@ class BuiltMapTest(unittest.TestCase):
         goliath, queen = self.found["Goliath"], self.found["Queen"]
         assert goliath is not None
         assert queen is not None
-        # Stock Goliath model 0.65; the map's hand 1.4 is gone (its x2.15 is the actor's, unit_patches.toml).
+        # Stock Goliath model 0.65; its x2.15 is the actor's (unit_patches.toml).
         self.assertEqual((goliath.model_low, goliath.model_high), (0.65, 0.65))
         self.assertAlmostEqual(goliath.actor_scale, 2.15)
-        # Stock QueenBase: 0.8. It fits run crushtest/20261208-174406 (LawTest).
+        # Stock QueenBase: 0.8; it fits the measured Queen law.
         self.assertEqual((queen.model_low, queen.model_high), (0.8, 0.8))
 
-    def test_the_tool_wrote_no_walk_pace(self) -> None:
+    def test_scaled_actor_reads_stock_walk_speed(self) -> None:
         # R-USC-44: a scaled actor reads the stock value. Thor stock 1.8671, scale 6.
         thor_now = self.found["Thor"]
         assert thor_now is not None
         self.assertEqual((thor_now.walk_speed, thor_now.actor_scale), (1.8671, 6.0))
 
     def test_the_probe_reads_no_clip_clock(self) -> None:
-        # Negative: AnimLengthQueryByProps on the engine's walk raised a script
-        # error and failed run crushtest/20261208-183111.
+        # Negative: AnimLengthQueryByProps on the engine's walk raises a script error.
         source = (crushtest.ROOT / "scripts" / "testkit" / "galaxy" / "crushtest.galaxy").read_text(encoding="utf-8")
         self.assertNotIn("AnimLength", source)
 

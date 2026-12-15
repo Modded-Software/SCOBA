@@ -171,11 +171,11 @@ class PanelToggleCheckTests(unittest.TestCase):
         self.assertIn("noSeatOpenHigh", self.fails(noSeatOpenHigh=1))
         self.assertIn("no press counted for player 1", self.fails(noSeatToggles1=3))
 
-    def test_old_name_fails(self) -> None:
+    def test_banned_name_fails(self) -> None:
         got = self.fails(buttonTip="Inventory")
         self.assertIn("buttonTip", got)
-        self.assertIn("no text holds the old name", got)
-        self.assertIn("no text holds the old name", self.fails(tabHero="Hero inventory"))
+        self.assertIn("no text holds the banned name", got)
+        self.assertIn("no text holds the banned name", self.fails(tabHero="Hero inventory"))
 
     def test_tab_name_for_no_tab_fails(self) -> None:
         self.assertIn("tabNone", self.fails(tabNone="Army Upgrades"))

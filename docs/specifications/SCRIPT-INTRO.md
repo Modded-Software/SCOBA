@@ -1,7 +1,7 @@
 # SCRIPT-INTRO: Shooting Script for the Intro Loop
 
-**Date:** 2026-11-17
-**Requirements:** [REQ-INTRO](../requirements/REQ-INTRO.md)
+
+**Requirements:** docs/requirements/REQ-INTRO.md
 **Specification:** [SPEC-INTRO](SPEC-INTRO.md). Its shot table holds the
 numbers and wins over this script if they differ.
 
@@ -29,8 +29,8 @@ Each rule comes from a source and drives a choice below.
 | P12 | A changed aspect ratio tells the player control is off. | Haigh-Hutchinson, *Fundamentals of Real-Time Camera Design*, GDC 2005. | Letterbox. |
 | P13 | Shots are states with a minimum length; an exception exits any state. | He, Cohen, Salesin, *The Virtual Cinematographer*, SIGGRAPH 1996. | Loop state machine; SPACE. |
 | P14 | Path coherency: no sudden change of speed inside a shot. | Christie, Olivier, Normand, *Camera Control in Computer Graphics*, CGF 27(8), 2008. | Easing; host checks. |
-| P15 | Cuts land on the music's beat grid: clip lengths are whole beats of the theme (102 bpm). | Operator 2026-11-28. | Shot lengths; the cut schedule. |
-| P16 | Cut while the camera is still moving: never on a settled frame. | Operator 2026-11-28. | Every out; the clip shows 85 % of its move. |
+| P15 | Cuts land on the music's beat grid: clip lengths are whole beats of the theme (102 bpm). | | Shot lengths; the cut schedule. |
+| P16 | Cut while the camera is still moving: never on a settled frame. | | Every out; the clip shows 85 % of its move. |
 
 ## 2. Geography
 
@@ -65,10 +65,10 @@ Intensity graph (Block). One column is about 2 s.
 
 ```
 intensity
- high |                                    .-'|        S8 spike
-      |                               .--'    |
+ high |.-'|        S8 spike
+      |.--'    |
       |                        ____.-'        |
-      |   ___               .-'               |
+      |   ___.-'               |
   low |__/   \_____________/                  |__ (loop) S1
       +-----------------------------------------> time
         S1    S2      S3   S4 S5 S6  S7 S8 S9
@@ -202,8 +202,7 @@ rest on.
 **Camera.** Target the worm. Height 6 to 12 above its ground. Yaw 225.
 Pitch -20 to -35. Distance 9. Lens 80.
 
-**Easing.** Slow in, slow out (operator 2026-11-28: was fast in, slow
-out, which had nearly stopped at the cut; P16).
+**Easing.** Slow in, slow out.
 
 **Function.** Inflection: magnifies the threat. The one cut that breaks
 the eye-trace and the scale of the shot before it (P2). Emotion wins over
@@ -216,8 +215,7 @@ eye-trace (Murch).
 **Picture.** Inside the Terran jungle on the Right (region 13), at
 walking height. The camera roams north along a path past the Predator
 pair on its east, looking along the way. Trunks and leaves slide past
-on both sides (operator 2026-11-29: back to the Right jungle, start 2
-cells north; was the Left one on 2026-11-28). Tall grass clusters fill
+on both sides. Tall grass clusters fill
 the bare expansion areas of both jungles, kept 3 off this camera path
 (R-INTRO-25, SPEC-INTRO 3.13).
 
@@ -254,25 +252,23 @@ to the water.
 ## 5. Prompt
 
 "Press SPACE to deploy", in the bottom letterbox bar, centred, white,
-drawn on top of the bar (prompt priority 600, bars 550; R-INTRO-24,
-operator 2026-11-29). It fades between full and 45 % over 1.6 s and
+drawn on top of the bar (prompt priority 600, bars 550; R-INTRO-24). It fades between full and 45 % over 1.6 s and
 back. It shows from the first loop frame to the SPACE press; the
 "Deploying in n..." countdown uses the same label. The bars are the
 16:8 letterbox (REQ-CINEMATIC R-CINE-5), for the entire intro and every
-drop (R-INTRO-23, operator 2026-11-28).
+drop (R-INTRO-23).
 
 ## 6. Deploy
 
 1. **SPACE.** The prompt goes in the same loop. The theme plays on
-   through the snap and the ride (operator 2026-11-18).
+   through the snap and the ride.
 2. **The snap (0.35 s).** Hard cut to a high view over the hero's drop
    point: yaw 225, pitch 55, distance 60, lens 60. Crash zoom: lens 60 to
    12 in 0.3 s, fast in, hard stop. The only crash zoom in the intro (P9).
 3. **The ride.** Hard cut to the hero pod, already dropping, as the hero
    drop does it: pod height 40, camera locked to the pod, arm 20.
 4. **Touchdown.** Impact, quake, a heavy ground impact sound for the
-   seat (R-DROP-15, operator 2026-11-28: the model's own impact is too
-   quiet), the pod opens. The letterbox slides away over 0.5 s. The UI
+   seat (R-DROP-15), the pod opens. The letterbox slides away over 0.5 s. The UI
    comes back. Tosh stands at the pod. Control is the player's. The
    theme fades out; no music from here on.
 
@@ -280,7 +276,6 @@ drop (R-INTRO-23, operator 2026-11-28).
 
 - Sound design beyond the theme, the pod fall (R-DROP-12), the S4/S9
   scene sounds and the touchdown impact (R-DROP-15): none.
-- Music after touchdown: none (operator, 2026-11-17; moved from deploy to
-  touchdown 2026-11-18).
+- Music after touchdown: none.
 - Text other than the prompt: none.
 - Camera roll: none. The quake owns roll.

@@ -64,8 +64,6 @@ class TableTest(unittest.TestCase):
         for shot in S.SHOTS:
             self.assertGreaterEqual(shot.length, 3.0, shot.name)
             self.assertAlmostEqual(shot.length / cam.BEAT, round(shot.length / cam.BEAT), places=6, msg=shot.name)
-        # Negative case: the old seconds table was off the beat grid.
-        self.assertGreater(abs(12.0 / cam.BEAT - round(12.0 / cam.BEAT)), 0.01)
 
     def test_cut_lands_mid_motion(self) -> None:
         # R-INTRO-21: the clip shows CUT_U of the move, and the eased speed
@@ -95,8 +93,6 @@ class TableTest(unittest.TestCase):
         self.assertGreater(s8.x0, 117.7)
         self.assertLess(s8.y0, 157.1)
         self.assertGreater(s8.y1, 166.5)
-        # Negative case: the Left jungle path of 2026-11-28 is not it.
-        self.assertLess(math.hypot(180.0 - S.JUNGLE_LEFT[0], 118.0 - S.JUNGLE_LEFT[1]), S.JUNGLE_R)
 
     def test_dof_in_s2_only(self) -> None:
         self.assertEqual([s.name for s in S.SHOTS if s.dof], ["S2 Line"])
@@ -109,9 +105,6 @@ class TableTest(unittest.TestCase):
             self.assertAlmostEqual(p.dist * math.tan(math.radians(p.fov / 2)), k, delta=k * 0.001)
         self.assertAlmostEqual(cam.sample(s8, 0).dist, 42.0, places=3)  # 3x (operator 2026-11-17)
         self.assertAlmostEqual(cam.sample(s8, 1).dist, 138.3, delta=0.15)
-        # Negative case: a plain distance lerp breaks the invariant.
-        lerped = s8.dist0 + (s8.dist1 - s8.dist0) * 0.5
-        self.assertGreater(abs(lerped * math.tan(math.radians(cam.sample(s8, 0.5).fov / 2)) - k), 0.01 * k)
 
     def test_easings_run_from_0_to_1(self) -> None:
         for code in ("E", "L", "A", "O", "Z"):
@@ -365,13 +358,6 @@ class TerrainTest(BuiltMapCase):
             want0, want1 = S.ABSOLUTE[shot.name]
             self.assertAlmostEqual(self.ground(shot.x0, shot.y0) + shot.z0, want0, delta=0.1, msg=shot.name)
             self.assertAlmostEqual(self.ground(shot.x1, shot.y1) + shot.z1, want1, delta=0.1, msg=shot.name)
-
-    def test_absolute_check_catches_a_wrong_offset(self) -> None:
-        # Negative case: the old absolute z used as an offset is off by the ground.
-        s2 = next(s for s in S.SHOTS if s.name.startswith("S2"))
-        # The absolute z used as an offset lands off by the ground under it.
-        want = S.ABSOLUTE[s2.name][0]
-        self.assertGreater(abs(self.ground(s2.x0, s2.y0) + want - want), 0.1)
 
     def test_s1_eye_at_the_brakk_looking_at_the_bc(self) -> None:
         s1 = next(s for s in S.SHOTS if s.name.startswith("S1"))

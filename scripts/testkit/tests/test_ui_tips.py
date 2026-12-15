@@ -128,7 +128,7 @@ class TipLookTests(unittest.TestCase):
         # The key, the gold key in the title, the cost icon.
         self.assertEqual(look_failures(look(skillKey="", skill=ui.TIP_TITLE + "Frenzy</s>" + ui.TIP_BODY)), 3)
 
-    def test_old_upgrades_icon_fails(self) -> None:
+    def test_wrong_upgrades_icon_fails(self) -> None:
         self.assertEqual(look_failures(look(upgIcon="Assets\\Textures\\btn-unit-terran-predator.dds")), 1)
 
     def test_missing_section_fails(self) -> None:

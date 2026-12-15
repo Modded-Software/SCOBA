@@ -27,6 +27,11 @@ def good_data() -> BankData:
     for unit, costs in defenses.SCALED_COST.items():
         for key, number in costs.items():
             stats[unit + key] = f"{number:.6f}"  # catalog text
+    for unit, armor in defenses.DEFENSE_ARMOR.items():
+        stats[unit + "Armor"] = armor
+        stats[unit + "LifeArmor"] = f"{armor:.6f}"
+        stats[unit + "Minerals"] = f"{defenses.DEFENSE_MINERALS[unit]:.6f}"
+        stats[unit + "Vespene"] = "0.000000"
     for unit, period in defenses.STOCK_PERIOD_MS.items():
         stats[unit + "Weapon1PeriodMs"] = period
         stats[unit + "WeaponCount"] = 1
@@ -157,7 +162,7 @@ class DefensesProfileTests(unittest.TestCase):
         data["stats"]["InfestorMinerals"] = "100"
         self.assertEqual(failures(data), 2)
 
-    def test_old_cannon_scale_fails(self) -> None:
+    def test_cannon_scale_two_fails(self) -> None:
         data = good_data()
         data["stats"]["SporeCannonActorScale"] = "2"
         self.assertGreater(failures(data), 0)

@@ -1,0 +1,78 @@
+// Bullet time test (REQ-BULLET-TIME). Real ` presses from the
+// host while this harness waits in real time and banks the speed, the ramp
+// log and the toggle counters. One group: bt.
+
+trigger gt_BtTest;
+timer gv_btPaceGame;
+timer gv_btPaceReal;
+
+// Real slowdown proof: game time over 1.0 real second, and whether the
+// game speed is locked again after the ramp.
+void gf_BtPace (string lp_s, string lp_tag) {
+    gv_btPaceGame = TimerCreate();
+    gv_btPaceReal = TimerCreate();
+    TimerStart(gv_btPaceGame, 100.0, false, c_timeGame);
+    TimerStart(gv_btPaceReal, 100.0, false, c_timeReal);
+    Wait(1.0, c_timeReal);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "GameMs", FixedToInt(TimerGetElapsed(gv_btPaceGame) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "RealMs", FixedToInt(TimerGetElapsed(gv_btPaceReal) * 1000.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "Locked", GameIsSpeedLocked());
+    TimerPause(gv_btPaceGame, true);
+    TimerPause(gv_btPaceReal, true);
+    BankSave(gv_dbgBank);
+}
+
+void gf_BtSnap (string lp_s, string lp_tag) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Speed", GameGetSpeedValue());
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_tag + "SpeedLog", gv_btSpeedLog);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "On", gv_btOn);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Presses", gv_btPresses);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "TogglesOn", gv_btTogglesOn);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "TogglesOff", gv_btTogglesOff);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "VinylOn", gv_btVinylOn);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "VinylOff", gv_btVinylOff);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "RampMs", FixedToInt((gv_btRampEnd - gv_btRampStart) * 1000.0));
+    BankSave(gv_dbgBank);
+}
+
+void gf_BtWaitPresses (int lp_n) {
+    int lv_i = 0;
+
+    while (gv_btPresses < lp_n && lv_i < 200) {
+        Wait(0.1, c_timeReal);
+        lv_i += 1;
+    }
+}
+
+bool gt_BtTest_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBABULLETTIME", 1);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    gf_DbgProbeInit();
+    BankValueSetFromInt(gv_dbgBank, "bt_start", "ready", 1);
+    BankValueSetFromInt(gv_dbgBank, "bt_start", "waiting", 1);
+    BankSave(gv_dbgBank);
+    gf_BtWaitPresses(1);
+    Wait(2.7, c_timeReal);
+    gf_BtSnap("bt_on", "t");
+    gf_BtPace("bt_on", "t");
+    gf_BtWaitPresses(2);
+    Wait(2.7, c_timeReal);
+    gf_BtSnap("bt_first", "t");
+    gf_BtWaitPresses(4);
+    Wait(2.7, c_timeReal);
+    gf_BtSnap("bt_again", "t");
+    gf_BtPace("bt_again", "t");
+    BankValueSetFromInt(gv_dbgBank, "meta", "realClicks", gv_dbgRealClicks);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_BtTest_Init () {
+    gt_BtTest = TriggerCreate("gt_BtTest_Func");
+    TriggerAddEventMapInit(gt_BtTest);
+}

@@ -22,6 +22,8 @@ def _numbers(checks: Checks, section: str, tag: str) -> None:
     checks.true(section, tag, "Hooked")
     checks.eq(section, tag, "AmmoText", CAPACITY)
     checks.eq(section, tag, "ClipText", CAPACITY)
+    checks.eq(section, tag, "AmmoString", f"{CAPACITY:02d}")
+    checks.eq(section, tag, "ClipString", f"{CAPACITY:03d}")
     checks.true(section, tag, "AmmoVisible")
     checks.true(section, tag, "ClipVisible")
 
@@ -71,3 +73,14 @@ def check_magazine(checks: Checks) -> None:
     # Back on Tosh: the numbers return, a fresh clip full.
     checks.true(MAG, "back", "HeroIsTosh")
     _numbers(checks, MAG, "back")
+    # The loaded text keeps two digits: a leading zero under ten
+    # (operator 2026-12-14). Two digits and more stay as they are.
+    checks.eq(MAG, "", "pad0", "00")
+    checks.eq(MAG, "", "pad7", "07")
+    checks.eq(MAG, "", "pad30", "30")
+    checks.eq(MAG, "", "pad100", "100")
+    # The capacity text keeps three digits (operator 2026-12-15).
+    checks.eq(MAG, "", "cpad0", "000")
+    checks.eq(MAG, "", "cpad6", "006")
+    checks.eq(MAG, "", "cpad30", "030")
+    checks.eq(MAG, "", "cpad100", "100")

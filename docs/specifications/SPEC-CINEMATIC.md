@@ -1,16 +1,16 @@
 # SPEC-CINEMATIC: Cinematic Mode on F9
 
-Requirements: [REQ-CINEMATIC](../requirements/REQ-CINEMATIC.md).
+Requirements: docs/requirements/REQ-CINEMATIC.md.
 
 ## 1. Facts
 
 | ID | Fact | Source |
 | --- | --- | --- |
 | F1 | The scene module (`systems/scene`) is the only writer of the UI mode, the minimap and the map dialogs (SPEC-HERO-DROP 3b). Cinematic mode lives there. | `systems/scene.galaxy` header |
-| F2 | The UI is 1200 units high. A 16:10 screen is 1920 wide; 16:8 of that width is 960 high: 120 per bar. | operator 2026-11-27: size for 16:10; 2026-11-29: 16:8, was 16:9 (60) |
+| F2 | The UI is 1200 units high. A 16:10 screen is 1920 wide; 16:8 of that width is 960 high: 120 per bar. | operator |
 | F3 | Galaxy has no getter for the screen size. | `natives.galaxy` |
 | F4 | Shift is the slow walk key (REQ-SLOW-WALK): Shift+F9 while walking also slows the hero for that moment. | `systems/input.galaxy` |
-| F5 | A layout frame under one screen pixel can be left undrawn. Of five 1 x 1 frames (centre, and 2 above, below, left, right) the game drew the centre and the one below. The window was 1920 x 1080: 1 unit is 0.9 pixel. That the pixel centre decides it is the agent's reading and unmeasured. | operator 2026-12-01; `Variables.txt` (`windowheight=1080`) |
+| F5 | A layout frame under one screen pixel can be left undrawn. Of five 1 x 1 frames (centre, and 2 above, below, left, right) the game drew the centre and the one below. The window was 1920 x 1080: 1 unit is 0.9 pixel. That the pixel centre decides it is the agent's reading and unmeasured. | operator; `Variables.txt` (`windowheight=1080`) |
 
 ## 2. Design
 
@@ -20,7 +20,7 @@ Requirements: [REQ-CINEMATIC](../requirements/REQ-CINEMATIC.md).
 - Keys (`gt_Scene_Init`): `gt_CineKey` on F9 with Shift excluded,
   `gt_CineBoxKey` on F9 with Shift required. Both call `gf_CineKeyPress`.
   Not gated by the scene's input hold, but refused inside a scene
-  (operator 2026-11-28, R-INTRO-23): the scene owns the bars and the UI.
+  (R-INTRO-23): the scene owns the bars and the UI.
   `gv_cineSceneRefused` counts the refusals.
 - `gf_CineSet(p, true)` -> `gf_CineUiHide`: fullscreen UI mode, minimap off,
   the scene dialog list hidden and kept (`gf_SceneDialogsEnforce`), world
@@ -74,7 +74,7 @@ Requirements: [REQ-CINEMATIC](../requirements/REQ-CINEMATIC.md).
   The cine keys are refused inside a scene (above).
 - Letterbox: two layout frames, `ScobaCineTop` and `ScobaCineBottom`
   (`UI/Layout/Custom/ScobaCine.SC2Layout`, children of `GameUI`), full
-  width, 120 high (16:8, operator 2026-11-29), black, no mouse,
+  width, 120 high (16:8), black, no mouse,
   `RenderPriority` 550: above the console and dialogs (512..515), below
   the deploy prompt (600), which draws on top of the bars (R-INTRO-24).
   Script hooks them up (`DialogControlHookupStandard`). On: shown, event "In":
@@ -83,8 +83,7 @@ Requirements: [REQ-CINEMATIC](../requirements/REQ-CINEMATIC.md).
   `gv_cineHideAt` (`c_CINE_HIDE_AFTER` 0.7 game s: 0.4 UI s at "Faster"
   is 0.56 game s). "In" during a slide out clears the pending hide.
   The slide runs in the layout instead of script: smooth at any frame rate.
-- The animation probe lost its F9 trigger (`gt_AnimProbeToggle` removed,
-  scene trigger list 43). Tests call `gf_ProbeEnable` / `gf_ProbeDisable`.
+- Tests switch the animation probe with `gf_ProbeEnable` / `gf_ProbeDisable`.
 
 ## 3. Test
 
@@ -122,6 +121,6 @@ format keeps of it, the built-map check and its negatives).
 | --- | --- | --- |
 | R-CINE-1..10 | [built] | Not run in game. |
 | R-CINE-11, 13 | [built] | No test run in game. |
-| R-CINE-12 | [built] | No test run in game. Operator 2026-12-01, in a played game: the first build's crosshair showed 2 of its 5 pixels (F5). So that build's script loaded and the frame showed in the mode. Changed since and unseen in a game: round dots of 2 units, a space of 2, the disc texture. Unconfirmed: that the game loads `Ico\ScobaCineDot.dds` (a missing texture would show no dot or the engine's missing-texture square). |
+| R-CINE-12 | [built] | No test run in game. Design: round dots of 2 units, a space of 2, the disc texture. Unconfirmed: that the game loads `Ico\ScobaCineDot.dds` (a missing texture would show no dot or the engine's missing-texture square). |
 | Bar look, slide motion, 16:8 picture, nothing left on screen | [operator] | |
 | Pixel crosshair look, blur strength, no bar on screen | [operator] | O-CINE-1 to 3 |

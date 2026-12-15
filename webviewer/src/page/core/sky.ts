@@ -3,7 +3,7 @@
 // are a setting (core/settings.ts), so a reload shows the view as it was
 // (the camera: core/camera.ts). The ground texture is the chosen variant of
 // the record's colour file, else its terrain bake (SPEC-VIEWER 17.7); it is
-// read again when textures change for that dataset (R-VIEW-109).
+// read again when textures change for that dataset.
 
 import type { ApiClient, GameRegistry, SceneService, StatusService, Store } from './context';
 import { ORIGINAL } from '../../shared/textures';

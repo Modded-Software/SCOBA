@@ -86,7 +86,7 @@ class TreeChecks(unittest.TestCase):
         tree.check_tree(checks)
         self.assertGreater(checks.failures, 0)
 
-    def test_old_order_fails(self) -> None:
+    def test_wrong_order_fails(self) -> None:
         self.assertEqual(run(order={"off0": "MindBlast"}), 1)
         self.assertEqual(run(order={"off4": "HydraliskFrenzy"}), 1)
 
@@ -97,20 +97,20 @@ class TreeChecks(unittest.TestCase):
     def test_closed_not_gray_fails(self) -> None:
         self.assertEqual(run(order={"t0ImplGray": False}), 1)
 
-    def test_old_icon_fails(self) -> None:
-        old = "Assets\\Textures\\btn-ability-protoss-shieldbattery-color.dds"
-        self.assertEqual(run(order={"guardianIcon": old}), 1)
-        self.assertEqual(run(order={"stunCard": old}), 1)
+    def test_wrong_icon_fails(self) -> None:
+        wrong = "Assets\\Textures\\btn-ability-protoss-shieldbattery-color.dds"
+        self.assertEqual(run(order={"guardianIcon": wrong}), 1)
+        self.assertEqual(run(order={"stunCard": wrong}), 1)
 
-    def test_old_irradiate_icon_fails(self) -> None:
+    def test_wrong_irradiate_icon_fails(self) -> None:
         self.assertEqual(run(order={"irradiateIcon": "Assets\\Textures\\btn-unit-terran-shredderirradiate.dds"}), 1)
 
-    def test_old_slot_fails(self) -> None:
-        # Mind Blast back in slot 1 beside Frenzy: its column and the distinct check.
+    def test_duplicate_slot_fails(self) -> None:
+        # Mind Blast in slot 1 beside Frenzy: its column and the distinct check.
         self.assertEqual(run(order={"t2Col": "0"}), 2)
         self.assertEqual(run(order={"k1Found": 0}), 1)
 
-    def test_old_key_fails(self) -> None:
+    def test_duplicate_key_fails(self) -> None:
         # Mind Blast keeps Q: Frenzy's key twice.
         self.assertEqual(run(order={"hk2": "Q"}), 2)
 
@@ -121,7 +121,7 @@ class TreeChecks(unittest.TestCase):
         self.assertEqual(run(berserk={"hit1First1000": 12000}), 1)
 
     def test_one_more_shot_passes(self) -> None:
-        # The case of run 20261202-155925: 7 buffed shots against 6 plain ones.
+        # 7 buffed shots against 6 plain ones.
         self.assertEqual(run(berserk={"hit1Count": 7, "hit2Count": 6}), 0)
 
     def test_too_few_hits_fails(self) -> None:

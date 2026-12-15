@@ -11,6 +11,8 @@ from collections.abc import Callable
 
 from testkit.checks import Checks
 
+from .checks_drag import _dragdrop, _dragprobe
+
 
 def _bags(checks: Checks) -> None:
     checks.eq("bags", "", "placed", 3)
@@ -137,8 +139,8 @@ def _dummy(checks: Checks) -> None:
     checks.eq("dummy", "", "given", 29)
     checks.eq("dummy", "", "bag0Vis", 1)
     checks.eq("dummy", "", "slot0Vis", 1)
-    # The live release decision log (loot.galaxy gt_LootDropLogSave): raw.
-    checks.raw("droplog", "", DROPLOG_RAW)
+    # The live state machine log (loot.galaxy gt_LootDropLogSave): raw.
+    checks.raw("smlog", "", SMLOG_RAW)
 
 
 def _tooltip(checks: Checks) -> None:
@@ -158,6 +160,16 @@ def _tooltip(checks: Checks) -> None:
     checks.report("tooltip", "consType", cons_type == "Consumable", f"consType={cons_type!r}")
     cons_stack = checks.text("tooltip", "", "consStack")
     checks.report("tooltip", "consStack", cons_stack == "Max Stack: 5", f"consStack={cons_stack!r}")
+    # One wrapping Label holds every line (operator 2026-12-14); a
+    # consumable's Label has no bind line.
+    checks.raw("tooltip", "", ("text",))
+    for key in ("textName", "textPrice", "textNoBind"):
+        checks.true("tooltip", "", key)
+    # Rows by greedy word wrap at 23 characters (loot_ui_tip c_LOOT_TIP_CHARS).
+    checks.eq("tooltip", "", "rowsCrown", 4)
+    checks.eq("tooltip", "", "rowsOne", 1)
+    checks.eq("tooltip", "", "rowsLong", 4)
+    checks.eq("tooltip", "", "rowsWord", 3)
 
 
 def _hover(checks: Checks) -> None:
@@ -167,8 +179,8 @@ def _hover(checks: Checks) -> None:
     checks.raw("hover", "", ("screenW", "screenH", "hoverCount", "tipVis", "tipName"))
 
 
-# Slot UI (design D, drag only): key -> wanted value. Bag 0 slot 0 holds 5
-# linen cloth (item 1); the bank take adds 4 more onto that stack.
+# Slot UI (design D): key -> wanted value. Bag 0 slot 0 holds 5 linen cloth
+# (item 1).
 SLOTUI_EQ: dict[str, int | str] = {
     # Slot Buttons: pinned to their faces, shown only with their bag, per player.
     "pinBad": 0,
@@ -191,12 +203,6 @@ SLOTUI_EQ: dict[str, int | str] = {
     # Lookup: another player's bank, the bag bar and a face are no slot.
     "posBankOther": -1,
     "posBar": -1,
-    # Bank click: the cloth stacks onto bag 0 slot 0 (5 + 4).
-    "bankTake": 4,
-    "bankAfter": 0,
-    "bankStack": 9,
-    "bankEmpty": 0,
-    "bankBag": 0,
     # Backend cancel: origin taken, auto-placed, nothing lost.
     "cancelCur": 0,
     "cancelSlot1": 4,
@@ -226,7 +232,6 @@ SLOTUI_TRUE = (
     "posDoll",
     "posBank",
     "posFace",
-    "bankTotal",
     "cancelIdle",
     "cancelPick",
     "cancel",
@@ -245,204 +250,22 @@ def _slotui(checks: Checks) -> None:
     checks.report("slotui", "count", count == "5", f"count={count!r}")
 
 
-# The dummy's live drop log: rows r0 (newest) .. r19.
-DROPLOG_RAW = (
+# The dummy's live state machine log: counters, transitions t0 (newest) ..
+# t31, raises z0 .. z19, ranks.
+SMLOG_RAW = (
     "n",
-    *(f"r{k}{f}" for k in range(20) for f in ("From", "Run", "RunMs", "Hot", "HotMs", "To", "Result", "Stray")),
-    *(f"r{k}e{e}{f}" for k in range(20) for e in range(8) for f in ("Pos", "In", "Ms", "Face")),
+    "state",
+    "ignored",
+    "resets",
+    "missed",
+    "drops",
+    "falses",
+    "panels",
+    *(f"t{k}{f}" for k in range(32) for f in ("From", "To", "Ev", "Pos", "Ms")),
     "raiseN",
-    *(f"z{k}{f}" for k in range(20) for f in ("Cid", "Why", "Ms", "Rank", "Run", "RunMs")),
+    *(f"z{k}{f}" for k in range(20) for f in ("Cid", "Why", "Ms", "Rank")),
     *(f"rank{c}" for c in range(7)),
 )
-
-
-# Design D (dragdrop): key -> wanted value. Item 4 is the sword (main hand),
-# item 1 the linen cloth. Positive and negative cases side by side.
-DRAGDROP_EQ: dict[str, int | str] = {
-    "hookBad": 0,
-    "tipBefore": 1,
-    "stormTip": 0,
-    "moveFrom": 0,
-    "moveTo": 4,
-    "moveCur": 0,
-    "moveDropN": 1,
-    "plainDropN": 0,
-    # Held 1 s over the target: moved. Off the target before release: ground.
-    "holdTo": 4,
-    "holdFrom": 0,
-    "offTo": 0,
-    "offFrom": 4,
-    # The hover flaps and ends on the dragged Button: still onto the slot.
-    "flapTo": 4,
-    "flapFrom": 0,
-    # Ground drop: ask; Cancel keeps; Destroy removes; stale Destroy no-op.
-    "confirmIdle": 0,
-    "confirmVis": 1,
-    "confirmItem": 4,
-    "confirmText": "Destroy this item?",
-    "confirmName": "Sharp Sword",
-    "confirmOther": 0,
-    "confirmKeepItem": 4,
-    "confirmNoItem": 4,
-    "confirmNoVis": 0,
-    "confirmYesItem": 0,
-    "confirmYesVis": 0,
-    "confirmMovedVis": 0,
-    "confirmMovedItem": 4,
-    "confirmEmpty": 0,
-    "refusedMsg": "Linen Cloth does not fit the Head slot",
-    "stray": 0,
-    "strayAfter": 0,
-    # A drop on a bag between slots takes the slot hovered last there; with
-    # none, the own bag puts it back (-3) and another bag its first empty.
-    # Never the destroy dialog.
-    "gapTo": 4,
-    "gapFrom": 0,
-    "gapDialog": 0,
-    "gapOtherTo": 4,
-    "gapOtherFrom": 0,
-    "gapBackFrom": 4,
-    "gapBackDialog": 0,
-    "gapBackLog": -3,
-    # Released over its own slot (its face flaps with it): back, no dialog.
-    "ownFrom": 4,
-    "ownLog": -3,
-    "ownDialog": 0,
-    "gapEmptyTo": 4,
-    # Draw order ranks (5 top): the pointer entering a bag raises it, an exit
-    # does not; while an item is dragged its bag stays on top; a drop lands
-    # in a raised bag; a Click on the bag frame raises it.
-    "hoverFrame": 5,
-    "hoverFrameOther": 4,
-    "hoverWhy": 7,
-    "hoverItem": 5,
-    "hoverFace": 5,
-    "hoverExit": 4,
-    "dragOwn": 5,
-    "dragOver": 5,
-    "dragOverOther": 4,
-    "dragDropped": 5,
-    "afterDrop": 5,
-    "raisePanel": 5,
-    "groundFrom": 4,
-    "groundTo": 0,
-    "groundCur": 0,
-    "swapFrom": 1,
-    "swapFromN": 5,
-    "swapTo": 4,
-    "swapCur": 0,
-    "stackCur": 0,
-    "bankTo": 4,
-    "bankFrom": 0,
-    "dollBadFrom": 1,
-    "dollBadFromN": 5,
-    "dollBadHead": 0,
-    "dollBadCur": 0,
-    "dollOkHand": 4,
-    "dollOkFrom": 0,
-    "dollBackHand": 4,
-    "dollBackBag": 1,
-    "dollBackBagN": 5,
-    "dollBackCur": 0,
-    "dropTip": 1,
-    "fromBtnVis": 0,
-    "toBtnVis": 1,
-    "faceTo": 4,
-    "faceFrom": 0,
-    # The snap back pins the Button to its face at offset 0, 0.
-    "homeX": 0,
-    "homeY": 0,
-    # A plain click on a slot Button moves nothing and picks nothing up.
-    "clickCur": 0,
-    "clickStill": 4,
-    # The decision log, oldest first: drop (1 place), click (-2), ground (-1).
-    "logN": 3,
-    "log0Result": 1,
-    "log1Result": -2,
-    "log2Result": -1,
-    "log1To": -1,
-    "log2To": -1,
-}
-DRAGDROP_TRUE = (
-    "dragging",
-    "stormHoverClear",
-    "moveDrop",
-    "moveTotal",
-    "moveIconTo",
-    "moveIconFrom",
-    "plainHover",
-    "groundDrop",
-    "holdDrop",
-    "offDrop",
-    "flapDrop",
-    "confirmNoClick",
-    "confirmYesClick",
-    "confirmYesTotal",
-    "confirmIcon",
-    "ownDrop",
-    "swapDrop",
-    "swapTotal",
-    "stackDrop",
-    "bankDrop",
-    "dollBadDrop",
-    "dollOkDrop",
-    "dollBackDrop",
-    "homeRel",
-    "dropHover",
-    "faceDrop",
-    "gapDrop",
-    "gapOtherDrop",
-    "gapBackDrop",
-    "gapEmptyDrop",
-    "raiseBagClick",
-)
-DRAGDROP_FALSE = ("moveDraggingAfter", "plainDrop", "confirmMovedYes", "raiseNotBag")
-STACK_SUM = 8  # 3 cloth dropped onto 5 (loot_dragdrop.galaxy gf_DdSwapStack)
-
-
-def _dragdrop(checks: Checks) -> None:
-    for key, want in DRAGDROP_EQ.items():
-        checks.eq("dragdrop", "", key, want)
-    for key in DRAGDROP_TRUE:
-        checks.true("dragdrop", "", key)
-    for key in DRAGDROP_FALSE:
-        checks.false("dragdrop", "", key)
-    # Stack 3 onto 5: up to the cap on the target, the rest back on the origin.
-    cap = checks.num("dragdrop", "", "stackCap")
-    to_n = checks.num("dragdrop", "", "stackToN")
-    from_item = checks.num("dragdrop", "", "stackFrom")
-    want_to = None if cap is None else min(STACK_SUM, int(cap))
-    want_from = None if cap is None else (0 if cap >= STACK_SUM else 1)
-    checks.report("dragdrop", "stackToN", to_n == want_to, f"got={to_n} want={want_to} cap={cap}")
-    checks.report("dragdrop", "stackFrom", from_item == want_from, f"got={from_item} want={want_from}")
-    # The log names the slots: the drop from 0,0 to 0,3, then two from 0,3.
-    pos00 = checks.num("dragdrop", "", "pos00")
-    pos03 = checks.num("dragdrop", "", "pos03")
-    for log_key, log_want in (("log0From", pos00), ("log0To", pos03), ("log1From", pos03), ("log2From", pos03)):
-        got = checks.num("dragdrop", "", log_key)
-        checks.report("dragdrop", log_key, got is not None and got == log_want, f"got={got} want={log_want}")
-    checks.raw("dragdrop", "", ("log0Run", "log0HotMs", "confirmYesText", "confirmNoText"))
-
-
-# Probe 3: counts per frame index (0..3 codes 1..4, 4..7 slots) and control
-# event type (0..9), the non-hover event log, the global click log.
-DRAGPROBE_RAW = (
-    "evN",
-    "clickN",
-    "other",
-    *(f"n{i}_{t}" for i in range(8) for t in range(10)),
-    *(f"ev{n}{k}" for n in range(1, 61) for k in ("T", "C", "K", "B", "Slot", "In", "SlotT", "BtnT", "Storm")),
-    *(f"click{n}{k}" for n in range(1, 31) for k in ("T", "B", "X", "Y")),
-)
-
-
-def _dragprobe(checks: Checks) -> None:
-    # Operator-input probe (design C): only the hookups are asserted; the drag
-    # data is raw (real input never fails a run).
-    checks.eq("dragprobe", "", "ran", 1)
-    for key in ("hookTop", "hookBag", "hookItem", "hookBtn", *(f"hookSlot{k}" for k in range(4))):
-        checks.eq("dragprobe", "", key, 1)
-    checks.raw("dragprobe", "", DRAGPROBE_RAW)
 
 
 GROUP_CHECKS: dict[str, Callable[[Checks], None]] = {

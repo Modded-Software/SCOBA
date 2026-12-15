@@ -1,0 +1,173 @@
+// Harness: the raw input recorder of the dummy map (operator 2026-12-14:
+// hunt the fast-drag race). Every dialog control event of player 1 (enter,
+// exit, click, any type), every world mouse button down and up, Escape, and
+// the keys 1-6 (the operator's section markers), in engine order, with the
+// game time and the loot state at that moment. Raw data, no assertion.
+// Banked as strings of c_RAW_PER entries: "seq:ms:ev:kind:id:state:pick:item;"
+// The state is read when this trigger runs; the loot triggers on the same
+// event may run before or after it.
+// ev: dialog event type; 100+button world down, 200+button world up;
+//     300 Escape; 400+n key n.
+// kind: 1 slot Button (id = position), 2 slot face (id = position), 3 bag
+//     frame (id = cid), 0 another control (id = control id), -1 no control.
+// state: gv_lootSm (loot_ui_sm); pick: gv_lootPick; item: the item at a
+// slot id.
+// Probe (2026-12-14, unconfirmed engine assumptions): does the world mouse
+// move event fire over the world, not over the UI, and not during a bag
+// drag? At most one entry per tick, ev 600: id = UI x, item = UI y.
+// (The earlier offset probe answered no: a dragged frame's
+// DialogControlGetOffsetX/Y never changes, recording 6.)
+
+const int c_RAW_MAX = 6144;
+const int c_RAW_MOVE = 600;
+int gv_rawMoveMs = -1;
+trigger gt_RawMove;
+const int c_RAW_PER = 24;
+int gv_rawN;
+string[c_RAW_MAX] gv_rawEntry;
+int gv_rawSaved;
+trigger gt_RawControl;
+trigger gt_RawDown;
+trigger gt_RawUp;
+trigger gt_RawEsc;
+trigger gt_RawKey;
+trigger gt_RawSave;
+
+void gf_RawAdd (int lp_ev, int lp_control) {
+    int lv_kind = 0;
+    int lv_id = lp_control;
+    int lv_pos;
+    int lv_item = -1;
+    int lv_cid;
+    int lv_s;
+    int lv_ms;
+
+    if (gv_rawN >= c_RAW_MAX) {
+        return;
+    }
+    if (lp_control == c_invalidDialogControlId) {
+        lv_kind = -1;
+        lv_id = -1;
+    }
+    else {
+        lv_pos = gf_LootControlPos(1, lp_control);
+        lv_cid = gf_LootPanelCid(lp_control);
+        if (lv_cid >= 0) {
+            lv_kind = 3;
+            lv_id = lv_cid;
+        }
+        else if (lv_pos >= 0) {
+            lv_kind = 2;
+            if (gf_LootSlotBtnPos(1, lp_control) >= 0) {
+                lv_kind = 1;
+            }
+            lv_id = lv_pos;
+            lv_item = gf_LootItem(1, lv_pos);
+        }
+    }
+    // Whole seconds times 1000 plus the fraction: t * 1000 overflows the
+    // fixed range after 524 s (recording 4 had negative times).
+    lv_s = FixedToInt(GameGetMissionTime());
+    lv_ms = lv_s * 1000 + FixedToInt((GameGetMissionTime() - IntToFixed(lv_s)) * 1000.0);
+    gv_rawEntry[gv_rawN] = IntToString(gv_rawN) + ":" + IntToString(lv_ms) + ":" + IntToString(lp_ev) + ":" + IntToString(lv_kind) + ":" + IntToString(lv_id) + ":" + IntToString(gv_lootSm[1]) + ":" + IntToString(gv_lootPick[1]) + ":" + IntToString(lv_item) + ";";
+    gv_rawN += 1;
+}
+
+bool gt_RawControl_Func (bool testConds, bool runActions) {
+    if (runActions && EventPlayer() == 1) {
+        gf_RawAdd(EventDialogControlEventType(), EventDialogControl());
+    }
+    return true;
+}
+
+bool gt_RawDown_Func (bool testConds, bool runActions) {
+    if (runActions && EventPlayer() == 1) {
+        gf_RawAdd(100 + EventMouseClickedButton(), c_invalidDialogControlId);
+    }
+    return true;
+}
+
+bool gt_RawUp_Func (bool testConds, bool runActions) {
+    if (runActions && EventPlayer() == 1) {
+        gf_RawAdd(200 + EventMouseClickedButton(), c_invalidDialogControlId);
+    }
+    return true;
+}
+
+bool gt_RawEsc_Func (bool testConds, bool runActions) {
+    if (runActions && EventPlayer() == 1) {
+        gf_RawAdd(300, c_invalidDialogControlId);
+    }
+    return true;
+}
+
+bool gt_RawKey_Func (bool testConds, bool runActions) {
+    if (runActions && EventPlayer() == 1) {
+        gf_RawAdd(400 + EventKeyPressed() - c_key0, c_invalidDialogControlId);
+    }
+    return true;
+}
+
+// The probe: one entry per tick with a world mouse move.
+bool gt_RawMove_Func (bool testConds, bool runActions) {
+    int lv_s;
+    int lv_ms;
+
+    if (!runActions || EventPlayer() != 1 || gv_rawN >= c_RAW_MAX) {
+        return true;
+    }
+    lv_s = FixedToInt(GameGetMissionTime());
+    lv_ms = lv_s * 1000 + FixedToInt((GameGetMissionTime() - IntToFixed(lv_s)) * 1000.0);
+    if (lv_ms == gv_rawMoveMs) {
+        return true;
+    }
+    gv_rawMoveMs = lv_ms;
+    gv_rawEntry[gv_rawN] = IntToString(gv_rawN) + ":" + IntToString(lv_ms) + ":" + IntToString(c_RAW_MOVE) + ":-1:" + IntToString(EventMouseMovedPosXUI()) + ":" + IntToString(gv_lootSm[1]) + ":" + IntToString(gv_lootPick[1]) + ":" + IntToString(EventMouseMovedPosYUI()) + ";";
+    gv_rawN += 1;
+    return true;
+}
+
+// Write the new entries, c_RAW_PER per bank key ("raw" section, keys c0..).
+bool gt_RawSave_Func (bool testConds, bool runActions) {
+    int lv_c;
+    int lv_i;
+    string lv_s;
+
+    if (!runActions || gv_rawSaved == gv_rawN) {
+        return true;
+    }
+    for (lv_c = gv_rawSaved / c_RAW_PER; lv_c * c_RAW_PER < gv_rawN; lv_c += 1) {
+        lv_s = "";
+        for (lv_i = lv_c * c_RAW_PER; lv_i < gv_rawN && lv_i < (lv_c + 1) * c_RAW_PER; lv_i += 1) {
+            lv_s = lv_s + gv_rawEntry[lv_i];
+        }
+        gf_LootBS("raw", "c" + IntToString(lv_c), lv_s);
+    }
+    gv_rawSaved = gv_rawN;
+    gf_LootBI("raw", "n", gv_rawN);
+    BankSave(gv_lootBank);
+    return true;
+}
+
+void gf_RawInit () {
+    int lv_k;
+
+    gt_RawControl = TriggerCreate("gt_RawControl_Func");
+    TriggerAddEventDialogControl(gt_RawControl, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeAny);
+    gt_RawDown = TriggerCreate("gt_RawDown_Func");
+    gt_RawUp = TriggerCreate("gt_RawUp_Func");
+    for (lv_k = c_mouseButtonLeft; lv_k <= c_mouseButtonRight; lv_k += 1) {
+        TriggerAddEventMouseClicked(gt_RawDown, c_playerAny, lv_k, true);
+        TriggerAddEventMouseClicked(gt_RawUp, c_playerAny, lv_k, false);
+    }
+    gt_RawEsc = TriggerCreate("gt_RawEsc_Func");
+    TriggerAddEventKeyPressed(gt_RawEsc, c_playerAny, c_keyEscape, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_RawKey = TriggerCreate("gt_RawKey_Func");
+    for (lv_k = c_key1; lv_k <= c_key6; lv_k += 1) {
+        TriggerAddEventKeyPressed(gt_RawKey, c_playerAny, lv_k, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    }
+    gt_RawSave = TriggerCreate("gt_RawSave_Func");
+    TriggerAddEventTimePeriodic(gt_RawSave, 1.0, c_timeReal);
+    gt_RawMove = TriggerCreate("gt_RawMove_Func");
+    TriggerAddEventMouseMoved(gt_RawMove, c_playerAny);
+}

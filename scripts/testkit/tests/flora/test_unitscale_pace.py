@@ -84,7 +84,7 @@ class ChangeTest(unittest.TestCase):
         self.assertFalse(got.kept)
 
     def test_a_scaled_walk_value_slows_the_pace_by_the_factor(self) -> None:
-        # Negative: the defect of 2026-12-08, WalkAnimMoveSpeed x 3 beside Scale x 3.
+        # WalkAnimMoveSpeed x 3 beside Scale x 3 divides the pace by 3.
         got = change(BEFORE, data(SCALE3, SCALE3, 6.75, 9.0, bug_walk=4.5), "Bug")
         assert got is not None
         self.assertAlmostEqual(got.pace, 1 / 3)

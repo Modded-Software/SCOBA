@@ -51,7 +51,7 @@ class RenderTests(unittest.TestCase):
             S.render(b"HMAP" + smap(129)[4:], np.zeros((257, 257)))
         with self.assertRaises(S.WrongHeightsShape):
             S.render(smap(129), np.zeros((129, 129)))
-        # Negative: the old u16 grid + two byte grids reading.
+        # Negative: the u16 grid + two byte grids reading is refused.
         with self.assertRaises(S.NotFourByteRecords):
             S.render(smap(129)[:-4], np.zeros((257, 257)))
 

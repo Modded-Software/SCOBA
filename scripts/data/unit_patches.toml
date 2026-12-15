@@ -78,3 +78,7 @@ scale = { factor = 2.2, keep = ["LifeStart", "LifeMax", "CostResource"] }
 [HybridUltraliskShackled]
 reason = "operator 2026-12-09: was a hand model scale 1.8 on stock 0.85 (x2.1); stats x2.1; its hand life stays"
 scale = { factor = 2.1, keep = ["LifeStart", "LifeMax"] }
+
+[SensorTower]
+reason = "operator 2026-12-15: manual z scale override; 3x its x and y was too much, use 6 (3, 3, 6)"
+scale = { visual = [3, 3, 6] }

@@ -42,7 +42,6 @@ class BarTest(unittest.TestCase):
         self.assertEqual(int(constant(root, "ScobaCineBarHNegative")), -h)
         # 16:10 screen (1920 x 1200 UI units) minus two bars: 16:8.
         self.assertEqual((UI_H - 2 * h) * 8, UI_W * 8 // 2)
-        self.assertNotEqual(h, 60)  # the old 16:9 bar
 
     def test_both_bars_use_the_constant(self) -> None:
         root = layout()

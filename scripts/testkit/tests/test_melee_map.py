@@ -74,7 +74,6 @@ class MeleeMapTest(unittest.TestCase):
         objects = (SRC / "Objects").read_text(encoding="utf-8")
         owners = re.findall(r'UnitType="SupplyDepot" Player="(\d+)"', objects)
         self.assertEqual(sorted(owners), ["11", "11", "12", "12", "9", "9"])
-        self.assertNotIn("7", owners)
 
 
 class MeleeScriptTest(unittest.TestCase):

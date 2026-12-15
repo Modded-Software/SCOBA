@@ -11,6 +11,8 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from . import textures
+
 MODULES = (
     "loot_data",
     "loot_backend",
@@ -19,7 +21,8 @@ MODULES = (
     "loot_ui_tip",
     "loot_ui_hover",
     "loot_ui_confirm",
-    "loot_ui_drag",
+    "loot_ui_sm",
+    "loot_ui_smev",
     "loot_ui_input",
     "loot_init",
 )
@@ -94,10 +97,10 @@ SLOT_BUTTON = """        <Frame type="Button" name="{bag}Slot{i}">
                 <AcceptsMouse val="false"/>
             </Frame>
             <Frame type="Label" name="Count">
-                <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
-                <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
-                <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
-                <Height val="12"/>
+                <Anchor side="Bottom" relative="$parent" pos="Max" offset="-4"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="3"/>
+                <Anchor side="Right" relative="$parent" pos="Max" offset="-3"/>
+                <Height val="18"/>
                 <AcceptsMouse val="false"/>
             </Frame>
         </Frame>
@@ -124,6 +127,8 @@ LAYOUT_FRAME = """        <Frame type="Button" name="{name}">
                 <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
                 <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
                 <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
+                <Texture val="{panel}"/>
+                <TextureType val="NineSlice"/>
                 <Color val="35,35,35"/>
                 <AcceptsMouse val="false"/>
             </Frame>
@@ -150,9 +155,51 @@ DOLL_NAME = """            <Frame type="Label" name="DollName{i}">
 
 # The tooltip lives in the same GameUI layer as the bags, with a higher
 # RenderPriority than the bags and the slot Buttons. A trigger dialog cannot
-# be raised above a GameUI layout frame, so it is a layout Control too. The
-# script hooks it, sizes it, and creates its children inside it.
-OVERLAY_FRAMES = (("LootTip", 300, 250, 900),)
+# be raised above a GameUI layout frame, so it is a layout Control too. One
+# Label holds every line; with a width and no height it wraps and grows
+# (sc2mapster wiki, Layout Tutorial: a label sizes to its text). The fill and
+# the faint-green border are anchored to its bottom, so the tooltip grows
+# with the text (operator 2026-12-14: wrap, thin faint-green border, rounded).
+TIP_W = 225  # 75% of 300 (operator 2026-12-14); loot_ui c_LOOT_UI_TIPW
+TIP_PAD = 10
+TIP_PRIORITY = 900
+TIP_BORDER_COLOR = "110,190,120"
+TIP_FRAME = """        <Frame type="Control" name="LootTip">
+            <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+            <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+            <Width val="{width}"/>
+            <Height val="40"/>
+            <RenderPriority val="{priority}"/>
+            <AcceptsMouse val="false"/>
+            <Visible val="false"/>
+            <Frame type="Image" name="Fill">
+                <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+                <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
+                <Anchor side="Bottom" relative="$parent/Text" pos="Max" offset="{pad}"/>
+                <Texture val="{fill}"/>
+                <TextureType val="NineSlice"/>
+                <Color val="10,10,12"/>
+                <AcceptsMouse val="false"/>
+            </Frame>
+            <Frame type="Image" name="Border">
+                <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
+                <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
+                <Anchor side="Bottom" relative="$parent/Text" pos="Max" offset="{pad}"/>
+                <Texture val="{border}"/>
+                <TextureType val="NineSlice"/>
+                <Color val="{border_color}"/>
+                <AcceptsMouse val="false"/>
+            </Frame>
+            <Frame type="Label" name="Text">
+                <Anchor side="Top" relative="$parent" pos="Min" offset="{pad}"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="12"/>
+                <Anchor side="Right" relative="$parent" pos="Max" offset="-12"/>
+                <AcceptsMouse val="false"/>
+            </Frame>
+        </Frame>
+"""
 
 # Engine drag probe (operator 2026-12-13, design C). LootDragTop is a
 # draggable item icon on its own; LootDragBag is a draggable box holding a
@@ -265,23 +312,22 @@ def _drag_probe() -> str:
     return slots + top + button + DRAG_BAG.format(item=nested)
 
 
-OVERLAY_FRAME = """        <Frame type="Control" name="{name}">
-            <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
-            <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
-            <Width val="{width}"/>
-            <Height val="{height}"/>
-            <RenderPriority val="{priority}"/>
-            <AcceptsMouse val="false"/>
-            <Visible val="false"/>
-        </Frame>
-"""
-
-
 def _bag_frame(name: str, title: str, slots: int) -> str:
     body = "".join(SLOT_FACE.format(i=i, empty=SLOT_EMPTY) for i in range(slots))
     if name == "LootDoll":
         body += "".join(DOLL_NAME.format(i=i) for i in range(slots))
-    return LAYOUT_FRAME.format(name=name, title=title, slots=body)
+    return LAYOUT_FRAME.format(name=name, title=title, slots=body, panel=textures.layout_path(textures.FILL50))
+
+
+def _tip_frame() -> str:
+    return TIP_FRAME.format(
+        width=TIP_W,
+        priority=TIP_PRIORITY,
+        pad=TIP_PAD,
+        fill=textures.layout_path(textures.FILL),
+        border=textures.layout_path(textures.BORDER),
+        border_color=TIP_BORDER_COLOR,
+    )
 
 
 def _slot_buttons(name: str, slots: int) -> str:
@@ -291,7 +337,7 @@ def _slot_buttons(name: str, slots: int) -> str:
 def _layout() -> str:
     frames = "".join(_bag_frame(n, t, s) for n, t, s in BAG_FRAMES)
     frames += "".join(_slot_buttons(n, s) for n, _, s in BAG_FRAMES)
-    frames += "".join(OVERLAY_FRAME.format(name=n, width=w, height=h, priority=p) for n, w, h, p in OVERLAY_FRAMES)
+    frames += _tip_frame()
     frames += _drag_probe()
     return (
         '<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n'
@@ -333,3 +379,4 @@ def install(map_root: Path, galaxy_dir: Path) -> None:
         (core / name).write_text(text, encoding="utf-8", newline="\n")
     (app / "main.galaxy").write_text(MAIN, encoding="utf-8", newline="\n")
     _install_layout(map_root)
+    textures.apply(map_root)

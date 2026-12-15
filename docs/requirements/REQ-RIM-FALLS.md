@@ -1,8 +1,8 @@
 # REQ-RIM-FALLS: Procedural Waterfalls at the Inner Rim of the 256 Map
 
-**Date:** 2026-11-20
-**Status:** Requirements stated by the operator on 2026-11-20. Built. The
-specification lists the state of each requirement and the run that backs it.
+
+**Status:** Requirements stated by the operator. The
+specification lists the state of each requirement.
 
 ## 1. Scope
 
@@ -10,7 +10,7 @@ The map is a bowl with raised walls. The build places groups of waterfalls
 at the inner rim of the built map (`out/SCOBA256.SC2Map`), at the foot of
 that wall. Placement is procedural. `src/SCOBA.SC2Map` is not changed.
 
-Operator, 2026-11-20: "adds rock and normal waterfalls at relatively empty
+"adds rock and normal waterfalls at relatively empty
 positions at the inner rim of the map (it is a bowl with raised walls)";
 "they need to be scaled and layered randomly, rotated so they face the same
 direction as the normal of the raised terrain behind them". Then: 12 to 24
@@ -38,9 +38,9 @@ Implementation: [SPEC-RIM-FALLS](../specifications/SPEC-RIM-FALLS.md).
 | R-RF-09 | The same input MUST give the same groups. A change at one place of the rim MUST NOT change groups far from it. |
 | R-RF-10 | The build MUST fail, and write nothing, when a requirement above is measured as broken. |
 | R-RF-11 | `SC2_NO_RIM_FALLS=1` MUST skip the step. |
-| R-RF-12 | A rock waterfall MUST be embedded in the wall: the ground at its place MUST cover a share of its height (operator 2026-11-20, from the game: "these need to be embedded in the terrain, they are floating in front of it"). |
-| R-RF-13 | A group MUST NOT stand near a geyser (operator 2026-11-20: "never place them near geysers"). |
-| R-RF-14 | A group MUST stand close to the map edge: at most 20 from it (operator 2026-11-20: "they need to be closer to the rim"). |
+| R-RF-12 | A rock waterfall MUST be embedded in the wall: the ground at its place MUST cover a share of its height. |
+| R-RF-13 | A group MUST NOT stand near a geyser. |
+| R-RF-14 | A group MUST stand close to the map edge: at most 20 from it. |
 
 ## 3. Operator checks
 

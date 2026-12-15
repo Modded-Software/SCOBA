@@ -48,10 +48,10 @@ class SupplyTest(unittest.TestCase):
     def test_the_expected_bank_passes(self) -> None:
         self.assertEqual(supply_failures(supply_bank()), [])
 
-    def test_a_player_left_at_200_fails(self) -> None:
+    def test_a_low_supply_limit_fails(self) -> None:
         got = supply_failures(supply_bank(p9Limit=200))
         self.assertIn("p9Limit", got)
-        self.assertEqual(len(got), 2)
+        self.assertEqual(len(got), 1)
 
 
 class AcquireTest(unittest.TestCase):

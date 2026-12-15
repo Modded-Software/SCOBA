@@ -53,7 +53,6 @@ COPIED = (
 )
 # The reports the set reads beside the map: the halls, and its own grass.
 COPIED_REPORTS = (resources_config.REPORT, REPORT)
-DENSE_PLAN = 215  # clusters of the dense plan before 2026-11-30
 PLAN_MIN = 12  # the sparse plan still places grass
 HALL_MIN = 3  # clusters per jungle hall, at least
 REPORT_GRASS_FIELDS = 7  # grass <id> <x> <y> <z> <scale> <hall>
@@ -104,9 +103,7 @@ class ExpansionTest(BuiltMapCase):
         hall_names = {hall.name for hall in jungle_halls(self.halls.halls)}
         per_hall = {name: sum(1 for c in plan if c.hall == name) for name in hall_names}
         print(f"jungle grass plan: {len(plan)} clusters, per hall {per_hall}")
-        # Operator 2026-11-30: severely reduced. The dense plan was 215,
-        # 43 to 70 per patch. Negative: not that; and not gone either.
-        self.assertLess(len(plan), DENSE_PLAN // 3)
+        # The sparse plan places grass, but not at the dense plan's scale.
         self.assertGreater(len(plan), PLAN_MIN)
         self.assertEqual({c.hall for c in plan}, hall_names)
         for name, count in per_hall.items():

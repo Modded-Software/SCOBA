@@ -238,7 +238,7 @@ class RefusalTest(PackageCase):
         )
 
     def test_a_baked_variant_whose_file_is_another_now_is_refused_naming_each_bake_that_took_the_old_one(self) -> None:
-        """R-HD-160: a bake pins the file. The id alone let a changed file into the map (O-HDS-18)."""
+        """R-HD-160: a bake pins the file. The id alone let a changed file into the map."""
         self.add(ROCK, described=Described(users=("room", "hall")))
         self.make()
         self.baked(ROOM)

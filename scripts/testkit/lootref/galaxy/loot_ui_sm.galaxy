@@ -1,0 +1,475 @@
+// Module: loot/ui_sm
+// The input state machine of the bags, paperdoll and bank (operator
+// 2026-12-14: "a solid fail-safe state machine for this entire thing").
+// Every input event goes through gf_LootSmEvent. Nothing else changes the
+// state, the picked item, a drop or a destroy ask.
+//
+// The engine signals it reads (raw recording 2026-12-14, 1536 events; the
+// script gets no press event and no pointer position over the UI):
+// - lift: an engine drag of a slot Button starts with an Exit of that Button
+//   and an Enter of its own face in the same game tick. A plain hover never
+//   does that: the Button covers its face, so the pointer leaves both.
+// - the same pair follows a Click on a Button, and a slot redraw after a
+//   move (raw recording 2 of 2026-12-14, events 1172-1174: a false lift
+//   125 ms after a drop's Click). No lift is taken for c_LOOT_SM_QUIET
+//   after any Click.
+// - release: the dragged Button gets a Click. Where the pointer is comes
+//   from the hover burst of the drag just before it (gf_LootSmTarget): over
+//   a slot the hover flaps between the dragged Button and that slot. The
+//   Enter after the Click comes only when the mouse moves again (recording
+//   2: 190-440 ms later), so it is not waited for.
+// - panel lift: an engine drag of a bag frame F sends an Exit of F and an
+//   Enter of F in the same tick (raw recording 3 of 2026-12-14: 9 of 9 such
+//   runs end with a Click on F, no other click between). Release: Click F.
+//
+// States (per player):
+//   IDLE     nothing held.
+//   PICK     an item picked up by a click; it stays in its slot, dimmed.
+//   DRAG     an engine drag of a slot Button is under way.
+//   PANEL    an engine drag of a bag frame is under way: it is on top; no
+//            tooltip.
+//   CONFIRM  the destroy question is open.
+// Transitions:
+//   IDLE + panel lift of F             -> PANEL(F), F on top
+//   PANEL(F) + panel lift of G          -> PANEL(G) (F was a false lift)
+//   PANEL(F) + Click on F               -> IDLE
+//   PANEL + any other Click, a world click, Escape -> IDLE (a false lift),
+//                                        then that event as in IDLE
+//   IDLE/PICK + lift of item X        -> DRAG(X)   (the pick is dropped)
+//   DRAG(X) + Click on X              -> the burst target: a slot P (X: back,
+//                                        nothing moves), a bag frame (its slot
+//                                        entered last, else its first empty),
+//                                        none (CONFIRM(X), the world)
+//   DRAG + any other Click, a world click, Escape -> IDLE (a false lift),
+//                                        then that event as in IDLE
+//   IDLE + Click on an item X (pointer on X)     -> PICK(X)
+//   IDLE/PICK + Click on X, pointer elsewhere    -> X dropped where the
+//                                        pointer is (a lift the engine did
+//                                        not show; never a pick)
+//   PICK(S) + Click on a slot P       -> move S to P (P = S: put down) -> IDLE
+//   PICK + left click in the world    -> CONFIRM(S)
+//   PICK + Escape / right click       -> IDLE
+//   CONFIRM + Destroy / Keep / Escape -> IDLE; a slot click first keeps.
+// Any other event changes no state (counted in gv_lootSmIgnored).
+// Draw order: a bag rises on a hover of its frame in IDLE and PICK, on a
+// click on it (item or frame), on a lift (the source bag), on a panel lift
+// (that bag), on a drop (the target bag) and on opening. Never on a hover
+// of its slots (operator 2026-12-14): a bag drag starts on the frame, so
+// that bag is already on top; slots it passes over raise nothing.
+// Fail-safe: gf_LootSmCheck runs after every event. A broken invariant
+// resets to IDLE: pick dropped, dialog closed, every slot Button re-pinned
+// (counted in gv_lootSmResets).
+
+const int c_LOOT_ST_IDLE = 0;
+const int c_LOOT_ST_PICK = 1;
+const int c_LOOT_ST_DRAG = 2;
+const int c_LOOT_ST_PANEL = 3;
+const int c_LOOT_ST_CONFIRM = 4;
+
+const int c_LOOT_SM_IN = 1;      // MouseEnter
+const int c_LOOT_SM_OUT = 2;     // MouseExit
+const int c_LOOT_SM_CLICK = 3;   // dialog control Click
+const int c_LOOT_SM_WORLD = 4;   // left mouse button down in the world
+const int c_LOOT_SM_CANCEL = 5;  // Escape, right mouse button down
+
+// Control kinds (gf_LootSmKind).
+const int c_LOOT_K_OTHER = 0;
+const int c_LOOT_K_BTN = 1;      // a bag or paperdoll slot Button
+const int c_LOOT_K_FACE = 2;     // a bag or paperdoll slot face
+const int c_LOOT_K_FRAME = 3;    // a bag or paperdoll frame
+const int c_LOOT_K_BANK = 4;     // a bank slot
+
+// Times in game seconds. A tick is 0.0625.
+const fixed c_LOOT_SM_LIFT = 0.07;      // Exit Button -> Enter face: same tick
+const fixed c_LOOT_SM_QUIET = 0.25;     // no lift this long after a Click
+const fixed c_LOOT_SM_SAMETICK = 0.03;  // panel lift: Exit and Enter in one tick
+const fixed c_LOOT_SM_BURST = 0.1;      // the release burst: events this close
+                                        // to the newest one
+
+int[16] gv_lootSm;              // the state
+int[16] gv_lootSmSrc;           // DRAG: the dragged slot
+int[16] gv_lootSmPanel;         // PANEL: the dragged bag (cid)
+int[16] gv_lootSmFrameOutCtl;   // the last bag frame exited, when, and
+fixed[16] gv_lootSmFrameOutT;   // its event number
+int[16] gv_lootSmFrameOutSeq;
+int[16] gv_lootSmSeq;           // events seen (numbers them)
+int[16] gv_lootSmPanels;        // panel drags started
+int[16] gv_lootSmOutCtl;        // the last slot Button exited, and when
+fixed[16] gv_lootSmOutT;
+fixed[16] gv_lootSmQuietT;      // no lift before this time
+int[16] gv_lootSmOver;          // the control entered last and not exited
+int[16][c_LOOT_CIDS] gv_lootSmBagSlot;  // DRAG: per bag, its slot entered last
+// DRAG: the hover events since the lift, newest at RingN - 1.
+const int c_LOOT_SM_RING = 8;
+int[16] gv_lootSmRingN;
+int[16][c_LOOT_SM_RING] gv_lootSmRingCtl;
+bool[16][c_LOOT_SM_RING] gv_lootSmRingIn;
+fixed[16][c_LOOT_SM_RING] gv_lootSmRingT;
+int[16] gv_lootSmIgnored;       // events no transition took
+int[16] gv_lootSmResets;        // fail-safe resets
+int[16] gv_lootSmMissed;        // releases without a seen lift
+int[16] gv_lootSmFalse;         // false lifts ended by another event
+int[16] gv_lootSmDrops;         // resolved releases
+string[16] gv_lootDropMsg;      // the last refused move's error line
+int[16] gv_lootSmLastResult;    // the last move: -1 ground, 0 refused,
+                                // 1 place, 2 stack, 3 swap, 4 nothing
+
+// The transition log (raw data for the operator check), newest at N - 1.
+const int c_LOOT_SMLOG = 32;
+int[16] gv_lootSmLogN;
+int[16][c_LOOT_SMLOG] gv_lootSmLogFrom;
+int[16][c_LOOT_SMLOG] gv_lootSmLogTo;
+int[16][c_LOOT_SMLOG] gv_lootSmLogEv;
+int[16][c_LOOT_SMLOG] gv_lootSmLogPos;
+int[16][c_LOOT_SMLOG] gv_lootSmLogMs;
+
+// ---- control helpers ------------------------------------------------------
+
+// The position of a bag or paperdoll slot Button (not a face), -1.
+int gf_LootSlotBtnPos (int lp_player, int lp_control) {
+    int lv_pos = gf_LootControlPos(lp_player, lp_control);
+
+    if (lv_pos < 0 || gf_LootPosCid(lv_pos) == c_LOOT_CID_BANK) {
+        return -1;
+    }
+    if (lp_control != gv_lootBagSlotBtn[gf_LootPosCid(lv_pos)][gf_LootPosSlot(lv_pos)]) {
+        return -1;
+    }
+    return lv_pos;
+}
+
+// The frame of a bag (not its slots), -1.
+int gf_LootPanelCid (int lp_control) {
+    int lv_cid;
+
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        if (lv_cid != c_LOOT_CID_BANK && lp_control == gv_lootBagDialog[lv_cid]) {
+            return lv_cid;
+        }
+    }
+    return -1;
+}
+
+int gf_LootSmKind (int lp_player, int lp_control) {
+    int lv_pos;
+
+    if (lp_control == c_invalidDialogControlId) {
+        return c_LOOT_K_OTHER;
+    }
+    if (gf_LootPanelCid(lp_control) >= 0) {
+        return c_LOOT_K_FRAME;
+    }
+    lv_pos = gf_LootControlPos(lp_player, lp_control);
+    if (lv_pos < 0) {
+        return c_LOOT_K_OTHER;
+    }
+    if (gf_LootPosCid(lv_pos) == c_LOOT_CID_BANK) {
+        return c_LOOT_K_BANK;
+    }
+    if (gf_LootSlotBtnPos(lp_player, lp_control) >= 0) {
+        return c_LOOT_K_BTN;
+    }
+    return c_LOOT_K_FACE;
+}
+
+// The bag a control belongs to: its frame, a face or a slot Button; -1.
+int gf_LootCtlBag (int lp_player, int lp_control) {
+    int lv_cid = gf_LootPanelCid(lp_control);
+    int lv_pos;
+
+    if (lv_cid >= 0) {
+        return lv_cid;
+    }
+    lv_pos = gf_LootControlPos(lp_player, lp_control);
+    if (lv_pos >= 0 && gf_LootPosCid(lv_pos) != c_LOOT_CID_BANK) {
+        return gf_LootPosCid(lv_pos);
+    }
+    return -1;
+}
+
+// The control the pointer is on over a slot: its Button when it holds an
+// item, else its face (the bank: its slot button).
+int gf_LootSlotCtl (int lp_player, int lp_pos) {
+    int lv_cid = gf_LootPosCid(lp_pos);
+    int lv_slot = gf_LootPosSlot(lp_pos);
+
+    if (lv_cid == c_LOOT_CID_BANK) {
+        return gv_lootBankSlot[lp_player][lv_slot];
+    }
+    if (gf_LootItem(lp_player, lp_pos) > 0) {
+        return gv_lootBagSlotBtn[lv_cid][lv_slot];
+    }
+    return gv_lootBagFace[lv_cid][lv_slot];
+}
+
+// ---- the move -------------------------------------------------------------
+
+// Move the item of lp_from onto lp_to: place, stack or swap. A refused
+// place, or a swap whose item cannot go back, moves nothing and loses
+// nothing. Returns 0 refused, 1 place, 2 stack, 3 swap.
+int gf_LootSmMove (int lp_player, int lp_from, int lp_to) {
+    int lv_r;
+
+    if (!gf_LootPickup(lp_player, lp_from)) {
+        return 0;
+    }
+    lv_r = gf_LootPlace(lp_player, lp_to);
+    if (lv_r == 3) {
+        lv_r = 10 + gf_LootPlace(lp_player, lp_from);
+        if (lv_r == 10) {
+            gf_LootPlace(lp_player, lp_to);
+            gf_LootPlace(lp_player, lp_from);
+            lv_r = 0;
+        }
+        else {
+            lv_r = 3;
+        }
+    }
+    gf_LootCancel(lp_player);
+    return lv_r;
+}
+
+// Move with its aftermath: the error line, the target bag raised, the UI
+// redrawn, the tooltip on the target. lp_to = lp_from: nothing moves.
+void gf_LootSmApply (int lp_player, int lp_from, int lp_to) {
+    string lv_refused;
+    int lv_r = 4;
+
+    if (lp_to >= 0 && lp_to != lp_from) {
+        lv_refused = gf_LootRefusedText(lp_player, lp_from, lp_to);
+        lv_r = gf_LootSmMove(lp_player, lp_from, lp_to);
+        if (lv_r == 0) {
+            gv_lootDropMsg[lp_player] = lv_refused;
+            UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText(lv_refused));
+        }
+        if (gf_LootPosCid(lp_to) != c_LOOT_CID_BANK) {
+            gf_LootRaise(lp_player, gf_LootPosCid(lp_to), c_LOOT_RAISE_DROPTO);
+        }
+    }
+    gv_lootSmLastResult[lp_player] = lv_r;
+    gf_LootUIRefresh(lp_player);
+    // The pointer stays on the target and the engine sends no new Enter
+    // there (operator 2026-12-13): it is on the target's control now.
+    if (lp_to >= 0) {
+        gv_lootSmOver[lp_player] = gf_LootSlotCtl(lp_player, lp_to);
+        gf_LootHoverEnter(lp_player, gv_lootSmOver[lp_player]);
+    }
+}
+
+// ---- state changes --------------------------------------------------------
+
+void gf_LootSmLog (int lp_player, int lp_from, int lp_to, int lp_ev, int lp_pos, fixed lp_t) {
+    int lv_i = ModI(gv_lootSmLogN[lp_player], c_LOOT_SMLOG);
+
+    gv_lootSmLogFrom[lp_player][lv_i] = lp_from;
+    gv_lootSmLogTo[lp_player][lv_i] = lp_to;
+    gv_lootSmLogEv[lp_player][lv_i] = lp_ev;
+    gv_lootSmLogPos[lp_player][lv_i] = lp_pos;
+    gv_lootSmLogMs[lp_player][lv_i] = FixedToInt(lp_t * 1000.0);
+    gv_lootSmLogN[lp_player] += 1;
+}
+
+// Enter a state. The pick, the dim and the empty slots shown follow it.
+void gf_LootSmSet (int lp_player, int lp_state, int lp_src, int lp_ev, fixed lp_t) {
+    int lv_old = gv_lootPick[lp_player];
+    int lv_cid;
+
+    gf_LootSmLog(lp_player, gv_lootSm[lp_player], lp_state, lp_ev, lp_src, lp_t);
+    gv_lootSm[lp_player] = lp_state;
+    gv_lootSmSrc[lp_player] = -1;
+    gv_lootSmPanel[lp_player] = -1;
+    gv_lootPick[lp_player] = -1;
+    if (lp_state == c_LOOT_ST_PICK) {
+        gv_lootPick[lp_player] = lp_src;
+    }
+    if (lp_state == c_LOOT_ST_DRAG) {
+        gv_lootSmSrc[lp_player] = lp_src;
+    }
+    if (lp_state == c_LOOT_ST_PANEL) {
+        gv_lootSmPanel[lp_player] = lp_src;
+    }
+    if (lv_old != gv_lootPick[lp_player]) {
+        if (lv_old >= 0) {
+            gf_LootSlotDrawState(lp_player, lv_old);
+        }
+        if (gv_lootPick[lp_player] >= 0) {
+            gf_LootSlotDrawState(lp_player, gv_lootPick[lp_player]);
+        }
+        for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+            if (lv_cid != c_LOOT_CID_BANK) {
+                gf_LootSlotsShow(lp_player, lv_cid);
+            }
+        }
+    }
+    if (lp_state != c_LOOT_ST_CONFIRM && gf_LootConfirmShown(lp_player)) {
+        gf_LootConfirmClose(lp_player);
+    }
+}
+
+// Back to IDLE with every slot Button pinned to its face.
+void gf_LootSmIdle (int lp_player, int lp_ev, fixed lp_t) {
+    gf_LootSmSet(lp_player, c_LOOT_ST_IDLE, -1, lp_ev, lp_t);
+    gf_LootSlotsRehome(lp_player);
+}
+
+void gf_LootSmDragStart (int lp_player, int lp_pos, fixed lp_t) {
+    int lv_cid;
+
+    gf_LootSmSet(lp_player, c_LOOT_ST_DRAG, lp_pos, c_LOOT_SM_OUT, lp_t);
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        gv_lootSmBagSlot[lp_player][lv_cid] = -1;
+    }
+    gv_lootSmRingN[lp_player] = 0;
+    gf_LootRaise(lp_player, gf_LootPosCid(lp_pos), c_LOOT_RAISE_DRAG);
+    gf_LootHoverClear(lp_player);
+}
+
+// IDLE + panel lift of bag lp_cid: it goes on top and stays there.
+void gf_LootSmPanelStart (int lp_player, int lp_cid, fixed lp_t) {
+    gv_lootSmPanels[lp_player] += 1;
+    gf_LootSmSet(lp_player, c_LOOT_ST_PANEL, lp_cid, c_LOOT_SM_IN, lp_t);
+    gf_LootRaise(lp_player, lp_cid, c_LOOT_RAISE_PANEL);
+    gf_LootHoverClear(lp_player);
+}
+
+// DRAG: note one hover event for the release target.
+int gf_LootSmBagTarget (int lp_player, int lp_src, int lp_cid);
+
+void gf_LootSmRingAdd (int lp_player, int lp_ctl, bool lp_in, fixed lp_t) {
+    int lv_k = ModI(gv_lootSmRingN[lp_player], c_LOOT_SM_RING);
+
+    gv_lootSmRingCtl[lp_player][lv_k] = lp_ctl;
+    gv_lootSmRingIn[lp_player][lv_k] = lp_in;
+    gv_lootSmRingT[lp_player][lv_k] = lp_t;
+    gv_lootSmRingN[lp_player] += 1;
+}
+
+// Where a release of the drag of lp_src lands, from the last burst of hover
+// events (c_LOOT_SM_BURST before the newest one), newest first:
+// - another slot entered: that slot;
+// - the own face: lp_src (back home, nothing moves);
+// - a bag frame entered: its slot entered last in this drag; none: another
+//   bag's first empty slot, or lp_src on the own bag;
+// - none of these: -1, the world.
+int gf_LootSmTarget (int lp_player, int lp_src) {
+    int lv_n = gv_lootSmRingN[lp_player];
+    int lv_newest = ModI(lv_n - 1, c_LOOT_SM_RING);
+    int lv_e;
+    int lv_k;
+    int lv_ctl;
+    int lv_pos;
+    int lv_bag = -1;
+
+    for (lv_e = 0; lv_e < c_LOOT_SM_RING && lv_e < lv_n; lv_e += 1) {
+        lv_k = ModI(lv_n - 1 - lv_e, c_LOOT_SM_RING);
+        if (gv_lootSmRingT[lp_player][lv_newest] - gv_lootSmRingT[lp_player][lv_k] > c_LOOT_SM_BURST) {
+            break;
+        }
+        if (!gv_lootSmRingIn[lp_player][lv_k]) {
+            continue;
+        }
+        lv_ctl = gv_lootSmRingCtl[lp_player][lv_k];
+        lv_pos = gf_LootControlPos(lp_player, lv_ctl);
+        if (lv_pos == lp_src && lv_ctl != gf_LootSlotCtl(lp_player, lp_src)) {
+            return lp_src;
+        }
+        if (lv_pos >= 0 && lv_pos != lp_src) {
+            return lv_pos;
+        }
+        if (lv_bag < 0) {
+            lv_bag = gf_LootPanelCid(lv_ctl);
+        }
+    }
+    return gf_LootSmBagTarget(lp_player, lp_src, lv_bag);
+}
+
+// A release on the frame of bag lp_cid (-1: no bag, the world).
+int gf_LootSmBagTarget (int lp_player, int lp_src, int lp_cid) {
+    int lv_to;
+
+    if (lp_cid < 0) {
+        return -1;
+    }
+    lv_to = gv_lootSmBagSlot[lp_player][lp_cid];
+    if (lv_to < 0 && lp_cid != gf_LootPosCid(lp_src)) {
+        lv_to = gf_LootFirstEmpty(lp_player, lp_cid);
+    }
+    if (lv_to < 0) {
+        return lp_src;
+    }
+    return lv_to;
+}
+
+// The drop of the item of lp_src onto lp_to (-1: the world, ask).
+void gf_LootSmDrop (int lp_player, int lp_src, int lp_to, int lp_ev, fixed lp_t) {
+    gv_lootSmDrops[lp_player] += 1;
+    if (lp_to < 0) {
+        gv_lootSmLastResult[lp_player] = -1;
+        gf_LootSmSet(lp_player, c_LOOT_ST_CONFIRM, lp_src, lp_ev, lp_t);
+        gf_LootSlotsRehome(lp_player);
+        gf_LootHoverClear(lp_player);
+        gf_LootConfirmOpen(lp_player, lp_src);
+        return;
+    }
+    gf_LootSmIdle(lp_player, lp_ev, lp_t);
+    gf_LootSmApply(lp_player, lp_src, lp_to);
+}
+
+// ---- the fail-safe --------------------------------------------------------
+
+bool gf_LootSmOk (int lp_player) {
+    int lv_st = gv_lootSm[lp_player];
+    int lv_src = gv_lootSmSrc[lp_player];
+    int lv_pick = gv_lootPick[lp_player];
+
+    if (lv_st == c_LOOT_ST_PICK) {
+        return lv_pick >= 0 && lv_src < 0 && gf_LootItem(lp_player, lv_pick) > 0 && !gf_LootConfirmShown(lp_player);
+    }
+    if (lv_st == c_LOOT_ST_DRAG) {
+        return lv_pick < 0 && lv_src >= 0 && gf_LootItem(lp_player, lv_src) > 0 && !gf_LootConfirmShown(lp_player);
+    }
+    if (lv_st == c_LOOT_ST_PANEL) {
+        return lv_pick < 0 && lv_src < 0 && gv_lootSmPanel[lp_player] >= 0 && !gf_LootConfirmShown(lp_player);
+    }
+    if (lv_st == c_LOOT_ST_CONFIRM) {
+        return lv_pick < 0 && gf_LootConfirmShown(lp_player);
+    }
+    return lv_st == c_LOOT_ST_IDLE && lv_pick < 0 && lv_src < 0 && !gf_LootConfirmShown(lp_player);
+}
+
+void gf_LootSmCheck (int lp_player, int lp_ev, fixed lp_t) {
+    if (gf_LootSmOk(lp_player)) {
+        return;
+    }
+    gv_lootSmResets[lp_player] += 1;
+    gf_LootSmIdle(lp_player, lp_ev, lp_t);
+    gf_LootHoverClear(lp_player);
+    gf_LootUIRefresh(lp_player);
+}
+
+void gf_LootSmReset (int lp_player) {
+    int lv_cid;
+
+    gv_lootSm[lp_player] = c_LOOT_ST_IDLE;
+    gv_lootSmSrc[lp_player] = -1;
+    gv_lootSmPanel[lp_player] = -1;
+    gv_lootPick[lp_player] = -1;
+    gv_lootSmOutCtl[lp_player] = c_invalidDialogControlId;
+    gv_lootSmFrameOutCtl[lp_player] = c_invalidDialogControlId;
+    gv_lootSmPanels[lp_player] = 0;
+    gv_lootSmQuietT[lp_player] = 0.0;
+    gv_lootSmOver[lp_player] = c_invalidDialogControlId;
+    gv_lootSmRingN[lp_player] = 0;
+    gv_lootSmIgnored[lp_player] = 0;
+    gv_lootSmResets[lp_player] = 0;
+    gv_lootSmMissed[lp_player] = 0;
+    gv_lootSmFalse[lp_player] = 0;
+    gv_lootSmDrops[lp_player] = 0;
+    gv_lootSmLogN[lp_player] = 0;
+    gv_lootSmLastResult[lp_player] = 0;
+    gv_lootDropMsg[lp_player] = "";
+    for (lv_cid = 0; lv_cid < c_LOOT_CIDS; lv_cid += 1) {
+        gv_lootSmBagSlot[lp_player][lv_cid] = -1;
+    }
+    gf_LootConfirmClose(lp_player);
+}

@@ -1,7 +1,7 @@
-"""Host pin on REQ-BLOOD-FX after the operator's withdrawal of 2026-12-06:
-the ground splats stay, nothing gushes at the unit. The splat model is the
-flat stock decal, not the bleeding-building geyser. What the screen shows is
-the operator's look (O-BLOOD-1); the `hurt` run proves damage still lands."""
+"""Host pin on REQ-BLOOD-FX: the ground splats stay, nothing gushes at the unit.
+The splat model is the flat stock decal, not the bleeding-building geyser.
+What the screen shows is the operator's look (O-BLOOD-1); the `hurt` run
+proves damage still lands."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def blood() -> str:
 
 
 class GroundOnlyTest(unittest.TestCase):
-    def test_no_spurt_model_or_height_is_left(self) -> None:
+    def test_blood_has_no_spurt_model_or_height(self) -> None:
         text = blood()
         for gone in (SPURT, "c_BLOOD_SPURT", "gv_bloodSpurts", "SetHeight"):
             self.assertNotIn(gone, text, gone)

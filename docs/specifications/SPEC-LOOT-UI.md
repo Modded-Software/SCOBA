@@ -9,6 +9,13 @@ The design mirrors WoW's split: an authoritative backend (Galaxy state, the
 "server") and a per-player frontend (dialogs/layout, the "client"). WoW client
 Lua is the UI reference; AzerothCore C++ is the mechanics contract.
 
+Status: sections 1-14 are the WoW design. REQ-LOOT-UI
+is rewritten for the main map (R-ITEM rows). Section 15 is the loot
+reference as built; it supersedes sections 2, 6, 7 and 14 where they differ.
+Section 16 is the main-map port plan (draft, open points in REQ-LOOT-UI 8).
+Loot windows, rolls, master loot, history and vendors (sections 3, 5, 8)
+are out of the new scope.
+
 ## 1. Reference inventory
 
 Downloaded under `$SC2_WORK/scratch/wow-ref/` (fast disk, rather than the repo).
@@ -94,7 +101,7 @@ Two layers, per player `p` (1..N):
 Flow: input → frontend handler → backend operation (validate + mutate) →
 backend marks dirty → frontend refresh of the affected frames for the affected
 players. This is the WoW event loop (`BAG_UPDATE`, `LOOT_SLOT_CLEARED`,
-`START_LOOT_ROLL`, ...) collapsed into Galaxy triggers.
+`START_LOOT_ROLL`...) collapsed into Galaxy triggers.
 
 SC2 primitives:
 
@@ -104,11 +111,11 @@ SC2 primitives:
   `DialogControlHookupStandard`). Proven in this repo (SPEC-UI-PANELS).
 - Item icons: dialog item images with the item's icon texture. Quality border:
   a coloured border image or `DialogControlSetProperty` vertex colour.
-- Cursor (decided 2026-12-13, AUDIT-LOOT-UI A1/C1/C3). The carried item is
+- Cursor (decided, AUDIT-LOOT-UI A1/C1/C3). The carried item is
   backend state (`gv_lootCurItem[p]`, `loot_cursor.galaxy`). `MouseMoved`
   does not fire over mouse-accepting frames and comes once per game loop.
   Its UI x is in a fixed 1600-wide space; frames and dialogs use the real
-  width (operator 2026-12-13: the icon drew at 0.75 of the pointer x). The
+  width. The
   engine gives no container width (a script error). So:
   - over open ground, the `LootCursor` frame attaches with
     `DialogControlSetPositionRelative` to layout grid frame `LootGridX<k>`,
@@ -141,91 +148,91 @@ SC2 primitives:
 
 Item display data (no stats/class math):
 
-```
+`
 struct ItemDef {            // static, catalog
     string id;              // item type id
     string name;
     string icon;            // texture path
-    int    quality;         // 0..6
-    int    stackCap;        // max stack (1 = non-stackable)
+    int quality;         // 0..6
+    int stackCap;        // max stack (1 = non-stackable)
     string equipSlot;       // "" = not equippable, else slot name
-    int    bindType;        // 0 none, 1 BoP, 2 BoE, 3 BoU
-    bool   questItem;       // quest marker
-    bool   noDestroy;
-    int    sellPrice;       // copper
+    int bindType;        // 0 none, 1 BoP, 2 BoE, 3 BoU
+    bool questItem;       // quest marker
+    bool noDestroy;
+    int sellPrice;       // copper
 }
 struct ItemInstance {       // a real item
-    int    uid;             // unique instance id
+    int uid;             // unique instance id
     string defId;           // -> ItemDef
-    int    count;           // stack count
-    bool   locked;          // pending move/roll/trade
-    bool   bound;           // soulbound
-    bool   isNew;           // new-item glow
-    int    cooldownEnd;     // game time, 0 = ready
+    int count;           // stack count
+    bool locked;          // pending move/roll/trade
+    bool bound;           // soulbound
+    bool isNew;           // new-item glow
+    int cooldownEnd;     // game time, 0 = ready
 }
-```
+`
 
 Bags and slots:
 
-```
+`
 // bag id: 0 backpack, 1..4 bags, -1 bank. Slot index 1..size.
 gv_bagSize[p][bagId]            // int, slots in this bag
 gv_bagSlot[p][bagId][slot]      // ItemInstance uid, 0 = empty
 gv_bagOpen[p][bagId]            // bool
 gv_equipped[p][equipSlotId]     // ItemInstance uid, 0 = empty (1..19)
-```
+`
 
 Cursor:
 
-```
+`
 gv_cursorKind[p]    // 0 empty, 1 item, 2 money
 gv_cursorItem[p]    // ItemInstance uid when kind 1
 gv_cursorMoney[p]   // copper when kind 2
 gv_cursorOrigin[p]  // encoded origin position for return-on-cancel
-```
+`
 
 Loot session:
 
-```
+`
 gv_lootOpen[p]              // bool
 gv_lootSource[p]            // source unit/guid id
 gv_lootPage[p]              // int, 1-based
 gv_lootAuto[p]              // bool, auto-looting in progress
 gv_lootSlots[sourceId][i]   // LootSlot
 struct LootSlot {
-    int    index;
-    int    kind;            // 0 none, 1 item, 2 money
-    int    itemUid;         // kind 1
-    int    money;           // kind 2, copper
-    int    viewType[p];     // per-player LootSlotType (allow/roll/master/locked/owner)
-    bool   looted;
-    int    rollId;          // active roll, 0 = none
-    int    rollWinner;      // player who won, 0 = none
+    int index;
+    int kind;            // 0 none, 1 item, 2 money
+    int itemUid;         // kind 1
+    int money;           // kind 2, copper
+    int viewType[p];     // per-player LootSlotType (allow/roll/master/locked/owner)
+    bool looted;
+    int rollId;          // active roll, 0 = none
+    int rollWinner;      // player who won, 0 = none
 }
-```
+`
 
 Rolls and history:
 
-```
+`
 struct Roll {
-    int    rollId;
-    int    sourceId;
-    int    lootIndex;
-    int    itemUid;
-    int    endTime;         // game time
-    int    state;           // 0 pending, 1 rolling, 2 done
-    int    choice[p];       // -1 not rolled, else RollType
-    int    rollValue[p];    // 1..100
-    int    winner;          // player
-    int    winRoll;         // winning roll value
-    int    winType;         // winning RollType
+    int rollId;
+    int sourceId;
+    int lootIndex;
+    int itemUid;
+    int endTime;         // game time
+    int state;           // 0 pending, 1 rolling, 2 done
+    int choice[p];       // -1 not rolled, else RollType
+    int rollValue[p];    // 1..100
+    int winner;          // player
+    int winRoll;         // winning roll value
+    int winType;         // winning RollType
 }
 gv_roll[rollId]
 gv_activeRolls[p][]         // rollIds with a card for p
 gv_history[sourceId][]      // resolved rollIds, newest first
 gv_groupLootMethod          // LootMethod
 gv_masterLooter             // player
-```
+`
 
 All state is per-player where WoW is per-player (bags, cursor, loot view, cards,
 history rendering). Shared state: the loot source slots, roll results, group
@@ -460,7 +467,7 @@ Scenario groups (run one group at a time while iterating):
   or the bag bar; cancel back to origin and auto-place after a swap, with the
   unit total kept; the tooltip attached to the slot (`DialogControlGetRelativeControl`),
   hidden while carrying, cleared by a bag close and by a move; the pager
-  0 -> 1 -> 0 for 5 entries. Verified run `loot/20261213-172404`.
+  0 -> 1 -> 0 for 5 entries. Verified.
   Not covered: the trigger wiring of right click / Escape / MouseEnter (needs
   real input) and post-drag tooltip flip.
 
@@ -472,7 +479,7 @@ Scenario groups (run one group at a time while iterating):
   refuses a swap whose item cannot go back to the paperdoll; the unit total
   is kept; the Button is set back to its slot place. Negatives: a plain click,
   a stale run and a ground drop move nothing; a drag while the click carry
-  holds an item moves nothing. Verified run `loot/20261213-212815`. The real
+  holds an item moves nothing. Verified. The real
   engine drag is an operator check.
 - `dragprobe` (harness `loot_dragprobe.galaxy`, operator input): runs only
   when named, never in `all`. Shows hidden probe frames from `build.py`
@@ -482,8 +489,9 @@ Scenario groups (run one group at a time while iterating):
   `scripts/playtest.sh rerun loot dragprobe`. Findings: section 14.
 
 Run: `scripts/playtest.sh loot <group>` (~1 min, no permission needed). Full
-`loot` suite only with operator permission. A run passes only with
-`failures: 0`, no `ScriptError.txt`, matching build stamp. Read
+`loot` suite only with operator permission. A run passes only when every
+check passes, `ScriptError.txt` is absent, and the build stamp matches the
+fresh build. Read
 `$SC2_TEST_RUNS/loot/<run>/summary.txt` before reporting.
 
 ## 13. Operator checks
@@ -495,18 +503,17 @@ cursor, and animations. Listed as operator checks; a test does not mark them don
 ## 14. Open questions
 
 - Cursor rendering: decided, see section 2 (Cursor). The cursor catalog
-  texture is not writable at runtime (pncprobe/20261115-174020). The floating
+  texture is not writable at runtime. The floating
   icon trails the pointer by up to one game loop over open ground; that is an
-  engine limit, unfixable from Galaxy. The operator sees it as laggy
-  (2026-12-13).
-- Engine drag (design C, `dragprobe` runs 2026-12-13). Raw data, one
+  engine limit, unfixable from Galaxy. The operator sees it as laggy.
+- Engine drag (design C, `dragprobe` runs). Raw data, one
   operator, rather than a verified behavior:
   - `DialogControlGetOffsetX/Y` on a hooked layout frame is a ScriptError
     (property 19/20). A dragged frame's position cannot be read.
   - No global mouse click event fires during or after a drag.
   - A draggable Control sends no Click on release. A draggable Button does:
-    6 of 6 drags (`loot/20261213-211238`), 3 of 3 with a 1 s hold
-    (`loot/20261213-211712`).
+    6 of 6 drags, 3 of 3 with a 1 s hold
+
   - A dragged frame and the slot under it send MouseEnter/Exit storms. A
     drag gave 85+ Button hover events; a plain click 0-3.
   - At release the slot hovered last had its last hover event 0.0-0.1 s
@@ -516,7 +523,7 @@ cursor, and animations. Listed as operator checks; a test does not mark them don
     most 0.3 s apart; target = the other control hovered last if that was at
     most 0.25 s before the Click, else ground (nothing moves). The thresholds
     come from the probe data above, one operator.
-  - Operator check: the engine drag looks smooth (2026-12-13).
+  - Operator check: the engine drag looks smooth.
 - Ground drops: physical item units (`CAbilPawn`/`UnitInventory`) vs a backend
   ground list. Start with a backend ground list + a spawned prop for looks.
 - Bank/keyring: deferred (R-LOOT-72 optional). The model reserves bag id -1/-2.
@@ -524,3 +531,227 @@ cursor, and animations. Listed as operator checks; a test does not mark them don
   button/eligibility path is in scope. Use a simple flag for the reference map.
 - Equipment slot namespace vs backpack in bag 0: pick the scheme in section 4
   and keep it consistent across backend and tests.
+## 15. Loot reference as built
+
+Code: `scripts/testkit/lootref/` (11 Galaxy modules, 2845 lines), layout and
+textures from `build.py` and `textures.py`. The harness replaces
+`scripts/app` of a built-map copy with these modules and stand-ins. It never
+ships.
+
+- Layout (`LootBags.SC2Layout`, `GameUI/UIContainer/FullscreenUpperContainer`):
+  one draggable Button per bag (`LootBag0..4`, `LootDoll`), GripOpen /
+  GripClosed cursors, rounded 50 % fill. Each slot is a fixed `Face{i}` in its
+  bag and a top-level draggable Button `{bag}Slot{i}` (Icon, Count), shown only
+  while it holds an item, pinned to its face. Slot Buttons have no drag
+  cursors yet (R-ITEM-52). Tooltip `LootTip`: Fill, Border, Text, priority 900.
+- State: `gv_lootBagItem/Count[p][cid][slot]`, cid 0-4 bags, 5 bank, 6 doll;
+  position `cid*256+slot`; `c_LOOT_PLAYERS = 4`. `loot_data` still holds the
+  loot window, roll, master and history state of sections 3-5.
+- State machine (`loot_ui_sm`, `loot_ui_smev`): IDLE, PICK, DRAG, PANEL.
+  Slot lift = Button Exit plus own face Enter in one tick, outside a 0.25 s
+  quiet window. Release = Click on the dragged Button; the target comes from
+  the Enter ring before it. Panel lift = adjacent same-tick frame Exit/Enter.
+  Supersedes the section 14 drop rule.
+- Known limits (one operator, recordings 3-8): no reliable panel-drag start
+  signal; a panel drag without a frame hover first, or over other bags'
+  title or border, can still raise the wrong bag. The tooltip row count is a
+  word-wrap estimate (`c_LOOT_TIP_CHARS = 23`); the script cannot measure text.
+- Verified in game: dragdrop, slotui, tooltip.
+
+## 16. Main-map port (draft)
+
+Implements REQ-LOOT-UI (R-ITEM rows). Open points: REQ-LOOT-UI 9. Nothing
+here is built. Work order: 16.3-16.5 first (catalogue,
+weapons, drops), then 16.6-16.8 (UI port).
+
+### 16.1 Placement
+
+- Galaxy: `scripts/app/systems/items/` (data, backend, effects, weapons,
+  drops, slot steps, save) and `scripts/app/ui/items/` (panels, tooltip, state
+  machine, input, hotbar, loot bag), included from `scripts/app/main.galaxy`.
+  512-line limit per file.
+- Layout and textures: a mapgen step `scripts/mapgen/item_ui.py` with
+  `apply`/`check`, registered in `scripts/mapbuild/layers.py` and
+  `validate.py`, as `hurt_textures` is. The lootref `build.py` and
+  `textures.py` import from it, so both maps build one layout.
+- Dropped: loot window paging, rolls, master loot, history, money, the bank
+  (cid 5, never shown), every WoW item.
+
+### 16.2 Containers
+
+| cid | Container | Slots | Unlock (minerals = gas) |
+| --- | --- | --- | --- |
+| 0 | Hero Backpack | 8 → 24, steps of 4 | 1K, 2.5K, 5K, 10K |
+| 1..6 | Squad member bag, by squad seat | 4 → 8, steps of 1 | 1K, 2.5K, 5K, 10K |
+| 7 | Equipment: 14 armor (Head open, no pieces yet) + 5 weapon | 19 | weapons 2-5: 1K, 2.5K, 5K, 10K |
+| 8 | Crate loot bag (transient) | 6 | none |
+| 9 | Hotbar links (point at cid 0 slots) | 5 | none |
+
+- Arrays `[c_ITEM_PLAYERS][10][24]`, `c_ITEM_PLAYERS` = hero seats (8).
+- One price function, as `gf_SquadSeatMin`. Buying uses the squad seat
+  confirm (`c_SQUAD_ASK_BUY`). Locked slots show a lock face.
+- An item instance: def id, count, quality, up to 4 modifier ids and values.
+  Weapons need the modifier fields; other items leave them empty.
+
+### 16.3 Item catalogue and effects
+
+- One table, `systems/items/item_data.galaxy`: id, name, icon, flags
+  (Equipable 1, Usable 2, Consumable 4, Stackable 8, Modifier 16, Squad 32),
+  slot kind, stack cap, quality, effect id, amount, text.
+- Med Kit / Energy Pack: `UnitSetPropertyFixed` life / energy, clamped.
+- Grenade ammo: `gv_grenadeAmmo[p][type]`, capacity 3 (fixed), checked in
+  the throw path of `systems/upgrades/grenade` beside the
+  cooldown. Refill adds 1 per type up to capacity.
+- Field Scanner: a target mode (as the grenade aim), then `ScannerSweep`
+  issued by a hidden caster of the player at the point.
+- Costume: actor model swap on the hero plus a custom behavior
+  `SCOBADisguise` (a `PermanentlyCloaked` copy, `StateFlags Cloak`): the
+  probe showed enemies do not acquire a cloaked hero;
+  `c_unitStateTargetable` false does not stop them (16.10). No cloak shader: the unit actor draws the shimmer from its
+  `CloakModel` and `CloakTransitionArray` (core `actordata.xml`, the
+  generic unit actor); the hero actors get empty ones, or the disguise
+  model actor carries none. A probe checks acquisition stays 0 with the
+  shader off; the look is an operator check. Ends on attack, damage or 30 s.
+- Armor (R-ITEM-26 to 28, 111 to 113): an armor instance stores slot kind,
+  base armor and up to 3 extra stats (id, value), rolled at creation by
+  quality, no repeats. On every equip change the totals are summed and
+  capped (Movement Speed 30 %, Damage Reduction 40 %), then applied:
+  - armor: a stacking behavior, one stack per point;
+  - Max Life %, Max Energy, Movement Speed %: unit properties set from
+    the hero's base values (the progression stats already scale them;
+    the item total multiplies after them);
+  - Life Regen: added to the R-PROG-11 regen (amended there);
+  - Energy Regen %: on the R-PROG-81 base;
+  - Damage Reduction %: in the damage hook (systems/hurt).
+  Unequip removes the piece's part. A test reads each engine value after
+  equip and after unequip.
+- Squad items: deferred (O-ITEM-21). The bag is per seat: `cid 1..6`
+  follows the seat index, never the unit. Member Med Kit: auto-use below
+  35 % life, checked on the squad tick.
+- Kerrigan: the Equipment Panel hides the weapon row.
+
+### 16.4 Weapons
+
+- Base: stock `Specter` (AGR-14 Gauss Rifle). Its data is read from the game
+  storage first; Tosh keeps the hero mechanics (magazine,
+  recoil, Attack & Cooldown).
+- Active weapon (Shift + 1-5) applies its modifiers through catalog
+  overrides per player (`CatalogFieldValueSet` on a per-player weapon copy)
+  or behaviors. Range, Period and the damage Amount change per player at
+  run time (probe 16.10).
+- Range: weapon range (and the gates of R-USC-14). Rate of fire: period =
+  60 / (base RPM + bonus). Reload: the reload cast time. Magazine:
+  `systems/weapons/magazine` capacity. Damage %: the damage effect.
+  Recoil %: `systems/weapons/recoil` amplitude. Crit and Crushing Blow:
+  rolled in the shot hook (Tosh's shot effect already runs in script);
+  crushing removes 25 % of current life.
+
+### 16.5 Drops
+
+- Timer 90 s. Point: random pathable point (`PathingType` check, retries).
+- Fall: the hero drop pod path (SPEC-HERO-DROP, `pod_birth`, `podimpact`)
+  with a new pod type. Marker: a pulsing stock ability range splat at the
+  point: `AOEPreTargetGroundUnitProtoss`. Landing: `PingCreate` with a
+  special model, to every player.
+- Crate: `SMArmorySpiderMinePHCrate`, 1000 life, hostile owner. 4
+  `HunterKiller` from the nearest enemy base, ordered to attack the crate.
+- Open: the Hire / Order button (systems/hire) gets a third label "Open"
+  for a crate target, Ctrl + E. Open fills cid 8 with 3-6 rolled items and
+  shows the loot bag; the crate dies. Every item moves to the opener's
+  Backpack at once; items that do not fit are lost. The bag only shows
+  what came and keeps nothing (R-ITEM-126). A crate killed by the Hunter
+  Killers drops nothing (R-ITEM-127).
+
+### 16.6 Panels
+
+- Backpack, squad bags, Equipment Panel, loot bag, hotbar: lootref frames
+  (draggable Buttons, faces, top-level slot Buttons).
+- Equipment Panel: left column 7, right column 7, weapon row below, model in
+  the middle. Model: a portrait (`PortraitCreate`, `ToshSCOBA`, idle anim),
+  shown in-game (16.10). It needs a camera that frames the whole hero
+  (`PortraitSetCamera`); the operator judges it once built. Turning: a
+  turn-left and a turn-right button under the model, WoW classic
+  `CharacterModelFrameRotateLeftButton/RightButton`;
+  held, they turn the portrait actor each tick. A drag over the model went
+  to the scene (operator test, 16.10), and the engine gives no pointer
+  position over UI frames, so drag turning is dropped.
+- Slot Buttons get `DragHoverCursor GripOpen` and `DragCursor GripClosed`
+  (R-ITEM-62), in the lootref build too.
+
+### 16.7 Input
+
+- I: toggle all (Backpack, Equipment, squad bags). B: Backpack only. No
+  main-map trigger uses I or B today.
+- Esc, Space: `ui/panels_close` closes the item panels.
+- Inventory button: map-side slot 1 (`ui/hud_buttons`, above the mode
+  toggle), acts as I.
+- 1-5: hotbar use. Shift + 1-5: weapon slot. The hero's control groups are
+  cleared so 1-5 recall nothing; a probe records what the engine does.
+
+### 16.8 Persistence
+
+- `systems/progress/hero_save`: a new section with every container slot
+  (item, count, quality, modifiers), the expansion steps and the hotbar links.
+  The bank version goes up; an old save loads with empty items.
+
+### 16.9 Tests
+
+- Profile `items` on the main map. Groups: `catalog`, `effects` (life,
+  energy, ammo, scan unit, costume targetability), `weapons` (each modifier
+  changes the engine value; crit and crush counted over many shots, wide
+  windows), `drops` (timer, crate, Hunter Killer orders, Open), `expand`
+  (prices, refusals), `equip` (slot kinds, only armor in body slots, Head
+  open with no item made for it, Tosh only, Kerrigan without weapon row), `armor` (each extra
+  stat changes its engine value, caps hold, unequip restores), `keys`
+  (I, B, 1-5, Shift + 1-5), `save` (save, reload, compare), `isolation`.
+- Every group has negative cases. The `loot` profile stays the fast UI test
+  bed.
+- Operator checks: panel look, model look and turn, cursors, tooltip, pod
+  marker, ping.
+
+### 16.10 Probe results (profile `itemprobe`)
+
+Raw engine data, one run per group unless named. Probes: raw engine values,
+behaviour unverified. Harness: `scripts/testkit/galaxy/probe/itemprobe.galaxy`, profile
+`scripts/testkit/profiles/itemprobe/`, host input `host.py`.
+
+- Offline (game storage extract, `SC2RES/extract`):
+  - `Specter` (liberty campaign `weapondata.xml`): Range 6, Period 2,
+    DamagePoint 0.083, Backswing 1.167, effect `SpecterU` (damage 15,
+    +5 vs Armored). Name "AGR-14 Gauss Rifle".
+  - Marker candidate: model `AOEPreTargetGroundUnitProtoss`
+    (`Assets\UI\Feedback\AOEPreTargetUnitProtoss`). No Terran variant in
+    storage. Its look is an operator check.
+- `catalog`, `CatalogFieldValueSet`
+  per player works at run time on Tosh's weapon and `ToshU`:
+  - Range 12 → 16: `UnitWeaponRange` 14 → 18 (the engine adds 2).
+  - Period 0.15 → 0.6: `UnitWeaponPeriod` 2.398 → 9.601 (x4, the value is
+    in game loops). Shots in 3 s: 20 → 8.
+  - Amount 1 → 10: `UnitWeaponDamage` 1-4 → 10-13. Life lost per shot on a
+    Zergling: 43/20 → 91/8.
+  - Player 2 kept 12 and 1 (per-player). Restore gives the stock values back.
+- `target`, An enemy Marine at 5:
+  - `UnitSetState(c_unitStateTargetable, false)`: no effect. The Marine
+    acquired the hero (1), hit it 4 times, 16 damage.
+  - Behavior `PermanentlyCloaked` (core): acquired 0, hits 0, damage 0,
+    `c_unitStateCloaked` true. The Costume uses a cloak behavior.
+    How the cloak shimmer looks under a disguise model is an operator check.
+- `model`
+  - `PortraitCreate` with `ToshSCOBA`: id, actor and visible true. The
+    operator saw the model in the frame (screenshot): the default
+    camera is too close (torso only). The panel needs a portrait camera.
+  - A model link that does not exist also gives an actor: actor presence
+    does not prove the model loaded.
+  - A `c_triggerControlTypeUnitModel` dialog item is created (id 631).
+  - The marker model creates an actor.
+  - World `MouseMoved` events fire during a left drag over the portrait,
+    with UI x: mouse target on 21 and 24 events; off 2 and 54. Not stable
+    between runs. One portrait dialog-control event per phase. Operator
+    test: the drag did not turn anything; the scene behind took
+    it. Drag turning is dropped for turn buttons (16.6).
+- `keys`
+  - Real 1 and Shift+1 fire their key triggers (3 and 1).
+  - The selection stays on the hero in every phase. `UnitSelect` of another
+    unit did not take: the map holds the hero selection. Pressing 1 with
+    group 1 holding a Marine did not select it. 1-5 are free for the
+    hotbar in the main map; no control group recall was seen.

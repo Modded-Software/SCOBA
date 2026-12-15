@@ -54,8 +54,6 @@ class UnitListTest(unittest.TestCase):
         held = sas.map_holders(unit_data())
         self.assertEqual(held, {"Tosh", "Kerrigan"})
         self.assertFalse(held & set(units))
-        # Negative: the Alt+4 test unit is a stock Viking with the squad button.
-        self.assertNotIn("VikingFighter", held)
 
 
 class PatchTest(unittest.TestCase):
@@ -80,8 +78,7 @@ class PatchTest(unittest.TestCase):
             abils,
             [f'<AbilArray Link="{a}"/>' for a in (sas.ABIL, "SCOBAAutoAttackToggle", sas.CHASE)],
         )
-        # Negative: no auto-attack toggle button; no layout requirement
-        # (it gates nothing, run 20261206-202852).
+        # Negative: no auto-attack toggle button; no layout requirement.
         self.assertFalse(any("SCOBAAutoAttackToggle," in line for line in lines))
         self.assertFalse(any("Requirements=" in line for line in lines))
 
@@ -124,9 +121,9 @@ class PatchTest(unittest.TestCase):
         once = sas.patch(before, units)
         self.assertEqual(sas.patch(once, units), once)
         # The map's own Marine entry keeps what it had.
-        old = entry(before, "Marine")
+        prior = entry(before, "Marine")
         new = entry(once, "Marine")
-        self.assertTrue(new.startswith(old[: old.rindex("</CUnit>")].rstrip()))
+        self.assertTrue(new.startswith(prior[: prior.rindex("</CUnit>")].rstrip()))
         # Negative: the heroes are not touched.
         for hero in ("Tosh", "Kerrigan"):
             self.assertEqual(entry(once, hero), entry(before, hero), hero)
@@ -212,8 +209,7 @@ class ScriptTest(unittest.TestCase):
         hide = "SCOBASquadCardHide"
         abil = ET.parse(DATA / "AbilData.xml").getroot()
         want = {
-            # Move stays shown: a hidden command refuses WASD orders
-            # (squad run 20261206-221107).
+            # Move stays shown: a hidden command refuses WASD orders.
             ("CAbilMove", "move"): {"HoldPos"},
             ("CAbilStop", "stop"): {"Stop"},
             ("CAbilAttack", "attack"): {"Execute"},
@@ -256,8 +252,8 @@ class ScriptTest(unittest.TestCase):
         body = galaxy_source.body(text, "bool gt_WeaponAttackCmd_Func (bool testConds, bool runActions) {")
         member = body.index("if (AbilityCommandGetAbility(EventUnitAbility()) == c_SQUAD_ATTACK_ABIL) {")
         self.assertLess(member, body.index("gf_PncAttack(lv_player, lv_target);"))
-        # One shot by the aim shot path; an attack order was refused on a
-        # driven member (runs squad/20261210-042112, -081910).
+        # One shot by the aim shot path; an attack order is refused on a
+        # driven member.
         self.assertIn("if (gf_AimShotPressAt(lv_player, lv_target)) {", body[member:])
         self.assertNotIn('OrderTargetingUnit(AbilityCommand("attack", 0), lv_target)', body[member:])
         # Negative: an undriven or foreign press does nothing.

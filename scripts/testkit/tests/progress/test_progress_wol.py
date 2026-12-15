@@ -31,7 +31,7 @@ def section(hero: str, **changes: BankValue) -> BankSection:
         for a in wol.ABILS:
             out[f"{t}{a}Has"] = True
             out[f"{t}{a}On"] = on
-        for o in wol.OLD:
+        for o in wol.EXCLUDED:
             out[f"{t}{o}Has"] = False
     out.update(
         mind0Energy1000=100000,
@@ -67,7 +67,7 @@ class WolChecks(unittest.TestCase):
         wol.check_wol(checks)
         self.assertGreater(checks.failures, 0)
 
-    def test_old_skill_fails(self) -> None:
+    def test_excluded_skill_fails(self) -> None:
         self.assertEqual(run(afterNovaHas=True), 1)
         self.assertEqual(run(beforeSiphonHas=True), 1)
 

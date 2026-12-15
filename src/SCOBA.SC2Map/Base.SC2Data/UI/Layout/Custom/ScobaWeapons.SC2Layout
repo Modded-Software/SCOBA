@@ -17,37 +17,43 @@
         <Visible val="false"/>
     </Frame>
 
-    <!-- The weapon numbers sit right above their command card buttons, not on
-         them (operator 2026-12-12). Same horizontal place as the button, shifted
-         up by the label height; the / separator stands between the two. -->
-    <Frame type="Label" name="ScobaWeaponCountAboveTemplate">
-        <Anchor side="Top" relative="$parent" pos="Min" offset="-44"/>
-        <Anchor side="Bottom" relative="$parent" pos="Min" offset="-4"/>
-        <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
-        <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
-        <Style val="SCOBAWeaponCount"/>
-        <RenderPriority val="517"/>
-        <AcceptsMouse val="false"/>
-        <Visible val="false"/>
-    </Frame>
-
-    <Frame type="CommandButton" name="GameUI/UIContainer/ConsoleUIContainer/CommandPanel/CommandButton00" file="GameUI">
-        <Frame type="Label" name="ScobaAmmoLabel" template="ScobaWeapons/ScobaWeaponCountAboveTemplate"/>
+    <!-- The numbers are children of ConsoleUIContainer, not of the buttons: a
+         CommandButton clips its children, so a label above the button never
+         drew (operator 2026-12-14). Anchored to the buttons, they sit above them
+         reading as one line "16/30": loaded right-aligned to the slash, capacity
+         left-aligned after it, baselines at the bottom. -->
+    <Frame type="Frame" name="GameUI/UIContainer/ConsoleUIContainer" file="GameUI">
+        <Frame type="Label" name="ScobaAmmoLabel">
+            <Anchor side="Top" relative="$parent/CommandPanel/CommandButton00" pos="Min" offset="-52"/>
+            <Anchor side="Bottom" relative="$parent/CommandPanel/CommandButton00" pos="Min" offset="-4"/>
+            <Anchor side="Left" relative="$parent/CommandPanel/CommandButton00" pos="Min" offset="-40"/>
+            <Anchor side="Right" relative="$parent/CommandPanel/CommandButton00" pos="Max" offset="-8"/>
+            <Style val="SCOBAWeaponAmmo"/>
+            <RenderPriority val="517"/>
+            <AcceptsMouse val="false"/>
+            <Visible val="false"/>
+        </Frame>
         <Frame type="Label" name="ScobaSlashLabel">
-            <Anchor side="Top" relative="$parent" pos="Min" offset="-44"/>
-            <Anchor side="Bottom" relative="$parent" pos="Min" offset="-4"/>
-            <Anchor side="Left" relative="$parent" pos="Max" offset="-12"/>
-            <Anchor side="Right" relative="$parent" pos="Max" offset="12"/>
-            <Style val="SCOBAWeaponCount"/>
+            <Anchor side="Top" relative="$parent/CommandPanel/CommandButton00" pos="Min" offset="-52"/>
+            <Anchor side="Bottom" relative="$parent/CommandPanel/CommandButton00" pos="Min" offset="-4"/>
+            <Anchor side="Left" relative="$parent/CommandPanel/CommandButton00" pos="Max" offset="-16"/>
+            <Anchor side="Right" relative="$parent/CommandPanel/CommandButton00" pos="Max" offset="16"/>
+            <Style val="SCOBAWeaponSlash"/>
             <RenderPriority val="517"/>
             <AcceptsMouse val="false"/>
             <Visible val="false"/>
             <Text val="/"/>
         </Frame>
-    </Frame>
-
-    <Frame type="CommandButton" name="GameUI/UIContainer/ConsoleUIContainer/CommandPanel/CommandButton01" file="GameUI">
-        <Frame type="Label" name="ScobaClipLabel" template="ScobaWeapons/ScobaWeaponCountAboveTemplate"/>
+        <Frame type="Label" name="ScobaClipLabel">
+            <Anchor side="Top" relative="$parent/CommandPanel/CommandButton01" pos="Min" offset="-52"/>
+            <Anchor side="Bottom" relative="$parent/CommandPanel/CommandButton01" pos="Min" offset="-4"/>
+            <Anchor side="Left" relative="$parent/CommandPanel/CommandButton01" pos="Min" offset="12"/>
+            <Anchor side="Right" relative="$parent/CommandPanel/CommandButton01" pos="Max" offset="16"/>
+            <Style val="SCOBAWeaponClip"/>
+            <RenderPriority val="517"/>
+            <AcceptsMouse val="false"/>
+            <Visible val="false"/>
+        </Frame>
     </Frame>
 
     <!-- The grenade button (REQ-WEAPONS R-WPN-50, 54): a map-drawn frame over

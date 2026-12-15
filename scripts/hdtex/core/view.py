@@ -133,7 +133,7 @@ class OwnerState(Shown):
     # The package holds the bake the owner shows (its own or one below);
     # `held` says it holds this one as it is (SPEC-VIEWER 17.6.1).
     packaged: bool
-    # Whose bake the owner shows: the In game tile names it (O-VSPEC-7).
+    # Whose bake the owner shows: the In game tile names it.
     baker: Baker | None
 
 
@@ -343,7 +343,7 @@ type CurrentSha = Callable[[str, str], str | None]
 
 
 def _serving(owner: Owner, baked: Bakes) -> tuple[str, Bake | None]:
-    """The bake the owner shows: its own, else the nearest below that has one (O-VSPEC-7)."""
+    """The bake the owner shows: its own, else the nearest below that has one."""
     bake = baked.owners.get(owner.id)
     if bake is not None:
         return owner.id, bake
@@ -378,7 +378,7 @@ def owner_state(
     """The state of one owner: its skins, what it shows now, its bake (SPEC-VIEWER 17.2).
 
     `held` and `packaged` follow the bake the owner shows: its own, else the
-    nearest bake below (O-VSPEC-7, operator 2026-11-29). `held` also compares
+    nearest bake below. `held` also compares
     the packaged file's hash with the variant file's hash now, so a bake
     modified outside the editor since the build reads not held (R-VIEW-131,
     B19). `current_sha(asset, variant)` gives that hash now; None skips the

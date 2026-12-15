@@ -116,7 +116,7 @@ def check_haste(checks: Checks) -> None:
     left = checks.num(s, "", "afterLeft1000")
     ok = left is not None and (HASTE_SECONDS - 1) * 1000 <= left <= HASTE_SECONDS * 1000
     _ok(checks, s, "haste lasts 15 s", ok, f"left1000={left}")
-    # Negative: after the buff the walk is back to its old speed.
+    # After the buff the walk returns to its base speed.
     checks.eq(s, "end", "HydraliskFrenzy", 0)
     checks.eq(s, "end", "Speed1000", before)
 

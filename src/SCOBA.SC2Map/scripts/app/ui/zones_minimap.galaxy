@@ -11,8 +11,9 @@
 
 const string c_ZONE_FLAG_IMAGE = "Ico\\ScobaZoneFlag.dds";
 const string c_ZONE_MINIMAP_FRAME = "UIContainer/ConsoleUIContainer/MinimapPanel";
-const int c_ZONE_MINIMAP_SIZE = 300;      // px a side, ScobaMinimap.SC2Layout
-const int c_ZONE_FLAG_SIZE = 28;          // px a side (operator 2026-12-03: 20 too small)
+const int c_ZONE_MINIMAP_SIZE = 270;      // terrain px a side, 90% of the 300 panel (operator 2026-12-14)
+const int c_ZONE_MINIMAP_INSET = 15;      // panel offset centring the terrain; ScobaMinimap.SC2Layout
+const int c_ZONE_FLAG_SIZE = 25;          // px a side, 90% of 28 (operator 2026-12-03: 20 too small)
 const int c_ZONE_LOOK_NONE = 0;
 const int c_ZONE_LOOK_CONTESTED = 1;
 const int c_ZONE_LOOK_OWN = 2;
@@ -100,8 +101,8 @@ void gf_ZoneFlagPlace (int lp_zone) {
     // Screen y grows downward, map y upward.
     int lv_y = c_ZONE_MINIMAP_SIZE - gf_ZoneMinimapPx(PointGetY(lv_c), PointGetY(lv_lo), lv_h, lv_span);
 
-    gv_zoneFlagX[lp_zone] = lv_x - c_ZONE_FLAG_SIZE / 2;
-    gv_zoneFlagY[lp_zone] = lv_y - c_ZONE_FLAG_SIZE / 2;
+    gv_zoneFlagX[lp_zone] = c_ZONE_MINIMAP_INSET + lv_x - c_ZONE_FLAG_SIZE / 2;
+    gv_zoneFlagY[lp_zone] = c_ZONE_MINIMAP_INSET + lv_y - c_ZONE_FLAG_SIZE / 2;
 }
 
 // The layout frame of a zone and viewing team: ScobaZoneFlag<z><T|Z>.

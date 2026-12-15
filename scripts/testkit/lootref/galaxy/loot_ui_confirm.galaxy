@@ -2,8 +2,8 @@
 // Destroy on a ground drop (operator 2026-12-13: "destroy after a confirm
 // dialog"). A drag released outside every bag leaves the item where it was
 // and asks; only "Destroy" removes it. WoW StaticPopup DELETE_ITEM. Also the
-// drop aftermath used by loot_ui_drag: the slot Button re-pin and the
-// refused-drop error line.
+// move aftermath used by loot_ui_sm: the slot Button re-pin and the
+// refused-move error line. The state machine opens and closes the dialog.
 
 int gv_lootConfirmDialog;
 int gv_lootConfirmLabel;   // "Destroy this item?"
@@ -119,7 +119,8 @@ int gf_LootSlotsRehome (int lp_player) {
             lv_open = gf_LootCidOpen(lp_player, lv_cid);
             for (lv_slot = 0; lv_slot < gv_lootSlots[lv_cid]; lv_slot += 1) {
                 lv_btn = gv_lootBagSlotBtn[lv_cid][lv_slot];
-                lv_on = lv_open && gv_lootBagItem[lp_player][lv_cid][lv_slot] > 0;
+                // The visibility rule of gf_LootSlotShow.
+                lv_on = lv_open && (gv_lootBagItem[lp_player][lv_cid][lv_slot] > 0 || gv_lootPick[lp_player] >= 0);
                 if (DialogControlGetRelativeControl(lv_btn, lp_player) != gv_lootBagFace[lv_cid][lv_slot] || DialogControlGetOffsetX(lv_btn, lp_player) != 0 || DialogControlGetOffsetY(lv_btn, lp_player) != 0 || DialogControlIsVisible(lv_btn, lp_player) != lv_on) {
                     lv_bad += 1;
                 }

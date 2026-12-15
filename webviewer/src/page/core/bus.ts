@@ -30,7 +30,7 @@ export interface ViewerEvents {
   'landmarks-changed': { list: readonly Landmark[]; selected: number | null };
   /** The camera moved. */
   'camera-changed': { camera: Readonly<CameraState> };
-  /** A variant, a skin or a bake of a game's dataset changed (SPEC-VIEWER 17, R-VIEW-109). */
+  /** A variant, a skin or a bake of a game's dataset changed (SPEC-VIEWER 17). */
   'textures-changed': { game: string; dataset: string };
   /** An item's skin was set (core/skins.ts set): the texture window on it counts its picks against it (R-VIEW-133). */
   'skin-set': { item: Item };

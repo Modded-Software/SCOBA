@@ -159436,7 +159436,7 @@
    "actorScale": [
     3.0,
     3.0,
-    3.0
+    6.0
    ],
    "actors": [
     "SensorTower",
@@ -159450,7 +159450,7 @@
    "files": [
     "Assets\\Buildings\\Terran\\SensorTower\\SensorTower.m3"
    ],
-   "inputs": "ba6fdd4ba5bd7524e656a0332073786260a10bf84b1a755caade562f38914134",
+   "inputs": "9ca79e61fd723d8fe0d088c6e535b24cc84765e764f273958ea9026c2197fb1c",
    "m3": "Assets\\Buildings\\Terran\\SensorTower\\SensorTower.m3",
    "model": "SensorTower",
    "modelScale": [
@@ -159464,40 +159464,40 @@
     "BuildingEx",
     "Building"
    ],
-   "reach": 2.5867,
+   "reach": 5.1121,
    "scale": [
     3.0,
     3.0,
-    3.0
+    6.0
    ],
    "shapes": [
     {
      "a": [
       0.0,
       0.0,
-      1.8223
+      3.6447
      ],
      "b": [
       0.0,
       0.0,
-      8.336
+      16.672
      ],
      "k": "capsule",
-     "r": 2.008
+     "r": 4.0161
     },
     {
      "c": [
       0.0598,
       -0.0141,
-      3.8184
+      7.6369
      ],
      "k": "sphere",
-     "r": 2.5253
+     "r": 5.0507
     }
    ],
    "source": "fuzzy",
-   "zmax": 10.344,
-   "zmin": -0.1857
+   "zmax": 20.6881,
+   "zmin": -0.3714
   },
   "Sentry": {
    "actor": "Sentry",

@@ -213,10 +213,11 @@ class UnitFieldsTest(unittest.TestCase):
         self.assertLess(config.turn_factor(12.0), 1.0)
 
     def test_no_ground_unit_of_the_profile_floors_its_speed(self) -> None:
-        # Negative: a Speed floor on a ground unit would be dead text (its
-        # speed is not written); the Queen's floor of 2 left on 2026-12-08.
+        # A Speed floor on a ground unit would be dead text (its speed is not written).
         units = json.loads(config.PROFILES.read_text(encoding="utf-8"))["profiles"]["melee_units"]["units"]
-        self.assertNotIn("Speed", units["Queen"]["floor"])
+        for name, unit in units.items():
+            if not unit.get("air"):
+                self.assertNotIn("Speed", unit.get("floor", {}), name)
 
     def test_flying_height_scales(self) -> None:
         got = {f.tag: f.attr("value") for f in extra_fields(self.units, "Ship", rule(4.0, air=True))}

@@ -52,7 +52,7 @@ def check_recoil(checks: Checks) -> None:
     checks.eq(RECOIL, "burst", "ShotCount", 8)
     checks.between(RECOIL, "burst", "Spread10000", 338, 346)
     checks.false(RECOIL, "burst", "Deviated")
-    # R-WPN-32 negative: shooting must not shake the camera. The aim is locked on
+    # Negative: shooting must not shake the camera. The aim is locked on
     # a stationary enemy (gf_WpLook sets pitch/yaw instantly), so the burst leaves
     # the engine camera pitch and yaw exactly where the pre snap read them.
     checks.moved(RECOIL, _step("CamPitch1000", "pre", "burst"), 0)

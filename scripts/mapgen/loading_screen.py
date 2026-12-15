@@ -45,7 +45,7 @@ TIP = "LoadingScreen/Tip"
 # The custom loading layout MapInfo names (R-LOAD-8), as a DescIndex path.
 LAYOUT = "UI/Layout/Custom/ScobaLoading.SC2Layout"
 FIELDS = ("DocInfo/Name", "DocInfo/Author", "DocInfo/DescShort", "DocInfo/DescLong", TIP)
-# Words of the texts before 2026-11-26 (R-LOAD-3).
+# Words the loading screen texts must not hold.
 STALE = (
     "Outbreak",
     "PAGE UP",

@@ -150,8 +150,7 @@ class SourceTests(unittest.TestCase):
         firing = galaxy_source.body(self.module, "bool gf_AimClearFiring (")
         self.assertIn("gv_tpsPressed[lp_player]", firing)
         self.assertIn('UnitOrderHasAbil(lv_hero, "attack")', firing)
-        # The gate no longer needs the UI target: shooting a friendly never
-        # sets it (operator 2026-12-11).
+        # The gate does not depend on the UI target.
         self.assertNotIn("gv_unitTarget", firing)
 
     def test_the_line_of_fire_comes_from_the_aim_not_the_ui_target(self) -> None:

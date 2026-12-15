@@ -1,7 +1,7 @@
 # REQ-LAUNCH-DIALOG: Launch Dialog of the Dock Icons
 
-**Date:** 2026-11-26
-**Status:** Asked by the operator on 2026-11-26. In the agent's words rather than a
+
+**Status:** Asked by the operator. In the agent's words rather than a
 quote: a click on a SCOBA dock icon shows a GNOME dialog with the progress
 and a visible log of the build and the launch. It stays open when errors
 show. It is helpful and it answers at once.
@@ -25,7 +25,7 @@ Out of scope:
 ## 2. Definitions
 
 - **Entry**: one desktop entry or one of its actions.
-- **Command**: what an entry ran before this change: `scripts/playtest.sh
+- **Command**: what an entry runs: `scripts/playtest.sh
   launch`, `scripts/playtest.sh launch-built` or `scripts/launch-editor.sh`.
 - **Launcher log**: the file a launcher appends to, `launcher.log` or
   `editor.log` in `~/.local/state/scoba/`.
@@ -57,8 +57,8 @@ Out of scope:
 | R-DLG-14 | The dialog MUST stay usable under a flood of output. A run of 30 000 lines MUST show its end within 20 s. |
 | R-DLG-15 | The installers MUST fail before they write an entry when the dialog cannot load. `make deps-check` MUST report the dialog's toolkit. |
 | R-DLG-16 | The dialog MUST use what GNOME ships: `gjs`, GTK 4 and libadwaita. |
-| R-DLG-17 | Operator 2026-12-02: the right-click menu of `SCOBA` and `SCOBA FG` MUST offer two more instant launches (no build), one at 1280x800 and one at 1920x1200, both in a window with no frame. The other entries MUST keep the framed 1920x1080 window. |
-| R-DLG-18 | Operator 2026-12-07: the right-click menu of `SCOBA FG` MUST include instant launches (no build) at 720p (1280x720), 1080p (1920x1080) and 1200p (1920x1200), with the game on GPU 1 (`0000:09:00.0`) and frame generation on GPU 0 (`0000:03:00.0`), the defaults. The agent's reading (the operator's words are only the line above): the three launches have no frame, as the sizes of R-DLG-17; 1200p is the 1920x1200 launch of R-DLG-17 under a name with its height; the 1280x800 launch and `Instant Launch (no build)` stay; `SCOBA` and `SCOBA CRT` keep their menu. |
+| R-DLG-17 | The right-click menu of `SCOBA` and `SCOBA FG` MUST offer two more instant launches (no build), one at 1280x800 and one at 1920x1200, both in a window with no frame. The other entries MUST keep the framed 1920x1080 window. |
+| R-DLG-18 | The right-click menu of `SCOBA FG` MUST include instant launches (no build) at 720p (1280x720), 1080p (1920x1080) and 1200p (1920x1200), with the game on GPU 1 (`0000:09:00.0`) and frame generation on GPU 0 (`0000:03:00.0`), the defaults. The agent's reading (the operator's words are only the line above): the three launches have no frame, as the sizes of R-DLG-17; 1200p is the 1920x1200 launch of R-DLG-17 under a name with its height; the 1280x800 launch and `Instant Launch (no build)` stay; `SCOBA` and `SCOBA CRT` keep their menu. |
 
 ## 4. Acceptance
 
@@ -76,7 +76,6 @@ Out of scope:
 
 | ID | Point |
 | --- | --- |
-| O-DLG-1 | Closed 2026-12-07 (REQ-BUILD R-BLD-30): the build steps are the nine build layers, each started by its marker line. |
 | O-DLG-2 | The time left comes from the last good run. A first run uses the measured layer times of SPEC-BUILD 6.3 (R-BLD-31). |
 | O-DLG-3 | The error lines of Wine (`err:` channels) are not counted: they show on every good start. |
 

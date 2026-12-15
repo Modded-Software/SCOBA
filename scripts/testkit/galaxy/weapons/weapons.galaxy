@@ -18,6 +18,7 @@ bool gt_WeaponsTest_Func (bool testConds, bool runActions) {
     BankSave(gv_dbgBank);
     if (gf_DbgGroup("magazine")) {
         gf_WpMagazine();
+        gf_WpAmmoPad();
     }
     if (gf_DbgGroup("reload")) {
         gf_WpReload();

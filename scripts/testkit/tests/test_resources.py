@@ -355,8 +355,6 @@ class GasScanTest(unittest.TestCase):
         self.assertIn(f'<Radius value="{math.hypot(3, 2.55):.4f}"/>', shape)
         self.assertLess(max(math.hypot(x, y) for x, y in points), 4.0)
         self.assertEqual(max(max(abs(x), abs(y)) for x, y in points), 3.0)
-        # The cut line is |x| + |y| = 6 - cut: the corner sub-cell centre (2.75, 2.75) is inside.
-        self.assertLess(2.75 + 2.75, 6 - 0.45)
         # Negative: no cut, no shape; a wrong spec is refused.
         for bad in ("sq0", "sq3", "sqx", "round"):
             with self.assertRaises(SystemExit):

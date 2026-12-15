@@ -1,0 +1,97 @@
+// Module: systems/bullet_time
+// Bullet time (REQ-BULLET-TIME, operator 2026-12-15). The ` key toggles:
+// on ramps the game speed down to Slower over 1.5 real seconds, off ramps
+// back to Faster. The operator's SWOOSH.wav plays on the way in, reversed
+// on the way out. The speed is the whole game's: one state, any played
+// seat presses.
+
+const fixed c_BT_RAMP = 1.5;
+const int c_BT_STEPS = 4;
+const int c_BT_SPEED_ON = c_gameSpeedSlower;
+const int c_BT_SPEED_OFF = c_gameSpeedNormal;
+const string c_BT_VINYL_ON = "ScobaBulletTimeVinyl";
+const string c_BT_VINYL_OFF = "ScobaBulletTimeVinylRev";
+
+bool gv_btOn;
+int gv_btFrom;
+int gv_btTo;
+int gv_btStep;
+fixed gv_btRampStart;
+fixed gv_btRampEnd;
+timer gv_btClock;
+timer gv_btRampTimer;
+int gv_btPresses;
+int gv_btTogglesOn;
+int gv_btTogglesOff;
+int gv_btVinylOn;
+int gv_btVinylOff;
+string gv_btSpeedLog;
+trigger gt_BtKey;
+trigger gt_BtRamp;
+
+void gf_BtRampBegin (bool lp_on, int lp_player) {
+    gv_btOn = lp_on;
+    gv_btFrom = GameGetSpeedValue();
+    if (lp_on) {
+        gv_btTo = c_BT_SPEED_ON;
+        gv_btTogglesOn += 1;
+        gv_btVinylOn += 1;
+        SoundPlay(SoundLink(c_BT_VINYL_ON, c_soundIndexAny), PlayerGroupSingle(lp_player), 100.0, 0.0);
+    }
+    else {
+        gv_btTo = c_BT_SPEED_OFF;
+        gv_btTogglesOff += 1;
+        gv_btVinylOff += 1;
+        SoundPlay(SoundLink(c_BT_VINYL_OFF, c_soundIndexAny), PlayerGroupSingle(lp_player), 100.0, 0.0);
+    }
+    gv_btStep = 0;
+    gv_btRampStart = TimerGetElapsed(gv_btClock);
+    gv_btRampEnd = gv_btRampStart;
+    gv_btSpeedLog = "";
+    GameSetSpeedLocked(false);
+    TimerStart(gv_btRampTimer, c_BT_RAMP / IntToFixed(c_BT_STEPS), true, c_timeReal);
+}
+
+bool gt_BtKey_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (!runActions) {
+        return true;
+    }
+    if (!gf_RosterPlayed(lv_p)) {
+        return true;
+    }
+    gv_btPresses += 1;
+    gf_BtRampBegin(!gv_btOn, lv_p);
+    return true;
+}
+
+bool gt_BtRamp_Func (bool testConds, bool runActions) {
+    int lv_d;
+    int lv_v;
+
+    if (!runActions) {
+        return true;
+    }
+    gv_btStep += 1;
+    lv_d = gv_btTo - gv_btFrom;
+    lv_v = gv_btFrom + (lv_d * gv_btStep) / c_BT_STEPS;
+    GameSetSpeedValue(lv_v);
+    gv_btSpeedLog = gv_btSpeedLog + IntToString(lv_v) + " ";
+    gv_btRampEnd = TimerGetElapsed(gv_btClock);
+    if (gv_btStep >= c_BT_STEPS) {
+        TimerPause(gv_btRampTimer, true);
+        GameSetSpeedLocked(true);
+    }
+    return true;
+}
+
+void gf_BulletTimeInit () {
+    gv_btClock = TimerCreate();
+    TimerStart(gv_btClock, 3600.0, true, c_timeReal);
+    gv_btRampTimer = TimerCreate();
+    gt_BtKey = TriggerCreate("gt_BtKey_Func");
+    TriggerAddEventKeyPressed(gt_BtKey, c_playerAny, c_keyGrave, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_BtRamp = TriggerCreate("gt_BtRamp_Func");
+    TriggerAddEventTimer(gt_BtRamp, gv_btRampTimer);
+}

@@ -29,7 +29,7 @@ COST_UNDER = 0.5
 # Armor of a Zergling can take a little of a hit.
 ARMOR_ROOM = 3.0
 ABILS = ("Mind", "Impl")
-OLD = ("Nova", "Siphon")
+EXCLUDED = ("Nova", "Siphon")
 PICKS = 5  # c_PGW_PICKS: the offensive tree up to Implosion
 
 
@@ -60,7 +60,7 @@ def _raw(checks: Checks, s: str) -> None:
     for t in ("impl0", "implNow", "impl1", "mech1"):
         keys += [f"{t}{k}" for k in ("Orders", "OrderImpl", "Cd1000", "Buff", "Visible", "CmdBits", "Stages")]
     for t in ("before", "after"):
-        keys += [f"{t}Type"] + [f"{t}{a}{f}" for a in ABILS for f in ("Has", "On")] + [f"{t}{o}Has" for o in OLD]
+        keys += [f"{t}Type"] + [f"{t}{a}{f}" for a in ABILS for f in ("Has", "On")] + [f"{t}{o}Has" for o in EXCLUDED]
     keys += [f"{t}Energy1000" for t in ("mind0", "mind1", "implAlly", "impl0", "impl1")]
     for t in ("mind0E1", "mind0Ally", "mind1E1", "mind1E2", "mind1Ally", "implE3", "implAlly"):
         keys += [f"{t}Alive", f"{t}Life1000", f"{t}Stun"]
@@ -68,13 +68,13 @@ def _raw(checks: Checks, s: str) -> None:
 
 
 def _abils(checks: Checks, s: str, hero: str) -> None:
-    """The type has both skills in its data; they are off before the picks, on after; no old skill."""
+    """The type has both skills in its data; they are off before the picks, on after; no excluded skill."""
     for t, on in (("before", False), ("after", True)):
         _ok(checks, s, f"{t} type", _v(checks, s, f"{t}Type") == hero, f"got={_v(checks, s, f'{t}Type')} want={hero}")
         for a in ABILS:
             has, got_on = _v(checks, s, f"{t}{a}Has"), _v(checks, s, f"{t}{a}On")
             _ok(checks, s, f"{t} {a}", has is True and got_on is on, f"has={has} on={got_on} want has=True on={on}")
-        for o in OLD:
+        for o in EXCLUDED:
             checks.false(s, "", f"{t}{o}Has")
     checks.eq(s, "", "made", PICKS)
     # Attack single: the hero fires no shot of its own at the targets.

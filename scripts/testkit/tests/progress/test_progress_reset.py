@@ -136,12 +136,12 @@ class ResetChecks(unittest.TestCase):
         self.assertEqual(run(stats={"abilShown": False}), 1)
         self.assertEqual(run(stats={"upgNone": False}), 1)
 
-    def test_old_place_fails(self) -> None:
-        # The first button: top left, 90 x 32, the stock font.
+    def test_wrong_place_fails(self) -> None:
+        # Wrong anchor, size and font.
         self.assertEqual(run(stats={"statsAnchor": 0, "statsY": 10, "statsW": 90, "statsH": 32, "statsStyle": ""}), 5)
 
     def test_click_resets_fails(self) -> None:
-        # The first design: a click reset at once.
+        # A click must not reset at once.
         self.assertEqual(run(stats={"clickLevels": 0, "clickPoints": 5, "clickMinerals": 500, "clickHints": 0}), 4)
 
     def test_hint_on_ctrl_click_fails(self) -> None:
@@ -152,7 +152,7 @@ class ResetChecks(unittest.TestCase):
         self.assertEqual(run(stats={"statsGreen": 100, "statsBlue": 100}), 2)
 
     def test_tip_price_wrong_fails(self) -> None:
-        # The old price, 100 a stat point: 500 for 5.
+        # Wrong price of a stat point: 100 instead of 50.
         self.assertEqual(
             run(stats={"spentTip": tip("Reset Stats", 500, "gives back 5 stat points for 100 minerals each")}), 1
         )
@@ -175,7 +175,7 @@ class ResetChecks(unittest.TestCase):
         self.assertEqual(run(skills={"resetMinerals": 1000}), 1)
 
     def test_level_pool_short_fails(self) -> None:
-        # The old refund: only the 3 points put in, not 9 a level.
+        # A refund of only the 3 points put in, not 9 a level.
         self.assertEqual(run(stats={"lvl4Points": 3}), 1)
 
     def test_level_pool_takes_points_fails(self) -> None:
@@ -258,9 +258,8 @@ class ResetCode(unittest.TestCase):
         # Ctrl comes from the key events, down and up.
         self.assertIn("TriggerAddEventKeyPressed(gt_PanelsResetCtrlDown, c_playerAny, c_keyControl, true", code)
         self.assertIn("TriggerAddEventKeyPressed(gt_PanelsResetCtrlUp, c_playerAny, c_keyControl, false", code)
-        # Negative: the hold is gone; no mouse event drives the reset.
+        # No mouse event drives the reset.
         self.assertNotIn("TriggerAddEventMouseClicked", code)
-        self.assertNotIn("c_RESET_HOLD", code)
 
     def test_included_and_started(self) -> None:
         main = (APP / "main.galaxy").read_text(encoding="utf-8")

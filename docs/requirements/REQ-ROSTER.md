@@ -1,15 +1,15 @@
 # REQ-ROSTER: Player Roster and Multiplayer Seats
 
-**Date:** 2026-11-18
-**Status:** Stated by the operator on 2026-11-18:
+
+**Status:** Stated by the operator:
 
 - up to six players, real multiplayer;
 - each player has their own intro and their own deploy press;
 - lane base owners 9, 11, 12, 10, 13, 14 for lanes 1 to 6;
 - an empty seat keeps its waves and its base AI, and has no hero;
-- humans play Terran only (operator 2026-11-18); Zerg heroes are to be decided;
+- humans play Terran only; Zerg heroes are to be decided;
   Kerrigan is a proof of concept and is not a seat hero;
-- three Toshes (operator 2026-11-18).
+- three Toshes.
 
 The specification lists the state of each requirement.
 
@@ -29,7 +29,7 @@ Out of scope:
 - a bot hero on an empty seat;
 - victory and defeat;
 - the developer bodies of player 1 (Alt+2 Kerrigan; Alt+3 SCV and Alt+4
-  Viking, stock squad units without a seat, operator 2026-12-07): they
+  Viking, stock squad units without a seat): they
   stay a player 1 debug tool.
 
 ## 2. Definitions
@@ -55,7 +55,7 @@ Out of scope:
 | R-ROSTER-6 | Hero state MUST be per seat: active hero, death, drop, return, input hold, camera owner, intro. One seat's state MUST NOT change another seat's. |
 | R-ROSTER-7 | The death, drop, return and intro logic MUST NOT read the camera. (TPS movement reads it by design, O-ROSTER-3.) |
 | R-ROSTER-8 | When a player leaves, their pending drop, held input and intro MUST end. |
-| R-ROSTER-9 | A unit's side (Terran or Zerg) MUST come from the roster table instead of the owner's race. An empty seat has no race (`PlayerRace` is "", roster run 2026-11-18), yet its waves MUST go on to the enemy spawn at the X like a played seat's (operator 2026-11-19: "the ally lanes are retreating and clustering with the army of the macro AI"). |
+| R-ROSTER-9 | A unit's side (Terran or Zerg) MUST come from the roster table instead of the owner's race. An empty seat has no race (`PlayerRace` is ""), yet its waves MUST go on to the enemy spawn at the X like a played seat's. |
 | R-ROSTER-10 | The roster MUST name the middle lanes: lane 1 (Terran) and lane 4 (Zerg), the lanes that meet at the center X (REQ-INTRO). The base AI lane mode reads them (REQ-BASE-AI R-BASE-37). |
 
 ## 4. Acceptance

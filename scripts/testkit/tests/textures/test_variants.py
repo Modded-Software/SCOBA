@@ -1,4 +1,4 @@
-"""Variant ids, recipes, models per plane, sizes, refusals (R-HD-120 to 124, O-HD-10)."""
+"""Variant ids, recipes, models per plane, sizes, refusals (R-HD-120 to 124)."""
 
 from __future__ import annotations
 

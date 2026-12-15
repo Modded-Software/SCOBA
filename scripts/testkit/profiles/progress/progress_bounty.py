@@ -160,6 +160,7 @@ def check_bounty(checks: Checks) -> None:
     check_bounty_ally(checks)
     check_bounty_assist(checks)
     check_bounty_wave(checks)
+    check_defenses(checks)
 
 
 def check_bounty_share(checks: Checks) -> None:
@@ -274,6 +275,62 @@ def check_bounty_wave(checks: Checks) -> None:
         _grew(checks.num(s, "kill", "Deaths"), checks.num(s, "t0", "Deaths")),
         f"deaths {checks.value(s, 't0', 'Deaths')}->{checks.value(s, 'kill', 'Deaths')}",
     )
+    _unpaid(checks, s, 1)
+
+
+# --- defenses (R-DEF-08) ---------------------------------------------------
+
+DEFENSE_BOUNTY = 100
+DEFENSE_TYPES = (
+    "AutoTurret",
+    "PerditionTurret",
+    "KorhalPalaceTurret",
+    "MissileTurret",
+    "SunkenColony",
+    "SporeCannon",
+    "SpineCrawler",
+    "SporeCrawler",
+)
+
+
+def _flat_paid(checks: Checks, s: str) -> None:
+    dm, dg, count, floaters = _wallet(checks, s, 1)
+    want = (DEFENSE_BOUNTY, DEFENSE_BOUNTY, 1, 1)
+    got = (dm, dg, count, floaters)
+    _ok(checks, s, "paid the flat defense bounty", got == want, f"got={got} want={want}")
+    text = checks.text(s, "t1P1", "FloaterText")
+    want_text = bounty_text("Terr", DEFENSE_BOUNTY, DEFENSE_BOUNTY)
+    _ok(checks, s, "floater: icons and amounts", text == want_text, f"got={text!r}")
+
+
+def check_defenses(checks: Checks) -> None:
+    """R-DEF-08: every destroyed enemy turret or lane defense pays 100/100,
+    by any unit of the seat. Outside the set the cost share stays."""
+    for name in DEFENSE_TYPES:
+        s = f"bounty_d_{name}"
+        _kill_raw(checks, s)
+        checks.true(s, "t1", "Dead")
+        checks.true(s, "", "killSeen")
+        _flat_paid(checks, s)
+    # Negative: a structure outside the set keeps the 10 % share.
+    s = "bounty_d_SupplyDepot"
+    _kill_raw(checks, s)
+    checks.true(s, "t1", "Dead")
+    cm, cg = checks.whole(s, "", "costMinerals"), checks.whole(s, "", "costVespene")
+    dm, dg, count, floaters = _wallet(checks, s, 1)
+    want = None if cm is None or cg is None else (bounty_share(cm), bounty_share(cg), 1, 1)
+    got = (dm, dg, count, floaters)
+    _ok(checks, s, "outside the set: the cost share", want is not None and got == want, f"got={got} want={want}")
+    # The player's Marine, not the hero, lands the killing shot: paid all the same.
+    s = "bounty_d_wave"
+    _kill_raw(checks, s)
+    checks.true(s, "t1", "Dead")
+    checks.eq(s, "kill", "KillerHero", 0)
+    checks.eq(s, "kill", "KillerOwner", 1)
+    _flat_paid(checks, s)
+    # Negative: an allied turret pays nothing.
+    s = "bounty_d_ally"
+    checks.false(s, "", "allyPaid")
     _unpaid(checks, s, 1)
 
 

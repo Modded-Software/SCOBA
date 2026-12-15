@@ -1,7 +1,7 @@
 # SPEC-DAMAGE-FX: Damage indicators on the player's screen
 
-Requirements: [REQ-DAMAGE-FX](../requirements/REQ-DAMAGE-FX.md),
-[REQ-CAMERA-DOF](../requirements/REQ-CAMERA-DOF.md) R-DOF-8.
+Requirements: docs/requirements/REQ-DAMAGE-FX.md,
+docs/requirements/REQ-CAMERA-DOF.md R-DOF-8.
 
 ## 1. Facts
 
@@ -11,7 +11,7 @@ Requirements: [REQ-DAMAGE-FX](../requirements/REQ-DAMAGE-FX.md),
 | F2 | The damage event gives the attacking unit (`EventUnitDamageSourceUnit`) and the amount. It gives no point. | `natives.galaxy` |
 | F3 | `DialogControlIsVisible` of a hooked layout frame the script never set is a trigger error. | `systems/scene.galaxy` |
 | F4 | `libNtve_gf_SetDialogItemRotation` sets the frame's rotation in whole degrees. Which way a positive value turns on the screen is unconfirmed. | library source; open point 1 |
-| F5 | The UI is 1200 units high (SPEC-CINEMATIC F2). | operator 2026-11-27 |
+| F5 | The UI is 1200 units high (SPEC-CINEMATIC F2). | operator |
 | F6 | A unit attribute is read per unit type (`UnitTypeTestAttribute`). The Alt+4 test Viking (stock `VikingFighter`) is the mechanical body of the test: the overlay follows `gv_tPSUNIT`, so the squad-controlled Viking shows the crack set. | `UnitData.xml`, `systems/hero_switch.galaxy` |
 
 ## 2. Design
@@ -37,7 +37,7 @@ Requirements: [REQ-DAMAGE-FX](../requirements/REQ-DAMAGE-FX.md),
   goes to the height offset, h left +1 to right -1 goes to the roll at
   `c_HURT_ROLL_PER_HEIGHT` (8) degrees per height unit. Both flip sign every
   tick (`gf_HurtShakeFlip`). A hit with no direction: v 1, h the alternating
-  `gv_hurtSide`, the old up-down shake (R-HURT-1, operator 2026-12-06).
+  `gv_hurtSide`, the up-down shake (R-HURT-1).
 - A hit by another unit stores the world angle from the hero to it
   (`gv_hurtBearing`) and turns the arc on (`gv_hurtArcOn`). A hit with no
   unit, or by the hero, starts a shake without an arc and leaves the arc of
@@ -60,13 +60,13 @@ input is held (a scene).
 In `gf_CameraDofApply`, after the aim and cinematic branches:
 
 - near: outside the aim and cinematic mode, `k` rises by h toward
-  `c_CAM_DOF_HURT_NEAR` (1.5, operator 2026-12-09: more than the zoom cap
+  `c_CAM_DOF_HURT_NEAR` (1.5, more than the zoom cap
   1.4), and the near start moves by h from 0.08 to
   `c_CAM_DOF_HURT_NEAR_START_FRAC` (0.03) x arm, so the fade end (0.044 x
   arm at h = 1) stays past it. The aim and cinematic mode keep their own
   near blur;
-- far: always, `kf` rises by h toward `c_CAM_DOF_HURT_FAR` (2.5, operator
-  2026-12-09: less; was 4.0). At h = 1 the far blur starts 1.0 past the
+- far: always, `kf` rises by h toward `c_CAM_DOF_HURT_FAR` (2.5, operator).
+  At h = 1 the far blur starts 1.0 past the
   focus and is full 4.8 past it. This is the one exception to R-DOF-4;
 - at `c_CAM_DOF_STRENGTH` 0 the DOF is off only while h is 0 (R-DOF-5).
 
@@ -83,8 +83,7 @@ In `gf_CameraDofApply`, after the aim and cinematic branches:
   next and the last stays; alpha = 230 x in x out (`gf_HurtStageAlphaAt`).
   The darkness lives in the colour; the alpha stays: the blood is darkened
   to the game's own maroon at build (`BLOOD_GAIN` 0.45 in
-  `scripts/mapgen/hurt_textures.py`); the alpha of the source is untouched
-  (operator 2026-12-06: 140 and 90 made it barely visible).
+  `scripts/mapgen/hurt_textures.py`); the alpha of the source is untouched.
   Cracks: out stays 1, every stage stays on and adds up. Shown while its
   alpha is above 0.
 - Set (`gf_HurtSetOf`): cracked glass for a hero type that is mechanical and
@@ -105,11 +104,11 @@ In `gf_CameraDofApply`, after the aim and cinematic branches:
 - Blood sources in `assets/ui/`: `hurt-blood0..2.png`, three CC0 full-screen
   overlays from OpenGameArt (GreyFrogGames), in rising cover.
   `hurt-sources.txt` holds title, author, address, license and SHA-256.
-  `blood_source()` refuses a file with another hash.
+  `blood_source` refuses a file with another hash.
 - Crack sources outside the repository, in `$SC2_WORK/hurt-sources`:
   `Texturelabs_Glass_165L/148L/166L.jpg`, HD photos of broken glass. Their
   licence allows games but forbids sharing the files, so only the keyed
-  overlays ship. `crack_source()` refuses another hash and stops with the
+  overlays ship. `crack_source` refuses another hash and stops with the
   path when a file is missing.
 - Keying (`key_crack`): the background is the median brightness of the
   border (black on the bullet-hole photo, mid grey on the others); a line's
@@ -203,7 +202,7 @@ Host tests, `scripts/testkit/tests/hurt/`:
 
 | ID | State | Evidence |
 | --- | --- | --- |
-| R-HURT-1..3 | [verified] | Run hurt 20261206-012819, full: failures 0. The shake group covers the direction split (east/west height, north/south roll, opposite signs, no-source both). |
-| R-HURT-4..8, R-DOF-8 | [verified] | Run hurt 20261206-012819, full: failures 0 (blur, splats, arc, scene groups). |
-| R-HURT-9 | [built] | Host tests pass (`test_hurt_textures`). The textures load in run 20261206-012819; their look is O-HURT-3/4. |
+| R-HURT-1..3 | [verified] | Run hurt full: The shake group covers the direction split (east/west height, north/south roll, opposite signs, no-source both). |
+| R-HURT-4..8, R-DOF-8 | [verified] | Run hurt full: (blur, splats, arc, scene groups). |
+| R-HURT-9 | [built] | Host tests pass (`test_hurt_textures`). The textures load in a run; their look is O-HURT-3/4. |
 | Shake feel, blur look, overlay look, arc look and side | [operator] | O-HURT-1 to 4 |

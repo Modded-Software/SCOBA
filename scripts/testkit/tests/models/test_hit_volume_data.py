@@ -264,8 +264,8 @@ class FreshTests(unittest.TestCase):
         self.assertIn("Egg changed in the map", "\n".join(self.problems()))
 
     def test_a_unit_bake_of_the_texture_step_stays_fresh(self) -> None:
-        # Found by the hdbake run 2026-11-25: the actor's Model line and the
-        # made entry of a unit bake (hdtex.sc2.owned) made Marauder stale.
+        # The actor's Model line and the made entry of a unit bake
+        # (hdtex.sc2.owned) must not make Marauder stale.
         actor_baked_map(self.map)
         self.assertIn("Marine_hd_Marine", (self.map / "Base.SC2Data" / "GameData" / "ActorData.xml").read_text())
         self.assertEqual(self.problems(), [])

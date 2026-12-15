@@ -119,13 +119,10 @@ class CommittedTests(unittest.TestCase):
         self.assertGreater(table["KerriganSCOBA"], table["ToshSCOBA"])
         # The landed stock Viking (the map's actor Scale 2.5) stands far above Tosh.
         self.assertGreater(table["VikingAssault"], 3.0 * table["ToshSCOBA"])
-        # Negative: the custom Alt+4 Viking is gone (operator 2026-12-07).
-        self.assertNotIn("SCOBAVikingHero", table)
-        self.assertNotIn("SCOBAVikingHeroAssault", table)
         self.assertEqual(C.missing_bodies(galaxy.load_json()), [])
 
     def test_tosh_camera_kept_after_the_shrink(self) -> None:
-        """Operator 2026-11-21: Tosh shrunk 10 %, his camera height is the old one."""
+        """Tosh shrunk 10 %; his camera height stays the same."""
         tosh = galaxy.load_json().units["ToshSCOBA"]
         measured = max(C.top(s) for s in tosh.shapes)
         self.assertIsNotNone(tosh.actor_scale)

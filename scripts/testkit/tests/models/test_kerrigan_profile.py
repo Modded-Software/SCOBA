@@ -273,12 +273,12 @@ class KerriganProfileTest(unittest.TestCase):
         combat_kerrigan.check_talons(checks)
         self.assertEqual(checks.failures, 3)
 
-    def test_the_old_swing_speed_fails(self) -> None:
+    def test_a_wrong_swing_speed_fails(self) -> None:
         checks = Checks(swing_rows(talons_front={"rate100": 133, "holdMs": 1500, "clipRem2Ms": 1200}))
         combat_kerrigan.check_talons(checks)
         self.assertEqual(checks.failures, 3)
 
-    def test_the_old_cooldown_fails(self) -> None:
+    def test_a_wrong_cooldown_fails(self) -> None:
         checks = Checks(swing_rows(talons_front={"cd1Ms": 1500}))
         combat_kerrigan.check_talons(checks)
         self.assertEqual(checks.failures, 1)

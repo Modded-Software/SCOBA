@@ -25,6 +25,7 @@ from mapgen.footprints.build import apply_scaled_footprints
 from mapgen.hero_arrow import apply as apply_hero_arrow
 from mapgen.hurt_textures import apply as apply_hurt_textures
 from mapgen.melee_map import apply as apply_melee_map
+from mapgen.minimap_border import apply as apply_minimap_border
 from mapgen.player_slots import apply as apply_player_slots
 from mapgen.props_expand import expand_props
 from mapgen.reload_icon import apply as apply_reload_icon
@@ -210,6 +211,8 @@ ASSETS = Layer(
         Step("reload icon", on_map(apply_reload_icon), writes=("map:Ico/ScobaReloadIcon.dds",)),
         # The minimap hero direction arrow (operator 2026-12-13).
         Step("hero arrow", on_map(apply_hero_arrow), writes=("map:Ico/ScobaHeroArrow.dds",)),
+        # The minimap panel border, hollow centre (operator 2026-12-14).
+        Step("minimap border", on_map(apply_minimap_border), writes=("map:Ico/ScobaMinimapBorder.dds",)),
         # R-HURT-9: the blood, crack and arc textures of the damage indicators.
         Step("hurt textures", on_map(apply_hurt_textures), writes=("map:Ico/ScobaHurt*.dds",)),
         # R-BLD-20: one extraction for the generators below.

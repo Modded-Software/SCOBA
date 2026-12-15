@@ -125,8 +125,8 @@ class JumpClipPlanTest(unittest.TestCase):
         self.assertEqual(baked_name(AIR, STAND_BASE), "Jump Stand Leg")
 
     def test_clip_time_message_uses_the_accepted_form(self) -> None:
-        # libNtve_gf_AnimSetTime writes "False"; the engine rejects it
-        # (ScriptError 2026-11-16 18.41.38). SetAnimationTime writes 0/1.
+        # libNtve_gf_AnimSetTime writes "False"; the engine rejects it.
+        # SetAnimationTime writes 0/1.
         text = jump_text()
         self.assertNotIn("libNtve_gf_AnimSetTime(", text)
         self.assertIn("libNtve_gf_SetAnimationTime(", text)
@@ -274,9 +274,6 @@ class ProfileTest(unittest.TestCase):
         # At clip time scale 1 the walk under Start and End runs at walk rate 1.
         for phase in (START, END):
             self.assertAlmostEqual(jump.walk_rate(phase, 667.0), 1.0, delta=0.02)
-        # Negative: the old clips (0.25 of a cycle in 133 ms; 0.35 in 400 ms).
-        self.assertAlmostEqual(0.25 * 667.0 / 133.0, 1.25, delta=0.01)
-        self.assertAlmostEqual(0.35 * 667.0 / 400.0, 0.58, delta=0.01)
 
     def test_feet_stay_flat_and_down_until_liftoff(self) -> None:
         for ms in (0, 33, 66, 99, CROUCH_MS):

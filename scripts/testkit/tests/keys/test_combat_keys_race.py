@@ -167,7 +167,7 @@ class RaceSequenceTests(unittest.TestCase):
         edges = [step for step in race.RACE if real.step_edge(step) is not None]
         self.assertEqual(edges[-1], ("bup", race.AIM_BUTTON))
         # The host key log reads the X server every 4 ms: the sequence ends
-        # with a wait, so the log holds the last up (run 20261127-193353).
+        # with a wait, so the log holds the last up.
         self.assertEqual(race.RACE[-1][0], "wait")
         last_wait = wait_of(race.RACE[-1])
         if last_wait is None:

@@ -5,8 +5,8 @@
     <Frame type="Image" name="ZoneFlagTemplate">
         <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
         <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
-        <Width val="28"/>
-        <Height val="28"/>
+        <Width val="25"/>
+        <Height val="25"/>
         <Texture val="Ico\ScobaZoneFlag.dds"/>
         <Color val="255,255,255"/>
         <RenderPriority val="600"/>
@@ -16,10 +16,30 @@
 
     <!-- The minimap reads 50% transparent to the actual scene (operator
          2026-12-13). The minimap's own metal backing model is hidden so the
-         world shows through; the terrain Alpha below does the fade. The thin
-         border is gone: its dark centre would block the scene. -->
+         world shows through; the terrain Alpha below does the fade. The panel
+         border returns (operator 2026-12-14) with a hollow centre: the build
+         clears the stock frame's fill cell, so only the metal edge draws and
+         the scene shows through the middle. -->
     <Frame type="Model" name="GameUI/UIContainer/ConsolePanel/MinimapModel" file="GameUI">
         <Visible val="false"/>
+    </Frame>
+
+    <!-- Thin SC2 frame around the minimap (operator 2026-12-14). A sibling of
+         the panel at a lower render priority, 6 px outside it. The texture is
+         the stock dialog frame with its centre fill cleared (mapgen/
+         minimap_border), so nothing draws over the transparent map. No mouse. -->
+    <Frame type="Frame" name="GameUI/UIContainer/ConsoleUIContainer" file="GameUI">
+        <Frame type="Image" name="ScobaMinimapBorder">
+            <Anchor side="Top" relative="$parent/MinimapPanel" pos="Min" offset="-6"/>
+            <Anchor side="Left" relative="$parent/MinimapPanel" pos="Min" offset="-6"/>
+            <Anchor side="Bottom" relative="$parent/MinimapPanel" pos="Max" offset="6"/>
+            <Anchor side="Right" relative="$parent/MinimapPanel" pos="Max" offset="6"/>
+            <Texture val="Ico\ScobaMinimapBorder.dds" layer="0"/>
+            <TextureType val="Border" layer="0"/>
+            <Tiled val="true" layer="0"/>
+            <RenderPriority val="400"/>
+            <AcceptsMouse val="false"/>
+        </Frame>
     </Frame>
 
     <!-- Bottom left, 12 from the edges. The script places three buttons to
@@ -33,13 +53,16 @@
         <Height val="300"/>
         <RenderPriority val="512"/>
 
+        <!-- The terrain is 90% of the panel (270 of 300), centred with a 15 px
+             inset, so it fits inside the border's metal edge (operator
+             2026-12-14). c_ZONE_MINIMAP_SIZE / _INSET must match these numbers. -->
         <Frame type="Minimap" name="Minimap">
-            <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
-            <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
-            <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
-            <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
-            <Width val="300"/>
-            <Height val="300"/>
+            <Anchor side="Top" relative="$parent" pos="Min" offset="15"/>
+            <Anchor side="Left" relative="$parent" pos="Min" offset="15"/>
+            <Anchor side="Bottom" relative="$parent" pos="Max" offset="-15"/>
+            <Anchor side="Right" relative="$parent" pos="Max" offset="-15"/>
+            <Width val="270"/>
+            <Height val="270"/>
             <!-- 50% transparent to the scene (operator 2026-12-13): alpha 128 of
                  255. The backing model is hidden above so the world shows. -->
             <Alpha val="128"/>
@@ -60,8 +83,8 @@
         <Frame type="Image" name="ScobaHeroArrow">
             <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
             <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
-            <Width val="32"/>
-            <Height val="32"/>
+            <Width val="29"/>
+            <Height val="29"/>
             <Texture val="Ico\ScobaHeroArrow.dds"/>
             <RenderPriority val="601"/>
             <AcceptsMouse val="false"/>
@@ -69,9 +92,8 @@
         </Frame>
 
         <!-- Zone flags (REQ-ZONES R-ZONE-10): 9 zones x 2 viewing teams.
-             Direct children of the panel, as the border once was, which
-             drew over the map. ui/zones_minimap hooks them up, places,
-             tints and shows them. -->
+             Direct children of the panel, so they move and hide with it.
+             ui/zones_minimap hooks them up, places, tints and shows them. -->
         <Frame type="Image" name="ScobaZoneFlag0T" template="ScobaMinimap/ZoneFlagTemplate"/>
         <Frame type="Image" name="ScobaZoneFlag0Z" template="ScobaMinimap/ZoneFlagTemplate"/>
         <Frame type="Image" name="ScobaZoneFlag1T" template="ScobaMinimap/ZoneFlagTemplate"/>

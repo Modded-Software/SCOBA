@@ -8,6 +8,7 @@
 
 const int c_WALLET_START_MINERALS = 100;
 const int c_WALLET_START_VESPENE = 100;
+const int c_DEFENSE_BOUNTY = 100;
 const int c_WALLET_HUD_W = 360;
 const int c_WALLET_HUD_H = 36;
 const int c_WALLET_HUD_Y = 8;          // above the target bar (boss bar at 50)
@@ -170,22 +171,63 @@ int gf_HeroKillPlayer (unit lp_killer, unit lp_victim) {
     return lv_player;
 }
 
+// The turrets and lane defenses (R-DEF-08): a destroyed one pays a flat
+// 100 minerals and 100 gas, not the cost share.
+bool gf_DefenseBountyType (string lp_type) {
+    return lp_type == "AutoTurret" || lp_type == "PerditionTurret"
+        || lp_type == "KorhalPalaceTurret" || lp_type == "MissileTurret" || lp_type == "SunkenColony"
+        || lp_type == "SporeCannon" || lp_type == "SpineCrawler" || lp_type == "SporeCrawler";
+}
+
+// The played seat whose unit lp_killer is, when lp_victim is its enemy; 0
+// for none. Any unit of the seat counts here, not only the hero: every
+// destroyed enemy defense pays (R-DEF-08).
+int gf_DefenseKillPlayer (unit lp_killer, unit lp_victim) {
+    int lv_player;
+    int lv_owner;
+
+    if (!UnitIsValid(lp_killer) || !UnitIsValid(lp_victim)) {
+        return 0;
+    }
+    lv_player = UnitGetOwner(lp_killer);
+    if (!gf_WalletPlayer(lv_player)) {
+        return 0;
+    }
+    lv_owner = UnitGetOwner(lp_victim);
+    if (lv_owner == lv_player || libNtve_gf_PlayerIsEnemy(lv_player, lv_owner, libNtve_ge_PlayerRelation_Enemy) == false) {
+        return 0;
+    }
+    return lv_player;
+}
+
 // Pays the player whose hero lp_killer is for killing lp_victim; returns
 // false when it pays nothing: no hero kill (gf_HeroKillPlayer), or a
 // victim that costs nothing. Damage without the killing shot pays nothing
-// either: only the death event calls this.
+// either: only the death event calls this. A turret or lane defense pays
+// the flat defense bounty to the seat whose unit landed the killing shot
+// (R-DEF-08), instead of the cost share.
 bool gf_BountyPay (unit lp_killer, unit lp_victim) {
-    int lv_player = gf_HeroKillPlayer(lp_killer, lp_victim);
+    int lv_player;
     string lv_type;
     int lv_m;
     int lv_g;
 
-    if (lv_player == 0) {
+    if (!UnitIsValid(lp_victim)) {
         return false;
     }
     lv_type = UnitGetType(lp_victim);
-    lv_m = gf_BountyShare(UnitTypeGetCost(lv_type, c_unitCostMinerals));
-    lv_g = gf_BountyShare(UnitTypeGetCost(lv_type, c_unitCostVespene));
+    if (gf_DefenseBountyType(lv_type)) {
+        lv_player = gf_DefenseKillPlayer(lp_killer, lp_victim);
+        lv_m = c_DEFENSE_BOUNTY;
+        lv_g = c_DEFENSE_BOUNTY;
+    } else {
+        lv_player = gf_HeroKillPlayer(lp_killer, lp_victim);
+        lv_m = gf_BountyShare(UnitTypeGetCost(lv_type, c_unitCostMinerals));
+        lv_g = gf_BountyShare(UnitTypeGetCost(lv_type, c_unitCostVespene));
+    }
+    if (lv_player == 0) {
+        return false;
+    }
     if ((lv_m + lv_g) <= 0) {
         return false;
     }

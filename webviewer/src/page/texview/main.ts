@@ -49,7 +49,7 @@ export interface ShowRequest {
   owner: PageOwner | null;
   textures: HandedTexture[];
   failed: string[];
-  /** Called when a texture's variants or bake changed: the view applies the skins again (R-VIEW-109). */
+  /** Called when a texture's variants or bake changed: the view applies the skins again. */
   changed(): void;
   /** Open the upscale dialog on one texture (17.5); absent: the window offers none. */
   upscale?(asset: string): void;

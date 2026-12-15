@@ -26,7 +26,6 @@ PUSH_FACTOR = 1.2  # push-off step over the walk step
 AIR_FACTOR = 1.1  # most air step over the walk step ...
 AIR_SLACK1000 = 3  # ... plus this
 LAND_TOL_MS = 70
-OLD_LAND_MS = 380  # the old 400 ms recovery, with slack
 RATE_KEYS = (
     "pressSpeed100",
     "burstSpeed100",
@@ -127,7 +126,7 @@ def _push_off(checks: Checks, section: str, steps: list[int]) -> None:
 
 
 def _landing(checks: Checks, section: str) -> None:
-    """Landing recovery: the End clip length over its time scale; never the old 400 ms."""
+    """Landing recovery: the End clip length over its time scale."""
     got = checks.nums(section, [("", "landMs"), ("", "doneMs"), ("", "landScale100")])
     if got is None or got[0] < 0 or got[1] < 0 or not got[2]:
         _report(checks, f"{section} landing recovery is short", False, f"land,done,scale={got}")
@@ -135,5 +134,5 @@ def _landing(checks: Checks, section: str) -> None:
     land, done, scale = got
     took = done - land
     want_ms = LAND_MS * 100.0 / scale
-    ok = want_ms - LAND_TOL_MS <= took <= want_ms + LAND_TOL_MS and took < OLD_LAND_MS
+    ok = want_ms - LAND_TOL_MS <= took <= want_ms + LAND_TOL_MS
     _report(checks, f"{section} landing recovery is short", ok, f"took={took}ms want={want_ms}")

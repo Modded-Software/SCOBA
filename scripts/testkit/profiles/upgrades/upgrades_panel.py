@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from testkit.checks import Checks
 
-from .upgrades_base import BUTTON_TIP, OLD_NAME, TAB_ARMY, TAB_HERO, TAB_NAMES, gain, raw
+from .upgrades_base import BANNED_NAME, BUTTON_TIP, TAB_ARMY, TAB_HERO, TAB_NAMES, gain, raw
 
 TOGGLE_TAGS = ("t0", "open", "p2open", "p2close", "xp", "lvl", "p2lvl", "close", "closedLvl", "noSeat")
 CINE_TAGS = ("open", "cineOn", "cineOff", "closedAfter")
@@ -87,14 +87,14 @@ def check_toggle(checks: Checks) -> None:
 
 
 def check_texts(checks: Checks, s: str) -> None:
-    """R-UPG-1, R-UPG-2: the texts the script sends. Negative: none holds the old name."""
+    """R-UPG-1, R-UPG-2: the texts the script sends. Negative: none holds the banned name."""
     checks.eq(s, "", "buttonTip", BUTTON_TIP)
     checks.eq(s, "", "tabHero", TAB_NAMES[TAB_HERO])
     checks.eq(s, "", "tabArmy", TAB_NAMES[TAB_ARMY])
     checks.eq(s, "", "tabNone", "")
     texts = [checks.text(s, "", key) for key in ("buttonTip", "tabHero", "tabArmy")]
-    old = [text for text in texts if text is None or OLD_NAME in str(text).lower()]
-    checks.report(s, "no text holds the old name", not old, f"texts={texts}")
+    banned = [text for text in texts if text is None or BANNED_NAME in str(text).lower()]
+    checks.report(s, "no text holds the banned name", not banned, f"texts={texts}")
 
 
 def check_cine(checks: Checks) -> None:

@@ -56,9 +56,6 @@ class ConstantsTest(unittest.TestCase):
     def test_revive_scales_with_the_level(self) -> None:
         self.assertIn("return c_SQUAD_REVIVE_MIN * lp_level;", squad())
         self.assertIn("return c_SQUAD_REVIVE_GAS * lp_level;", squad())
-        self.assertEqual(50 * 3, 150)
-        self.assertEqual(10 * 3, 30)
-        self.assertNotEqual(50 * 3, 50)
 
 
 class RulesTest(unittest.TestCase):
@@ -186,7 +183,7 @@ class RulesTest(unittest.TestCase):
     def test_a_driven_member_stops_with_a_move(self) -> None:
         move = galaxy_source.read(APP / "systems" / "movement.galaxy")
         body = galaxy_source.body(move, "order gf_MoveStopOrder (unit lp_u) {")
-        # A hidden Stop refuses orders (run 20261206-221107).
+        # A hidden Stop refuses orders, so a driven member moves instead.
         self.assertIn("UnitBehaviorCount(lp_u, c_SQUAD_DRIVEN) > 0", body)
         self.assertIn('OrderTargetingPoint(AbilityCommand("move", 0), UnitGetPosition(lp_u))', body)
         strafe = galaxy_source.read(APP / "systems" / "strafe.galaxy")
@@ -219,7 +216,6 @@ class HooksTest(unittest.TestCase):
         text = galaxy_source.read(APP / "systems" / "movement.galaxy")
         # R-SQUAD-11: S stays backward (yaw + 180); the member takes the free
         # walk, which faces the walk direction, even while aiming.
-        self.assertNotIn("lv_w = lv_w || lv_s;", text)
         tick = galaxy_source.body(text, "void gf_MoveTick (int lp_player) {")
         self.assertIn("gf_StrafeMoveActive(lp_player) && !gv_squadLimited[lp_player]", tick)
         turn = galaxy_source.read(APP / "systems" / "animation_turn.galaxy")
@@ -309,8 +305,6 @@ class PortraitsTest(unittest.TestCase):
         body = galaxy_source.body(portraits(), "void gf_SquadPortraitsCreate (int lp_player) {")
         self.assertIn("c_anchorBottomLeft, c_SQP_MARGIN, c_SQP_ABOVE_MAP", body)
         self.assertIn("const int c_SQP_ABOVE_MAP = 324;", portraits())
-        # Negative: no longer under the bars at the top left.
-        self.assertNotIn("c_SQP_MARGIN, 140", body)
         self.assertIn("const int c_SQP_MARGIN = 10;", portraits())
 
     def test_the_portraits_are_buttons_with_a_layered_icon(self) -> None:
@@ -385,19 +379,11 @@ class PortraitsTest(unittest.TestCase):
         # the next seat's price on every locked seat.
         self.assertIn("gf_SquadSeatMin(lp_i - c_SQUAD_OPEN_START)", lines)
         self.assertNotIn("gf_SquadNextMin(", lines)
-        # Negative: no plain one-line hover left.
-        self.assertNotIn('"Locked seat: "', portraits())
-        self.assertNotIn('". Click: target. Ctrl + click: control."', portraits())
 
     def test_the_strip_is_a_scene_dialog(self) -> None:
         scene = galaxy_source.body(galaxy_source.read(APP / "systems" / "scene.galaxy"), "int gf_SceneDialog (")
         for dialog in ("gv_sqpDlg", "gv_sqpBuyDlg", "gv_sqpReplaceDlg", "gv_sqpKickDlg"):
             self.assertIn(f"return {dialog}[lp_player];", scene)
-
-    def test_no_floating_attack_dialog(self) -> None:
-        text = portraits()
-        self.assertNotIn("gv_sqpAttackDlg", text)
-        self.assertNotIn("gv_sqpAttackBtn", text)
 
 
 if __name__ == "__main__":

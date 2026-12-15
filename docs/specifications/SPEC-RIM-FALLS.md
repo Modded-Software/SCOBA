@@ -1,7 +1,7 @@
 # SPEC-RIM-FALLS: Procedural Waterfalls at the Inner Rim
 
-**Date:** 2026-11-20
-**Requirements:** [REQ-RIM-FALLS](../requirements/REQ-RIM-FALLS.md)
+
+**Requirements:** docs/requirements/REQ-RIM-FALLS.md
 **Code:** `scripts/mapgen/rimfalls/`
 
 ## 1. Build step
@@ -107,7 +107,7 @@ bring their own splashes.
 - `.rim_falls`: the report, one block per group.
 
 Upscaled textures: the package step finds the models the map shows by
-itself (SPEC-HD-TEXTURES, section 5.1). The package of 2026-11-24 holds
+itself (SPEC-HD-TEXTURES, section 5.1). The package of holds
 the waterfall textures. A doodad type with no picked texture keeps its
 originals and does not fail the build.
 
@@ -136,26 +136,24 @@ waterfall: that its `base_z` is where it meets the water.
 
 ## 9. State
 
-Built map of 2026-11-20 (stamp `e466b85c7bcd-8a87055a5b6ebcc3`), after the
-operator's second round (embedded, no geysers, closer to the rim): 16
+Built map after the operator's second round (embedded, no geysers, closer
+to the rim): 16
 groups, 58 falls, 36 rocks, 1262 vertices moved, deepest cut 6.67, no tree
 moved. Rock waterfalls embedded 0.40 to 0.62. Edge distance 5 to 20.
 Nearest geyser 18.0 or more.
 
-**The in-game run below is from before that round** (13 groups, other
-sites). No in-game run exists on the current sites: the operator's game was
-running. Rows that cite the run are "implemented and unverified" for the
-current build until it is re-run.
+No in-game run exists on the current sites. The rows are implemented and
+unverified for the current build.
 
 | Requirement | State | Backed by |
 |---|---|---|
-| R-RF-01 groups at the rim | Verified for the count and the cut ground; placement rules host-tested | run `20261120-153715` (`rim fall groups built`, `r*_basin` checks); `SitesTest` |
+| R-RF-01 groups at the rim | Verified for the count and the cut ground; placement rules host-tested | run (`rim fall groups built`, `r*_basin` checks); `SitesTest` |
 | R-RF-02 empty positions | Implemented, host-tested | `SitesTest` |
 | R-RF-03 layered rock and normal falls | Implemented, host-tested; the look is an operator check | `ComposeTest` |
 | R-RF-04 chance | Implemented, host-tested | `ComposeTest.test_sizes_and_turns_vary` |
 | R-RF-05 facing the wall normal | Implemented, host-tested; unverified in the game (Galaxy cannot read a doodad's rotation) | `ComposeTest`, `ApplyTest.test_written_falls_face_the_wall` |
-| R-RF-06 basin with rocks | Basin cut: verified. Rocks: implemented, host-tested | run `20261120-153715` (`r*_basin engine ground = built ground`, `basin is cut`); `CarveTest`, `ComposeTest` |
-| R-RF-07 walkable | Verified on the 39 sampled points that lie on ground the map leaves walkable | run `20261120-153715` (`r*_walk`, `rim points on ground the map left walkable`) |
+| R-RF-06 basin with rocks | Basin cut: verified. Rocks: implemented, host-tested | run (`r*_basin engine ground = built ground`, `basin is cut`); `CarveTest`, `ComposeTest` |
+| R-RF-07 walkable | Verified on the 39 sampled points that lie on ground the map leaves walkable | run (`r*_walk`, `rim points on ground the map left walkable`) |
 | R-RF-08 rock waterfalls here only | Implemented, host-tested | `test_water_features.py` (no rock waterfall in the water features) |
 | R-RF-09 same input, same groups; local change | Implemented, host-tested | `ApplyTest.test_two_builds_are_identical`, `SitesTest.test_a_change_only_reaches_the_sectors_near_it`, `ComposeTest.test_a_group_does_not_depend_on_the_other_sites` |
 | R-RF-10 build fails | Implemented, host-tested | `ApplyTest.test_a_map_without_a_rim_fails_and_writes_nothing` |
@@ -166,22 +164,18 @@ current build until it is re-run.
 
 Host tests: `scripts/testkit/tests/water/test_rim_falls.py`, 34 tests, and the
 rim cases of `test_water_features.py` `ProfileTest`.
-`scripts/playtest.sh host-tests` on 2026-11-20: 813 tests OK, map built.
 
 In-game: the `waterfeat` profile samples each group (`r<i>_basin`,
-`r<i>_rocks`). Run `20261120-153715`: failures 0, realClicks 0, 106 PASS.
+`r<i>_rocks`).
 
 Known limits:
 
-- In that run, groups 1 (basin 222,245) and 7 (basin 35,34) stood on
-  ground the map itself paints as not walkable. Their points were listed
-  and left unjudged. Not re-checked for the current sites.
+- The check judges only ground the map leaves walkable. Points of a group
+  on ground the map itself paints as not walkable are listed and left
+  unjudged.
 - Embedding hides the foot of a rock waterfall and its splash in the
   wall. The normal waterfalls stand in front of it on the slope, so their
   feet are under the ground too.
-- An earlier run (`20261120-153031`, 6 failures) judged every point and
-  failed on those painted cells and on one cell under a tree footprint.
-  The check now judges only ground the map leaves walkable.
 - 16 groups against a lower limit of 12. A port that fills the rim can
   fail the build.
 - Flora runs later and plants on and round the basins (vines were found
@@ -191,7 +185,7 @@ Known limits:
 ## 10. Operator checks
 
 - Where the groups stand, and whether 16 is enough.
-- Whether the rock waterfalls now read as part of the wall.
+- Whether the rock waterfalls read as part of the wall.
 - Size of the rock waterfalls against the wall.
 - Layering and facing as drawn.
 - The basins: dry floor with rocks, and the splash of the falls on it.

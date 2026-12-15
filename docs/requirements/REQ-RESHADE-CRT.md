@@ -1,7 +1,7 @@
 # REQ-RESHADE-CRT: A SCOBA CRT Launcher Icon
 
-**Date:** 2026-12-05
-**Status:** Asked by the operator on 2026-12-05: provisioning for another
+
+**Status:** Asked by the operator: provisioning for another
 SCOBA launcher icon that wraps the game into ReShade and enables the best
 possible free CRT shader. The agent's wording rather than a quote.
 
@@ -48,7 +48,7 @@ Out of scope:
 | R-CRT-5 | Every launch without `SCOBA_RESHADE=1` MUST remove the staged DLLs when they match the pins, and MUST NOT touch a `d3d9.dll` or `d3dcompiler_47.dll` that does not match. The plain and FG entries MUST NOT set `SCOBA_RESHADE`. |
 | R-CRT-6 | The dock installer and a `SCOBA_RESHADE=1` launch MUST fail before writing an entry or starting the game when the install is missing, naming `make install-reshade`. Any other `SCOBA_RESHADE` value MUST stop the launch. |
 | R-CRT-7 | `make deps-check` MUST report the install as OK when it matches its pins, OPTIONAL otherwise. |
-| R-CRT-8 | The config MUST skip ReShade's tutorial (`[OVERLAY] TutorialProgress=4`), so no banner shows on load (operator 2026-12-05). The overlay opens only on its key (Home). |
+| R-CRT-8 | The config MUST skip ReShade's tutorial (`[OVERLAY] TutorialProgress=4`), so no banner shows on load. The overlay opens only on its key (Home). |
 
 ## 4. Acceptance
 

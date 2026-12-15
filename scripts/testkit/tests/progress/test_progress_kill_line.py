@@ -366,7 +366,9 @@ class KillLineSourceTests(unittest.TestCase):
         trigger = _body(text, "bool gt_Bounty_Func (")
         self.assertIn("gf_KillLine(gf_HeroKillPlayer(lv_killer, EventUnit()), lv_killer);", trigger)
         self.assertIn("gf_BountyPay(lv_killer, EventUnit());", trigger)
-        self.assertIn("int lv_player = gf_HeroKillPlayer(lp_killer, lp_victim);", _body(text, "bool gf_BountyPay ("))
+        pay = _body(text, "bool gf_BountyPay (")
+        self.assertIn("lv_player = gf_HeroKillPlayer(lp_killer, lp_victim);", pay)
+        self.assertIn("lv_player = gf_DefenseKillPlayer(lp_killer, lp_victim);", pay)
         # Negative: the line is no part of the payment. A victim that costs nothing still gets one.
         self.assertNotIn("gf_KillLine(", _body(text, "bool gf_BountyPay ("))
 

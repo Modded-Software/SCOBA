@@ -106,7 +106,6 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(self.value("CUnit", "InfestedCC", "LifeMax"), "9000")
         self.assertEqual(self.value("CUnit", "InfestedSupply", "Food"), "24")
         self.assertEqual(self.value("CWeaponLegacy", "LongboltMissile", "Range"), "21")
-        # Negative: the shared weapon and the CC death model are no longer skipped.
         skipped = {s.what for s in self.plan.skipped}
         self.assertNotIn("weapon LongboltMissile", skipped)
         self.assertNotIn("model CommandCenterDeath", skipped)

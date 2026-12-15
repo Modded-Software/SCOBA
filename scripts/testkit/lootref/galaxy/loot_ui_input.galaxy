@@ -1,11 +1,15 @@
 // Module: loot/ui_input
-// The event triggers. Each one maps an engine event to one loot_ui_hover,
-// loot_ui_drag or backend call; no state is kept here. There is no mouse
-// move trigger and no click carry: items move only by an engine drag.
+// The event triggers. A bag bar, loot window or pager click is handled
+// here; every other dialog event, a world left click, a right click and
+// Escape go to the state machine (gf_LootSmEvent, loot_ui_smev). No state is
+// kept here, and there is no mouse move trigger.
 
 trigger gt_LootUIClick;
 trigger gt_LootTipEnter;
 trigger gt_LootTipExit;
+trigger gt_LootWorldLeft;
+trigger gt_LootRightClick;
+trigger gt_LootEscape;
 
 bool gf_LootPlayerOk (int lp_player) {
     return lp_player >= 1 && lp_player <= c_LOOT_PLAYERS;
@@ -49,32 +53,16 @@ bool gt_LootUIClick_Func (bool testConds, bool runActions) {
     if (!runActions || !gf_LootPlayerOk(lv_p)) {
         return true;
     }
-    if (gf_LootConfirmClick(lv_p, lv_control)) {
-        return true;
-    }
-    if (gf_LootBagClick(lv_p, lv_control)) {
-        return true;
-    }
     for (lv_i = 0; lv_i < 5; lv_i += 1) {
         if (lv_control == gv_lootBagBarButton[lv_i]) {
             gf_LootBagToggle(lv_p, lv_i);
             return true;
         }
     }
-    // A bag or paperdoll slot Button: a drop, or a plain click that does
-    // nothing (loot_ui_drag). A bank slot: take its item into the bags.
+    // Slots, bag frames and the destroy dialog: the state machine.
     lv_pos = gf_LootControlPos(lv_p, lv_control);
-    if (lv_pos >= 0) {
-        if (gf_LootPosCid(lv_pos) == c_LOOT_CID_BANK) {
-            gf_LootBankTake(lv_p, lv_pos);
-        }
-        else if (gf_LootDragPos(lv_p, lv_control) < 0) {
-            // An empty slot's face (if the engine sends it a Click).
-            gf_LootRaise(lv_p, gf_LootPosCid(lv_pos), c_LOOT_RAISE_BAG);
-        }
-        else {
-            gf_LootDrop(lv_p, lv_control, GameGetMissionTime());
-        }
+    if (lv_pos >= 0 || gf_LootPanelCid(lv_control) >= 0 || lv_control == gv_lootConfirmYes || lv_control == gv_lootConfirmNo) {
+        gf_LootSmEvent(lv_p, c_LOOT_SM_CLICK, lv_control, GameGetMissionTime());
         return true;
     }
     if (gf_LootWinClick(lv_p, lv_control)) {
@@ -98,7 +86,7 @@ bool gt_LootTipEnter_Func (bool testConds, bool runActions) {
     if (!runActions || !gf_LootPlayerOk(lv_p)) {
         return true;
     }
-    gf_LootHoverEvent(lv_p, EventDialogControl(), true, GameGetMissionTime());
+    gf_LootSmEvent(lv_p, c_LOOT_SM_IN, EventDialogControl(), GameGetMissionTime());
     return true;
 }
 
@@ -108,11 +96,36 @@ bool gt_LootTipExit_Func (bool testConds, bool runActions) {
     if (!runActions || !gf_LootPlayerOk(lv_p)) {
         return true;
     }
-    gf_LootHoverEvent(lv_p, EventDialogControl(), false, GameGetMissionTime());
+    gf_LootSmEvent(lv_p, c_LOOT_SM_OUT, EventDialogControl(), GameGetMissionTime());
+    return true;
+}
+
+bool gt_LootWorldLeft_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (runActions && gf_LootPlayerOk(lv_p)) {
+        gf_LootSmEvent(lv_p, c_LOOT_SM_WORLD, c_invalidDialogControlId, GameGetMissionTime());
+    }
+    return true;
+}
+
+bool gt_LootCancel_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (runActions && gf_LootPlayerOk(lv_p)) {
+        gf_LootSmEvent(lv_p, c_LOOT_SM_CANCEL, c_invalidDialogControlId, GameGetMissionTime());
+    }
     return true;
 }
 
 void gf_LootUIClickInit () {
+    gf_LootSmInit();
+    gt_LootWorldLeft = TriggerCreate("gt_LootWorldLeft_Func");
+    TriggerAddEventMouseClicked(gt_LootWorldLeft, c_playerAny, c_mouseButtonLeft, true);
+    gt_LootRightClick = TriggerCreate("gt_LootCancel_Func");
+    TriggerAddEventMouseClicked(gt_LootRightClick, c_playerAny, c_mouseButtonRight, true);
+    gt_LootEscape = TriggerCreate("gt_LootCancel_Func");
+    TriggerAddEventKeyPressed(gt_LootEscape, c_playerAny, c_keyEscape, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
     gt_LootUIClick = TriggerCreate("gt_LootUIClick_Func");
     TriggerAddEventDialogControl(gt_LootUIClick, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeClick);
     gt_LootTipEnter = TriggerCreate("gt_LootTipEnter_Func");

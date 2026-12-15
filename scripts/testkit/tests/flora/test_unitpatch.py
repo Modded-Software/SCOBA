@@ -163,6 +163,10 @@ class CommittedPlanTest(unittest.TestCase):
         self.assertEqual(planned("unit", "Marine", "LifeMax"), ["56.25"])
         self.assertEqual(planned("actor", "Brakk", "Scale"), ["2.200000,2.200000,2.200000"])
 
+    def test_the_sensor_tower_z_scale_is_six(self) -> None:
+        self.assertEqual(planned("actor", "SensorTower", "Scale"), ["3.000000,3.000000,6.000000"])
+        self.assertEqual(planned("actor", "SensorTowerBuild", "Scale"), ["3.000000,3.000000,6.000000"])
+
     def test_the_predator_is_drawn_small_with_its_hand_life(self) -> None:
         self.assertEqual(planned("actor", "Predator", "Scale"), ["0.800000,0.800000,0.800000"])
         self.assertEqual(planned("unit", "Predator", "LifeMax"), [])

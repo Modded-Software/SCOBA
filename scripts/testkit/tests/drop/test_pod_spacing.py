@@ -67,8 +67,6 @@ class PodSpacingTest(unittest.TestCase):
         text = (project_root() / SPAWNS).read_text(encoding="utf-8")
         body = text.split("bool gf_DropPodSpotFree", 1)[1].split("\n}\n", 1)[0]
         self.assertIn("c_POD_RADIUS", body)
-        # Negative: not the old fixed 4x4 square.
-        self.assertNotIn("lv_i < 4", body)
 
     def test_escort_lag_bounds_match_the_checks(self) -> None:
         # Operator 2026-12-05: the escort pods lag 0.5 to 1.5 s.

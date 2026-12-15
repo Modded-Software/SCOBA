@@ -33,15 +33,15 @@ def _edit(path: Path, old: str, new: str) -> None:
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
-class OldNameTest(unittest.TestCase):
-    def test_lines_with_the_old_name(self) -> None:
+class BannedNameTest(unittest.TestCase):
+    def test_lines_with_the_banned_name(self) -> None:
         text = 'int a;\nStringToText("Inventory");\n// the inventory button\nint b;\n'
         self.assertEqual(check.old_name_lines(text), [2, 3])
 
-    def test_the_engine_frame_name_is_not_the_old_name(self) -> None:
+    def test_the_engine_frame_name_is_not_the_banned_name(self) -> None:
         line = "UISetFrameVisible(PlayerGroupAll(), c_syncFrameTypeInventoryPanel, false);\n"
         self.assertEqual(check.old_name_lines(line), [])
-        # Negative: the old name beside the engine name on one line is found.
+        # The banned name beside the engine name on one line is found.
         self.assertEqual(check.old_name_lines(line.rstrip() + " // Inventory\n"), [1])
 
 
@@ -50,7 +50,7 @@ class UpgradesCheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(check.check(_copy(tmp)), [])
 
-    def test_old_tooltip_fails(self) -> None:
+    def test_banned_tooltip_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _copy(tmp)
             _edit(root / check.APP / "core" / "upgrades.galaxy", '= "Upgrades";', '= "Inventory";')
@@ -58,7 +58,7 @@ class UpgradesCheckTest(unittest.TestCase):
             self.assertTrue(any("c_UPG_BUTTON_TIP" in p for p in problems), problems)
             self.assertTrue(any("core/upgrades.galaxy:" in p and "old name" in p for p in problems), problems)
 
-    def test_old_name_in_a_comment_fails(self) -> None:
+    def test_banned_name_in_a_comment_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _copy(tmp)
             path = root / check.APP / "ui" / "player_bars.galaxy"

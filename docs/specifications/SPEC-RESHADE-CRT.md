@@ -1,7 +1,7 @@
 # SPEC-RESHADE-CRT: The SCOBA CRT Wrap
 
-**Date:** 2026-12-05
-**Requirement:** [REQ-RESHADE-CRT](../requirements/REQ-RESHADE-CRT.md).
+
+**Requirement:** docs/requirements/REQ-RESHADE-CRT.md.
 
 ## 1. The chain
 
@@ -55,7 +55,7 @@ crt-royale v2.1.0 (and upstream master) aliases `texMaskedScanlines` onto
 `texBeamConvergence` under DX9 to save a buffer. The `applyPhosphormask`
 pass samples `samplerBeamConvergence` while rendering into that same
 texture: D3DCompile reports X3020 and the read is undefined, which blacks
-out the masked image (operator 2026-12-05: "broken af"). The patch
+out the masked image. The patch
 `0001-dx9-masked-scanlines-own-texture.patch` gives the buffer its own
 texture unconditionally. No pass samples both textures at once, so the
 DX9 sampler limit is not reached. Applied with `patch -p1` (the unpacked
@@ -106,12 +106,3 @@ Host (`make host-test ARGS=...`):
 In game (R-CRT acceptance): a `SCOBA_RESHADE=1` launch of the built map,
 then a plain launch. The proof is ReShade's log and the staged files; a
 screenshot proves nothing here. The look is O-CRT-1.
-
-## 6. Runs
-
-| Run | What it showed |
-| --- | --- |
-| 2026-12-05 23:27 (first CRT launch) | ReShade 6.8.0 loaded from the staged `d3d9.dll`, hooked Direct3DCreate9, compiled crt-royale.fx **with X3020**; the image was black (operator). |
-| 2026-12-05 23:33 (patched CRT launch) | crt-royale.fx compiled with no X3020; game process alive. Operator: "looks good". |
-| 2026-12-05 23:39 (overlay-hidden CRT launch) | Config carries `[OVERLAY] TutorialProgress=4`; compiled with no X3020; no tutorial banner on load. |
-| 2026-12-05 23:40 (plain launch, negative) | Removed both staged DLLs (`reshade: removed staged ...`), started a new game process, and left the earlier ReShade log byte-for-byte unchanged (no ReShade loaded). |

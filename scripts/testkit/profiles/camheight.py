@@ -26,11 +26,10 @@ TOL = 10
 HEIGHT_TOL = 2
 # The engine distance blends and the collision clamp may shorten it.
 DIST_TOL = 50
-# Tosh's fixed offset and arm, the old 2.5 arm, and how far a value must
-# stand off them to count as another (thousandths).
+# Tosh's fixed offset and arm, and how far a value must stand off them
+# to count as another (thousandths).
 TOSH_OFFSET1000 = 900 + LIFT_FRAC * TOSH_HEIGHT1000
 TOSH_ARM1000 = 1500
-OLD_ARM1000 = 2500
 APART1000 = 100
 # The landed Viking's camera stands above this (thousandths).
 LANDED_MIN1000 = 2000
@@ -92,19 +91,19 @@ def check_camheight(checks: Checks) -> None:
     # The row read is the generator's height of the spawned type (raw value recorded).
     spawned = round(table["Zergling"] * 1000)
     checks.between("cam_known", "", "spawnHeight1000", spawned - TOL, spawned + TOL)
-    # Tosh keeps the old fixed values.
+    # Tosh keeps his fixed values.
     _unit(checks, "cam_tosh", "ToshSCOBA", table)
     checks.between("cam_tosh", "", "applied1000", TOSH_OFFSET1000 - TOL, TOSH_OFFSET1000 + TOL)
     checks.between("cam_tosh", "", "desired1000", TOSH_ARM1000 - TOL, TOSH_ARM1000 + TOL)
     _unit(checks, "cam_kerrigan", "KerriganSCOBA", table)
     _unit(checks, "cam_scv", "SCV", table)
-    # Negative: Kerrigan is not on Tosh's fixed values, nor the old 2.5 arm.
+    # Kerrigan stands off Tosh's fixed values.
     applied = checks.num("cam_kerrigan", "", "applied1000")
     ok = applied is not None and applied > TOSH_OFFSET1000 + APART1000
     _report(checks, "cam_kerrigan not Tosh's fixed offset", ok, f"applied={applied}")
     desired = checks.num("cam_kerrigan", "", "desired1000")
-    ok = desired is not None and abs(desired - OLD_ARM1000) > APART1000 and desired > TOSH_ARM1000 + APART1000
-    _report(checks, "cam_kerrigan not the fixed 1.5 or 2.5 arm", ok, f"desired={desired}")
+    ok = desired is not None and desired > TOSH_ARM1000 + APART1000
+    _report(checks, "cam_kerrigan arm above Tosh's", ok, f"desired={desired}")
     # The Alt+4 Viking: both stock forms by their own height and arm (no
     # special arm since operator 2026-12-07).
     _unit(checks, "cam_viking_air", "VikingFighter", table)

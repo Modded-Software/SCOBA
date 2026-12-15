@@ -217,7 +217,7 @@ class CostTableTests(SectionCase):
         self.assertEqual(sum(AMMO_COSTS), AMMO_TOTAL)
         # Negative: the other rows at the same open level keep the formula.
         self.assertEqual(hero_cost(ROW_ARMOR, 1), 500)
-        # Negative: the old 7 ranks of 300 to 32000 fail.
+        # Negative: 7 ranks of 300 to 32000 fail.
         self.assertIn("minerals4", self.fails(minerals4="300 1000 2000 4000 8000 16000 32000 "))
         self.assertIn("ranks4", self.fails(ranks4=7))
 
@@ -230,7 +230,7 @@ class CostTableTests(SectionCase):
         self.assertIn("gv_upgRowCostKind[lp_row] = c_UPG_COST_DATA;", body)
         self.assertIn('gf_UpgHeroRow("Ammunition", ', table)
         self.assertIn(f'.dds", {AMMO_RANKS}, 5), c_UPG_TECH_AMMO);\n    gf_UpgAmmoCosts(c_UPG_AMMUNITION);', table)
-        # Negative: the old rank 1 exception is gone.
+        # No separate rank 1 cost constant.
         core = galaxy_source.read(app / "core" / "upgrades.galaxy")
         buy_text = galaxy_source.read(app / "systems" / "upgrades" / "buy.galaxy")
         self.assertNotIn("c_UPG_AMMO_FIRST_COST", core + buy_text)
@@ -287,8 +287,7 @@ class PanelRowsTests(SectionCase):
     def test_a_rank_number_that_does_not_follow_fails(self) -> None:
         self.assertIn("bought cell 2 rank number", self.fails(boughtText2=panel_rows()["openText2"]))
 
-    def test_the_old_rank_text_fails(self) -> None:
-        # The text row of before: "0 / 7".
+    def test_spaced_rank_text_fails(self) -> None:
         text = text_of(panel_rows(), "openText2").replace("0/7", "0 / 7")
         self.assertEqual(self.fails(openText2=text), ["open cell 2 rank number"])
 

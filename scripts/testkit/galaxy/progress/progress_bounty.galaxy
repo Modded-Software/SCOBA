@@ -213,6 +213,65 @@ void gf_PgBountyCreeps () {
     gf_PgBountyHero("bounty_c_InfestedColonistShip", "InfestedColonistShip", 15);
 }
 
+// R-DEF-08: a destroyed enemy turret or lane defense pays a flat 100/100.
+// The hero's shot kills one of each type. The Terran corner (7) is an ally
+// of seat 1 and the engine drops the script hit on it (O-PROG-11), so the
+// Terran types stand with the enemy player 4, the Zerg ones with 8.
+void gf_PgBountyDefenses () {
+    gf_PgBountyHero("bounty_d_AutoTurret", "AutoTurret", 4);
+    gf_PgBountyHero("bounty_d_PerditionTurret", "PerditionTurret", 4);
+    gf_PgBountyHero("bounty_d_KorhalPalaceTurret", "KorhalPalaceTurret", 4);
+    gf_PgBountyHero("bounty_d_MissileTurret", "MissileTurret", 4);
+    gf_PgBountyHero("bounty_d_SunkenColony", "SunkenColony", 8);
+    gf_PgBountyHero("bounty_d_SporeCannon", "SporeCannon", 8);
+    gf_PgBountyHero("bounty_d_SpineCrawler", "SpineCrawler", 8);
+    gf_PgBountyHero("bounty_d_SporeCrawler", "SporeCrawler", 8);
+    // Negative: a structure outside the set keeps the cost share.
+    gf_PgBountyHero("bounty_d_SupplyDepot", "SupplyDepot", 4);
+}
+
+// R-DEF-08: the player's Marine, not the hero, lands the killing shot on a
+// turret. The seat is paid all the same.
+void gf_PgBountyDefWave () {
+    string lv_s = "bounty_d_wave";
+    unit lv_v;
+    unit lv_m;
+
+    gf_PgReset(lv_s);
+    gf_PgCostRow(lv_s, "AutoTurret");
+    lv_v = gf_PgVictim("AutoTurret", c_PG_NEAR, 50.0);
+    lv_m = gf_PgUnit("Marine", 1, gf_PgAt(c_PG_NEAR + 4.0));
+    gf_PgWatch(lv_s, lv_v);
+    gf_PgWalletRow(lv_s, "t0", 1);
+    gf_PgKillRow(lv_s, "t0", lv_v);
+    UnitDamage(lv_m, c_PG_DAMAGE, lv_v, 100.0);
+    Wait(0.5, c_timeGame);
+    gf_PgWalletRow(lv_s, "t1", 1);
+    gf_PgKillRow(lv_s, "t1", lv_v);
+    gf_PgWatch("", null);
+    BankSave(gv_dbgBank);
+    if (UnitIsValid(lv_v)) {
+        UnitRemove(lv_v);
+    }
+    UnitRemove(lv_m);
+}
+
+// Negative: an allied turret pays nothing (unit test of gf_BountyPay; the
+// engine drops the hero's script damage on an ally).
+void gf_PgBountyDefAlly () {
+    string lv_s = "bounty_d_ally";
+    unit lv_ally;
+
+    gf_PgReset(lv_s);
+    gf_PgCostRow(lv_s, "AutoTurret");
+    lv_ally = gf_PgUnit("AutoTurret", 2, gf_PgAt(c_PG_NEAR));
+    gf_PgWalletRow(lv_s, "t0", 1);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "allyPaid", gf_BountyPay(gv_tPSUNIT[1], lv_ally));
+    gf_PgWalletRow(lv_s, "t1", 1);
+    BankSave(gv_dbgBank);
+    UnitRemove(lv_ally);
+}
+
 void gf_PgBounty () {
     gf_PgBountyShare();
     gf_PgCreepTypes();
@@ -222,6 +281,9 @@ void gf_PgBounty () {
     gf_PgBountyAlly();
     gf_PgBountyAssist();
     gf_PgBountyWave();
+    gf_PgBountyDefenses();
+    gf_PgBountyDefWave();
+    gf_PgBountyDefAlly();
 }
 
 // --- hire cost (R-PROG-30, 31) ----------------------------------------

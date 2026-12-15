@@ -1,8 +1,8 @@
 # SPEC-PATHS: Where the Project Writes
 
-**Date:** 2026-11-25
+
 **Status:** Built. The data move of section 7 is an operator step.
-**Owner:** operator decision 2026-11-25
+**Owner:** operator decision
 
 ## 1. Purpose
 
@@ -71,8 +71,7 @@ The viewer code names `build/`, `node_modules/` and `test-results/` below
 makes a missing link. A real folder in its place is data that has not
 moved: the script stops with an error and moves nothing.
 
-`webviewer/ref/`, the reference repos, stays a real folder in the repo
-(operator 2026-11-25). The script stops with an error when it is a link.
+`webviewer/ref/`, the reference repos, stays a real folder in the repo. The script stops with an error when it is a link.
 
 A plain `npm install` replaces the `node_modules` link with a real folder.
 So `viewer_npm_install` in `webviewer/scripts/paths.sh` runs npm in

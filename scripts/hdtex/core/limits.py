@@ -86,7 +86,7 @@ def missed(numbers: Numbers, tiles: bool) -> list[Missed]:
 
 OK, NEAR, PROBLEM = "ok", "near", "problem"
 NONE = "none"  # the band of a number no limit binds: a user-made variant's (R-PC-80)
-# The near bands are the agent's (O-VIEW-7): a number this close to its bound shows amber.
+# The near bands are the agent's: a number this close to its bound shows amber.
 NEAR_ENCODE_PSNR = 38.0
 NEAR_CORRELATION = 0.8
 NEAR_COARSE_RMSE = 1.2

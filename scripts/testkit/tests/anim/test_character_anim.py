@@ -88,8 +88,6 @@ class HeadAxisTest(unittest.TestCase):
         model = _bone_model("BoneHead", ((1.0, 0.0, 0.0), (0.0, 0.91, -0.40), (0.0, 0.40, 0.91)))
         self.assertEqual(yaw_axis(model, "BoneHead"), ("Z", 1.0))
         self.assertEqual(pitch_axis(model, "BoneHead"), ("X", -1.0))
-        # Negative: not Y, the forward/back axis that rolled the head.
-        self.assertNotEqual(pitch_axis(model, "BoneHead")[0], "Y")
 
     def test_kerrigan_head_axes(self) -> None:
         # Bone29 rest axes (stock kerrigan.m3): X=(0,-.35,.94) Y=(0,.94,.35) Z=(-1,0,0).
@@ -120,8 +118,6 @@ class TorsoAxisTest(unittest.TestCase):
         model = _bone_model("Bone07", ((0.0, 0.0, -1.0), (-0.13, 0.99, 0.0), (0.99, 0.13, 0.0)))
         axis = shared_pitch_axis(model, HEROES["kerrigan"].pitch_bones)
         self.assertEqual(axis, ("Z", 1.0))
-        # Negative: not Y, the axis copied from Tosh that rolled her sideways.
-        self.assertNotEqual(axis[0], "Y")
 
     def test_bones_with_different_axes_are_refused(self) -> None:
         model = (

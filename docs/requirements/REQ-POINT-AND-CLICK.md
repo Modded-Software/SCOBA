@@ -1,13 +1,12 @@
 # REQ-POINT-AND-CLICK: WASD / Point & Click Mode
 
-**Date:** 2026-11-14
-**Status:** Requirements decided by the operator on 2026-11-14. Partly
+
+**Status:** Requirements decided by the operator. Partly
 implemented. The specification lists the state of each requirement.
 
 ## 1. Scope
 
 This contract binds the control mode named `WASD / Point & Click` (short: PNC).
-It was called `RPG` before.
 
 In scope:
 
@@ -40,8 +39,7 @@ Implementation lives in
   button while its cooldown runs.
 - **In range**: the hero can hit the target from where it stands.
 - **Order mode**: the player commands an owned unit instead of the hero. It is
-  entered with Ctrl + E or the Order button (not F, operator
-  2026-11-23).
+  entered with Ctrl + E or the Order button.
 
 ## 3. Requirements
 
@@ -72,7 +70,7 @@ Implementation lives in
 | R-PNC-21 | Attack `single`: the right click MUST produce exactly one shot. The hero MUST NOT attack again without a new attack command. |
 | R-PNC-22 | Attack `auto`: the hero MUST keep attacking the clicked enemy until it dies or the attack is cancelled. |
 | R-PNC-23 | Chase `move`, enemy out of range: the hero MUST walk until the enemy is in range, then attack. |
-| R-PNC-24 | Chase `stand`, enemy out of range: the hero MUST NOT move and MUST NOT attack. No `Out of range` floater MUST appear (changed 2026-11-17, R-TPS-79). |
+| R-PNC-24 | Chase `stand`, enemy out of range: the hero MUST NOT move and MUST NOT attack. No `Out of range` floater MUST appear (R-TPS-79). |
 | R-PNC-25 | Chase `move`: a right click on the ground MUST issue a move order to that point and show the ground target model effect. |
 | R-PNC-26 | Chase `move`: a right click on a friendly unit MUST issue a move-follow on that unit. |
 | R-PNC-27 | Chase `stand`: a right click on the ground or on a friendly unit MUST NOT move the hero. Nothing is shown for the friendly click. |
@@ -100,7 +98,7 @@ Implementation lives in
 | R-PNC-45 | The `Weapon Attack` command-card button MUST stay. Pressing it and clicking an enemy MUST act exactly as a right click on that enemy. |
 | R-PNC-46 | The `Weapon Attack` button MUST show the hero attack cooldown as the cooldown clock. The clock MUST start with every shot, however the shot was started, and MUST end when the weapon is ready. It MUST be driven by game data. Script MUST NOT set or time it. |
 | R-PNC-47 | At map start the Attack toggle MUST be `single` and the Chase toggle MUST be `stand`. |
-| R-PNC-49a | The Attack toggle MUST be the `Weapon Attack` button's autocast: a right click on the button toggles it; autocast on is `auto`. There MUST be no separate Attack toggle button; its slot stays empty. The engine MUST NOT cast the button on its own (operator 2026-12-06, REQ-SQUAD R-SQUAD-14). This replaces the Attack button labels of R-PNC-74 and AC-PNC-31..33. |
+| R-PNC-49a | The Attack toggle MUST be the `Weapon Attack` button's autocast: a right click on the button toggles it; autocast on is `auto`. The engine MUST NOT cast the button on its own (REQ-SQUAD R-SQUAD-14). |
 | R-PNC-48 | Each toggle button MUST show the current state of its toggle. The button and the hero MUST agree at map start, after every toggle, after a hero switch, and after a mode switch. |
 
 ### 3.6 Chase toggle and movement
@@ -114,9 +112,9 @@ Implementation lives in
 | R-PNC-54 | The hero MUST attack while WASD moves it. The engine weapon MUST do this. Script MUST NOT. |
 | R-PNC-55 | With no mouse button held, W and S MUST follow the camera view and the hero MUST face its travel direction. |
 | R-PNC-56 | Left and right mouse buttons held together MUST walk the hero forward. |
-| R-PNC-57 | Operator 2026-11-27. While a WASD key is down the hero MUST keep moving in its direction. Only the release of the key MUST end that movement. PNC and TPS (R-PNC-71). |
-| R-PNC-58 | Operator 2026-11-27. No WASD key down MUST be skipped. A key down MUST override or cancel any move order at the moment of the key down. |
-| R-PNC-59 | Operator 2026-11-27. W and S down together: the key pressed last MUST win. Its release MUST give the movement back to the key still down. |
+| R-PNC-57 | While a WASD key is down the hero MUST keep moving in its direction. Only the release of the key MUST end that movement. PNC and TPS (R-PNC-71). |
+| R-PNC-58 | No WASD key down MUST be skipped. A key down MUST override or cancel any move order at the moment of the key down. |
+| R-PNC-59 | W and S down together: the key pressed last MUST win. Its release MUST give the movement back to the key still down. |
 
 ### 3.7 Mouse holds
 
@@ -140,19 +138,16 @@ Implementation lives in
 | R-PNC-71 | Behavior both modes need MUST exist once and be called by both: UI target, toggles, attack cooldown, WASD key state, floaters. |
 | R-PNC-72 | Switching modes MUST leave no input state from the previous mode active. |
 | R-PNC-73 | Every player-visible `RPG` label MUST read `WASD / Point & Click`. |
-| R-PNC-74 | The toggle buttons MUST read `Attack: Auto`, `Attack: Single`, `Chase: Move`, `Chase: Stand`. Each label names the current state instead of the action. Their tooltips MUST describe this contract. |
+| R-PNC-74 | The Chase toggle button MUST read `Chase: Move` or `Chase: Stand`. The label names the current state instead of the action. Its tooltip MUST describe this contract. |
 | R-PNC-75 | Order mode MUST keep working in PNC. |
 
 ### 3.9 Shooting pose
-
-Stated by the operator on 2026-11-16: the hero dropped to idle before and
-after each shot of a sequence.
 
 | ID | Requirement |
 | --- | --- |
 | R-PNC-80 | In PNC, Tosh MUST hold the shooting pose between sequential shots. The upper body MUST keep the pose, pitched at the target, while he has an attack order and for 2 s after each shot. It MUST NOT return to idle inside that time. The legs keep the stock stand or walk. |
 | R-PNC-81 | The pose MUST end when neither condition of R-PNC-80 holds. A cancel (section 3.4) MUST end the 2 s at once. |
-| R-PNC-82 | The pose hold MUST NOT apply to Kerrigan (a proof of concept, operator 2026-11-16). TPS uses it only as R-TPS-17 says. |
+| R-PNC-82 | The pose hold MUST NOT apply to Kerrigan (a proof of concept). TPS uses it only as R-TPS-17 says. |
 
 ## 4. Acceptance Criteria
 
@@ -187,10 +182,10 @@ after each shot of a sequence.
 | AC-PNC-27 | The mode button and its tooltips show `WASD / Point & Click`. No `RPG` text is visible. The toggles read as in R-PNC-74. |
 | AC-PNC-28 | Switch to TPS and back during a hold: no orbit, movement, or target state is left stuck. |
 | AC-PNC-29 | Switch hero with Attack `single` and Chase `stand`: both stay set. |
-| AC-PNC-30 | Enter order mode, command an owned unit, exit: the hero controls work as before. |
-| AC-PNC-31 | Start the map: the buttons read `Attack: Single` and `Chase: Stand`. An enemy in range is not attacked. |
-| AC-PNC-32 | Press the Attack toggle: the button reads `Attack: Auto` and the hero attacks an enemy in range. Press it again: it reads `Attack: Single` and the attack stops. |
-| AC-PNC-33 | Switch hero with Attack `auto` and Chase `move`: both buttons still read `Attack: Auto` and `Chase: Move`, and the new hero behaves that way. |
+| AC-PNC-30 | Enter order mode, command an owned unit, exit: the hero controls work. |
+| AC-PNC-31 | Start the map: the `Weapon Attack` autocast is off and the Chase button reads `Chase: Stand`. An enemy in range is not attacked. |
+| AC-PNC-32 | Right click the `Weapon Attack` button: its autocast is on and the hero attacks an enemy in range. Right click it again: the autocast is off and the attack stops. |
+| AC-PNC-33 | Switch hero with Attack `auto` and Chase `move`: the autocast stays on, the Chase button still reads `Chase: Move`, and the new hero behaves that way. |
 | AC-PNC-34 | Tosh, Attack `single`, three right clicks on an in-range enemy one second apart: the upper body stays in the shooting pose from the first shot until 2 s after the last. It does not drop to idle between the shots. |
 | AC-PNC-35 | Tosh in the shooting pose, click the ground: the pose ends at once. |
 | AC-PNC-36 | Chase `stand`, hold W, release it and press it again at once: the hero walks on. |

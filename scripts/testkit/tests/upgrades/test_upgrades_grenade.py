@@ -394,7 +394,7 @@ class GrenadePitchTests(SectionCase):
         self.passes(11)
 
     def test_a_pose_that_ignores_the_camera_fails(self) -> None:
-        # The bug of 2026-12-02: the step came from the crosshair point's height.
+        # A pose step taken from the crosshair point's height must fail.
         got = self.fails(downPose=40, upPose=40)
         self.assertEqual(
             got, ["down pose step is the camera's", "up pose step is the camera's", "looking up raises the pose step"]

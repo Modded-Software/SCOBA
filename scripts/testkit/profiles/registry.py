@@ -50,6 +50,8 @@ PROFILE_MAPS = {
     "unitscale": "SCOBA256_unitscale.SC2Map",
     "weapons": "SCOBA256_weapons.SC2Map",
     "loot": "SCOBA256_loot.SC2Map",
+    "itemprobe": "SCOBA256_itemprobe.SC2Map",
+    "bullettime": "SCOBA256_bullettime.SC2Map",
 }
 
 
@@ -103,6 +105,8 @@ PROFILE_BANKS = {
     "unitscale": ("SCOBAUNITSCALE",),
     "weapons": ("SCOBAWEAPONS",),
     "loot": ("LOOTREF",),
+    "itemprobe": ("SCOBAITEMPROBE",),
+    "bullettime": ("SCOBABULLETTIME",),
 }
 
 # Seconds a profile's cases may take, when SC2_CASE_TIMEOUT does not say.
@@ -135,6 +139,8 @@ PROFILE_TIMEOUTS = {
     "aimfreeze": 20.0,
     "weapons": 120.0,
     "loot": 90.0,
+    "itemprobe": 90.0,
+    "bullettime": 90.0,
 }
 # Profile -> (the full suite, one group).
 SUITE_TIMEOUTS = {

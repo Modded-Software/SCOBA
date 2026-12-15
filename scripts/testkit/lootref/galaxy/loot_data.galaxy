@@ -193,6 +193,29 @@ color gf_LootQualityColor (int lp_quality) {
     return Color(100, 100, 100);
 }
 
+// The same colours as text colour tags (RRGGBB), for the tooltip Label.
+string gf_LootQualityHex (int lp_quality) {
+    if (lp_quality == 0) {
+        return "9E9E9E";
+    }
+    if (lp_quality == 2) {
+        return "14B300";
+    }
+    if (lp_quality == 3) {
+        return "0091F2";
+    }
+    if (lp_quality == 4) {
+        return "C745FA";
+    }
+    if (lp_quality == 5) {
+        return "FF8000";
+    }
+    if (lp_quality == 6) {
+        return "E6CC80";
+    }
+    return "FFFFFF";
+}
+
 // The paperdoll slot name (WoW inventory slot text).
 string gf_LootSlotName (int lp_slot) {
     if (lp_slot == 0) { return "Head"; }

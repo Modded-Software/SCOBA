@@ -1,12 +1,12 @@
 # REQ-PHOTOCRAFT: Texture Editing in PhotoCraft
 
-**Date:** 2026-11-25
-**Status:** Draft. Written from the operator's statement and answers of
-2026-11-25. Rows marked "operator" restate them. Rows marked "agent" are
+
+**Status:** Draft. Written from the operator's statement and answers.
+Rows marked "operator" restate them. Rows marked "agent" are
 the agent's and need the operator's word. Awaiting operator review of this
 text. Not built: the specification lists the state of each requirement.
 
-Operator statement (2026-11-25): "research how to integrate PhotoCraft in a
+Operator statement: "research how to integrate PhotoCraft in a
 dialog the same way as we have the teture viewer, need to clone the repo,
 automate the provisioining for a wasm build, run server in the bg, etc. incl
 managed sessions". "the goal is to be able to click a small edit button in
@@ -15,7 +15,7 @@ the texture in photocraft embedded, with automation to detect edits to the
 scratch file and offer the user to transfer them to the actual texture via a
 dialog".
 
-Operator answers (2026-11-25, later), to the first draft's questions. Where
+Operator answers. Where
 the button goes: in the window instead of the list (operator: "yes", paraphrased). One plane as a PNG, or
 the whole file: "properly integrate everything as photoshop layers inside
 photocraft; make it professional". Whether a transfer also offers Save to
@@ -23,14 +23,13 @@ Skin: "no, just creates the new variant". The quality limits on an edit: "it
 should be able to bake arbitrary things if user-made; the rule only applies
 to uto-generated content". The Rust toolchain: "own".
 
-Operator answers (2026-11-25, third), to the second draft's questions.
+Operator answers.
 Whether a model's variant made from an edit is compared with the edit:
 "yes". A mask as a plane group or as an alpha channel: "separate alpha layer
 better than alpha channel". A layer outside the plane groups: "leave it out
 and say so".
 
-The second answer replaces "a png scratch copy": the scratch is one layered
-document that holds every plane of the texture.
+The scratch is one layered document that holds every plane of the texture.
 
 ## 1. Scope
 
@@ -200,28 +199,9 @@ agent's own rows.
 
 Only a person can judge these. The tooling does not claim them. The visual
 acceptance checklist O-PC-1 to O-PC-6 lives in
-[OPERATOR-CHECKS](OPERATOR-CHECKS.md), accepted by the operator on
-2026-11-29 and moved out of this specification. A verdict on each needs the
+[OPERATOR-CHECKS](OPERATOR-CHECKS.md). A verdict on each needs the
 operator to look at the game; none is marked verified here.
 
 ## 5. Open
 
-| ID | Question |
-| --- | --- |
-| O-PC-10 | Closed (operator 2026-11-25): the button is on the tiles of the texture window instead of on the list rows. |
-| O-PC-11 | Closed (operator 2026-11-25): not one plane as a PNG. Every plane, as layers of one document (3.4). |
-| O-PC-12 | Closed (operator 2026-11-25): a transfer makes the new variant and nothing else. |
-| O-PC-13 | Closed (operator 2026-11-25): the limits apply to variants a model made. A user-made variant is baked whatever its numbers (3.8). |
-| O-PC-14 | Closed (operator 2026-11-29): the agent's sentences for the edited variant in R-HD-121, R-HD-124, R-HD-11 and R-HD-90 are approved. |
-| O-PC-15 | Closed (operator 2026-11-25): the build brings its own toolchain. |
-| O-PC-16 | Closed (operator 2026-11-29): datasets that hold the same original share its edit sessions, as they share its variants (R-HD-87). One session can show in two datasets' lists (O-PCS-5). |
-| O-PC-17 | Closed (operator 2026-11-25): yes. A variant a model makes from an edited variant is compared with its edited input (R-PC-83). |
-| O-PC-18 | Closed (operator 2026-11-25): "separate alpha layer better than alpha channel". The alpha plane is a plane group instead of a channel of the document (R-PC-70). |
-| O-PC-19 | Closed (operator 2026-11-25): "leave it out and say so". A layer outside the plane groups is left out and named (R-PC-76). |
-
-## 6. Withdrawn
-
-Withdrawn on 2026-11-25 with the operator's second answer: R-PC-36 (a
-working document beside a PNG scratch; the scratch is the layered document
-now, R-PC-70 and R-PC-72) and R-PC-45 (the rules of a PNG scratch; by
-R-PC-75). The ids are not reused.
+None open.

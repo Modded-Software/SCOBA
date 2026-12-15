@@ -333,7 +333,6 @@ class ApplyTests(unittest.TestCase):
             ).group(1)
             self.assertIn('<Offsets value="-6,-6;-6,6;6,6;6,-6"/>', body)
             self.assertEqual(body.count('<Rows value="xxxxxxxxxxxx"/>'), 24)  # 12 rows, Check and Place
-            self.assertNotIn('<Rows value="xxxxxxxx"/>', body)  # Negative: not the earlier 8x8
             self.assertEqual(body.count('Area="-6,-6,6,6"'), 2)
             self.assertEqual(check_scaled_footprints(root, DATA), [])
             actor_path = game / "ActorData.xml"

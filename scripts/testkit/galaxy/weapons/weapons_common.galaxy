@@ -96,6 +96,8 @@ void gf_WpSnap (string lp_section, string lp_tag) {
     // The labels: the map's text and show flag, and the engine's visibility.
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "AmmoText", gv_wpnAmmoText[1]);
     BankValueSetFromInt(gv_dbgBank, lp_section, lp_tag + "ClipText", gv_wpnClipText[1]);
+    BankValueSetFromString(gv_dbgBank, lp_section, lp_tag + "AmmoString", gf_WeaponsAmmoText(gv_magLoaded[1]));
+    BankValueSetFromString(gv_dbgBank, lp_section, lp_tag + "ClipString", gf_WeaponsClipText(gv_magCapacity[1]));
     BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Shown", gv_wpnShown[1]);
     BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Pulse", gv_wpnPulse[1]);
     BankValueSetFromFlag(gv_dbgBank, lp_section, lp_tag + "Hooked", gv_wpnAmmoLabel != c_invalidDialogControlId && gv_wpnClipLabel != c_invalidDialogControlId);

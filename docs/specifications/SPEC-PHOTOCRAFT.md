@@ -1,12 +1,12 @@
 # SPEC-PHOTOCRAFT: Texture Editing in PhotoCraft
 
-**Date:** 2026-11-25
+
 **Status:** Built. PhotoCraft is built at its pin and installed on this
 machine. Section 14 says what a test proved. Only targeted test runs were
 made; no full suite was run. Section 3 holds what was read and what was
 seen on this machine. Section 13 holds what the trials measured. The
 operator checks O-PC-1 to O-PC-6 are open.
-**Requirements:** [REQ-PHOTOCRAFT](../requirements/REQ-PHOTOCRAFT.md)
+**Requirements:** docs/requirements/REQ-PHOTOCRAFT.md
 **Beside it:** [SPEC-VIEWER](SPEC-VIEWER.md) section 17,
 [SPEC-HD-TEXTURES](SPEC-HD-TEXTURES.md) section 4,
 [SPEC-PATHS](SPEC-PATHS.md).
@@ -35,12 +35,12 @@ duties and rules.
 ## 2. Labels
 
 State: **[host]** a Python `unittest` passed. **[run]** a viewer spec
-passed in a targeted run on 2026-11-25. **[built]** in the code, no
+passed in a targeted run. **[built]** in the code, no
 passing check. **[plan]** not in the code. **[operator]** only a person
 can judge it.
 
 Source of a fact: **[read]** read in PhotoCraft's source at the pin of
-section 5.1, never run. **[machine]** seen on this machine on 2026-11-25.
+section 5.1, never run. **[machine]** seen on this machine.
 **[trial]** measured by a trial of section 13. **[told]** said by a page
 other than PhotoCraft's own; unchecked.
 
@@ -108,10 +108,10 @@ other than PhotoCraft's own; unchecked.
 | D1 | Build from source at the pin (R-PC-1). | The operator asked for a clone and a build. A patch needs the source. The release archive is said not to start (P21). | The release archive. |
 | D2 | A patch to the browser shell, the bridge (section 6). | The app has no way in or out for a host (P12). With the patch the scratch opens by itself and a save is confirmed. | No patch: the page would drop a file on the frame's canvas by a made-up event and catch the download link the shell clicks (P13, P14). It leans on how the shell is written inside and gives no confirmed save. |
 | D3 | The viewer's service serves the site, below `/photocraft/` (section 7). | One address: the bridge asks the server with no cross-address rule, and the page can reach the frame. One managed service, already in the background (R-PC-10, R-PC-11). | A second service on its own port. It would need its own unit, health check and port, and a cross-address rule on every session route. |
-| D4 | The scratch is one PSD with one top-level group per plane (R-PC-70). | The operator's answer. A group keeps a plane's layers together, and the renderer writes a group as one picture (P28). PSD is what **File > Save** offers (P16) and what other editors read (R-PC-74). | One plane as a flat PNG: the operator asked for layers. PhotoCraft's own format: other editors do not read it. One layer per plane with no group: the person's own layers would have no plane. A plane as an alpha channel of the document (O-PC-18). |
+| D4 | The scratch is one PSD with one top-level group per plane (R-PC-70). | The operator's answer. A group keeps a plane's layers together, and the renderer writes a group as one picture (P28). PSD is what **File > Save** offers (P16) and what other editors read (R-PC-74). | One plane as a flat PNG: the operator asked for layers. PhotoCraft's own format: other editors do not read it. One layer per plane with no group: the person's own layers would have no plane. A plane as an alpha channel of the document. |
 | D5 | A session is a folder of files in the texture store. Its state is worked out from them (R-PC-32, R-PC-34). | The store's rule: the files hold the truth. | A table of the state index. The viewer's server writes the scratch, and only the pipeline writes the index. |
 | D6 | A transfer is a pipeline command that makes an edited variant (R-PC-51). | The original is never written (R-HD-86). Skins and bakes already carry a variant into the game. | Writing over the input variant. |
-| D7 | The build brings its own Rust toolchain, below `SC2_BUILD` (R-PC-6). Operator 2026-11-25: "own". | The shared one has no WebAssembly target (M2) and is not this project's to change. | Adding the target to the shared toolchain. |
+| D7 | The build brings its own Rust toolchain, below `SC2_BUILD` (R-PC-6). Operator: "own". | The shared one has no WebAssembly target (M2) and is not this project's to change. | Adding the target to the shared toolchain. |
 | D8 | English only: the translations are not fetched. | One download and one pin fewer (P7). | Fetching `craft-i18n` at its revision. |
 | D9 | PhotoCraft's own renderer builds the scratch and reads it back (R-PC-73). | One compositor for the editor and the transfer: blend modes, masks, adjustment layers and styles mean the same in both. The pipeline needs no PSD code of its own. | A PSD library in the pipeline: it would compose differently from the editor, or not at all. The bridge exporting each plane at save: a scratch written by another program would have no planes (R-PC-41). |
 | D10 | The renderer is not patched and never uses a GPU (R-PC-59). | The bridge is a browser matter. GPU 0 is the desktop's and GPU 1 the queue's. | |
@@ -290,7 +290,7 @@ shapes are `shared/edits.ts`.
 hex digits of the SHA-256 of the origin and the input variant's id, as a
 JSON list of the two. So
 one origin and variant has one session, whichever plane's tile opened it
-(R-PC-30), and datasets that share an origin share it (O-PC-16).
+(R-PC-30), and datasets that share an origin share it.
 
 | File | Holds | Written by |
 | --- | --- | --- |
@@ -573,7 +573,7 @@ them.
 
 | Document | Holds |
 | --- | --- |
-| REQ-HD-TEXTURES | section 2: a variant may also be made by a transfer. R-HD-121 and R-HD-124: a sentence for the edited variant (O-PC-14). R-HD-11 and R-HD-90: they bind a variant a model made; an edited variant has no problem and its bake is not refused (R-PC-80, R-PC-81). R-HD-11: a model's variant made from an edited one matches that one (R-PC-83). R-HD-85: the store holds the sessions. |
+| REQ-HD-TEXTURES | section 2: a variant may also be made by a transfer. R-HD-121 and R-HD-124: a sentence for the edited variant. R-HD-11 and R-HD-90: they bind a variant a model made; an edited variant has no problem and its bake is not refused (R-PC-80, R-PC-81). R-HD-11: a model's variant made from an edited one matches that one (R-PC-83). R-HD-85: the store holds the sessions. |
 | SPEC-HD-TEXTURES | 4.1 the `edit` step in the variant id; 4.3 the edited variant; 4.4 the `edits` folder; 4.5 no limits on a user-made variant, and the reference; 4.7 a transfer as a request with no job; 4.8 the `edit` command |
 | REQ-VIEWER | R-VIEW-132 names the button, with a pointer to REQ-PHOTOCRAFT |
 | SPEC-VIEWER | 8 the routes; 10.3 the setting `edits.offered`; 17.1 the parts and the `edit` command; 17.2 the band `none`; 17.3 and 17.6.1 the button, the badge, **Manage Edits…**, numbers with no band; 17.8 the tests |
@@ -589,8 +589,7 @@ missing install.
 
 Host tests are under `scripts/testkit/tests/`; viewer specs under
 `webviewer/tests/`. A scratch is changed by the renderer's own commands,
-as another program would. The tests passed in targeted runs on
-2026-11-25. No one has checked that they assert every clause.
+as another program would. The tests passed in targeted runs.
 
 | Area | Proves | Negative | Test |
 | --- | --- | --- | --- |
@@ -615,14 +614,13 @@ as another program would. The tests passed in targeted runs on
 
 Not proven by a test:
 
-- The Ansible step of 5.4 has no test. It was run once by hand of the
-  agent, with a present install (5.4).
+- The Ansible step of 5.4 has no test.
 - A request tile has no button: no test asserts it.
 - **Discard Edit** inside the transfer dialog, and a refused transfer's
   reason shown in the dialog (R-PC-53), are not clicked by a test. The
   route's refusal is tested.
 - A transfer from a session of a model's variant is a host test only.
-- The edit specs were run one file at a time. They were not run in a
+- The edit specs are not run in a
   full suite beside the other specs.
 
 Not for a test (R-PC-61): O-PC-1 to O-PC-6 of the requirements. A
@@ -635,7 +633,7 @@ one is provisioned (O-PCS-9).
 
 ## 13. Trials
 
-Each trial was run on this machine on 2026-11-25, at the pin of 5.1. The
+Each trial was run on this machine, at the pin of 5.1. The
 design rests on these results. A new pin means they are run again
 (O-PCS-1).
 
@@ -650,7 +648,7 @@ design rests on these results. A new pin means they are run again
 | S7 | Memory: the editor with a scratch of three 4096 by 4096 planes and a few layers, in the page beside the 3D view. | Not measured. | O-PC-2 |
 | S8 | The renderer's commands: the list that builds the scratch; the file names `layersToFiles` gives; how long a build and a render take. | The list and the names of section 10. Build 0.16 s, 0.48 s, 1.57 s and render 0.28 s, 0.39 s, 1.26 s at 1024, 2048 and 4096 pixels a side. | section 10 |
 
-- The editor's side of S3, S5 and S6 is now a test of section 12
+- The editor's side of S3, S5 and S6 is a test of section 12
   (`texture-edit-window`), on the session's own routes.
 - How a plane group made see-through renders was not tried. The check
   refuses any pixel below full opacity (section 10).
@@ -681,7 +679,7 @@ claim for every clause of every requirement in it.
 | O-PCS-2 | The bound of section 7 (1 GiB), the 2 s of 9.3 and the 60 s of 9.2 are the agent's numbers. |
 | O-PCS-3 | Two editors on one session have no lock (section 8). |
 | O-PCS-4 | An edited variant has one size. A smaller size of it would be its mip chain without the largest levels, as for other variants; no design yet. |
-| O-PCS-5 | Confirmed (operator 2026-11-29, O-PC-16 closed): the session list is per dataset; sessions are shared by origin, so one session can show in two datasets' lists. |
+| O-PCS-5 | Confirmed: the session list is per dataset; sessions are shared by origin, so one session can show in two datasets' lists. |
 | O-PCS-6 | By its id an edited variant can be the input of an upscale request. Whether the request code takes it as one is not read and not designed. |
 | O-PCS-7 | The session and transfer routes write into the texture store, as the request and skin routes do. The server listens on this machine only. No further guard is designed. |
 | O-PCS-8 | The editor opens showing the colour group, whichever plane's tile was clicked. Showing the tile's plane would need the bridge to run an engine command at open; whether the shell can is not read. |

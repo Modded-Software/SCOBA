@@ -60,21 +60,89 @@ int gf_LootControlItem (int lp_player, int lp_control) {
     return 0;
 }
 
-void gf_LootTipLine (int lp_player, int lp_i, string lp_text, color lp_color) {
-    libNtve_gf_SetDialogItemText(gv_lootTipLine[lp_i], StringToText(lp_text), PlayerGroupSingle(lp_player));
-    libNtve_gf_SetDialogItemColor(gv_lootTipLine[lp_i], lp_color, PlayerGroupSingle(lp_player));
+const string c_LOOT_TIP_WHITE = "FFFFFF";
+// The engine does not size a wrapping Label to its text (operator
+// 2026-12-14: the tooltip cut off after 1.5 rows), and the script cannot
+// measure text. So the rows are counted here: a greedy word wrap at
+// c_LOOT_TIP_CHARS characters per row, a safe estimate for the default
+// font in c_LOOT_UI_TIPW - 2 * c_LOOT_TIP_SIDE pixels.
+const int c_LOOT_TIP_CHARS = 23;   // 32 at 276 px text, scaled to 201 px
+const int c_LOOT_TIP_ROWH = 20;
+const int c_LOOT_TIP_SIDE = 12;
+const int c_LOOT_TIP_PAD = 10;
+int[16] gv_lootTipRows;    // per player: the rows of the shown tooltip
+
+// The rows lp_text takes when wrapped at c_LOOT_TIP_CHARS (at least 1).
+int gf_LootTipRowsOf (string lp_text) {
+    int lv_rows = 1;
+    int lv_used = 0;
+    int lv_i = 1;
+    int lv_len;
+    string lv_word = StringWord(lp_text, 1);
+
+    while (lv_word != "") {
+        lv_len = StringLength(lv_word);
+        if (lv_used > 0 && lv_used + 1 + lv_len > c_LOOT_TIP_CHARS) {
+            lv_rows += 1;
+            lv_used = 0;
+        }
+        if (lv_used > 0) {
+            lv_used += 1;
+        }
+        lv_used += lv_len;
+        // A word longer than a row breaks over several rows.
+        while (lv_used > c_LOOT_TIP_CHARS) {
+            lv_rows += 1;
+            lv_used -= c_LOOT_TIP_CHARS;
+        }
+        lv_i += 1;
+        lv_word = StringWord(lp_text, lv_i);
+    }
+    return lv_rows;
+}
+
+void gf_LootTipLine (int lp_player, int lp_i, string lp_text, string lp_hex) {
+    gv_lootTipLine[lp_player][lp_i] = lp_text;
+    gv_lootTipHex[lp_player][lp_i] = lp_hex;
+}
+
+// Every set line into the one Label, each in its colour, one per row; a
+// line longer than the tooltip wraps.
+void gf_LootTipFlush (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    string lv_s = "";
+    int lv_i;
+    int lv_rows = 0;
+    int lv_textH;
+
+    for (lv_i = 0; lv_i < c_LOOT_UI_TIPLINES; lv_i += 1) {
+        if (gv_lootTipLine[lp_player][lv_i] != "") {
+            if (lv_s != "") {
+                lv_s = lv_s + "<n/>";
+            }
+            lv_s = lv_s + "<c val=\"" + gv_lootTipHex[lp_player][lv_i] + "\">" + gv_lootTipLine[lp_player][lv_i] + "</c>";
+            lv_rows += gf_LootTipRowsOf(gv_lootTipLine[lp_player][lv_i]);
+        }
+    }
+    gv_lootTipRows[lp_player] = lv_rows;
+    lv_textH = lv_rows * c_LOOT_TIP_ROWH;
+    // The fill and the border end at the Label's bottom (layout TIP_FRAME).
+    DialogControlSetSize(gv_lootTipText, lv_one, c_LOOT_UI_TIPW - 2 * c_LOOT_TIP_SIDE, lv_textH);
+    DialogControlSetSize(gv_lootTipDialog, lv_one, c_LOOT_UI_TIPW, lv_textH + 2 * c_LOOT_TIP_PAD);
+    libNtve_gf_SetDialogItemText(gv_lootTipText, StringToText(lv_s), lv_one);
+    DialogControlSetVisible(gv_lootTipDialog, lv_one, true);
 }
 
 // Fill the lines in WoW order: name (quality colour), bind, slot and class,
 // sell price, max stack, quest marker. Unused lines are cleared. Shows it.
 void gf_LootTipShow (int lp_player, int lp_item) {
-    color lv_grey = Color(100, 100, 100);
+    string lv_grey = c_LOOT_TIP_WHITE;
     int lv_n = 1;
     int lv_sell = gv_lootItems[lp_item].lv_sell;
     int lv_bind = gv_lootItems[lp_item].lv_bind;
     string lv_type = gv_lootItems[lp_item].lv_type;
 
-    gf_LootTipLine(lp_player, 0, gv_lootItems[lp_item].lv_name, gf_LootQualityColor(gv_lootItems[lp_item].lv_quality));
+    gf_LootTipLine(lp_player, 0, gv_lootItems[lp_item].lv_name, gf_LootQualityHex(gv_lootItems[lp_item].lv_quality));
     if (lv_bind == 1) {
         gf_LootTipLine(lp_player, lv_n, "Binds when picked up", lv_grey);
         lv_n += 1;
@@ -101,14 +169,14 @@ void gf_LootTipShow (int lp_player, int lp_item) {
         lv_n += 1;
     }
     if (gv_lootItems[lp_item].lv_quest) {
-        gf_LootTipLine(lp_player, lv_n, "This Item Begins a Quest", Color(100, 100, 0));
+        gf_LootTipLine(lp_player, lv_n, "This Item Begins a Quest", "FFFF00");
         lv_n += 1;
     }
     while (lv_n < c_LOOT_UI_TIPLINES) {
         gf_LootTipLine(lp_player, lv_n, "", lv_grey);
         lv_n += 1;
     }
-    DialogControlSetVisible(gv_lootTipDialog, PlayerGroupSingle(lp_player), true);
+    gf_LootTipFlush(lp_player);
 }
 
 // Attach the tooltip to a control: right of it, or left of it when a bag
@@ -144,10 +212,10 @@ void gf_LootTipHide (int lp_player) {
 void gf_LootTipSlotShow (int lp_player, int lp_slot) {
     int lv_n;
 
-    gf_LootTipLine(lp_player, 0, gf_LootSlotName(lp_slot), Color(100, 100, 100));
-    gf_LootTipLine(lp_player, 1, "Empty", Color(62, 62, 62));
+    gf_LootTipLine(lp_player, 0, gf_LootSlotName(lp_slot), c_LOOT_TIP_WHITE);
+    gf_LootTipLine(lp_player, 1, "Empty", gf_LootQualityHex(0));
     for (lv_n = 2; lv_n < c_LOOT_UI_TIPLINES; lv_n += 1) {
-        gf_LootTipLine(lp_player, lv_n, "", Color(100, 100, 100));
+        gf_LootTipLine(lp_player, lv_n, "", c_LOOT_TIP_WHITE);
     }
-    DialogControlSetVisible(gv_lootTipDialog, PlayerGroupSingle(lp_player), true);
+    gf_LootTipFlush(lp_player);
 }

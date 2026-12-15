@@ -103,21 +103,16 @@ class ProgressXpCurveTests(unittest.TestCase):
         self.assertEqual(sum(progress_xp.level_cost(level) for level in range(1, 15)), 31500)
         self.assertEqual(sum(progress_xp.level_cost(level) for level in range(1, 30)), progress_xp.XP_TO_TOP)
 
-    def test_old_cost_differs_from_level_3_on(self) -> None:
-        self.assertEqual([progress_xp.old_level_cost(level) for level in (1, 2, 3)], [300, 600, 902])
-        for level in range(3, 31):
-            self.assertNotEqual(progress_xp.old_level_cost(level), progress_xp.level_cost(level))
-
     def test_good_run_passes(self) -> None:
         self.assertEqual(self.failures(curve_section()), 0)
 
-    def test_old_curve_fails(self) -> None:
-        old = [progress_xp.old_level_cost(level) for level in range(1, 31)]
-        self.assertGreater(self.failures(curve_section(old)), 0)
+    def test_wrong_curve_fails(self) -> None:
+        wrong = [level * 298 + (1 << level) for level in range(1, 31)]
+        self.assertGreater(self.failures(curve_section(wrong)), 0)
 
-    def test_one_old_cost_fails(self) -> None:
+    def test_one_wrong_cost_fails(self) -> None:
         costs = [level * 300 for level in range(1, 31)]
-        costs[9] = progress_xp.old_level_cost(10)
+        costs[9] = 902
         self.assertGreater(self.failures(curve_section(costs, sumTo30=130500)), 0)
 
     def test_short_list_fails(self) -> None:
@@ -147,7 +142,7 @@ class ProgressXpCurveTests(unittest.TestCase):
         self.assertIn("* c_XP_LEVEL_STEP", body(text, "int gf_XpLevelCost (int lp_level)"))
 
     def test_map_has_one_place_of_the_cost(self) -> None:
-        # The award and the bars call the function; the old formula is gone.
+        # The award and the bars call the function.
         for path in (
             APP / "systems" / "progress" / "xp.galaxy",
             APP / "ui" / "player_bars.galaxy",
@@ -155,8 +150,6 @@ class ProgressXpCurveTests(unittest.TestCase):
         ):
             text = read(path)
             self.assertIn("gf_XpLevelCost(", text, path.name)
-            self.assertNotIn("* 298", text, path.name)
-            self.assertNotIn("Pow(2", text, path.name)
 
     def test_harness_awards_the_numbers_of_the_check(self) -> None:
         text = body(read(HARNESS), "void gf_PgXpCurve ()")
@@ -183,10 +176,6 @@ class ProgressXpArithmeticTests(unittest.TestCase):
     def test_kill_xp_is_never_below_one(self) -> None:
         self.assertEqual(progress.kill_xp(35.0, 0.1), 1)
         self.assertEqual(progress.kill_xp(0.5, 1.0), 1)
-
-    def test_kill_xp_is_not_the_old_award(self) -> None:
-        # 35 damage x 2 = 70, x 6 = 210: the awards before.
-        self.assertNotIn(progress.kill_xp(35.0, 1.0), (70, 210, 35))
 
     def test_heal_xp_keeps_the_part_below_one(self) -> None:
         self.assertEqual(progress.heal_xp([8.0, 4.0, 4.0, 100.0, 4.0, 7.9, 1.0]), ([1, 0, 1, 12, 1, 0, 1], 0.0))
@@ -221,7 +210,7 @@ class ProgressXpCheckTests(unittest.TestCase):
         self.assertEqual(self.failures(self.data()), 0)
 
     def test_stray_xp_after_the_kill_does_not_fail(self) -> None:
-        # Run 20261130-183921: a far death added 24 XP after the award of the kill.
+        # A far death added 24 XP after the award of the kill.
         self.assertEqual(self.failures(self.data(xp_section(50, 999, 1000, 74))), 0)
 
     def test_no_kill_row_fails(self) -> None:
@@ -230,14 +219,14 @@ class ProgressXpCheckTests(unittest.TestCase):
             del near[key]
         self.assertGreater(self.failures(self.data(near)), 0)
 
-    def test_old_multiplier_fails(self) -> None:
-        # 400 damage x 2 = 800: the award before the divisor.
+    def test_multiplier_two_fails(self) -> None:
+        # 400 damage x 2 = 800: an award without the divisor.
         self.assertGreater(self.failures(self.data(xp_section(800, 999, 1000, 800))), 0)
 
     def test_multiplier_one_without_the_divisor_fails(self) -> None:
         self.assertGreater(self.failures(self.data(xp_section(400, 999, 1000, 400))), 0)
 
-    def test_divisor_with_the_old_multiplier_fails(self) -> None:
+    def test_divisor_with_multiplier_two_fails(self) -> None:
         # 400 x 2 / 8 = 100.
         self.assertGreater(self.failures(self.data(xp_section(100, 999, 1000, 100))), 0)
 

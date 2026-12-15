@@ -80,8 +80,8 @@ def check_scenery(checks: Checks) -> None:
     length = checks.need_num(s, "", "s6LengthMs")
     if length is not None:
         checks.between(s, "", "s7LandMs", length - S7_LAND_TOL_MS, length + S7_LAND_TOL_MS)
-    # Negative (R-SCN-3 withdrawn): no neutral Wraith; every Wraith on the
-    # map is an air creep of the Terran side.
+    # Every Wraith on the map is an air creep of the Terran side; none is
+    # neutral.
     checks.eq(s, "", "orbitNeutral", 0)
     air = checks.need_num(s, "", "airAlive")
     if air is not None:

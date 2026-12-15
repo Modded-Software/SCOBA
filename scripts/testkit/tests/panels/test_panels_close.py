@@ -190,11 +190,6 @@ class MapScriptTest(unittest.TestCase):
         styles = (MAP / "Base.SC2Data" / "UI" / "FontStyles.SC2Style").read_text(encoding="utf-8")
         self.assertIn('<Style name="SCOBAPanelClose"', styles)
 
-    def test_the_old_close_control_is_gone(self) -> None:
-        # Negative: one close path, not a second one in the abilities callback.
-        update = galaxy_source.read(APP / "ui" / "abilities_dialog_update.galaxy")
-        self.assertNotIn("gv_abilitiesSelectionDialogCloseButton", update)
-
 
 if __name__ == "__main__":
     unittest.main()

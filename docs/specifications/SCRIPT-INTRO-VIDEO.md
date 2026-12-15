@@ -1,28 +1,28 @@
 # SCRIPT-INTRO-VIDEO: Scenario of the Rendered Intro Video
 
-**Date:** 2026-11-30
+
 **Operator:** the video is a promo cut, separate from the in-game intro loop
 ([SCRIPT-INTRO](SCRIPT-INTRO.md) owns the loop).
 **Project:** `../FilmCraft/scoba-intro/scoba_intro.fcproj` (FilmCraft 0.21.0),
 2560x1440, 60 fps, 136 s. It carries the scenario below. `build.jsonl`
 beside it rebuilds it.
 **Output:** `$HOME/scoba_intro.mp4`, 2560x1440, 60 fps, AV1 21 Mbps,
-AAC 320 kbps, 126 s. It is still the 2026-11-28 render (section 5). It does
-not have the 2026-11-30 changes.
+AAC 320 kbps, 126 s. It is still the render (section 5). It does
+not have the changes.
 
 ## 1. Sources
 
 | Asset | Path | Notes |
 | --- | --- | --- |
-| Intro raw | `/mnt/ws-fast/videos/scoba_intro_raw_new_2.mp4` | 1440p60, 111.55 s; used 0:00-1:45; peaks at 0 dBFS around 0:43-0:47 |
+| Intro raw | `$SC2_WORK/scratch/videos/scoba_intro_raw_new_2.mp4` | 1440p60, 111.55 s; used 0:00-1:45; peaks at 0 dBFS around 0:43-0:47 |
 | Theme | `res/audio/SCOBA_IntroTheme.wav` | 48 kHz stereo, mixed under the raw audio |
-| Gameplay cut | `/mnt/ws-fast/videos/scoba_gameplay_2.mp4` | 4:16-4:26 (256-266 s), own audio |
+| Gameplay cut | `$SC2_WORK/scratch/videos/scoba_gameplay_2.mp4` | 4:16-4:26 (256-266 s), own audio |
 | Explosion | game file `sounds/terran/sharedeffects/explosions/terran_explosionlarge1.wav` | 4.31 s; 48 kHz stereo copy in `scoba-intro/sfx/` |
 | Gameplay tail | `scoba-intro/sfx/gameplay_tail_pad6s.wav` | audio of 265-266 s of the gameplay source plus 5 s of silence for the reverb tail; 48 kHz stereo |
 | Zergling death | game file `sounds/zerg/zergling/zergling_death3.wav` | 1.63 s, padded to 10 s for the reverb tail; copy in `scoba-intro/sfx/` |
-| Not used | game file `sounds/zerg/zergling/zergling_death0.wav` | padded copy in `scoba-intro/sfx/`, still in the project bin; the operator removed its clip (2026-11-30 15:43) |
-| Title font | `~/Downloads/starcraft.zip` → `Starcraft Normal.ttf` | white, bold via 5 px white border |
-| Subtitle font | `~/Downloads/eurostile.zip` → `EuroStyle Normal.ttf` | all caps, no border |
+| Not used | game file `sounds/zerg/zergling/zergling_death0.wav` | padded copy in `scoba-intro/sfx/`, still in the project bin |
+| Title font | `starcraft.zip` → `Starcraft Normal.ttf` | white, bold via 5 px white border |
+| Subtitle font | `eurostile.zip` → `EuroStyle Normal.ttf` | all caps, no border |
 
 The game sounds are extracted with `make game-res ARGS="extract <name>"`.
 
@@ -43,43 +43,41 @@ The game sounds are extracted with `make game-res ARGS="extract <name>"`.
 | 2:06-2:11 | plain black, no title | zergling death at 2:06 with growing reverb; gameplay reverb tail fades to silence |
 | 2:11-2:16 | plain black | death reverb fades to silence |
 
-Rules the operator set (2026-11-28):
+Rules the operator set:
 
 - the SCOBA title fades in, never pops; it lingers 2 s alone before the
   subtitle starts;
 - the subtitle fades in over 3 s and the music fades out over the whole
   subtitle window, 8 s;
 - the subtitle is Eurostyle, all caps;
-- the THIS DECEMBER card was removed; the end is plain black;
+- the end is plain black;
 - the music fade must run to silence;
 - the gameplay cut is 4:16-4:26 of `scoba_gameplay_2.mp4`, appended after
   the titles, with its own audio.
 
-Rules the operator set (2026-11-30):
+Rules the operator set:
 
 - the intro raw is `scoba_intro_raw_new_2.mp4`;
 - the intro plays 5 s longer before the fade-out to the title: the cut is
-  at 1:45 (before: 1:40). Everything after it moves 5 s later;
+  at 1:45. Everything after it moves 5 s later;
 - the intro scene audio fades out before the SCOBA title appears. It fades
-  with the picture, 1:40-1:45. Before, it ran under the titles;
+  with the picture, 1:40-1:45, and ends before the titles;
 - an explosion from the game files plays at the start of the gameplay cut;
 - a zergling death from the game files plays exactly on the cut to black.
   It lasts 10 s with a reverb that grows in strength, and fades out. The
-  operator removed the second, overlaid death (`zergling_death0`) in
-  FilmCraft (saved 15:43);
-- the final black is 10 s (before: 5 s). The video is 136 s;
+  second, overlaid death (`zergling_death0`) is not in the mix.
+- the final black is 10 s. The video is 136 s;
 - the gameplay cut audio is 50 % louder: x1.33 x1.5 = x1.995 (+6.0 dB).
-  The operator added +6 dB of clip volume in FilmCraft (saved 15:43):
+  The operator added +6 dB of clip volume in FilmCraft:
   +12 dB in total;
 - the subtitle is 104.5 px with its left edge at x=530 (set by the
-  operator in FilmCraft, saved 15:43; before: 100 px, 24 px left of
-  centre);
+  operator in FilmCraft).
 - the last second of the gameplay audio has the same reverb as the death,
   so it fades out into the distance after the cut to black;
 - the gameplay tail clip fades out as well. The fade runs over the whole
   clip, 2:05-2:11;
 - a second explosion plays at 2:03.75, -6 dB (placed by the operator in
-  FilmCraft on the Theme track, saved 15:53).
+  FilmCraft on the Theme track).
 
 Open points, all operator checks:
 
@@ -120,7 +118,7 @@ of 512. With 1024 the preview shows 47 of 60 frames per second.
 
 ## 4. Checks
 
-Run on the project, 2026-11-30 (`filmcraft-cli` WAV exports and frame
+Run on the project, (`filmcraft-cli` WAV exports and frame
 renders, measured with ffmpeg):
 
 - sequence is 8160 frames (136 s); WAV export is 136.0 s;
@@ -136,24 +134,23 @@ renders, measured with ffmpeg):
   the source, peak 0 dBFS (clipped); silence before 1:56 and from 2:05;
 - gameplay with its tail, other tracks muted: -9.2 dB at 2:04-2:05,
   -11.4 dB at 2:05-2:06, then -23.0, -25.2, -28.5, -34.2, -43.9 dB per
-  second to 2:11; silence (-91 dB) from 2:11. Without the tail it was
-  silence from 2:06;
+  second to 2:11; silence (-91 dB) from 2:11;
 - SFX 1 and SFX 2 alone: explosion 1:56-2:00 (-13.9 dB in its first
   second), silence at 2:01, tail and death from 2:05, -25.7 dB at 2:08
   down to -62.6 dB at 2:15 and -84.3 dB at the end;
 - the death alone sounds at 2:06 (peak -5.1 dBFS);
 - the second explosion was not measured alone. With it the full mix at
-  2:04-2:05 is -8.0 dB (before: -9.2 dB);
+  2:04-2:05 is -8.0 dB;
 - frames at 0:03, 2:07 and 2:15.9 are black.
 
-Known: the full mix reaches 0 dBFS around 0:43-0:47 and 1:32-1:35 (the new
+Known: the full mix reaches 0 dBFS around 0:43-0:47 and 1:32-1:35 (the
 raw is that loud on its own). With the operator's +6 dB of clip volume the
 gameplay audio clips in every second of 1:56-2:06 (487 to 6123 samples at
 0 dBFS per second in the full mix).
 
 Look, sound and feel remain operator checks.
 
-## 5. The 2026-11-28 render
+## 5. The render
 
 `$HOME/scoba_intro.mp4` was rendered in one ffmpeg pass, VAAPI AV1 on
 `/dev/dri/renderD128`, from `scoba_intro_raw_new.mp4`. It is 126 s with the

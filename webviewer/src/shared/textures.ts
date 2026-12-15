@@ -95,7 +95,7 @@ export interface TextureVariant {
   numbers: TextureNumber[];
   /** The limits it misses, each with its number and bound. */
   problems: { limit: string; value: number | null; bound: number }[];
-  /** Why the limits it misses do not block it; empty: they do (O-HD-9). */
+  /** Why the limits it misses do not block it; empty: they do. */
   accepted: string;
   /** A person made it, by the transfer of an edit: its numbers have the band `none` and make no problem (R-PC-80). */
   edited: boolean;
@@ -242,9 +242,9 @@ export interface OwnerState {
   bake: { skin: string; textures: Record<string, string> } | null;
   /** The package holds the bake as it is: its map matches and its files' hashes match the variant files now (R-HD-160). */
   held: boolean;
-  /** The package holds the bake the owner shows (its own or one below); false: none (O-VSPEC-7). */
+  /** The package holds the bake the owner shows (its own or one below); false: none. */
   packaged: boolean;
-  /** Whose bake the owner shows: the owner and skin; null: no bake. The In game tile names it (O-VSPEC-7). */
+  /** Whose bake the owner shows: the owner and skin; null: no bake. The In game tile names it. */
   baker: { owner: string; skin: string } | null;
 }
 

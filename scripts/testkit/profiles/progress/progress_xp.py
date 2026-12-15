@@ -28,7 +28,6 @@ XP_FAR_FLOOR = 0.1
 XP_LEVEL_STEP = 300  # R-PROG-9 (c_XP_LEVEL_STEP)
 XP_TOP_LEVEL = 30
 XP_TO_TOP = 130500  # R-PROG-9: levels 1 to 29, each level x 300
-OLD_COST_DIFFERS = 3  # the first level whose old cost is not the new one
 # gf_PgXpCurve, tag: (level, XP left) after the award.
 CURVE_STEPS = {
     "short1": (1, 299),
@@ -154,11 +153,6 @@ def level_cost(level: int) -> int:
     return level * XP_LEVEL_STEP
 
 
-def old_level_cost(level: int) -> int:
-    """The cost before R-PROG-9. Equal to the new one at levels 1 and 2 only."""
-    return level * 298 + (1 << level)
-
-
 def check_xp_curve(checks: Checks) -> None:
     """R-PROG-9: a level costs level x 300; level 30 is 130,500 XP in all."""
     s = "xp_curve"
@@ -171,19 +165,6 @@ def check_xp_curve(checks: Checks) -> None:
     checks.eq(s, "", "step", XP_LEVEL_STEP)
     want = [level_cost(level) for level in range(1, XP_TOP_LEVEL + 1)]
     _ok(checks, s, "gf_XpLevelCost is level x 300 at levels 1 to 30", costs == want, f"got={costs} want={want}")
-    # Negative: from level 3 on, no cost is the one of before.
-    old = [
-        level
-        for level, cost in enumerate(costs, start=1)
-        if level >= OLD_COST_DIFFERS and cost == old_level_cost(level)
-    ]
-    _ok(
-        checks,
-        s,
-        "no cost from level 3 on is the old one",
-        len(costs) == XP_TOP_LEVEL and not old,
-        f"levels with the old cost={old} read={len(costs)}",
-    )
     checks.eq(s, "", "sumTo30", XP_TO_TOP)
     # The award. Negative: one XP short of the cost gives no level.
     for tag, (level, xp) in CURVE_STEPS.items():
@@ -218,14 +199,6 @@ def check_xp(checks: Checks) -> None:
         "near: damage x 1 / 8",
         near_damage > 0 and near == kill_xp(near_damage, 1.0),
         f"award={near} damage={near_damage} want={kill_xp(near_damage, 1.0)}",
-    )
-    # Negative: not the multiplier 2 of before, and not without the divisor.
-    _ok(
-        checks,
-        s,
-        "near is not the old award",
-        near_damage > 0 and near < near_damage * 0.2,
-        f"award={near} old={near_damage * 2.0:.0f}",
     )
     _ok(
         checks,

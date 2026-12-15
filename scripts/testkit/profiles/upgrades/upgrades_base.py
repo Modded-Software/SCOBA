@@ -18,7 +18,7 @@ BUTTON_TIP = "Upgrades"  # c_UPG_BUTTON_TIP (R-UPG-1)
 TAB_HERO = 0  # c_UPG_TAB_HERO
 TAB_ARMY = 1  # c_UPG_TAB_ARMY
 TAB_NAMES = ("Hero Upgrades", "Army Upgrades")  # R-UPG-2
-OLD_NAME = "inventory"  # the button's name before (R-UPG-1)
+BANNED_NAME = "inventory"  # R-UPG-1: no UI text may hold this name
 
 # The keys of one panel snapshot.
 SNAP_KEYS = (

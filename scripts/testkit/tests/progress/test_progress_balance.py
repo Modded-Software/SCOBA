@@ -127,7 +127,7 @@ class BalanceChecks(unittest.TestCase):
     def test_wrong_range_fails(self) -> None:
         self.assertEqual(run(bal.S_SHEET, s0Range="7"), 1)
 
-    def test_old_regen_fails(self) -> None:
+    def test_wrong_regen_fails(self) -> None:
         self.assertEqual(run(bal.S_SHEET, toshRegen="0.5625"), 1)
         self.assertEqual(run(bal.S_SHEET, heroRegen1000=562), 1)
 
@@ -162,18 +162,18 @@ class BalanceChecks(unittest.TestCase):
     def test_heal_enemy_fails(self) -> None:
         self.assertEqual(run(bal.S_NANO, eLife1000=140000), 1)
 
-    def test_old_nano_time_fails(self) -> None:
+    def test_wrong_nano_time_fails(self) -> None:
         self.assertEqual(run(bal.S_NANO, m1Life1000=110000), 1)
 
-    def test_old_shield_time_fails(self) -> None:
+    def test_wrong_shield_time_fails(self) -> None:
         self.assertEqual(run(bal.S_SPECTRE, midBuff=0), 1)
         self.assertEqual(run(bal.S_SPECTRE, left1000=5000), 1)
 
-    def test_old_radius_fails(self) -> None:
+    def test_wrong_radius_fails(self) -> None:
         i = index_of("e", "KarassPsiStormSearch/AreaArray[0].Radius")
         self.assertEqual(run(bal.S_SHEET, **{f"e{i}Value": "4"}), 1)
 
-    def test_old_duration_fails(self) -> None:
+    def test_wrong_duration_fails(self) -> None:
         i = index_of("b", "Frenzy/Duration")
         self.assertEqual(run(bal.S_SHEET, **{f"b{i}Value": "10"}), 1)
 
@@ -185,7 +185,7 @@ class BalanceChecks(unittest.TestCase):
     def test_missing_value_fails(self) -> None:
         self.assertEqual(run(bal.S_SHEET, eCount=len(table.EFFECTS) - 1), 2)
 
-    def test_old_sight_fails(self) -> None:
+    def test_wrong_sight_fails(self) -> None:
         self.assertEqual(run(bal.S_SHEET, toshSight="11"), 1)
 
     def test_other_command_in_ult_slot_fails(self) -> None:
@@ -202,7 +202,6 @@ class BalanceChecks(unittest.TestCase):
         self.assertEqual(checks.failures, 1)
 
     def test_wrong_key_fails(self) -> None:
-        # The ultimates' old key C (operator 2026-12-07: now T).
         self.assertEqual(run(bal.S_CARD, key20="C"), 1)
         self.assertEqual(run(bal.S_CARD, key9="Q"), 1)
 
@@ -263,8 +262,6 @@ class BalanceData(unittest.TestCase):
         label = r"^{}=.*\((\w)\)\r?$"
         got = [must_search(label.format(re.escape(ids[str(i)])), strings, re.MULTILINE).group(1) for i in range(1, 7)]
         self.assertEqual(got, [*bal.ROW_KEYS, bal.ULT_KEY])
-        # Negative: the unbound R is on no label.
-        self.assertNotIn("R", got)
 
 
 if __name__ == "__main__":

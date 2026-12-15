@@ -1,13 +1,12 @@
 # SPEC-VIEWER: Asset Viewer, Core and Interfaces
 
-**Date:** 2026-11-24
+
 **Status:** Built through step 7: two games (sc2, ghost) and two formats
 (m3, nod) run through the extension points. Section 17 (textures) is built
-and tested; 17.8 lists the passing runs. Not built: step 8 (tests converted
+and tested. Not built: step 8 (tests converted
 to TypeScript, the typed test object), kept last by O-VIEW-2. Section 12
 gives the state of each requirement.
-**Requirements:** [REQ-VIEWER](../requirements/REQ-VIEWER.md)
-**Runs:** [RUNS-VIEWER](RUNS-VIEWER.md).
+**Requirements:** docs/requirements/REQ-VIEWER.md
 
 Game specifications: [SPEC-VIEWER-SC2](SPEC-VIEWER-SC2.md),
 [SPEC-VIEWER-GHOST](SPEC-VIEWER-GHOST.md).
@@ -16,7 +15,7 @@ This document names no game rule. Names and types of every interface are
 in the code files each section names. This document states duties and
 rules. A normative rule lives once, in the requirement it cites (R-...);
 this spec states only how the code meets it and cites the id, it does not
-restate the rule (F56, operator 2026-11-29).
+restate the rule (F56).
 
 ## 1. Principle
 
@@ -33,9 +32,9 @@ restate the rule (F56, operator 2026-11-29).
 
 ## 2. Labels
 
-- **[verified]**: a Playwright test passed in a run named in section 12.
+- **[verified]**: a Playwright test passed.
 - **[today]**: the code does it and the named test files passed in a full
-  run of section 13. No one has checked that they assert every clause.
+  run. No one has checked that they assert every clause.
 - **[plan]**: not in the code.
 - **[operator]**: only a person can judge it.
 
@@ -171,7 +170,7 @@ Optional. A missing one means the instance cannot do it (R-VIEW-6).
   animation waits for the clips.
 - Core sums what the post passes drew per frame. A test turns a pass off
   by its id.
-- Probes are reached as `scobaeditor.probe(format, name, ...)`. An unknown
+- Probes are reached as `scobaeditor.probe(format, name...)`. An unknown
   format or name is an error that names it.
 - The `sprite` format (R-VIEW-165, `formats/sprite`) places a texture as a
   camera-facing quad. It registers no reader: it adopts the DDS texture the
@@ -342,8 +341,7 @@ Replies are JSON unless a file is served.
   runs first in `scripts/test.sh`. An error ends the run (R-VIEW-13).
 - Python and shell tools stay as they are.
 
-The renderer library, `mdx-m3-viewer`, is viewer code (operator
-2026-11-23):
+The renderer library, `mdx-m3-viewer`, is viewer code (operator):
 
 - It is bundled from its source in `ref/`. There is no global renderer
   object.
@@ -351,7 +349,7 @@ The renderer library, `mdx-m3-viewer`, is viewer code (operator
   today. The build refuses a ref repo with uncommitted changes and writes
   the patches from the commits. The commit hooks do not see the ref repo.
 - Only the code we bundle is type-checked, under the library's own flags.
-  It does not pass `noUncheckedIndexedAccess` (O-VSPEC-1).
+  It does not pass `noUncheckedIndexedAccess`.
 - Our code reads the library's declaration files. `core/events.d.ts`
   declares the part of the `events` package the page uses. A file named
   `events.ts` would hide it, so the bus is `bus.ts`.
@@ -471,8 +469,8 @@ under `viewer.`:
 
 - Runner: Playwright, through `scripts/test.sh`. A program decides pass or
   fail. A picture never does.
-- **A full run needs the operator's permission** (operator 2026-11-23).
-  Since 2026-11-24: targeted spec files only.
+- **A full run needs the operator's permission**. Targeted spec files
+  need none.
 - Two projects (`playwright.config.mjs`):
   - `unit` (`tests/unit/`, `make viewer-test`): no browser. The tools'
     own checks; page and game logic bundled for Node by esbuild
@@ -498,12 +496,11 @@ under `viewer.`:
   - an error line in the worker server's log.
   An allowance that matches nothing fails the test too.
   `clean-load.spec` loads real units (among them the ones that failed on
-  the dev service on 2026-11-25) and a doodad with no allowance. Its
+  the dev service) and a doodad with no allowance. Its
   negative case answers textures with 500 and requires the fixture to
   record it.
-- The texture pipeline flows have one e2e test each (operator
-  2026-11-25): Save to Skin (`texture-save-apply`, picks-only after the
-  re-bake revert of 2026-11-29), the owner Upscale
+- The texture pipeline flows have one e2e test each (operator): Save to Skin (`texture-save-apply`, picks-only after the
+  re-bake revert of), the owner Upscale
   (`texture-variants`), Bake (`texture-bake`), the texture window
   (`texture-window`), the ground picker (`ground-texture`). Their rules
   are unit tests (`texture-service-api`, `skin-choices`).
@@ -511,8 +508,7 @@ under `viewer.`:
   `gpu.spec` fails on a software renderer). The workers' browsers start
   one at a time, and each must link a WebGL program before its tests run
   (`tests/fixtures.mjs`, the `browser` fixture). Four starting at once
-  sometimes gave one page a lost context (runs e2e17, e2e18, e2e21,
-  e2e23).
+  sometimes gave one page a lost context (several runs).
 - Isolation (11.1): each worker has its own server, texture store,
   datasets folder and texture launch logs (`TEXTURE_LOGS`, beside the
   server's log; `tests/fixtures.mjs`). Global setup
@@ -522,7 +518,7 @@ under `viewer.`:
 - No fixed sleep and no wall-clock bound: a test waits for frames, idle or
   a state. A time a test measures depends on the load of the run, so no
   millisecond bound is tested. R-VIEW-111 asks for a responsive read, with
-  no number (the agent's 250 ms was deleted 2026-11-29, O-VIEW-6).
+  no number.
 - Tests use the page's test object and the DOM (R-VIEW-14).
 - Contract tests run once per available game: every route of section 8
   answers in its shape, and a record is previewed, added, selected, moved,
@@ -535,13 +531,12 @@ under `viewer.`:
   game still passes (`ghost-unavailable.spec`).
 - Known to fail under machine load: `pick-pixel.spec` `@slow` (timeout),
   `particle-motion.spec`. `fresnel.spec` compares two frames with a small
-  tolerance (operator 2026-11-23).
+  tolerance.
 - Each game specification lists its own tests.
 
 ## 12. Requirement state
 
-Nothing is [verified]. [today] rows passed in run `full102` or an earlier
-full run of section 13.
+Nothing is [verified].
 
 | R-VIEW | State | Where |
 | --- | --- | --- |
@@ -560,7 +555,7 @@ full run of section 13.
 | 25 | [today] | `units-ui.spec`, `doodads-ui.spec`, `datasets-ui.spec` |
 | 28, 51, 64 | [today] | `side.spec` |
 | 30 to 33 | [today] | `datasets-ui.spec`, `datasets-api.spec` |
-| 34 | [today] | `datasets-change.spec` (unit: the server sees the change and reloads). The page's question, Yes and No: not tested (removed 2026-11-25) |
+| 34 | [today] | `datasets-change.spec` (unit: the server sees the change and reloads). The page's question, Yes and No: not tested |
 | 40, 41 | [today] | `units-ui.spec`, `doodads-ui.spec`, `paged-list.spec` |
 | 42 | [today] | `drag-preview.spec`, `units-ui.spec`, `doodads-ui.spec` |
 | 43 | [today] | `add-all.spec` (unit and e2e), `add-all-view.spec`, `landmarks.spec`, `skybox-units.spec` |
@@ -579,7 +574,7 @@ full run of section 13.
 | 61 | [today] | `ground-sky.spec`, `grid-levels.spec` |
 | 62 | [today] | `ground-sky.spec`, `skyboxes.spec` |
 | 63 | [today] | `landmarks.spec`, `landmarks-store.spec` |
-| 66 | [plan] | Implemented and unverified. `edges.spec`: 8 of 9 passed in one run; the ninth passed alone after a test fix. |
+| 66 | [plan] | Implemented and unverified (`edges.spec`). |
 | 70 | [today] | `scenes.spec` |
 | 71, 74 to 77 | [today] | `scenes.spec`, `scene-document.spec` (unit) |
 | 72, 73 | [today] | `settings.spec` (unit), `landmarks-store.spec`, `side.spec`, `scenes.spec`, `game-tabs.spec` |
@@ -589,26 +584,20 @@ full run of section 13.
 | 91 | [today] | `contract.spec`. The capability part is `ghost-mix.spec`. |
 | 92 | [today] | the game specifications |
 | 93 | [today] | `AGENTS.md` |
-| 100, 107, 108, 110 to 112 | [today] | 17.1, 17.2, 17.7; built and tested. 17.8 lists the passing runs (v4 to v10 of 2026-11-24, and the texture runs of 2026-11-26 and 2026-11-29). |
-| 101, 113 to 137 | [today] | 17.3 to 17.7; built. 17.8 lists the passing texture runs of 2026-11-26 and 2026-11-29. R-VIEW-111's 250 ms deleted 2026-11-29; R-VIEW-115 now factor; R-VIEW-133/130 re-bake reverted 2026-11-29. The rows written from code await individual review (O-VIEW-1). |
-| 163 | [today] | 17.9; built and tested 2026-12-13: `textures-api` (unit), `texture-browser` (e2e). Placement as a sprite added 2026-12-13 (R-VIEW-165). |
-| 164 | [today] | 10.1, 16.8; built and tested 2026-12-13: `doodads-ui`, `texture-browser`, `contract` (e2e). |
-| 165 | [today] | 6.3 (sprite), 16.8, 17.9; built and tested 2026-12-13: `texture-browser`, `models-place`, `units-ui` (e2e). The flipbook grid is set by probe; the pipeline stores none for a browse texture. |
-| 166 | [today] | 16.8; built and tested 2026-12-13: `model-thumbnails` (e2e). |
+| 100, 107, 108, 110 to 112 | [today] | 17.1, 17.2, 17.7; built and tested (17.8). |
+| 101, 113 to 137 | [today] | 17.3 to 17.7; built and tested (17.8). The rows written from code await individual review (O-VIEW-1). |
+| 163 | [today] | 17.9; built and tested: `textures-api` (unit), `texture-browser` (e2e). |
+| 164 | [today] | 10.1, 16.8; built and tested: `doodads-ui`, `texture-browser`, `contract` (e2e). |
+| 165 | [today] | 6.3 (sprite), 16.8, 17.9; built and tested: `texture-browser`, `models-place`, `units-ui` (e2e). The flipbook grid is set by probe; the pipeline stores none for a browse texture. |
+| 166 | [today] | 16.8; built and tested: `model-thumbnails` (e2e). |
 | 167 | [today] | theme.css `.rows > li.selected`; the border traces all four sides. How it looks: operator check. |
 
-## 13. Migration and runs
+## 13. Migration
 
 Steps 1 to 7 are done: tooling, typed page modules, the server core and
 one backend, the protocol, scene documents, the interfaces, the generic
 gallery and game tabs, the second game and format. Step 8 is open: tests
 in TypeScript and the typed test object.
-
-Full runs, every test, `@slow` too, are recorded in `RUNS-VIEWER.md`
-(F55, operator 2026-11-29): one place per run record, cited here by name.
-Since `full102` the full e2e runs are in `RUNS-HD-TEXTURES.md`. Run logs are
-not kept in the repository; the step-by-step record is in this file's git
-history.
 
 ## 14. Operator checks
 
@@ -626,12 +615,7 @@ history.
 
 | ID | Point |
 | --- | --- |
-| O-VSPEC-1 | Closed (operator 2026-11-29): keep the author's reading. The library is checked without `noUncheckedIndexedAccess`; the operator ruled only that it is viewer code. The library code we do not bundle is not checked. |
-| O-VSPEC-2 | Closed (operator 2026-11-29): the commit hooks run on `.ts` files at every commit; seen on the build of 2026-11-29. |
-| O-VSPEC-3 | Closed (operator 2026-11-29): keep deferred. A capability for a format's own effects (particles, lights) stays with probes and post passes until a second format needs it. |
-| O-VSPEC-6 | Section 16 was written from the page code and the test titles. What no test asserts there is read from the code. Review individually with O-VIEW-1, after the code work of 2026-11-29. |
-| O-VSPEC-7 | Closed (operator 2026-11-29): `held` follows the bake below (a unit showing its model's bake reads held when the package holds that file), and the In game tile names which owner and skin baked what it shows (`baker`). Done in code and tests: `view.owner_state(..., current_sha)` compares the serving bake's file hash, `statewriter._current_sha`, `OwnerState.baker`, the In-game tile "baked by <owner> · <skin>"; `test_view_owner` (10 tests). Was [agent] 2026-11-26: an owner's `held` was true only when the owner itself had a bake the package holds, so a unit showing a bake below read false and its tile wrongly said "not in the package yet". |
-| O-VSPEC-8 | [closed] 2026-11-29, operator: a pick of the original must apply. While a bake stands in the owner's chain the picks count against what the game shows now (`applyBase`); that baseline stays. The auto re-bake on save and the Original save target added the same day were reverted (operator: keep R-HD-136 and R-PC-56); Save to Skin… sets picks only, a bake stays a separate act. 17.6.2. Was: [agent] 2026-11-26, the texture window on a unit whose model file is baked (`unit:Barracks`) showed no draft bar after a click on the tile the game shows: a pick was counted against the target Save to Skin… offers (`baseOf`, R-VIEW-133) instead of In game. |
+| O-VSPEC-6 | Section 16 was written from the page code and the test titles. What no test asserts there is read from the code. Review individually with O-VIEW-1. |
 
 ## 16. Feature behaviour
 
@@ -1042,8 +1026,7 @@ passed yet.
   200 ms. A read that cannot be made in that time fails and says so. The
   service keeps nothing between reads and runs no pipeline code to answer
   one (R-VIEW-111).
-- Built only when missing or out of date (operator 2026-11-25,
-  2026-11-26). At start the server indexes a dataset the state index does
+- Built only when missing or out of date. At start the server indexes a dataset the state index does
   not hold yet, or whose head names other pipeline code. The head's
   `code` is the hash of every `.py` under `scripts/hdtex/` and every file
   under `sql/texture-index/` (`view.py` `code`); the server reads that same
@@ -1084,13 +1067,13 @@ passed yet.
 - A variant made and fresh, with no open request of its recipe, is not
   asked for again: such a request writes nothing the index would show, so
   the wait ran out after 30 s and the skin upscale reported it failed
-  (`ghost-upscale`, 2026-11-26).
+  (`ghost-upscale`).
 - The server follows the variant's `remake` (SPEC-HD-TEXTURES
   4.7, 4.9): the id that serves a request of it. It waits for that id or
   a request of its recipe, and skips the request when that id is made,
   serves itself and is not asked for. A variant the index does not hold
   is its own `remake`. The server works no revision out itself
-  (`texture-service-api.spec.mjs`, 2026-11-26).
+  (`texture-service-api.spec.mjs`).
 - The launch output of the worker and the requests (`worker.log`,
   `worker.out`, `requests.out`, `transfers.out`) goes to
   `$TEXTURE_LOGS/<game>` when it is set, else to `textures/` below the
@@ -1127,9 +1110,9 @@ What the server says of one owner:
 | next | the name the next skin made without one gets (`New Skin N`); the page shows it and works out none |
 | shows | per asset, what the owner shows now: its bake, else the nearest bake below, else the original. The In game tile of both windows reads it (17.6.1) |
 | bake | the baked skin's name and map, or none; whether the package holds it |
-| held | the package holds the bake the owner shows (its own or one below) as it is: the map matches and the packaged files' hashes match the variant files now (R-HD-160, B19). Added 2026-11-29. |
-| packaged | whether the package holds the bake the owner shows (its own or one below, O-VSPEC-7). The In game tile's amber line reads it with `held` (17.6.1, R-VIEW-131). Added 2026-11-29. |
-| baker | the owner and skin whose bake the owner shows (`{owner, skin}`); null: no bake. The In game tile names it (O-VSPEC-7). Added 2026-11-29. |
+| held | the package holds the bake the owner shows (its own or one below) as it is: the map matches and the packaged files' hashes match the variant files now (R-HD-160, B19). |
+| packaged | whether the package holds the bake the owner shows (its own or one below). The In game tile's amber line reads it with `held` (17.6.1, R-VIEW-131). |
+| baker | the owner and skin whose bake the owner shows (`{owner, skin}`); null: no bake. The In game tile names it. |
 
 - With the states come the factors, `maxSide`, the models and the limits
   with their bands and info texts, and `bake`: why the dataset's game
@@ -1159,13 +1142,12 @@ What the server says of one owner:
   dataset is refused. Showing a state (the states route, the window's
   listing) reads the index only and runs no tooling (R-VIEW-111, B15).
 - A read of the states of one model's textures is responsive, on a store
-  read for the first time too (R-VIEW-111; the agent's 250 ms was deleted
-  2026-11-29, O-VIEW-6).
+  read for the first time too (R-VIEW-111).
 - An original is served by the asset route. For a texture it is the file
   the index's origin table names for the asset in that dataset
   (R-VIEW-112, R-VIEW-33). The viewer does not decide the original itself:
   an asset the table does not hold is reported as unknown instead of guessed from
-  the game's listing (B16, 2026-11-29).
+  the game's listing (B16).
 
 ### 17.3 Texture window
 
@@ -1177,9 +1159,7 @@ frame. The page is viewer code. It compares; it changes a skin only by
   owner (a double-click, or the skin list's edit icon), it adds the skin
   the instance shows: "textures · Battlecruiser · Original".
 - It first opens right of the open panels, below the view tools, 1100 x
-  760 px, or smaller where the page is smaller (operator 2026-11-25: "make
-  the default size of the textures / skin viewer a bit larger"; was 900 x
-  620). A move or a resize after that is kept while the page is open.
+  760 px, or smaller where the page is smaller. A move or a resize after that is kept while the page is open.
 - It opens on a record, an instance or a model file, by a double-click.
   Without a rule of the game's own, the textures are those the model
   names.
@@ -1192,7 +1172,7 @@ frame. The page is viewer code. It compares; it changes a skin only by
   `namedBy` entry is a bake of another owner than the window's
   (R-VIEW-161); the title then adds "baked by <m> other owners" ("1 other
   owner"), one owner per line. Without a state: no badge. Units and
-  doodads are not counted (operator 2026-11-26: model files only).
+  doodads are not counted.
   A window on no owner takes every bake as another's.
   `[agent]` One model file reads it and another owner bakes it (a unit
   over its model file's bake): the badge has no count; it reads "baked",
@@ -1209,7 +1189,7 @@ frame. The page is viewer code. It compares; it changes a skin only by
   "used by" lists one user per line in a box 72 px high (about 4.5 lines)
   that scrolls (R-VIEW-134). A game's fact (Ghost's `material <name>`)
   takes two lines: its name, then its value below, each the panel's full
-  width (operator 2026-11-26). The other rows keep two columns.
+  width. The other rows keep two columns.
 - The view shows the original on the left and, beside it, every variant
   whose **Include in preview** box is checked, in tile order, parted by
   lines that can be dragged. Zoom, pan, 1:1, tile and fit. At first the
@@ -1228,8 +1208,7 @@ frame. The page is viewer code. It compares; it changes a skin only by
   Picking it drops the texture's pick. So the bar and the dialog count the
   same picks. Without an owner, the base is In game. (Ghost bakes nothing:
   In game is always Original, so a base of In game counted every variant
-  of a skin as a change the dialog then did not find; operator
-  2026-11-26. Aligned with `applyBase` 2026-11-29, C21.)
+  of a skin as a change the dialog then did not find; operator. Aligned with `applyBase`, C21.)
 - When the instance's skin is set (`skin-set`), the window's title names
   the new skin and the page counts its picks against it.
 - On an instance with skins, a line under the header (`#skin-line`) says
@@ -1355,9 +1334,7 @@ The skin choice of an instance (R-VIEW-113).
   the seam check (6.41, limit 4.93): its edges would show as lines where
   it repeats." Each limit has its own plain meaning; a stale or unmade
   variant says so. The instance's state lists
-  it in `unshown` while it holds. Setting such a skin is no refusal
-  (operator 2026-11-26: one Nova texture with a seam problem threw on
-  every reapply and left the skin's other five textures unshown). A skin
+  it in `unshown` while it holds. Setting such a skin is no refusal. A skin
   the owner does not have is missing (above). A file that cannot be
   loaded is said as a failure.
 - When a skin or a variant changes for its game and dataset, the skin is
@@ -1409,8 +1386,7 @@ texture) (R-VIEW-115 to 117, 119).
 
 ### 17.6 Skin editing
 
-There is no skin editor window (operator 2026-11-25: "delete the skin
-viewer, re-use the texture viewer exactly"). A skin is edited in the
+There is no skin editor window. A skin is edited in the
 texture window (17.3): picks, then Save to Skin… (17.6.2), Revert
 Changes, Upscale Texture (R-VIEW-118, 119). The skin list's edit icon and
 Add New Skin… open it (17.4). Delete Skin is the skin list's trash icon.
@@ -1427,8 +1403,7 @@ R-VIEW-132):
   texture), the texture's own bake, else the original. The second line is
   the size and "baked" or "not baked". It names no skin. When a bake is
    there and the package does not hold it as it is (owner `held` false, or
-   texture `terrainPackage.held` false), an amber line says so. Two cases
-  (operator 2026-11-29): the package holds a bake of the owner but not
+   texture `terrainPackage.held` false), an amber line says so. Two cases: the package holds a bake of the owner but not
   this one (`packaged` true, `held` false), the bake was made or changed
   outside the editor since the last build: "the baked texture was
   modified externally: not in the package yet: build the map"; the
@@ -1440,8 +1415,7 @@ R-VIEW-132):
 - **Original**, then each variant: a preview, the id, the size, and the
   numbers, each coloured by band (R-VIEW-120). The variants are ordered
   by recipe name, then by size, smallest first (`shownOrder`): `pbrify@1024`
-  before `pbrify@2048` (operator 2026-11-25: "always order the textures /
-  variants in the preview by name and then by their side dimension"). The
+  before `pbrify@2048`. The
   picture beside the original uses the same order. A stale or blocked variant
   has an amber title.
 - The numbers of a user-made variant have no band and no colour
@@ -1457,8 +1431,7 @@ R-VIEW-132):
   with the reason as its tooltip, when the variant is picked now, the
   owner's bake or the texture's bake names it, an edit session is open on
   it, another variant is made from it, or a request of its recipe is
-  open. A skin that names it does not disable it
-  (operator 2026-11-26): the dialog says the skin uses the original for
+  open. A skin that names it does not disable it: the dialog says the skin uses the original for
   the texture after, and the pipeline makes it so. The pipeline refuses
   the rest (a skin or bake of another dataset, R-HD-146); the refusal
   shows in the window. In game and Original have no trash.
@@ -1486,7 +1459,7 @@ R-VIEW-132):
   call is out. A request with no `variant` (the transfer of an edit) has
   no Ask Again. The model it sends is the step's model without
   its revision (`pbrify` of `pbrify~2@512`); the pipeline picks the id
-  that serves it (`skin-choices.spec.mjs`, 2026-11-26; the button itself
+  that serves it (`skin-choices.spec.mjs`;  the button itself
   is not tested with a revision). Open Log opens the log route in a new tab. A request tile
   cannot be clicked.
 - Last, **Upscale Texture**, as large as a preview tile (R-VIEW-129).
@@ -1504,16 +1477,13 @@ One dialog for both windows (R-VIEW-133).
     owner's skin names (`#skin-save-skin`), and nothing else. Disabled
     when the owner has none.
   - There is no Original target: Original cannot be changed (R-HD-132).
-    The Original save target and the auto re-bake added 2026-11-29 were
-    reverted the same day (operator: keep R-HD-136 and R-PC-56).
 - First (`firstSaveInto`): the instance's skin when the owner has it and
   it differs from Original; else the new skin.
 - What a pick changes against (`applyBase`): while a bake stands in the
   owner's chain (its own or one below), what the game shows now
   (`shows`), for the window's bar and the dialog alike; else what the
   target names (`namedInto`). So a click on Original while the game shows
-  a bake is a change, and the bar shows it (O-VSPEC-8, closed
-  2026-11-29).
+  a bake is a change, and the bar shows it.
 - One line per pick: the texture, the variant it changes from, and the
   pick. A pick the baseline names already says "no change". A new skin
   is made from Original, so it names the original (`namedInto`).
@@ -1535,7 +1505,7 @@ One dialog for both windows (R-VIEW-133).
 - A ground category lists ground textures, each row with a preview and a
   state badge (R-VIEW-107, R-VIEW-124). Its records are not placeable.
 - It has no gallery tab: the ground button below is the one place to
-  choose a ground texture (operator 2026-11-25).
+  choose a ground texture.
 - Such a record, added, becomes the ground.
 - The ground is held with the grid and the backdrop: stored and global.
 - The view tools get a ground button beside the grid button. Its dialog
@@ -1569,46 +1539,46 @@ enlarges on a GPU.
 | --- | --- | --- | --- |
 | Routes | the page and its script are served | the pick, default and chain routes: 404 | `texture-service-api` (unit) |
 | Start | the server lists every dataset in a state index that was missing | a name that is no texture is unknown | `texture-service-api` (unit) |
-| State read | the states of one model's textures are read from the index, the same each time (the 250 ms bound is not tested, section 11) | no read fails beside eight writers | `texture-service`, `texture-service-api` (unit) |
+| State read | the states of one model's textures are read from the index, the same each time | no read fails beside eight writers | `texture-service`, `texture-service-api` (unit) |
 | Judge | the route has a texture judged | an unknown name: 400 | `texture-service-api` (unit) |
 | Instance add | the instance is added and usable while states stall or fail | no skin controls until the owner is in | `texture-service` |
 | Gone request | a killed request shows as failed and may be asked again | while it runs it shows no failure | `texture-service-api` (unit) |
 | Request | input, model and factor give the variant; it is listed | `seedvr2` on a data texture: 400, nothing queued; 3x, a size no factor gives, a body with factor and size: 400 | `texture-service-api` (unit) |
 | Largest side | `TEXTURE_MAX_SIDE=1024`: the head says 1024; every factor's size is at most it; the states are written again at the start without a whole index | a size past it: 400, nothing queued; an owner upscale that asks for nothing: 400, no skin stored, the dialog's button disabled | `texture-max-side` (e2e, its own server) |
-| Dialog | the disabled models and factors match the state, each factor with its size; submit queues | `pbrify` and `seedvr2` on a data texture cannot be chosen; a factor no texture can have asks for nothing | `skin-choices` (unit); the owner dialog in `texture-variants`. The texture card's dialog in the page: not tested (removed 2026-11-25) |
+| Dialog | the disabled models and factors match the state, each factor with its size; submit queues | `pbrify` and `seedvr2` on a data texture cannot be chosen; a factor no texture can have asks for nothing | `skin-choices` (unit); the owner dialog in `texture-variants`. The texture card's dialog in the page: Not tested |
 | Owner upscale | New Skin 1 names a variant of every texture at 2x of its side; each is made; the instance shows each one on a slot of its model without a reload; the status line counts requested and kept; beside New Skin 1 the next makes New Skin 2 | data textures with `pbrify`: `fast`; no other skin and no bake; New Skin 1 unchanged by New Skin 2 | `texture-variants` |
-| New Skin N | Add New Skin… makes New Skin 1, then New Skin 2, each shown at once with the window open on it; Save to Skin… on Original offers "New skin: <next>" with `next` from the owner's state, and makes it with the picks | nothing asked; the skin made before unchanged; the existing-skin select holds skin names only | `texture-new-skins` (R-HD-137, R-VIEW-126, 127, 133), run 2026-11-26 |
-| Rename Skin | Rename Skin… renames the skin; the instance, the window's line and title, and the bake follow | the same name, a taken name, `original` and a bad name keep the button disabled with the reason; Original's button disabled | `texture-new-skins` (R-VIEW-156), run 2026-11-26 |
-| Menu close | the instance menu closes as a window opens and on a press inside the texture window | a press inside the menu keeps it open | `texture-new-skins` (R-VIEW-157), run 2026-11-26 |
-| Stored `new` | a skin stored as `new` and a scene item on it read as `new`: the list and the button say `new` | not missing; nothing renamed | `texture-new-skins`; `test_skins.py` (host), run 2026-11-26 |
-| Missing skin | an item on a skin its owner lacks: `missingSkin`, no override, said once; red "(missing)" button and a first, disabled row with the reason; choosing a real skin ends it | Bake Skin, Upscale Skin, Add New Skin… disabled with the reason; the scene keeps the name; `set` refuses an unknown skin before any change | `texture-new-skins` (R-VIEW-158), run 2026-11-26 |
-| Name rule | Python and the page agree on every row of `skin_names.json` | each refused row is refused by both | `test_skins.py` (host), `skin-choices` (unit), run 2026-11-26 |
-| Skin choice | the list has Original and each skin of the owner with edit and trash, Add New Skin… last; the button has its icon and arrow; a choice changes the overrides of that instance; kept in the scene | Original has no icon; Original holds no override; an unknown item option, a bad team, animation or skin type refuses the item | `texture-skins`, `texture-bake`, `scenes`. Not tested (removed 2026-11-25): the trash dialog, a skin showing its variant, a skin of one dataset on another, the 2048 glow |
-| Skin edit | the edit icon and Add New Skin… open the texture window on the instance | no skin editor window | Add New Skin…: `texture-new-skins`. The edit icon: not tested (the skin editor and `skin-editor` deleted 2026-11-25) |
-| Skin list open | choosing a skin keeps the list open and marks the row; a second click on its button closes it | a choice does not close it | `texture-skins` (R-VIEW-139), run 2026-11-29 |
-| Precise drag, Alt look | Ctrl makes a left, middle or right camera drag a quarter; Alt + middle looks around | Ctrl + middle no longer looks around; without Ctrl the same drag turns four times as far | `camera.spec` (Alt + middle looks around; Ctrl quarter, R-VIEW-143, run 2026-11-29), `landmarks-store.spec` |
-| Click or drag | a press becomes a drag after 2 px and 150 ms, or after 12 px at once; nothing jumps when it starts | a quick press with under 2 px of travel moves no camera and is a click; a fast 12 px flick is a drag | `camera` (R-VIEW-142), run 2026-11-29. The e2e drags make their first move 12 px or more, so they are fast drags and keep their exact rates |
-| Menu drag, stepping | a drag on the menu title moves the menu and keeps it open, Escape closes it; the wheel and Up/Down step every drop-down and number input (16.14); the next choice skips disabled ones and stops at the first and last | the menu stays open while dragged; a step past the last choice moves nothing; no usable choice gives none | the choice logic: `stepper` (unit, R-VIEW-140); the menu drag: `texture-skins` (R-VIEW-138), run 2026-11-29. The wheel/keys on a control: e2e |
+| New Skin N | Add New Skin… makes New Skin 1, then New Skin 2, each shown at once with the window open on it; Save to Skin… on Original offers "New skin: <next>" with `next` from the owner's state, and makes it with the picks | nothing asked; the skin made before unchanged; the existing-skin select holds skin names only | `texture-new-skins` (R-HD-137, R-VIEW-126, 127, 133), run |
+| Rename Skin | Rename Skin… renames the skin; the instance, the window's line and title, and the bake follow | the same name, a taken name, `original` and a bad name keep the button disabled with the reason; Original's button disabled | `texture-new-skins` (R-VIEW-156), run |
+| Menu close | the instance menu closes as a window opens and on a press inside the texture window | a press inside the menu keeps it open | `texture-new-skins` (R-VIEW-157), run |
+| Stored `new` | a skin stored as `new` and a scene item on it read as `new`: the list and the button say `new` | not missing; nothing renamed | `texture-new-skins`; `test_skins.py` (host), run |
+| Missing skin | an item on a skin its owner lacks: `missingSkin`, no override, said once; red "(missing)" button and a first, disabled row with the reason; choosing a real skin ends it | Bake Skin, Upscale Skin, Add New Skin… disabled with the reason; the scene keeps the name; `set` refuses an unknown skin before any change | `texture-new-skins` (R-VIEW-158), run |
+| Name rule | Python and the page agree on every row of `skin_names.json` | each refused row is refused by both | `test_skins.py` (host), `skin-choices` (unit), run |
+| Skin choice | the list has Original and each skin of the owner with edit and trash, Add New Skin… last; the button has its icon and arrow; a choice changes the overrides of that instance; kept in the scene | Original has no icon; Original holds no override; an unknown item option, a bad team, animation or skin type refuses the item | `texture-skins`, `texture-bake`, `scenes`. Not tested: the trash dialog, a skin showing its variant, a skin of one dataset on another, the 2048 glow |
+| Skin edit | the edit icon and Add New Skin… open the texture window on the instance | no skin editor window | Add New Skin…: `texture-new-skins`. The edit icon: not tested |
+| Skin list open | choosing a skin keeps the list open and marks the row; a second click on its button closes it | a choice does not close it | `texture-skins` (R-VIEW-139), run |
+| Precise drag, Alt look | Ctrl makes a left, middle or right camera drag a quarter; Alt + middle looks around | Ctrl + middle does not look around; without Ctrl the same drag turns four times as far | `camera.spec` (Alt + middle looks around; Ctrl quarter, R-VIEW-143, run), `landmarks-store.spec` |
+| Click or drag | a press becomes a drag after 2 px and 150 ms, or after 12 px at once; nothing jumps when it starts | a quick press with under 2 px of travel moves no camera and is a click; a fast 12 px flick is a drag | `camera` (R-VIEW-142), run. The e2e drags make their first move 12 px or more, so they are fast drags and keep their exact rates |
+| Menu drag, stepping | a drag on the menu title moves the menu and keeps it open, Escape closes it; the wheel and Up/Down step every drop-down and number input (16.14); the next choice skips disabled ones and stops at the first and last | the menu stays open while dragged; a step past the last choice moves nothing; no usable choice gives none | the choice logic: `stepper` (unit, R-VIEW-140); the menu drag: `texture-skins` (R-VIEW-138), run. The wheel/keys on a control: e2e |
 | Dialogs | each dialog's title and buttons start with a capital letter and name what they act on; delete and discard buttons are red | no dialog button in lower case; a button that keeps is not red | `texture-bake`, `scenes` |
-| Window tiles | In game is first; "used by" has a fixed height and scrolls; the info mark's tooltip names amber and red; Include in preview: a box shows a variant in the picture and picks nothing, the original's box is checked and fixed, a tile click picks and checks its box | no Use button; a click on In game changes no skin; a cursor of help; unchecking takes the variant out, still no pick | `texture-window`; Include in preview: `texture-save-apply` (R-VIEW-130), run 2026-11-29 |
-| Shared textures | a texture two model files read has the users badge with 2 and their names; a texture another owner bakes has it amber and the "named by" row lists that owner as baked; the Delete Variant dialog lists the other owner | a texture one model file reads has no badge; a texture no other owner names: no amber, no "named by" row, the dialog says no other owner names it; the warning disables nothing | R-VIEW-160, 161: `texture-shared` (e2e) and `skin-choices` (unit), run 2026-11-26: each row of the Corruptor has the badge with its state's count and the files in its title; a skin of another owner gives a "named by" line and no amber; its bake turns the badge amber, names the owner in the title and lists the bake first; unbaked, the amber is gone. Negative: no bake, no amber and no "named by" row; another texture's badge does not change; the unit gets no skin and no bake. One model file, no badge: unit only (no texture of the test's unit has one reader). R-VIEW-162: `texture-shared` (e2e) and `skin-choices` (unit), run 2026-11-26 (SPEC-HD-TEXTURES 10, "Delete dialog"): the Delete Variant dialog lists the other owner's skin, then its bake first and marked, with their number; Delete Variant stays enabled; cancelled, the variant is still there. Negative: nobody names the variant, it says so and lists nobody; the window's own owner and another variant of the texture are not listed (unit). How the badge and the dialog's list look: operator check |
-| Save to Skin | the picks of the window go to the chosen target in one dialog; the instance shows it; the save writes no bake (R-HD-136, R-PC-56), so the game shows the change only after the target is baked and built | Cancel changes nothing; Revert Changes drops the picks; a second save to a new skin writes skins only and leaves the bake; no bar without an owner; no Original target | `texture-save-apply` (e2e), `texture-window` (no bar without an owner), `skin-choices` (unit: `applyBase`, `gameNote`); `test_view_owner.py` (host: `packaged`, `held`, `baker`). The external-bake amber line: unit and host only, the e2e store holds no package record. Run 2026-11-29 (re-bake reverted; SPEC-HD-TEXTURES 10) |
-| Mouse sensitivity | an orbit, a look and a wheel step are 0.6 of the sensitivity-1 rates; a left grab moves the map 0.6 of the ground crossed; a stored sensitivity scales the drag rates; Ctrl quarters a stored sensitivity too | none | `camera.spec`, `zoom.spec` (e2e), `zoom.spec` (unit, at sensitivity 1); a stored value: `viewer.spec`; Ctrl on a stored value: `camera` (R-VIEW-150, R-VIEW-143), run 2026-11-29 |
-| Input map | the default map decides every press, click and key as before; a stored binding acts and the old one does not; the controls window rebinds and resets; Escape puts a moved unit back; a faulty stored map is refused; the double press opens on the binding of `open`; zoom to the pointer keeps the ground point under the pointer; invert zoom turns the wheel round; the controls window sets both wheel flags | a rebound key with the default key pressed; the old mouse button with the camera unchanged; a double left press with `open` on the middle button; a double middle press with nothing stored; the wheel with nothing stored: the target stays and the point leaves the pointer; the pointer on the sky: the target stays | `input.spec` (unit and e2e), `zoom.spec` (unit: the wheel flags), `centre.spec` (R-VIEW-149: middle and left on a hovered unit, the vertex box middle; negative: bare ground). Not tested: the invert rates of orbit and pan, a rebound rate, the blur end of a drag, the turn cancel, the per-row default, a double right press in the page (its first press opens the animation menu over the place) (R-VIEW-154, 2026-11-26) |
-| Play and pause | the key holds the selected instance at its frame and its time scale is 0; again, it runs on from that frame; a mixed selection pauses all, then plays all; a held one-shot stays one; a menu choice and restart end the pause; a held key counts once; a rebound key acts | the unselected instance plays on; nothing selected: nothing pauses, the status says to select first; a text field keeps the key; Ctrl+E after a rebind; no other default key is Ctrl+E | `play-pause.spec` (e2e), `input.spec` (unit: the binding). Not tested: a model swap ending the pause, the pause left out of a saved scene and a copy (R-VIEW-159, 2026-11-26) |
-| Unit centre | with an instance under the mouse, a middle drag orbits around its centre and a left drag keeps it under the pointer | with none under the mouse, the ground point is used | Not tested (R-VIEW-149, 2026-11-25) |
-| Original peek | Ctrl+. held shows Original on the selected instances; the release shows their skins again | the skin choice and the scene are unchanged; an unselected instance keeps its skin | Not tested (R-VIEW-148, 2026-11-25) |
-| Upscale progress | a request tile shows its stage, step, planes, bar and time; the tiles follow the state; the dialog says it may be closed and its button is busy while it sends | a done request leaves no tile; a failed one has Ask Again and Open Log, a running one has neither | Not tested (R-VIEW-145, 146, 2026-11-25) |
-| Variant removal | the trash asks, then the variant is gone from the store, and New Skin 1, which named it, names the original (`ghost-upscale`) | the picked variant has a disabled trash (`ghost-upscale`); the pipeline refuses a variant a bake or another dataset's skin names (`test_removal`) | R-VIEW-147, R-HD-146, 2026-11-26 |
-| Quality | each number has a band; a problem has its info text | a variant that misses no limit has no number in the problem band | Not tested (`skin-editor` deleted 2026-11-25) |
+| Window tiles | In game is first; "used by" has a fixed height and scrolls; the info mark's tooltip names amber and red; Include in preview: a box shows a variant in the picture and picks nothing, the original's box is checked and fixed, a tile click picks and checks its box | no Use button; a click on In game changes no skin; a cursor of help; unchecking takes the variant out, still no pick | `texture-window`; Include in preview: `texture-save-apply` (R-VIEW-130), run |
+| Shared textures | a texture two model files read has the users badge with 2 and their names; a texture another owner bakes has it amber and the "named by" row lists that owner as baked; the Delete Variant dialog lists the other owner | a texture one model file reads has no badge; a texture no other owner names: no amber, no "named by" row, the dialog says no other owner names it; the warning disables nothing | R-VIEW-160, 161: `texture-shared` (e2e) and `skin-choices` (unit), run: each row of the Corruptor has the badge with its state's count and the files in its title; a skin of another owner gives a "named by" line and no amber; its bake turns the badge amber, names the owner in the title and lists the bake first; unbaked, the amber is gone. Negative: no bake, no amber and no "named by" row; another texture's badge does not change; the unit gets no skin and no bake. One model file, no badge: unit only (no texture of the test's unit has one reader). R-VIEW-162: `texture-shared` (e2e) and `skin-choices` (unit): the Delete Variant dialog lists the other owner's skin, then its bake first and marked, with their number; Delete Variant stays enabled; cancelled, the variant is still there. Negative: nobody names the variant, it says so and lists nobody; the window's own owner and another variant of the texture are not listed (unit). How the badge and the dialog's list look: operator check |
+| Save to Skin | the picks of the window go to the chosen target in one dialog; the instance shows it; the save writes no bake (R-HD-136, R-PC-56), so the game shows the change only after the target is baked and built | Cancel changes nothing; Revert Changes drops the picks; a second save to a new skin writes skins only and leaves the bake; no bar without an owner; no Original target | `texture-save-apply` (e2e), `texture-window` (no bar without an owner), `skin-choices` (unit: `applyBase`, `gameNote`); `test_view_owner.py` (host: `packaged`, `held`, `baker`). The external-bake amber line: unit and host only, the e2e store holds no package record. |
+| Mouse sensitivity | an orbit, a look and a wheel step are 0.6 of the sensitivity-1 rates; a left grab moves the map 0.6 of the ground crossed; a stored sensitivity scales the drag rates; Ctrl quarters a stored sensitivity too | none | `camera.spec`, `zoom.spec` (e2e), `zoom.spec` (unit, at sensitivity 1); a stored value: `viewer.spec`; Ctrl on a stored value: `camera` (R-VIEW-150, R-VIEW-143), run |
+| Input map | the default map decides every press, click and key; a stored binding acts and the old one does not; the controls window rebinds and resets; Escape puts a moved unit back; a faulty stored map is refused; the double press opens on the binding of `open`; zoom to the pointer keeps the ground point under the pointer; invert zoom turns the wheel round; the controls window sets both wheel flags | a rebound key with the default key pressed; the old mouse button with the camera unchanged; a double left press with `open` on the middle button; a double middle press with nothing stored; the wheel with nothing stored: the target stays and the point leaves the pointer; the pointer on the sky: the target stays | `input.spec` (unit and e2e), `zoom.spec` (unit: the wheel flags), `centre.spec` (R-VIEW-149: middle and left on a hovered unit, the vertex box middle; negative: bare ground). Not tested: the invert rates of orbit and pan, a rebound rate, the blur end of a drag, the turn cancel, the per-row default, a double right press in the page (its first press opens the animation menu over the place) (R-VIEW-154) |
+| Play and pause | the key holds the selected instance at its frame and its time scale is 0; again, it runs on from that frame; a mixed selection pauses all, then plays all; a held one-shot stays one; a menu choice and restart end the pause; a held key counts once; a rebound key acts | the unselected instance plays on; nothing selected: nothing pauses, the status says to select first; a text field keeps the key; Ctrl+E after a rebind; no other default key is Ctrl+E | `play-pause.spec` (e2e), `input.spec` (unit: the binding). Not tested: a model swap ending the pause, the pause left out of a saved scene and a copy (R-VIEW-159) |
+| Unit centre | with an instance under the mouse, a middle drag orbits around its centre and a left drag keeps it under the pointer | with none under the mouse, the ground point is used | Not tested (R-VIEW-149) |
+| Original peek | Ctrl+. held shows Original on the selected instances; the release shows their skins again | the skin choice and the scene are unchanged; an unselected instance keeps its skin | Not tested (R-VIEW-148) |
+| Upscale progress | a request tile shows its stage, step, planes, bar and time; the tiles follow the state; the dialog says it may be closed and its button is busy while it sends | a done request leaves no tile; a failed one has Ask Again and Open Log, a running one has neither | Not tested (R-VIEW-145, 146) |
+| Variant removal | the trash asks, then the variant is gone from the store, and New Skin 1, which named it, names the original (`ghost-upscale`) | the picked variant has a disabled trash (`ghost-upscale`); the pipeline refuses a variant a bake or another dataset's skin names (`test_removal`) | R-VIEW-147, R-HD-146 |
+| Quality | each number has a band; a problem has its info text | a variant that misses no limit has no number in the problem band | Not tested |
 | Bake | the bake route writes the bake; the badge shows it; Unbake on Original unbakes | choosing a skin writes no bake; Original shows no bake; a cancelled or refused bake changes nothing; another dataset unchanged | `texture-bake`, `texture-service-api` (unit). A New Skin N bakes and the bake follows a rename: `test_new_skin.py` (host). No skin is offered for an actor's bake: `test_index.py` (host) |
-| Ground | a ground record becomes the ground | "none" gives the bare ground; Ghost has no button | `ground-texture`, `ghost-textures`. Not tested (removed 2026-11-25): a blocked variant cannot be baked or chosen |
-| Previews | the ground rows carry a preview image of the entry's file | "none" shows no picture and no broken image | Not tested (removed 2026-11-25) |
+| Ground | a ground record becomes the ground | "none" gives the bare ground; Ghost has no button | `ground-texture`, `ghost-textures`. Not tested: a blocked variant cannot be baked or chosen |
+| Previews | the ground rows carry a preview image of the entry's file | "none" shows no picture and no broken image | Not tested |
 | Texture editing | SPEC-PHOTOCRAFT 12 | SPEC-PHOTOCRAFT 12 | `texture-edit-button`, `texture-edit-window`, `texture-edit-offer`, `photocraft-site`; `texture-edits-api`, `photocraft-absent` (unit) |
-| Doodad owner | a doodad's owner is its actor | | Not tested (`skin-editor` deleted 2026-11-25) |
-| Texture browser | the listing groups every servable DDS file; the group filter, search and pages; a record's file is served; a map layer texture is the layer's file; the category loads when shown, the thumbnails decode with the file's alpha applied (an alpha-shaped icon has holes and solid parts), the preview offers add, a double-click opens the window (bare for a button icon, with asset and tiles for an indexed one); a texture places as a sprite and a flipbook grid animates its cell | an unknown id and a file that is no texture: 404; an unknown group: 400; a search word no button icon holds: 0; a button icon has no state; nothing is listed before the category is shown; a whole-image sprite holds cell 0 and does not animate | `textures-api` (unit), `texture-browser` (e2e), run 2026-12-13 (R-VIEW-163, 165) |
-| Category dropdown | one drop-down chooses a category for every game; choosing shows its pane and hides the others; the choice stays over a dataset change | a ground category has no option | `doodads-ui`, `texture-browser`, `contract` (e2e), run 2026-12-13 (R-VIEW-164) |
-| Model placement | a model file row shows a rendered thumbnail; a double-click opens its textures; a drag shows a `file` preview and the drop places the file at the ground point | the preview is not a scene item before the drop | `model-thumbnails`, `models-place`, `units-ui` (e2e), run 2026-12-13 (R-VIEW-165, 166) |
+| Doodad owner | a doodad's owner is its actor | | Not tested |
+| Texture browser | the listing groups every servable DDS file; the group filter, search and pages; a record's file is served; a map layer texture is the layer's file; the category loads when shown, the thumbnails decode with the file's alpha applied (an alpha-shaped icon has holes and solid parts), the preview offers add, a double-click opens the window (bare for a button icon, with asset and tiles for an indexed one); a texture places as a sprite and a flipbook grid animates its cell | an unknown id and a file that is no texture: 404; an unknown group: 400; a search word no button icon holds: 0; a button icon has no state; nothing is listed before the category is shown; a whole-image sprite holds cell 0 and does not animate | `textures-api` (unit), `texture-browser` (e2e), run (R-VIEW-163, 165) |
+| Category dropdown | one drop-down chooses a category for every game; choosing shows its pane and hides the others; the choice stays over a dataset change | a ground category has no option | `doodads-ui`, `texture-browser`, `contract` (e2e), run (R-VIEW-164) |
+| Model placement | a model file row shows a rendered thumbnail; a double-click opens its textures; a drag shows a `file` preview and the drop places the file at the ground point | the preview is not a scene item before the drop | `model-thumbnails`, `models-place`, `units-ui` (e2e), run (R-VIEW-165, 166) |
 
 ### 17.9 Texture browser
 

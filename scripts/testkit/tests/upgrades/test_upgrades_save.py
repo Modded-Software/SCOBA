@@ -129,11 +129,11 @@ class SaveRanksTests(SectionCase):
     def test_a_rank_below_zero_fails(self) -> None:
         self.assertIn("editedTechArmor", self.fails(editedTechArmor=-3))
 
-    def test_an_old_save_that_does_not_load_fails(self) -> None:
+    def test_a_legacy_save_that_does_not_load_fails(self) -> None:
         self.assertEqual(self.fails(noKeysLoaded=False), ["noKeysLoaded"])
         self.assertEqual(self.fails(noKeysLevel=1), ["noKeysLevel"])
 
-    def test_an_old_save_counted_as_another_commanders_fails(self) -> None:
+    def test_a_legacy_save_counted_as_another_commanders_fails(self) -> None:
         got = self.fails(noKeysSaveOther=1)
         self.assertIn("noKeysSaveOther", got)
 

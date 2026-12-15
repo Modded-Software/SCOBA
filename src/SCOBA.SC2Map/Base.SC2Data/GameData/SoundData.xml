@@ -86,4 +86,31 @@
         <Volume value="-10.500000,-8.500000"/>
         <RolloffSize value="30.000000"/>
     </CSound>
+    <!-- Bullet time (operator 2026-12-15, REQ-BULLET-TIME): the operator's
+         SWOOSH.wav and a vinyl overlay SWOOSH_VINYL_!.wav, each with the
+         same audio reversed for the release. The build encodes
+         res/audio/ScobaBulletTime*.wav to Assets\Sounds\*.ogg (the first
+         pair at +75 % gain, the vinyl pair plain; the reversed pairs with
+         ffmpeg areverse). 2D, for the toggling seat. How it sounds is an
+         operator check. -->
+    <CSound id="ScobaBulletTime" parent="Spell">
+        <AssetArray File="Assets\Sounds\ScobaBulletTime.ogg" FacialGroup=""/>
+        <Category value="Combat"/>
+        <Mode value="2D"/>
+    </CSound>
+    <CSound id="ScobaBulletTimeRev" parent="Spell">
+        <AssetArray File="Assets\Sounds\ScobaBulletTimeRev.ogg" FacialGroup=""/>
+        <Category value="Combat"/>
+        <Mode value="2D"/>
+    </CSound>
+    <CSound id="ScobaBulletTimeVinyl" parent="Spell">
+        <AssetArray File="Assets\Sounds\ScobaBulletTimeVinyl.ogg" FacialGroup=""/>
+        <Category value="Combat"/>
+        <Mode value="2D"/>
+    </CSound>
+    <CSound id="ScobaBulletTimeVinylRev" parent="Spell">
+        <AssetArray File="Assets\Sounds\ScobaBulletTimeVinylRev.ogg" FacialGroup=""/>
+        <Category value="Combat"/>
+        <Mode value="2D"/>
+    </CSound>
 </Catalog>

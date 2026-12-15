@@ -120,8 +120,8 @@ class Model(Frozen):
 
 
 # The models are those of the runner. `pbrify` is the sharper one on colour
-# but draws a crosshatch into masks and normal maps, so data gets `fast`
-# (O-HD-10). `seedvr2` invents detail, so it gets colour only (R-HD-122).
+# but draws a crosshatch into masks and normal maps, so data gets `fast`.
+# `seedvr2` invents detail, so it gets colour only (R-HD-122).
 MODELS = {
     "pbrify": Model(
         id="pbrify",
@@ -345,7 +345,7 @@ def model_refusal(recipe: str, colour: bool) -> str:
     """Why no texture of that kind can have the recipe, whatever its size. Empty: one can.
 
     `colour`: the texture has a colour plane. Without one, only `fast` is
-    a model for it (R-HD-122, O-HD-10).
+    a model for it (R-HD-122).
     """
     try:
         steps = parse_recipe(recipe)

@@ -98,7 +98,9 @@
     <CUnit id="AutoTurret">
         <LifeStart value="2000"/>
         <LifeMax value="2000"/>
-        <LifeArmor value="3"/>
+        <LifeArmor value="12"/>
+        <CostResource index="Minerals" value="1000"/>
+        <CostResource index="Vespene" value="0"/>
     </CUnit>
     <CUnit id="Barracks">
         <CardLayouts index="0">
@@ -584,7 +586,9 @@
     <CUnit id="PerditionTurret">
         <LifeStart value="3500"/>
         <LifeMax value="3500"/>
-        <LifeArmor value="5"/>
+        <LifeArmor value="20"/>
+        <CostResource index="Minerals" value="1500"/>
+        <CostResource index="Vespene" value="0"/>
     </CUnit>
     <CUnit id="PerditionTurretUnderground">
         <LifeStart value="3500"/>
@@ -646,10 +650,16 @@
     <CUnit id="SunkenColony">
         <LifeStart value="2000"/>
         <LifeMax value="2000"/>
+        <LifeArmor value="8"/>
+        <CostResource index="Minerals" value="750"/>
+        <CostResource index="Vespene" value="0"/>
     </CUnit>
     <CUnit id="SporeCannon">
         <LifeStart value="2000"/>
         <LifeMax value="2000"/>
+        <LifeArmor value="4"/>
+        <CostResource index="Minerals" value="1000"/>
+        <CostResource index="Vespene" value="0"/>
     </CUnit>
     <CUnit id="Tosh">
         <FlagArray index="Cloaked" value="0"/>

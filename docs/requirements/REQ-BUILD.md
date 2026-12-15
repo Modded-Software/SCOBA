@@ -1,7 +1,7 @@
 # REQ-BUILD: The Map Build
 
-**Date:** 2026-12-08
-**Status:** Asked by the operator on 2026-12-07: "go through all build
+
+**Status:** Asked by the operator: "go through all build
 steps", delete all redundant logic, find and correct everything wrong in the
 build tool and process (caching aside), refactor with a proper design
 pattern and real build layers, measure the map build before and after, make
@@ -85,9 +85,7 @@ Out of scope:
 
 ### 3.5 Layered design
 
-Asked by the operator on 2026-12-08: P1 to P5 fixed the step order but kept
-one shared folder that every step edits in place. The build MUST be a real
-layered design. Byte-equal output is not required; every manifest change
+The build MUST be a real layered design. Byte-equal output is not required; every manifest change
 MUST be known and shown with a diff.
 
 | ID | Requirement |

@@ -14,8 +14,7 @@ const int c_LOOT_UI_DOLLLABEL = 80;
 const int c_LOOT_UI_SCREENW = 2133;
 const int c_LOOT_UI_SCREENH = 1200;
 const int c_LOOT_UI_BARLIFT = 20;
-const int c_LOOT_UI_TIPW = 300;
-const int c_LOOT_UI_TIPH = 250;
+const int c_LOOT_UI_TIPW = 225;   // 75% of 300 (operator 2026-12-14)
 const int c_LOOT_UI_TIPLINES = 12;
 const int c_LOOT_UI_TIPGAP = 4;
 const string c_LOOT_UI_EMPTY = "Assets\\Textures\\btn-border-queue-trainingslot01-disabled.dds";
@@ -50,7 +49,9 @@ int[5] gv_lootBankDialog;
 int[5][24] gv_lootBankSlot;
 int[5][24] gv_lootBankIcon;
 int gv_lootTipDialog;
-int[12] gv_lootTipLine;
+int gv_lootTipText;               // the one wrapping Label of the tooltip
+string[16][12] gv_lootTipLine;    // per player: the text of each line
+string[16][12] gv_lootTipHex;     // per player: its colour, RRGGBB
 int gv_lootScreenW;
 int gv_lootScreenH;
 
@@ -58,6 +59,8 @@ int gv_lootScreenH;
 int[16] gv_lootHoverCtl;      // the control under the pointer, 0 none
 int[16] gv_lootHoverPos;      // its slot position, -1 none
 int[16] gv_lootHoverCount;
+// Per player: the slot picked up by a click (loot_ui_pick), -1 none.
+int[16] gv_lootPick;
 
 // Design size of the layout frames (bag spawn, tooltip edge flip only). The
 // engine gives no width of the layout container (DialogControlGetWidth on
@@ -149,8 +152,12 @@ bool gf_LootCidOpen (int lp_player, int lp_cid) {
 // (operator 2026-12-13: empty slots invisible and not draggable). An empty
 // slot is its face, which takes the hover so it stays a drop target. The
 // Buttons are top-level, so the bag's visibility does not reach them.
+// While an item is picked up by a click (loot_ui_pick), the empty slots'
+// Buttons show too: a face sends no Click, a Button does, so a click on an
+// empty slot places the item (operator 2026-12-14).
 void gf_LootSlotShow (int lp_player, int lp_cid, int lp_slot) {
-    bool lv_on = gf_LootCidOpen(lp_player, lp_cid) && gv_lootBagItem[lp_player][lp_cid][lp_slot] > 0;
+    bool lv_full = gv_lootBagItem[lp_player][lp_cid][lp_slot] > 0;
+    bool lv_on = gf_LootCidOpen(lp_player, lp_cid) && (lv_full || gv_lootPick[lp_player] >= 0);
 
     DialogControlSetVisible(gv_lootBagSlotBtn[lp_cid][lp_slot], PlayerGroupSingle(lp_player), lv_on);
 }
@@ -258,21 +265,13 @@ void gf_LootWinCreate () {
     DialogSetVisible(gv_lootWinDialog, PlayerGroupAll(), false);
 }
 
-// The item tooltip (WoW GameTooltip): a dark panel of coloured text lines.
+// The item tooltip (WoW GameTooltip): a rounded dark panel with a faint
+// green border and one wrapping Label of coloured lines. The layout
+// (lootref/build.py TIP_FRAME) sizes the panel to the Label's text.
 void gf_LootTipCreate () {
-    playergroup lv_all = PlayerGroupAll();
-    int lv_i;
-    int lv_img;
-
     gv_lootTipDialog = DialogControlHookupStandard(c_triggerControlTypePanel, "UIContainer/FullscreenUpperContainer/LootTip");
-    DialogControlSetSize(gv_lootTipDialog, lv_all, c_LOOT_UI_TIPW, c_LOOT_UI_TIPH);
-    lv_img = gf_LootPanelChild(gv_lootTipDialog, c_triggerControlTypeImage, c_LOOT_UI_TIPW, c_LOOT_UI_TIPH, 0, 0);
-    libNtve_gf_SetDialogItemImage(lv_img, "Assets\\Textures\\white.dds", lv_all);
-    libNtve_gf_SetDialogItemColor(lv_img, Color(10, 10, 12), lv_all);
-    for (lv_i = 0; lv_i < c_LOOT_UI_TIPLINES; lv_i += 1) {
-        gv_lootTipLine[lv_i] = gf_LootPanelChild(gv_lootTipDialog, c_triggerControlTypeLabel, c_LOOT_UI_TIPW - 20, 18, 12, 12 + lv_i * 20);
-    }
-    DialogControlSetVisible(gv_lootTipDialog, lv_all, false);
+    gv_lootTipText = DialogControlHookupStandard(c_triggerControlTypeLabel, "UIContainer/FullscreenUpperContainer/LootTip/Text");
+    DialogControlSetVisible(gv_lootTipDialog, PlayerGroupAll(), false);
 }
 
 void gf_LootRollCreate () {
@@ -362,6 +361,7 @@ void gf_LootUICreate () {
     }
     for (lv_p = 0; lv_p < 16; lv_p += 1) {
         gv_lootHoverPos[lv_p] = -1;
+        gv_lootPick[lv_p] = -1;
     }
     // The tooltip is created last so it draws above every frame.
     gf_LootTipCreate();
@@ -409,8 +409,17 @@ void gf_LootSlotDraw (int lp_player, int lp_pos, int lp_item, int lp_count, colo
     libNtve_gf_SetDialogItemText(lv_label, StringToText(lv_n), lv_one);
 }
 
+// A picked-up item (click to pick up, loot_ui_pick) stays in its slot,
+// dimmed, until the next click places it.
+const int c_LOOT_UI_PICKDIM = 35;
+
 void gf_LootSlotDrawState (int lp_player, int lp_pos) {
-    gf_LootSlotDraw(lp_player, lp_pos, gf_LootItem(lp_player, lp_pos), gf_LootCount(lp_player, lp_pos), Color(100, 100, 100));
+    int lv_v = 100;
+
+    if (lp_pos == gv_lootPick[lp_player]) {
+        lv_v = c_LOOT_UI_PICKDIM;
+    }
+    gf_LootSlotDraw(lp_player, lp_pos, gf_LootItem(lp_player, lp_pos), gf_LootCount(lp_player, lp_pos), Color(lv_v, lv_v, lv_v));
 }
 
 // Redraw every frame of a player from the backend state.

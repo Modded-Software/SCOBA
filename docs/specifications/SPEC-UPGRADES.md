@@ -1,8 +1,8 @@
 # SPEC-UPGRADES: the Upgrades panel, hero upgrades, army upgrades
 
-Implements [REQ-UPGRADES](../requirements/REQ-UPGRADES.md).
+Implements docs/requirements/REQ-UPGRADES.md.
 
-**State, 2026-12-02:** built. Section 13 says what passes and which run
+**State:** built. Section 13 says what passes and which run
 backs it. Every engine fact the design stands on and no run has
 shown is listed in section 11.
 
@@ -11,11 +11,11 @@ shown is listed in section 11.
 - **The hero's ability list is full.** 32 is the most a unit can have
   (SPEC-POINT-AND-CLICK F16). `Tosh` holds 32: move, stop, attack, the 24
   skills and `Weapon Reload`, and the 4 toggles. `Weapon Reload` took the
-  slot of the unused `Apocalypse` (operator 2026-12-12, REQ-WEAPONS): the
+  slot of the unused `Apocalypse` (REQ-WEAPONS): the
   grenade stays a script-driven command-card button, so it takes no ability
   slot (SPEC-WEAPONS 7). `Kerrigan` holds 32 too: no
-  `PoisonNova` (operator 2026-11-22), and `MindBlast` and `Implosion` in
-  the skill slots 10 and 18 (operator 2026-12-02, SPEC-PROGRESSION 9). Most of them stay disabled for a
+  `PoisonNova`, and `MindBlast` and `Implosion` in
+  the skill slots 10 and 18 (SPEC-PROGRESSION 9). Most of them stay disabled for a
   whole game (a skill not learned), and they still take their place. So
   **no hero upgrade adds an ability to a hero body** (REQ-UPGRADES
   R-UPG-17). The build validator counts what the game holds (the stock
@@ -37,11 +37,8 @@ shown is listed in section 11.
   Engine upgrades change the same kind of field the way the game's own
   data does (section 11, "shown by the game data").
 
-## 1. What was there before this work
+## 1. Code it builds on
 
-- `ui/hud_buttons.galaxy` `gf_SBDialogCreateInventoryButton`: the HUD
-  button, tooltip "Inventory". Its click (`ui/stats_dialog.galaxy`
-  `gt_SBDialogStatsCallback_Func`) shows "Inventory coming soon".
 - The wallet and the hero save: SPEC-PROGRESSION sections 4 and 8. The
   save is per player.
 - `systems/hero_switch.galaxy` `gf_HeroBindPlayer`: the one place a body
@@ -57,7 +54,6 @@ shown is listed in section 11.
 - `scripts/heroanim/rig.py`, `scripts/heroanim/assets.py`: the
   split-body bake. The weapon aim pose is one frame of `aim_source`
   (Tosh: `Attack`), upper body only (SPEC-TPS 5.2a).
-- No grenade, no dash, no double press, no upgrade of any kind.
 
 ## 2. Build order
 
@@ -91,8 +87,9 @@ Map script, `src/SCOBA.SC2Map/scripts/app/`:
 | `ui/upgrades_dialog.galaxy` | the panel, the tabs, the icon buttons of the card and of the group strip, the clicks |
 | `ui/upgrades_card.galaxy` | what a cell of the card shows: icon, rank number, gray look, hover |
 
-Changed: `ui/hud_buttons.galaxy`, `ui/stats_dialog.galaxy` (the click),
-`systems/jump.galaxy` (now with `systems/jump/arc`, `gait`, `anim`),
+Other users of the upgrade system: `ui/hud_buttons.galaxy`,
+`ui/stats_dialog.galaxy` (the click), `systems/jump.galaxy` (with
+`systems/jump/arc`, `gait`, `anim`),
 `systems/movement.galaxy` (the dash hook), `systems/hero_switch.galaxy`,
 `systems/hero_drop.galaxy`, `core/hero_drop.galaxy`,
 `systems/hero_return.galaxy` (the one way back), `systems/spawns.galaxy`,
@@ -191,7 +188,7 @@ the engine's level follow the rank.
 - `gf_UpgCost(row, rank, resource)`: the cost of buying `rank`.
   `c_UPG_COST_LEVEL`: open level x `c_UPG_COST_STEP` (100) x 2^(rank - 1),
   the same for minerals and gas. `c_UPG_COST_DATA`: the row's own numbers.
-  Ammunition is a hero row of `c_UPG_COST_DATA` (operator 2026-12-09):
+  Ammunition is a hero row of `c_UPG_COST_DATA`:
   `gf_UpgAmmoCosts` (`systems/upgrades/table.galaxy`) sets rank r to
   round(100 x 1.25^(r - 1)), half up, minerals and gas the same: 100, 125,
   156, 195, 244, 305, 381, 477, 596, 745, 931, 1164, 1455, 1819, 2274,
@@ -228,7 +225,7 @@ the engine's level follow the rank.
   player only (R-UPG-1, R-UPG-3).
 - One dialog. Two tab buttons at its top, "Hero Upgrades" and "Army
   Upgrades", in the font style `SCOBAUpgTab` (15, smaller than the stock
-  button text; operator 2026-12-02). An X button at the top right closes
+  button text). An X button at the top right closes
   the panel (SPEC-UI-PANELS section 6). `gf_UpgTabShow(player, tab)`
   shows the page of that tab to that player and hides the other tab's
   (`DialogControlSetVisible` per player). `gv_upgTab[player]` holds the tab
@@ -237,10 +234,10 @@ the engine's level follow the rank.
   strip of group buttons. The caption says whose upgrades the card shows:
   the commander's name on the Hero tab, the chosen building's name on the
   Army tab.
-- The card is a command card (R-UPG-4, operator 2026-12-02): a grid of
+- The card is a command card (R-UPG-4): a grid of
   `c_UPG_COLS` (5) by `c_UPG_CARD_ROWS` (3) cells, `c_UPG_SLOTS` (15). There
   is no text row, no name label, no cost label and no buy button. The build
-  check fails on another shape and on the names of the old text table
+  check fails on another grid shape and on text-table names
   (`scripts/mapgen/checks/upgrades.py`).
 - A cell is an icon button (`gf_UpgIconButtonCreate`): a square button
   (`c_UPG_CELL` 76), the upgrade's icon inside it, and the rank number
@@ -262,7 +259,7 @@ the engine's level follow the rank.
   `gf_WalletResourceText` (R-PROG-31); in red (`c_UPG_WHY_COLOR`) the reason
   when it cannot be bought: `Requires hero level 11`,
   `Not enough minerals or gas`, `All ranks bought`; then what it does.
-  A hero upgrade (`gf_UpgHeroTipOf`, operator 2026-12-05): how it is used
+  A hero upgrade (`gf_UpgHeroTipOf`): how it is used
   (`gf_UpgHeroHowOf`, if it is used), `Current: ` and the values of the
   rank bought (`None` at rank 0), and below the last rank `Next rank: `
   and the next rank's values (`gf_UpgHeroValueOf`). An army upgrade: the
@@ -314,7 +311,7 @@ Medivac ask it. It is the one place that knows the commander rule.
 
 `gf_UpgTechSync(player, row)`: makes the engine's level of the row's
 upgrade equal the wanted level, with `TechTreeUpgradeAddLevel(player,
-upgrade, wanted - TechTreeUpgradeCount(...))`. The wanted level of a hero
+upgrade, wanted - TechTreeUpgradeCount(player, upgrade, c_techCountCompleteOnly))`. The wanted level of a hero
 row is `gf_UpgRankOn`; of an army row it is the rank. A row with no engine
 upgrade: nothing. Called after a buy.
 
@@ -343,16 +340,13 @@ no button on a unit and no requirement: only the script gives a level.
 - `SCOBAUpgEnergy`, 7 levels: each takes 5 % of the data cost off
   `Abil,<skill>,Cost[0].Vital[Energy]`, one entry per skill that costs
   energy. The value of an entry is that skill's data cost / 20.
-- The 14 skills with an energy cost, as the game reads them (ui run
-  20261202-015121): VoodooShield 30; GuardianShield, InvulnerabilityShield,
+- The 14 skills with an energy cost, as the game reads them (ui run): VoodooShield 30; GuardianShield, InvulnerabilityShield,
   DisablingCloud, TemporalField, KarassPsiStorm, ArtanisVortex 75;
   BlindingCloud 100; ForceField, BuildingStasis 50; Irradiate, Frenzy,
   RogueGhostCloak, BansheeCloak 25. The other 10 cost no energy.
-- Since 2026-12-02: 16 skills. `MindBlast` 50 (was `PoisonNova`; slot
-  10 since the new offensive order) and `Implosion` 75 (was `Siphon`; slot
-  18) join the list. `Frenzy` is named Berserk (SPEC-PROGRESSION 9). Their
-  `SCOBAUpgEnergy` entries are 2.5 and 3.75. The ui run above predates
-  them.
+- 16 skills have an energy cost: `MindBlast` 50 (slot 10) and `Implosion`
+  75 (slot 18) are among them. `Frenzy` is named Berserk
+  (SPEC-PROGRESSION 9). Their `SCOBAUpgEnergy` entries are 2.5 and 3.75.
 - The build validator holds that table (`ENERGY_COSTS`,
   `scripts/mapgen/checks/upgrade_data.py`) and fails when an entry of the
   upgrade is not cost / 20, when a skill of the table has no entry, or
@@ -424,8 +418,7 @@ no button on a unit and no requirement: only the script gives a level.
   facing now.
 - The move: every game loop, for `c_DASH_TIME` (0.25 s), the hero is set
   one step farther along the direction (`UnitSetPosition`). The whole
-  length is `c_DASH_DIST_1`, `_2`, `_3` (3, 4.5, 6; operator 2026-12-05,
-  4, 6, 8 before) by rank: 4 steps.
+  length is `c_DASH_DIST_1`, `_2`, `_3` (3, 4.5, 6) by rank: 4 steps.
 - Inside each step the ground is probed every `c_DASH_PROBE` (0.25),
   `c_DASH_BODY` (0.4) ahead of the hero's point (`gf_DashReach`): it must
   be ground he can walk on, on the cliff level he is on, with no
@@ -471,11 +464,10 @@ no button on a unit and no requirement: only the script gives a level.
   `::actor.ScobaDashGhostSrc` to the hero actor, sends `AnimCopy` from
   it (the whole animation stack), `AnimSetPausedAll 1` and
   `AnimSetTimeScaleGlobal 0`. The global scale alone, and then pauses
-  of the named brackets, left the upper body moving (operator
-  2026-12-05). `AnimSetPausedAll` is what the stock campaign maps send
+  of the named brackets, left the upper body moving (operator). `AnimSetPausedAll` is what the stock campaign maps send
   to freeze a model. `gf_DashGhostSweep` sends it again on the next
   loop, in case the copied anims land after the first one. Then
-  `SetOpacity` 0.75 at once (never fully opaque, operator 2026-12-05)
+  `SetOpacity` 0.75 at once (never fully opaque)
   and 0 over 0.5 s. A ring of 12 slots per seat
   keeps the copies with their end clock; `gf_DashGhostSweep` (each dash
   loop) destroys each 0.5 s after the loop it was made in. `gv_dashGhosts` and `gv_dashGhostsGone` count them. Engine
@@ -525,12 +517,10 @@ Animation (R-UPG-32):
   - the pose's pitch turns the torso about the model's side axis (model
     -X), carried into the frame of the pitch bone's parent as the standing
     legs (`Attack Stand`) hold it (`throw.model_nod`). Not about the bone's
-    own axis, as the weapon pose does: operator 2026-12-02, the torso leaned
-    left to right while aiming. Cause: the `Spell A` frame bends the spine,
+    own axis, as the weapon pose does: the `Spell A` frame bends the spine,
     so `BoneSpine01`'s own pitch axis points 28 degrees up, (-0.88, +0.01,
     +0.47) in the model. A turn about it over the 145 degrees of the pitch
-    range swung the head to the side in the middle of the range, and back
-    at the end steps, which the end-step check did not see. Now the head's
+    range swings the head to the side in the middle of the range. The head's
     sideways swing over all steps is 0.0000 of 0.525. The frame itself
     still leans the torso 31 degrees to the side at the level step: that is
     the source frame (O-UPG-4);
@@ -543,17 +533,12 @@ Animation (R-UPG-32):
   cleared.
 - The pose's pitch step: the camera's pitch in Actions, as the weapon aim
   pose takes it (`gf_AnimAimCameraStep`); level in Point & Click (the
-  cursor's point is known at the click only). Operator 2026-12-02: the
-  torso did not pitch front to back with the camera. Before, the step came
-  from the height of the crosshair's point, which on level ground does not
-  change with the camera. Test `grenade_pitch` (run
-  `upgrades/20261202-140418`): camera 40 down gives step 29, 30 up gives
+  cursor's point is known at the click only). Test `grenade_pitch`: camera 40 down gives step 29, 30 up gives
   77, each the camera's step; in Point & Click both stay on the level
   step 56. That the torso looks right is O-UPG-4.
 - A throw plays `Spell Throw` once from the pose's frame
   (`c_GRENADE_THROW_FROM` 0.3 s = `POSE_MS`) at 4 times its speed
-  (`c_GRENADE_THROW_SPEED` 4.0, operator 2026-12-02: the throw was too
-  slow); the pose shows again when it ends. The 1.0 s of `Spell A` after
+  (`c_GRENADE_THROW_SPEED` 4.0); the pose shows again when it ends. The 1.0 s of `Spell A` after
   the pose frame takes 0.25 s. The grenade leaves at the click instead of at a
   frame of the clip.
 - The build check (`scripts/heroanim/validate.py`): the clips, their
@@ -697,7 +682,7 @@ the script. So they are the upgrades of the data the map runs on.
 ## 10. The XP a level costs
 
 REQ-PROGRESSION R-PROG-9, SPEC-PROGRESSION section 2. Stated here because
-Guardian Angel needs level 30, and the old cost put it out of reach.
+Guardian Angel needs level 30.
 
 ## 11. Engine facts not confirmed
 
@@ -758,11 +743,11 @@ the functions a click or a key runs.
 A run also fails on any of these counts above 0 (section `upgrades_end`):
 an engine upgrade the data lacks, an army row with an upgrade the catalog
 lacks, a hole in a row's ranks, a group the catalog lacks. Real mouse
-clicks are not checked (operator 2026-12-05).
+clicks are not checked.
 
 | Scenario | Requirement | What is read |
 | --- | --- | --- |
-| `panel_toggle` | R-UPG-1, 3 | `DialogIsVisible` of the panel per player after each button press. Negative: player 2's press and player 1's XP and level change nothing of player 1's panel; no seat, nothing. The old name is in no text the script sent. |
+| `panel_toggle` | R-UPG-1, 3 | `DialogIsVisible` of the panel per player after each button press. Negative: player 2's press and player 1's XP and level change nothing of player 1's panel; no seat, nothing. |
 | `panel_cine` | R-UPG-3 | The panel through the cinematic mode: hidden while it is on, back after. Negative: a closed panel stays closed. |
 | `panel_tabs` | R-UPG-2 | `DialogControlIsVisible` of an item of each tab after each tab click. The tab is kept over a close and an open. Negative: the other tab's items are hidden; player 2's tab did not change; a tab that is none does nothing. |
 | `cost_table` | R-UPG-12 | Unit test of `gf_UpgCost`: every rank of every hero row against the formula, and the sum (O-UPG-20). |
@@ -807,25 +792,22 @@ hear (OPERATOR-CHECKS).
 
 ## 13. State
 
-The full run is `upgrades/20261202-141911`: 46 failures, every one listed
-below. Later changes to the tree: Ammunition rank 1 at 300 (group `buy`
-run again), Ammunition at 21 ranks of 100 x 1.25^(r - 1) (2026-12-09, unverified in a
-run), the tab font, the X button (REQ-UI-PANELS R-UI-8, `ui` run
-`20261202-172318`) and the skill order of SPEC-PROGRESSION 9. No full
-`upgrades` run has been made on the tree as it is now.
+No full `upgrades` run covers the current tree. The 21-rank Ammunition,
+the tab font, the X button (REQ-UI-PANELS R-UI-8) and the skill order of
+SPEC-PROGRESSION 9 are not in it.
 
-| Requirement | State | Run |
-| --- | --- | --- |
-| R-UPG-1 to R-UPG-8 | verified (`panel_toggle`, `panel_cine`, `panel_tabs`, `panel_rows`, `buy_*`). The look is O-UPG-1 to O-UPG-3. | `upgrades/20261202-141911`; first panel `upgrades/20261202-082138` |
-| R-UPG-10 to R-UPG-12 | verified (`cost_table`, `buy_ok`, `buy_refuse`, `buy_order`) with the old Ammunition (7 ranks, rank 1 at 300, sum 318,400). Ammunition at 21 ranks on its own curve (sum 298,067, operator 2026-12-09): implemented, unverified; no in-game run yet. | `upgrades/20261202-150703` (group `buy`) |
-| R-UPG-13 to R-UPG-16 | verified (`save_ranks`, `save_buy`, `passive_body`, `jump_body`). Two games in a row are O-UPG-10. | `upgrades/20261202-141911` |
-| R-UPG-17 | build check: the validator (`scripts/mapgen/checks/upgrade_data.py`) fails on an ability added to a hero. | every build (`playtest.sh build`) |
-| R-UPG-20 | fails at rank 7: 14178 life taken, wanted 14909 +- 688. Ranks 0 to 6 and back to 3 and 0 pass. Raw: each rank takes about 1251 off (5.45 % of 22937) instead of 1147 (5 %); the gap grows with the rank and leaves the window at 7. Not explained. | `upgrades/20261202-141911` |
-| R-UPG-21 | verified for the casts at ranks 0, 1, 7. One check fails: the scenario wants 14 skills with an energy cost and reads 16. `MindBlast` and `Implosion` cost energy since the skill change of 2026-12-02; the test's count is out of date. | `upgrades/20261202-141911` |
-| R-UPG-22 | verified to rank 7 (`passive_ammo`). Ranks 8 to 21 (operator 2026-12-09): implemented, unverified. | `upgrades/20261202-141911` |
-| R-UPG-30 to R-UPG-41 | verified (`grenade_cycle`, `grenade_blast`, `grenade_stun`, `grenade_burn`, `grenade_pitch`, `grenade_end`). In `angel_none` the grenade part passes. The pose, throw and effects as seen are O-UPG-4 and O-UPG-5. | `upgrades/20261202-141911` |
-| R-UPG-45 to R-UPG-48 | verified (`jump_air`, `jump_again`, `jump_body`). The look is O-UPG-7. | `upgrades/20261202-141911` |
-| R-UPG-50 to R-UPG-55 | fails. Every dash ends at once as `Blocked`, after 0.25: `dash_ranks`, `dash_cooldown`, `dash_wall` (also `wallFreeBefore`), `dash_air`, `dash_body` `onBefore`, `angel_none` `dashBefore`. Only the negatives of `dash_not` pass. Not worked on (operator 2026-12-02). | `upgrades/20261202-141911` |
-| R-UPG-60 to R-UPG-67 | verified (`angel_fly`, `angel_again`, `angel_body`; `angel_none` pod part). The look is O-UPG-9. | `upgrades/20261202-141911` |
-| R-UPG-70, R-UPG-71 | fails one check: one army row names an upgrade the catalog lacks (`army_table` `badTech` 1, `upgrades_end` `ArmyBadTech` 1). The rest of `army_table` and `army_panel` pass. Not worked on (operator 2026-12-02). | `upgrades/20261202-141911`, `upgrades/20261202-150703` |
-| R-UPG-72 to R-UPG-77 | verified (`army_buy`; R-UPG-76 by `save_ranks` and `save_buy`). R-UPG-77: player 2's units are measured; a base AI's are not. | `upgrades/20261202-141911` |
+| Requirement | State |
+| --- | --- |
+| R-UPG-1 to R-UPG-8 | verified (`panel_toggle`, `panel_cine`, `panel_tabs`, `panel_rows`, `buy_*`). The look is O-UPG-1 to O-UPG-3. |
+| R-UPG-10 to R-UPG-12 | verified (`cost_table`, `buy_ok`, `buy_refuse`, `buy_order`), except Ammunition: its 21 ranks (sum 298,067) are implemented, unverified. |
+| R-UPG-13 to R-UPG-16 | verified (`save_ranks`, `save_buy`, `passive_body`, `jump_body`). Two games in a row are O-UPG-10. |
+| R-UPG-17 | build check: the validator (`scripts/mapgen/checks/upgrade_data.py`) fails on an ability added to a hero. |
+| R-UPG-20 | fails at rank 7: 14178 life taken, wanted 14909 +- 688. Ranks 0 to 6 pass. Raw: each rank takes about 1251 off (5.45 % of 22937), versus 1147 (5 %); the gap grows with the rank. Not explained. |
+| R-UPG-21 | verified for the casts at ranks 0, 1, 7. One check fails: the scenario counts 14 skills with an energy cost; 16 cost energy (`MindBlast` and `Implosion` too). The test's count is stale. |
+| R-UPG-22 | verified to rank 7 (`passive_ammo`). Ranks 8 to 21: implemented, unverified. |
+| R-UPG-30 to R-UPG-41 | verified (`grenade_cycle`, `grenade_blast`, `grenade_stun`, `grenade_burn`, `grenade_pitch`, `grenade_end`). In `angel_none` the grenade part passes. The pose, throw and effects as seen are O-UPG-4 and O-UPG-5. |
+| R-UPG-45 to R-UPG-48 | verified (`jump_air`, `jump_again`, `jump_body`). The look is O-UPG-7. |
+| R-UPG-50 to R-UPG-55 | fails. Every dash ends at once as `Blocked`, after 0.25: `dash_ranks`, `dash_cooldown`, `dash_wall` (also `wallFreeBefore`), `dash_air`, `dash_body` `onBefore`, `angel_none` `dashBefore`. Only the negatives of `dash_not` pass. |
+| R-UPG-60 to R-UPG-67 | verified (`angel_fly`, `angel_again`, `angel_body`; `angel_none` pod part). The look is O-UPG-9. |
+| R-UPG-70, R-UPG-71 | fails one check: one army row names an upgrade the catalog lacks (`army_table` `badTech` 1, `upgrades_end` `ArmyBadTech` 1). The rest of `army_table` and `army_panel` pass. |
+| R-UPG-72 to R-UPG-77 | verified (`army_buy`; R-UPG-76 by `save_ranks` and `save_buy`). R-UPG-77: player 2's units are measured; a base AI's are not. |

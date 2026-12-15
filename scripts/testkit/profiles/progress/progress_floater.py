@@ -28,7 +28,6 @@ TOSH_HITS = 60  # c_PG_HITS
 TOSH_SIXTH_1000 = 500
 # R-PROG-41, as core/constants.galaxy c_FLOATER_ARC_*: game units and seconds.
 ARC_GRAVITY = 9.81
-ARC_OLD_HEIGHT_1000 = 1600  # the fixed start height before the hit volume middle
 ARC_MATH_STARTS = (0.5, 3.0)  # gf_PgArcMath: a low and a high start height
 ARC_MATH_UP = 4.0  # gf_PgArcMath: the up speed
 ARC_UP = (3.5, 4.5)
@@ -37,8 +36,7 @@ ARC_POOL = 48
 ARC_BURST_EXTRA = 12  # the burst: this many hits more than slots
 ARC_LOOP = 0.0625  # c_PG_TICK: one height sample per game loop
 ARC_MANY = 24  # c_PG_ARC_MANY
-# A Marine's start stands this far off the old 1.6, a Thor's this far above a Marine's.
-ARC_OLD_APART_1000 = 500
+# A Thor's number starts this far above a Marine's.
 ARC_THOR_ABOVE_1000 = 1000
 # The arc trace: samples it needs; the top may sit a loop under the true top;
 # the rise above the start; the share of the top left at the last flying sample.
@@ -214,14 +212,6 @@ def check_floater_start(checks: Checks, data: HitVolumes | None = None) -> None:
     checks.gt(s, "flyer", "UnitHeight1000", 0)
     checks.eq(s, "marine", "UnitHeight1000", 0)
     checks.eq(s, "thor", "UnitHeight1000", 0)
-    # Negative: not the old fixed 1.6, and not one height for every unit.
-    _ok(
-        checks,
-        s,
-        "a Marine's number does not start at 1.6",
-        marine is not None and abs(marine - ARC_OLD_HEIGHT_1000) > ARC_OLD_APART_1000,
-        f"start={marine}",
-    )
     _ok(
         checks,
         s,

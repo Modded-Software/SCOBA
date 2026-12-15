@@ -1,7 +1,7 @@
 # SPEC-HERO-DROP: Hero Drop After Death
 
-**Date:** 2026-11-16
-**Requirements:** [REQ-HERO-DROP](../requirements/REQ-HERO-DROP.md)
+
+**Requirements:** docs/requirements/REQ-HERO-DROP.md
 
 ## 1. Requirement state
 
@@ -15,17 +15,17 @@ the map validator backs it; `[operator]` = only a person can judge it.
 | R-DROP-3 | [tested] | `podType` `SCOBAHeroPod`; `fall`: first height 38..40.5 above the ground, never rising, last loop <= 3; `landMs` 2076..2386 |
 | R-DROP-4 | [tested] [operator] | `fall`: applied camera height minus base within 1.6 of the pod height every loop; first loop camera target on the pod; `midCamDist100` 1500..2000; XY lock after that loop and the view: AC-DROP-1, 2 |
 | R-DROP-5 | [operator] | `gf_PodImpactNow` at touchdown; the shake and the open doors: AC-DROP-3 |
-| R-DROP-6 | [tested] [operator] | Start state (2026-11-20): [tested] `herodrop/20261120-213652` `drop_land`, `drop_main tafter`. TPS goes on through the toggle command (`gf_HeroDropTpsOn`, at touchdown and in the restore loops) instead of by adding the behavior: that left the toggle off and a TPS-off order did nothing (`herodrop/20261120-210634`). `drop_land`: `tpsOnOrders` > 0, off command shown, a TPS-off order leaves TPS, on again. `tland`, `tafter`: alive, same `Tag`, same `Level`, `HeroToPod100` < 150, `Direct` 1, `TpsMode`, `HeroActive`, `HeroTps`; `tland Life` = `LifeMax`; `tafter Single` = 1 as before death (negative: the default is 0); `tland`, `tafter`: pod part `DropCam100` 0, jump part 0; `tafter CamApplied100` = base + quake part within 2 (the 2.5 s pod quake still shakes 1 s after touchdown); camera follow on the hero: AC-DROP-3 |
+| R-DROP-6 | [tested] [operator] | Start state: [tested] `drop_land`, `drop_main tafter`. TPS goes on through the toggle command (`gf_HeroDropTpsOn`, at touchdown and in the restore loops), so the toggle stays in step. `drop_land`: `tpsOnOrders` > 0, off command shown, a TPS-off order leaves TPS, on again. `tland`, `tafter`: alive, same `Tag`, same `Level`, `HeroToPod100` < 150, `Direct` 1, `TpsMode`, `HeroActive`, `HeroTps`; `tland Life` = `LifeMax`; `tafter Single` = 1 as before death (negative: the default is 0); `tland`, `tafter`: pod part `DropCam100` 0, jump part 0; `tafter CamApplied100` = base + quake part within 2 (the 2.5 s pod quake still shakes 1 s after touchdown); camera follow on the hero: AC-DROP-3 |
 | R-DROP-7 | [tested] | `twait`: `Blocked` +1, Tosh still active |
-| R-DROP-8 | [tested] | `herodrop/20261118-203207` `drop_twice`: three deaths by enemy damage (`ByDamage` true), three fresh returns, old unit gone each time, type and current life max (350) kept |
-| R-DROP-9 | [tested] | `herodrop/20261118-203207` `drop_seat2`: seat 2 pod and return owned by 2; seat 1 hero same, alive, free of the hold, yaw delta 0 |
-| R-DROP-10 | [planned] [operator] | `herodrop drop_main` and `intro deploy`: phase trace WAIT → ARM → ZOOM → FALL → IDLE; pod valid at the go and at the zoom start; Birth read before the zoom (`ArmLate` 0, `ClipAtZoom` 0..500 ms); `drop_main`: engine yaw unchanged in ARM (built 2026-11-20, never run); the same zoom rows (script FOV, engine pitch, yaw, distance) and the same scene flags (`SceneDrop`, `Cinematic`, `InputHeld`, `Dialogs` 0) in ZOOM and FALL; after touchdown scene off, dialogs back, input free. The look: AC-DROP-4 |
+| R-DROP-8 | [tested] | `drop_twice`: three deaths by enemy damage (`ByDamage` true), three fresh returns, old unit gone each time, type and current life max (350) kept |
+| R-DROP-9 | [tested] | `drop_seat2`: seat 2 pod and return owned by 2; seat 1 hero same, alive, free of the hold, yaw delta 0 |
+| R-DROP-10 | [planned] [operator] | `herodrop drop_main` and `intro deploy`: phase trace WAIT → ARM → ZOOM → FALL → IDLE; pod valid at the go and at the zoom start; Birth read before the zoom (`ArmLate` 0, `ClipAtZoom` 0..500 ms); `drop_main`: engine yaw unchanged in ARM (built, never run); the same zoom rows (script FOV, engine pitch, yaw, distance) and the same scene flags (`SceneDrop`, `Cinematic`, `InputHeld`, `Dialogs` 0) in ZOOM and FALL; after touchdown scene off, dialogs back, input free. The look: AC-DROP-4 |
 | R-DROP-11 | [planned] [build] | `scripts/hitvolumes/drop_path_check.py` (build): drop camera, scene and pod calls only in `systems/hero_drop.galaxy` and `systems/scene.galaxy`; no `c_INTRO_ROW_ZOOM`, no `gf_HeroDropStart` caller outside the drop; the intro calls only `gf_HeroDropBegin` and `gf_HeroDropGo`; a hero comes back only through `gf_HeroDropRevive` (`systems/hero_return.galaxy`), called by the pod touchdown and the Guardian Angel drop and by nothing else |
-| R-DROP-12 | [tested] [operator] | `herodrop/20261120-175525` `drop_land tafter`: `PodSoundValid` (`CatalogEntryIsValid` on `SCOBAHeroPodFall`), `PodSounds` +1 per drop. Design: CSound `SCOBAHeroPodFall` (parent `Ghost_DropPodImpact`, liberty.sc2mod, 2D), played for the seat in `gf_HeroDropGo` with Birth. Audible: operator check |
-| R-DROP-13 | [tested] | `herodrop/20261120-175348` `drop_spot`: 72 picks in lanes 1..6, engine reads: `blockedCells` 0, `units` 0, `minGap100` >= 400; `none` unchanged. Negative: a Supply Depot on a picked spot blocks cells (`depotCellsBlocked` > 0, `depotSpotFree` false); 24 later picks, `onDepot` 0. Design: `gf_DropPodPoint` (`systems/spawns.galaxy`): 24 random snapped spots, the free one farthest from the used pods; none: rings from the region center out to the region radius + 12; none at all: the center, counted (`gv_podSpotNone`). Since 2026-11-30: pod radius, spacing 9.0, clear 4.0 and Command Center avoidance (see R-DROP-14); `herodrop/20261201-170024` `drop_spot`: failures 0, `minHall100` 1800 (wanted >= 1330) |
-| R-DROP-14 | [built] | Lag (operator 2026-12-05): `gt_DropEscort` takes its parameters, then waits a `RandomFixed(c_ESCORT_LAG_MIN 0.5, c_ESCORT_LAG_MAX 1.5)` draw in game time before the first pod (`gv_escortLag`). `drop_escort` banks `podsWithHero` (wants 0), `lag1000` (hero pod to the first escort pod, read each game loop, wants 350 to 1650) and `lagDrawn1000` (500 to 1500). Host: `test_pod_spacing`. Unrun in game since; a run waits for the operator's approval. Earlier: `herodrop/20261120-210434` `drop_escort` (and the full suite `20261120-210634`): one escort wave per drop; hero pod travel 224.99 (southwest); the `TerranDropPod` units face as the hero pod (`podTurn100` 0 over 124 reads); pods 9.4 from the hero pod, 13.5 apart; after the landing the wave's own 8 units (4 Marines, Goliath, 2 Marauders, Firebat) alive, the seat's, shown, with a lane order; no pod left. The older `LanePods` 0 checks of `drop_main`, `drop_loop`, `drop_seat2` now allow the escort pods (at most 2). Negative: a go with the hero alive, no wave, no pod. Design: `gf_HeroDropGo` calls `gf_DropEscort` (`systems/spawns.galaxy`); its own thread runs the lane wave (`gf_TerranLaneWave`, `gf_ZergLaneWave`, shared with the reinforcement) at free spots off the hero pod, the points facing as the hero pod. Always a Goliath (operator 2026-11-20): `gf_TerranLaneWave` takes `lp_goliath`; the escort passes true, the reinforcement false. Wave (operator 2026-12-09): pod A 6 Marines (was 4) and the Goliath; pod B 2 Marauders, 2 Firebats (was 1) and 2 Medics (new); unrun in game. The `drop_escort` case now gives the seat a Goliath first and wants exactly one more in the wave; no run has checked this yet. The Zerg wave is unchanged (its Queen only while the seat has none). Goliath next to the hero (operator 2026-11-30): pod A, which carries the Goliath, takes `gf_DropPodPointNear`, the first free spot on rings around the hero pod from `c_POD_SPOT_SPACING` to `c_POD_SPOT_HERO_MAX` 13 cells. Pod size (operator 2026-11-30: pods overlapped): `c_POD_RADIUS` 3.7 = DropPodFalling mesh ground radius 0.823 x actor Scale 4.5 (`test_pod_spacing` measures the m3); spacing 9.0 (two radii and a buffer); `gf_DropPodSpotFree` wants every cell within the radius pathable on one level, so buildings and doodads stay a radius away. `herodrop/20261201-161315` `drop_escort`: `podNear100` 900, `podGap100` 1923, `goliathPodHero100` 900 (wanted 9..14 cells), failures 0. `herodrop/20261201-161556` `drop_spot`: `minGap100` 905, failures 0. Command Centers (operator 2026-11-30: pods landed on the scaled CC): the CC blocks only its leg cells, so `gf_DropPodNearHall` refuses a spot within `c_POD_HALL_RADIUS` 9.6 (leg reach 3.341 x ScaleMax 0.8 x actor Scale 3.6, `test_pod_spacing`) plus `c_POD_RADIUS` of any living CommandCenter, OrbitalCommand or PlanetaryFortress. `herodrop/20261201-170024` `drop_spot`: a placed CC, its own spot refused, `minHall100` 1800 over 24 picks (wanted >= 1330), no pick at the region centre (`noneHall` 0); `herodrop/20261201-170240` `drop_escort` failures 0. Not tested: a Zerg seat (the Zerg pod model's travel offset is not measured) |
+| R-DROP-12 | [tested] [operator] | `drop_land tafter`: `PodSoundValid` (`CatalogEntryIsValid` on `SCOBAHeroPodFall`), `PodSounds` +1 per drop. Design: CSound `SCOBAHeroPodFall` (parent `Ghost_DropPodImpact`, liberty.sc2mod, 2D), played for the seat in `gf_HeroDropGo` with Birth. Audible: operator check |
+| R-DROP-13 | [tested] | `drop_spot`: 72 picks in lanes 1..6, engine reads: `blockedCells` 0, `units` 0, `minGap100` >= 400; `none` unchanged. Negative: a Supply Depot on a picked spot blocks cells (`depotCellsBlocked` > 0, `depotSpotFree` false); 24 later picks, `onDepot` 0. Design: `gf_DropPodPoint` (`systems/spawns.galaxy`): 24 random snapped spots, the free one farthest from the used pods; none: rings from the region center out to the region radius + 12; none at all: the center, counted (`gv_podSpotNone`). Pod radius, spacing 9.0, clear 4.0 and Command Center avoidance (see R-DROP-14); `drop_spot` `minHall100` 1800 (wanted >= 1330) |
+| R-DROP-14 | [built] | Lag: `gt_DropEscort` takes its parameters, then waits a `RandomFixed(c_ESCORT_LAG_MIN 0.5, c_ESCORT_LAG_MAX 1.5)` draw in game time before the first pod (`gv_escortLag`). `drop_escort` banks `podsWithHero` (wants 0), `lag1000` (hero pod to the first escort pod, read each game loop, wants 350 to 1650) and `lagDrawn1000` (500 to 1500). Host: `test_pod_spacing`. Unrun in game. Design: `gf_HeroDropGo` calls `gf_DropEscort` (`systems/spawns.galaxy`); its own thread runs the lane wave (`gf_TerranLaneWave`, `gf_ZergLaneWave`, shared with the reinforcement) at free spots off the hero pod, the points facing as the hero pod. `gf_TerranLaneWave` takes `lp_goliath`; the escort passes true, the reinforcement false. Wave: pod A 6 Marines and the Goliath; pod B 2 Marauders, 2 Firebats and 2 Medics. Negative: a go with the hero alive makes no wave and no pod. The `drop_escort` case gives the seat a Goliath first and wants exactly one more in the wave. The Zerg wave has its Queen only while the seat has none. Goliath next to the hero: pod A, which carries the Goliath, takes `gf_DropPodPointNear`, the first free spot on rings around the hero pod from `c_POD_SPOT_SPACING` to `c_POD_SPOT_HERO_MAX` 13 cells. Pod size: `c_POD_RADIUS` 3.7 = DropPodFalling mesh ground radius 0.823 x actor Scale 4.5 (`test_pod_spacing` measures the m3); spacing 9.0 (two radii and a buffer); `gf_DropPodSpotFree` wants every cell within the radius pathable on one level, so buildings and doodads stay a radius away. `drop_escort`: `podNear100` 900, `podGap100` 1923, `goliathPodHero100` 900 (wanted 9..14 cells), `drop_spot`: `minGap100` 905, Command Centers: the CC blocks only its leg cells, so `gf_DropPodNearHall` refuses a spot within `c_POD_HALL_RADIUS` 9.6 (leg reach 3.341 x ScaleMax 0.8 x actor Scale 3.6, `test_pod_spacing`) plus `c_POD_RADIUS` of any living CommandCenter, OrbitalCommand or PlanetaryFortress. `drop_spot`: a placed CC, its own spot refused, `minHall100` 1800 over 24 picks (wanted >= 1330), no pick at the region centre (`noneHall` 0); `drop_escort` Not tested: a Zerg seat (the Zerg pod model's travel offset is not measured) |
 
-| R-DROP-15 | [tested] [operator] | `herodrop/20261129-105325` `drop_land`: `tdead LandSounds` 1 (the first drop), `tafter` 2 (+1 per revive), `LandSoundValid`; `intro/20261129-104616` `deploy tland`: `LandSoundValid`, `LandSounds` 1, `tafter` still 1 (negative: no second sound without a second drop). Design: CSound `SCOBAHeroPodLand` (parent `Thor_Land`, the stock heavy landing thump, 2D, pitch -2..0, volume 0..2), played for the seat in `gf_HeroDropLand` beside `gf_PodImpactNow`, every touchdown (operator 2026-11-28: the Birth model's own impact is too quiet). Audible weight: AC-DROP-5 |
+| R-DROP-15 | [tested] [operator] | `drop_land`: `tdead LandSounds` 1 (the first drop), `tafter` 2 (+1 per revive), `LandSoundValid`; `deploy tland`: `LandSoundValid`, `LandSounds` 1, `tafter` still 1 (negative: no second sound without a second drop). Design: CSound `SCOBAHeroPodLand` (parent `Thor_Land`, the stock heavy landing thump, 2D, pitch -2..0, volume 0..2), played for the seat in `gf_HeroDropLand` beside `gf_PodImpactNow`, every touchdown. Audible weight: AC-DROP-5 |
 
 R-DROP-6 "same `Tag`" changes with the fresh-unit return (3.1): the check
 becomes same type, same level, old unit gone.
@@ -34,24 +34,24 @@ becomes same type, same level, old unit gone.
 
 | ID | Fact | Source |
 | --- | --- | --- |
-| F1 | `droppodfalling.m3` Birth lowers the root from z 19.02 (0 ms) to 1.14 (1600 ms) to 0 (2200 ms). Stand is the landed pose, no fall. Death opens the doors. | `/mnt/ws-fast/inspect/pod.txt` |
+| F1 | `droppodfalling.m3` Birth lowers the root from z 19.02 (0 ms) to 1.14 (1600 ms) to 0 (2200 ms). Stand is the landed pose, no fall. Death opens the doors. | `$SC2_WORK/scratch/inspect/pod.txt` |
 | F2 | The stock `TerranDropPod` actor plays Birth only on a suppressed birth (`UnitBirth.*.Suppressed`); a plain `UnitCreate` shows Stand. | liberty campaign ActorData |
-| F3 | Stock heroes stay as dead units with `DeathTime -1` (Dehaka); `UnitRevive` brings such a unit back. | swarm campaign UnitData; `herodrop/20261116-224935` |
-| F4 | `UnitRevive` gives 1 life. | `herodrop/20261116-224935` `tland Life` 1 |
-| F5 | The unit died event comes after the engine removed the hero's behaviors: TPS mode read off at the event. | `herodrop/20261116-225220` `savedTps` False |
-| F6 | `CameraGetTarget` is right in the loop after a `CameraPan`. After that it reads (12.0, 8.0), with or without a unit follow (T26 of SPEC-TPS). | `herodrop/20261116-225510` `camXY0..3` |
-| F7 | A toggle order (`gf_ToggleSet`) in the loop of the revive does not take. | `herodrop/20261116-225854` `tafter Single` 0 |
-| F8 | `c_unitPropXP` cannot be set from script on the hero; it reads 0. The hero level is the script level `gv_lEVEL`. | `herodrop/20261116-224935` |
-| F9 | The stock `TerranDropPod` actor and its model live in `liberty.sc2campaign`, which VoidStory does not load. The map's `TerranDropPod` actor had no parent and no model, so it drew the engine's stand-in sphere. `DropPodFalling` (same .m3) is in `liberty.sc2mod`. | campaign and mod ActorData, ModelData; operator 2026-11-17 |
-| F10 | A unit lifted by `UnitSetHeight` shows the pod's Stand pose: a landed pod in the air (operator 2026-11-17). | operator |
+| F3 | Stock heroes stay as dead units with `DeathTime -1` (Dehaka); `UnitRevive` brings such a unit back. | swarm campaign UnitData; |
+| F4 | `UnitRevive` gives 1 life. | `tland Life` 1 |
+| F5 | The unit died event comes after the engine removed the hero's behaviors: TPS mode read off at the event. | `savedTps` False |
+| F6 | `CameraGetTarget` is right in the loop after a `CameraPan`. After that it reads (12.0, 8.0), with or without a unit follow (T26 of SPEC-TPS). | `camXY0..3` |
+| F7 | A toggle order (`gf_ToggleSet`) in the loop of the revive does not take. | `tafter Single` 0 |
+| F8 | `c_unitPropXP` cannot be set from script on the hero; it reads 0. The hero level is the script level `gv_lEVEL`. | |
+| F9 | The stock `TerranDropPod` actor and its model live in `liberty.sc2campaign`, which VoidStory does not load. The map's `TerranDropPod` actor had no parent and no model, so it drew the engine's stand-in sphere. `DropPodFalling` (same.m3) is in `liberty.sc2mod`. | campaign and mod ActorData, ModelData; operator |
+| F10 | A unit lifted by `UnitSetHeight` shows the pod's Stand pose: a landed pod in the air. | operator |
 | F11 | Birth's root bone `Dummy19` has no parent; its location keys are model space, linear (m3 `interpolationType` 1): (−9.8702, 9.4498, 19.0215) at 0 ms, (−0.5977, 0.5727, 1.1443) at 1600 ms, (0.0005, 0, −0.0091) at 2200 ms, then a bounce under 0.07. The path is one straight diagonal to the origin. | `scripts/hitvolumes/pod_birth.py --extract` |
 | F12 | Model −y is the unit's facing: world = Rz(facing + 90) × model. | `systems/hit_volumes.galaxy`, tps `pick` group |
 | F13 | No Galaxy getter reads a bone, an actor position or the clip time. | natives |
-| F14 | After one `UnitRevive`, the hero's next death removes the unit: `dead1Valid` 0 0.5 s after the second kill. No script removes it. Cause unknown. The operator saw the same on a natural death after a return. | `herodrop` `drop_twice`, 2026-11-18; operator |
+| F14 | After one `UnitRevive`, the hero's next death removes the unit: `dead1Valid` 0 0.5 s after the second kill. No script removes it. Cause unknown. The operator saw the same on a natural death after a return. | `herodrop` `drop_twice`;  operator |
 | F15 | The death sets `AnimSetTimeScaleGlobal 0.125` on the Tosh actor (Kerrigan 0.5); a revive keeps it. | `ActorData.xml` `ToshSCOBAUnit` |
-| F17 | A revive pod after a death 140 cells from the spawn, with the wave's lane pods, plays Birth in the engine: 36 reads, 0 misses, touchdown 2250 ms. The engine clip read cannot tell whether the model is drawn on screen. | `herodrop/20261119-154016` `drop_far` |
-| F18 | `CameraFollowUnitGroup(p, g, false, …)` removes only the units of `g`; with an empty group it stops nothing. The drop called it with `UnitGroupEmpty()`, so the engine kept following the dead hero (`DeathTime -1`) from death through the zoom and fall (`FollowDropHero` True, `FollowN` 1), holding the camera off the pod line; after touchdown the group held 2 units. Fix: `gf_CameraFollowStop` (`systems/camera/camera.galaxy`) removes the group the engine holds. | `herodrop/20261119-170732` probe; operator 2026-11-19 |
-| F16 | A spent stat point changes the current property instead of the normal one: `t0LifeMax` 350, `t0LifeMaxBase` 300. A self-inflicted `UnitDamage` did not kill the hero (`ByDamage` False). | `herodrop/20261118-202228` |
+| F17 | A revive pod after a death 140 cells from the spawn, with the wave's lane pods, plays Birth in the engine: 36 reads, 0 misses, touchdown 2250 ms. The engine clip read cannot tell whether the model is drawn on screen. | `drop_far` |
+| F18 | `CameraFollowUnitGroup(p, g, false, …)` removes only the units of `g`; with an empty group it stops nothing. The drop called it with `UnitGroupEmpty`, so the engine kept following the dead hero (`DeathTime -1`) from death through the zoom and fall (`FollowDropHero` True, `FollowN` 1), holding the camera off the pod line; after touchdown the group held 2 units. Fix: `gf_CameraFollowStop` (`systems/camera/camera.galaxy`) removes the group the engine holds. | probe; operator |
+| F16 | A spent stat point changes the current property instead of the normal one: `t0LifeMax` 350, `t0LifeMaxBase` 300. A self-inflicted `UnitDamage` did not kill the hero (`ByDamage` False). | |
 
 ## 3. Design: multiplayer (SPEC-ROSTER 3.4)
 
@@ -78,18 +78,13 @@ becomes same type, same level, old unit gone.
   `gf_IntroTrigger`); none is disabled. Build check:
   `scripts/input_gate_check.py`.
 - The quake tick skips an invalid hero (`UnitIsValid`): it read a removed
-  hero (ScriptError 2026-11-18 19.31.01).
+  hero (ScriptError).
 
 ## 3a. Design: one drop sequence (R-DROP-10, R-DROP-11)
 
-Operator 2026-11-19: the revive drop looked different from the intro
-drop. Cause in the code before this change: only the pod create, the fall
-camera and the touchdown were shared. The intro alone ran the crash zoom
-(its shot table row `c_INTRO_ROW_ZOOM`), had cinematic mode, hid the UI
-and dialogs, and restored them in `gf_IntroEnd`. The revive cut from the
-death spot straight to the pod, with UI and no cinematic mode. The old
-text "one drop path, no difference" (2026-11-18) was true for the fall
-only.
+The intro and the revive share one drop sequence: pod create, crash zoom
+(shot table row `c_INTRO_ROW_ZOOM`), fall camera, touchdown, cinematic
+mode, hidden UI and dialogs, and their restore in `gf_IntroEnd`.
 
 Design: the drop sequence is one module, outside the intro.
 
@@ -99,9 +94,9 @@ Design: the drop sequence is one module, outside the intro.
   reinforcement only start the sequence.
 - **Phases** (`gv_dropPhase[p]`): `IDLE` 0 → `WAIT` 1 → `ARM` 4 →
   `ZOOM` 2 → `FALL` 3 → `IDLE` (trace `14230`). `gv_dropPending[p]` is
-  every phase but `IDLE`. `ARM` added 2026-11-20 (operator: the
-  view changed with no FOV and DOF and sat still before the pod existed;
-  the pod must be birthing before the camera changes).
+  every phase but `IDLE`. `ARM` exists because the pod must be birthing
+  before the camera changes: without it the view would change with no FOV and DOF
+  and sit still before the pod exists.
   `gf_HeroDropPhase(p, phase)` (`core/hero_drop.galaxy`) is the one
   writer of both.
 - **`ANGEL` 5** (REQ-UPGRADES R-UPG-60, SPEC-UPGRADES 8.7): `WAIT` →
@@ -120,7 +115,7 @@ Design: the drop sequence is one module, outside the intro.
     avoidB)`), enters the scene, creates the pod and starts Birth, starts
     `ARM`. No camera write. Callers: the intro deploy
     (`null, null`), the reinforcement (`gt_TerranSpawn`, the wave's two
-    lane pod points, called before the lane pods as before).
+    lane pod points, called before the lane pods).
   - Everything else is internal to the module.
 - **Scene on** (`gf_SceneEnter(p, c_SCENE_DROP)`), in `gf_HeroDropGo`:
   input held, cinematic mode, UI fullscreen, minimap hidden, map dialogs
@@ -139,7 +134,7 @@ Design: the drop sequence is one module, outside the intro.
   `c_DROP_ZOOM_PITCH` 55 → `c_POD_BIRTH_PITCH`, arm `c_DROP_ZOOM_DIST` 60
   → `gv_dropZoomDist1`, FOV `c_DROP_ZOOM_FOV0` 60 → `c_DROP_ZOOM_FOV1`
   12, height offset the base `c_SCOBA_CAMERA_HEIGHT_OFFSET`, the drop DOF
-  (`gf_HeroDropDof`) from the first frame (was the default DOF). Crash easing:
+  (`gf_HeroDropDof`) from the first frame. Crash easing:
   1 − (1 − w)³, w = t / `c_DROP_ZOOM_MOVE` 0.3, held to
   `c_DROP_ZOOM_LENGTH` 0.35 s. One camera write per tick, over one tick.
   Script state for tests: `gv_dropZoomFov`, `gv_dropZoomDist`.
@@ -164,10 +159,9 @@ Design: the drop sequence is one module, outside the intro.
   the zoom (the zoom starts with a cut, so it does not carry over).
 - **Timing with the wave**: the reinforcement creates the hero pod before
   the lane pods, in the same call.
-- **Replaced**: `gf_HeroDropStart(p, at)` as a public call (now internal
-  to `ZOOM` → `FALL`); the intro's `ZOOM` and `FALL` states, its
-  `gf_IntroFall`, its zoom row; `gf_HeroDropCinematic` (2026-11-19, never
-  tested) folded into the scene.
+- `gf_HeroDropStart(p, at)` is internal to `ZOOM` → `FALL`. The intro uses
+  the same `ZOOM` and `FALL` states and zoom row; `gf_HeroDropCinematic` is
+  folded into the scene.
 
 ### 3b. Scene (`systems/scene.galaxy`)
 
@@ -176,13 +170,13 @@ drop sequence. Owners per seat (`gv_sceneOwners[p]`, bits
 `c_SCENE_INTRO`, `c_SCENE_DROP`).
 
 - `gf_SceneEnter(p, owner)`: adds the owner. On the first owner:
-  `gv_inputHeld[p]` true and mouse-relative off (was `gf_InputHold`),
+  `gv_inputHeld[p]` true and mouse-relative off,
   `CinematicMode` on, `UISetMode` fullscreen, minimap hidden, the kept
   dialog flags cleared, then `gf_SceneDialogsEnforce`.
 - `gf_SceneLeave(p, owner)`: removes the owner. On the last one: DOF
   default values, dialogs back to their kept visibility, `UISetMode`
   console, minimap shown, `CinematicMode` off over
-  `c_SCENE_LETTERBOX_OUT` 0.5 s, input released (was `gf_InputRelease`).
+  `c_SCENE_LETTERBOX_OUT` 0.5 s, input released.
 - `gf_SceneDialogsEnforce(p)`: every map dialog visible to the seat is
   marked kept and hidden. Called on enter and by `gt_SceneTick` every
   loop while the scene is on.
@@ -195,8 +189,8 @@ drop sequence. Owners per seat (`gv_sceneOwners[p]`, bits
   same touchdown step, so the restore runs once, as after a revive.
 
 - Yaw: fixed `c_DROP_YAW` 225 for every drop; the zoom ends on it.
-  Operator view 2026-11-18: drops at yaw 225 and 135 rode the pod, a drop
-  at yaw 90 did not (herodrop/20261118-184252). The cause of the yaw 90
+  Operator view: drops at yaw 225 and 135 rode the pod, a drop
+  at yaw 90 did not. The cause of the yaw 90
   miss is not known.
 - Side arm `c_DROP_CAM_SIDE` 4 to the right of the travel, as the TPS aim
   shoulder; arm `c_DROP_POD_ARM` 8 (operator: 20, then 12 too long). Touchdown
@@ -221,15 +215,14 @@ drop sequence. Owners per seat (`gv_sceneOwners[p]`, bits
   per-loop read jitters up to 80 ms).
 - Camera moves: one move per Birth leg (keys 0→1.6 s, 1.6→2.2 s), to the
   leg's end key over the clip time left (`gv_dropLeg`). Operator-approved
-  motion (podbirth/20261117-120310). The camera collision clamp is skipped
+  motion. The camera collision clamp is skipped
   while the pod exists.
 - FOV: `c_DROP_FOV_START` 30 at the Birth start, one move to
-  `c_DROP_FOV_END` 90 at touchdown (operator 2026-11-17); the fall joins
+  `c_DROP_FOV_END` 90 at touchdown; the fall joins
   this line at its clip time. No FOV getter: operator check.
 - Not verified: side alignment (pod behind the camera) and smoothness are
   operator checks; the podbirth look-ray, target-back and even-speed checks
-  fail against this motion (4 failures, podbirth/20261117-123254) and wait
-  on an operator decision.
+  fail against this motion and wait on an operator decision.
   Keys: `data/pod_birth.galaxy`, generated by `scripts/hitvolumes/pod_birth.py`; the
   build checks the file and the actor scale; `test_pod_birth.py` checks
   the keys against the model.
@@ -241,13 +234,12 @@ drop sequence. Owners per seat (`gv_sceneOwners[p]`, bits
   part 0, `gf_PodImpactNow`, a dead hero back as a fresh unit
   (`gf_HeroReturn`, no `UnitRevive`), `gf_HeroReveal`, life 100 %, the hero
   moved to the pod facing the camera yaw, camera pan to the hero, then the
-  touchdown order of 3a (intro end, scene off, bind). Start state
-  (operator 2026-11-20): pitch blends to `c_DROP_LAND_PITCH` 0 over 0.5 s
+  touchdown order of 3a (intro end, scene off, bind). Start state: pitch blends to `c_DROP_LAND_PITCH` 0 over 0.5 s
   (no other writer); after the bind (it starts in Point & Click with the
   arm by unit height) the TPS behavior is always added and the desired arm
   set to `c_DROP_LAND_ARM` 1.0. The collision tick then moves the engine
   distance there with its own blends (0.06 s in, 0.28 s out) instead of 0.5 s.
-  `gv_dropTps` is still recorded, no longer used. The pod is
+  `gv_dropTps` is recorded but not used. The pod is
   killed: its death clip opens it. Over the next 8 loops the toggles are
   set again through their commands (F7; the validator forbids adding
   toggle behaviors).
@@ -301,7 +293,7 @@ wave starts the drop.
 | `drop_main` | Tosh in TPS with Single on dies, waits 2.5 s, a reinforcement starts the sequence; phase trace; the zoom per loop (script FOV and arm, engine pitch, yaw, distance); the fall per loop; touchdown; 1 s later; a second reinforcement. Scene in ZOOM and FALL: `SceneDrop`, `Cinematic`, `InputHeld`, `Dialogs` 0. | No scene, pod or zoom before the reinforcement; no switch while dead; hero dead during the fall; no second sequence with the hero alive; drop point not the death point; scene off and dialogs back after touchdown; player 2 not held, no trigger disabled. |
 | `drop_land` | Reset: pitch 30, arm by unit height. Tosh in Point & Click dies, one drop. 1.5 s after touchdown: `TpsMode`, `CamDesired100` 100, engine `CamDist100` 90..105, engine pitch within 2 of 0 (raw values printed). `drop_main` `tafter` asserts the same. | Before: not TPS, `SavedTps` false, desired arm above 1.0, pitch 30. |
 | `drop_far` | Tosh dies at the Zerg spawn, the real wave drops the pod; per loop the engine clip read (raw trace). | No Birth misses; death point more than 30 cells from the pod. |
-| `drop_loop` | Five deaths by damage in a row (operator 2026-11-19: consistency). Each cycle: the zoom rows, scene on in zoom and fall, phase trace, one hero pod, Birth every loop (0 misses), land time in the window, fresh unit of the same type, full life, spent life max carried. The five land times within two loops. | Old unit gone after each return; no lane pod; scene off after each touchdown. |
+| `drop_loop` | Five deaths by damage in a row. Each cycle: the zoom rows, scene on in zoom and fall, phase trace, one hero pod, Birth every loop (0 misses), land time in the window, fresh unit of the same type, full life, spent life max carried. The five land times within two loops. | Old unit gone after each return; no lane pod; scene off after each touchdown. |
 | `drop_seat2` | Seat 2 played by the harness: its hero dies, the lane 2 wave drops its pod, it returns as seat 2's hero. | Seat 1: no pending, no hold, same hero, camera yaw unchanged. |
 | `drop_leave` | Seat 2 leaves mid-fall (`gf_RosterLeave`). | Pod gone, scene off, hold off, no landing. |
 
@@ -330,44 +322,3 @@ horizon). `scripts/testkit/tests/drop/test_drop_path.py` checks
   fall loop is not in the loaded mods.
 - The hero pod point and the lane reinforcement pod points are chosen
   independently in the same region; they can land close to each other.
-
-## 7. Runs
-
-- `herodrop/20261116-224935`: first run, 6 failures (XP not settable, life
-  1 after revive, TPS off, camera target stale).
-- `herodrop/20261116-225510`: 5 failures; raw `CameraGetTarget` reads
-  (12.0, 8.0) after the pan's loop (F6).
-- `herodrop/20261116-225854`: 2 failures, `Single` 0 after the revive (F7).
-- `herodrop/20261116-230121`: 0 failures. Camera arm 20.
-- `herodrop/20261117-020416`: 1 failure, `tafter CamApplied100` 92 against
-  base 89: the pod quake part instead of the pod part. Test fixed (R-DROP-6 row).
-- `herodrop/20261117-020606`, `herodrop/20261117-020715`: 0 failures.
-- `herodrop/20261118-190738`: 0 failures. One drop path, fixed yaw 225,
-  side arm 4, arm 12, input held in the fall. Engine getters show a set
-  one loop late (yaw 90 and distance 1.5 in the create loop), so yaw and
-  arm are checked from row 1. Clip-rate and slot probes were tried and
-  dropped: the engine's own stand and walk clips are on no queryable slot
-  (`Default`, `SCOBALo`, `SCOBAUp` read 0 before death too).
-- `herodrop/20261119-154016`: 0 failures. `drop_far` added (F17);
-  `drop_main` sets its own off yaw (an earlier drop leaves 225).
-- `herodrop/20261119-165906` (group `main`): 0 failures. One drop sequence
-  (scene, zoom, fall), direct `gf_HeroDropGo`, one hero pod, 0 lane pods.
-- `herodrop/20261119-170201` (group `loop`): 0 failures. 5 cycles, arm 8,
-  each 35 reads, 0 misses, touchdown 2187 ms.
-- `herodrop/20261119-170732` (group `main`): 0 failures; probe: the
-  camera followed the dead hero through the drop (F18).
-- `herodrop/20261119-170924` (`main`), `herodrop/20261119-171041` (`loop`):
-  0 failures with `gf_CameraFollowStop`: follow group empty from death to
-  touchdown, the new hero only after, in all 5 cycles.
-- `intro/20261119-171213` (group `deploy`): 0 failures; the same zoom and
-  scene checks as `herodrop`.
-- Host tests: 583 OK.
-- `podbirth/20261118-191358`: 5 failures, as `podbirth/20261117-132801`
-  (the 4 above, plus `pb_dof after10`).
-- Regressions on the same build: `combat/20261116-230236` (group `switch`)
-  0 failures; `jump/20261116-230339` (group `hero`) 0 failures;
-  `tps/20261116-230444` full, 0 failures; host tests 402 OK.
-- `combat/20261116-230954` full: 4 failures, all from the 0.25 s Tosh
-  period read late (`single_shot t0500 CooldownMs: got=0 want>0`,
-  `ButtonCdMs`; `weapon_button t0500 ButtonCdMs`, `CooldownMs`). Not from
-  this change; open since `067ffff`.

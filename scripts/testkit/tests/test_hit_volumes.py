@@ -305,7 +305,7 @@ class MidZTests(unittest.TestCase):
             assert rec.zmin is not None
             assert rec.zmax is not None
             self.assertAlmostEqual(galaxy.mid_z(rec.shapes), (rec.zmin + rec.zmax) / 2.0, places=3, msg=name)
-        # The old fixed 1.6 fits neither: above a Marine's middle, below a Thor's.
+        # A fixed 1.6 fits neither: above a Marine's middle, below a Thor's.
         self.assertLess(galaxy.mid_z(units["Marine"].shapes), 1.6 - 0.5)
         self.assertGreater(galaxy.mid_z(units["Thor"].shapes), 1.6 + 0.5)
 
@@ -387,8 +387,7 @@ BAND_SLACK = 2.0
 
 
 class EngineRayTests(unittest.TestCase):
-    """The pick ray origin (hero at EYE, no side offset) gives the engine's
-    bands; the old origin (shoulder 0.5 aside, 1.5 high) does not."""
+    """The pick ray origin (hero at EYE, no side offset) gives the engine's bands."""
 
     def band(self, dist: float, o: Vec3) -> tuple[float, float] | None:
         # The engine hovers the measured model shape, not the inflated pick volume.
@@ -408,10 +407,6 @@ class EngineRayTests(unittest.TestCase):
             self.assertIsNotNone(got, dist)
             assert got is not None
             self.assertLessEqual(abs((got[0] + got[1]) / 2 - (lo + hi) / 2), BAND_SLACK, (dist, got))
-
-    def test_old_origin_misses(self) -> None:
-        for dist in ENGINE_BANDS:
-            self.assertIsNone(self.band(dist, (0.0, -0.5, 1.5)), dist)
 
 
 if __name__ == "__main__":

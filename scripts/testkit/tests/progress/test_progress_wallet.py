@@ -213,19 +213,19 @@ class WalletOldCheckTests(Scenario):
     def test_unplayed_seat_with_any_minerals_passes(self) -> None:
         self.assertEqual(self.failures(old_section(seat3Before=50, seat3After=50)), 0)
 
-    def test_old_save_that_empties_the_wallet_fails(self) -> None:
-        # A missing key read as 0: the wallet of an old save would be 0/0.
+    def test_legacy_save_that_empties_the_wallet_fails(self) -> None:
+        # A missing key read as 0: the wallet of a legacy save would be 0/0.
         section = old_section(**row("oldBack", (0, 0), writes=1, loads=1, from_save=True, there=True))
         self.assertGreater(self.failures(section), 0)
 
-    def test_old_save_without_the_start_wallet_fails(self) -> None:
+    def test_legacy_save_without_the_start_wallet_fails(self) -> None:
         section = old_section(oldStarted=False, **row("oldStart", wallet.OTHER, writes=1, loads=1, there=True))
         self.assertGreater(self.failures(section), 0)
 
-    def test_old_save_whose_rest_does_not_load_fails(self) -> None:
+    def test_legacy_save_whose_rest_does_not_load_fails(self) -> None:
         self.assertGreater(self.failures(old_section(oldLoaded=False, oldLevel=1)), 0)
 
-    def test_scenario_whose_old_save_has_a_wallet_fails(self) -> None:
+    def test_scenario_whose_legacy_save_has_a_wallet_fails(self) -> None:
         self.assertGreater(self.failures(old_section(oldFileHasKeys=True)), 0)
 
     def test_start_wallet_that_causes_a_write_fails(self) -> None:

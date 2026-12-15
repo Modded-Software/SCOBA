@@ -214,6 +214,8 @@ void gf_DefStat (string lp_type) {
     BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "Footprint", CatalogFieldValueGet(c_gameCatalogUnit, lp_type, "Footprint", c_DEF_OWNER));
     BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "Minerals", CatalogFieldValueGet(c_gameCatalogUnit, lp_type, "CostResource[Minerals]", c_DEF_OWNER));
     BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "Vespene", CatalogFieldValueGet(c_gameCatalogUnit, lp_type, "CostResource[Vespene]", c_DEF_OWNER));
+    BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "LifeArmor", CatalogFieldValueGet(c_gameCatalogUnit, lp_type, "LifeArmor", c_DEF_OWNER));
+    BankValueSetFromInt(gv_dbgBank, lv_s, lp_type + "Armor", FixedToInt(UnitGetPropertyFixed(lv_u, c_unitPropLifeArmor, c_unitPropCurrent) + 0.5));
     BankValueSetFromString(gv_dbgBank, lv_s, lp_type + "Food", CatalogFieldValueGet(c_gameCatalogUnit, lp_type, "Food", c_DEF_OWNER));
     BankSave(gv_dbgBank);
 }
@@ -229,6 +231,8 @@ void gf_DefStats () {
     gf_DefStat("SporeCrawler");
     gf_DefStat("SunkenColony");
     gf_DefStat("SporeCannon");
+    gf_DefStat("AutoTurret");
+    gf_DefStat("PerditionTurret");
     gf_DefCleanup();
 }
 

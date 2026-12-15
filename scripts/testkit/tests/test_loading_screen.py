@@ -77,22 +77,21 @@ class TextTest(unittest.TestCase):
         self.assertEqual(ls.check_text(strings), ["frFR DocInfo/DescLong: the enUS text, not translated"])
 
     def test_tip_starts_with_the_controls(self) -> None:
-        # Operator 2026-11-26: no intro line before the controls.
+        # No intro line before the controls.
         for locale in ls.LOCALES:
             self.assertNotIn("Two control modes", self.strings[locale][ls.TIP], locale)
         for locale in ("enUS", "enGB"):
             self.assertTrue(self.strings[locale][ls.TIP].startswith("BOTH MODES<n/>"), locale)
 
-    def test_old_texts_fail(self) -> None:
-        # Negative: the 2018 enGB tip and the old enUS tip, as they were.
-        old = {
+    def test_bad_texts_fail(self) -> None:
+        bad = {
             "PAGE UP - Enter unit to TPS Mode": "PAGE UP",
             "E, D, S and F - Move unit in TPS/FPS Mode": "FPS",
             "<CTRL> to zoom in.": "<CTRL> to zoom",
             "Destroy all enemy structures.": "Destroy all enemy structures",
             "Outbreak 3 Players Coop": "Outbreak",
         }
-        for text, word in old.items():
+        for text, word in bad.items():
             strings = source_strings()
             strings["enGB"][ls.TIP] = text
             self.assertIn(f"enGB {ls.TIP}: old text {word!r}", ls.check_text(strings), text)
@@ -194,10 +193,6 @@ class WaitForKeyTest(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<II", data, ls.SIZE_OFF), (256, 256))
         self.assertEqual(struct.unpack_from("<4i", data, at.bounds_off), (2, 3, 254, 254))
         self.assertEqual(struct.unpack_from("<Q", data, ls.HASH_OFF)[0], ls.map_hash(data))
-        # The check value as the build wrote it before this module, flag on.
-        flags: int = struct.unpack_from("<I", data, at.flags_off)[0]
-        old = at.desc_len + 7 * 256 + 2 * (252 * 252 + 251 * 251) + 3 * 256 - flags.bit_count() - 17
-        self.assertEqual(ls.map_hash(data), old)
 
     def test_test_map_clears_it(self) -> None:
         # A test map must enter the game by itself (testkit/map_builder).
@@ -264,8 +259,8 @@ class DocumentHeaderTest(unittest.TestCase):
         self.assertEqual(ls.write_document_header(prefix, entries), self.data)
         self.assertIn(ls.HeaderEntry(key="DocInfo/Author", locale="zhTW", value="Blizzard Entertainment"), entries)
 
-    def test_source_header_is_old(self) -> None:
-        # Negative: this is the text the game showed on 2026-11-26.
+    def test_source_header_mismatch_fails(self) -> None:
+        # The source header does not match the strings.
         errors = ls.check_document_header(self.data, self.strings)
         self.assertIn("DocumentHeader enUS DocInfo/Name differs from GameStrings", errors)
         self.assertIn("DocumentHeader enGB LoadingScreen/Tip: old text 'PAGE UP'", errors)
@@ -341,8 +336,7 @@ class BuiltMapTest(BuiltMapCase):
             (map_dir / "MapInfo").write_bytes(ls.set_wait_for_key((built / "MapInfo").read_bytes(), False))
             self.assertEqual(ls.check(map_dir), ["MapInfo: the wait for a key is off"])
 
-    def test_built_map_with_the_old_header_fails(self) -> None:
-        # Negative: the state the operator saw on 2026-11-26.
+    def test_built_map_with_a_bad_header_fails(self) -> None:
         built = workpaths.path("SC2_BUILT_MAP")
         with tempfile.TemporaryDirectory() as tmp:
             map_dir = Path(tmp)

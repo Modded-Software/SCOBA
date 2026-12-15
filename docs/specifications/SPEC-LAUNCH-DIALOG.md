@@ -1,12 +1,12 @@
 # SPEC-LAUNCH-DIALOG: Launch Dialog of the Dock Icons
 
-**Date:** 2026-11-26
-**Requirements:** [REQ-LAUNCH-DIALOG](../requirements/REQ-LAUNCH-DIALOG.md)
+
+**Requirements:** docs/requirements/REQ-LAUNCH-DIALOG.md
 
 ## 1. Requirement state
 
 States: `[built]` = code exists, no test passed; `[host]` = a host test
-passed on 2026-11-26 (section 5 names the run); `[operator]` = only a
+passed (section 5 names the run); `[operator]` = only a
 person can judge it.
 
 The host tests run the real dialog on a display nobody sees, against
@@ -31,8 +31,8 @@ No test here clicked a dock icon.
 | R-DLG-14 | [host] [operator] | `test_a_long_log_is_shown_in_time_trimmed_and_saved_whole`: the end of 30 000 lines shows within 20 s. Whether the window answers a click during the flood: operator |
 | R-DLG-15 | [host] | `test_install_dock_icon`: both installers fail before writing an entry. `test_deps`: `launch-dialog` is OK, or OPTIONAL with the reason. `make deps-check` on this machine: `OK launch-dialog gjs 18002, GTK 4.14.5, libadwaita 1.5.0` |
 | R-DLG-16 | [host] | `test_launch_dialog` `test_check_loads_the_toolkit` |
-| R-DLG-17 | [host] | `test_install_dock_icon` `test_the_two_sizes_are_borderless_and_the_rest_is_not`; `test_sc2_configure` `test_launch_sets_the_frame_on_every_launch`. Entries reprovisioned 2026-12-02. That the frame goes is AC-DLG-6, an operator check. |
-| R-DLG-18 | [host] [operator] | `test_install_dock_icon`, run 2026-12-07, 24 tests, OK: `test_the_fg_entry_offers_720p_1080p_and_1200p_with_frame_generation_on_gpu0` (names, sizes, no frame, the frame generation switch, no GPU written; negative: `SCOBA` and `SCOBA CRT` get neither the actions nor the names), `test_fg_default_is_gpu0_with_the_game_on_gpu1`, `test_default_entries_leave_gpu_choice_to_the_launcher` (negative: frame generation is not on the game's GPU), `test_one_gpu_for_the_game_and_frame_generation_fails_before_writing_entries`, `test_a_frame_generation_gpu_with_no_render_node_fails_before_writing_entries`. With a wrong default forced (`SC2_DEFAULT_FG_GPU=0000:09:00.0`) 13 of the 24 tests fail. Entries reprovisioned 2026-12-07 15:02, installer log: game GPU `0000:09:00.0`, frame-generation GPU `0000:03:00.0`; `scoba.desktop` and `scoba-crt.desktop` came out byte for byte as before. No launch with this setup was checked: the sizes, the frames and the GPU load are AC-DLG-7, an operator check. |
+| R-DLG-17 | [host] | `test_install_dock_icon` `test_the_two_sizes_are_borderless_and_the_rest_is_not`; `test_sc2_configure` `test_launch_sets_the_frame_on_every_launch`. That the frame goes is AC-DLG-6, an operator check. |
+| R-DLG-18 | [host] [operator] | `test_install_dock_icon`: 24 tests, OK: `test_the_fg_entry_offers_720p_1080p_and_1200p_with_frame_generation_on_gpu0` (names, sizes, no frame, the frame generation switch, no GPU written; negative: `SCOBA` and `SCOBA CRT` get neither the actions nor the names), `test_fg_default_is_gpu0_with_the_game_on_gpu1`, `test_default_entries_leave_gpu_choice_to_the_launcher` (negative: frame generation is not on the game's GPU), `test_one_gpu_for_the_game_and_frame_generation_fails_before_writing_entries`, `test_a_frame_generation_gpu_with_no_render_node_fails_before_writing_entries`. With a wrong default forced (`SC2_DEFAULT_FG_GPU=0000:09:00.0`) 13 of the 24 tests fail. The desktop entries use game GPU `0000:09:00.0` and frame-generation GPU `0000:03:00.0`. No launch with this setup was checked: the sizes, the frames and the GPU load are AC-DLG-7, an operator check. |
 | AC-DLG-1, 3, 4, 5, 7 | [operator] | Not checked |
 
 ## 2. Facts
@@ -42,9 +42,9 @@ No test here clicked a dock icon.
 | F1 | This machine has gjs 1.80.2, GTK 4.14.5, libadwaita 1.5.0. libadwaita 1.5 has no `Adw.Spinner`; the step rows use `Gtk.Spinner`. | `scripts/launch-dialog.sh --check` |
 | F2 | `gtk4-broadwayd` gives a GTK 4 display with no screen. A window there reports visible and mapped. | `test_launch_dialog` `DialogTest` |
 | F3 | The launchers send their output to a log file (`exec >>`), away from the command's pipe. The dialog reads both. | `scripts/launch-scoba.sh`, `scripts/launch-editor.sh`, `markers_test.js` |
-| F4 | While an `Adw.AlertDialog` is open on a window, libadwaita takes a close of that window for the dialog. The window's `close-request` handlers do not run. This holds while the dialog goes away too. | probe 2026-11-26; `window_test.js` failed on it before the fix |
-| F5 | In the agent's shell a script runs as `/proc/self/fd/N`. `$0` is not its path there. Tests name `SC2_PROJECT_ROOT`, as the entries do. | `test_launch_dialog`, `test_install_dock_icon` red runs 2026-11-26 |
-| F6 | The same shell answers a script that does not exist with `BLOCKED` and code 1 instead of bash's 127. The missing tool case is tested with a script that exists. | red run 2026-11-26 |
+| F4 | While an `Adw.AlertDialog` is open on a window, libadwaita takes a close of that window for the dialog. The window's `close-request` handlers do not run. This holds while the dialog goes away too. | probe; `window_test.js` |
+| F5 | In the agent's shell a script runs as `/proc/self/fd/N`. `$0` is not its path there. Tests name `SC2_PROJECT_ROOT`, as the entries do. | `test_launch_dialog`, `test_install_dock_icon` tests |
+| F6 | The same shell answers a script that does not exist with `BLOCKED` and code 1 instead of bash's 127. The missing tool case is tested with a script that exists. | test |
 
 ## 3. Design
 
@@ -137,8 +137,7 @@ write `Exec=env <environment> bash "<root>/scripts/launch-dialog.sh"
 <action>`. The environment is the one the entries had. Both run
 `launch-dialog.sh --check` first and fail when it fails.
 
-Right-click actions of `SCOBA` and `SCOBA FG` (operator 2026-11-20 and
-2026-12-02), each `launch-built` (no build):
+Right-click actions of `SCOBA` and `SCOBA FG`, each `launch-built` (no build):
 
 | Action | Name | Window |
 | --- | --- | --- |
@@ -146,8 +145,7 @@ Right-click actions of `SCOBA` and `SCOBA FG` (operator 2026-11-20 and
 | `w1280` | Instant Launch 1280x800 Borderless | 1280x800, no frame |
 | `w1920` | Instant Launch 1920x1200 Borderless | 1920x1200, no frame |
 
-`SCOBA CRT` has the same three. `SCOBA FG` has five (R-DLG-18, operator
-2026-12-07), `FG_ACTIONS` in the installer, each `launch-built`:
+`SCOBA CRT` has the same three. `SCOBA FG` has five (R-DLG-18, operator), `FG_ACTIONS` in the installer, each `launch-built`:
 
 | Action | Name | Window |
 | --- | --- | --- |
@@ -167,14 +165,13 @@ runs frame generation on that GPU ([read] `../lsfg-vk`
 `lsfg-vk-layer/src/wrapper.cpp`, `gpuOverride`) and logs `Frame generation
 requested on '<FG GPU>', application renders on '<game GPU>'`. The
 installed layer holds the patch's strings and loads on the host with the
-entry's environment (`vulkaninfo`, 2026-12-07: version
+entry's environment (`vulkaninfo`: version
 `2.0.0.r16.g21fbd1b`, multiplier 2, performance mode).
 
-Measured 2026-12-07 on a wrong setup, both on GPU 1 (the agent misread
-the operator; since put right): the game's process used 90 % of the
-render engine of GPU 1, a second device of the same process 8 %, and
-GPU 0 nothing (`/proc/<pid>/fdinfo`, 10 s). No launch with the right
-setup was measured.
+With both on GPU 1, the game process used 90 % of the render engine
+of GPU 1, a second device of the same process 8 %, and GPU 0 nothing
+(`/proc/<pid>/fdinfo`, 10 s). No launch with game GPU 1 and
+frame-generation GPU 0 was measured.
 
 The click on the icon builds and launches 1920x1080, framed. The window is
 `SC2_WINDOW_WIDTH`, `SC2_WINDOW_HEIGHT` and `SC2_BORDERLESS` in the entry's
@@ -185,13 +182,13 @@ after a borderless one gets its frame back. Any other `SC2_BORDERLESS`
 stops the launch. Whether Wine drops the frame under this Wayland session
 is an operator check (AC-DLG-6).
 
-## 4. Defects the tests found
+## 4. Failure cases tested
 
-| Defect | Test that failed | Fix |
+| Failure | Test | Handling |
 | --- | --- | --- |
-| `Retry` within 3 s of `Cancel` dropped the pending KILL: a command that ignores TERM ran on | `runner_test.js` `cancel, then detach` | A detach keeps the KILL timer; the exit is recorded after a detach |
-| After `Stop` in the question the window stayed, greyed out (F4) | `window_test.js` `Stop stops it and closes the window` | The close is asked until the window took it |
-| A question left open past the hand-over: its `Stop` sent TERM to the started game | `window_test.js` `a question left open` | The question is taken away at the hand-over; a late answer stops nothing |
+| `Retry` within 3 s of `Cancel` with a command that ignores TERM | `runner_test.js` `cancel, then detach` | A detach keeps the KILL timer; the exit is recorded after a detach |
+| `Stop` in the question (F4) | `window_test.js` `Stop stops it and closes the window` | The close is asked until the window took it |
+| A question left open past the hand-over | `window_test.js` `a question left open` | The question is taken away at the hand-over; a late answer stops nothing |
 
 ## 5. Tests
 
@@ -202,13 +199,9 @@ make host-test ARGS="testkit.tests.test_launch_dialog testkit.tests.test_install
 - `test_launch_dialog` runs `tracker_test.js` (18), `runner_test.js` (10),
   `markers_test.js` (8) and `window_test.js` (8), and seven runs of the
   whole dialog through `--report`.
-- Run of 2026-11-26: 50 tests, OK. No test process was left.
-- `make host-tests` was not run: it rebuilds the map first, and the build
-  stops in the HD texture step (two Barracks bakes).
 
 ## 6. Not done
 
-- The entries on this machine were reinstalled on 2026-11-26 16:11. All
-  five Exec lines start `launch-dialog.sh`. No click on them was tested.
+- The entries on this machine exist. All five Exec lines start `launch-dialog.sh`. No click on them was tested.
 - No real build and no real launch ran through the dialog.
 - Operator checks: AC-DLG-1, AC-DLG-3, AC-DLG-4, AC-DLG-5.

@@ -92,7 +92,7 @@ class AirCreepDataTest(unittest.TestCase):
             self.assertEqual(float(value(weapons[weapon], "MinScanRange")), scan)
             # The targets must be visible (filter Visible): sight covers the range.
             self.assertGreaterEqual(float(value(units[name], "Sight")), rng)
-        # Negative: the Wraith no longer outranges the Mutalisk.
+        # The Wraith does not outrange the Mutalisk.
         self.assertLessEqual(WEAPON_RANGE["SCOBAWraithA"][0], WEAPON_RANGE["SCOBAAirGlaive"][0])
 
     def test_wraith_missile_2x(self) -> None:

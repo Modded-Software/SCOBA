@@ -1,0 +1,351 @@
+// Engine probes for the item system (SPEC-LOOT-UI 16, REQ-LOOT-UI 9).
+// Each group records raw engine values. The profile prints them.
+//   catalog: per-player weapon and effect fields changed at run time.
+//   target:  an enemy Marine against a hero that is not targetable.
+//   model:   a portrait of the hero, a model dialog item, the marker model,
+//            and the mouse events while the host drags over the portrait.
+//   keys:    real keys 1 and Shift+1 from the host against control groups.
+trigger gt_ItemProbe;
+trigger gt_IpMouse;
+trigger gt_IpControl;
+trigger gt_IpKey;
+trigger gt_IpShiftKey;
+const fixed c_IP_PHASE = 8.0;     // real seconds per host phase
+const fixed c_IP_KEYPHASE = 4.0;  // real seconds per key phase
+int gv_ipPortrait;
+int gv_ipMoves;
+int gv_ipMovesHeld;
+int gv_ipMoveX;
+int gv_ipMoveY;
+int gv_ipControls;
+int gv_ipPortraitControls;
+int gv_ipKeys;
+int gv_ipShiftKeys;
+trigger gt_IpDamaged;
+trigger gt_IpAcquired;
+trigger gt_IpAttacked;
+int gv_ipHits;
+int gv_ipHitDamage;
+int gv_ipAcquired;
+int gv_ipAttacked;
+
+bool gt_IpDamaged_Func (bool testConds, bool runActions) {
+    if (EventUnit() == gv_tPSUNIT[1]) {
+        gv_ipHits += 1;
+        gv_ipHitDamage += FixedToInt(EventUnitDamageAmount());
+    }
+    return true;
+}
+
+bool gt_IpAcquired_Func (bool testConds, bool runActions) {
+    if (EventUnitTarget() == gv_tPSUNIT[1]) {
+        gv_ipAcquired += 1;
+    }
+    return true;
+}
+
+bool gt_IpAttacked_Func (bool testConds, bool runActions) {
+    if (EventUnit() == gv_tPSUNIT[1]) {
+        gv_ipAttacked += 1;
+    }
+    return true;
+}
+
+bool gt_IpMouse_Func (bool testConds, bool runActions) {
+    gv_ipMoves += 1;
+    gv_ipMoveX = EventMouseMovedPosXUI();
+    gv_ipMoveY = EventMouseMovedPosYUI();
+    return true;
+}
+
+bool gt_IpControl_Func (bool testConds, bool runActions) {
+    gv_ipControls += 1;
+    if (gv_ipPortrait != c_invalidPortraitId && PortraitGetTriggerControl(EventDialogControl()) == gv_ipPortrait) {
+        gv_ipPortraitControls += 1;
+    }
+    return true;
+}
+
+bool gt_IpKey_Func (bool testConds, bool runActions) {
+    gv_ipKeys += 1;
+    return true;
+}
+
+bool gt_IpShiftKey_Func (bool testConds, bool runActions) {
+    gv_ipShiftKeys += 1;
+    return true;
+}
+
+void gf_IpWeapon (string lp_s, string lp_tag) {
+    unit lv_h = gv_tPSUNIT[1];
+
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Weapons", UnitWeaponCount(lv_h));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_tag + "Weapon1", UnitWeaponGet(lv_h, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Range1000", FixedToInt(UnitWeaponRange(lv_h, 1) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Period1000", FixedToInt(UnitWeaponPeriod(lv_h, 1) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "DmgMin1000", FixedToInt(UnitWeaponDamage(lv_h, 1, c_unitAttributeNone, false) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "DmgMax1000", FixedToInt(UnitWeaponDamage(lv_h, 1, c_unitAttributeNone, true) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Speed1000", FixedToInt(UnitWeaponSpeedMultiplier(lv_h, 1) * 1000.0));
+    BankSave(gv_dbgBank);
+}
+
+// Fires at a stunned 1000-life Zergling for 3 s; banks life lost and shots.
+void gf_IpShoot (string lp_s, string lp_tag) {
+    unit lv_h = gv_tPSUNIT[1];
+    unit lv_z;
+    int lv_shots;
+
+    lv_z = gf_DbgSpawnOne(lp_s, 4.0, 1000.0);
+    lv_shots = gv_aimShotEffectEvents;
+    UnitIssueOrder(lv_h, OrderTargetingUnit(AbilityCommand("attack", 0), lv_z), c_orderQueueReplace);
+    Wait(3.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Shots", gv_aimShotEffectEvents - lv_shots);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Lost", 1000 - FixedToInt(UnitGetPropertyFixed(lv_z, c_unitPropLife, c_unitPropCurrent)));
+    UnitIssueOrder(lv_h, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    gf_DbgClearEnemies();
+    BankSave(gv_dbgBank);
+}
+
+void gf_IpCatalog (string lp_s) {
+    string lv_w;
+    string lv_range;
+    string lv_period;
+    string lv_amount;
+
+    gf_DbgReset(lp_s, false, true);
+    gf_IpWeapon(lp_s, "pre");
+    gf_IpShoot(lp_s, "pre");
+    lv_w = UnitWeaponGet(gv_tPSUNIT[1], 1);
+    lv_range = CatalogFieldValueGet(c_gameCatalogWeapon, lv_w, "Range", 1);
+    lv_period = CatalogFieldValueGet(c_gameCatalogWeapon, lv_w, "Period", 1);
+    lv_amount = CatalogFieldValueGet(c_gameCatalogEffect, c_SCOBA_EFFECT_TOSH, "Amount", 1);
+    BankValueSetFromString(gv_dbgBank, lp_s, "catRange", lv_range);
+    BankValueSetFromString(gv_dbgBank, lp_s, "catPeriod", lv_period);
+    BankValueSetFromString(gv_dbgBank, lp_s, "catAmount", lv_amount);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "setRange", CatalogFieldValueSet(c_gameCatalogWeapon, lv_w, "Range", 1, "16"));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "setPeriod", CatalogFieldValueSet(c_gameCatalogWeapon, lv_w, "Period", 1, "0.6"));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "setAmount", CatalogFieldValueSet(c_gameCatalogEffect, c_SCOBA_EFFECT_TOSH, "Amount", 1, "10"));
+    Wait(0.5, c_timeGame);
+    BankValueSetFromString(gv_dbgBank, lp_s, "p1Range", CatalogFieldValueGet(c_gameCatalogWeapon, lv_w, "Range", 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, "p2Range", CatalogFieldValueGet(c_gameCatalogWeapon, lv_w, "Range", 2));
+    BankValueSetFromString(gv_dbgBank, lp_s, "p1Amount", CatalogFieldValueGet(c_gameCatalogEffect, c_SCOBA_EFFECT_TOSH, "Amount", 1));
+    BankValueSetFromString(gv_dbgBank, lp_s, "p2Amount", CatalogFieldValueGet(c_gameCatalogEffect, c_SCOBA_EFFECT_TOSH, "Amount", 2));
+    gf_IpWeapon(lp_s, "post");
+    gf_IpShoot(lp_s, "post");
+    CatalogFieldValueSet(c_gameCatalogWeapon, lv_w, "Range", 1, lv_range);
+    CatalogFieldValueSet(c_gameCatalogWeapon, lv_w, "Period", 1, lv_period);
+    CatalogFieldValueSet(c_gameCatalogEffect, c_SCOBA_EFFECT_TOSH, "Amount", 1, lv_amount);
+    Wait(0.5, c_timeGame);
+    gf_IpWeapon(lp_s, "back");
+    gf_IpShoot(lp_s, "back");
+}
+
+// One case: an enemy Marine 5 east of the hero, 4 game seconds. lp_behavior:
+// a behavior on the hero during the case, "" for none.
+void gf_IpTargetCase (string lp_s, string lp_tag, bool lp_targetable, string lp_behavior) {
+    unit lv_h = gv_tPSUNIT[1];
+    unit lv_m;
+    fixed lv_life;
+
+    gf_DbgClearEnemies();
+    UnitSetPropertyFixed(lv_h, c_unitPropLifePercent, 100.0);
+    UnitSetState(lv_h, c_unitStateTargetable, lp_targetable);
+    if (lp_behavior != "") {
+        UnitBehaviorAdd(lv_h, lp_behavior, lv_h, 1);
+    }
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "StateTargetable", UnitTestState(lv_h, c_unitStateTargetable));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "StateCloaked", UnitTestState(lv_h, c_unitStateCloaked));
+    lv_life = UnitGetPropertyFixed(lv_h, c_unitPropLife, c_unitPropCurrent);
+    gv_ipHits = 0;
+    gv_ipHitDamage = 0;
+    gv_ipAcquired = 0;
+    gv_ipAttacked = 0;
+    libNtve_gf_CreateUnitsAtPoint2(1, "Marine", 0, 4, PointWithOffset(gv_dbgAnchor, 5.0, 0.0));
+    lv_m = UnitLastCreated();
+    Wait(4.0, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Hits", gv_ipHits);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "HitDamage", gv_ipHitDamage);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Acquired", gv_ipAcquired);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Attacked", gv_ipAttacked);
+    if (UnitOrderCount(lv_m) > 0) {
+        BankValueSetFromString(gv_dbgBank, lp_s, lp_tag + "MarineAbil", AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(lv_m, 0))));
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "HeroLost", FixedToInt(lv_life - UnitGetPropertyFixed(lv_h, c_unitPropLife, c_unitPropCurrent)));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "MarineAttack", UnitOrderHasAbil(lv_m, "attack"));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "MarineOnHero", UnitOrderCount(lv_m) > 0 && OrderGetTargetUnit(UnitOrder(lv_m, 0)) == lv_h);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "MarineOrders", UnitOrderCount(lv_m));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "HeroAlive", UnitIsAlive(lv_h));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "Invulnerable", UnitTestState(lv_h, c_unitStateInvulnerable));
+    UnitSetState(lv_h, c_unitStateTargetable, true);
+    if (lp_behavior != "") {
+        UnitBehaviorRemove(lv_h, lp_behavior, c_unitBehaviorCountAll);
+    }
+    gf_DbgClearEnemies();
+    BankSave(gv_dbgBank);
+}
+
+void gf_IpTarget (string lp_s) {
+    gf_DbgReset(lp_s, false, true);
+    gf_IpTargetCase(lp_s, "on", true, "");
+    gf_IpTargetCase(lp_s, "off", false, "");
+    gf_IpTargetCase(lp_s, "cloak", true, "PermanentlyCloaked");
+    gf_IpTargetCase(lp_s, "again", true, "");
+}
+
+void gf_IpModelSnap (string lp_s, string lp_tag) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Moves", gv_ipMoves);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "MoveX", gv_ipMoveX);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "MoveY", gv_ipMoveY);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Controls", gv_ipControls);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "PortraitControls", gv_ipPortraitControls);
+    BankSave(gv_dbgBank);
+}
+
+void gf_IpModel (string lp_s) {
+    int lv_d;
+    int lv_c;
+    actor lv_a;
+
+    gf_DbgReset(lp_s, false, true);
+    // Panels open in Point & Click, where the cursor is free.
+    gf_PncEnsure(1);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "tps", gf_TpsActive(1));
+    // A centred 800 x 800 portrait: the host drags from the screen centre.
+    PortraitCreate(0, 0, c_anchorCenter, 800, 800, "ToshSCOBA", "", "Stand", true, true);
+    gv_ipPortrait = PortraitLastCreated();
+    BankValueSetFromInt(gv_dbgBank, lp_s, "portrait", gv_ipPortrait);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "portraitActor", ActorFromPortrait(gv_ipPortrait) != null);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "portraitVisible", PortraitVisible(gv_ipPortrait, 1));
+    PortraitSetAnim(gv_ipPortrait, "Stand");
+    PortraitSetMouseTarget(gv_ipPortrait, true);
+    // Negative: a model link that does not exist.
+    PortraitCreate(0, 0, c_anchorTopLeft, 50, 50, "ItemProbeNoSuchModel", "", "Stand", false, true);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "badPortrait", PortraitLastCreated());
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "badPortraitActor", ActorFromPortrait(PortraitLastCreated()) != null);
+    // A unit model dialog item.
+    lv_d = DialogCreate(200, 200, c_anchorTopLeft, 0, 0, true);
+    lv_c = DialogControlCreate(lv_d, c_triggerControlTypeUnitModel);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "modelControl", lv_c);
+    DialogControlSetPropertyAsString(lv_c, c_triggerControlPropertyModel, PlayerGroupAll(), "ToshSCOBA");
+    // The drop marker candidate.
+    lv_a = libNtve_gf_CreateModelAtPoint("AOEPreTargetGroundUnitProtoss", PointWithOffset(gv_dbgAnchor, 3.0, 0.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "markerActor", lv_a != null);
+    gv_ipMoves = 0;
+    gv_ipControls = 0;
+    gv_ipPortraitControls = 0;
+    gf_IpModelSnap(lp_s, "t0");
+    // Host phases (itemprobe/host.py): a drag at 2 s of each phase.
+    BankValueSetFromInt(gv_dbgBank, "meta", "ready", 1);
+    BankSave(gv_dbgBank);
+    Wait(c_IP_PHASE, c_timeReal);
+    gf_IpModelSnap(lp_s, "ton");
+    PortraitSetMouseTarget(gv_ipPortrait, false);
+    Wait(c_IP_PHASE, c_timeReal);
+    gf_IpModelSnap(lp_s, "toff");
+    PortraitDestroyAll();
+    DialogDestroy(lv_d);
+}
+
+void gf_IpSelection (string lp_s, string lp_tag, unit lp_other) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "Hero", UnitIsSelected(gv_tPSUNIT[1], 1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "Other", UnitIsSelected(lp_other, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Count", UnitGroupCount(UnitGroupSelected(1), c_unitCountAll));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Keys", gv_ipKeys);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "ShiftKeys", gv_ipShiftKeys);
+    BankSave(gv_dbgBank);
+}
+
+void gf_IpSelectOnly (unit lp_u) {
+    UnitClearSelection(1);
+    UnitSelect(lp_u, 1, true);
+}
+
+void gf_IpKeys (string lp_s) {
+    unit lv_h;
+    unit lv_o;
+
+    gf_DbgReset(lp_s, false, true);
+    gf_PncEnsure(1);
+    Wait(0.5, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "tps", gf_TpsActive(1));
+    lv_h = gv_tPSUNIT[1];
+    libNtve_gf_CreateUnitsAtPoint2(1, "Marine", 0, 1, PointWithOffset(gv_dbgAnchor, -4.0, 0.0));
+    lv_o = UnitLastCreated();
+    // Phase 0: group 1 holds the Marine, the hero is selected; the host presses 1.
+    UnitControlGroupClear(1, 1);
+    UnitControlGroupAddUnit(1, 1, lv_o);
+    gf_IpSelectOnly(lv_h);
+    gf_IpSelection(lp_s, "p0start", lv_o);
+    BankValueSetFromInt(gv_dbgBank, "meta", "ready", 1);
+    BankSave(gv_dbgBank);
+    Wait(c_IP_KEYPHASE, c_timeReal);
+    gf_IpSelection(lp_s, "p0", lv_o);
+    // Phase 1: group 1 cleared, the hero selected; the host presses 1.
+    UnitControlGroupClear(1, 1);
+    gf_IpSelectOnly(lv_h);
+    gf_IpSelection(lp_s, "p1start", lv_o);
+    Wait(c_IP_KEYPHASE, c_timeReal);
+    gf_IpSelection(lp_s, "p1", lv_o);
+    // Phase 2: the hero selected; the host presses Shift+1.
+    gf_IpSelectOnly(lv_h);
+    Wait(c_IP_KEYPHASE, c_timeReal);
+    gf_IpSelection(lp_s, "p2", lv_o);
+    // Phase 3: the Marine selected; the host presses 1. The hero comes back
+    // only if Shift+1 added it to group 1.
+    gf_IpSelectOnly(lv_o);
+    gf_IpSelection(lp_s, "p3start", lv_o);
+    Wait(c_IP_KEYPHASE, c_timeReal);
+    gf_IpSelection(lp_s, "p3", lv_o);
+    UnitRemove(lv_o);
+    UnitControlGroupClear(1, 1);
+    gf_IpSelectOnly(lv_h);
+}
+
+bool gt_ItemProbe_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBAITEMPROBE", 1);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    BankSave(gv_dbgBank);
+    gf_DbgProbeInit();
+    gt_IpMouse = TriggerCreate("gt_IpMouse_Func");
+    TriggerAddEventMouseMoved(gt_IpMouse, c_playerAny);
+    gt_IpControl = TriggerCreate("gt_IpControl_Func");
+    TriggerAddEventDialogControl(gt_IpControl, c_playerAny, c_invalidDialogControlId, c_triggerControlEventTypeAny);
+    gt_IpKey = TriggerCreate("gt_IpKey_Func");
+    TriggerAddEventKeyPressed(gt_IpKey, c_playerAny, c_key1, true, c_keyModifierStateExclude, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_IpShiftKey = TriggerCreate("gt_IpShiftKey_Func");
+    TriggerAddEventKeyPressed(gt_IpShiftKey, c_playerAny, c_key1, true, c_keyModifierStateRequire, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    gt_IpDamaged = TriggerCreate("gt_IpDamaged_Func");
+    TriggerAddEventUnitDamaged(gt_IpDamaged, null, c_unitDamageTypeAny, c_unitDamageEither, null);
+    gt_IpAcquired = TriggerCreate("gt_IpAcquired_Func");
+    TriggerAddEventUnitAcquiredTarget(gt_IpAcquired, null);
+    gt_IpAttacked = TriggerCreate("gt_IpAttacked_Func");
+    TriggerAddEventUnitAttacked(gt_IpAttacked, null);
+    if (gv_dbgGroup == "catalog") {
+        gf_IpCatalog("catalog");
+    }
+    else if (gv_dbgGroup == "target") {
+        gf_IpTarget("target");
+    }
+    else if (gv_dbgGroup == "model") {
+        gf_IpModel("model");
+    }
+    else if (gv_dbgGroup == "keys") {
+        gf_IpKeys("keys");
+    }
+    gf_DbgSnap("done", "tend");
+    BankValueSetFromInt(gv_dbgBank, "meta", "ready", 1);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_ItemProbe_Init () {
+    gt_ItemProbe = TriggerCreate("gt_ItemProbe_Func");
+    TriggerAddEventMapInit(gt_ItemProbe);
+}

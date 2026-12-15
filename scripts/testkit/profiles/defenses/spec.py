@@ -60,6 +60,11 @@ SCALED_COST = {
     for unit in ("Infestor", "InfestorBurrowed")
 }
 STOCK_PERIOD_MS = {"SpineCrawler": 1850, "SporeCrawler": 861}
+# R-DEF-07: armor 4 times and cost 10 times the values before the change
+# (operator 2026-12-14, doubled twice): AutoTurret 3 / 100, PerditionTurret
+# 5 / 150, SunkenColony 2 / 75, SporeCannon 1 / 100, all gas 0.
+DEFENSE_ARMOR = {"AutoTurret": 12, "PerditionTurret": 20, "SunkenColony": 8, "SporeCannon": 4}
+DEFENSE_MINERALS = {"AutoTurret": 1000, "PerditionTurret": 1500, "SunkenColony": 750, "SporeCannon": 1000}
 PERIOD_TOL = 0.1  # a stock weapon period within 10 %
 QUEEN_WEAPONS = {"AcidSpines", "Talons", "TalonsMissile"}
 SCALE_TOL = 1e-6
@@ -193,7 +198,14 @@ def check_stats(checks: Checks) -> None:
     checks.eq(s, "SporeCannon", "Weapon1Range100", 12800)
     checks.between(s, "SporeCannon", "Weapon1PeriodMs", 3600, 4400)
     checks.eq(s, "SporeCannon", "Footprint", "Footprint3x3Contour")
-    # Negative case: the old 2x cannon scale is gone.
+    # R-DEF-07: the four defenses carry 2x armor and 10 times cost. The
+    # values (3/5/2/1 armor, 100/150/75/100 minerals) would fail here.
+    for unit, armor in DEFENSE_ARMOR.items():
+        checks.eq(s, unit, "Armor", armor)
+        _number(checks, s, unit, "LifeArmor", armor)
+        _number(checks, s, unit, "Minerals", DEFENSE_MINERALS[unit])
+        _number(checks, s, unit, "Vespene", 0)
+    # The SporeCannon carries no custom actor scale.
     scale = checks.value(s, "SporeCannon", "ActorScale")
     _record(
         checks,

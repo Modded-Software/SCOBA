@@ -4,7 +4,7 @@
 // editor and the upscale dialog (features/skins) change skins through here.
 //
 // States and owners are asked once per dataset and kept until textures
-// change for that dataset (event "textures-changed", R-VIEW-109): then every
+// change for that dataset (event "textures-changed"): then every
 // item of it is applied again. A change made here emits that event.
 // While Ctrl+. is held, the items held show Original (`peek`, R-VIEW-148).
 

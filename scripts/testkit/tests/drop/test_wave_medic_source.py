@@ -56,7 +56,7 @@ class SourceTests(unittest.TestCase):
     def test_the_terran_wave_lists_its_medics(self) -> None:
         spawns = galaxy_source.read(APP / "systems" / "spawns.galaxy")
         wave = galaxy_source.body(spawns, "void gf_TerranLaneWave (")
-        # One Medic per wave (operator 2026-12-10, was 2).
+        # One Medic per wave.
         self.assertIn('gf_CreateSpawnGroup(1, "Medic", lv_playerIndex, lp_podB)', wave)
         add = wave.index("gf_WaveMedicAdd(lv_group);")
         self.assertLess(wave.index('"Medic"'), add)
@@ -64,7 +64,7 @@ class SourceTests(unittest.TestCase):
         self.assertLess(add, wave.rindex("gf_OrderSpawnGroup(lv_group, 1, lv_lane);"))
 
     def test_a_spot_off_the_ground_goes_to_the_friend(self) -> None:
-        # A spot behind the Marine was not passable (herodrop medic run, 2026-12-09).
+        # A spot that is not passable goes to the friend.
         step = galaxy_source.body(self.module, "void gf_WaveMedicStep (")
         self.assertIn("if (!PointPathingPassable(lv_spot)) {\n            lv_spot = lv_f;", step)
         self.assertLess(step.index("PointPathingPassable"), step.index("gf_WaveMedicGo(lp_medic, lv_spot, lv_friend);"))
@@ -97,7 +97,7 @@ class SourceTests(unittest.TestCase):
 
     def test_no_unit_group_loop(self) -> None:
         # The tick runs in its own trigger; a nested UnitGroupLoopBegin is a
-        # script error (herodrop medic run, 2026-12-09). Comments aside.
+        # script error. Comments aside.
         code = [line.split("//")[0] for line in self.module.splitlines()]
         self.assertFalse([line for line in code if "UnitGroupLoop" in line or "PickEachUnit" in line])
 
@@ -108,7 +108,7 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("UnitOrderHasAbil", free)
 
     def test_a_heal_out_of_range_is_not_kept(self) -> None:
-        # The Medic held a heal 5.69 away and stood still (run 20261210-033930).
+        # A Medic does not hold a heal beyond the heal range.
         free = galaxy_source.body(self.module, "bool gf_WaveMedicFree (")
         self.assertIn("lv_abil != c_WAVE_MEDIC_HEAL", free)
         self.assertIn("> c_WAVE_MEDIC_HEAL_RANGE", free)
@@ -116,8 +116,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("const fixed c_WAVE_MEDIC_HEAL_RANGE = 4.0;", self.module)
 
     def test_a_gone_heal_target_frees_the_medic(self) -> None:
-        # A removed target has no position: ScriptError in the tps run of
-        # 2026-12-10 (UnitGetPosition, value 383#29).
+        # A removed target has no position: UnitGetPosition would be a script error.
         free = galaxy_source.body(self.module, "bool gf_WaveMedicFree (")
         guard = free.index("if (!UnitIsValid(lv_target) || !UnitIsAlive(lv_target)) {")
         self.assertLess(guard, free.index("UnitGetPosition(lv_target)"))
@@ -147,7 +146,7 @@ def _entry(root: ET.Element, tag: str, ident: str) -> ET.Element:
 class HealDataTests(unittest.TestCase):
     """The Medic heals with the stock `MedivacHeal` (autocast on, 9 life a
     second). Void's `DisableMedicHealing` validator keeps the stock `heal`
-    from healing (2026-12-10), so the Medic does not use it."""
+    from healing, so the Medic does not use it."""
 
     def test_the_medic_has_medivac_heal_in_the_heal_slot(self) -> None:
         unit = _entry(_catalog("UnitData.xml"), "CUnit", "Medic")
@@ -157,8 +156,8 @@ class HealDataTests(unittest.TestCase):
         self.assertEqual(buttons, ["MedivacHeal,Execute"])
 
     def test_the_medic_actor_plays_spell_on_medivac_heal(self) -> None:
-        # The stock Medic actor plays Spell on Abil.heal only (operator
-        # 2026-12-10: no heal animation).
+        # The stock Medic actor plays Spell on Abil.heal only; there is no
+        # heal animation for MedivacHeal.
         actor = _entry(_catalog("ActorData.xml"), "CActorUnit", "Medic")
         events = {node.get("Terms"): node.get("Send") for node in actor.findall("On")}
         self.assertEqual(events.get("Abil.MedivacHeal.SourceChannelStart"), "$Spell PlayForever")

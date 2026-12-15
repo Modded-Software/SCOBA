@@ -153,8 +153,6 @@ class PixelCrosshairScriptTest(unittest.TestCase):
         for height in (600, 768, 1080, 1200, 1440, 2160):
             self.assertGreaterEqual(overlay.CINE_SIZE * height / 1200.0, 1.0, height)
             self.assertGreaterEqual(overlay.CINE_GAP * height / 1200.0, 1.0, height)
-        # Negative: the 1 x 1 frame of before is under a pixel at 1080.
-        self.assertLess(1 * 1080 / 1200.0, 1.0)
 
     def test_regular_crosshair_is_off_in_the_mode_and_the_pixel_one_on(self) -> None:
         text = (APP / "systems" / "aim.galaxy").read_text(encoding="utf-8")

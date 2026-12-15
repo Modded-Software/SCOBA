@@ -116,14 +116,14 @@ export interface InGame {
   held: boolean;
   /** The package holds the bake the owner shows (a terrain texture: of itself); false: none. */
   packaged: boolean;
-  /** Whose bake it shows: the owner and skin; null: none, or a terrain bake (O-VSPEC-7). */
+  /** Whose bake it shows: the owner and skin; null: none, or a terrain bake. */
   baker: { owner: string; skin: string } | null;
 }
 
 /**
  * In game: the owner's `shows` (its bake, else the bake below, else the original); without an owner,
  * the texture's own bake (a ground texture), else the original. It names no skin as its choice; a line
- * names the owner and skin whose bake it shows (O-VSPEC-7).
+ * names the owner and skin whose bake it shows.
  */
 export function inGameOf(asset: string, state: TextureState | undefined, owner: Pick<OwnerState, 'shows' | 'held' | 'bake' | 'below' | 'packaged' | 'baker'> | null): InGame {
   if (owner) {

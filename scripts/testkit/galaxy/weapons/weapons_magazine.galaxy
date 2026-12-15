@@ -2,6 +2,20 @@
 // 7, 20). The numbers, shots that spend rounds, the empty clip and auto-reload.
 // Consumption on (operator 2026-12-12).
 
+void gf_WpAmmoPad () {
+    string lv_s = "wp_mag";
+
+    BankValueSetFromString(gv_dbgBank, lv_s, "pad0", gf_WeaponsAmmoText(0));
+    BankValueSetFromString(gv_dbgBank, lv_s, "pad7", gf_WeaponsAmmoText(7));
+    BankValueSetFromString(gv_dbgBank, lv_s, "pad30", gf_WeaponsAmmoText(30));
+    BankValueSetFromString(gv_dbgBank, lv_s, "pad100", gf_WeaponsAmmoText(100));
+    BankValueSetFromString(gv_dbgBank, lv_s, "cpad0", gf_WeaponsClipText(0));
+    BankValueSetFromString(gv_dbgBank, lv_s, "cpad6", gf_WeaponsClipText(6));
+    BankValueSetFromString(gv_dbgBank, lv_s, "cpad30", gf_WeaponsClipText(30));
+    BankValueSetFromString(gv_dbgBank, lv_s, "cpad100", gf_WeaponsClipText(100));
+    BankSave(gv_dbgBank);
+}
+
 void gf_WpMagazine () {
     string lv_s = "wp_mag";
     unit lv_enemy;

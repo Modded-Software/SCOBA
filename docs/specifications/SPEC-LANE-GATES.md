@@ -30,43 +30,35 @@ Implements REQ-LANE-GATES.
 - Random gate point: uniform over the circle area.
 - `gf_GateSendGroup` and `gf_GateFromX` skip wave Medics.
 - `gf_GateFromX` also skips `gf_GateControlled`: a hero (`gf_UnitIsHero`)
-  or any player's `gv_tPSUNIT` (REQ-LANE-GATES 5, operator 2026-12-10).
-  Before that, the X Center edge near the operator's stuck marks
-  (SCOBAMARKS mark 1: 114.81;106.57, heading 21; the region's edge passes
-  through it) gave the walking hero an attack-move back to the spawn on
-  each entry. The move log shows 0.19 forward, 0.17 back, every loop,
-  travel 1.54 in the stuck window, so the recorder saw no stall. Test,
-  group `jitter` (`galaxy/combat/combat_jitter.galaxy`,
+  or any player's `gv_tPSUNIT` (REQ-LANE-GATES 5). Without that skip the
+  X Center edge near the operator's stuck marks (SCOBAMARKS mark 1:
+  114.81;106.57, heading 21; the region's edge passes through it) gives
+  the walking hero an attack-move back to the spawn on each entry.
+- Test group `jitter` (`galaxy/combat/combat_jitter.galaxy`,
   `profiles/combat_parts/combat_jitter.py`): the strafe step and plain
-  engine moves along the marked line, every loop banked. Run
-  `combat/20261210-134831` (before fix, engine moves): 37 back steps,
-  −4.8 along; the gate order (attack to the spawn side) at the region
-  edge. Run `combat/20261210-135153` (stamp `648c1f7e38ce-cdfdb5333c786d03`,
-  failures: 0): 0 back steps and no hero attack order on all three walks,
-  ~9.2 along in 3 s; a wave Marine on the same line still takes the gate
-  order (21 loops with it). Operator session on the same build
-  (SCOBAMOVELOG of 2026-12-10 13:46): no stall with the hero alive at the
-  spot; the 5 `stuck` entries are 4 deaths and one Mind Blast cast freed
-  after its 1 s finish. Operator could not reproduce the stuck walk.
+  engine moves along the marked line, every loop banked; 0 back steps and
+  no hero attack order on all three walks, ~9.2 along in 3 s; a wave
+  Marine on the same line still takes the gate order (21 loops with it).
+- Operator check: no stall with the hero alive at the spot; the 5 `stuck`
+  entries are 4 deaths and one Mind Blast cast freed after its 1 s finish.
 
 ## Wave Medics (`scripts/app/systems/wave_medic.galaxy`, REQ-LANE-GATES 4)
 
 - `gf_TerranLaneWave` puts its 1 Medic on `gv_waveMedics`
-  (`gf_WaveMedicAdd`), before the lane order (operator 2026-12-10, was 2).
+  (`gf_WaveMedicAdd`), before the lane order.
   The start Medic is not on it.
 - A tick every 0.5 game seconds steps each listed Medic. A dead or hired
   Medic leaves the list.
 - A Medic whose current order is neither attack nor move is left alone, so
   a Heal in progress goes on. A heal whose target is farther than 4 (its
-  range) is not kept: the Medic held such an order and stood still (run
-  20261210-033930).
+  range) is not kept: the Medic held such an order and stood still (run).
 - Friend: same owner, ground, alive, visible; no structure, air,
   missile or Medic. Enemy (`gf_WaveMedicEnemies`): not allied to the owner,
   ground, alive, visible; no structure, air, missile or Medic.
 - Target: the most hurt friend within 10 that no other Medic has claimed
   this tick; else the nearest unclaimed friend within 16. `gf_WaveMedicTickAll`
   builds a claim group, pre-claiming the targets of Medics already healing,
-  so different Medics take different hurt units (operator 2026-12-10).
+  so different Medics take different hurt units.
 - The Medic goes to a spot `c_WAVE_MEDIC_TRAIL` 2.5 from the friend, on the
   far side from the nearest enemy within `c_WAVE_MEDIC_THREAT_SEEK` 14
   (`AngleBetweenPoints(enemy, friend)`). With no enemy near, the Medic's own
@@ -74,31 +66,28 @@ Implements REQ-LANE-GATES.
   closer than `c_WAVE_MEDIC_SAFE` 6.5 to the spot pushes it farther back, up
   to `c_WAVE_MEDIC_SAFE_PUSH` 4 more, so it stays out of weapon range (Marine
   5, Marauder 6, Roach 4, Queen 5). It keeps healing at range, never flees
-  home while a friend is near (operator 2026-12-10). A plain move while the
+  home while a friend is near. A plain move while the
   friend is farther than 4, so the autocast cannot stop it short; an
   attack-move within 4, so it heals. A moving wave walks away from it, so the
   Medic trails the wave. An impassable spot falls back to the friend's own
   position. An idle Medic within `c_WAVE_MEDIC_SLACK` 1.5 of the spot gets no
   order.
 - Heal: the stock ability `MedivacHeal`, in the Medic's stock slot 3 and
-  button 6 (UnitData `Medic`; operator 2026-12-10). Stock
+  button 6 (UnitData `Medic`). Stock
   values (liberty.sc2mod): 9 life a second for 0.33 energy a life,
   autocast on, autocast range 6, biological own and allied units. It
-  differs from the old Medic heal: range 4 (not 2), a 15 degree facing
-  arc, and air units are valid targets. The map does not override it.
+  has range 4, a 15 degree facing
+  arc, and air units as valid targets. The map does not override it.
 - Why not a Medic heal of its own: Void Story, the map's dependency, adds
   the validator `DisableMedicHealing` to the stock `heal`. A copy of
   `heal` (`SCOBAWaveHeal`), with a copied effect or with the `MedivacHeal`
-  effect, took the order and healed nothing (runs 20261210-030750,
-  031546, 032913). The stock `MedivacHeal` on a Medivac healed (run
-  20261210-032913, 168 to 432 life). The map's `heal` stays the hero
+  effect, took the order and healed nothing (two runs). The stock `MedivacHeal` on a Medivac healed (168 to 432 life). The map's `heal` stays the hero
   skill (R-PROG-85, no autocast); the Medic used it before and never
-  healed (run 20261209-214737, `healAuto=False`).
+  healed (run `healAuto=False`).
 - Every `Medic` has it: wave, start and Barracks Medics alike.
 - Animation: the stock Medic actor plays `Spell` on `Abil.heal` only. The
   map's `Medic` actor (ActorData) plays it on
-  `Abil.MedivacHeal.SourceChannelStart` and clears it on `...Stop`
-  (operator 2026-12-10: no heal animation). How it looks is an operator
+  `Abil.MedivacHeal.SourceChannelStart` and clears it on `...Stop`. How it looks is an operator
   check.
 - No friend within 16: a move order to the center of its lane's spawn
   region (`gv_sPAWNLOCATIONS[gf_RosterLaneOf(owner)]`).

@@ -1,4 +1,4 @@
-"""Zone control and hunter killer profile (REQ-ZONES, SPEC-ZONES 5).
+"""Zone control and hunter killer profile (REQ-ZONES, SPEC-ZONES 4).
 
 Every check reads the test bank. Engine state: structures alive, owner and
 under construction; player minerals and gas; hunter killer type, owner,
@@ -49,7 +49,8 @@ NONE_L, CONTESTED_L, OWN_L, ENEMY_L = 0, 1, 2, 3
 LOOK_RGB = {NONE_L: (50, 50, 50), CONTESTED_L: (100, 60, 12), OWN_L: (22, 88, 22), ENEMY_L: (94, 19, 19)}
 LOOK_ALPHA = {NONE_L: 220, CONTESTED_L: 255, OWN_L: 255, ENEMY_L: 255}  # none: operator 2026-12-05 (was 90)
 FLAG_IMAGE = "Ico\\ScobaZoneFlag.dds"
-MINIMAP_PX, FLAG_PX = 300, 28
+MINIMAP_PX, FLAG_PX = 270, 25  # c_ZONE_MINIMAP_SIZE / _FLAG_SIZE (90%, operator 2026-12-14)
+MINIMAP_INSET = 15  # c_ZONE_MINIMAP_INSET
 
 
 def rate(n: int) -> float:
@@ -214,8 +215,8 @@ def check_flag_places(checks: Checks, s: str) -> None:
         checks.eq(s, "", f"x{z}", checks.value(s, "", f"sx{z}"))
         checks.eq(s, "", f"y{z}", checks.value(s, "", f"sy{z}"))
         checks.eq(s, "", f"w{z}", FLAG_PX)
-        checks.between(s, "", f"x{z}", -FLAG_PX // 2, MINIMAP_PX - FLAG_PX // 2)
-        checks.between(s, "", f"y{z}", -FLAG_PX // 2, MINIMAP_PX - FLAG_PX // 2)
+        checks.between(s, "", f"x{z}", MINIMAP_INSET - FLAG_PX // 2, MINIMAP_INSET + MINIMAP_PX - FLAG_PX // 2)
+        checks.between(s, "", f"y{z}", MINIMAP_INSET - FLAG_PX // 2, MINIMAP_INSET + MINIMAP_PX - FLAG_PX // 2)
         spots.add((x, y))
     known = sorted((x, y) for x, y in spots if x is not None and y is not None)
     checks.report(s, "flagSpotsDistinct", len(known) == ZONES, str(known))

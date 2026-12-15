@@ -32,7 +32,7 @@ Four seats are locked (6 − 2); `gf_SquadNextMin/Gas` index the ladder by
 `gv_squadOpen − 2` and return 0 past the cap. The fifth price (25000) is the
 operator's next step, beyond the squad cap; it is kept in the ladder but no
 seat reaches it. Revive: `gf_SquadReviveMin(level) = 50 × level`,
-`gf_SquadReviveGas(level) = 10 × level` (agent choice, operator 2026-12-06).
+`gf_SquadReviveGas(level) = 10 × level` (agent choice).
 
 ## 3. Join, replace, bench, kick, seat buy
 
@@ -77,7 +77,7 @@ seat reaches it. Revive: `gf_SquadReviveMin(level) = 50 × level`,
   keep-selected tick does not rebind the hero; an attacker does not
   become the UI target (`gt_Target_Func`, counted in
   `gv_squadTargetKeeps`); the developer Alt hero switch is blocked.
-  Exception (operator 2026-12-07): on the Alt+3 / Alt+4 test unit, Alt+1
+  Exception: on the Alt+3 / Alt+4 test unit, Alt+1
   and Alt+2 call `gf_SquadRestore` and then switch from the hero.
 - Mode kept (R-SQUAD-17): `gf_SquadControl` stores `gf_TpsActive` of the
   hero in `gv_squadHeroTps`; `gf_SquadRestore` binds (Point & Click) and
@@ -94,7 +94,7 @@ seat reaches it. Revive: `gf_SquadReviveMin(level) = 50 × level`,
   yaw ± 90, diagonals ± 45. `gf_AnimFacingTick` and `gf_AimEnd` skip the
   turn to the camera while limited, so a stopped member keeps its facing.
   Scenario `squad_walk` (`galaxy/squad/squad_walk.galaxy`).
-- Aim shot animation (operator 2026-12-09): the aim click runs only the
+- Aim shot animation: the aim click runs only the
   member's weapon effect and skips its weapon, so the engine sends no
   `WeaponStart` and the stock actor (`GenericUnitStandard`) plays no
   attack. `gf_AimMemberAttackStart` (`aim_shooting.galaxy`) sends the stock
@@ -111,16 +111,14 @@ seat reaches it. Revive: `gf_SquadReviveMin(level) = 50 × level`,
 `gf_SquadAttack(p)` issues one `attack` order on `gv_unitTarget[p]`.
 `gf_SquadAttackCdMs(p)` reads the unit's own first weapon
 (`UnitWeaponPeriodRemaining(u, 1) × 1000 / 16`, 0 when no weapon), kept for
-tests. That native returns game loops, 16 per second (run
-`combat/20261210-080507`); until 2026-12-10 the function skipped the
-division and stored 16 times the ms. A driven member's weapon clock never
-runs (its shots are script-driven), so the conversion is checked on the
-hero in the combat `button` group: `SquadCdMs` against `W1Ms / 16`.
+tests. That native returns game loops, 16 per second (run). A driven
+member's weapon clock never runs (its shots are script-driven), so the
+conversion is checked on the hero in the combat `button` group: `SquadCdMs`
+against `W1Ms / 16`.
 
 The ring of the member's button is the member's real cooldown, set as the
-hero's (`systems/attack_clock.galaxy`, SPEC-POINT-AND-CLICK 5.9; operator
-2026-12-10). It was the button's own 1 s press cost, and no member shot set
-it.
+hero's (`systems/attack_clock.galaxy`, SPEC-POINT-AND-CLICK 5.9; operator).
+A member's button press does not set it.
 
 The engine cannot add abilities at runtime, so the build adds them
 (`scripts/mapgen/squad_attack_status.py`, list
@@ -136,7 +134,7 @@ drivable unit gets:
 The two member copies' commands carry the requirement `SCOBASquadDriven`
 (Show and Use; `RequirementData.xml`, `RequirementNodeData.xml`): hidden and
 refused unless the unit has the behavior `SCOBASquadDriven`. A requirement
-on the layout button gates nothing (run 20261206-202852), so it sits on the
+on the layout button gates nothing, so it sits on the
 ability. Every drivable unit gets the copies: a non-structure, selectable
 `CUnit` that moves or has a weapon. Left out: the heroes and their bodies,
 units whose parent already has them (children inherit), and script helpers
@@ -150,14 +148,14 @@ Attack buttons carry the requirement `SCOBASquadCardHide` (Show node
 again on release.
 
 Engine limits, measured: a command hidden by a requirement refuses every
-order, script orders too (squad run `20261206-221107`: hidden Move, 0
+order, script orders too (squad run hidden Move, 0
 moved; the same order without the behavior moved 3.0). A unit may have one
-`CAbilMove` only (run `20261206-221614`, `Alerts.txt`: "Too many CAbilMove
+`CAbilMove` only (run `Alerts.txt`: "Too many CAbilMove
 abilities"). So Move's command stays shown and WASD moves with it
 (R-SQUAD-15). Its button leaves the card by slot order: of two shown
-buttons in one slot the engine draws the earlier entry (run
-`20261206-222136`: the stock Move, entry 0, drew over the appended
-attack). The build replaces the inherited `move,Move` entry in (0, 0) with
+buttons in one slot the engine draws the earlier entry: the stock Move,
+entry 0, drew over the appended attack. The build replaces the inherited
+`move,Move` entry in (0, 0) with
 the attack button and appends Move after it in the same slot
 (`card_buttons`, `move_card`; the entry index per unit is in
 `squad_attack_units.json` `move_cards`, 384 units). Driven: the attack is
@@ -172,21 +170,20 @@ A driven member has no jump: `gf_JumpPress` rejects the press while
 
 A press of the member button (`gt_WeaponAttackCmd`, any unit) is one shot
 of the member's weapon by the aim shot path (`gf_AimShotPressAt`,
-`gf_AimShotFire`; R-SQUAD-9, operator 2026-12-10): its effect at the
+`gf_AimShotFire`; R-SQUAD-9): its effect at the
 target, its cooldown, its ring. No shot on cooldown, without a weapon, or
 out of range. A press by any unit other than the driven body does nothing.
-It was an `attack` order: the driven Marine's weapon stayed idle and no
-attack order held (runs `squad/20261210-042112`, `-081910`). The stock
+An `attack` order leaves the driven Marine weapon idle and holds no
+attack order (runs). The stock
 Attack command is hidden on a driven member; a hidden command refuses
 script orders (above).
 
 The shot's cooldown is the weapon's cost cooldown; a stock weapon has
 none, so its period (`UnitWeaponPeriod / 16`): a Marine fires at most
 every 0.86 s, by press or aim. Attack speed buffs did not change
-`UnitWeaponPeriod` (Kerrigan with `ATTACKSPEED`: 16 loops, run
-`combat/20261210-080921`).
+`UnitWeaponPeriod` (Kerrigan with `ATTACKSPEED`: 16 loops, run).
 
-[tested] `squad/20261210-085752`: a press fires one shot (`FireShots` +1)
+[tested] a press fires one shot (`FireShots` +1)
 and hurts the target with Marine B 20 away; the ring reads 610, 360, 110
 ms at 0.25, 0.5, 0.75 s, the time left; a press on cooldown fires nothing;
 an out of range press fires nothing and starts no ring; B's ring stays 0.
@@ -221,8 +218,8 @@ built map; `check` (`mapbuild/validate.py`) fails a file without it. Host tests:
 operator check.
 
 The map's own keys (`enUS.SC2Data/LocalizedData/GameHotkeys.txt`): hero
-rows Q E C F V (R moved to C), ultimates T (were C), Kerrigan's Apocalypse
-(`K5Leviathan`) X (was stock D). R has no hero key.
+rows Q E C F V, ultimates T, Kerrigan's Apocalypse
+(`K5Leviathan`) X. R has no hero key.
 
 ## 6. Portraits and dialogs
 
@@ -234,8 +231,7 @@ dialog (6 member buttons + Unlock + Cancel), the kick dialog (8 + Cancel)
 and the locked-seat confirm dialog (Unlock + Cancel). Each slot has three
 layers, in render order: a dark backing (`white.dds`, 514), the button with
 its default border and hover (515), then the icon or the "+" (516). The
-icon is never the button face. Only the backgrounds are almost transparent
-(operator 2026-12-06): the backing at 90 % by `DialogControlFadeTransparency`;
+icon is never the button face. Only the backgrounds are almost transparent: the backing at 90 % by `DialogControlFadeTransparency`;
 the button, the "+" and the icon stay solid. A colour alpha drew the
 backing solid black. No native reads the transparency back: the look is an
 operator check.
@@ -277,7 +273,7 @@ The in-game profile `squad` (`scripts/testkit/galaxy/squad/squad.galaxy`,
 `scripts/testkit/profiles/squad.py`, bank `SCOBASQUAD`) runs unit-style
 scenarios for join, replace, seat buy, kick, control/restore, camera follow,
 S-forward, attack, level and revive, asserting engine state and counters.
-Run `squad/20261206-160842`: failures 0, including `CamFollowsMember0` and
+Run, including `CamFollowsMember0` and
 `SForward`/`SBackward`. The portrait looks (translucent slots, margin,
 hover) and the indicator's command-card form are operator checks.
 

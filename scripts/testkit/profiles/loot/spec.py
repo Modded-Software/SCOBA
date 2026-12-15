@@ -28,7 +28,7 @@ from .checks import GROUP_CHECKS
 ROOT = project_root()
 GALAXY_DIR = ROOT / "scripts" / "testkit" / "lootref" / "galaxy"
 HARNESS_DIR = ROOT / "scripts" / "testkit" / "galaxy" / "loot"
-HARNESS = ("loot_base", "loot_slotui", "loot_dragdrop", "loot_dragdrop2", "loot_dragprobe", "loot")
+HARNESS = ("loot_base", "loot_slotui", "loot_dragdrop", "loot_dragdrop2", "loot_dragprobe", "loot_rawlog", "loot")
 GROUPS = (
     "bags",
     "cursor",

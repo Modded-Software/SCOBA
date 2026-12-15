@@ -1,9 +1,9 @@
 # SPEC-VIEWER-SC2: StarCraft II in the Asset Viewer
 
-**Date:** 2026-11-24
+
 **Status:** Built as the game module `src/games/sc2/`. Sections 5.4 and
 8.2 are not built.
-**Requirements:** [REQ-VIEWER](../requirements/REQ-VIEWER.md)
+**Requirements:** docs/requirements/REQ-VIEWER.md
 **Core:** [SPEC-VIEWER](SPEC-VIEWER.md)
 
 Related: [GAP-ANALYSIS-WEBVIEWER](GAP-ANALYSIS-WEBVIEWER.md), what the M3
@@ -24,7 +24,7 @@ and packaged.
 ## 2. Labels
 
 - **[today]**: the code does it, and the named test files passed in a full
-  run of SPEC-VIEWER section 13.
+  run.
 - **[plan]**: not in the code.
 
 Unmarked text is [today].
@@ -128,8 +128,7 @@ R-VIEW-107. `server/terrain.ts`. No gallery tab: the ground button lists
 these records (SPEC-VIEWER 17.7).
 
 - One record per `CTerrainTex` entry of the dataset with a colour file,
-  from the pipeline's listing of the kind `terrain` (699 in `scoba` on
-  2026-11-24). The id and the name are the entry id.
+  from the pipeline's listing of the kind `terrain` (699 in `scoba` on). The id and the name are the entry id.
 - A ground category. Not placeable. No "add all". No filter.
 - Search: every word must be in the id, the colour file or a terrain set.
 - Record data: the colour file, the normal map, the terrain sets that name

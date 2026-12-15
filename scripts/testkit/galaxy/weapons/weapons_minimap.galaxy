@@ -29,6 +29,19 @@ void gf_WpMinimapSnap (string lp_section, string lp_tag) {
     BankSave(gv_dbgBank);
 }
 
+// The panel border (operator 2026-12-14): the layout frame is present and
+// hookable in the running UI, and the minimap panel is shown. The border is a
+// pure layout frame the script never initializes, so its property getters
+// (visibility, image) error; its hollow texture, 6 px outset and z-order are
+// the host test's (test_minimap_border), read from the layout and the texture.
+void gf_WpMinimapBorder (string lp_section) {
+    int lv_border = DialogControlHookupStandard(c_triggerControlTypeImage, "UIContainer/ConsoleUIContainer/ScobaMinimapBorder");
+
+    BankValueSetFromFlag(gv_dbgBank, lp_section, "borderHooked", lv_border != c_invalidDialogControlId);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, "borderMinimapShown", UIFrameVisible(1, c_syncFrameTypeMinimapPanel));
+    BankSave(gv_dbgBank);
+}
+
 // The arrow sits at the controlled unit's minimap spot, turned to its facing;
 // it moves with the unit and hides when the unit dies (operator 2026-12-13).
 void gf_WpMinimap () {
@@ -36,6 +49,7 @@ void gf_WpMinimap () {
     unit lv_hero;
 
     gf_WpArrange(lv_s);
+    gf_WpMinimapBorder(lv_s);
     lv_hero = gv_tPSUNIT[1];
     UnitSetPosition(lv_hero, gv_dbgAnchor, false);
     UnitSetFacing(lv_hero, 90.0, 0.0);

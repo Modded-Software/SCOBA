@@ -78,9 +78,8 @@ class FolderTest(PackagedCase):
 
 class SpellingTest(PackagedCase):
     def test_a_written_catalog_spells_empty_lines_as_the_map_does(self) -> None:
-        # The build's checks read catalogs by text (`<Scale value=".."/>`).
-        # Found by the hdbake run 2026-11-25: ElementTree's `" />` hid the
-        # Command Center's Scale from the hall footprint check.
+        # The build's checks read catalogs by text (`<Scale value=".."/>`):
+        # ElementTree's `" />` would hide a Scale from the hall footprint check.
         self.write(
             '    <CModel id="Own">\n        <Radius value="2"/>\n'
             '        <Model value="Assets\\Skins\\Own.m3"/>\n    </CModel>'

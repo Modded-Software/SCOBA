@@ -32,7 +32,7 @@ class DropPathTest(unittest.TestCase):
         ):
             self.assertTrue(D.problems(self.with_added("systems/intro_flow.galaxy", code)), code)
 
-    def test_old_path_fails(self) -> None:
+    def test_wrong_path_fails(self) -> None:
         self.assertTrue(
             D.problems(self.with_added("systems/spawns.galaxy", "void x () { gf_HeroDropStart(1, null); }"))
         )

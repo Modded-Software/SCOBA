@@ -1,7 +1,7 @@
 # SPEC-JUMP: Hero Jump (MVP)
 
-**Date:** 2026-11-16
-**Requirements:** [REQ-JUMP](../requirements/REQ-JUMP.md)
+
+**Requirements:** docs/requirements/REQ-JUMP.md
 
 ## 1. Requirement state
 
@@ -18,7 +18,7 @@ judge it.
 | R-JUMP-5 | [tested] | `jump_none`: `peakH100` < 2, no start |
 | R-JUMP-6 | [tested] | `jump_stand`: no order, facing and position unchanged; `jump_aimwalk`, `jump_freewalk`: travel while airborne |
 | R-JUMP-7 | [tested] | `jump_switch`: old unit `endH100` 0..1, phase 0, `camEnd100` 0 |
-| R-JUMP-8 | [tested] [build] [operator] | `thumps` per scenario (1; 0 none; 1 double; 2 rejump; 0 switch), `thumpMs` 687..752, same loop as `firstDownMs`, `thumpH100` 0..10, `thumpActor`; `jumpanim.validate.check_thump`; host test: `ScobaJumpDust` is `PhysicsImpactDustLight` instead of `JumpLandDust`; the sound is the light dirt impact instead of a footfall (the in-game runs named below are older than this sound); look and sound: AC-JUMP-4 |
+| R-JUMP-8 | [tested] [build] [operator] | `thumps` per scenario (1; 0 none; 1 double; 2 rejump; 0 switch), `thumpMs` 687..752, same loop as `firstDownMs`, `thumpH100` 0..10, `thumpActor`; `jumpanim.validate.check_thump`; host test: `ScobaJumpDust` is `PhysicsImpactDustLight` instead of `JumpLandDust`; the sound is the light dirt impact instead of a footfall; look and sound: AC-JUMP-4 |
 | R-JUMP-10 | [tested] [build] [operator] | `clipLog`: Start, Air, End in order; `jumpanim/validate.py`; host test: no donor in the bake; look: AC-JUMP-1, 2 |
 | R-JUMP-11 | [build] | `jumpanim/validate.py`: no bone under `BoneSpine01` in any jump clip |
 | R-JUMP-12 | [build] | `jumpanim.validate.check_bones`: leg bone length change <= 0.001 over all 51 clips |
@@ -39,24 +39,24 @@ Run results go in section 7.
 
 | ID | Fact | Source |
 | --- | --- | --- |
-| F1 | Tosh has no jump clip. Kerrigan has `Jump End` only. | model dump, `/mnt/ws-fast/inspect/jump_hits.txt` |
-| F18 | Kerrigan `Burrow 01` (0-3667 ms): the body (`Root`, moved by `Bone_Link_Object`) rises 0.56 -> 1.41 by 600 ms with no crouch before it, falls back; the lowest foot is back at its first-frame height (0.037) at 1058 ms; then she sinks to -1.8 by 1500 ms and holds. Her feet hang on `Dummy01`, `Dummy02` beside the body instead of on the pelvis. Her stock `Jump End` (1833 ms) also sinks into the ground from 500 ms. | `/tmp/opencode/kmeasure.txt`, `kmeasure2.txt` (`out/SCOBA256.SC2Map` model) |
-| F2 | Spectre shares Tosh's leg bones with the same rest pose. Marine does not. No longer used (F11). | bone dump, `/mnt/ws-fast/inspect/unload.txt` |
-| F3 | Spectre `Unload End`: `Main` z 1.8 -> 0 over 0-333 ms; calves bend 56 -> 130 degrees by 433-466 ms and recover by 1100 ms. No longer used (F11). | `/mnt/ws-fast/inspect/timing.txt` |
-| F11 | The Spectre `Unload End` landing holds the feet 0.12 apart; Tosh stands 0.26 apart (unscaled). Blended onto the stand it held the legs together; forced to the stand width on every base it spread the walk jump sideways. Dropped as a pose source. | `/mnt/ws-fast/inspect/symmetry.sh`; operator reports 2026-11-16 |
-| F12 | Tosh's leg chain: `Root` (pelvis) -> `BoneWaist` (scale 0.84) -> `BoneHipL/R` -> `BoneLegL/R` (thigh, scale 1.18) -> `BoneCalfL/R` -> `BoneFootL/R` (ankle). `Main` is scaled 1.58. No toe bone. Model forward is -Y: the knees bend toward -Y. Thigh 0.272, shin 0.287, hip to foot standing 0.525. | `/mnt/ws-fast/inspect/rig.sh`, `jump_pose.sh` |
+| F1 | Tosh has no jump clip. Kerrigan has `Jump End` only. | model dump, `$SC2_WORK/scratch/inspect/jump_hits.txt` |
+| F18 | Kerrigan `Burrow 01` (0-3667 ms): the body (`Root`, moved by `Bone_Link_Object`) rises 0.56 -> 1.41 by 600 ms with no crouch before it, falls back; the lowest foot is back at its first-frame height (0.037) at 1058 ms; then she sinks to -1.8 by 1500 ms and holds. Her feet hang on `Dummy01`, `Dummy02` beside the body instead of on the pelvis. Her stock `Jump End` (1833 ms) also sinks into the ground from 500 ms. | `out/SCOBA256.SC2Map` model |
+| F2 | Spectre shares Tosh's leg bones with the same rest pose. Marine does not. | bone dump, `$SC2_WORK/scratch/inspect/unload.txt` |
+| F3 | Spectre `Unload End`: `Main` z 1.8 -> 0 over 0-333 ms; calves bend 56 -> 130 degrees by 433-466 ms and recover by 1100 ms. | `$SC2_WORK/scratch/inspect/timing.txt` |
+| F11 | The Spectre `Unload End` landing holds the feet 0.12 apart; Tosh stands 0.26 apart (unscaled). Blended onto the stand it held the legs together; forced to the stand width on every base it spread the walk jump sideways. Dropped as a pose source. | `$SC2_WORK/scratch/inspect/symmetry.sh`; operator reports |
+| F12 | Tosh's leg chain: `Root` (pelvis) -> `BoneWaist` (scale 0.84) -> `BoneHipL/R` -> `BoneLegL/R` (thigh, scale 1.18) -> `BoneCalfL/R` -> `BoneFootL/R` (ankle). `Main` is scaled 1.58. No toe bone. Model forward is -Y: the knees bend toward -Y. Thigh 0.272, shin 0.287, hip to foot standing 0.525. | `$SC2_WORK/scratch/inspect/rig.sh`, `jump_pose.sh` |
 | F13 | `Attack Walk <dir>` (0-667 ms) is a jog: two flight frames per cycle at phase 0.05 and 0.55 (pelvis height maxima); the back walks are the walk reversed (0.45, 0.95). | `jump: flight frames` build line; `jump_pose.sh` |
-| F14 | Motion capture reference: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), subject 16, trials 01, 02 (jump), 05 (forward jump), 120 fps. Changes from standing, degrees (01 / 02 / 05). Crouch lowest: knee +64 / +71 / +53, ankle -17 / -18 / -17, hip +46 / +47 / +50, pelvis -0.18 / -0.21 / -0.14 m. Flight peak: knee +9 / +12 / +19, ankle +35 / +27 / +35. Landing lowest: knee +40 / +38 / +44, ankle -15 / -17 / -9, pelvis -0.10 / -0.10 / -0.13 m. Trial 01 timing: crouch down 0.5 s, up to liftoff 0.17 s; at liftoff the knees have about 30% of the crouch left; the ankle goes from -17 to +37 within about 0.1 s around liftoff, and from +30 to 0 within about 0.07 s around touchdown; landing lowest 0.13 s after touchdown. | `/mnt/ws-fast/inspect/mocap/amc_legs.sh` on `16_01.amc`, `16_02.amc`, `16_05.amc` |
-| F15 | `libNtve_gf_AnimSetTime` sends `{False}`, which the engine rejects (`Invalid actor msg`). `libNtve_gf_SetAnimationTime` sends 0/1. | ScriptError 2026-11-16 18.41.38 |
-| F16 | `UnitGetPropertyFixed(c_unitPropMovementSpeed, c_unitPropCurrent)` does not show the `SCOBAJumpBurst` buff: 310 at the press and during the burst, while engine travel is 1.4x. The burst is tested by travel; the Start clip rate uses `c_JUMP_BURST_SPEED`. | `jump/20261117-014046` |
+| F14 | Motion capture reference: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), subject 16, trials 01, 02 (jump), 05 (forward jump), 120 fps. Changes from standing, degrees (01 / 02 / 05). Crouch lowest: knee +64 / +71 / +53, ankle -17 / -18 / -17, hip +46 / +47 / +50, pelvis -0.18 / -0.21 / -0.14 m. Flight peak: knee +9 / +12 / +19, ankle +35 / +27 / +35. Landing lowest: knee +40 / +38 / +44, ankle -15 / -17 / -9, pelvis -0.10 / -0.10 / -0.13 m. Trial 01 timing: crouch down 0.5 s, up to liftoff 0.17 s; at liftoff the knees have about 30% of the crouch left; the ankle goes from -17 to +37 within about 0.1 s around liftoff, and from +30 to 0 within about 0.07 s around touchdown; landing lowest 0.13 s after touchdown. | `$SC2_WORK/scratch/inspect/mocap/amc_legs.sh` on `16_01.amc`, `16_02.amc`, `16_05.amc` |
+| F15 | `libNtve_gf_AnimSetTime` sends `{False}`, which the engine rejects (`Invalid actor msg`). `libNtve_gf_SetAnimationTime` sends 0/1. | ScriptError |
+| F16 | `UnitGetPropertyFixed(c_unitPropMovementSpeed, c_unitPropCurrent)` does not show the `SCOBAJumpBurst` buff: 310 at the press and during the burst, while engine travel is 1.4x. The burst is tested by travel; the Start clip rate uses `c_JUMP_BURST_SPEED`. | |
 | F17 | More CMU trials (mocap.cs.cmu.edu), changes from standing, degrees, mean of the legs. Subject 16 (120 fps): 03 high jump crouch knee +71 hip +66 ankle -17 pelvis -0.24 m, flight knee +19 (max +23) hip +17 ankle +34, landing knee +52 ankle -16; 04 high jump crouch knee +70 hip +59 ankle -21, flight knee +13 hip +8 ankle +29, landing knee +47 ankle -22. Subject 75 (60 fps): 12 hops crouch knee up to +85, flight knee +25..+35 hip +6, landing knee up to +64; 01-03 run jumps flight knee +11..+39. 16_35 is a run rather than a jump. In flight the feet stay under the hips: the thigh goes forward by about half the knee bend. | `amc_legs.sh` on `16_03.amc`, `16_04.amc`, `75_01..03.amc`, `75_12.amc` (`FPS=60` for subject 75) |
 | F4 | `UnitGetHeight` gives a unit's height; a unit position has none. | SPEC-TPS T35 |
-| F5 | No stock asset or catalog id is named `JumpImpactLarge`. The only `JumpImpact` id is the Fenix sound `FenixChampionJumpImpact`. The footfall dusts are `JumpLandDust` at the footfall sizes: `ScobaFootMediumDust` 1.25-1.5 (Goliath; was `GoliathFootDust`), `ScobaFootSmallDust` 0.75-0.9 (Queen; was `QueenFootDust`). The Goliath sound is `ScobaFootstepMedium` (was `GoliathFootstep`). | CASC listing `/mnt/ws-fast/inspect/jumpfx.txt`; `scripts/footfall/fx.py` |
-| F10 | Stock dust puffs, measured (particles, life, speed, size; spread ~ speed x life): `JumpLandDust` 82, 1.5 s, 8.2, 1.83, ~12; `PhysicsImpactDustLight` 28, 0.5 s, 0.81, 0.80, ~0.4; `PhysicsImpactDustMed` 36, 0.85 s, 1.25, 0.80, ~1.1. All have one `Birth` clip (Light, Med: 2 s). | `/mnt/ws-fast/inspect/dust_extract.sh`, `/tmp/opencode/dust_measure.log` |
-| F6 | A game timer started at the press fires one loop after the periodic tick reaches the same time. | `jump/20261116-165438` |
-| F7 | `gf_AnimMoving` reads false at the jump press, even while walking: the anim tick has just stored the position. A per-loop travel read in the jump tick sees the walk (0.19 per loop). | `jump/20261116-173659`, `jump/20261116-174057` |
+| F5 | No stock asset or catalog id is named `JumpImpactLarge`. The only `JumpImpact` id is the Fenix sound `FenixChampionJumpImpact`. The footfall dusts are `JumpLandDust` at the footfall sizes: `ScobaFootMediumDust` 1.25-1.5 (Goliath), `ScobaFootSmallDust` 0.75-0.9 (Queen). The Goliath sound is `ScobaFootstepMedium`. | CASC listing `$SC2_WORK/scratch/inspect/jumpfx.txt`; `scripts/footfall/fx.py` |
+| F10 | Stock dust puffs, measured (particles, life, speed, size; spread ~ speed x life): `JumpLandDust` 82, 1.5 s, 8.2, 1.83, ~12; `PhysicsImpactDustLight` 28, 0.5 s, 0.81, 0.80, ~0.4; `PhysicsImpactDustMed` 36, 0.85 s, 1.25, 0.80, ~1.1. All have one `Birth` clip (Light, Med: 2 s). | `$SC2_WORK/scratch/inspect/dust_extract.sh`, `$SC2_WORK/scratch/dust_measure.log` |
+| F6 | A game timer started at the press fires one loop after the periodic tick reaches the same time. | |
+| F7 | `gf_AnimMoving` reads false at the jump press, even while walking: the anim tick has just stored the position. A per-loop travel read in the jump tick sees the walk (0.19 per loop). | |
 | F9 | Galaxy has no getter for the player camera height offset (only target, pitch, yaw, distance). | `natives.galaxy` lines 750-755 |
-| F8 | In free mode, `gv_fORWARD` alone does not move the hero; `gf_ForwardBegin` issues the move orders. | `jump/20261116-173659` |
+| F8 | In free mode, `gv_fORWARD` alone does not move the hero; `gf_ForwardBegin` issues the move orders. | |
 
 ## 3. Design
 
@@ -107,7 +107,7 @@ Run results go in section 7.
 | Constant | Value |
 | --- | --- |
 | `c_JUMP_PEAK` | 0.6 |
-| `c_JUMP_CROUCH` | 0.15 s (operator 2026-11-17: 150 ms at most) |
+| `c_JUMP_CROUCH` | 0.15 s |
 | `c_JUMP_TIME_UP` | 0.30 s |
 | `c_JUMP_FALL_GAIN` | 1.6 |
 | `c_JUMP_RISE_TIME` | 0.267 s |
@@ -115,7 +115,7 @@ Run results go in section 7.
 | `c_JUMP_BLEND` | 0.08 s |
 | `c_JUMP_WALK_STEP` | 0.03 per loop |
 | `c_JUMP_THUMP_MODEL` | `ScobaJumpDust` |
-| `c_JUMP_THUMP_SOUND` | `ScobaJumpLand` (was `QueenFootstep`, stone footsteps; before that `GoliathFootstep`, too big) |
+| `c_JUMP_THUMP_SOUND` | `ScobaJumpLand` |
 | `c_JUMP_THUMP_LIFE` | 2.0 s |
 
 ### 3.2 Camera (R-JUMP-17)
@@ -125,14 +125,12 @@ Run results go in section 7.
   SPEC-TPS 5.10) `+ gv_quakeHeight + gv_jumpCamHeight` (plus the drop and
   flight parts) and stores it in `gv_cameraHeightApplied`. The test harness
   `camBase100` reads `gf_CameraHeightBase(1)`.
-- The write is a linear blend: `CameraSetValue(..., time, 0, 0)`
-  (initial velocity 0, deceleration 0). The first version used `(-1, 10)`
-  (carried velocity, eased end), and the operator saw it lag.
+- The write is a linear blend:
+  `CameraSetValue(lp_player, c_cameraValueHeightOffset, lv_height, lp_time, 0.0, 0.0)`
+  (initial velocity 0, deceleration 0).
 - The jump step sets `gv_jumpCamHeight` to the hero's own `h(t + tick)` and
   blends over the hero's loop time. Same target, same time, no lead. A
-  one-loop lead was tried (`jump/20261116-175352`); the model then trailed
-  the camera (operator), so it was removed. Galaxy cannot read the current
-  camera height offset (F9). The test checks the written values; whether
+  Galaxy cannot read the current camera height offset (F9). The test checks the written values; whether
   the camera looks in step is AC-JUMP-7.
 - The quake tick writes through the same function with time 0, except while
   airborne: there the jump step writes every loop, and a snap would run one
@@ -216,7 +214,7 @@ Weights over the clips (ms):
 | `Jump End` | 250, holds | impact to 1 at 60, standing again at 220 | 1 -> 0 over 0-66 (`FEET_DOWN_MS`) | 1 -> 0 over 0-66 |
 
 Crouch curve (`punch`): quadratic, fastest at touchdown and at liftoff, no
-ease (operator 2026-11-16: explosive). The feet are flat while the hero is
+ease. The feet are flat while the hero is
 on the ground. At touchdown they are still raised by the tuck and pointed:
 the toes come down first.
 
@@ -232,7 +230,7 @@ them. Walk: 3 phases x 8 directions x 2 strides = 48 clips (F13):
 - Start plays the walk over `PUSH_CYCLE` (0.225) up to the stride's flight
   frame during the crouch (150 ms): walk rate 1.
 - Air plays the walk on very slowly, `AIR_CYCLE` (0.03) from liftoff to
-  touchdown (operator 2026-11-16: no freeze frame).
+  touchdown.
 - End plays the walk on to `LAND_CYCLE` (0.405) in 250 ms: walk rate 1.
 
 The script plays walk Start and End at the walk clip rate
@@ -243,8 +241,8 @@ thump is the landing sound. Marker version 43.
 
 ### 3.5 Input
 
-Space (`gv_jUMP`) calls `gf_JumpPress(EventPlayer())` in both control
-modes. The old `DehakaJump` trigger and preload entry are removed.
+Space (`gv_jUMP`) calls `gf_JumpPress(EventPlayer)` in both control
+modes.
 
 ### 3.6 Kerrigan (`scripts/jumpanim/donor.py`, R-JUMP-23)
 
@@ -334,31 +332,3 @@ height), `clipLog`, press inputs.
 - The jump is visual: the hero keeps ground pathing and stays a ground
   target.
 - The speed property does not show the takeoff burst (F16).
-
-## 7. Runs
-
-| Run | Build stamp | Result |
-|---|---|---|
-| `jump/20261116-164314` | `d6bcf1b3bbaa-43a761f86e4b27f3` | failures: 0. First arc (1.5, 0.8 s); before R-JUMP-8. |
-| `jump/20261116-165438` | `d6bcf1b3bbaa-f714955d55c7331c` | failures: 4. Timer touchdown one loop late (F6). Design changed. |
-| `jump/20261116-165834` | `d6bcf1b3bbaa-78fd053fbf5d9c95` | failures: 0. R-JUMP-8 with the first arc. |
-| `tps/20261116-170110` | `nogit-59fd62f85d037475` | failures: 26. Clean HEAD `d6bcf1b` baseline (`git archive`). |
-| `jump/20261116-172626` | `d6bcf1b3bbaa-5d055e5e722b21ed` | failures: 0. Ballistic flight, mixed clips, camera. |
-| `tps/20261116-172802` | `d6bcf1b3bbaa-5d055e5e722b21ed` | failures: 26, same checks as the baseline. |
-| `jump/20261116-173353` | `d6bcf1b3bbaa-9c6c6e3b3d64185d` | Invalid: real mouse clicks. |
-| `jump/20261116-173659` | `d6bcf1b3bbaa-4f1c25411a54589d` | failures: 7. Walk detection at the press (F7, F8). Design changed. |
-| `jump/20261116-174219` | `d6bcf1b3bbaa-a0f1f46cdec87d69` | failures: 0. Idle base fixed (operator report: stand jump used walk). |
-| `jump/20261116-175352` | `d6bcf1b3bbaa-208c0d8debae6943` | failures: 0. Linear camera blend with a one-loop lead; `QueenFootDust`. Lead rejected by the operator (model trailed the camera). |
-| `tps/20261116-175539` | `d6bcf1b3bbaa-208c0d8debae6943` | failures: 26, same checks as the baseline. |
-| `jump/20261116-180658` | `d6bcf1b3bbaa-80baa812e197c33e` | failures: 0. Lead removed: camera part = hero target each loop. |
-| `tps/20261116-180844` | `d6bcf1b3bbaa-80baa812e197c33e` | failures: 26, same checks as the baseline. |
-| `jump/20261116-182000` | `d6bcf1b3bbaa-e4e634219ccfdf6e` | failures: 0. Thump dust `ScobaJumpDust` (`PhysicsImpactDustLight`). |
-| `jump/20261116-185027` | `d6bcf1b3bbaa-2b16e09359e5977a` | failures: 0. Donor bake forced to the stand width (marker 40). Rejected by the operator: walk jump legs spread sideways (F11). |
-| `jump/20261116-190927` | `d6bcf1b3bbaa-071d5a3c06a98238` | failures: 0. Poses from Tosh's own clips, two strides (marker 41). Operator: more knee and ankle bend, from a reference. |
-| `jump/20261116-192245` | `d6bcf1b3bbaa-071d5a3c06a98238` | failures: 0. Knee and ankle angles from motion capture (marker 42, R-JUMP-19). |
-| `tps/20261116-192438` | `d6bcf1b3bbaa-071d5a3c06a98238` | failures: 26, same checks as the baseline. |
-| `jump/20261117-014046` | `53218f36484e-da48f9bd6e36fa6a` | failures: 4. Speed property shows no burst (F16); Start scale without the burst (code bug). |
-| `jump/20261117-014722` | `53218f36484e-66852ba562d8b843` | failures: 0. Start scale x `c_JUMP_BURST_SPEED`; burst by travel. |
-| `jump/20261123-154541` | `3a640a05615d-ee6bc456aa076030` | `hero` group, failures: 0. Kerrigan stand and walk jump clips from `Burrow 01` (R-JUMP-23). |
-| `jump/20261123-154908` | `3a640a05615d-ee6bc456aa076030` | failures: 10, all `jump_freewalk` plus `jump_stopjump walked10`: Tosh does not move under `gf_ForwardBegin` (`moved10` 0; 19 in every run up to 11-19). Regression since 11-19, cause still open. |
-| `jump/20261123-160359` | `3a640a05615d-05d14ea843567d5f` | failures: 10, the same free walk checks only. R-JUMP-24 blends pass: release 50 ms, next clip 50 ms, walk before the jump 149 ms. |

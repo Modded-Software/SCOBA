@@ -10,23 +10,19 @@ Implements REQ-AIR-CREEP.
     liberty.sc2campaign, which VoidStory does not load.
   - Both have `Height` 72 and the attribute `User1`.
   - Speed and acceleration:
-    - Mutalisk: 12 and 10.5, 3x stock (stock 4 and 3.5, void.sc2mod; 2x,
-      then 1.5x by the operator 2026-11-17).
+    - Mutalisk: 12 and 10.5, 3x stock (stock 4 and 3.5, void.sc2mod).
     - Wraith: 22.5 and 15.75, 6x stock (stock 3.75 and 2.625,
-      swarm.sc2campaign; 2x, then 3x by the operator 2026-11-17).
+      swarm.sc2campaign).
   - `Sight` covers the weapon range (Mutalisk 60, Wraith 60). The weapon
     filter needs `Visible`.
   - Each has one SCOBA weapon.
 - **Weapons** (`WeaponData.xml`):
   - `SCOBAAirGlaive` has parent `GlaiveWurm` and effect `GlaiveWurm`.
-    `Range` is 60 and `MinScanRange` is 100 (stock 3 and 5; 20x: 5x, then
-    4x by the operator 2026-11-17).
+    `Range` is 60 and `MinScanRange` is 100 (stock 3 and 5).
   - `SCOBAWraithA` has parent `MengskWraithA` and effect
     `MengskWraithAPersistent`. `Range` is 60 and `MinScanRange` is 60
-    (stock 5 and 5). It was 20x (100), then cut to the glaive range by the
-    operator 2026-11-17.
-  - Wraith missiles fly at 48, 2x the map's `MissileDefault` speed (24)
-    (operator 2026-11-17).
+    (stock 5 and 5).
+  - Wraith missiles fly at 48, 2x the map's `MissileDefault` speed (24).
     - The mover is `SCOBAWraithMissile` (`MoverData.xml`, parent
       `MissileDefault`).
     - `SCOBAWraithA` keeps the stock launch effects, so its missiles are the
@@ -48,13 +44,13 @@ Implements REQ-AIR-CREEP.
   - An actor whose parent is a concrete actor is not created
     (`validate_pod_actor`), so the parents are templates.
 - **Inherited weapons**: a data child keeps its parent's weapons. An indexed
-  replace or remove in the child did not take effect (aircreep/20261117-164144,
-  -164529). `gf_AirCreepCreate` removes `GlaiveWurm`, `MengskWraithA` and
+  replace or remove in the child does not take effect.
+  `gf_AirCreepCreate` removes `GlaiveWurm`, `MengskWraithA` and
   `MengskWraithG` with `UnitWeaponRemove`.
   - The removal shows one game tick later. Until then the unit stays hidden,
-    because a stock glaive fired in that tick (aircreep/20261117-164924).
+    because a stock glaive fired in that tick.
   - Pausing the unit does not work: a paused unit keeps its weapons
-    (aircreep/20261117-165253).
+
 
 ## Script (`src/SCOBA.SC2Map/scripts/app/systems/air_creep.galaxy`)
 
@@ -88,22 +84,20 @@ Implements REQ-AIR-CREEP.
 - **Birth** (`gf_AirCreepCreate`, R-AIR-17):
   - Each Mutalisk plays its `Birth` clip on the default slot once it is
     shown (it is hidden while its stock weapon is removed). Wraiths do not.
-  - [tested] `aircreep/20261120-204804` `ac_wave_zerg`: `births` 10 of 10
+  - [tested] `ac_wave_zerg`: `births` 10 of 10
     made, engine clip length in the slot 1.39 s. Negative, `ac_wave_terran`:
     `births` 0, length 0. How the clip looks: operator check.
-- **First wave in the first S7** (R-AIR-7, operator 2026-11-20): see
-  Schedule. The 2 s first-wave delay is removed. The run below is the
-  earlier 45 s setting (S6); the 51 s setting is not run yet. At height
-  72 the Mutalisks are 40 degrees off the S6 view axis (half field of
-  view 19) and 25 degrees off the S7 axis (half 40).
-  [tested] `aircreep/20261120-221830` `ac_timer`, `failures: 0`: Zerg waves
-  at 45.19 s and 65.19 s, Terran at 55.19 s and 75.19 s; negative: no wave
-  and no unit before (0 at 5 s after the old first slot). Not tested: that
-  the wave is in the S6 frame in a live intro.
-- **Open** (2026-11-20): `ac_route_zerg patrol turns back to X Top` fails
-  (`aircreep/20261120-214010`, `-214811`): the Mutalisk stands at X Bottom
-  and loses life (120 to 25). The attacker is not identified. Last pass:
-  `aircreep/20261117-170156`.
+- **First wave in the first S7** (R-AIR-7): see Schedule. No 2 s
+  first-wave delay. At height 72 the Mutalisks are 40 degrees off the S6
+  view axis (half field of view 19) and 25 degrees off the S7 axis (half
+  40). [tested] `ac_timer` Zerg waves at 45.19 s and 65.19 s, Terran at
+  55.19 s and 75.19 s; negative: no wave and no unit before. Not tested
+  on the 51 s setting, and that the wave is in the S6 frame in a live
+  intro.
+- **Open**: `ac_route_zerg patrol turns back to X Top` fails: the Mutalisk
+  stands at X Bottom and loses life (120 to 25). The attacker is not
+  identified.
+
 - **Balance** (`gf_AirCreepBalance`, R-AIR-16):
   - At the start of each wave, before any unit is made, it counts the live
     air creeps: the spawning side's (`gf_AirCreepAlive`) and the enemy's.
@@ -132,8 +126,7 @@ Implements REQ-AIR-CREEP.
     `gv_airCreepTimer` starts, one shot, real time:
     `c_INTRO_S7_START` (50 s, generated from the shot table) +
     `c_AIR_CREEP_FIRST_LEAD` (1 s). Nothing spawns at 0 s. The
-    same trigger then runs one early wave of each side (operator
-    2026-11-20): Mutalisks after `c_AIR_CREEP_EARLY` (5 s, real time),
+    same trigger then runs one early wave of each side (operator): Mutalisks after `c_AIR_CREEP_EARLY` (5 s, real time),
     Wraiths at twice that (10 s). The balance rule applies: the Mutalisks
     see no air creeps (8 to 12), the Wraiths see them and are behind (8).
     An early wave is skipped while `gt_AirCreepTick` is disabled (the
@@ -154,8 +147,8 @@ Implements REQ-AIR-CREEP.
 
 ## Known side effects
 
-- Zerg spore crawlers shoot air units in range. In aircreep/20261117-170156
-  a SporeCrawler hit the harness Banshee; the run records such shots as
+- Zerg spore crawlers shoot air units in range.
+  A SporeCrawler hit the harness Banshee; the run records such shots as
   `otherHits`. Whether spore crawlers hit patrolling Wraiths is not tested.
 - Sight 60 also widens what Kerrigan and Tosh see near the air creeps.
 - Tosh owns the Wraiths. Whether the player can select them is an operator

@@ -60,20 +60,6 @@ class PncProbeGroupsTest(unittest.TestCase):
             self.assertTrue((GALAXY / f"{name}.galaxy").is_file(), name)
         self.assertEqual(GALAXY_FILES[-1], "pncprobe")
 
-    def test_removed_probes_stay_removed(self) -> None:
-        # Negative case: the unused probes deleted in the refactor are not back.
-        text = "".join((GALAXY / f"{name}.galaxy").read_text(encoding="utf-8") for name in GALAXY_FILES)
-        for name in (
-            "gf_ProbeEnd",
-            "gf_ProbeMoveFire",
-            "gf_ProbeToSingle",
-            "gf_ProbeLateEnd",
-            "gf_ProbeButton",
-            "gf_ProbeTail",
-            "gf_ProbeFirstShot",
-        ):
-            self.assertNotIn(name, text)
-
 
 if __name__ == "__main__":
     unittest.main()

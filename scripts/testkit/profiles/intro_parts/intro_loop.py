@@ -20,7 +20,6 @@ SEED_TERRAN, SEED_ZERG = 5, 10
 CLOCK_RUN_100 = 500  # the game clock runs more than 5 s from t0 to t6
 CUTS = 10  # cuts read in the rhythm scenario
 BEAT_TOL_MS = 40  # a cut within this of the beat grid
-OLD_LOOP_MS = 72000  # the old 72 s loop, off the grid
 START_TO_X10 = 160  # x10: each group starts more than 16 cells back from the X
 FIGHT_MAX_MS = 640 * 62  # the fight starts within 640 loops
 
@@ -127,10 +126,6 @@ def check_rhythm(checks: Checks) -> None:
             abs(got[k] - ideal[k]) <= BEAT_TOL_MS,
             f"ms={got[k]} want={ideal[k]:.0f}",
         )
-    # Negative: the old 72 s loop was off the grid.
-    if len(got) >= CUTS:
-        last = got[CUTS - 1]
-        _report(checks, f"{s} not the old 72 s loop", abs(last - OLD_LOOP_MS) > BEAT_TOL_MS, f"ms={last}")
 
 
 def check_wrap(checks: Checks) -> None:

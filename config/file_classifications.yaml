@@ -169,3 +169,12 @@ files:
   res/audio/ScobaToshShot2.wav:
     class: binary
     owner: sc2
+  assets/ui/minimap-border-source.dds:
+    class: binary
+    owner: sc2
+  res/audio/ScobaBulletTime.wav:
+    class: binary
+    owner: sc2
+  res/audio/ScobaBulletTimeVinyl.wav:
+    class: binary
+    owner: sc2

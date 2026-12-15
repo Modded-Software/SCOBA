@@ -41,7 +41,9 @@ from . import (
     waterprobe,
 )
 from .baseai import spec as baseai_spec
+from .bullettime import spec as bullettime_spec
 from .defenses import spec as defenses_spec
+from .itemprobe import spec as itemprobe_spec
 from .loot import spec as loot_spec
 from .pncprobe import spec as pncprobe_spec
 from .progress import spec as progress_spec
@@ -90,6 +92,8 @@ PROFILE_MODULES: dict[str, ModuleType] = {
     "unitscale": unitscale_spec,
     "weapons": weapons_spec,
     "loot": loot_spec,
+    "itemprobe": itemprobe_spec,
+    "bullettime": bullettime_spec,
 }
 
 

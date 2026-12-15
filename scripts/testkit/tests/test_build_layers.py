@@ -170,12 +170,12 @@ class ShapeTests(unittest.TestCase):
         names = [step.name for step in ASSETS.steps]
         first_generator = min(names.index(name) for name in ("hero rigs", "slow deaths", "back faces"))
         self.assertLess(names.index("stock models"), first_generator)
-        self.assertEqual(len(GENERATORS), 5)
+        self.assertEqual(len(GENERATORS), 6)
         for entry in STOCK_ENTRIES:
             # Casc paths: lower case, backslashes. Another spelling is a missing key.
             self.assertEqual(entry, entry.lower(), entry)
             self.assertNotIn("/", entry)
-            self.assertTrue(entry.endswith(".m3"), entry)
+            self.assertTrue(entry.endswith((".m3", ".m3a")), entry)
 
     def test_stage_stops_after_finish(self) -> None:
         self.assertEqual(PIPELINE.through("finish").ids, ORDER[: ORDER.index("finish") + 1])

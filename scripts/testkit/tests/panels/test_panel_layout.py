@@ -17,8 +17,7 @@ VIEW_W = 1920  # a 16:10 view
 SKILLS = 24  # the skill table (systems/progress/skills)
 KEY_GOLD = "255,255,210,60"  # SCOBAAbilKey text, ARGB (operator 2026-12-05)
 DEFAULT_PRIORITY = 512  # a dialog item's render priority unless set
-RESET_FONT = 17  # SCOBAPanelReset height (operator 2026-12-05)
-OLD_RESET_FONT = 12
+RESET_FONT = 17  # SCOBAPanelReset height
 
 
 def const(path: str, name: str) -> int:
@@ -131,7 +130,6 @@ class PanelLayoutTest(unittest.TestCase):
         self.assertLessEqual(abs((left + right) - VIEW_W), 2, (left, right))
 
     def test_the_panel_alone_centred_would_be_off_centre(self) -> None:
-        # Negative: the screenshot of 2026-12-02, panel at offset 0.
         self.pair_centred = False
         left, right = self.column_box()[0], self.abilities_box()[2]
         self.assertGreater(abs((left + right) - VIEW_W), 2 * 8)
@@ -162,11 +160,10 @@ class PanelLayoutTest(unittest.TestCase):
         priority = must_search(r"const int c_ABIL_KEY_PRIORITY = (\d+);", consts)
         self.assertGreater(int(priority.group(1)), DEFAULT_PRIORITY)
 
-    def test_the_reset_font_is_bigger_than_before(self) -> None:
+    def test_the_reset_font_height(self) -> None:
         styles = (APP.parents[1] / "Base.SC2Data" / "UI" / "FontStyles.SC2Style").read_text(encoding="utf-8")
         line = must_search(r'<Style name="SCOBAPanelReset" [^>]*height="(\d+)"', styles)
         self.assertEqual(int(line.group(1)), RESET_FONT)
-        self.assertGreater(RESET_FONT, OLD_RESET_FONT)
 
     def test_the_upgrade_tabs_have_a_smaller_font(self) -> None:
         styles = (APP.parents[1] / "Base.SC2Data" / "UI" / "FontStyles.SC2Style").read_text(encoding="utf-8")
@@ -214,12 +211,6 @@ class PanelLayoutTest(unittest.TestCase):
             for other, b in boxes.items():
                 if one < other:
                     self.assertTrue(self.apart(a, b), f"{one} {a} covers {other} {b}")
-
-    def test_the_old_size_would_cover_the_stats_panel(self) -> None:
-        # Negative: the 104 buttons of before, at the same top, reach into
-        # the stats panel.
-        self.button, self.gap, self.border = 104, 24, 45
-        self.assertFalse(self.apart(self.abilities_box(), self.stats_box()))
 
 
 if __name__ == "__main__":

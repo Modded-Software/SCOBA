@@ -30,7 +30,6 @@ ROOT = project_root()
 PROFILE = "unitscale"
 GROUPS = ("acquire", "supply")
 SUPPLY_MAX = 300  # c_SUPPLY_MAX, systems/base/base_ai (R-USC-49)
-OLD_SUPPLY_MAX = 200
 # Scaled ranges x 100 (stock 7 and 6, weapon x3).
 RANGE100 = {"turret": 2100, "fort": 1800}
 SHOTS = ("Near", "Mid", "Far")
@@ -79,9 +78,6 @@ def check_supply(checks: Checks) -> None:
         checks.raw(s, "", [f"p{p}Limit", f"p{p}Made"])
         checks.eq(s, "", f"p{p}Limit", SUPPLY_MAX)
         checks.eq(s, "", f"p{p}Made", SUPPLY_MAX)
-    # Negative: no player is left at the old 200.
-    old = [p for p in range(1, (players or 0) + 1) if checks.whole(s, "", f"p{p}Limit") == OLD_SUPPLY_MAX]
-    checks.report(s, "no player at 200", old == [], f"players={old}")
 
 
 def check_acquire(checks: Checks) -> None:

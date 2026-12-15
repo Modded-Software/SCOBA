@@ -136,8 +136,7 @@ def birth_follow(checks: Checks, s: str, ground: float | None) -> list[tuple[int
     _report(checks, f"{s} fall sampled", len(rows) >= FALL_ROWS, f"rows={len(rows)}")
     if not rows:
         return rows
-    # Stock drop: the unit is never lifted; the model falls (negative of
-    # the old design, a landed pod carried down in the air).
+    # Stock drop: the unit is never lifted; the model falls.
     lifted = [(ms, h - ground) for ms, h, *_ in rows if abs(h - ground) > UNIT_GROUND_H100]
     _report(checks, f"{s} pod unit stays on the ground", not lifted, f"lifted={lifted[:3]}")
     # The engine camera target is right only in the pan's loop (F6): the
@@ -190,13 +189,13 @@ def birth_follow(checks: Checks, s: str, ground: float | None) -> list[tuple[int
     off_arm = [(r[0], r[7]) for r in rows[1:] if not lo - ARM_TOL_100 <= r[7] <= hi + ARM_TOL_100]
     grows = [(a[0], b[0]) for a, b in itertools.pairwise(rows[1:]) if b[7] > a[7] + CAM_STEP_100]
     # Raw only: the engine target reads right only in a loop that issues a
-    # pan, (12, 8) between (T26; herodrop/20261118-181813, with mouse-relative
-    # off). That the view rides the pod is an operator check.
+    # pan, (12, 8) between (T26, with mouse-relative off). That the view
+    # rides the pod is an operator check.
     print(f"{s} raw camera target per loop={[(r[0], r[3], r[4]) for r in rows]}")
     print(f"{s} raw arm per loop={[(r[0], r[7]) for r in rows]}")
     _report(checks, f"{s} camera arm in range", not off_arm, f"want={int(lo)}..{int(hi)} off={off_arm[:4]}")
     _report(checks, f"{s} camera arm never grows", not grows, f"grows={grows[:3]}")
-    # Negative of the old design: no pod height in the camera height offset.
+    # No pod height in the camera height offset.
     lifted_cam = [(r[0], r[2] - base) for r in rows if abs(r[2] - base) >= ROOT_TOL_100]
     _report(checks, f"{s} no pod height in the camera", not lifted_cam, f"off={lifted_cam[:4]}")
     rises = [(a[0], b[0]) for a, b in itertools.pairwise(rows) if b[2] > a[2] + CAM_STEP_100]

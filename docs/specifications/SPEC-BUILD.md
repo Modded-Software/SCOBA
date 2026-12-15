@@ -1,6 +1,6 @@
 # SPEC-BUILD: The Map Build
 
-**Date:** 2026-12-08
+
 **Requirements:** `docs/requirements/REQ-BUILD.md`
 **State:** P1 to P5 done but for R-BLD-23 (partly). The layered design of
 section 7 (R-BLD-50 to 55): R0 to R5 done; the in-game runs (AC-BLD-6) and
@@ -38,7 +38,7 @@ Runs named here: `p3`, `p5`, `v1` and `v2`, section 6.3.
 
 ## 2. Findings
 
-What the build did on 2026-12-07, before this change. Evidence: the files
+Build facts that the design starts from. Evidence: the files
 named, and the baseline runs of 6.1.
 
 | ID | Finding | Evidence |
@@ -47,8 +47,8 @@ named, and the baseline runs of 6.1.
 | F2 | Manifest: one subshell and one `sha256sum` per file, 4.2 s. | `build.sh` 76-83 |
 | F3 | The stamp is written after the line endings, with `newline="\n"`: `build_stamp.galaxy` is the one LF text file of the map. | `build-stamp.py` 79 |
 | F4 | Stock models: 13 `extract_model` calls, each a new Python interpreter running `sc2res.py extract` and a stormex start, about 0.85 s each. Five generators, five temporary folders, two copies of `extract_root()`. `mapgen/unitscale/apply.py` already extracts in one batch (`hdtex.sc2.casc.Casc`). | `character_anim_assets.py` 425-442, gaps in `expand_unbuf.txt` |
-| F5 | The six asset generators (`character_anim_assets`, `slow_death_assets`, `skybox_flip`, `footfall.fx`, `model_backfaces`, `skybox_rotate`) skip when a version marker is in the map, with a `force` switch. The build copies a fresh source, so the guard never fires in a build; the markers ship in the map; their `main()` command lines have no make target. The markers of the placement steps (`.flora`, `.rim_falls`, ...) carry reports that tests and later steps read: they stay (P2). R3 removed them (7.5). | marker list in 6.1 |
-| F6 | `src/SCOBA.SC2Map` holds ignored, stale generator output: `Assets/Units/*/*SCOBA.m3` (2026-11-11) and `.character_anim_assets` (`1`). `shutil.copytree` copies them into every build, and the stamp hashes them. | `git status --ignored`, `.gitignore` 14-15 |
+| F5 | The six asset generators (`character_anim_assets`, `slow_death_assets`, `skybox_flip`, `footfall.fx`, `model_backfaces`, `skybox_rotate`) skip when a version marker is in the map, with a `force` switch. The build copies a fresh source, so the guard never fires in a build; the markers ship in the map; their `main()` command lines have no make target. The markers of the placement steps (`.flora`, `.rim_falls`...) carry reports that tests and later steps read: they stay (P2). | marker list in 6.1 |
+| F6 | `src/SCOBA.SC2Map` holds ignored, stale generator output: `Assets/Units/*/*SCOBA.m3`  and `.character_anim_assets` (`1`). `shutil.copytree` copies them into every build, and the stamp hashes them. | `git status --ignored`, `.gitignore` 14-15 |
 | F7 | The HD texture pack builds the game's model index (22278 model files) twice in one build. | `hdtex.sc2.modelindex` lines in the build log |
 | F8 | The validation takes 20.6 s, a sixth of the build. Its parts are measured in 6.2. | baseline |
 | F9 | Four copies of the build sequence: `build.sh` (bash), `expand_map.py` (with its own unused swap, `swap_in`), `testkit/hdbake_prep.build_map` (subprocesses), `make map-stage`. | files named |
@@ -120,9 +120,8 @@ module holds what the step does. It does not know where it runs.
 | `validate` | The checks of `mapbuild/validate.py` | structure, data, models, HD textures, world, flora, features, stamp |
 | `publish` | The swap into `$SC2_BUILT_MAP` | swap, stamp record |
 
-Two moves against the old order: the minimap went to the end of `terrain`;
-the dot, flag and hurt textures went after the catalog edits. The manifest
-of 6.2 shows the moves change no byte.
+The minimap runs at the end of `terrain`; the dot, flag and hurt textures
+run after the catalog edits.
 
 The engine ground check reads the switch of its step
 (`pipeline.switched_off("SYNC_HEIGHT")`): a build with
@@ -163,13 +162,13 @@ Gone: `scripts/build.sh`, `expand_map.py`, `expand_helpers.py`,
   <folder>` and its texture store (R-BLD-7).
 - `SC2_BUILD_PROFILE=1 scripts/playtest.sh build` writes one cProfile file
   per step into `$SC2_OUT/build-profile`; `make build-profile-report
-  ARGS="<step> ..."` prints the heaviest calls (F19).
+  ARGS="<step>..."` prints the heaviest calls (F19).
 
 ### 3.5 Launch dialog
 
 The `launch` action's build steps are the layers of 3.2, started by the
 marker `layer <id>: <title>` (R-BLD-30). The step name is the layer
-title. `launchui/tests/markers_test.js` reads the `Layer(...)` entries of
+title. `launchui/tests/markers_test.js` reads the layer entries of
 `layers.py` and fails when ids, order, titles or markers differ.
 `test_build_layers.py` tests the pipeline itself: markers, switches, step
 times, a failing step, duplicate names. The first-run estimates are the
@@ -185,19 +184,19 @@ times of 6.3 (R-BLD-31).
 | P4 | Launch dialog steps and their test; entries | `test_build_layers.py`, dialog tests |
 | P5 | Measure after (6.3), docs, every gate | AC-BLD-1 to 4 |
 | R0 | Trace every step's file access; the dependency table (7.1) | trace of a full build |
-| R1 | One ground offset as a value; steps that read final values moved first; the document module | manifest diff explained (7.7) |
+| R1 | One ground offset as a value; steps that read final values moved first; the document module | manifest diff explained in the reports |
 | R2 | Every step declares its access; the checker | 0 undeclared |
-| R3 | No markers; reports beside the map; values in the context | manifest diff explained (7.7) |
-| R4 | Loose step modules into packages; step command lines get a make target or go | 7.8; manifest equal |
+| R3 | No markers; reports beside the map; values in the context | manifest diff explained in the reports |
+| R4 | Loose step modules into packages; step command lines get a make target or go | 7.7; manifest equal |
 | R5 | The access check as a host test on the fresh build's trace | `test_build_access.py`, a mutation |
 | run | Every in-game profile on the layered build | AC-BLD-6, open |
 | R6 | Caching between builds, after the in-game runs | open |
 
 ## 5. Risks
 
-- A step that depends on an earlier step's result: R1 moved the Psi
-  Destroyer scale and the doodad lift right after the props, so the water
-  features, rim falls and border trees read final values and no marker.
+- A step that depends on another step's result: the Psi Destroyer scale
+  and the doodad lift run after the props, so the water features, rim
+  falls and border trees read final values and no marker.
 - Moving steps between layers: each move is checked against the manifest.
 - The source copy needs git. The repository always has it; the build fails
   with the reason when git fails.
@@ -206,7 +205,7 @@ times of 6.3 (R-BLD-31).
 
 ### 6.1 Before
 
-Machine: the operator's workstation, 2026-12-07, no game running, two runs
+Machine: the operator's workstation, no game running, two runs
 of `scripts/playtest.sh build` back to back. Phase times from the time of
 each output line.
 
@@ -219,8 +218,7 @@ each output line.
 | validate | 20.5 | 20.6 |
 | **total** | **117.0** | **117.0** |
 
-Manifest sha256 of both runs:
-`97b0a19d4ef03cc457f755e8f9355fe2be8dd678f3259a0cca0e740d41234c69`.
+The manifest sha256 matched for both runs.
 
 Inside the expand phase (unbuffered rerun, gaps over 0.5 s): 14.9 s before
 the first line (copy, terrain, data steps, unit scale deaths), the 13 model
@@ -228,7 +226,7 @@ extractions of F4, the HD texture pack about 33 s with two model indexes.
 
 ### 6.2 Step profile
 
-After P1, 2026-12-07, one run of `scripts/playtest.sh build`: 96.2 s wall,
+After P1, one run of `scripts/playtest.sh build`: 96.2 s wall,
 95.5 s in the pipeline. Steps under 0.5 s are left out.
 
 | Layer | Total (s) | Steps over 0.5 s (s) |
@@ -248,17 +246,17 @@ Against 6.1: line endings 14.2 s to 0.02 s (F1, one process), manifest
 process, the map script read once).
 
 Manifest against 6.1: every file equal but `BuildStamp.txt` and
-`scripts/app/core/build_stamp.galaxy`. The galaxy file is CRLF now (F3).
+`scripts/app/core/build_stamp.galaxy`. The galaxy file is CRLF (F3).
 The stamp digest hashes the git-listed files only (F6). F6 shows in no other
 file: the build writes the ignored `*SCOBA.m3` files of `src` new under the
 same names.
 
 ### 6.3 After
 
-2026-12-08, same machine, no game running. Run `v1`:
+Same machine, no game running. Run `v1`:
 `scripts/playtest.sh build`, 81.4 s wall. Run `v2`: the build of
 `scripts/playtest.sh host-tests`. Pipeline times from `build times`. Runs
-`p3` and `p5` (2026-12-07) are before the hero model loads were shared.
+`p3` and `p5` are the two earlier runs.
 
 | Layer | 6.2 (s) | `p3` (s) | `p5` (s) | `v1` (s) | `v2` (s) |
 | --- | --- | --- | --- | --- | --- |
@@ -276,14 +274,12 @@ same names.
 Against 6.1: 117.0 s to 81.4 s wall, 30 % less (AC-BLD-3).
 
 - Assets 21.4 s to about 11.5 s: one extraction of the 13 stock files,
-  1.37 s (F4); the slow death step no longer writes its 3000-line particle
-  dump.
+  1.37 s (F4); the slow death step writes no 3000-line particle dump.
 - Finish 34.4 s to 31.7 s: the game's model index and the terrain index are
   read once (F7, F20).
 - Validate 17.2 s to 13.7 s: each hero model is loaded once (F8).
 
-Manifest sha256 of `p3`, `p5`, `v1`, `v2` and the P2 run:
-`c1fa2e9a46db9604b9bb9804d74f0848fa68833f3f8cf463169817f1fff02e30`.
+The manifest sha256 matched for all those runs.
 Against 6.1: `BuildStamp.txt` and `build_stamp.galaxy` (6.2), and the five
 generator markers gone (F5: `.character_anim_assets`, `.slow_death_assets`,
 `.skybox_flip`, `.footfall_fx`, `.model_backfaces`). Every model file is
@@ -304,9 +300,7 @@ F8, the validation (profiled with F19; cProfile about doubles the times):
 
 ## 7. Layered design (R0 to R6)
 
-The operator, 2026-12-08: P1 to P5 fixed the step order but kept one
-shared folder that every step edits in place. R-BLD-50 to 55 ask for a real
-layered design. Byte-equal output is not required; every manifest change is
+R-BLD-50 to 55 ask for a layered design. Byte-equal output is not required; every manifest change is
 listed in 7.7 with its cause.
 
 ### 7.1 What the steps shared (R0)
@@ -386,48 +380,25 @@ clears it at its start. After the run it writes what each step returned as
 `steps.json`. Tools and tests read published values with
 `read_placed(map)`, `cine_grass_rows(map)` and `built_inputs(map)`.
 
-### 7.7 Manifest changes
+### 7.7 Packages and command lines (R4)
 
-| Phase | Manifest sha256 | Change against the phase before |
-| --- | --- | --- |
-| P2 to P5 | `c1fa2e9a…02e30` | (6.3) |
-| R1 ground | `2ff644e4…389afc` | `Objects`: 3428 doodads differ in z by 0.0002 to 0.0006, none in x or y (one offset instead of one per step). Through them: `WaterData.xml`, `flora_crush.galaxy`, `t3SyncHeightMap`, and the reports `.rim_falls`, `.water_features`, `cinematic_expansion_report.txt`. |
-| R1 reorder | `7c521fe6…60c42` | Reports only: `.doodads_lifted` (409 lifted, 717 before: the lift now runs before the steps that place their own doodads at final height), `.rim_falls` (heights rounded at the second decimal). `Objects` equal. |
-| R1 document, R2, R5 | `7c521fe6…60c42` | none |
-| R3 | `00005394…659ee0` | Removed from the map: 13 markers (`.cinematic_expansion`, `.doodads_lifted`, `.flora`, `.props_expanded`, `.psi_destroyer_scaled`, `.psi_destroyer_slowed`, `.resources_applied`, `.rim_falls`, `.scaled_footprints`, `.spore_scaled`, `.trees_sunk`, `.unit_scale`, `.water_features`) and 5 reports (`base_sites_report.txt`, `cinematic_expansion_report.txt`, `flora_report.txt`, `footprint_report.txt`, `unit_scale_report.txt`). Every other file equal. |
-| R3, rest of R-BLD-52 | `00005394…659ee0` | none |
+Every step module lives in `scripts/mapgen/` (R-BLD-55). The hero rig assets
+live in `scripts/heroanim/assets.py`.
 
-The reports beside the map hold the same text as before, LF. Checked:
-`rim_falls_report.txt` and `water_features_report.txt` equal the old
-`.rim_falls` and `.water_features` byte for byte; the base sites, flora,
-footprint and unit scale reports equal the old ones once CR is removed. The
-cinematic report differs from the oldest staged copy (`stage-base`, before
-R1) only in z, by the R1 change; its z values equal the grass in `Objects`.
+The build runs `attack_cooldown_link`, `water_splashes`,
+`strip_gui_triggers`, `bootstrap_galaxy` and `doodad_occlusion` directly;
+they have no separate apply command.
 
-### 7.8 Packages and command lines (R4)
-
-Every step module lives in a package (R-BLD-55):
-
-| Was | Now |
+| Task | Command line |
 | --- | --- |
-| `attack_cooldown_link.py`, `water_splashes.py`, `strip_gui_triggers.py`, `bootstrap_galaxy.py` (data layer) | `mapgen/` |
-| `props_expand.py`, `cinematic_expansion.py` (world), `doodad_occlusion.py` (finish) | `mapgen/` |
-| `slow_death_assets.py`, `skybox_flip.py` (assets) | `mapgen/` |
-| `character_anim_assets.py` (assets: the hero rigs) | `heroanim/assets.py` |
+| Rewrite `silhouette_models.json` | `doodad_occlusion --refresh` |
+| Cinematic expansion (R-INTRO-26) | `make cinematic-expansion` |
+| Water splash audit | `make water-splash-audit` |
+| Write the empty tables in `src/` (`mapgen.resources.build`, `flora.crush`, `flora.gates`) | `make src-empty-tables` |
+| Squad attack status | `make squad-attack-units` |
+| WASD hotkeys | `make wasd-hotkeys` |
+| Unit scale | `make unit-scale` |
 
-Command lines of steps:
-
-| Command line | Now |
-| --- | --- |
-| `attack_cooldown_link`, `water_splashes`, `strip_gui_triggers`, `bootstrap_galaxy`: apply to a map | gone; the build runs them |
-| `doodad_occlusion`: apply to a map | gone |
-| `doodad_occlusion --refresh`: rewrite `silhouette_models.json` | `make silhouette-models` |
-| `cinematic_expansion` | `make cinematic-expansion` (R-INTRO-26) |
-| `audit_water_splashes.py` | `make water-splash-audit` |
-| `mapgen.resources.build`, `flora.crush`, `flora.gates`: the empty tables in `src/` | `make src-empty-tables` |
-| `squad_attack_status`, `wasd_hotkeys`, `unitscale` | unchanged: `make squad-attack-units`, `wasd-hotkeys`, `unit-scale` |
-
-`make src-empty-tables` rewrote the four tables with no byte changed (the
-build stamp stayed `b9c12a2e37fd76a2`). Host tests now hold each `src/`
-empty table equal to its generator (`test_flora_crush`, `test_lane_gates`,
-`test_resources`; `test_zones` had one).
+Host tests hold each `src/` empty table equal to its generator
+(`test_flora_crush`, `test_lane_gates`, `test_resources`; `test_zones` has
+one).

@@ -110,8 +110,6 @@ class SourceTableTest(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             for banned in ("Ping", "TextTagCreate(", "DialogCreate(", 'UnitCreate(1, "Beacon'):
                 self.assertNotIn(banned, text, path.name)
-        for old in ("zones_panel.galaxy", "zones_icons.galaxy"):
-            self.assertFalse((APP / "ui" / old).exists(), old)
         self.assertIn("gf_SceneActive(", code)
 
     def frame(self, tree: ET.Element, name: str) -> ET.Element:

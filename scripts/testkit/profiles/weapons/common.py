@@ -36,6 +36,8 @@ RAW = (
     "HeroIsTosh",
     "AmmoText",
     "ClipText",
+    "AmmoString",
+    "ClipString",
     "Shown",
     "Pulse",
     "Hooked",

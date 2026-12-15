@@ -1,6 +1,6 @@
 # SPEC-PROGRESSION: hero start values, XP, stats, wallet
 
-Implements [REQ-PROGRESSION](../requirements/REQ-PROGRESSION.md).
+Implements docs/requirements/REQ-PROGRESSION.md.
 
 The map code of this spec that is a system of its own is one folder,
 `scripts/app/systems/progress/`: `xp`, `skills`, `hero_save`, `kill_line`,
@@ -14,8 +14,7 @@ panels are in `ui/`.
 
 - `Tosh`, `Kerrigan` (the parents of `ToshSCOBA`, `KerriganSCOBA`):
   `LifeStart`, `LifeMax`, `EnergyStart`, `EnergyMax` = 100.
-- The custom Viking hero pair is removed (operator 2026-12-07). The Alt+3
-  SCV and Alt+4 Viking are stock units with stock start values.
+- The Alt+3 SCV and Alt+4 Viking are stock units with stock start values.
 
 ## 2. XP (`systems/progress/xp.galaxy`)
 
@@ -44,17 +43,15 @@ panels are in `ui/`.
   in `core/constants.galaxy`, returns `level x c_XP_LEVEL_STEP` (300). A
   level below 1 costs as level 1. Callers: `gf_AwardExperience` and
   `gf_XpBarRefresh` (`systems/progress/xp.galaxy`), the HUD bar
-  (`ui/player_bars.galaxy`) and the first bar (`app/init.galaxy`). Was
-  `level x 298 + 2^level`, worked out in each place; at level 31 the
-  `2^level` part would also pass what a whole number holds. A save of
-  before: O-PROG-29. No code handles it: the load keeps the level and the
-  XP, and the award loop turns XP at or above the cost into levels.
+  (`ui/player_bars.galaxy`) and the first bar (`app/init.galaxy`). A save
+  from the earlier formula: O-PROG-29. The load keeps the level and the XP,
+  and the award loop turns XP at or above the cost into levels.
 - Test, group `xp`, scenario `xp_curve` (`gf_PgXpCurve`): unit test of
   `gf_XpLevelCost` at levels 1 to 30, each `level x 300`; the sum over
   levels 1 to 29 is 130,500. Then `gf_AwardExperience` itself: 299 XP at
   level 1 gives no level and 1 more gives level 2; 8699 XP at level 29
   gives no level and 1 more gives level 30; 130,500 XP at level 1 ends at
-  level 30 with 0 XP. Negative: no cost from level 3 on is the old one;
+  level 30 with 0 XP. Negative: no two levels share a cost;
   130,499 XP ends at level 29, one short. Not tested: a save of before
   (O-PROG-29).
 
@@ -68,11 +65,10 @@ Stat rows (`core/constants.galaxy`): `c_STAT_LIFE` 0, `c_STAT_LIFE_REGEN` 1,
 
 - `gf_StatValue(player, stat)`: the data value (`c_unitPropNormal`) plus
   `c_STAT_PERCENT_STEP` percent of it per point (R-PROG-10). HP regen:
-  `c_STAT_REGEN_BASE` (1 HP/s) plus the hero's max HP now x 0.1 % x points
+  `c_STAT_REGEN_BASE` (1 HP/s) plus the hero's max HP x 0.1 % x points
   (R-PROG-11). The divisions come last: a fixed keeps 1/4096.
-- The script owns HP regen. The `UnitDirectControl` behavior no longer adds
-  life regen (it added 2 HP/s; the panel read `2.00 /s` at 0 points,
-  operator 2026-11-30).
+- The script owns HP regen. The `UnitDirectControl` behavior adds no
+  life regen.
 - `gf_StatApply(player, stat)`: writes the value to the hero. Max HP also
   writes HP regen again, so the regen follows the max HP.
 - Movement speed is the exception (R-PROG-17): `gf_StatApply` writes no
@@ -88,9 +84,7 @@ Stat rows (`core/constants.galaxy`): `c_STAT_LIFE` 0, `c_STAT_LIFE_REGEN` 1,
 - `gf_StatApplyAll(player)`: every stat, max HP before HP regen.
   `gf_HeroBindPlayer` (`systems/hero_switch`) and the first bind in
   `app/init` call it (R-PROG-16). So HP regen holds before any point is
-  spent, and a body switched to has the player's points. Before, a body
-  switched to kept its data values while the panel showed the player's
-  percents.
+  spent, and a body switched to has the player's points.
 - `gf_StatValueString(player, stat)`: the value column. It reads the engine
   value of the hero now. Forms: `101  (+1%)`, `1.10 /s  (0.1% of max HP)`,
   `0.57 /s  (+1%)`, `3.13  (+1%)`, `40 spent` (Random).
@@ -121,7 +115,7 @@ The pools and their bars (R-PROG-15):
   `c_unitPropLifeMax` / `c_unitPropEnergyMax` at `c_unitPropCurrent`. The
   fill is never wider than the bar. `gv_pbHpCur/Max`, `gv_pbNrgCur/Max`
   hold what it showed, for the tests.
-- The fill tint follows the remaining share (operator 2026-12-06): life
+- The fill tint follows the remaining share: life
   from green (30, 100, 30) to red (100, 0, 0), energy from blue
   (20, 60, 100) to black, each channel linear in the share
   (`c_PB_HP_*`, `c_PB_NRG_*`). `gv_pbHpTintR/G/B`, `gv_pbNrgTintR/G/B`
@@ -129,10 +123,10 @@ The pools and their bars (R-PROG-15):
   truncates). The empty part of the bar keeps its dark background.
 - `ui/boss_bar.galaxy` `gf_BossBarUpdate` (the target bar): the same read.
   `gv_bossBarCur/Max` hold what it showed.
-- `app/init.galaxy`: the old boss bars (hidden) get the same read.
+- `app/init.galaxy`: the stock boss bars (hidden) get the same read.
 - `systems/quake.galaxy` `gf_QuakeMove`: the speed share divides by the
-  unit's speed now instead of its data value. With speed points the share was 1
-  below the hero's own speed.
+  unit's current speed rather than its data value. With speed points the
+  share divides by the hero's own speed.
 - Checked and left: `core/config.galaxy` `lv_statGet` / `lv_statSet` are
   set and never read. `systems/targeting/ui_target.galaxy` reads the radius, which is
   no stat. Every other read of a stat property is `c_unitPropCurrent`.
@@ -149,7 +143,7 @@ The pools and their bars (R-PROG-15):
 - `gf_BountyShare(cost)`: `(cost x c_BOUNTY_PERCENT + 50) / 100`, 0 for no
   cost (R-PROG-21).
 - `gt_Bounty` runs on every death. The killer is
-  `EventUnitDamageSourceUnit()`.
+  `EventUnitDamageSourceUnit`.
 - `gf_HeroKillPlayer(killer, victim)`: the one rule of "a hero's own
   killing shot on an enemy". It returns the played seat whose bound hero the
   killer is (`gf_HeroPlayerFromUnit`) when the victim's owner is its enemy,
@@ -161,12 +155,11 @@ The pools and their bars (R-PROG-15):
   `c_FLOATER_SIZE_BASE`, through `gf_FloaterCreate`, for the paid player
   (R-PROG-23). `gf_BountyText`: the resource text with "+" before each
   amount; a victim that yields no gas shows the mineral icon and amount
-  alone, no "+0" gas (operator 2026-12-02). Test: group `bounty`, section
+  alone, no "+0" gas. Test: group `bounty`, section
   `bounty_share`, `textNoGas` and `textGas`.
 - `gf_WalletResourceText(player, prefix, minerals, gas, iconSize)`: the one
   form of a resource text (R-PROG-31). The gas icon follows the player's
   race.
-- The random bounty is removed.
 - Creep costs (R-PROG-24): `UnitData.xml` sets `CostResource` of each
   creep type to 3 x its regular unit; the table `CREEP_COST` in
   `profiles/progress/progress_bounty.py` is the same (host test
@@ -222,8 +215,7 @@ The arc of a damage number (R-PROG-41), `systems/damage_floaters.galaxy`:
   first ask per type and kept (`gv_hvMidZ`). No new data table: the map's
   script is near its size limit.
 - Middles from `scripts/data/hit_volumes.json` (worked out by hand and never
-  read in the game yet): Marine 0.49, Zergling 0.41, Thor 3.16. The old 1.6
-  was above a Marine's top (1.17).
+  read in the game yet): Marine 0.49, Zergling 0.41, Thor 3.16.
 - `scripts/hitvolumes/galaxy.py` `mid_z` is the same arithmetic on the
   measured shapes; the checks compare the map's value with it.
 - `gf_FloaterArcHeight(start, up, age)`:
@@ -231,7 +223,7 @@ The arc of a damage number (R-PROG-41), `systems/damage_floaters.galaxy`:
   `gf_FloaterArcFlight(start, up)`: the time until that is 0. A Marine
   (start 0.49) with an up speed of 4: top 1.30 after 0.41 s, on the ground
   after 0.92 s. A higher start flies longer.
-- `gf_FloaterArcCreate(player, victim, ...)`: takes a slot, starts the text
+- `gf_FloaterArcCreate(player, victim...)`: takes a slot, starts the text
   tag at the victim's map point (the random x and y start offset of
   R-TPS-78 stays) at the start height, and draws the up speed, the
   side speed and the side. The side is a coin flip: left or right of the
@@ -256,8 +248,7 @@ slot state. How the arc looks is O-PROG-6.
 Unmeasured assumptions:
 
 - A text tag's height offset counts from the ground under its point.
-  `UnitGetHeight` is above that ground (SPEC-TPS, ground run
-  20261119-141014). If the engine counts the offset another way, every
+  `UnitGetHeight` is above that ground (SPEC-TPS, ground run). If the engine counts the offset another way, every
   number is off by the same amount; O-PROG-6 would show it.
 - The hit volume is the rest pose. A unit in another pose (a Viking that
   lands, a unit that burrows) keeps its rest-pose middle or has no volume.
@@ -305,7 +296,7 @@ One file per subject, with the same stem on each side:
 | `stat_random` | R-PROG-12 | 40 Random points: all land in the five stats, in more than one. |
 | `stat_pool` | R-PROG-15 | The hero's life and energy, their max, and what the HUD bars showed. One max HP point at full life: max 101, bar max 101. Ten points at half life, then ten in energy: max 110; the value did not drop and is not filled. Filled: 110 of each. The fill tint at every row: life green to red and energy to black by the remaining share, within 1. The target bar on a Marine whose max was raised to 90: `90/90`, then `30/90`. Negative: no bar above its max; HP points leave the energy and energy points the life; the Marine's data max stays 45; a tint that ignores the share fails. Raw: the life after each step (O-PROG-14). |
 | `stat_switch` | R-PROG-16, 17 | Ten points each in max HP, HP regen and speed, then a switch to Kerrigan: her engine values hold them, she has ten speed stacks, her bar max is 110. Negative: with the points cleared she has her data values and no stack, and so has Tosh after the switch back (he had 110 when left). |
-| `xp_near`, `xp_mid`, `xp_far` | R-PROG-5, 6, 7 | The hero kills a Zergling with 400 life 10, 50 and 100 away: 50, about 27 and 4 or 5 XP (the award is checked against the banked factor, to 1 XP). Negative: near is not the old 800; far is not 0. |
+| `xp_near`, `xp_mid`, `xp_far` | R-PROG-5, 6, 7 | The hero kills a Zergling with 400 life 10, 50 and 100 away: 50, about 27 and 4 or 5 XP (the award is checked against the banked factor, to 1 XP). Negative: near is not 800; far is not 0. |
 | `xp_floor` | R-PROG-7 | A Zergling with 35 life, 100 away: the formula gives 0.44, the award is 1. |
 | `xp_heal` | R-PROG-8 | Unit test of `gf_XpHealAward`: heals of 8, 4, 4, 100, 4, 7.9, 1 give 1, 0, 1, 12, 1, 0, 1. 100 heals of 8: 100 XP. 100 heals of 3: 37. Negative: 100 heals of 0.9, a heal of 0, a heal below 0 and a player that is no hero player give 0 and keep nothing. The heal event is not staged. |
 | `bounty_share` | R-PROG-21 | The rounding alone. |
@@ -336,7 +327,7 @@ One file per subject, with the same stem on each side:
 | `skills_refuse` | R-PROG-61, 62 | Negative, each with two points left: a skill of a closed row, a learned skill, an ultimate still closed, the indexes -1, 24 and 99, the players -1 and 8. No pick, nothing changed but the refused count (6: a pick of no seat counts for nobody). No point: an open skill is not picked. Nothing of seat 2 changed. |
 | `skills_ult` | R-PROG-62 | Five skills of tree 1: its ultimate is open and can be picked; the ultimate of tree 0 cannot. Negative: five skills with no tree of three open no ultimate, and none of the four can be picked, with a point left. Raw (O-PROG-28): a tree that reaches three with the fifth-row pick itself; asserted only that the pick is made exactly when the panel offers it. |
 | `tree_order` | R-PROG-64, 66, 67 | The table's offensive slots 2, 6, 10, 14, 18: `HydraliskFrenzy`, `Irradiate`, `MindBlast`, `KarassPsiStorm`, `Implosion`. Negative: `Implosion` and `MindBlast` cannot be the first pick; before a pick skill 18 is closed and gray (`c_triggerControlPropertyDesaturated`), skill 2 open and not gray. The five picks in order: all learned, on the hero, in colour; tree 2 has 5 points. The icons of skills 4, 6, 15 and 16 on the panel and the `Icon` of their buttons in the catalog; the Frenzy button's name key. The command card of `KerriganSCOBA` and `ToshSCOBA` from the unit catalog: each offensive ability once, row 2, columns 0 to 4; the key of each face (`StringExternalHotkey` of its `Hotkey` field) Q E C F V. Negative: no column or key twice. |
-| `tree_berserk` | R-PROG-66 | Tosh learns skill 16 in its row and casts `Frenzy` on a Marine of player 1. Energy spent (10 to 25), the buff on it, 12 to 15 s left. That Marine and a twin without the buff each shoot their own stunned 400-life Zergling for 6 s (in thousandths a fixed holds up to 524287: 3000 wrapped in run 20261202-155633): the buffed one takes off 1.5 times as much (+- 0.15). Negative: the twin has no buff. |
+| `tree_berserk` | R-PROG-66 | Tosh learns skill 16 in its row and casts `Frenzy` on a Marine of player 1. Energy spent (10 to 25), the buff on it, 12 to 15 s left. That Marine and a twin without the buff each shoot their own stunned 400-life Zergling for 6 s (in thousandths a fixed holds up to 524287: 3000 wrapped in run): the buffed one takes off 1.5 times as much (+- 0.15). Negative: the twin has no buff. |
 | `reset_stats` | R-PROG-65, 68 | The Reset buttons are on the stats and abilities panels, shown and enabled, anchored bottom centre with style `SCOBAPanelReset`, tint 100, 55, 0 %; the upgrades panel has none. The hover holds the price. Negative: a plain click shows the hint once and resets nothing. 5 points spent (3 max HP, 1 speed, 1 Random), 1000 minerals, a Ctrl + click (`gv_resetCtrl` set as the key event sets it, the click called as its event calls it): result done, no hint, 500 minerals, every level 0, 5 points free, max life back to its base, no speed buff stack. Negative: 3 points and 299 minerals: refused, nothing changed; nothing spent: nothing paid; a click on the X button resets nothing. Not covered: the real Ctrl key and mouse events (O-PROG-35). |
 | `reset_skills` | R-PROG-65, 68 | Skills 0, 4, 8 picked, 1000 minerals, a Ctrl + click: 700 minerals, no skill learned or on the hero, 3 points free, empty pick order, no tree point, key column at its start, skill 0 open and 4 closed on the panel. Then skills 2 and 6 can be picked. Negative: 2 skills and 199 minerals: refused, nothing changed; nothing learned: nothing paid. |
 | `wol_tosh`, `wol_kerrigan` | R-PROG-64 | A fresh `ToshSCOBA`, then `KerriganSCOBA`, of player 1, Attack single (no shot of its own), max energy 200. Before the picks: `MindBlast` and `Implosion` in its data and off; after the offensive picks 2, 6, 10, 14, 18: on. `MindBlast` at a point between two enemy Zerglings (200 life, stunned): energy -50, each loses 35 less armor and has `MindBlastStun`. `Implosion` on an enemy Zergling: energy -75, dead 4.5 s later. Negative: no `PoisonNova` or `Siphon` in the data; the allied Zergling beside the blast keeps 200 life and no stun; `Implosion` ordered on it costs no energy and it lives; so does an enemy SCV (a worker). Raw: an enemy Hellion (the stock Mechanical target) as control; the order results, the hero's order count, Implosion order and cooldown, the target's `ImplosionTempBuff` and visibility. |
@@ -351,7 +342,7 @@ How the harness reads a kill:
   who killed it, how far from the hero, player 1's XP then.
 - The `t1` rows are half a second later. The XP total there can hold stray
   XP, so it is only checked not to be below the award.
-- The engine drops the hero's script damage on an ally (run 20261130-194722:
+- The engine drops the hero's script damage on an ally (
   the allied Marine lived at 45 life). `bounty_ally` banks that as raw
   (`allyAliveAfterHit`) and tests the pay function instead (O-PROG-11).
 
@@ -367,33 +358,33 @@ and checked by the build validator; the shot itself is the `combat` and
 
 | Requirement | State | Run |
 | --- | --- | --- |
-| R-PROG-1 | verified | progress 20261130-195336 |
-| R-PROG-5 | implemented and unverified: multiplier 1 and the divisor 8 came after the last run. That run verified x 2 with no divisor. | none yet |
-| R-PROG-6 | verified | progress 20261130-195336 |
-| R-PROG-7 | implemented and unverified: the least award was not reached before the divisor (`xp_floor` is new). | none yet |
+| R-PROG-1 | verified | progress |
+| R-PROG-5 | implemented and unverified: multiplier 1 and divisor 8. | none yet |
+| R-PROG-6 | verified | progress |
+| R-PROG-7 | implemented and unverified: the least award is the floor (`xp_floor`). | none yet |
 | R-PROG-8 | implemented and unverified. The test is on the award function. No heal is staged in the game. | none yet |
 | R-PROG-9 | implemented and unverified: `xp_curve` is new and not run yet. | none yet |
-| R-PROG-10, 12, 14 | verified | progress 20261130-195336 |
+| R-PROG-10, 12, 14 | verified | progress |
 | R-PROG-15 | implemented and unverified; what the engine does to the life is O-PROG-14 | none yet |
 | R-PROG-16 | implemented and unverified. The hero return is not in `stat_switch`. | none yet |
-| R-PROG-11 | implemented and unverified: the base 1 HP/s and the removed behavior regen came after the last run. That run read 2 HP/s on the played hero and did not check it. | none yet |
-| R-PROG-13 | value and text verified; the look is O-PROG-1 | progress 20261130-195336 |
-| R-PROG-20, 21, 22 | verified; the allied victim on the pay function only | progress 20261130-195336 |
-| R-PROG-23 | the floater count and text verified; whether a text tag draws the icons is O-PROG-2 | progress 20261130-195336 |
-| R-PROG-30, 31 | texts verified; the place of the cost is O-PROG-4 | progress 20261130-195336 |
+| R-PROG-11 | implemented and unverified: base 1 HP/s plus 0.1 % of max HP per point; no behavior regen. | none yet |
+| R-PROG-13 | value and text verified; the look is O-PROG-1 | progress |
+| R-PROG-20, 21, 22 | verified; the allied victim on the pay function only | progress |
+| R-PROG-23 | the floater count and text verified; whether a text tag draws the icons is O-PROG-2 | progress |
+| R-PROG-30, 31 | texts verified; the place of the cost is O-PROG-4 | progress |
 | R-PROG-40 | implemented and unverified | none yet |
 | R-PROG-41, 42 | implemented and unverified; the look is O-PROG-6 | none yet |
 | R-PROG-43 | implemented and unverified; the look is O-PROG-6 | none yet |
-| R-PROG-18 | verified: 9 points per level up (`c_STAT_POINTS_PER_LEVEL`, `systems/progress/xp.galaxy`). The other failure of the save run, `save_load back speed`, is known and not this change. | `ui` 20261202-195338 (`lvl_stats`), progress `save` 20261202-195627 (`save_write level`) |
+| R-PROG-18 | verified: 9 points per level up (`c_STAT_POINTS_PER_LEVEL`, `systems/progress/xp.galaxy`). The other failure of the save run, `save_load back speed`, is known and not this change. | `ui` (`lvl_stats`), progress `save` (`save_write level`) |
 | R-PROG-17 | implemented and unverified. Groups `stats` (stacks) and `slowwalk stat` (travel). That the engine joins the stacks with the slow walk is O-PROG-27. | none yet |
 | R-PROG-50, 51, 52, 53 | implemented and unverified. The map script was not compiled or run after the change. The next game is the operator's test (O-PROG-21). The look after a load is O-PROG-7. | none yet |
 | R-PROG-54, 55 | implemented and unverified. Group `wallet`. The next game is the operator's test (O-PROG-21). | none yet |
 | R-PROG-60, 61, 62, 63 | implemented and unverified. Group `skills`. How two players' panels look is O-PROG-9. | none yet |
-| R-PROG-64 | verified (order, picks, casts). Cast look and sound, icons and hotkeys are O-PROG-31. | progress `tree` 20261202-160234, `wol` 20261202-160737, `skills` 20261202-161032 |
-| R-PROG-65 | implemented; unverified since the change of 2026-12-05 (Ctrl + click). The look of the buttons is O-PROG-35. | progress `reset` 20261202-160513, 20261202-170913 (hold, superseded) |
-| R-PROG-66 | verified (catalog icons and name key, gray state, +50 % per hit: 9 against 6). The look of the icons and the buff is O-PROG-32. | progress `tree` 20261202-160234 |
-| R-PROG-68 | implemented; unverified. The 2026-12-02 runs proved the hold only through a direct call; the real mouse never started it (operator 2026-12-05). Now Ctrl + click, orange; the `reset` group is changed and not run. The real keys, the click and the look are O-PROG-35. | progress `reset` 20261202-170913 (hold, superseded) |
-| R-PROG-67 | verified (unit catalog slots of both heroes, keys through `StringExternalHotkey`, Irradiate panel and card icon). The key press and the look are O-PROG-34. | progress `tree` 20261202-164659, `ui` 20261202-164938 |
+| R-PROG-64 | verified (order, picks, casts). Cast look and sound, icons and hotkeys are O-PROG-31. | progress `tree` `wol` `skills` |
+| R-PROG-65 | implemented; unverified. The reset is a hold (Ctrl + click). The look of the buttons is O-PROG-35. | progress `reset` |
+| R-PROG-66 | verified (catalog icons and name key, gray state, +50 % per hit: 9 against 6). The look of the icons and the buff is O-PROG-32. | progress `tree` |
+| R-PROG-68 | implemented; unverified. Ctrl + click, orange; the `reset` group is not run. The real keys, the click and the look are O-PROG-35. | progress `reset` |
+| R-PROG-67 | verified (unit catalog slots of both heroes, keys through `StringExternalHotkey`, Irradiate panel and card icon). The key press and the look are O-PROG-34. | progress `tree` `ui` |
 | R-PROG-70, 71, 72, 73 | implemented and unverified. Group `killline`. That the line is heard, and Tosh's voice, are O-PROG-8 and O-PROG-24. | none yet |
 
 Host tests passed for all of the above (`scripts/testkit/tests/progress/`).
@@ -475,7 +466,7 @@ nothing was written before (step 0).
 No write runs while the picks run (`gv_heroSaveBusy`): the state is half
 the save then.
 
-`gf_AbilityLearn(player, skill)` is the click's code of before, moved out
+`gf_AbilityLearn(player, skill)` is the click's code, moved out
 of the dialog trigger, with the same conditions. Two changes of behavior:
 
 - A skill number of 24 or above returns false. The click did nothing for
@@ -565,7 +556,7 @@ neither open nor learned shows its gray icon, desaturated: Guardian Shield,
 Stunning Blast and Berserk have no gray texture, so their gray icon is
 their colour one (R-PROG-66).
 
-The table since 2026-12-02 (R-PROG-64, 66): the offensive tree (tree 2)
+The table since (R-PROG-64, 66): the offensive tree (tree 2)
 is `HydraliskFrenzy` 2, `Irradiate` 6, `MindBlast` 10, `KarassPsiStorm` 14,
 `Implosion` 18. Skill 16 is the stock `Frenzy`, named Berserk
 (`GameStrings.txt`): its buff (`BehaviorData.xml`) adds 0.5 to the damage
@@ -577,37 +568,35 @@ Irradiate (skill 6) keeps its stock button; the panel uses that icon,
 
 The command card (R-PROG-67): the skills of one row are exclusive and
 share one slot of the bottom row (`Row="2"`) and one key: row 1 column 0
-Q, row 2 column 1 E, row 3 column 2 C (R before 2026-12-07), row 4 column 3 F, row 5 column 4
+Q, row 2 column 1 E, row 3 column 2 C (R before), row 4 column 3 F, row 5 column 4
 V. The offensive tree follows it in the `Kerrigan` and `Tosh`
 `LayoutButtons` (`UnitData.xml`) and in `GameHotkeys.txt`
 (`HydraliskFrenzy=Q`, `Irradiate=E`, `MindBlast=C`, `PsiStorm=F`,
 `Implosion=V`).
-A save holds skill numbers: an older save gets the skill now in its slot.
+A save holds skill numbers; its slot maps each skill to the current tree.
 
 The reset (R-PROG-65), `ui/panels_reset.galaxy`:
 
 - A Reset button at the bottom centre of the stats panel and of the
   abilities panel (`gv_panelResetButton[panel]`, `c_anchorBottom`, 92 x 26,
-  8 from the edge, style `SCOBAPanelReset`, R-PROG-68; operator 2026-12-05:
-  font 17, was 12 on a 70 x 20 button). Orange (operator
-  2026-12-05): the tint `c_RESET_RED`, `_GREEN`, `_BLUE` (100, 55, 0 %)
+  8 from the edge, style `SCOBAPanelReset`, R-PROG-68; font 17). Orange: the tint `c_RESET_RED`, `_GREEN`, `_BLUE` (100, 55, 0 %)
   and the style's text colour 255,140,0. The engine's tint readback rounds
   by one percent, so the run checks each colour within +-1 of the set value.
-- Ctrl + click (operator 2026-12-05): `gf_PanelResetClick` runs
+- Ctrl + click: `gf_PanelResetClick` runs
   `gf_PanelResetRun(player, panel)` when `gv_resetCtrl[player]` is set
   and the player's input is not held. The Ctrl key events
   (`gt_PanelsResetCtrlDown`, `gt_PanelsResetCtrlUp`, any modifier) set
   and clear it. A click without Ctrl only shows `c_RESET_HINT`,
-  "Ctrl + click Reset to refund.". The 3 s hold of 2026-12-02 is gone: it
-  started on the world mouse-down event, which the engine does not send
-  for a click on a dialog button; the old test started the hold by a
-  direct call and missed it.
+  "Ctrl + click Reset to refund.". It does not
+  start on the world mouse-down event, which the engine does not send
+  for a click on a dialog button.
+
 - The hover (`gf_PanelResetTipRefresh`, `gv_resetTip`) shows the price now:
   `gf_ResetPrice(panel)` times the points put in.
 - `gf_StatsReset(player)`: the points put in are the five stats' levels
   (Random's count is a part of them). `gf_SkillsReset(player)`: one per
   learned skill. `gf_ResetPay` takes `gf_ResetPrice(panel)` per point:
-  `c_RESET_MINERALS_STAT` (10, operator 2026-12-02; was 100) per stat
+  `c_RESET_MINERALS_STAT` (10) per stat
   point, `c_RESET_MINERALS_SKILL` (100) per skill point. Too few minerals,
   or none to give back: nothing changes.
 - Stats: every level 0; the free points become `gf_StatsRefundPool`: the
@@ -635,7 +624,7 @@ Code: `systems/progress/kill_line.galaxy`.
 - The table (R-PROG-72): `gf_KillLineInit` sets one row per hero type,
   `gf_KillLineSet(unit type, sound)`. `ToshSCOBA`: `Spectre_What`
   (O-PROG-24). `KerriganSCOBA`: `Kerrigan_What`. The custom Viking rows
-  are removed (operator 2026-12-07). Up to `c_KILL_LINE_SETS` (8)
+  are removed. Up to `c_KILL_LINE_SETS` (8)
   rows.
 - `gt_Bounty` (section 4) calls `gf_KillLine(gf_HeroKillPlayer(killer,
   victim), killer)` at every death. So the line and the bounty have one
@@ -645,7 +634,7 @@ Code: `systems/progress/kill_line.galaxy`.
   no hero or a dead one, a type with no row, a sound the game's catalog
   lacks (`CatalogEntryIsValid`), a line of this seat less than
   `c_KILL_LINE_GAP` (1.5 s, game time) ago (R-PROG-73, O-PROG-25).
-- Else `SoundPlay(SoundLink(sound, c_soundIndexAny), PlayerGroupSingle(player), ...)`
+- Else `SoundPlay(SoundLink(sound, c_soundIndexAny), PlayerGroupSingle(player)...)`
   at `c_KILL_LINE_VOLUME` (100): the engine picks the line, the hero's
   player hears it (R-PROG-70).
 - The gap is per seat (`gv_killLineAt[player]`).
@@ -680,7 +669,7 @@ Status: in work. Order of the work:
    R-PROG-10 follows.
 3. Swap (R-PROG-84): slot 12 `BuildingStasis` becomes `NanoRepair`, slot 9
    `DisablingCloud` becomes `SpectreShield`, in `gf_AddAbilitiesButton`
-   and on both heroes. A save keeps skill numbers, so a save with the old
+   and on both heroes. A save keeps skill numbers, so a save with a saved
    skill gets the new one in its slot.
 4. Texts and icons (R-PROG-87): each skill's button face (the ability's
    `DefaultButtonFace`, the same face as on the command card) has its own
@@ -697,15 +686,14 @@ Status: in work. Order of the work:
    Storm, Stunning Blast, Berserk, Cloak, Implosion, Vortex, Summon
    Companion, Shadow Veil, Nuclear Strike, Psionic Shockwave.
    The Psi Barrier bubble (the shield visual of a hero with shields) is
-   0.325 x stock (R-PROG-92: operator 2026-12-06 half, 2026-12-09 65 % of
-   that): `ActorData.xml` overrides `ProtossShieldFull` and
+   0.325 x stock (R-PROG-92): `ActorData.xml` overrides `ProtossShieldFull` and
    `ProtossShieldFacer` with radius 0.2275..0.65 and damage scale
    1.625..14.625 (stock 0.7..2.0 and 5..45). The look is O-PSI-1.
 5. Command card (R-PROG-88): row N of every tree at row 2, column N-1,
-   keys Q E C F V (operator 2026-12-07: R moved to C, R has no hero key);
-   the ultimates at row 1, column 4, key T (was C). Kerrigan's
-   `Apocalypse` moved from row 1, column 4 to column 3, so the ultimates'
-   slot holds them alone. `Vortex` got its key V.
+   keys Q E C F V;
+   the ultimates at row 1, column 4, key T. Kerrigan's `Apocalypse` sits at
+   row 1, column 3, so the ultimates' slot holds them alone. `Vortex` has
+   key V.
 
 Target values (R-PROG-80, 82): energy and cooldown by row.
 
@@ -729,12 +717,12 @@ Tooltip check: `make tooltip-check` (`scripts/skillsheet/tips.py`) reads
 each skill's face, its name and tooltip in `GameStrings.txt`, and resolves
 every `<d ref>` over the stock stack and the built map (a field, or a
 product of fields and numbers). It fails on a skill with no own name or
-tooltip, two skills with one name, or a ref that names no field. Run of
-2026-12-02 on the built map: 24 skills, 0 problems. Host tests:
+tooltip, two skills with one name, or a ref that names no field. Run on
+the built map: 24 skills, 0 problems. Host tests:
 `test_skilltips` (also: 24 different panel icons, no stock unit name in a
 button name).
 
-Baseline, sheet of 2026-12-02 (stock values, before the rework). Hero:
+Baseline sheet (stock values). Hero:
 100 life, 100 energy, regen 0.5625/s. Targets: Zergling 35, Marine 45,
 Hydralisk 80, Roach 145, Queen 150, Mutalisk 120, Wraith 125, Thor 400,
 Battlecruiser 450, Ultralisk 500, Spine Crawler 300, Brutalisk 1500,
@@ -751,17 +739,17 @@ Findings of the sheet:
 - `ZeratulBlink` has range 500.
 - `SummonCompanion` has no data effect: the script runs it.
 
-Targets. Energy and cooldown by row as above. "2026-12-02" is the agent's
-start set. "Now" is the operator's rebalance of 2026-12-05 (R-PROG-82, 83):
-range 35 unless said, areas and times 1.5 times the 2026-12-02 value, a
+Targets. Energy and cooldown by row as above. "" is the agent's
+start set. Operator rebalance (R-PROG-82, 83):
+range 35 unless said, areas and times 1.5 times the value, a
 buff cut to 0.5 s below its cooldown, a hold or stun on an enemy cut to
 3 s. Times in game seconds.
 
-| Slot | Skill | Stock | 2026-12-02 | Now |
+| Slot | Skill | Stock | Map | Final |
 | --- | --- | --- | --- | --- |
 | 0 | Heal | channel, range 2, biological | one cast on an ally or self: +40 life; no autocast | same |
 | 1 | Voodoo Shield | self, 300 shields, 15 s | self, 60 shields, 5 s | 7.5 s |
-| 2 | Hydralisk Frenzy (Haste) | self, attack speed +50 %, 15 s | self, 5 s | operator 2026-12-05: walk speed +50 %, 15 s; attack speed unchanged (the stock attack speed did not change the hero's weapon period, run progress 20261205-173123). 15 s is past its 8 s cooldown, so it can be kept up. |
+| 2 | Hydralisk Frenzy (Haste) | self, attack speed +50 %, 15 s | self, 5 s | walk speed +50 %, 15 s; attack speed unchanged (the stock attack speed does not change the hero's weapon period). 15 s is past its 8 s cooldown, so it can be kept up. |
 | 3 | Graviton Prison | enemy held 4 s, 6 per 0.4 s, range 8 | held 2.5 s, 10 per 0.4 s | held 3 s (cap) |
 | 4 | Guardian Shield | radius 4, 15 s | radius 8, 8 s | radius 12, 11.5 s (cooldown 12) |
 | 5 | Blinding Cloud | radius 2, 13.5 s, range 10 | radius 4, 6 s | radius 6, 9 s |
@@ -784,10 +772,9 @@ buff cut to 0.5 s below its cooldown, a hold or stun on an enemy cut to
 | 22 | Nuke | 750, radius 4/6/8, range 20, 180 s | 75 energy, 90 s cooldown | radius 6/9/12, range 50 |
 | 23 | Psionic Shockwave | radius 1, 20, stun 0.9 s, 12 s | radius 4, 100, 75 energy, 60 s | radius 6 (a knockback: no stun time) |
 
-A buff ends before its cooldown does, but Haste (15 s, cooldown 8 s,
-operator 2026-12-05). A held or stunned target is held at
+A buff ends before its cooldown does, but Haste (15 s, cooldown 8 s). A held or stunned target is held at
 most 3 s (R-PROG-83). The heroes' sight is 32 (`UnitData.xml`): 35 was
-asked, and the engine read 35 back as 32 (run 20261205-165248).
+asked, and the engine read 35 back as 32.
 
 Area models (`ActorData.xml`): each scaled by new radius / stock radius,
 times its stock scale: Guardian Shield 3, Blinding Cloud 3, Time Warp
@@ -818,7 +805,7 @@ Tests:
   - `balance_spectre`: the shield halves an 80 hit and still holds about
     6.5 s after the cast; the twin, and the same unit after 9 s, take it in
     full; an enemy gets no shield (negatives).
-  - `balance_nano`: allies at 0 and 6 (inside 7.5, outside the old 5)
+  - `balance_nano`: allies at 0 and 6 (inside 7.5, outside 5)
     healed 80 to 100 over 9 s; an ally at 10 and an enemy inside get
     nothing (negatives).
   The skill cooldowns are on the unit (`Location="Unit"`): the harnesses
@@ -848,18 +835,18 @@ Tests:
   group runs Irradiate and Time Warp before it.
 - Look, sound and feel: O-PROG-36 and the operator checks.
 
-State (2026-12-05, run progress `balance` 20261205-165715, failures 0):
+State (progress `balance`):
 
 | Part | State |
 | --- | --- |
 | Costs, cooldowns, ranges (R-PROG-80, 82, 83) | verified: `balance_sheet` read all 24 from the catalog (cooldowns 8/12/16/20/26, range 35, Blink 40, Nuke 50). |
 | Energy regen 1/s (R-PROG-81) | verified, same run. |
 | Cooldown refuses a second cast (R-PROG-82) | verified: Mind Blast spent 34 (35 less regen), hit 80, 15.06 s of cooldown left; the second cast spent and hit nothing; the third worked. |
-| Area radii, pulse counts, buff times, 3 s hold cap, sight (R-PROG-83) | verified as catalog values, same run. Sight 32 (35 read back as 32 in run 20261205-165248). |
+| Area radii, pulse counts, buff times, 3 s hold cap, sight (R-PROG-83) | verified as catalog values, same run. Sight 32 (35 read back as 32 in run). |
 | Damping Shield, Nano Repair (R-PROG-84) | verified: shield halves the hit, holds at about 6.5 s, gone after 9 s; Nano heals allies at 0 and 6 by 90 over 9 s; an ally at 10 and an enemy get nothing. |
-| Tooltips (R-PROG-87) | `make tooltip-check` 0 problems. Claims verified by group `tips`, run progress 20261205-190217, failures 0: Blink range, Haste speed and time, Shadow Veil reach and end, Time Warp slow on enemies only, Storm and Nuke spare own units, Blinding Cloud, Vortex and Psionic Shockwave reach own units, Irradiate, Guardian Shield 2 off. Balance after the change: run 20261205-190616, failures 0. Wording and look are an operator check (O-PROG-36). |
-| Shadow Veil ends with the energy | verified, run 20261205-190217: the field left on the hero is removed with the cloak (`companion.galaxy`). |
-| Time Warp | verified, same run. The stock data works; the earlier misses were the test's own Vortex at the same point. |
+| Tooltips (R-PROG-87) | `make tooltip-check` 0 problems. Verified by group `tips`: Blink range, Haste speed and time, Shadow Veil reach and end, Time Warp slow on enemies only, Storm and Nuke spare own units, Blinding Cloud, Vortex and Psionic Shockwave reach own units, Irradiate, Guardian Shield 2 off. Wording and look are an operator check (O-PROG-36). |
+| Shadow Veil ends with the energy | verified: the field left on the hero is removed with the cloak (`companion.galaxy`). |
+| Time Warp | verified, same run. The stock data works; the test places no Vortex at the same point. |
 | Command card (R-PROG-88, 89) | verified (`balance_card`), same run. |
 | Area models (R-PROG-83) | implemented; unverified. How they look is O-PROG-36. |
 | Amounts and the rest (R-PROG-85, 86) | implemented, unverified in this run. |

@@ -7,11 +7,13 @@
 // animation on the Reload button itself (R-WPN-11), beside the engine
 // cooldown clock.
 
-const string c_WPN_AMMO_FRAME = "UIContainer/ConsoleUIContainer/CommandPanel/CommandButton00/ScobaAmmoLabel";
-const string c_WPN_CLIP_FRAME = "UIContainer/ConsoleUIContainer/CommandPanel/CommandButton01/ScobaClipLabel";
-const string c_WPN_SLASH_FRAME = "UIContainer/ConsoleUIContainer/CommandPanel/CommandButton00/ScobaSlashLabel";
+const string c_WPN_AMMO_FRAME = "UIContainer/ConsoleUIContainer/ScobaAmmoLabel";
+const string c_WPN_CLIP_FRAME = "UIContainer/ConsoleUIContainer/ScobaClipLabel";
+const string c_WPN_SLASH_FRAME = "UIContainer/ConsoleUIContainer/ScobaSlashLabel";
 const fixed c_WPN_PULSE_PERIOD = 0.5;
 const int c_WPN_PULSE_MIN = 40;
+const int c_WPN_AMMO_WIDTH = 2;
+const int c_WPN_CLIP_WIDTH = 3;
 
 int gv_wpnAmmoLabel;
 int gv_wpnClipLabel;
@@ -43,6 +45,24 @@ void gf_WeaponsLabelsPulse (int lp_player, bool lp_on) {
     }
 }
 
+string gf_WeaponsClipText (int lp_cap) {
+    string lv_s = IntToString(lp_cap);
+
+    while (StringLength(lv_s) < c_WPN_CLIP_WIDTH) {
+        lv_s = "0" + lv_s;
+    }
+    return lv_s;
+}
+
+string gf_WeaponsAmmoText (int lp_loaded) {
+    string lv_s = IntToString(lp_loaded);
+
+    while (StringLength(lv_s) < c_WPN_AMMO_WIDTH) {
+        lv_s = "0" + lv_s;
+    }
+    return lv_s;
+}
+
 void gf_WeaponsLabelsStep (int lp_player) {
     playergroup lv_one = PlayerGroupSingle(lp_player);
     bool lv_show;
@@ -69,12 +89,12 @@ void gf_WeaponsLabelsStep (int lp_player) {
     }
     if (gv_magLoaded[lp_player] != gv_wpnAmmoText[lp_player]) {
         gv_wpnAmmoText[lp_player] = gv_magLoaded[lp_player];
-        DialogControlSetPropertyAsText(gv_wpnAmmoLabel, c_triggerControlPropertyText, lv_one, StringToText(IntToString(gv_magLoaded[lp_player])));
+        DialogControlSetPropertyAsText(gv_wpnAmmoLabel, c_triggerControlPropertyText, lv_one, StringToText(gf_WeaponsAmmoText(gv_magLoaded[lp_player])));
         gv_wpnLabelSets += 1;
     }
     if (gv_magCapacity[lp_player] != gv_wpnClipText[lp_player]) {
         gv_wpnClipText[lp_player] = gv_magCapacity[lp_player];
-        DialogControlSetPropertyAsText(gv_wpnClipLabel, c_triggerControlPropertyText, lv_one, StringToText(IntToString(gv_magCapacity[lp_player])));
+        DialogControlSetPropertyAsText(gv_wpnClipLabel, c_triggerControlPropertyText, lv_one, StringToText(gf_WeaponsClipText(gv_magCapacity[lp_player])));
         gv_wpnLabelSets += 1;
     }
     if (gv_wpnPulse[lp_player]) {

@@ -13,11 +13,11 @@ GOOD = """<Catalog>
 <CActorUnit id="SCOBAHeroPod" parent="SCOBADropPodArt" unitName="SCOBAHeroPod"/>
 </Catalog>"""
 
-# The hero pod on the concrete actor: not created in game (podbirth/20261117-105245).
+# The hero pod on the concrete actor must not be created in game.
 CHAINED = GOOD.replace('id="SCOBAHeroPod" parent="SCOBADropPodArt"', 'id="SCOBAHeroPod" parent="TerranDropPod"')
 
-# The actor as extracted from the original map: no parent, no model.
-OLD = """<Catalog>
+# An actor with no parent and no model.
+LEGACY = """<Catalog>
 <CActorUnit id="TerranDropPod"><Scale value="4.5"/></CActorUnit>
 <CActorUnit id="SCOBAHeroPod" parent="TerranDropPod" unitName="SCOBAHeroPod"/>
 </Catalog>"""
@@ -27,8 +27,8 @@ class PodActorTest(unittest.TestCase):
     def test_good_actor_passes(self) -> None:
         self.assertEqual(pod_actor_problems(ET.fromstring(GOOD)), [])
 
-    def test_old_actor_fails(self) -> None:
-        problems = pod_actor_problems(ET.fromstring(OLD))
+    def test_actor_without_art_fails(self) -> None:
+        problems = pod_actor_problems(ET.fromstring(LEGACY))
         self.assertEqual(problems, ["ActorData: missing CActorUnit SCOBADropPodArt"])
 
     def test_hero_pod_on_concrete_actor_fails(self) -> None:

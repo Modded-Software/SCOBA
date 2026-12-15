@@ -5,7 +5,7 @@ below); `held` says it holds that bake as it is, comparing the packaged
 file's hash with the variant file's hash now. The In game tile's amber line
 tells the two apart: a bake modified outside the editor since the last
 build, against one never built. `baker` names whose bake the owner shows
-(O-VSPEC-7, operator 2026-11-29; B19 the hash check).
+(B19 the hash check).
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ class PackagedTest(unittest.TestCase):
 
 
 class BakeBelowTest(unittest.TestCase):
-    """O-VSPEC-7: a unit showing its model's bake reads held when the package holds that bake."""
+    """A unit showing its model's bake reads held when the package holds that bake."""
 
     def unit(self, record: PackageRecord | None) -> OwnerState:
         baked = Bakes(owners={BELOW: BAKE}, textures={})

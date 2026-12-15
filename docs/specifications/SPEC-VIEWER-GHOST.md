@@ -1,6 +1,6 @@
 # SPEC-VIEWER-GHOST: StarCraft: Ghost in the Asset Viewer
 
-**Date:** 2026-11-26
+
 **Status:** Built. The surveys of NOD, NAD, NSA, NMS, DDS and NOT (section
 9), on the parsers of our nodsdk-scghost fork; NODExport (section 7); the
 `ghost` game on the server (sections 5, 8) and in the page; the `nod`
@@ -10,10 +10,10 @@ Every file layout below carries its source. Only the rows marked [checked]
 or [survey] were measured on the real files. A row marked [docs] or [scripts] is a
 claim by someone else and may be wrong: section 4.3 lists those found
 wrong so far.
-Sections 4.9 (shaders) and 4.10 (bloom) are research of 2026-11-26. They
+Sections 4.9 (shaders) and 4.10 (bloom) are research of. They
 say what the engine does. No viewer code follows them yet: the viewer
 still draws by the [today] table of 4.4. No test of section 9 covers them.
-**Requirements:** [REQ-VIEWER](../requirements/REQ-VIEWER.md)
+**Requirements:** docs/requirements/REQ-VIEWER.md
 **Core:** [SPEC-VIEWER](SPEC-VIEWER.md)
 
 ## 1. Identity
@@ -22,7 +22,7 @@ still draws by the [today] table of 4.4. No test of section 9 covers them.
 | --- | --- |
 | Game id | `ghost` |
 | Label | StarCraft: Ghost |
-| Tab text | SC:G (operator 2026-11-25) |
+| Tab text | SC:G |
 | Formats | `nod` (models, with NAD clips, NSA materials and DDS textures) |
 | Datasets | one: `build`, the extracted game build |
 
@@ -37,11 +37,11 @@ State:
 
 Source of a fact:
 
-- **[checked]**: measured on the game build of this machine on 2026-11-23,
+- **[checked]**: measured on the game build of this machine,
   with shell tools (file lists, byte dumps, counts). The survey tools of
   section 9 must repeat every such fact.
 - **[survey]**: asserted over every file of its kind by
-  `webviewer/scripts/ghost-survey.sh` (section 9), on 2026-11-24.
+  `webviewer/scripts/ghost-survey.sh` (section 9).
 - **[sdk]**: the parsers of the OpenNOD SDK, `nodsdk-scghost`, in our fork
   `Modded-Software/nodsdk-scghost` (upstream `aknavj/nodsdk-scghost`).
 - **[docs]**: the format notes in `webviewer/ref/nodsdk-docs` at commit
@@ -56,12 +56,12 @@ Source of a fact:
 - **[exe]**: the decompiled functions in
   `webviewer/ref/scghost-rev/export/decompile`, one file per function,
   named by address (`0x6be7e0.c`). They are from `Star_d.exe`, a PC debug
-  executable. Read on 2026-11-26. This is the part of `scghost-rev` that
+  executable. Read. This is the part of `scghost-rev` that
   comes straight from the binary. Its `code/` tree is a rewrite by hand and
   has wrong constants (4.3).
 - **[xbox]**: `Ghost.exe` of the build, an Xbox executable, read with
-  `objdump -d` and the function names of `Ghost.map` (dated 2004-05-08).
-  Read on 2026-11-26. Addresses are those of the map.
+  `objdump -d` and the function names of `Ghost.map` (dated).
+  Read. Addresses are those of the map.
 
 [exe] and [xbox] are readings of machine code by the agent. No test
 confirms them. Where the two executables differ, 4.9 says so.
@@ -500,20 +500,20 @@ unmirrored, at most 10.
 
 ### 4.9 Shaders, as the engine draws them
 
-Research of 2026-11-26. Sources: [exe] and [xbox] (section 2). A fact
+Research of. Sources: [exe] and [xbox] (section 2). A fact
 without a label is [exe]. An address like `0x6be7e0.c` is a file of the
 decompile; an address like 0x603320 is in `Ghost.exe`. Nothing here is in
 the viewer yet; 4.9.10 lists what differs.
 
 Where the two executables differ, [xbox] is the reference: the PC build
-is work in progress (operator, 2026-11-26). 4.9.11 holds the Xbox reading,
+is work in progress. 4.9.11 holds the Xbox reading,
 class by class.
 
 #### 4.9.1 Two executables
 
 | | `Star_d.exe` [exe] | `Ghost.exe` [xbox] |
 | --- | --- | --- |
-| Kind | PC, debug | Xbox, map dated 2004-05-08 |
+| Kind | PC, debug | Xbox, map dated |
 | Names registered | 50: 44 in `cShader::Startup` (`0x69b270.c`); `lightblob`, `projectcube`, `dynamiclight`, `skylight` (`0x436910.c`); `invadergame` (`0x453d70.c`); `cloth` (`0x4337c0.c`) | 72: 61 in `cShader::Startup` (0x5fd4a0); `invadergame`, `zergantula` and the 9 `constraint_*` names by `cShader::Register` (0x5fc4a0) elsewhere |
 | Only here | `dynamiclight`, `skylight`, `cloth` | `alphablend`, `alphadissolve`, `animlayer`, `boxproject`, `bumpmasked`, `cloaksilhouette`, `comsat`, `dissolve`, `dissolveglow`, `fog`, `highlight`, `project`, `shield`, `specular`, `video`, `zergantula`, and the 9 `constraint_*` |
 | Macro modes (`SetMacroMode`) | `0x699b30.c` | 0x5f6f30, 69 modes, all read |
@@ -531,7 +531,7 @@ class by class.
   equal ones and the differences.
 - The `constraint_*` names are shader classes to the parser only. They
   are physics joints and draw nothing the viewer shows (4.4).
-- Other files of the build: `Ghost.xbe`, `GhostU.map` (2003-09-19, 64
+- Other files of the build: `Ghost.xbe`, `GhostU.map` (64
   classes; its class list only). Not read: `GhostR.exe`, `Ghost.pdb`.
 - `Ghost.xbe` holds the code of `Ghost.exe`: the first 24 bytes of two
   draw functions (0x603320, 0x615490) are found in it once each.
@@ -667,7 +667,7 @@ Solid: blend 5, depth `write`.
 | `fullbright` | `0x6abd80.c` | CW | base, unlit. Game code can dim it by a byte; no key sets it. | `texture` |
 | `masked` | `0x6ba610.c` | none | base * light. Alpha test: base.a above 128 of 255. | `texture` |
 | `etchedmasked` | `0x6bb910.c` | CW | base * light + env * light * gloss. Alpha test on base.a above 128. | `envmap` (slot 1), `glossmap` (slot 2) |
-| `bump` | `0x6c4aa0.c` | CW | base * (light + light colour * (bump normal . light direction)). Needs a second vertex stream with the bump data. No fog call. | `bumpmap` (slot 1) |
+| `bump` | `0x6c4aa0.c` | CW | base * (light + light colour * (bump normal. light direction)). Needs a second vertex stream with the bump data. No fog call. | `bumpmap` (slot 1) |
 | `embump` | `0x6c5190.c` | CW | base, looked up at uv + bump * 0.05. Unlit. Pixel shader `emBump.ps`. | `bumpmap` (slot 1) |
 | `anim` | `0x6bf780.c`, `Update` `0x6bfc00.c` | CW | base * light. The UVs turn and slide over time. | `rotate` "(x,y,z)", `translate` "(x,y,z)": rates per second |
 | `scanline` | `0x6bd840.c` | CW | base * light * lines, then a second draw: blend 11, depth `read`, env by reflection, alpha = `reflect`. | `envmap` (slot 2), `detail` (slot 1, the lines), `detailscale` (1.0), `reflect` (0.5), `speed` (10) |
@@ -853,7 +853,7 @@ dynShaderDef { { pass words { stage words } { stage words } } { next pass } }
 
 #### 4.9.9 Use in the data
 
-A count of 2026-11-26 by a scratch script over the 52 `.nsa` files:
+A count of by a scratch script over the 52 `.nsa` files:
 material blocks per `shader` value, and blocks that carry each key. The count
 is no survey of section 9 and nothing asserts it. Its totals are not
 those of 4.4 (`glossenvmap` 876 here, 875 there; `masked` 305 and 286).
@@ -1134,7 +1134,7 @@ Not the bloom, though the names suggest it:
 - `SetBlurFilter` (`0x4617d0.c`, `0x58b2f0.c`): a blur of the whole
   picture that game code drives (up to 5 passes).
 
-Decided (operator, 2026-11-26): the viewer draws the bloom, with the
+Decided: the viewer draws the bloom, with the
 Xbox settings. Not built yet.
 
 Open: the frame the bright pass reads is what the scene left, with fog
@@ -1267,7 +1267,7 @@ no step finds, a material missing from the export and a missing texture
 are not drawn and named in the model's `undrawn` list. `cull cull_off`
 draws both sides; else back faces are culled.
 
-Probes for tests (`window.scobaeditor.probe('nod', name, ...)`):
+Probes for tests (`window.scobaeditor.probe('nod', name...)`):
 
 | Probe | Gives |
 | --- | --- |
@@ -1305,7 +1305,7 @@ difference; 4.10 has the bloom, which the viewer does not draw.
 by material name, answered as JSON (a control character in the name gives
 400); `animation` by clip name, answered as the clip's JSON.
 
-The texture service (operator 2026-11-25, R-VIEW-152): core's service over
+The texture service (R-VIEW-152): core's service over
 the pipeline (`server/core/textures.ts`) for the game `ghost`, dataset
 `build`, with no layer. The pipeline's side is SPEC-HD-TEXTURES section
 6. The server indexes the dataset at start when the index does not hold
@@ -1320,7 +1320,7 @@ so Bake Skin and Unbake Skin are disabled (R-VIEW-151).
 - The blue grid glow: an instance that shows a texture of 2048 or more on
   a side, as SC2.
 
-The texture window (operator 2026-11-24): the one window of core
+The texture window: the one window of core
 (`page/core/texturewindow.ts`), the same as SC2's, on the texture page
 (`/texture-viewer.html`, `page/texview`). It opens with the service: the
 states, tiles, Upscale Texture, picks and Save to Skin… of SPEC-VIEWER
@@ -1375,19 +1375,9 @@ when it finds a file it cannot read, or a fact it reports as not clean
 (`not`: the refused template and the ids past the table); the assertions
 decide the run.
 
-| Run | Result |
-| --- | --- |
-| `gs-1` (2026-11-24, fork at `6925432` plus the uncommitted survey) | 17 of 17 passed, exit 0 |
-| `gs-neg` | a build folder of 3 models and 2 clips, one of each cut by bytes and one with bytes added: 6 failed, exit 1. Cut files refused, added bytes reported. |
-| `gs-unset` | `GHOST_PATH=`: stops with the setting named, exit 1 |
-| `gs-2` (2026-11-24, fork code of `f3d434c`) | 45 of 45 passed, exit 0 |
-| `gs-neg-nms` | a copy of `3D/Motions` with a line of a name only and a line of 9 flags: the 4 NMS checks of entries and flags failed, exit 1 |
-| `gs-neg-not` | `Global.not` cut to half: refused ("invalid NOT template offsets"); all 6 NOT checks failed, exit 1 |
-| `ex-1` (2026-11-24, fork `3fce318`, `make viewer-ghost-export-check`) | 18 of 18 passed, exit 0: all 1401 models and 1551 clips export; binary sizes match; materials resolve; changed copies refused (version 9, vertex type 6, cut file, 4 extra bytes; clip version 3, 4 extra bytes), no binary written |
-| `ex-2` (2026-11-24, fork `cdef57b`) | 26 of 26 passed, exit 0: the checks of `ex-1`, plus the catalog: 1223 templates and `scourge_track` refused, 858 with a model, 426 with a motion set, 163 sets with 2027 entries, 1401 models; a folder without `3D/Models` refused |
-| `gs-neg-dds` | one texture cut to 40000 bytes: reported short (39872 of 87392 bytes); the DDS checks failed, exit 1 |
-| `gh1` to `gh8` (2026-11-24) | the Ghost specs while building; their failures and fixes are in the core specification, section 13 |
-| `full99` (2026-11-24, HEAD `b2ca220` with step 7 uncommitted, fork `cdef57b`) | the whole viewer suite, the Ghost specs of the table below among it: 349 of 349 passed, exit 0 |
+Negative cases of the surveys: a cut model or clip is refused and added bytes are reported; `GHOST_PATH=` stops with the setting named; an NMS line of a name only or of 9 flags fails the NMS checks; a `Global.not` cut to half is refused ("invalid NOT template offsets"); a texture cut short is reported short. Each exits 1.
+
+`make viewer-ghost-export-check` checks NODExport: every model and clip exports, binary sizes match, materials resolve, and the catalog lists its templates (`scourge_track` refused). Changed copies are refused and no binary is written: model version 9, vertex type 6, a cut file, 4 extra bytes; clip version 3, 4 extra bytes; a folder without `3D/Models`.
 
 On the server and in the page (Playwright, `webviewer/tests/`):
 
@@ -1405,9 +1395,9 @@ On the server and in the page (Playwright, `webviewer/tests/`):
 | Clips left out | `ghost-anim` | a clip answered 404 and the foreign `deathblown` are left out; the status says 2; the console names the 404 one. Alone, the foreign clip is named with the bone it lacks | one sequence of the dropped name fewer |
 | Materials | `ghost-look` | a `cutout` group of `AR_Plant_Vine_01` is picked inside fewer of its triangles than the solid `crate` (5 points lower or more); `sky` is not drawn and not named (`undrawn` and `why` null) | an unknown shader (`dynamic`) and a material no step finds (`pCannon_collide`) are not drawn; the probe's `why` is the reason and `undrawn` is "material: why" |
 | Material lookup | `ghost-mix` | `zergling` and `crate` draw every group with a texture; `undrawn` is empty | |
-| Refusal | `ghost-look`; `ex-1` | a container with `{error}` fails to load with its message; the changed files of `ex-1` are refused by NODExport | another model of the game still loads |
-| Texture window | `ghost-textures` | the shared window on `/texture-viewer.html`. A double-click on `crate` in the view: one texture, its colour plane first, the fact `material chestCrate2` "drawn solid, groups 0", the picture at the size listed, on the page's card. An actor row (`zerg_critter`) and a models row (`zergling`): `zergling.nod`, the same textures, each with its facts. An instance row of `AR_Plant_Vine_01`: the cutout texture has colour and alpha planes. `dynamic`, `pCannon_collide` and sky give their reasons in words. Layout, measured: the frame fills the window; the list rows have height and do not overlap; the card fits the page. Each entry names its service asset; the page holds the service's state of it; the `crate` instance's owner is `model:3d\models\crate.nod`, its first choice Original. The `crate` window shows the Upscale Texture tile and the rows format, kind, used by. In every entry of `nova`'s window each Details value is at least 60 px wide, and a material fact's value starts below its name (without the two-line rule a value was 33 px) | `SignBracket.dds` of `sign_armory` (16 px) shows "cannot be upscaled: smaller than 32 pixels" and no Upscale Texture tile; no ground button; no texture set choice; nothing is added; opening asks for no variant, skin, bake or removal; a material without a texture file has no entry, only its problem line; a texture answered 404 is named in the problems, and the instance keeps its own |
-| Upscale | `ghost-upscale` | with the stand-in runner: `crate`'s texture asks `fast` at its largest allowed factor; the variant is a DXT1 DDS of the size that factor gives, served. Upscale Skin of `BorgoWelcomeSign` makes New Skin 1 naming its texture's variant; the instance that shows it holds an override per group of that texture, and its largest texture is the variant's size; Original again holds none. Upscale Texture from the window's tile, and Upscale Skin from the instance menu with the window open on the sign: the window shows the request tile, then the variant tile, with no reload; the launch output is in the worker's own `TEXTURE_LOGS`. The window on the sign showing New Skin 1: nothing is picked, the New Skin 1 variant has the outline; a click on Original is one pick, and Save to Skin… says "1 of 1 textures change in New Skin 1." with Save enabled. The trash of a variant New Skin 1 names is enabled once another tile is picked; its dialog says the skin uses the original after. Upscale Skin of `actor:Nova` with `novaface04`'s variant accepted: its slots hold overrides, each other texture is in `unshown` | a size no factor gives (8192) is refused with the reason and no variant; the second sign instance and a `crate` stay on Original with no override; a click on the variant New Skin 1 names is no pick; the trash of the variant picked now is disabled; `crate`'s variant misses the seam limit: New Skin 1 that a person set to it (copy and `set`) is shown with no override, the texture in `unshown`, said once on the status line and never again on a second apply, and no error is thrown; an Upscale Skin of `crate` then asks for nothing and is refused with the problem, and makes no second skin (R-HD-162, since 2026-11-26: before, the test made that skin by Upscale Skin) |
+| Refusal | `ghost-look`; `make viewer-ghost-export-check` | a container with `{error}` fails to load with its message; the changed files of the export check are refused by NODExport | another model of the game still loads |
+| Texture window | `ghost-textures` | the shared window on `/texture-viewer.html`. A double-click on `crate` in the view: one texture, its colour plane first, the fact `material chestCrate2` "drawn solid, groups 0", the picture at the size listed, on the page's card. An actor row (`zerg_critter`) and a models row (`zergling`): `zergling.nod`, the same textures, each with its facts. An instance row of `AR_Plant_Vine_01`: the cutout texture has colour and alpha planes. `dynamic`, `pCannon_collide` and sky give their reasons in words. Layout, measured: the frame fills the window; the list rows have height and do not overlap; the card fits the page. Each entry names its service asset; the page holds the service's state of it; the `crate` instance's owner is `model:3d\models\crate.nod`, its first choice Original. The `crate` window shows the Upscale Texture tile and the rows format, kind, used by. In every entry of `nova`'s window each Details value is at least 60 px wide, and a material fact's value starts below its name  | `SignBracket.dds` of `sign_armory` (16 px) shows "cannot be upscaled: smaller than 32 pixels" and no Upscale Texture tile; no ground button; no texture set choice; nothing is added; opening asks for no variant, skin, bake or removal; a material without a texture file has no entry, only its problem line; a texture answered 404 is named in the problems, and the instance keeps its own |
+| Upscale | `ghost-upscale` | with the stand-in runner: `crate`'s texture asks `fast` at its largest allowed factor; the variant is a DXT1 DDS of the size that factor gives, served. Upscale Skin of `BorgoWelcomeSign` makes New Skin 1 naming its texture's variant; the instance that shows it holds an override per group of that texture, and its largest texture is the variant's size; Original again holds none. Upscale Texture from the window's tile, and Upscale Skin from the instance menu with the window open on the sign: the window shows the request tile, then the variant tile, with no reload; the launch output is in the worker's own `TEXTURE_LOGS`. The window on the sign showing New Skin 1: nothing is picked, the New Skin 1 variant has the outline; a click on Original is one pick, and Save to Skin… says "1 of 1 textures change in New Skin 1." with Save enabled. The trash of a variant New Skin 1 names is enabled once another tile is picked; its dialog says the skin uses the original after. Upscale Skin of `actor:Nova` with `novaface04`'s variant accepted: its slots hold overrides, each other texture is in `unshown` | a size no factor gives (8192) is refused with the reason and no variant; the second sign instance and a `crate` stay on Original with no override; a click on the variant New Skin 1 names is no pick; the trash of the variant picked now is disabled; `crate`'s variant misses the seam limit: New Skin 1 that a person set to it (copy and `set`) is shown with no override, the texture in `unshown`, said once on the status line and never again on a second apply, and no error is thrown; an Upscale Skin of `crate` then asks for nothing and is refused with the problem, and makes no second skin (R-HD-162) |
 | No bake | `ghost-bake-off` | the head's `bake` is "baking is not enabled for StarCraft: Ghost"; the menu of a `crate` instance on Original shows Unbake Skin disabled, that reason its title | bake and unbake, by owner and by asset, answer 400 with `ghost: <reason>`; `bakes.json` is not written; SC2's head names no reason; an SC2 Marine's menu keeps its own title, "nothing is baked" |
 | Edit tools | `texture-edit-button` | the `crate` texture window has the edit tools and an Edit Texture button on its Original tile | opening it opens no edit session |
 | Gallery | `ghost-gallery` | the preview names an actor and its model; its add button and a row dragged into the view add it; the `motion` and `skin` buttons give the server's counts; add all adds the listed actors with the landmark `Animated Ghost actors "zergling"`; the game's list names; a dataset reload with nothing changed keeps the signature and the summary | one click adds nothing; a cancelled add all adds nothing; no skinned model under `rigid`; no toast; the SC2 tab names its list its own way; GET and an unknown dataset are refused |
@@ -1467,10 +1457,10 @@ The research points of section 12 (O-GHOST-1, 3, 7, 8, 10 to 14, 17 to
 | O-GHOST-11 | 79 material names (163 slots) are found by no step of 4.4. They are not drawn. |
 | O-GHOST-12 | 540 textures have bytes past their declared levels, most often one block. What they hold is not known. |
 | O-GHOST-13 | 90 template properties use ids 177 to 184, past the engine table of [sdk]. `scourge_track` has an empty `basedon`. Both are reported; neither is read. |
-| O-GHOST-16 | Every Ghost texture is taken to tile (SPEC-HD-TEXTURES 6.2), so each variant is held to the seam limit. With the tests' stand-in upscaler, 30 of the 31 textures with a role among 40 sampled on 2026-11-25 missed it (`BorgoWelcome.dds` did not). Whether a real upscale keeps the seams, and which Ghost textures do not tile, is not measured. |
+| O-GHOST-16 | Every Ghost texture is taken to tile (SPEC-HD-TEXTURES 6.2), so each variant is held to the seam limit. With the tests' stand-in upscaler, 30 of the 31 textures with a role among 40 sampled missed it (`BorgoWelcome.dds` did not). Whether a real upscale keeps the seams, and which Ghost textures do not tile, is not measured. |
 | O-GHOST-14 | A bone's `position` is not `parent offset - offset` in 18 models, and its `orientation` is not the identity in some (`lurker_alt`, `Zangakar`, `Goliath_test`, `4_4_Free_Prison`). The rest pose fits the files only with both unread (4.2). What they are for is not known. |
 | O-GHOST-15 | Motion sets list clips for another model's bones: the victim's side of a paired death (`zergling.nms`: `deathblown`). They are left out and named. Playing them on the other actor is not designed. |
-| O-GHOST-17 | The viewer draws by the [docs] grouping of 4.4, which does not fit the engine (4.9.10). First seen on Nova's back ring: `glow` is added, so its dark texels are holes. The operator approved 4.9.10 as the list of changes and the bloom of 4.10 (2026-11-26). The change is not built and has no test. |
+| O-GHOST-17 | The viewer draws by the [docs] grouping of 4.4, which does not fit the engine (4.9.10). First seen on Nova's back ring: `glow` is added, so its dark texels are holes. The operator approved 4.9.10 as the list of changes and the bloom of 4.10. The change is not built and has no test. |
 | O-GHOST-18 | Closed. `ghostsuit` `c1` is a flash value that game code drives; 0 at rest (4.9.5). |
 | O-GHOST-19 | Closed for the model draws: every class of `Ghost.exe` was read (4.9.11). Open: the game effects (`shield`, `cloak`, `teleport`, `screeneffect`, `comsat`, `zergantula`, the projected lights) were read for their render state only, never for the game logic that drives them. |
 | O-GHOST-20 | Closed. `glow`: the key `mode 1` turns on blend 1 with the base alpha (4.9.5). |

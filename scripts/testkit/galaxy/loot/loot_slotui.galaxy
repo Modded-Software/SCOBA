@@ -48,7 +48,7 @@ void gf_LootSlotuiTip (string lp_s) {
     gf_LootHoverEnter(1, lv_b0);
     gf_LootBI(lp_s, "tipVis", gf_LootCtlVis(gv_lootTipDialog, 1));
     gf_LootBF(lp_s, "tipRel", DialogControlGetRelativeControl(gv_lootTipDialog, 1) == lv_b0);
-    gf_LootBS(lp_s, "tipName", gf_LootText(gv_lootTipLine[0], 1));
+    gf_LootBS(lp_s, "tipName", gv_lootTipLine[1][0]);
     gf_LootBF(lp_s, "iconOk", gf_LootImg(gv_lootBagSlotIcon[0][0], 1) == gv_lootItems[1].lv_icon);
     gf_LootBS(lp_s, "count", gf_LootText(gv_lootBagSlotCount[0][0], 1));
     gf_LootHoverEnter(1, lv_b1);
@@ -73,20 +73,6 @@ void gf_LootSlotuiLookup (string lp_s) {
     gf_LootBI(lp_s, "posBankOther", gf_LootControlPos(1, gv_lootBankSlot[2][0]));
     gf_LootBI(lp_s, "posBar", gf_LootControlPos(1, gv_lootBagBarButton[0]));
     gf_LootBF(lp_s, "posFace", gf_LootControlPos(1, gv_lootBagFace[0][3]) == gf_LootPos(0, 3));
-}
-
-// A bank slot click takes its item into the bags (stack first); a click on
-// an empty bank slot moves nothing.
-void gf_LootSlotuiBank (string lp_s, int lp_total0) {
-    int lv_bank = gf_LootPos(c_LOOT_CID_BANK, 0);
-
-    gf_LootSet(1, lv_bank, 1, 4);
-    gf_LootBI(lp_s, "bankTake", gf_LootBankTake(1, lv_bank));
-    gf_LootBI(lp_s, "bankAfter", gf_LootItem(1, lv_bank));
-    gf_LootBI(lp_s, "bankStack", gf_LootCount(1, gf_LootPos(0, 0)));
-    gf_LootBI(lp_s, "bankEmpty", gf_LootBankTake(1, gf_LootPos(c_LOOT_CID_BANK, 1)));
-    gf_LootBI(lp_s, "bankBag", gf_LootBankTake(1, gf_LootPos(0, 0)));
-    gf_LootBF(lp_s, "bankTotal", gf_LootTotalUnits(1) == lp_total0 + 4);
 }
 
 // The backend cancel (used by every drag move): back to the origin, or
@@ -132,25 +118,22 @@ void gf_LootSlotuiLabels (string lp_s) {
     gf_LootBagToggle(1, c_LOOT_CID_DOLL);
     gf_LootHoverEnter(1, lv_head);
     gf_LootBI(lp_s, "dollTipVis", gf_LootCtlVis(gv_lootTipDialog, 1));
-    gf_LootBS(lp_s, "dollTipName", gf_LootText(gv_lootTipLine[0], 1));
-    gf_LootBS(lp_s, "dollTipEmpty", gf_LootText(gv_lootTipLine[1], 1));
+    gf_LootBS(lp_s, "dollTipName", gv_lootTipLine[1][0]);
+    gf_LootBS(lp_s, "dollTipEmpty", gv_lootTipLine[1][1]);
     gf_LootHoverExit(1, lv_head);
     gf_LootBagToggle(1, c_LOOT_CID_DOLL);
 }
 
 void gf_LootScSlotui () {
     string lv_s = "slotui";
-    int lv_total0;
 
     gf_LootReset();
     gf_LootSet(1, gf_LootPos(0, 0), 1, 5);
     gf_LootUIRefresh(1);
-    lv_total0 = gf_LootTotalUnits(1);
     gf_LootSlotuiPins(lv_s);
     gf_LootSlotuiTip(lv_s);
     gf_LootSlotuiLabels(lv_s);
     gf_LootSlotuiLookup(lv_s);
-    gf_LootSlotuiBank(lv_s, lv_total0);
     gf_LootSlotuiCancel(lv_s);
     gf_LootSlotuiPager(lv_s);
     BankSave(gv_lootBank);

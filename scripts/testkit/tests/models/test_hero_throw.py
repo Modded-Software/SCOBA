@@ -220,7 +220,6 @@ class ThrowScriptTest(unittest.TestCase):
         self.assertIn(
             "c_GRENADE_BLEND, c_GRENADE_BLEND, c_GRENADE_THROW_SPEED, c_animTimeVariantAsTimeScale));", self.text
         )
-        self.assertNotIn("c_GRENADE_BLEND, c_GRENADE_BLEND, 1.0, c_animTimeVariantAsTimeScale", self.text)
 
 
 class ModelNodTest(unittest.TestCase):

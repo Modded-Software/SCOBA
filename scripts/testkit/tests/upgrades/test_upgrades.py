@@ -270,9 +270,9 @@ class UpgradesHarnessFileTests(unittest.TestCase):
         found = calls_before_definition([files[-1], *files[:-1]])
         self.assertTrue(any("gf_UgPanelGroup" in line for line in found), found)
 
-    def test_the_harness_never_holds_the_old_name(self) -> None:
+    def test_the_harness_never_holds_the_banned_name(self) -> None:
         for name, text in harness_texts(upgrades.HARNESS_FILES[1:]):
-            self.assertNotIn(base.OLD_NAME, text.lower(), name)
+            self.assertNotIn(base.BANNED_NAME, text.lower(), name)
 
 
 if __name__ == "__main__":

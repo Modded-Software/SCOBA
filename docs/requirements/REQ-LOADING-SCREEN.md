@@ -1,7 +1,7 @@
 # REQ-LOADING-SCREEN: Loading Screen Text and Wait
 
-**Date:** 2026-11-26
-**Status:** Stated by the operator on 2026-11-26:
+
+**Status:** Stated by the operator:
 
 - "the map loading screen description is from the 2018 era, needs a
   complete overhaul";
@@ -9,7 +9,7 @@
 - the author field: `SCOBA` in both locales;
 - the wording of section 4, shown before the build: "use it";
 - the intro line "Two control modes. The Controls button switches them."
-  dropped: the tip starts with the controls (operator 2026-11-26);
+  dropped: the tip starts with the controls;
 - "do not auto-enter the game on load, wait for user to press key".
 
 The specification lists the state of each requirement.
@@ -19,13 +19,12 @@ The specification lists the state of each requirement.
 In scope:
 
 - the map name, author, short and long description and the loading
-  screen tip, in all 13 locales ("translate for all locales now",
-  operator 2026-11-26);
+  screen tip, in all 13 locales;
 - the wait for a key at the end of loading.
 
 Out of scope:
 
-- every player name (operator 2026-11-26);
+- every player name;
 - the loading screen image and layout;
 - the tooltips of the command-card buttons.
 
@@ -44,7 +43,6 @@ Out of scope:
 | R-LOAD-1 | Every field MUST be set in every locale. The name MUST be `SCOBA: StarCraft Online Battle Arena`. The author MUST be `SCOBA`. |
 | R-LOAD-2 | enUS and enGB MUST hold the same text in every field. Every other locale MUST hold a translation of the descriptions and the tip. A translated tip MUST keep the key names, button labels, numbers and line breaks of enUS: the map's buttons are English in every locale. |
 | R-LOAD-7 | The game shows the copy of the fields in `DocumentHeader`. The build MUST write it from the GameStrings, and the check MUST compare the two. |
-| R-LOAD-3 | No field MUST hold a word of the texts before 2026-11-26: the Outbreak name, FPS and RTS modes, PAGE UP and PAGE DOWN, the E, D, S, F and G, R, T, A keys, Ctrl to zoom, "auto-attack", "Destroy all enemy structures", the old author names. |
 | R-LOAD-4 | The tip MUST name only controls and rules the map has. Each key, mouse button, button name and level rule it names MUST be the one the map script or the button data binds. A key that no check covers MUST fail the build. |
 | R-LOAD-5 | The built map MUST NOT enter the game by itself when loading ends. It MUST wait on the loading screen until the player presses a key, then enter. |
 | R-LOAD-6 | A test map MUST enter the game by itself: a test run has nobody to press a key. The one test of R-LOAD-5 keeps the wait. |
@@ -94,7 +92,7 @@ The requirements call it `WASD / TPS` ([REQ-TPS](REQ-TPS.md)).
 
 | ID | Check |
 | --- | --- |
-| AC-LOAD-1 | Load the map: the loading screen shows the name and the tip of section 4. Nothing of the old texts shows. Operator check. The build writes the text into `DocumentHeader`, the copy the game shows; the validator compares it with the GameStrings. |
+| AC-LOAD-1 | Load the map: the loading screen shows the name and the tip of section 4. Operator check. The build writes the text into `DocumentHeader`, the copy the game shows; the validator compares it with the GameStrings. |
 | AC-LOAD-2 | Loading ends: the game does not start. Press a key: it starts. |
 | AC-LOAD-3 | Each line of the tip does what it says in the game. Operator check; the bindings are checked by the build. |
 

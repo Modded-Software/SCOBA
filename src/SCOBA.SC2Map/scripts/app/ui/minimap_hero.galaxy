@@ -9,7 +9,7 @@
 const string c_MMHERO_FRAME = "UIContainer/ConsoleUIContainer/MinimapPanel/ScobaHeroArrow";
 const string c_MMHERO_IMAGE = "Ico\\ScobaHeroArrow.dds";
 const string c_MMHERO_FRUSTUM = "UIContainer/ConsoleUIContainer/MinimapPanel/Minimap/CameraViewFrustumFrame";
-const int c_MMHERO_SIZE = 32;
+const int c_MMHERO_SIZE = 29;
 // The arrow texture points west; map facing 0 is east and 90 north (y up), and
 // the minimap flips y, so rot = 180 - facing turns west onto the facing. The
 // on-screen direction is an operator check.
@@ -65,8 +65,8 @@ void gf_MmHeroPlayer (int lp_player) {
     // Screen y grows downward, map y upward.
     lv_y = c_ZONE_MINIMAP_SIZE - gf_ZoneMinimapPx(PointGetY(lv_pos), PointGetY(lv_lo), lv_h, lv_span);
     lv_rot = FixedToInt(c_MMHERO_ROT_OFFSET - UnitGetFacing(lv_hero));
-    gv_mmHeroX[lp_player] = lv_x - c_MMHERO_SIZE / 2;
-    gv_mmHeroY[lp_player] = lv_y - c_MMHERO_SIZE / 2;
+    gv_mmHeroX[lp_player] = c_ZONE_MINIMAP_INSET + lv_x - c_MMHERO_SIZE / 2;
+    gv_mmHeroY[lp_player] = c_ZONE_MINIMAP_INSET + lv_y - c_MMHERO_SIZE / 2;
     gv_mmHeroRot[lp_player] = lv_rot;
     gv_mmHeroShown[lp_player] = true;
     DialogControlSetPosition(gv_mmHeroArrow, lv_one, c_anchorTopLeft, gv_mmHeroX[lp_player], gv_mmHeroY[lp_player]);

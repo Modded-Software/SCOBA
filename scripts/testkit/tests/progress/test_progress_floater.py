@@ -45,8 +45,7 @@ class ProgressWeaponCheckTests(unittest.TestCase):
     def test_fractions_inside_the_range_pass(self) -> None:
         self.assertEqual(self.failures(weapon_section([1000 + 50 * n for n in range(60)])), 0)
 
-    def test_old_damage_fails(self) -> None:
-        # 8 to 12: the damage before R-PROG-40.
+    def test_out_of_range_damage_fails(self) -> None:
         self.assertGreater(self.failures(weapon_section([8000, 9000, 10000, 11000, 12000] * 12)), 0)
 
     def test_no_random_part_fails(self) -> None:
@@ -250,8 +249,6 @@ class ProgressVolumeMidTests(unittest.TestCase):
         self.assertIsNone(progress.volume_mid("Hive"))
         assert marine is not None
         assert thor is not None
-        # The scenario's own negative needs these: a Marine is not at 1.6, a Thor is higher.
-        self.assertGreater(abs(marine * 1000 - progress.ARC_OLD_HEIGHT_1000), 500)
         self.assertGreater(thor, marine + 1.0)
 
 
@@ -266,7 +263,7 @@ class ProgressFloaterStartCheckTests(unittest.TestCase):
     def test_good_start_passes(self) -> None:
         self.assertEqual(self.failures(), 0)
 
-    def test_old_fixed_height_fails(self) -> None:
+    def test_fixed_height_fails(self) -> None:
         self.assertGreater(self.failures(marineMid1000=1600, marineStart1000=1600), 0)
 
     def test_one_height_for_every_unit_fails(self) -> None:
@@ -298,7 +295,6 @@ class ProgressFloaterCheckTests(unittest.TestCase):
         return checks.failures
 
     def test_arc_from_another_height_than_its_victim_fails(self) -> None:
-        # The old arc: every number from 1.6, whatever the unit.
         data = arc_sections(Arc(start=1.6))
         data["floater_arc"]["victimStart1000"] = int(MARINE_MID * 1000)
         self.assertGreater(self.failures(data), 0)
@@ -312,7 +308,7 @@ class ProgressFloaterCheckTests(unittest.TestCase):
                 self.assertEqual(self.failures(arc_sections(Arc(sign=sign, yaw=yaw))), 0, (sign, yaw))
 
     def test_straight_rise_fails(self) -> None:
-        # The old floater: up at a steady 1.05 per second for 1.6 s, never down.
+        # A number that rises at a steady 1.05 per second and never falls.
         rise = [int((MARINE_MID + 1.05 * progress.ARC_LOOP * (n + 1)) * 1000) for n in range(28)]
         self.assertGreater(self.failures(arc_sections(Arc(trace=rise, on=[1] * 25 + [0] * 3))), 0)
 
