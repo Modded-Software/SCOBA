@@ -1,4 +1,6 @@
 // Module: header
+string gf_BtSound (string lp_sound);
+void gf_BtSoundOnHero (string lp_sound, int lp_player, unit lp_hero, fixed lp_height);
 void gf_InitializeLevelingInterface ();
 void gf_MoveLogMarkDeep (string lp_state);
 void gf_PanelCloseButtonsCreate ();

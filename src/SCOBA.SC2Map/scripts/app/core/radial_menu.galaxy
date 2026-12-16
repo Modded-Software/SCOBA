@@ -1,0 +1,75 @@
+// Module: core/radial_menu
+// Radial menu state (REQ-RADIAL-MENU). Code: ui/radial_menu. Here, ahead
+// of core/input_hold and the camera DOF, which read it.
+
+const int c_RADIAL_ARCS = 6;
+// Close reasons, for the tests: the key or the click that closed the menu.
+const int c_RADIAL_BY_TAB = 0;
+const int c_RADIAL_BY_ESC = 1;
+const int c_RADIAL_BY_SPACE = 2;
+const int c_RADIAL_BY_PICK = 3;
+const int c_RADIAL_BY_NUMBER = 4;  // keys 1 to 6 pick arc 0 to 5
+const int c_RADIAL_BY_RELEASE = 5; // Tab let go after a hold (hold mode)
+const int c_RADIAL_REASONS = 6;
+// A Tab that opened the menu and is held this long (real seconds) is hold
+// mode: its release closes the menu. Shorter: toggle mode, the next press
+// closes it (operator 2026-12-16).
+const fixed c_RADIAL_HOLD_S = 1.5;
+// The scene behind the menu (R-RAD-3): near DOF at the low health maximum,
+// far DOF stronger than it, so only a thin band at the hero stays sharp.
+const fixed c_RADIAL_DOF_NEAR = 1.5;
+// Far falloffs = c_CAM_DOF_FAR_MAX_START, _END / this past the focus:
+// 0.25 and 1.2 (operator 2026-12-15: far DOF closer to the hero; was 4.0).
+const fixed c_RADIAL_DOF_FAR = 10.0;
+// Near DOF covers the hero too (operator 2026-12-15): the focus lies
+// c_CAM_DOF_AIM_FOCUS past the hero and the near falloffs are the aim
+// ones (0.2 to 1.8 before the focus), so full near blur starts 0.2 past
+// the hero.
+const fixed c_RADIAL_DOF_FOCUS_PAST = 2.0;  // = c_CAM_DOF_AIM_FOCUS
+// The menu DOF comes in and goes out over this many real seconds
+// (operator 2026-12-15), as a mix 0..1 between the camera's own DOF and
+// the menu DOF. Real time: bullet time must not stretch it.
+const fixed c_RADIAL_DOF_RAMP = 1.0;
+
+bool[16] gv_radialOpen;
+// A pick click closed the menu and its button is still down: the input
+// stays held until the release, so the click does nothing in the world.
+bool[16] gv_radialSwallow;
+timer gv_radialClock;              // real time, started at init
+fixed[16] gv_radialDofFrom;        // mix at the last open or close
+fixed[16] gv_radialDofTo;          // 1 open, 0 closed
+fixed[16] gv_radialDofAt;          // gv_radialClock at the last open or close
+
+// The menu DOF mix now: 0 the camera's own DOF, 1 the full menu DOF.
+fixed gf_RadialDofMix (int lp_player) {
+    fixed lv_t;
+
+    if (lp_player < 0 || lp_player >= 16 || gv_radialClock == null) {
+        return 0.0;
+    }
+    lv_t = (TimerGetElapsed(gv_radialClock) - gv_radialDofAt[lp_player]) / c_RADIAL_DOF_RAMP;
+    lv_t = MaxF(MinF(lv_t, 1.0), 0.0);
+    return gv_radialDofFrom[lp_player] + (gv_radialDofTo[lp_player] - gv_radialDofFrom[lp_player]) * lv_t;
+}
+
+// The mix is still moving.
+bool gf_RadialDofRamping (int lp_player) {
+    if (lp_player < 0 || lp_player >= 16 || gv_radialClock == null) {
+        return false;
+    }
+    return TimerGetElapsed(gv_radialClock) - gv_radialDofAt[lp_player] < c_RADIAL_DOF_RAMP;
+}
+
+// Open (lp_to 1) or close (0): the mix moves from where it is now.
+void gf_RadialDofStart (int lp_player, fixed lp_to) {
+    gv_radialDofFrom[lp_player] = gf_RadialDofMix(lp_player);
+    gv_radialDofTo[lp_player] = lp_to;
+    gv_radialDofAt[lp_player] = TimerGetElapsed(gv_radialClock);
+}
+
+bool gf_RadialIsOpen (int lp_player) {
+    if (lp_player < 0 || lp_player >= 16) {
+        return false;
+    }
+    return gv_radialOpen[lp_player];
+}

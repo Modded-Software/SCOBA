@@ -10,7 +10,7 @@
 // baked by scripts/jumpanim/fling.py, one per direction (R-UPG-51). The
 // moment the dash ends the legs go back to the normal clip choice
 // (operator 2026-12-05).
-// A still copy of the hero stays behind every 0.03 s of a dash
+// A still copy of the hero stays behind every 0.02 s of a dash
 // (systems/upgrades/dash_ghost, R-UPG-58).
 
 // How long the dash moves; also the leg clip's length (scripts/jumpanim/
@@ -104,6 +104,12 @@ fixed gf_DashHeldAngle (int lp_player) {
 
 bool gf_DashOwnsLower (int lp_player) {
     return gv_dashClip[lp_player];
+}
+
+// A dash is under way: the walk does not turn the body (operator
+// 2026-12-16: the press flipped him round at once).
+bool gf_DashRunning (int lp_player) {
+    return gv_dashOn[lp_player];
 }
 
 // The tokens of a direction of core/animation (c_ANIM_DIR_*).
@@ -317,6 +323,10 @@ bool gf_DashStart (int lp_player, fixed lp_angle) {
     gv_dashT[lp_player] = 0.0;
     gv_dashFrom[lp_player] = UnitGetPosition(lv_hero);
     gv_dashStarts[lp_player] += 1;
+    // A walk order under way would turn him back to its target once the dash
+    // puts him past it (operator 2026-12-16): it ends here; the walk takes
+    // over again after the dash.
+    UnitIssueOrder(lv_hero, gf_MoveStopOrder(lv_hero), c_orderQueueReplace);
     gf_JumpSwoosh(lp_player, lv_hero);
     gf_DashLegsPlay(lp_player, lv_hero, lp_angle);
     gf_DashGhostStart(lp_player, lv_hero);

@@ -8,6 +8,7 @@ include "scripts/app/core/jump"
 include "scripts/app/core/slow_walk"
 include "scripts/app/data/pod_birth"
 include "scripts/app/core/hero_drop"
+include "scripts/app/core/radial_menu"
 include "scripts/app/core/input_hold"
 include "scripts/app/core/scene"
 include "scripts/app/core/intro"
@@ -138,6 +139,9 @@ include "scripts/app/ui/abilities_dialog"
 include "scripts/app/ui/abilities_dialog_update"
 include "scripts/app/ui/boss_bar"
 include "scripts/app/ui/dialog_helpers"
+include "scripts/app/ui/keycap"
+include "scripts/app/ui/radial_menu"
+include "scripts/app/ui/radial_input"
 include "scripts/app/ui/hud_buttons"
 include "scripts/app/ui/weapons_labels"
 include "scripts/app/ui/player_bars"
@@ -268,6 +272,7 @@ void main () {
     gf_KillLineInit();
     gt_Wallet_Init();
     gf_BulletTimeInit();
+    gf_RadialInit();
     gt_DamageCleanup_Init();
     gt_DamageFloater_Init();
     gt_FloaterArcTick_Init();

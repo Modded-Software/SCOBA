@@ -1,6 +1,6 @@
-// Bullet time test (REQ-BULLET-TIME). Real ` presses from the
+// Bullet time test (REQ-BULLET-TIME). Group bt: real ` presses from the
 // host while this harness waits in real time and banks the speed, the ramp
-// log and the toggle counters. One group: bt.
+// log and the toggle counters. Group trail: the trail copies, no host input.
 
 trigger gt_BtTest;
 timer gv_btPaceGame;
@@ -44,17 +44,8 @@ void gf_BtWaitPresses (int lp_n) {
     }
 }
 
-bool gt_BtTest_Func (bool testConds, bool runActions) {
-    if (!runActions) {
-        return true;
-    }
-    Wait(3.0, c_timeGame);
-    gv_dbgBank = BankLoad("SCOBABULLETTIME", 1);
-    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
-    gf_DbgProbeInit();
-    BankValueSetFromInt(gv_dbgBank, "bt_start", "ready", 1);
-    BankValueSetFromInt(gv_dbgBank, "bt_start", "waiting", 1);
-    BankSave(gv_dbgBank);
+// Group `bt`: real ` presses from the host.
+void gf_BtGroupBt () {
     gf_BtWaitPresses(1);
     Wait(2.7, c_timeReal);
     gf_BtSnap("bt_on", "t");
@@ -66,6 +57,300 @@ bool gt_BtTest_Func (bool testConds, bool runActions) {
     Wait(2.7, c_timeReal);
     gf_BtSnap("bt_again", "t");
     gf_BtPace("bt_again", "t");
+}
+
+void gf_BtTrailSnap (string lp_s, string lp_t, point lp_from) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Bt", gv_btGhosts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Made", gv_dashGhosts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Alive", gv_dashGhosts[1] - gv_dashGhostsGone[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Moved100", FixedToInt(DistanceBetweenPoints(lp_from, UnitGetPosition(gv_tPSUNIT[1])) * 100.0));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "BtOn", gv_btOn);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "GaitLog", gv_btGhostGaitLog[1]);
+    BankSave(gv_dbgBank);
+}
+
+const fixed c_BT_TRAIL_ROOM = 8.0;  // open ground round the start
+
+// An actor's text, "" for none: a null text banks a key without a Value.
+text gf_BtText (actor lp_a) {
+    text lv_t = ActorGetText(lp_a);
+
+    if (lv_t == null) {
+        return StringToText("");
+    }
+    return lv_t;
+}
+
+// Each new trail copy (up to c_BT_FACE_SAMPLES): its actor text and the
+// hero actor's (R.F, the forward each is drawn with) and the unit facing,
+// the loop it was made (operator 2026-12-16: the copies face wrong).
+const int c_BT_FACE_SAMPLES = 3;
+int gv_btFaceSeen;
+int gv_btFaceSamples;
+// The first copy's opacity over its life (operator 2026-12-16: 0, up to 1,
+// back to 0): its actor text each loop from the loop it was made.
+const int c_BT_OPACITY_SAMPLES = 8;
+int gv_btOpSlot = -1;
+int gv_btOpSamples;
+
+void gf_BtOpacitySample (string lp_s) {
+    actor lv_a;
+    text lv_t = StringToText("");
+
+    if (gv_btOpSlot < 0 || gv_btOpSamples >= c_BT_OPACITY_SAMPLES) {
+        return;
+    }
+    lv_a = gv_dashGhost[gv_btOpSlot];
+    if (lv_a != null) {
+        lv_t = gf_BtText(lv_a);
+    }
+    BankValueSetFromText(gv_dbgBank, lp_s, "op" + IntToString(gv_btOpSamples), lv_t);
+    gv_btOpSamples += 1;
+}
+
+void gf_BtFaceSample (string lp_s) {
+    int lv_i;
+    string lv_k;
+
+    if (gv_dashGhosts[1] == gv_btFaceSeen || gv_btFaceSamples >= c_BT_FACE_SAMPLES) {
+        gv_btFaceSeen = gv_dashGhosts[1];
+        return;
+    }
+    gv_btFaceSeen = gv_dashGhosts[1];
+    lv_i = c_DASH_GHOST_SLOTS + ModI(gv_dashGhostNext[1] - 1 + c_DASH_GHOST_SLOTS, c_DASH_GHOST_SLOTS);
+    if (gv_btOpSlot < 0) {
+        gv_btOpSlot = lv_i;
+    }
+    lv_k = "f" + IntToString(gv_btFaceSamples);
+    BankValueSetFromText(gv_dbgBank, lp_s, lv_k + "Ghost", gf_BtText(gv_dashGhost[lv_i]));
+    BankValueSetFromText(gv_dbgBank, lp_s, lv_k + "Hero", gf_BtText(libNtve_gf_MainActorofUnit(gv_tPSUNIT[1])));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lv_k + "Facing", FixedToInt(UnitGetFacing(gv_tPSUNIT[1])));
+    gv_btFaceSamples += 1;
+}
+
+// W held lp_s game seconds through the movement entry (systems/movement).
+point gf_BtTrailWalk (fixed lp_s) {
+    point lv_from = UnitGetPosition(gv_tPSUNIT[1]);
+    int lv_n = FixedToInt(lp_s / c_DASH_TICK);
+    int lv_i;
+
+    gv_btFaceSeen = gv_dashGhosts[1];
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
+    for (lv_i = 0; lv_i < lv_n; lv_i += 1) {
+        Wait(c_DASH_TICK, c_timeGame);
+        gf_BtFaceSample("bt_face");
+        gf_BtOpacitySample("bt_opacity");
+    }
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    return lv_from;
+}
+
+// Group `trail` (operator 2026-12-16): under bullet time a walking hero
+// leaves the dash's copies; a standing one leaves none; with bullet time
+// off a walk leaves none.
+void gf_BtGroupTrail () {
+    string lv_s = "bt_trail";
+    point lv_from;
+
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    gf_DbgReset(lv_s, false, true);
+    // Open ground ahead: each walk goes about 2 to 3 units.
+    lv_from = gf_DbgOpen(c_BT_TRAIL_ROOM);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "openFound", gv_dbgOpenFound);
+    UnitSetPosition(gv_tPSUNIT[1], lv_from, false);
+    UnitSetFacing(gv_tPSUNIT[1], CameraGetYaw(1), 0.0);
+    gf_DashReset(1);
+    gv_btGhosts[1] = 0;
+    gv_btGhostGaitLog[1] = "";
+    gf_BtRampBegin(true, 1);
+    Wait(2.0, c_timeReal);
+    gf_BtTrailSnap(lv_s, "on0", lv_from);
+    lv_from = gf_BtTrailWalk(1.0);
+    gf_BtTrailSnap(lv_s, "walk", lv_from);
+    // Stand: the walk's last copies die, no new one.
+    Wait(0.6, c_timeGame);
+    gf_BtTrailSnap(lv_s, "stand0", lv_from);
+    lv_from = UnitGetPosition(gv_tPSUNIT[1]);
+    Wait(1.0, c_timeGame);
+    gf_BtTrailSnap(lv_s, "stand", lv_from);
+    gf_BtRampBegin(false, 1);
+    Wait(2.0, c_timeReal);
+    gf_BtTrailSnap(lv_s, "off0", lv_from);
+    lv_from = gf_BtTrailWalk(1.0);
+    gf_BtTrailSnap(lv_s, "off", lv_from);
+    // Negative: Kerrigan under bullet time leaves none (the copy is Tosh's
+    // model, as the dash).
+    gf_HeroSwitchTo(gv_heroKerrigan);
+    Wait(0.5, c_timeGame);
+    UnitSetPosition(gv_tPSUNIT[1], gf_DbgOpen(c_BT_TRAIL_ROOM), false);
+    UnitSetFacing(gv_tPSUNIT[1], CameraGetYaw(1), 0.0);
+    gf_BtRampBegin(true, 1);
+    Wait(2.0, c_timeReal);
+    gf_BtTrailSnap(lv_s, "kerr0", lv_from);
+    lv_from = gf_BtTrailWalk(1.0);
+    gf_BtTrailSnap(lv_s, "kerr", lv_from);
+    BankValueSetFromString(gv_dbgBank, lv_s, "kerrType", UnitGetType(gv_tPSUNIT[1]));
+    gf_BtRampBegin(false, 1);
+    Wait(2.0, c_timeReal);
+    gf_HeroSwitchTo(gv_heroTosh);
+    Wait(0.5, c_timeGame);
+}
+
+// Group `ramp` (operator 2026-12-16): the trail fades in and out with the
+// toggle's ramp. The cap is the most opacity a copy made now can reach: 0 at
+// the press and 1 at the ramp's end going on, the other way going off. W is
+// held from the press on: the cap of each copy (x100), the cap each loop
+// (x100), and the first copy's actor text each loop (its opacity, engine).
+const int c_BT_RAMP_SAMPLES = 6;
+string gv_btRampOpTag;
+int gv_btRampOpSlot;
+int gv_btRampOpSamples;
+
+void gf_BtRampWalk (string lp_s, string lp_t, bool lp_on, fixed lp_secs) {
+    point lv_from = UnitGetPosition(gv_tPSUNIT[1]);
+    int lv_n = FixedToInt(lp_secs / c_DASH_TICK);
+    int lv_seen = gv_dashGhosts[1];
+    string lv_capLog = "";
+    int lv_i;
+
+    gv_btGhosts[1] = 0;
+    gv_btGhostPeakLog[1] = "";
+    gv_btRampOpSlot = -1;
+    gv_btRampOpSamples = 0;
+    gf_BtRampBegin(lp_on, 1);
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
+    for (lv_i = 0; lv_i < lv_n; lv_i += 1) {
+        Wait(c_DASH_TICK, c_timeGame);
+        // cap x 100 : copies made so far, each loop.
+        lv_capLog = lv_capLog + IntToString(FixedToInt(gf_BtTrailCap() * 100.0)) + ":" + IntToString(gv_btGhosts[1]) + " ";
+        // The first copy made: its slot and cap; then its text each loop.
+        if (gv_btRampOpSlot < 0 && gv_dashGhosts[1] > lv_seen) {
+            gv_btRampOpSlot = c_DASH_GHOST_SLOTS + ModI(gv_dashGhostNext[1] - 1 + c_DASH_GHOST_SLOTS, c_DASH_GHOST_SLOTS);
+            BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "FirstCap", FixedToInt(gv_btGhostPeak[1] * 100.0));
+        }
+        if (gv_btRampOpSlot >= 0 && gv_btRampOpSamples < c_BT_RAMP_SAMPLES) {
+            BankValueSetFromText(gv_dbgBank, lp_s, lp_t + "op" + IntToString(gv_btRampOpSamples), gf_BtText(gv_dashGhost[gv_btRampOpSlot]));
+            gv_btRampOpSamples += 1;
+        }
+    }
+    gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Caps", gv_btGhostPeakLog[1]);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "CapLog", lv_capLog);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Bt", gv_btGhosts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Moved100", FixedToInt(DistanceBetweenPoints(lv_from, UnitGetPosition(gv_tPSUNIT[1])) * 100.0));
+    BankSave(gv_dbgBank);
+}
+
+void gf_BtGroupRamp () {
+    string lv_s = "bt_ramp";
+    point lv_at;
+
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    gf_DbgReset(lv_s, false, true);
+    // Open ground ahead: each walk goes about 4 to 6 units.
+    lv_at = gf_DbgOpen(c_BT_TRAIL_ROOM * 2.0);
+    BankValueSetFromFlag(gv_dbgBank, lv_s, "openFound", gv_dbgOpenFound);
+    UnitSetPosition(gv_tPSUNIT[1], lv_at, false);
+    UnitSetFacing(gv_tPSUNIT[1], CameraGetYaw(1), 0.0);
+    gf_DashReset(1);
+    gf_BtRampWalk(lv_s, "on", true, 2.0);
+    Wait(0.6, c_timeGame);
+    UnitSetPosition(gv_tPSUNIT[1], lv_at, false);
+    Wait(c_DASH_TICK, c_timeGame);
+    gf_BtRampWalk(lv_s, "off", false, 2.5);
+    Wait(1.0, c_timeReal);
+}
+
+// Operator 2026-12-16: the shooter heard his own 3D shot and reload at his
+// aim point (the camera target). Who heard what: the shooter's copy, its
+// SoundData Mode against a known 2D sound (ScobaBulletTime) and the 3D one;
+// the sound the other seats heard and how many seats that is.
+void gf_BtSoundWho (string lp_s, string lp_k) {
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "Seat", gv_btSoundSeat);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_k + "SeatData", gv_btSoundSeat != "" && CatalogEntryIsValid(c_gameCatalogSound, gv_btSoundSeat));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "SeatMode", CatalogFieldValueGet(c_gameCatalogSound, gv_btSoundSeat, "Mode", c_playerAny));
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "Others", gv_btSoundOthers);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "OthersMode", CatalogFieldValueGet(c_gameCatalogSound, gv_btSoundOthers, "Mode", c_playerAny));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "OthersN", gv_btSoundOthersN);
+    BankValueSetFromString(gv_dbgBank, lp_s, "mode2D", CatalogFieldValueGet(c_gameCatalogSound, "ScobaBulletTime", "Mode", c_playerAny));
+}
+
+// Group `sound` (operator 2026-12-16, R-BT-6): at each game speed bullet
+// time passes (Normal, Slow, Slower) one real shot at a Zergling and one
+// reload: the sound each played, and whether SoundData has it.
+void gf_BtSoundAt (string lp_s, int lp_speed) {
+    int lv_events;
+    unit lv_enemy;
+
+    GameSetSpeedLocked(false);
+    GameSetSpeedValue(lp_speed);
+    GameSetSpeedLocked(true);
+    Wait(0.3, c_timeReal);
+    gv_shotSound[1] = "";
+    gv_shotSounds[1] = 0;
+    gv_magReloadSound[1] = "";
+    gv_magReloadSounds[1] = 0;
+    gv_btSoundSeat = "";
+    gv_btSoundOthers = "";
+    gv_btSoundOthersN = -1;
+    lv_enemy = gf_DbgSpawnOne(lp_s, 4.0, 5000.0);
+    lv_events = gv_aimShotEffectEvents;
+    gf_PncAttack(1, lv_enemy);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "shot", gf_DbgWaitShot(lv_events));
+    gf_PncAttackEnd(1);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "speed", GameGetSpeedValue());
+    BankValueSetFromInt(gv_dbgBank, lp_s, "effects", gv_aimShotEffectEvents - lv_events);
+    BankValueSetFromString(gv_dbgBank, lp_s, "shotSound", gv_shotSound[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "shotSounds", gv_shotSounds[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "shotData", gv_shotSound[1] != "" && CatalogEntryIsValid(c_gameCatalogSound, gv_shotSound[1]));
+    gf_BtSoundWho(lp_s, "shot");
+    gf_MagCast(1);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "reloading", gv_magReloading[1]);
+    BankValueSetFromString(gv_dbgBank, lp_s, "reloadSound", gv_magReloadSound[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "reloadSounds", gv_magReloadSounds[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "reloadData", gv_magReloadSound[1] != "" && CatalogEntryIsValid(c_gameCatalogSound, gv_magReloadSound[1]));
+    gf_BtSoundWho(lp_s, "reload");
+    BankSave(gv_dbgBank);
+    // The reload's cast ends before the next speed.
+    Wait(c_MAG_CAST + 0.3, c_timeGame);
+    gf_DbgClearEnemies();
+}
+
+void gf_BtGroupSound () {
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    gf_DbgReset("bs_reset", false, true);
+    gf_BtSoundAt("bs_normal", c_gameSpeedNormal);
+    gf_BtSoundAt("bs_slow", c_gameSpeedSlow);
+    gf_BtSoundAt("bs_slower", c_gameSpeedSlower);
+    GameSetSpeedLocked(false);
+    GameSetSpeedValue(c_gameSpeedNormal);
+    GameSetSpeedLocked(true);
+}
+
+bool gt_BtTest_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBABULLETTIME", 1);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    BankValueSetFromString(gv_dbgBank, "meta", "group", gv_dbgGroup);
+    gf_DbgProbeInit();
+    BankValueSetFromInt(gv_dbgBank, "bt_start", "ready", 1);
+    BankValueSetFromInt(gv_dbgBank, "bt_start", "waiting", 1);
+    BankSave(gv_dbgBank);
+    if (gf_DbgGroup("bt")) {
+        gf_BtGroupBt();
+    }
+    if (gf_DbgGroup("trail")) {
+        gf_BtGroupTrail();
+    }
+    if (gf_DbgGroup("sound")) {
+        gf_BtGroupSound();
+    }
+    if (gf_DbgGroup("ramp")) {
+        gf_BtGroupRamp();
+    }
     BankValueSetFromInt(gv_dbgBank, "meta", "realClicks", gv_dbgRealClicks);
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
     BankSave(gv_dbgBank);

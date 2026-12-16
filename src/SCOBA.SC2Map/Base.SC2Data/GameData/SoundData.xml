@@ -64,20 +64,31 @@
     <!-- Weapon reload (operator 2026-12-12): the CS 1.6 generic reload foley
          (cstrike/sound/weapons/generic_reload.wav, 1.56 s, about the 1.5 s cast).
          The build encodes res/audio/ScobaReload.wav to Assets\Sounds\ScobaReload.ogg.
-         2D, played for the seat at the cast start (systems/weapons/magazine).
+         3D on the hero for the other seats; the reloading seat hears its 2D
+         copy ScobaReloadSeat (systems/weapons/magazine; operator 2026-12-16).
          How it sounds is an operator check. -->
     <CSound id="ScobaReload" parent="Spell">
         <AssetArray File="Assets\Sounds\ScobaReload.ogg" FacialGroup=""/>
         <Category value="Combat"/>
-        <Mode value="2D"/>
+        <!-- The script's 30% play volume before 2026-12-16: -10.5 dB is 0.3 amplitude. -->
+        <Volume value="-10.500000,-10.500000"/>
+    </CSound>
+    <!-- The reload slowed for bullet time (operator 2026-12-16, REQ-BULLET-TIME
+         R-BT-6): the build plays the wav at 0.6 / 0.8 of its rate (pitch and
+         length by the game speed of Slower / Slow), _P60 / _P80. -->
+    <CSound id="ScobaReloadP60" parent="ScobaReload">
+        <AssetArray index="0" File="Assets\Sounds\ScobaReload_P60.ogg"/>
+    </CSound>
+    <CSound id="ScobaReloadP80" parent="ScobaReload">
+        <AssetArray index="0" File="Assets\Sounds\ScobaReload_P80.ogg"/>
     </CSound>
     <!-- Tosh's rifle shot (operator 2026-12-12): the CS 1.6 unsilenced M4A1
          fire, both variations (cstrike/sound/weapons/m4a1_unsil-1.wav,
          m4a1_unsil-2.wav). The build encodes res/audio/ScobaToshShot1/2.wav to
-         Assets\Sounds\*.ogg. Rides the weapon's launch assets (the muzzle flash)
-         in ActorData ToshAttack / SCOBAToshAirAttack, so it emits from the gun,
-         not the target hit. 3D, a random variation per shot. How it sounds is an
-         operator check. -->
+         Assets\Sounds\*.ogg. The script plays it at each shot
+         (systems/combat_cooldown): 3D on the hero for the other seats, the 2D
+         copy ScobaToshShotSeat for the shooter. A random variation per shot.
+         How it sounds is an operator check. -->
     <CSound id="ScobaToshShot" parent="Spell">
         <AssetArray File="Assets\Sounds\ScobaToshShot1.ogg" FacialGroup=""/>
         <AssetArray File="Assets\Sounds\ScobaToshShot2.ogg" FacialGroup=""/>
@@ -85,6 +96,39 @@
         <!-- 30% of the original level (operator 2026-12-12): -10.5 dB is 0.3 amplitude. -->
         <Volume value="-10.500000,-8.500000"/>
         <RolloffSize value="30.000000"/>
+    </CSound>
+    <!-- The shot slowed for bullet time (operator 2026-12-16, REQ-BULLET-TIME
+         R-BT-6), as ScobaReloadP60 / P80. -->
+    <CSound id="ScobaToshShotP60" parent="ScobaToshShot">
+        <AssetArray index="0" File="Assets\Sounds\ScobaToshShot1_P60.ogg"/>
+        <AssetArray index="1" File="Assets\Sounds\ScobaToshShot2_P60.ogg"/>
+    </CSound>
+    <CSound id="ScobaToshShotP80" parent="ScobaToshShot">
+        <AssetArray index="0" File="Assets\Sounds\ScobaToshShot1_P80.ogg"/>
+        <AssetArray index="1" File="Assets\Sounds\ScobaToshShot2_P80.ogg"/>
+    </CSound>
+    <!-- The shooter's own copies (operator 2026-12-16): 2D, for the seat that
+         fires or reloads. A 3D sound is heard from the camera target, and the
+         aim camera's target is the aim point (systems/aim), so the shooter
+         heard his own shot and reload at what he pointed at. The other seats
+         hear the 3D sound on the hero. -->
+    <CSound id="ScobaToshShotSeat" parent="ScobaToshShot">
+        <Mode value="2D"/>
+    </CSound>
+    <CSound id="ScobaToshShotP80Seat" parent="ScobaToshShotP80">
+        <Mode value="2D"/>
+    </CSound>
+    <CSound id="ScobaToshShotP60Seat" parent="ScobaToshShotP60">
+        <Mode value="2D"/>
+    </CSound>
+    <CSound id="ScobaReloadSeat" parent="ScobaReload">
+        <Mode value="2D"/>
+    </CSound>
+    <CSound id="ScobaReloadP80Seat" parent="ScobaReloadP80">
+        <Mode value="2D"/>
+    </CSound>
+    <CSound id="ScobaReloadP60Seat" parent="ScobaReloadP60">
+        <Mode value="2D"/>
     </CSound>
     <!-- Bullet time (operator 2026-12-15, REQ-BULLET-TIME): the operator's
          SWOOSH.wav and a vinyl overlay SWOOSH_VINYL_!.wav, each with the

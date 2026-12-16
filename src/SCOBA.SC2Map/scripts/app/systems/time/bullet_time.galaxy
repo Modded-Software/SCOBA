@@ -29,7 +29,148 @@ string gv_btSpeedLog;
 trigger gt_BtKey;
 trigger gt_BtRamp;
 
+// Weapon foley under bullet time (operator 2026-12-16, R-BT-6): Tosh's shot
+// and reload play a copy slowed by the game speed's own factor, made by the
+// build (mapbuild/audio PITCHES): SoundData <sound>P60 at Slower (0.6),
+// <sound>P80 at Slow (0.8), the sound itself at Normal and faster.
+const string c_BT_SOUND_SLOWER = "P60";
+const string c_BT_SOUND_SLOW = "P80";
+
+string gf_BtSound (string lp_sound) {
+    int lv_v = GameGetSpeedValue();
+
+    if (lv_v == c_gameSpeedSlower) {
+        return lp_sound + c_BT_SOUND_SLOWER;
+    }
+    if (lv_v == c_gameSpeedSlow) {
+        return lp_sound + c_BT_SOUND_SLOW;
+    }
+    return lp_sound;
+}
+
+// The weapon foley of lp_player's hero (operator 2026-12-16). A 3D sound is
+// heard from the camera target; aiming, that is the aim point (systems/aim:
+// the camera follows the hero and a proxy at the aim point), so the shooter
+// heard his own shot and reload where he pointed, and nothing at the sky.
+// The shooter hears the 2D copy (SoundData <sound>Seat); the other seats
+// hear the 3D sound on the hero.
+const string c_BT_SOUND_SEAT = "Seat";
+string gv_btSoundSeat;     // the last copy the shooter heard (tests)
+string gv_btSoundOthers;   // the last sound the other seats heard (tests)
+int gv_btSoundOthersN;     // the seats in that group (tests)
+
+void gf_BtSoundOnHero (string lp_sound, int lp_player, unit lp_hero, fixed lp_height) {
+    playergroup lv_others = PlayerGroupCopy(PlayerGroupAll());
+
+    PlayerGroupRemove(lv_others, lp_player);
+    gv_btSoundSeat = lp_sound + c_BT_SOUND_SEAT;
+    gv_btSoundOthers = lp_sound;
+    gv_btSoundOthersN = PlayerGroupCount(lv_others);
+    SoundPlay(SoundLink(gv_btSoundSeat, c_soundIndexAny), PlayerGroupSingle(lp_player), 100.0, 0.0);
+    SoundPlayOnUnit(SoundLink(lp_sound, c_soundIndexAny), lv_others, lp_hero, lp_height, 100.0, 0.0);
+}
+
+// Trail (operator 2026-12-16): while bullet time is on, Tosh walking leaves
+// the dash's still copies (systems/upgrades/dash_ghost, its life and fade),
+// two per step: each time his walk phase (systems/jump/gait gv_jumpGait,
+// two strides a cycle) crosses a stride's flight frame or the point half
+// way to the next. About 0.17 s of game time apart at walk speed. Not
+// while a dash runs: the dash leaves its own. Not standing: no step. Tosh
+// only, as the dash.
+bool[8] gv_btGhostHad;      // last loop's walk phase is known
+unit[8] gv_btGhostUnit;
+fixed[8] gv_btGhostGait;    // walk phase at the last loop
+int[8] gv_btGhosts;         // copies bullet time made (tests)
+string[8] gv_btGhostGaitLog; // walk phase x 1000 at each copy (tests)
+trigger gt_BtGhostTick;
+
+// Copies per step (operator 2026-12-16: twice the step).
+const int c_BT_GHOST_PER_STEP = 2;
+
+// A mark crossed when the walk phase went lp_old to lp_new: the strides'
+// flight frames and, c_BT_GHOST_PER_STEP a stride, the points evenly
+// between them.
+bool gf_BtGhostStepCrossed (fixed lp_old, fixed lp_new) {
+    fixed lv_new = lp_new;
+    fixed lv_mark;
+    int lv_marks = c_JUMP_GAIT_STRIDES * c_BT_GHOST_PER_STEP;
+    int lv_k;
+
+    if (lv_new < lp_old) {
+        lv_new += 1.0;
+    }
+    for (lv_k = 0; lv_k < lv_marks; lv_k += 1) {
+        lv_mark = gf_JumpGaitFlight(c_ANIM_DIR_FORWARD, 0) + IntToFixed(lv_k) / IntToFixed(lv_marks);
+        lv_mark = lv_mark - IntToFixed(FixedToInt(lv_mark));
+        if (gf_StepCrossed(lv_mark, lp_old, lv_new, 1.0)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The trail's cap (operator 2026-12-16): the most opacity a copy made now
+// can reach. It follows the toggle's ramp in real time: from where it was
+// at the press to 1 (on) or 0 (off) over c_BT_RAMP, linear. A press in a
+// ramp turns it round from where it is.
+fixed gv_btCapFrom;
+fixed gv_btCapTo;
+
+fixed gf_BtTrailCap () {
+    fixed lv_t;
+
+    if (gv_btClock == null) {
+        return 0.0;
+    }
+    lv_t = MinF(1.0, MaxF(0.0, (TimerGetElapsed(gv_btClock) - gv_btRampStart) / c_BT_RAMP));
+    return gv_btCapFrom + (gv_btCapTo - gv_btCapFrom) * lv_t;
+}
+
+fixed[8] gv_btGhostPeak;      // the cap of the last copy made (tests)
+string[8] gv_btGhostPeakLog;  // the cap x 100 of each copy (tests)
+
+void gf_BtGhostTick (int lp_player) {
+    unit lv_hero = gv_tPSUNIT[lp_player];
+    fixed lv_gait;
+    fixed lv_cap = gf_BtTrailCap();
+
+    // Tosh's body only: the copy actor is his model (ScobaDashGhost). While
+    // the cap is above 0: on, and the way out of bullet time.
+    if (lv_cap <= 0.0 || gv_dashOn[lp_player] || !UnitIsValid(lv_hero) || !UnitIsAlive(lv_hero) || !gf_UpgCommanderBody(lv_hero)) {
+        gv_btGhostHad[lp_player] = false;
+        return;
+    }
+    lv_gait = gv_jumpGait[lp_player];
+    if (gv_btGhostHad[lp_player] && gv_btGhostUnit[lp_player] == lv_hero && gv_jumpGaitWalking[lp_player] && gf_BtGhostStepCrossed(gv_btGhostGait[lp_player], lv_gait)) {
+        gf_DashGhostMake(lp_player, lv_hero, UnitGetPosition(lv_hero), UnitGetHeight(lv_hero), true, lv_cap);
+        gv_btGhostPeak[lp_player] = lv_cap;
+        gv_btGhostPeakLog[lp_player] = gv_btGhostPeakLog[lp_player] + IntToString(FixedToInt(lv_cap * 100.0)) + " ";
+        gv_btGhosts[lp_player] += 1;
+        gv_btGhostGaitLog[lp_player] = gv_btGhostGaitLog[lp_player] + IntToString(FixedToInt(lv_gait * 1000.0)) + " ";
+    }
+    gv_btGhostHad[lp_player] = true;
+    gv_btGhostUnit[lp_player] = lv_hero;
+    gv_btGhostGait[lp_player] = lv_gait;
+}
+
+bool gt_BtGhostTick_Func (bool testConds, bool runActions) {
+    int lv_p;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        gf_BtGhostTick(lv_p);
+    }
+    return true;
+}
+
 void gf_BtRampBegin (bool lp_on, int lp_player) {
+    gv_btCapFrom = gf_BtTrailCap();
+    gv_btCapTo = 0.0;
+    if (lp_on) {
+        gv_btCapTo = 1.0;
+    }
     gv_btOn = lp_on;
     gv_btFrom = GameGetSpeedValue();
     if (lp_on) {
@@ -94,4 +235,6 @@ void gf_BulletTimeInit () {
     TriggerAddEventKeyPressed(gt_BtKey, c_playerAny, c_keyGrave, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
     gt_BtRamp = TriggerCreate("gt_BtRamp_Func");
     TriggerAddEventTimer(gt_BtRamp, gv_btRampTimer);
+    gt_BtGhostTick = TriggerCreate("gt_BtGhostTick_Func");
+    TriggerAddEventTimePeriodic(gt_BtGhostTick, c_DASH_TICK, c_timeGame);
 }

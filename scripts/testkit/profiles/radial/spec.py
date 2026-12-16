@@ -1,0 +1,340 @@
+"""Radial menu profile (REQ-RADIAL-MENU): real Tab, Esc, Space and mouse
+input from the host.
+
+Groups: keys (open and close, blur, bullet time, Space and key repeat),
+pick (closest arc, bold name, click pick) and walk (W under the open menu,
+number keys), middle (TPS middle click across the menu), hold (Tab hold
+mode). Harness: testkit/galaxy/bullet/radial.galaxy. Checks of keys,
+pick, walk and hold: checks.py.
+How the arcs, the blur and the hidden cursor look is an operator check.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import time
+from pathlib import Path
+
+import workpaths
+from project_root import project_root
+from testkit import input_driver
+from testkit.bank import BankData
+from testkit.checks import Checks
+from testkit.map_builder import TestMapSpec
+from testkit.profiles.radial.checks import check_hold, check_keys, check_pick, check_walk
+from testkit.profiles.registry import PROFILE_BANKS, profile_output
+from testkit.runner import TestContext, TestRunSpec
+
+ROOT = project_root()
+PROFILE = "radial"
+GROUPS = ("keys", "pick", "walk", "middle", "hold", "probe")
+TAP_S = 0.12
+HOLD_S = 0.8  # a held Tab: the key repeats in this time
+ARC_DEG = 60
+DEAD_PX = 10  # screen pixels: inside the 30 UI unit dead zone
+AIM_PX = 150  # screen pixels: well outside it
+WALK_S = 1.5  # W held under the open menu
+# Host wait between the groups of a full run: the harness resets the hero.
+GROUP_GAP_S = 9.0
+
+
+class UnknownGroup(SystemExit):
+    def __init__(self, group: str) -> None:
+        super().__init__(f"radial: unknown group {group}; groups: {', '.join(GROUPS)}")
+
+
+def selected_group() -> str:
+    group = os.environ.get("SC2_TEST_GROUP", "all")
+    if group != "all" and group not in GROUPS:
+        raise UnknownGroup(group)
+    return group
+
+
+def _runs(group: str) -> bool:
+    chosen = selected_group()
+    return chosen in ("all", group)
+
+
+def _tap(key: str) -> None:
+    input_driver.key_edge(key, True)
+    try:
+        time.sleep(TAP_S)
+    finally:
+        input_driver.key_edge(key, False)
+
+
+def toward(arc: int, px: int) -> tuple[int, int]:
+    """Screen pixel `px` from the game window centre in arc `arc`'s
+    direction: 0 at the top, clockwise."""
+    geometry = input_driver.window_geometry()
+    if geometry is None:
+        raise input_driver.GameWindowMissing
+    x, y, w, h = geometry
+    a = math.radians(arc * ARC_DEG)
+    return round(x + w / 2 + px * math.sin(a)), round(y + h / 2 - px * math.cos(a))
+
+
+def _keys_input() -> None:
+    # No Esc: it also opens the game menu (operator 2026-12-15).
+    _tap("Tab")
+    time.sleep(4.0)
+    _tap("Tab")
+    time.sleep(4.0)
+    _tap("Tab")
+    time.sleep(1.0)
+    _tap("space")
+    time.sleep(2.5)
+    input_driver.key_edge("Tab", True)
+    try:
+        time.sleep(HOLD_S)
+    finally:
+        input_driver.key_edge("Tab", False)
+    time.sleep(1.5)
+    _tap("Tab")
+    time.sleep(3.5)
+
+
+def _pick_input() -> None:
+    input_driver.move(*toward(0, 0))
+    time.sleep(0.3)
+    _tap("Tab")
+    time.sleep(1.0)
+    # Negative: inside the dead zone the highlight stays on arc 0.
+    input_driver.move(*toward(2, DEAD_PX))
+    time.sleep(1.0)
+    input_driver.move(*toward(2, AIM_PX))
+    time.sleep(1.5)
+    input_driver.move(*toward(5, AIM_PX))
+    time.sleep(1.5)
+    input_driver.click(*toward(5, AIM_PX))
+    time.sleep(1.5)
+    # Negative: a click with the menu closed picks nothing.
+    input_driver.click(*toward(1, AIM_PX))
+    time.sleep(3.0)
+    # Open off the centre toward arc 4, then nudge on the same line.
+    input_driver.move(*toward(4, AIM_PX))
+    time.sleep(0.3)
+    _tap("Tab")
+    time.sleep(0.8)
+    input_driver.move(*toward(4, AIM_PX + DEAD_PX))
+    time.sleep(1.5)
+    _tap("Tab")
+    time.sleep(1.5)
+
+
+def _walk_input() -> None:
+    _tap("Tab")
+    time.sleep(1.5)
+    input_driver.key_edge("w", True)
+    try:
+        time.sleep(WALK_S)
+    finally:
+        input_driver.key_edge("w", False)
+    time.sleep(0.5)
+    _tap("4")
+    time.sleep(1.5)
+    # Negative: a number key with the menu closed picks nothing.
+    _tap("5")
+    time.sleep(3.0)
+
+
+def _middle() -> None:
+    # With the free cursor on, a click goes where the pointer is: keep it in
+    # the game window (run 20261216-035318 lost 5 of 6 clicks without this).
+    input_driver.move(*toward(0, 0))
+    time.sleep(0.1)
+    input_driver.button_edge(2, True)
+    try:
+        time.sleep(TAP_S)
+    finally:
+        input_driver.button_edge(2, False)
+    time.sleep(1.2)
+
+
+def _middle_input() -> None:
+    # Baseline: the middle click works before the menu.
+    _middle()
+    _middle()
+    _tap("Tab")
+    time.sleep(1.5)
+    _tap("Tab")
+    time.sleep(1.5)
+    # After the menu, from mouse look.
+    _middle()
+    _middle()
+    # The free cursor across the menu.
+    _middle()
+    _tap("Tab")
+    time.sleep(1.5)
+    _tap("Tab")
+    time.sleep(1.5)
+    _middle()
+    time.sleep(1.0)
+
+
+LONG_HOLD_S = 2.2  # over the 1.5 s line (core/radial_menu c_RADIAL_HOLD_S)
+
+
+def _hold_input() -> None:
+    input_driver.key_edge("Tab", True)
+    try:
+        time.sleep(LONG_HOLD_S)
+    finally:
+        input_driver.key_edge("Tab", False)
+    time.sleep(1.5)
+    _tap("Tab")
+    time.sleep(2.5)
+    _tap("Tab")
+    time.sleep(1.5)
+
+
+PROBE_POINTS = ((0.5, 0.5), (0.25, 0.5), (0.75, 0.5), (0.5, 0.25), (0.5, 0.75))  # window share x, y
+
+
+def _probe_input() -> None:
+    geometry = input_driver.window_geometry()
+    if geometry is None:
+        raise input_driver.GameWindowMissing
+    x, y, w, h = geometry
+    print(f"probe window x={x} y={y} w={w} h={h}")
+    time.sleep(1.0)
+    for fx, fy in PROBE_POINTS:
+        input_driver.move(round(x + w * fx), round(y + h * fy))
+        time.sleep(1.0)
+    time.sleep(1.5)
+
+
+def check_probe(checks: Checks) -> None:
+    """Raw: the mouse UI position at each window point. Only the presence of
+    the values is checked; the mapping is read from the log."""
+    for i, point in enumerate(PROBE_POINTS):
+        s = f"q_{i}"
+        checks.raw(s, "", ("mouseX", "mouseY"))
+        print(f"{s} window share {point}")
+        checks.at_least(s, "", "mouseX", 0)
+
+
+def on_ready(ctx: TestContext, data: BankData) -> None:
+    if data.get("rt_start", {}).get("waiting") != 1:
+        return
+    input_driver.focus()
+    time.sleep(0.3)
+    if selected_group() == "probe":
+        _probe_input()
+        return
+    # The full run: each group after the hero reset of the one before.
+    inputs = (_keys_input, _pick_input, _walk_input, _middle_input, _hold_input)
+    for i, (group, send) in enumerate(zip(GROUPS, inputs, strict=False)):
+        if not _runs(group):
+            continue
+        if i > 0 and selected_group() == "all":
+            time.sleep(GROUP_GAP_S)
+        send()
+
+
+MIDDLE_RAW = (
+    "came",
+    "tps",
+    "middle",
+    "middleDown",
+    "open",
+    "held",
+    "cursor",
+    "relative",
+    "sentValid",
+    "sentCursor",
+    "sentRelative",
+    "cursorSends",
+    "relativeSends",
+    "aim",
+    "rotCam",
+    "rotUnit",
+    "realClicks",
+)
+
+
+def _free(checks: Checks, s: str, *, on: bool) -> None:
+    """TPS free cursor `on`: cursor shown, mouse look off; else mouse look,
+    cursor hidden. Script state and what was sent to the engine."""
+    checks.raw(s, "", MIDDLE_RAW)
+    checks.true(s, "", "came")
+    checks.true(s, "", "tps")
+    checks.eq(s, "", "middle", on)
+    checks.eq(s, "", "cursor", on)
+    checks.eq(s, "", "relative", not on)
+    checks.eq(s, "", "sentCursor", on)
+    checks.eq(s, "", "sentRelative", not on)
+
+
+def check_middle(checks: Checks) -> None:
+    """Operator 2026-12-15: the radial menu must not break the TPS middle
+    click that frees the cursor."""
+    checks.raw("m_before", "", MIDDLE_RAW)
+    checks.true("m_before", "", "tps")
+    checks.false("m_before", "", "middle")
+    _free(checks, "m_free1", on=True)
+    _free(checks, "m_look1", on=False)
+    checks.raw("m_open1", "", MIDDLE_RAW)
+    checks.true("m_open1", "", "open")
+    _free(checks, "m_closed1", on=False)
+    checks.false("m_closed1", "", "open")
+    # The case reported: a middle click after the menu frees the cursor.
+    _free(checks, "m_free2", on=True)
+    _free(checks, "m_look2", on=False)
+    _free(checks, "m_free3", on=True)
+    checks.raw("m_open2", "", MIDDLE_RAW)
+    checks.true("m_open2", "", "open")
+    # The free cursor survives the menu, and a middle click ends it.
+    _free(checks, "m_closed2", on=True)
+    checks.false("m_closed2", "", "open")
+    _free(checks, "m_look3", on=False)
+
+
+def map_spec() -> TestMapSpec:
+    return TestMapSpec(
+        profile=PROFILE,
+        source=workpaths.path("SC2_BUILT_MAP"),
+        output=profile_output(PROFILE),
+        bank_names=PROFILE_BANKS[PROFILE],
+        galaxy_files=(
+            ROOT / "scripts" / "testkit" / "galaxy" / "common.galaxy",
+            ROOT / "scripts" / "testkit" / "galaxy" / "bullet" / "radial.galaxy",
+        ),
+        galaxy_includes=("scripts/test/radial/common", "scripts/test/radial/radial"),
+        init_calls=(f'gv_dbgGroup = "{selected_group()}";', "gt_RadialTest_Init();"),
+    )
+
+
+def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
+    checks.eq("meta", "", "done", 1)
+    checks.raw("meta", "", ("group", "realClicks"))
+    if _runs("keys"):
+        check_keys(checks)
+    if _runs("pick"):
+        check_pick(checks)
+    if _runs("walk"):
+        check_walk(checks)
+    if _runs("middle"):
+        check_middle(checks)
+    if _runs("hold"):
+        check_hold(checks)
+    if selected_group() == "probe":
+        check_probe(checks)
+
+
+def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:
+    return TestRunSpec(
+        profile=PROFILE,
+        map_name="SCOBA.SC2Map",
+        map_source=profile_output(PROFILE),
+        map_cache_name="SCOBA.SC2Map",
+        bank_names=PROFILE_BANKS[PROFILE],
+        ready_section="rt_start",
+        ready_key="ready",
+        launch_timeout_s=launch_timeout_s,
+        case_timeout_s=case_timeout_s,
+        run_root=run_root,
+        on_ready=on_ready,
+        check=check,
+    )

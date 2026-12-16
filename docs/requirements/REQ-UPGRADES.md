@@ -127,14 +127,14 @@ keep holding.
 | ID | Requirement |
 | --- | --- |
 | R-UPG-50 | Shift with a movement direction MUST start a dash that way: Shift pressed while W, A, S or D is held, or a direction key pressed while Shift is held. Two keys held dash between them. A direction key alone, Shift alone, and the repeats of a held key MUST NOT dash. |
-| R-UPG-51 | In a dash Tosh MUST move through the air in that direction, in the pose of the stand jump, on a small arc: up to 0.25 half way, down at the end. His legs do not walk. They MUST trail behind the body, turned back from the hips against the dash, and hold that while the dash runs. The moment the dash ends the legs MUST go back to what the hero does next (stand, walk): no swing past the body, no settling, no feet dangling while he stands. |
+| R-UPG-51 | In a dash Tosh MUST move through the air in that direction, in the pose of the stand jump, on a small arc: up to 0.25 half way, down at the end. His legs do not walk. They MUST trail behind the body, turned back from the hips against the dash, and hold that while the dash runs. The moment the dash ends the legs MUST go back to what the hero does next (stand, walk): no swing past the body, no settling, no feet dangling while he stands. The dash MUST NOT turn the body: he keeps the facing he had at the press for the whole dash, and the legs trail the dash's way relative to that facing (operator 2026-12-16; the press turned him to the way at once before, and a walk order turned him back against it). |
 | R-UPG-52 | Each rank MUST dash farther than the one before. |
 | R-UPG-53 | After a dash ends, the next dash MUST wait 0.5 s. A press while a dash runs or in those 0.5 s MUST NOT start a dash and MUST NOT change the one under way. |
 | R-UPG-54 | A dash MUST NOT take Tosh through a cliff, a building or anything else he cannot walk through. It ends before it. |
 | R-UPG-55 | Tosh's death and a hero switch MUST end a dash and its leg swing. |
 | R-UPG-56 | A dash MUST NOT start while Tosh is in a jump. The jump goes on as it is. |
 | R-UPG-57 | A jump, each air jump and each dash MUST play one swoosh sound at Tosh. A refused press MUST NOT play it. |
-| R-UPG-58 | While a dash runs, a still copy of Tosh MUST stay behind once every 0.03 s, the first at the dash's start, each where he was at its time. The copy MUST show his model as it is at that moment, its whole pose frozen for its whole life, upper body too. It MUST start at opacity 0.75, never fully opaque, fade out to transparent and be gone 0.5 s after it was made. A dash of 0.25 s leaves nine copies (0 to 0.24 s). |
+| R-UPG-58 | While a dash runs, a still copy of Tosh MUST stay behind once every 0.02 s (operator 2026-12-16; 0.03 s before), the first at the dash's start, each where he was at its time. The copy MUST show his model as it is at that moment, its whole pose frozen for its whole life, upper body too. It MUST start at opacity 0.75, never fully opaque, fade out to transparent and be gone 0.3 s after it was made (operator 2026-12-16; 0.5 s before). A dash of 0.25 s leaves 13 copies (0 to 0.24 s). |
 
 ### 3.7 Guardian Angel
 

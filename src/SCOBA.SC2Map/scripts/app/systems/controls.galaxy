@@ -158,6 +158,24 @@ void gf_ControlApply (int lp_player) {
     if (!gf_IsHeroPlayer(lp_player)) {
         return;
     }
+    if (gf_RadialIsOpen(lp_player)) {
+        // Radial menu (R-RAD-5): no mouse look, no camera turn; the mouse
+        // still moves and picks the closest arc. No cursor call: a hide
+        // sent here broke the TPS middle-click cursor (operator 2026-12-16,
+        // twice; build A with no call kept it working). Relative mouse mode
+        // cannot hide it here: it stops the mouse moved events (radial run
+        // 20261215-231422, movesOpen 0).
+        gv_rOTATEUNIT[lp_player] = false;
+        gv_rOTATECAMERA[lp_player] = false;
+        lv_force = !gv_ctrlSentValid[lp_player];
+        gf_ControlSendRelative(lp_player, false);
+        if (lv_force) {
+            gv_ctrlSentValid[lp_player] = true;
+        }
+        gf_SelectionUIApply(lp_player);
+        gf_HudAuxButtonsUpdate(lp_player);
+        return;
+    }
     if (gf_TpsFreeCursor(lp_player)) {
         // TPS free cursor (R-TPS-93): the holds of Point & Click. A left
         // drag turns the camera, a right drag the camera and the hero.

@@ -111,8 +111,8 @@ Implementation lives in [SPEC-WEAPONS](../specifications/SPEC-WEAPONS.md).
 
 | ID | Requirement |
 | --- | --- |
-| R-WPN-60 | The reload cast MUST play the CS 1.6 reload foley. It plays once at the cast start for the reloading seat. How it sounds is an operator check (O-WPN-9). |
-| R-WPN-61 | Tosh's rifle shots MUST overlay the CS 1.6 unsilenced M4A1 fire sounds on the weapon's muzzle flash. Both variations (`m4a1_unsil-1.wav`, `m4a1_unsil-2.wav`) MUST be used, picked at random per shot. The foley MUST ride the weapon's launch assets (the muzzle flash) of both the ground and the air shot, so it emits from the gun rather than the target hit effect. Tosh's aim shots only; other heroes and driven members keep their own sound. How it sounds is an operator check (O-WPN-10). |
+| R-WPN-60 | The reload cast MUST play the CS 1.6 reload foley. It plays once at the cast start: 2D for the reloading seat, 3D on the hero for the other seats (operator 2026-12-16: 3D for the seat was heard at the aim point). How it sounds is an operator check (O-WPN-9). |
+| R-WPN-61 | Tosh's rifle shots MUST play the CS 1.6 unsilenced M4A1 fire sounds. Both variations (`m4a1_unsil-1.wav`, `m4a1_unsil-2.wav`) MUST be used, picked at random per shot. The script MUST play the foley at each shot, ground and air, 2D for the shooter and 3D on Tosh for the other seats (operator 2026-12-16: 3D for the shooter was heard at his aim point, the camera target), so it never comes from the target, and so bullet time can pick a slowed copy (operator 2026-12-16; until then it rode the weapon's launch assets). The weapon actors MUST play no second shot sound. Tosh's aim shots only; other heroes and driven members keep their own sound. How it sounds is an operator check (O-WPN-10). |
 
 ## 4. Open Points
 

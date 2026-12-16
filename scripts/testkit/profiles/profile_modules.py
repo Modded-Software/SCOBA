@@ -47,6 +47,7 @@ from .itemprobe import spec as itemprobe_spec
 from .loot import spec as loot_spec
 from .pncprobe import spec as pncprobe_spec
 from .progress import spec as progress_spec
+from .radial import spec as radial_spec
 from .unitscale import spec as unitscale_spec
 from .upgrades import spec as upgrades_spec
 from .weapons import spec as weapons_spec
@@ -94,6 +95,7 @@ PROFILE_MODULES: dict[str, ModuleType] = {
     "loot": loot_spec,
     "itemprobe": itemprobe_spec,
     "bullettime": bullettime_spec,
+    "radial": radial_spec,
 }
 
 

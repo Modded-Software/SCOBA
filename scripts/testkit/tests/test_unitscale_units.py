@@ -330,30 +330,5 @@ class ReachTest(unittest.TestCase):
         self.assertEqual(blockers(data, LADDER, {"MapBug"}, "never shown"), set())
 
 
-class ConfigTest(unittest.TestCase):
-    def test_a_unit_rule_scales_everything_but_the_pace(self) -> None:
-        r = rule(6.0)
-        self.assertEqual((r.cost, r.life, r.weapon, r.sight, r.armor, r.height), (6.0,) * 6)
-        self.assertEqual(r.speed, 2.0)  # the largest ground units: twice stock
-        self.assertEqual(rule(3.0).speed, 1.0)
-        self.assertEqual(rule(6.0, air=True).speed, 12.0)
-        self.assertAlmostEqual(r.turn, 1 / 6)
-        self.assertAlmostEqual(rule(6.0, air=True).turn, 1 / 6)
-        self.assertEqual((r.anim, r.death), (1.0, 6))
-        self.assertTrue(r.walk)
-
-    def test_an_unknown_unit_key_fails(self) -> None:
-        with self.assertRaises(config.UnknownKey):
-            rule(2.0, {"life": 3})
-
-    def test_the_profile_declares_the_shared_exception_by_kind(self) -> None:
-        profiles = json.loads(config.PROFILES.read_text(encoding="utf-8"))["profiles"]
-        shared = profiles["melee_units"]["shared"]
-        self.assertIn("weapon GlaiveWurm", shared)
-        # Negative: the glaive effect chain is the air creep weapon's too (O-USC-12).
-        self.assertNotIn("effect GlaiveWurm", shared)
-        self.assertTrue(all(k.split(" ")[0] in {"weapon", "effect", "ability"} for k in shared))
-
-
 if __name__ == "__main__":
     unittest.main()

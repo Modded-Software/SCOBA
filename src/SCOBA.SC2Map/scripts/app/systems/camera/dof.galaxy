@@ -23,6 +23,11 @@ void gf_CameraDofApply (int lp_player) {
     fixed lv_k;
     fixed lv_kf;
     fixed lv_h;
+    fixed lv_fd;  // focal depth
+    fixed lv_ns;  // near falloff start, end
+    fixed lv_ne;
+    fixed lv_m;   // radial menu DOF mix
+    fixed lv_b;   // blend time of the values sent
     bool lv_aim;
     bool lv_cine;
 
@@ -50,37 +55,62 @@ void gf_CameraDofApply (int lp_player) {
         lv_k = lv_k + (c_CAM_DOF_HURT_NEAR - lv_k) * lv_h;
     }
     lv_kf = lv_kf + MaxF(c_CAM_DOF_HURT_FAR - lv_kf, 0.0) * lv_h;
+    // The near falloffs and the focus of the camera's own DOF. Near
+    // falloffs scale with the arm instead of fixed units: at a short arm (aim,
+    // TPS) fixed 1..6 lies behind the camera, so nothing blurred. Blur
+    // starts just before the focus; the fade is >= 0.35 x arm wide
+    // (feathered), and shorter (stronger) as k grows.
+    lv_fd = lv_d;
+    if (lv_aim) {
+        // Aim: blur from the focus on, almost the whole lower screen.
+        lv_fd = c_CAM_DOF_AIM_FOCUS;
+        lv_ns = c_CAM_DOF_AIM_NEAR_START;
+        lv_ne = c_CAM_DOF_AIM_NEAR_END;
+    }
+    else if (lv_cine) {
+        // The aim falloffs at the arm: the focus stays on the hero.
+        lv_ns = lv_d * c_CAM_DOF_AIM_NEAR_START / c_CAM_DOF_AIM_FOCUS;
+        lv_ne = lv_d * c_CAM_DOF_AIM_NEAR_END / c_CAM_DOF_AIM_FOCUS;
+    }
+    else {
+        lv_ns = lv_d * (c_CAM_DOF_NEAR_START_FRAC + (c_CAM_DOF_HURT_NEAR_START_FRAC - c_CAM_DOF_NEAR_START_FRAC) * lv_h);
+        lv_ne = lv_d * (1.0 - (1.0 - c_CAM_DOF_NEAR_REACH) * lv_k);
+    }
+    // Radial menu (R-DOF-9): strong near and far blur at any arm. The
+    // focus lies past the hero with the aim near falloffs, so the near
+    // blur covers the hero (operator 2026-12-15). It comes in and goes out
+    // over c_RADIAL_DOF_RAMP real seconds as a mix; while the mix moves
+    // the values go out unblended, each tick exact.
+    lv_m = gf_RadialDofMix(lp_player);
+    lv_b = c_CAM_DOF_BLEND;
+    if (gf_RadialDofRamping(lp_player)) {
+        lv_b = 0.0;
+    }
+    gv_cameraDofRadial[lp_player] = lv_m > 0.0;
+    gv_cameraDofMix[lp_player] = lv_m;
+    if (lv_m > 0.0) {
+        lv_k = lv_k + (c_RADIAL_DOF_NEAR - lv_k) * lv_m;
+        lv_kf = lv_kf + (c_RADIAL_DOF_FAR - lv_kf) * lv_m;
+        lv_fd = lv_fd + (lv_d + c_RADIAL_DOF_FOCUS_PAST - lv_fd) * lv_m;
+        lv_ns = lv_ns + (c_CAM_DOF_AIM_NEAR_START - lv_ns) * lv_m;
+        lv_ne = lv_ne + (c_CAM_DOF_AIM_NEAR_END - lv_ne) * lv_m;
+    }
     gv_cameraDofCine[lp_player] = lv_cine;
     gv_cameraDofNear[lp_player] = lv_k;
     gv_cameraDofFar[lp_player] = lv_kf;
+    gv_cameraDofNearEnd[lp_player] = lv_ne;
+    gv_cameraDofFocus[lp_player] = lv_fd;
     if (lv_k <= 0.0 && lv_kf <= 0.0) {
         CameraSetValue(lp_player, c_cameraValueDepthOfField, 0.0, 0.0, 0.0, 0.0);
         return;
     }
     CameraSetValue(lp_player, c_cameraValueDepthOfField, 1.0, 0.0, 0.0, 0.0);
-    CameraSetValue(lp_player, c_cameraValueFocalDepth, lv_d, 0.0, 0.0, 0.0);
-    // Near falloffs scale with the arm, not fixed units: at a short arm
-    // (aim, TPS) fixed 1..6 lies behind the camera, so nothing blurred.
-    // Blur starts just before the focus; the fade is >= 0.35 x arm wide
-    // (feathered), and shorter (stronger) as k grows.
-    if (lv_aim) {
-        // Aim: blur from the focus on, almost the whole lower screen.
-        CameraSetValue(lp_player, c_cameraValueFocalDepth, c_CAM_DOF_AIM_FOCUS, 0.0, 0.0, 0.0);
-        CameraSetValue(lp_player, c_cameraValueFalloffStartNear, c_CAM_DOF_AIM_NEAR_START, c_CAM_DOF_BLEND, 0.0, 0.0);
-        CameraSetValue(lp_player, c_cameraValueFalloffEndNear, c_CAM_DOF_AIM_NEAR_END, c_CAM_DOF_BLEND, 0.0, 0.0);
-    }
-    else if (lv_cine) {
-        // The aim falloffs at the arm: the focus stays on the hero.
-        CameraSetValue(lp_player, c_cameraValueFalloffStartNear, lv_d * c_CAM_DOF_AIM_NEAR_START / c_CAM_DOF_AIM_FOCUS, c_CAM_DOF_BLEND, 0.0, 0.0);
-        CameraSetValue(lp_player, c_cameraValueFalloffEndNear, lv_d * c_CAM_DOF_AIM_NEAR_END / c_CAM_DOF_AIM_FOCUS, c_CAM_DOF_BLEND, 0.0, 0.0);
-    }
-    else {
-        CameraSetValue(lp_player, c_cameraValueFalloffStartNear, lv_d * (c_CAM_DOF_NEAR_START_FRAC + (c_CAM_DOF_HURT_NEAR_START_FRAC - c_CAM_DOF_NEAR_START_FRAC) * lv_h), c_CAM_DOF_BLEND, 0.0, 0.0);
-        CameraSetValue(lp_player, c_cameraValueFalloffEndNear, lv_d * (1.0 - (1.0 - c_CAM_DOF_NEAR_REACH) * lv_k), c_CAM_DOF_BLEND, 0.0, 0.0);
-    }
+    CameraSetValue(lp_player, c_cameraValueFocalDepth, lv_fd, 0.0, 0.0, 0.0);
+    CameraSetValue(lp_player, c_cameraValueFalloffStartNear, lv_ns, lv_b, 0.0, 0.0);
+    CameraSetValue(lp_player, c_cameraValueFalloffEndNear, lv_ne, lv_b, 0.0, 0.0);
     if (lv_kf > 0.0) {
-        CameraSetValue(lp_player, c_cameraValueFalloffStart, c_CAM_DOF_FAR_MAX_START / lv_kf, c_CAM_DOF_BLEND, 0.0, 0.0);
-        CameraSetValue(lp_player, c_cameraValueFalloffEnd, c_CAM_DOF_FAR_MAX_END / lv_kf, c_CAM_DOF_BLEND, 0.0, 0.0);
+        CameraSetValue(lp_player, c_cameraValueFalloffStart, c_CAM_DOF_FAR_MAX_START / lv_kf, lv_b, 0.0, 0.0);
+        CameraSetValue(lp_player, c_cameraValueFalloffEnd, c_CAM_DOF_FAR_MAX_END / lv_kf, lv_b, 0.0, 0.0);
     }
     else {
         CameraSetValue(lp_player, c_cameraValueFalloffStart, c_CAM_DOF_FAR_NONE, 0.0, 0.0, 0.0);

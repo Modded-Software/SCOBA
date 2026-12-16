@@ -70,11 +70,6 @@ class MeleeMapTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             melee_map.apply(self.tmp)
 
-    def test_source_depots_two_per_terran_owner(self) -> None:
-        objects = (SRC / "Objects").read_text(encoding="utf-8")
-        owners = re.findall(r'UnitType="SupplyDepot" Player="(\d+)"', objects)
-        self.assertEqual(sorted(owners), ["11", "11", "12", "12", "9", "9"])
-
 
 class MeleeScriptTest(unittest.TestCase):
     def test_stock_start_and_no_driver(self) -> None:

@@ -344,17 +344,18 @@
         <HoldTime value="600.000000"/>
         <FadeOut value="10.000000"/>
     </CActorSplat>
-    <!-- Tosh's rifle shot: the M4A1 foley on the muzzle flash (the launch
-         assets), not the target hit (operator 2026-12-12). The stock impact
-         sound stays the weapon's own at the target. -->
+    <!-- Tosh's rifle shot: the M4A1 foley is played by the script at each shot
+         (systems/combat_cooldown, operator 2026-12-16), so bullet time can pick
+         the slowed copy; the stock impact sound stays the weapon's own at the
+         target. -->
     <CActorAction id="ToshAttack" parent="GenericAttack" effectAttack="ToshU">
-        <LaunchAssets Sound="ScobaToshShot"/>
+        <LaunchAssets Sound=""/>
         <ContainerAssets Sound="Tosh_AttackLaunch"/>
         <ImpactMap index="None" Sound="Tosh_AttackImpact"/>
     </CActorAction>
     <!-- The Tosh shot that ends in the air: the launch of ToshAttack, no hit. -->
     <CActorAction id="SCOBAToshAirAttack" parent="GenericAttack" effectAttack="SCOBAToshAirU">
-        <LaunchAssets Model="ToshAttackLaunch" Sound="ScobaToshShot"/>
+        <LaunchAssets Model="ToshAttackLaunch" Sound=""/>
         <ImpactMap index="None" Model="" Sound="" ModelReaction=""/>
         <ImpactMap index="Shield" Sound="" ModelReaction=""/>
     </CActorAction>

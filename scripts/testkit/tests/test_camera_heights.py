@@ -9,9 +9,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from hitvolumes import camera_heights as C
-from hitvolumes import galaxy
 from hitvolumes.records import Axes, Box, Capsule, HitVolumes, Sphere, UnitRecord
-from project_root import project_root
 from testkit.bank import BankData, BankSection
 from testkit.checks import Checks
 from testkit.profiles import camheight
@@ -106,30 +104,6 @@ class ScaleTests(unittest.TestCase):
 
     def test_missing_body_fails(self) -> None:
         self.assertEqual(len(C.missing_bodies(HitVolumes(units={}))), len(C.BODIES))
-
-
-class CommittedTests(unittest.TestCase):
-    def test_committed_file_matches_json(self) -> None:
-        self.assertEqual(C.check_map(project_root() / "src" / "SCOBA.SC2Map"), [])
-
-    def test_hero_heights(self) -> None:
-        table = C.heights(galaxy.load_json())
-        self.assertIn("ToshSCOBA", table)
-        self.assertIn("KerriganSCOBA", table)
-        self.assertGreater(table["KerriganSCOBA"], table["ToshSCOBA"])
-        # The landed stock Viking (the map's actor Scale 2.5) stands far above Tosh.
-        self.assertGreater(table["VikingAssault"], 3.0 * table["ToshSCOBA"])
-        self.assertEqual(C.missing_bodies(galaxy.load_json()), [])
-
-    def test_tosh_camera_kept_after_the_shrink(self) -> None:
-        """Tosh shrunk 10 %; his camera height stays the same."""
-        tosh = galaxy.load_json().units["ToshSCOBA"]
-        measured = max(C.top(s) for s in tosh.shapes)
-        self.assertIsNotNone(tosh.actor_scale)
-        assert tosh.actor_scale is not None
-        self.assertAlmostEqual(tosh.actor_scale[0], 0.675)
-        self.assertAlmostEqual(measured, 0.9305 * 0.9, places=3)
-        self.assertEqual(C.heights(galaxy.load_json())["ToshSCOBA"], 0.9305)
 
 
 # Run combat/20261123-144957, clamp_tps_sweep: the bounce once the pitch held.

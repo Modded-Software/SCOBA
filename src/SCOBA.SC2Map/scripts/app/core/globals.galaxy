@@ -208,6 +208,10 @@ fixed[8] gv_cAMERAFOV;
 fixed[8] gv_cameraDofNear;     // applied near strength 0..1 (REQ-CAMERA-DOF)
 fixed[8] gv_cameraDofFar;      // applied far strength 0..1
 bool[8] gv_cameraDofCine;      // the cinematic near falloffs are applied (R-DOF-7)
+bool[8] gv_cameraDofRadial;    // the radial menu blur is applied (R-DOF-9)
+fixed[8] gv_cameraDofNearEnd;  // near falloff end applied (tests)
+fixed[8] gv_cameraDofMix;      // radial menu DOF mix applied, 0..1 (R-DOF-9)
+fixed[8] gv_cameraDofFocus;    // focal depth applied (tests)
 fixed[8] gv_cameraDistanceDesired;
 fixed[8] gv_cameraDistanceApplied;
 fixed[8] gv_cameraHeightApplied;  // last height offset written by gf_CameraHeightApply

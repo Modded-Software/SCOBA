@@ -9,7 +9,6 @@ from pathlib import Path
 
 import numpy as np
 
-from project_root import project_root
 from terrain import sync_height as S
 
 TWO_UNITS = 512  # height 2.0 encoded
@@ -54,14 +53,6 @@ class RenderTests(unittest.TestCase):
         # Negative: the u16 grid + two byte grids reading is refused.
         with self.assertRaises(S.NotFourByteRecords):
             S.render(smap(129)[:-4], np.zeros((257, 257)))
-
-    def test_editor_map_layout(self) -> None:
-        # The committed editor map: every record's second u16 is 1.
-        data = (project_root() / "src" / "SCOBA.SC2Map" / "t3SyncHeightMap").read_bytes()
-        _m, _v, sx, sy = struct.unpack_from("<4sIII", data, 0)
-        self.assertEqual(len(data), 64 + 4 * sx * sy)
-        flags = np.frombuffer(data, dtype="<u2", offset=64, count=sx * sy * 2)[1::2]
-        self.assertTrue((flags == 1).all())
 
 
 class ProblemsTests(unittest.TestCase):

@@ -1,0 +1,428 @@
+// Radial menu test (REQ-RADIAL-MENU). Real keys and mouse from the host
+// (profiles/radial/spec.py on_ready); this harness waits for each step in
+// real time and banks engine and script state. Groups: keys, pick.
+
+trigger gt_RadialTest;
+
+// Waits up to lp_s real seconds for an int global to reach a value.
+bool gf_RtWaitOpens (int lp_n, fixed lp_s) {
+    fixed lv_t = 0.0;
+
+    while (gv_radialOpens[1] < lp_n && lv_t < lp_s) {
+        Wait(0.05, c_timeReal);
+        lv_t += 0.05;
+    }
+    return gv_radialOpens[1] >= lp_n;
+}
+
+bool gf_RtWaitClosed (fixed lp_s) {
+    fixed lv_t = 0.0;
+
+    while (gv_radialOpen[1] && lv_t < lp_s) {
+        Wait(0.05, c_timeReal);
+        lv_t += 0.05;
+    }
+    return !gv_radialOpen[1];
+}
+
+bool gf_RtWaitHot (int lp_arc, fixed lp_s) {
+    fixed lv_t = 0.0;
+
+    while (gv_radialHot[1] != lp_arc && lv_t < lp_s) {
+        Wait(0.05, c_timeReal);
+        lv_t += 0.05;
+    }
+    return gv_radialHot[1] == lp_arc;
+}
+
+string gf_RtBoldFlags ();  // below
+
+void gf_RtSnap (string lp_s) {
+    unit lv_hero = gv_tPSUNIT[1];
+
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "open", gv_radialOpen[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "dialog", DialogIsVisible(gv_radialDialog, 1));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "opens", gv_radialOpens[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "refused", gv_radialRefused[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "byTab", gv_radialCloses[1][c_RADIAL_BY_TAB]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "byEsc", gv_radialCloses[1][c_RADIAL_BY_ESC]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "bySpace", gv_radialCloses[1][c_RADIAL_BY_SPACE]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "byPick", gv_radialCloses[1][c_RADIAL_BY_PICK]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "lastClose", gv_radialLastClose[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "hot", gv_radialHot[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "hotChanges", gv_radialHotChanges[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "picked", gv_radialPicked[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "picks", gv_radialPicks[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "movesOpen", gv_radialMovesOpen[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "mouseX", gv_radialMouseX[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "mouseY", gv_radialMouseY[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "originX", c_RADIAL_MOUSE_W / 2);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "originY", c_RADIAL_MOUSE_H / 2);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "clickX", gv_radialClickX[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "clickY", gv_radialClickY[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "swallow", gv_radialSwallow[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "held", gf_InputHeld(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "cursor", gv_controlCursor[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "relative", gv_cONTROLRELATIVE[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "dofRadial", gv_cameraDofRadial[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "dofNear100", FixedToInt(gv_cameraDofNear[1] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "dofFar100", FixedToInt(gv_cameraDofFar[1] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "nearEnd100", FixedToInt(gv_cameraDofNearEnd[1] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "focus100", FixedToInt(gv_cameraDofFocus[1] * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "arm100", FixedToInt(CameraGetDistance(1) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "yaw100", FixedToInt(CameraGetYaw(1) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "pitch100", FixedToInt(CameraGetPitch(1) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "dofMix1000", FixedToInt(gf_RadialDofMix(1) * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "dofMixSent1000", FixedToInt(gv_cameraDofMix[1] * 1000.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "dofDoneMs", gv_radialDofDoneMs[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "dofTicks", gv_radialDofTicks[1]);
+    BankValueSetFromString(gv_dbgBank, lp_s, "dofLog", gv_radialDofLog[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "btOn", gv_btOn);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "speed", GameGetSpeedValue());
+    BankValueSetFromInt(gv_dbgBank, lp_s, "btByMenuOn", gv_radialBtOnByMenu[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "btByMenuOff", gv_radialBtOffByMenu[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "jumpStarts", gv_jumpStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "heroZ100", FixedToInt(UnitGetHeight(lv_hero) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "heroX100", FixedToInt(PointGetX(UnitGetPosition(lv_hero)) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "heroY100", FixedToInt(PointGetY(UnitGetPosition(lv_hero)) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "heroOrders", UnitOrderCount(lv_hero));
+    if (UnitOrderCount(lv_hero) > 0) {
+        BankValueSetFromString(gv_dbgBank, lp_s, "heroOrder", AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(lv_hero, 0))));
+    }
+    else {
+        BankValueSetFromString(gv_dbgBank, lp_s, "heroOrder", "");
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "realClicks", gv_dbgRealClicks);
+    BankValueSetFromString(gv_dbgBank, lp_s, "keyLog", gv_radialKeyLog[1]);
+    BankValueSetFromString(gv_dbgBank, lp_s, "cost0", gv_radialCostText[1][0]);
+    BankValueSetFromString(gv_dbgBank, lp_s, "cost2", gv_radialCostText[1][2]);
+    BankValueSetFromString(gv_dbgBank, lp_s, "cost3", gv_radialCostText[1][3]);
+    BankValueSetFromString(gv_dbgBank, lp_s, "bold", gf_RtBoldFlags());
+    BankValueSetFromInt(gv_dbgBank, lp_s, "byNumber", gv_radialCloses[1][c_RADIAL_BY_NUMBER]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "moveSteps", gv_moveSteps[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "keyW", gv_kEYFORWARD[1]);
+    BankSave(gv_dbgBank);
+}
+
+// "1" per arc whose name has the bold style, "0" else; arc 0 first.
+string gf_RtBoldFlags () {
+    string lv_s = "";
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_RADIAL_ARCS; lv_i += 1) {
+        if (gv_radialNameBold[1][lv_i]) {
+            lv_s = lv_s + "1";
+        }
+        else {
+            lv_s = lv_s + "0";
+        }
+    }
+    return lv_s;
+}
+
+// The name texts, one section key per arc.
+void gf_RtSnapNames (string lp_s) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_RADIAL_ARCS; lv_i += 1) {
+        BankValueSetFromString(gv_dbgBank, lp_s, "name" + IntToString(lv_i), gf_RadialText(lv_i));
+        BankValueSetFromString(gv_dbgBank, lp_s, "key" + IntToString(lv_i), gv_radialKeyLabel[lv_i]);
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "keyMade" + IntToString(lv_i), gv_radialKeyCtl[lv_i] != c_invalidDialogControlId && gv_radialKeyLabelCtl[lv_i] != c_invalidDialogControlId && gv_radialKeyCtl[lv_i] != gv_radialKeyLabelCtl[lv_i]);
+    }
+    BankSave(gv_dbgBank);
+}
+
+// Menu closed, bullet time off, ramp done, hero at the anchor and idle,
+// the menu's test counters at zero.
+void gf_RtReset (string lp_s) {
+    int lv_r;
+
+    gf_RadialClose(1, c_RADIAL_BY_TAB);
+    if (gv_btOn) {
+        gf_BtRampBegin(false, 1);
+    }
+    Wait(2.0, c_timeReal);
+    gf_DbgReset(lp_s, false, true);
+    gv_radialOpens[1] = 0;
+    gv_radialRefused[1] = 0;
+    for (lv_r = 0; lv_r < c_RADIAL_REASONS; lv_r += 1) {
+        gv_radialCloses[1][lv_r] = 0;
+    }
+    gv_radialLastClose[1] = -1;
+    gv_radialPicked[1] = -1;
+    gv_radialPicks[1] = 0;
+    gv_radialMovesOpen[1] = 0;
+    gv_radialHotChanges[1] = 0;
+    gv_radialBtOnByMenu[1] = 0;
+    gv_radialBtOffByMenu[1] = 0;
+    gv_jumpStarts[1] = 0;
+    gv_radialKeyLog[1] = "";
+    gv_moveSteps[1] = 0;
+    gv_radialTabHeldMs[1] = 0;
+}
+
+// Waits for the host: it starts when "waiting" is 1 in lp_s.
+void gf_RtHostGo (string lp_s) {
+    BankValueSetFromInt(gv_dbgBank, "rt_start", "ready", 1);
+    BankValueSetFromInt(gv_dbgBank, "rt_start", "waiting", 1);
+    BankValueSetFromString(gv_dbgBank, "rt_start", "group", lp_s);
+    BankSave(gv_dbgBank);
+}
+
+// Host: Tab, Tab, Tab, Space, Tab held 0.8 s, Tab. No Esc: it also opens
+// the game menu, which a script cannot stop (operator 2026-12-15).
+void gf_RtKeys () {
+    gf_RtReset("k_reset");
+    gf_RtSnap("k_before");
+    gf_RtHostGo("keys");
+    BankValueSetFromFlag(gv_dbgBank, "k_open", "came", gf_RtWaitOpens(1, 15.0));
+    // Halfway through the 1 s menu DOF ramp (R-DOF-9).
+    Wait(0.5, c_timeReal);
+    gf_RtSnap("k_half");
+    Wait(1.9, c_timeReal);
+    gf_RtSnap("k_open");
+    BankValueSetFromFlag(gv_dbgBank, "k_close", "came", gf_RtWaitClosed(6.0));
+    Wait(0.5, c_timeReal);
+    gf_RtSnap("k_close_half");
+    Wait(1.9, c_timeReal);
+    gf_RtSnap("k_close");
+    BankValueSetFromFlag(gv_dbgBank, "k_space_open", "came", gf_RtWaitOpens(2, 8.0));
+    gf_RtSnap("k_space_open");
+    BankValueSetFromFlag(gv_dbgBank, "k_space", "came", gf_RtWaitClosed(6.0));
+    // Long enough for a jump to show if Space reached it, and past the
+    // 1 s menu DOF fade.
+    Wait(1.4, c_timeReal);
+    gf_RtSnap("k_space");
+    BankValueSetFromFlag(gv_dbgBank, "k_held", "came", gf_RtWaitOpens(3, 8.0));
+    // The held Tab repeats: it must not toggle again.
+    Wait(1.2, c_timeReal);
+    gf_RtSnap("k_held");
+    BankValueSetFromFlag(gv_dbgBank, "k_tab", "came", gf_RtWaitClosed(6.0));
+    Wait(2.4, c_timeReal);
+    gf_RtSnap("k_tab");
+}
+
+// Host: mouse to the window centre, Tab, a nudge inside the dead zone
+// toward arc 2, the mouse toward arc 2, toward arc 5, a left click there,
+// then a click with the menu closed.
+void gf_RtPick () {
+    gf_RtReset("p_reset");
+    gf_RtSnap("p_before");
+    gf_RtHostGo("pick");
+    BankValueSetFromFlag(gv_dbgBank, "p_open", "came", gf_RtWaitOpens(1, 15.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnap("p_open");
+    // The host nudges at 1.0 s and moves on at 2.0 s after its Tab.
+    Wait(1.2, c_timeReal);
+    gf_RtSnap("p_dead");
+    BankValueSetFromFlag(gv_dbgBank, "p_hot2", "came", gf_RtWaitHot(2, 8.0));
+    gf_RtSnap("p_hot2");
+    BankValueSetFromFlag(gv_dbgBank, "p_hot5", "came", gf_RtWaitHot(5, 8.0));
+    gf_RtSnap("p_hot5");
+    BankValueSetFromFlag(gv_dbgBank, "p_pick", "came", gf_RtWaitClosed(8.0));
+    Wait(0.5, c_timeReal);
+    gf_RtSnap("p_pick");
+    // The click after it, with the menu closed: no second pick.
+    Wait(3.5, c_timeReal);
+    gf_RtSnap("p_after");
+    // Opened with the mouse off the centre toward arc 4, then a nudge on
+    // the same line: the angle from the screen centre gives arc 4 at once.
+    BankValueSetFromFlag(gv_dbgBank, "p_off", "came", gf_RtWaitOpens(2, 8.0));
+    BankValueSetFromFlag(gv_dbgBank, "p_off", "hotCame", gf_RtWaitHot(4, 3.0));
+    gf_RtSnap("p_off");
+    BankValueSetFromFlag(gv_dbgBank, "p_off_closed", "came", gf_RtWaitClosed(8.0));
+    gf_RtSnap("p_off_closed");
+}
+
+// Waits up to lp_s real seconds for the TPS free-cursor state to be lp_on.
+bool gf_RtWaitMiddle (bool lp_on, fixed lp_s) {
+    fixed lv_t = 0.0;
+
+    while (gv_mOUSEMIDDLE[1] != lp_on && lv_t < lp_s) {
+        Wait(0.05, c_timeReal);
+        lv_t += 0.05;
+    }
+    return gv_mOUSEMIDDLE[1] == lp_on;
+}
+
+// The TPS mouse state: the free-cursor flag, the middle press seen, what
+// gf_ControlApply wants and what it last sent to the engine.
+void gf_RtSnapMiddle (string lp_s) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "tps", gf_TpsActive(1));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "middle", gv_mOUSEMIDDLE[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "middleDown", gv_tpsMiddleDown[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "sentValid", gv_ctrlSentValid[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "sentCursor", gv_ctrlSentCursor[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "sentRelative", gv_ctrlSentRelative[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "cursorSends", gv_ctrlCursorSends[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "relativeSends", gv_ctrlRelativeSends[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "aim", gv_aIMACTIVE[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "rotCam", gv_rOTATECAMERA[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "rotUnit", gv_rOTATEUNIT[1]);
+    gf_RtSnap(lp_s);
+}
+
+// Host: middle, middle (before the menu); Tab, Tab; middle, middle; middle
+// (free cursor), Tab, Tab, middle. Operator 2026-12-15: opening the menu
+// interferes with the TPS middle-click cursor release.
+void gf_RtMiddle () {
+    gf_RtReset("m_reset");
+    UnitBehaviorAdd(gv_tPSUNIT[1], c_SCOBA_TPS_BEHAVIOR, gv_tPSUNIT[1], 1);
+    gf_ControlModeApply(1);
+    Wait(0.5, c_timeReal);
+    gf_RtSnapMiddle("m_before");
+    gf_RtHostGo("middle");
+    BankValueSetFromFlag(gv_dbgBank, "m_free1", "came", gf_RtWaitMiddle(true, 15.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapMiddle("m_free1");
+    BankValueSetFromFlag(gv_dbgBank, "m_look1", "came", gf_RtWaitMiddle(false, 8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapMiddle("m_look1");
+    BankValueSetFromFlag(gv_dbgBank, "m_open1", "came", gf_RtWaitOpens(1, 8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapMiddle("m_open1");
+    BankValueSetFromFlag(gv_dbgBank, "m_closed1", "came", gf_RtWaitClosed(8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapMiddle("m_closed1");
+    BankValueSetFromFlag(gv_dbgBank, "m_free2", "came", gf_RtWaitMiddle(true, 8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapMiddle("m_free2");
+    BankValueSetFromFlag(gv_dbgBank, "m_look2", "came", gf_RtWaitMiddle(false, 8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapMiddle("m_look2");
+    BankValueSetFromFlag(gv_dbgBank, "m_free3", "came", gf_RtWaitMiddle(true, 8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapMiddle("m_free3");
+    BankValueSetFromFlag(gv_dbgBank, "m_open2", "came", gf_RtWaitOpens(2, 8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapMiddle("m_open2");
+    BankValueSetFromFlag(gv_dbgBank, "m_closed2", "came", gf_RtWaitClosed(8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapMiddle("m_closed2");
+    BankValueSetFromFlag(gv_dbgBank, "m_look3", "came", gf_RtWaitMiddle(false, 8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapMiddle("m_look3");
+    // Back to Point & Click for the next group.
+    UnitBehaviorRemove(gv_tPSUNIT[1], c_SCOBA_TPS_BEHAVIOR, 1);
+    gf_ControlModeApply(1);
+}
+
+// Host: Tab held 2.2 s, then Tab tapped, 2.5 s, Tab tapped (operator
+// 2026-12-16: a hold over 1.5 s closes on release; a tap toggles).
+void gf_RtSnapHold (string lp_s);  // below
+
+void gf_RtHold () {
+    gf_RtReset("h_reset");
+    gf_RtHostGo("hold");
+    BankValueSetFromFlag(gv_dbgBank, "h_held", "came", gf_RtWaitOpens(1, 15.0));
+    // Past the 1.5 s line, Tab still down.
+    Wait(1.8, c_timeReal);
+    gf_RtSnapHold("h_held");
+    BankValueSetFromFlag(gv_dbgBank, "h_release", "came", gf_RtWaitClosed(4.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapHold("h_release");
+    BankValueSetFromFlag(gv_dbgBank, "h_tap", "came", gf_RtWaitOpens(2, 8.0));
+    // After the tap's release: toggle mode keeps it open.
+    Wait(1.2, c_timeReal);
+    gf_RtSnapHold("h_tap");
+    BankValueSetFromFlag(gv_dbgBank, "h_toggle", "came", gf_RtWaitClosed(8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnapHold("h_toggle");
+}
+
+void gf_RtSnapHold (string lp_s) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, "byRelease", gv_radialCloses[1][c_RADIAL_BY_RELEASE]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "heldMs", gv_radialTabHeldMs[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "tabDown", gv_radialTabDown[1]);
+    gf_RtSnap(lp_s);
+}
+
+// Probe (raw values, no menu): the host moves the mouse to five window
+// points, 1.0 s apart; each is banked as the mouse UI position seen.
+void gf_RtProbe () {
+    int lv_i;
+
+    gf_RtReset("q_reset");
+    gf_RtHostGo("probe");
+    Wait(1.5, c_timeReal);
+    for (lv_i = 0; lv_i < 5; lv_i += 1) {
+        Wait(1.0, c_timeReal);
+        BankValueSetFromInt(gv_dbgBank, "q_" + IntToString(lv_i), "mouseX", gv_radialMouseX[1]);
+        BankValueSetFromInt(gv_dbgBank, "q_" + IntToString(lv_i), "mouseY", gv_radialMouseY[1]);
+        BankSave(gv_dbgBank);
+    }
+}
+
+bool gf_RtWaitKeyW (fixed lp_s) {
+    fixed lv_t = 0.0;
+
+    while (!gv_kEYFORWARD[1] && lv_t < lp_s) {
+        Wait(0.05, c_timeReal);
+        lv_t += 0.05;
+    }
+    return gv_kEYFORWARD[1];
+}
+
+// Host: Tab, 1.5 s still, W held 1.5 s, key 4, then key 5 with the menu
+// closed (operator 2026-12-15: W, A, S, D walk under the menu; keys 1 to
+// 6 pick).
+void gf_RtWalk () {
+    gf_RtReset("w_reset");
+    gf_RtSnap("w_before");
+    gf_RtHostGo("walk");
+    BankValueSetFromFlag(gv_dbgBank, "w_open", "came", gf_RtWaitOpens(1, 15.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnap("w_open");
+    gf_RtSnapNames("w_open");
+    // No key yet: the hero stands.
+    Wait(0.9, c_timeReal);
+    gf_RtSnap("w_still");
+    BankValueSetFromFlag(gv_dbgBank, "w_walk", "came", gf_RtWaitKeyW(8.0));
+    Wait(1.0, c_timeReal);
+    gf_RtSnap("w_walk");
+    BankValueSetFromFlag(gv_dbgBank, "w_num", "came", gf_RtWaitClosed(8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnap("w_num");
+    // Key 5 with the menu closed comes 1.5 s after key 4.
+    Wait(2.5, c_timeReal);
+    gf_RtSnap("w_after");
+}
+
+bool gt_RadialTest_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    Wait(3.0, c_timeGame);
+    gv_dbgBank = BankLoad("SCOBARADIAL", 1);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 0);
+    BankValueSetFromString(gv_dbgBank, "meta", "group", gv_dbgGroup);
+    gf_DbgProbeInit();
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    if (gf_DbgGroup("keys")) {
+        gf_RtKeys();
+    }
+    if (gf_DbgGroup("pick")) {
+        gf_RtPick();
+    }
+    if (gf_DbgGroup("walk")) {
+        gf_RtWalk();
+    }
+    if (gf_DbgGroup("middle")) {
+        gf_RtMiddle();
+    }
+    if (gf_DbgGroup("hold")) {
+        gf_RtHold();
+    }
+    if (gv_dbgGroup == "probe") {
+        gf_RtProbe();
+    }
+    BankValueSetFromInt(gv_dbgBank, "meta", "realClicks", gv_dbgRealClicks);
+    BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);
+    BankSave(gv_dbgBank);
+    return true;
+}
+
+void gt_RadialTest_Init () {
+    gt_RadialTest = TriggerCreate("gt_RadialTest_Func");
+    TriggerAddEventMapInit(gt_RadialTest);
+}

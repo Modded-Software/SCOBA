@@ -52,6 +52,7 @@ PROFILE_MAPS = {
     "loot": "SCOBA256_loot.SC2Map",
     "itemprobe": "SCOBA256_itemprobe.SC2Map",
     "bullettime": "SCOBA256_bullettime.SC2Map",
+    "radial": "SCOBA256_radial.SC2Map",
 }
 
 
@@ -107,6 +108,7 @@ PROFILE_BANKS = {
     "loot": ("LOOTREF",),
     "itemprobe": ("SCOBAITEMPROBE",),
     "bullettime": ("SCOBABULLETTIME",),
+    "radial": ("SCOBARADIAL",),
 }
 
 # Seconds a profile's cases may take, when SC2_CASE_TIMEOUT does not say.
@@ -148,6 +150,9 @@ SUITE_TIMEOUTS = {
     "tps": (420.0, 90.0),
     # Nine groups, about 5 min of game time; the angel group alone waits for three pod drops.
     "upgrades": (480.0, 150.0),
+    # keys about 30 s of host input, pick about 15 s, walk about 10 s,
+    # middle about 20 s, each after a hero reset and a 9 s host gap.
+    "radial": (180.0, 80.0),
 }
 # Combat's keys group: real keys and mouse from the host, about 100 s of them
 # (key_combo, key_race). Run 20261127-170350 took 194 s without key_race.

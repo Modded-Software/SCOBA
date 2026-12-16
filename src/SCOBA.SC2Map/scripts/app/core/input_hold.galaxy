@@ -2,14 +2,30 @@
 // Input hold per player (REQ-ROSTER R-ROSTER-6, SPEC-ROSTER 3.4): the intro
 // and the hero drop hold one player's input. Every gated trigger checks
 // gf_InputHeld(player) first; no trigger is disabled, so one player's hold
-// never mutes another. Logic: systems/input_hold.
+// never mutes another. Logic: systems/input_hold. The radial menu holds
+// the input too while it is open and until its pick click is let go
+// (REQ-RADIAL-MENU R-RAD-9).
 
 bool[16] gv_inputHeld;
 int[16] gv_inputHolds;       // holds taken, for tests
+
+// The scene hold only (intro, hero drop): the radial menu keys ask this.
+bool gf_InputSceneHeld (int lp_player) {
+    if (lp_player < 0 || lp_player >= 16) {
+        return false;
+    }
+    return gv_inputHeld[lp_player];
+}
+
+// The walk on W, A, S, D: the scene hold only. It goes on while the radial
+// menu is open (operator 2026-12-15, REQ-RADIAL-MENU R-RAD-9).
+bool gf_InputMoveHeld (int lp_player) {
+    return gf_InputSceneHeld(lp_player);
+}
 
 bool gf_InputHeld (int lp_player) {
     if (lp_player < 0 || lp_player >= 16) {
         return false;
     }
-    return gv_inputHeld[lp_player];
+    return gv_inputHeld[lp_player] || gv_radialOpen[lp_player] || gv_radialSwallow[lp_player];
 }

@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import NamedTuple
 
 from testkit.checks import Checks
+from testkit.profiles.crushtest_sway import angle_gap, forward_of
 
 from .upgrades_base import COMMANDER, OTHER_BODY, raw_keys
 
@@ -62,6 +63,14 @@ KEYS = (
     "EndH100",
     "Alive",
 )
+# Trail (R-UPG-58): the start copy and one each 0.02 s up to 0.25 s: 13.
+# The 0.03 s rate before made 9.
+TRAIL_COPIES = (12, 14)
+# Game loops after the press until no copy is left: the last, made about
+# loop 4, lives 0.3 s (5 loops). The 0.5 s life before: about loop 12.
+TRAIL_GONE_LOOP = (7, 11)
+TRAIL_KEYS = ("Ghosts", "GhostsGone", "GhostsGoneLoop", "GhostText", "GhostFacing")
+FACE_SLACK = 10.0  # degrees between a copy and the hero's facing
 
 
 def _open(checks: Checks, s: str) -> None:
@@ -130,6 +139,24 @@ def _none(checks: Checks, s: str, tag: str, refused: int, ground: bool = True) -
         checks.lt(s, tag, "High100", FLAT)
 
 
+def _trail(checks: Checks, s: str, tag: str) -> None:
+    """R-UPG-58 (operator 2026-12-16): a copy each 0.02 s of the 0.25 s dash,
+    each gone 0.3 s after it was made. Negative: none outlives that."""
+    raw_keys(checks, s, tag, TRAIL_KEYS)
+    checks.between(s, tag, "Ghosts", TRAIL_COPIES[0], TRAIL_COPIES[1])
+    made = checks.num(s, tag, "Ghosts")
+    checks.eq(s, tag, "GhostsGone", made if made is not None else -1)
+    checks.between(s, tag, "GhostsGoneLoop", TRAIL_GONE_LOOP[0], TRAIL_GONE_LOOP[1])
+    # Operator 2026-12-16: the copy faces the way the hero faces (R.F of
+    # its actor text). SetFacing left every copy at 0 (bullettime run
+    # 20261216-120120).
+    ghost = forward_of(checks.text(s, tag, "GhostText") or "")
+    facing = checks.num(s, tag, "GhostFacing")
+    gap = None if ghost is None or facing is None else angle_gap(ghost, facing)
+    ok = gap is not None and gap <= FACE_SLACK
+    checks.report(s, f"{tag} copy faces as the hero", ok, f"ghost={ghost} facing={facing}")
+
+
 def check_ranks(checks: Checks) -> None:
     """R-UPG-50 to 52: Shift and a key dash the key's way; each rank farther."""
     s = "dash_ranks"
@@ -139,6 +166,7 @@ def check_ranks(checks: Checks) -> None:
         checks.between(s, f"r{rank}", "Facing100", -FACING_SLACK, FACING_SLACK)
         _dashed(checks, s, f"r{rank}", Want(way))
         checks.eq(s, f"r{rank}", "Steps", STEPS)
+        _trail(checks, s, f"r{rank}")
     for rank in (2, 3):
         low, high = checks.num(s, f"r{rank - 1}", "Moved100"), checks.num(s, f"r{rank}", "Moved100")
         checks.report(
@@ -148,9 +176,10 @@ def check_ranks(checks: Checks) -> None:
             f"{low} -> {high}",
         )
     for tag in ("back", "left", "right"):
-        # Free movement: the press turns the body to the way; it swings forward.
+        # Operator 2026-12-16: the press no longer turns the body, in free
+        # movement too; the body keeps facing W's way, the swing is the key's.
         checks.between(s, tag, "Facing100", -FACING_SLACK, FACING_SLACK)
-        _dashed(checks, s, tag, Want(DIST[1]))
+        _dashed(checks, s, tag, Want(DIST[1], CLIP[tag], turn=TURN[tag]))
         # Strafe: the body keeps facing W's way; the swing is the key's way.
         strafe = "s" + tag.capitalize()
         checks.between(s, strafe, "Facing100", -FACING_SLACK, FACING_SLACK)
@@ -255,7 +284,53 @@ def check_body(checks: Checks) -> None:
     checks.eq(s, "", "backType", COMMANDER)
 
 
+FACE_RUNS = ("fwd", "fwdRev", "left", "back")
+FACE_KEYS = ("Start100", "Clip", "Pick100", "Log", "Starts")
+# Operator 2026-12-16 (option 1): the dash press does not turn the body. Per
+# run: the facing off the dash's way at the start, and the clip of that way
+# relative to the body.
+FACE_WANT = {
+    "fwd": (0, "Fling,Forward,Leg"),
+    "fwdRev": (180, "Fling,Back,Leg"),
+    "left": (90, "Fling,Left,Leg"),
+    "back": (180, "Fling,Back,Leg"),
+}
+FACE_TOLERANCE = 5  # degrees
+DASH_LOOPS = 2  # loops the dash runs (on) in the log
+
+
+def face_log(log: str) -> list[tuple[int, str, bool]]:
+    """(facing off the dash's way, clip, dash on) per loop from the `Log` key."""
+    rows = []
+    for part in log.split():
+        off, clip, on = part.split(":")
+        rows.append((int(off), clip, on == "on"))
+    return rows
+
+
+def _turn_gap(a: int, b: int) -> int:
+    return abs((a - b + 180) % 360 - 180)
+
+
+def check_face(checks: Checks) -> None:
+    """Operator 2026-12-16: the dash press turned the body round at once.
+    Each run: the facing stays where it started while the dash runs
+    (negative: no turn to the dash's way), and the clip is the dash's way
+    relative to that facing."""
+    s = "dash_face"
+    _open(checks, s)
+    for t, (start, clip) in FACE_WANT.items():
+        checks.raw(s, t, FACE_KEYS)
+        checks.eq(s, t, "Starts", 1)
+        checks.eq(s, t, "Clip", clip)
+        rows = face_log(checks.text(s, t, "Log") or "")
+        running = [off for off, _, on in rows if on]
+        kept = len(running) == DASH_LOOPS and all(_turn_gap(abs(off), start) <= FACE_TOLERANCE for off in running)
+        checks.report(s, f"{t} facing kept {start} off the dash's way while it runs", kept, f"running={running}")
+
+
 def check_dash(checks: Checks) -> None:
+    check_face(checks)
     check_ranks(checks)
     check_order(checks)
     check_not(checks)

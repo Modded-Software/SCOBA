@@ -274,19 +274,19 @@ def check_air_shot_data(gamedata: Path) -> None:
     if actor is None or actor.get("parent") != "GenericAttack" or actor.get("effectAttack") != AIR_EFFECT:
         fail(f"{AIR_ACTOR} must be a GenericAttack on {AIR_EFFECT}")
     launch = actor.find("LaunchAssets")
-    if launch is None or launch.get("Model") != "ToshAttackLaunch" or launch.get("Sound") != "ScobaToshShot":
-        fail(f"{AIR_ACTOR} must launch with the Tosh attack model and the M4A1 muzzle foley")
+    if launch is None or launch.get("Model") != "ToshAttackLaunch" or launch.get("Sound") != "":
+        fail(f"{AIR_ACTOR} must launch with the Tosh attack model and no launch sound (the script plays the shot)")
     impact = actor.find("ImpactMap[@index='None']")
     if impact is None or impact.get("Model") != "" or impact.get("Sound") != "":
         fail(f"{AIR_ACTOR} must have no impact model and no impact sound")
-    # The M4A1 foley rides the muzzle flash (launch assets) of both the ground
-    # and the air shot, not the target hit (operator 2026-12-12).
+    # The M4A1 foley is the script's, at each shot, so bullet time can pick a
+    # slowed copy (operator 2026-12-16): no launch sound on either shot.
     ground = actors.find("CActorAction[@id='ToshAttack']")
     if ground is None:
         fail("missing ToshAttack override")
     glaunch = None if ground is None else ground.find("LaunchAssets")
-    if glaunch is None or glaunch.get("Sound") != "ScobaToshShot":
-        fail("ToshAttack must put the M4A1 foley on the muzzle flash (launch assets)")
+    if glaunch is None or glaunch.get("Sound") != "":
+        fail("ToshAttack must have no launch sound (the script plays the M4A1 foley)")
 
 
 class Texts(BaseModel):

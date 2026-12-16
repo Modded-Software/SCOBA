@@ -138,8 +138,9 @@ bool gt_AimMoveTick_Func (bool testConds, bool runActions) {
     }
     gv_moveTicks += 1;
     for (lv_player = c_SCOBA_HERO_FIRST; lv_player <= c_SCOBA_HERO_LAST; lv_player += 1) {
-        // Input hold of this player (systems/input_hold).
-        if (gf_InputHeld(lv_player)) {
+        // Scene hold of this player (systems/input_hold); the radial menu
+        // walks on.
+        if (gf_InputMoveHeld(lv_player)) {
             continue;
         }
         gf_MoveTick(lv_player);

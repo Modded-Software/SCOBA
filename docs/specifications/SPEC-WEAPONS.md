@@ -32,8 +32,8 @@ Contract: docs/requirements/REQ-WEAPONS.md.
 | R-WPN-55 | [verified] | grenade run: a hero switch, death and a reload cast end the button phase with no throw and the dots removed; the input-hold end is the same gf_GrenadePhaseTick condition |
 | R-WPN-56 | [verified] | (grenade): an Explosive throw takes 20 from the enemy and 0 from Tosh, an own and an allied unit (the search filters exclude Self, Player, Ally) |
 | R-WPN-57 | [verified] | grenade run: 13 actors made at the phase start, the path follows the aim when it moves, all removed at the phase end |
-| R-WPN-60 | [partial] | the reload cast plays SoundData `ScobaReload` (the CS 1.6 generic reload foley) for the seat at the cast start, at 30% volume; the cast runs clean (reload). The sound itself is O-WPN-9 |
-| R-WPN-61 | [partial] | Tosh's aim shots carry SoundData `ScobaToshShot` (the CS 1.6 unsilenced M4A1, both variations, random) on the weapon's launch assets (the muzzle flash) of `ToshAttack` and `SCOBAToshAirAttack`, so it emits from the gun, rather than the target hit, at 30% volume; the shots fire clean (recoil). The sound itself is O-WPN-10 |
+| R-WPN-60 | [partial] | the reload cast plays SoundData `ScobaReload` (the CS 1.6 generic reload foley) at the cast start, at 30% volume: the 2D copy for the reloading seat, the 3D sound on the hero for the others; the cast runs clean (reload). At Normal, Slow and Slower the seat's copy is the speed's `…Seat` entry (Mode 2D) and the others' the 3D entry (Mode 3DWorld, 15 seats): `bullettime sound` run `20261216-161358`; `weapons reload` run `20261216-161638`. Where it is heard and the sound itself are O-WPN-9 |
+| R-WPN-61 | [partial] | Tosh's shots play SoundData `ScobaToshShot` (the CS 1.6 unsilenced M4A1, both variations, random) from the script, one per shot (`gf_ShotSound`): the 2D copy for the shooter, the 3D sound on the hero for the others; `ToshAttack` and `SCOBAToshAirAttack` have no launch sound; 30% volume; the shots fire clean (recoil). One sound per shot effect; at Normal, Slow and Slower the shooter's copy is the speed's `…Seat` entry (Mode 2D) and the others' the 3D entry (Mode 3DWorld): `bullettime sound` run `20261216-161358`. Where it is heard is O-WPN-10 |
 
 ## 1. Modules
 
@@ -187,20 +187,39 @@ The CS 1.6 foley is copied from the operator's Counter-Strike install
 `Base.SC2Data/GameData/SoundData.xml` declares the `CSound` entries:
 
 - `ScobaReload` (R-WPN-60): the generic reload (`generic_reload.wav`, 1.56 s,
-  about the 1.5 s cast), one `AssetArray`, `Mode 2D`, Category Combat.
-  `gf_MagCast` plays it once at the cast start for the reloading seat
-  (`SoundLink(c_MAG_RELOAD_SOUND, 0)`, `c_MAG_RELOAD_VOLUME` 30). 2D so the
-  seat hears it as its own action, like the stock reload foley.
+  about the 1.5 s cast), one `AssetArray`, Category Combat, 3D,
+  `Volume` -10.5 dB (the 30% the script played it at before).
+  `gf_MagCast` plays it at the cast start through `gf_BtSoundOnHero`
+  (`systems/time/bullet_time.galaxy`, below). Under bullet time
+  `gf_BtSound` picks the slowed copy (REQ-BULLET-TIME R-BT-6).
 - `ScobaToshShot` (R-WPN-61): the unsilenced M4A1 fire, both variations
   (`m4a1_unsil-1.wav`, `m4a1_unsil-2.wav`) as two `AssetArray` entries,
-  Category Combat, 3D, a random variation per shot. It rides the weapon's
-  LAUNCH assets (the muzzle flash), rather than a script point or the target hit. `ActorData.xml` overrides `ToshAttack` (the ground
-  shot, `effectAttack="ToshU"`) and `SCOBAToshAirAttack` (the air shot) with
-  `LaunchAssets Sound="ScobaToshShot"`, so the engine emits the foley from the
-  gun's launch site on every Tosh shot. The stock impact sound
+  Category Combat, 3D, a random variation per shot. The script plays it at
+  every Tosh shot (operator 2026-12-16, so bullet time can pick a slowed
+  copy): `gf_ShotSound` (`systems/combat_cooldown.galaxy`), from the shot
+  effect event (`ToshU`, `SCOBAToshAirU`), through `gf_BtSoundOnHero` at
+  `c_SHOT_SOUND_HEIGHT` 1.0. Until
+  2026-12-16 it rode the weapon's launch assets (the muzzle flash).
+- Who hears what (`gf_BtSoundOnHero`, operator 2026-12-16): the shooter's
+  seat hears the 2D copy `<sound>Seat` (`ScobaToshShotSeat`,
+  `ScobaToshShotP80Seat`, `ScobaToshShotP60Seat`, `ScobaReloadSeat`,
+  `…P80Seat`, `…P60Seat`: `Mode 2D`, parent the 3D entry) with `SoundPlay`;
+  every other seat hears the 3D sound on the hero with `SoundPlayOnUnit`.
+  Why: a 3D sound is heard from the camera target. Aiming, the camera
+  follows the hero and a proxy at the aim point (`gf_AimCameraSet`,
+  `systems/aim.galaxy`), so its target is the aim point. The shooter heard
+  his own 3D shot and reload where he pointed, and nothing pointing at the
+  sky (operator 2026-12-16); the same held for `SoundPlayOnUnit`,
+  `SoundPlayAtPointForPlayer` at the hero and a sound actor in his scope.
+  This is inferred from the operator's report and the aim camera; no test
+  can read where the engine places a sound. Other 3D sounds are heard the
+  same way while aiming.
+  `ActorData.xml` overrides `ToshAttack` (the ground shot,
+  `effectAttack="ToshU"`) and `SCOBAToshAirAttack` (the air shot) with
+  `LaunchAssets Sound=""`, so the engine plays no second shot sound. The stock impact sound
   (`Tosh_AttackImpact`) stays the weapon's own at the target. A wide
-  `RolloffSize` (30) keeps it audible. The script plays no shot sound; the
-  `aim_shot.py` build check locks the launch sound on both actors. Other heroes
+  `RolloffSize` (30) keeps it audible. The
+  `aim_shot.py` build check locks the empty launch sound on both actors. Other heroes
   and driven members keep their own sound.
 
 Both foleys sit at 30% of their first level: the reload

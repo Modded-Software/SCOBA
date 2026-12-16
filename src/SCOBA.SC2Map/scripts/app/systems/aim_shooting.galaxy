@@ -1,9 +1,9 @@
 // Module: systems/aim_shooting
 
 // Tosh's rifle shot foley (SoundData ScobaToshShot, the CS 1.6 unsilenced M4A1
-// variations) rides the weapon's launch assets (the muzzle flash) in
-// ActorData ToshAttack / SCOBAToshAirAttack, rather than a script point (operator
-// 2026-12-12).
+// variations) is played by the script at each shot, 3D on the hero
+// (systems/combat_cooldown gf_ShotSound; operator 2026-12-16: bullet time
+// plays a slowed copy). The weapon actors have no launch sound.
 
 // Distance only: hero centre to the target's edge within the weapon range,
 // and beyond the weapon's minimum range. The native

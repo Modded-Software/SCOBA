@@ -3,7 +3,8 @@
 
 Every trigger in gf_SceneTrigger (systems/scene.galaxy) must check
 gf_InputHeld in its action function, directly or in the helper it returns
-through; no script code may disable a trigger of that list.
+through; the walk triggers may check gf_InputMoveHeld (the scene hold
+only) instead. No script code may disable a trigger of that list.
 """
 
 from __future__ import annotations
@@ -11,6 +12,28 @@ from __future__ import annotations
 import re
 
 GATE = "gf_InputHeld("
+# The walk (the move keys and the move tick) checks the scene hold only, so
+# it goes on under the radial menu (REQ-RADIAL-MENU R-RAD-9).
+MOVE_GATE = "gf_InputMoveHeld("
+MOVE_TRIGGERS = frozenset(
+    {
+        "gt_AimMoveTick",
+        "gt_ForwardStart",
+        "gt_ForwardEnd",
+        "gt_BackwardStart",
+        "gt_BackwardEnd",
+        "gt_LeftStart",
+        "gt_LeftEnd",
+        "gt_RightStart",
+        "gt_RightEnd",
+    }
+)
+
+
+def _checks_gate(func: str, code: str) -> bool:
+    if GATE in code:
+        return True
+    return func in MOVE_TRIGGERS and MOVE_GATE in code
 
 
 def _body(text: str, name: str) -> str | None:
@@ -42,7 +65,7 @@ def gated(text: str) -> list[str]:
             if body is None:
                 errors.append(f"input gate: {func}_Func not found")
                 continue
-            if GATE not in body and GATE not in _helper(text, body):
+            if not _checks_gate(func, body) and not _checks_gate(func, _helper(text, body)):
                 errors.append(f"input gate: {func}_Func does not check gf_InputHeld")
         if re.search(rf"TriggerEnable\({name}(\[[^\]]*\])?, false\)", text):
             errors.append(f"input gate: {name} is disabled somewhere; use the per-player hold")

@@ -120,7 +120,7 @@ judge.
 | O-UPG-9 | Guardian Angel: the Medivac looks like a Medivac, is easy to fly, the camera fits it, its heal beam shows, the drop reads well, and its flight back to the base looks right. | pending operator look |
 | O-UPG-10 | Hero upgrades bought in one game are there in the next game, on the panel and on Tosh (two games in a row are not staged by a test, as O-PROG-21). Army upgrades are gone. | pending operator look |
 | O-UPG-11 | The swoosh (R-UPG-57, `ScobaSwoosh`, the stock Dehaka whoosh) is heard at each jump, air jump and dash, fits a fast body move, and is not too loud. | pending operator look |
-| O-UPG-12 | The dash trail (R-UPG-58): nine copies of Tosh along the dash (every 0.03 s), each in the pose he had then (legs, arms, weapon pose), with his team color, size, facing and height on the arc. They start at opacity 0.75 (never fully opaque), do not move or animate (upper body too), fade out evenly and are gone after 0.5 s. | pending operator look |
+| O-UPG-12 | The dash trail (R-UPG-58): 13 copies of Tosh along the dash (every 0.02 s), each in the pose he had then (legs, arms, weapon pose), with his team color, size, facing and height on the arc. They start at opacity 0.75 (never fully opaque), do not move or animate (upper body too), fade out evenly and are gone after 0.3 s. | pending operator look |
 | O-UPG-13 | No hero glow on Tosh (REQ-TPS R-TPS-91): no warm light on him or the ground around him, standing, walking, jumping and dashing, nor on the trail copies. His muzzle flash still lights up when he shoots. | pending operator look |
 
 ## Weapon mechanics (from REQ-WEAPONS)
@@ -138,8 +138,8 @@ tests read is in SPEC-WEAPONS 8. These are what only a person can judge.
 | O-WPN-6 | The drawn crosshair: tight standing and slow walking, wide moving and spraying; the colours still read by kind. | not built |
 | O-WPN-7 | The cinematic crosshair stays minimal beside the drawn one; no spread arms on it. | not built |
 | O-WPN-8 | The reload animation reads as a reload: the right hand and weapon point up in the air while the rest of the upper body holds the stand idle, the legs walk under it without a pop, and every reload animates (the second and later too). The left hand grips near the right hand's handle and the left shoulder reaches naturally rather than shrugging at the collar bone. Dropping the aim mid-cast to a stand or walk keeps it playing. | operator accepted (shoulder joint 20 deg + elbow 60 deg, barrel Z 0.61, left hand near handle reach 0.002) |
-| O-WPN-9 | The reload sound reads as a rifle reload: the CS 1.6 generic reload foley plays once at the cast start, at a fitting volume (60% of the first level). | pending operator look (built; ScobaReload, generic_reload.wav 1.56 s about the 1.5 s cast, play volume 60) |
-| O-WPN-10 | Tosh's rifle shots read as the CS 1.6 M4A1: the unsilenced fire variations ride the weapon's muzzle flash (launch assets), vary shot to shot, and emit from the gun, rather than the target hit, at a fitting volume (30% of the first level). | pending operator look (built; ScobaToshShot on ToshAttack / SCOBAToshAirAttack LaunchAssets, m4a1_unsil-1/2.wav random per shot, -4.4 dB) |
+| O-WPN-9 | The reload sound reads as a rifle reload: the CS 1.6 generic reload foley plays once at the cast start, never from the aim point (2D for the reloading seat), at a fitting volume (60% of the first level). | pending operator look (built; ScobaReload, generic_reload.wav 1.56 s about the 1.5 s cast, play volume 60) |
+| O-WPN-10 | Tosh's rifle shots read as the CS 1.6 M4A1: the unsilenced fire variations play from Tosh (2D for the shooter, 3D on him for others), vary shot to shot, come from him rather than the target hit, at a fitting volume (30% of the first level), and play once per shot (no doubled sound). | pending operator look; on 2026-12-16 the operator heard it at the target with SoundPlayOnUnit and with SoundPlayAtPointForPlayer at the hero; and with a sound actor on him; the cause is the aim camera's target (the listener) at the aim point; now 2D for the shooter (gf_ShotSound, no launch sound on ToshAttack / SCOBAToshAirAttack, m4a1_unsil-1/2.wav random per shot) |
 
 ## Zone control and hunter killers (from REQ-ZONES)
 
@@ -156,6 +156,8 @@ proves the speed ramp and that both sounds are triggered; it cannot hear them.
 | ID | Check | Verdict |
 | --- | --- | --- |
 | O-BT-1 | The backquote key toggles bullet time: the swoosh on the way in and the reversed swoosh on the way out read right, and the speed ramp feels gradual. | pending operator look |
+| O-BT-2 | The bullet time trail (R-BT-5): Tosh walking under bullet time leaves two dash copies per step, facing his way, each born invisible, rising to solid at half its life and fading out; the whole trail fades in over the toggle's ramp on and out over the ramp off; none when he stands. | pending operator look |
+| O-BT-3 | Bullet time weapon sounds (R-BT-6): Tosh's shot and reload sound slowed and lower at Slow and Slower, like a slowed tape, matching the slowed game; stock at Normal. | pending operator look |
 
 ## The CRT wrap (from REQ-RESHADE-CRT)
 

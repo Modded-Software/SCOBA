@@ -14,11 +14,14 @@ const string c_DASH_GHOST_ACTOR = "ScobaDashGhost";
 const string c_DASH_GHOST_SRC = "::actor.ScobaDashGhostSrc";  // the hero actor, for AnimCopy
 // Operator 2026-12-05: 0.5 s of life (1 s for one look), 0.75 at birth and
 // never fully opaque (0.6, then 1 before), one each 0.03 s (0.25, then 0.1 before).
-const fixed c_DASH_GHOST_EVERY = 0.03;  // a copy this often while the dash runs
-const fixed c_DASH_GHOST_LIFE = 0.5;    // each copy lives exactly this long
+// Operator 2026-12-16: more often, shorter life (0.03 s and 0.5 s before).
+const fixed c_DASH_GHOST_EVERY = 0.02;  // a copy this often while the dash runs
+const fixed c_DASH_GHOST_LIFE = 0.3;    // each copy lives exactly this long
 const fixed c_DASH_GHOST_ALPHA = 0.75;  // opacity at birth; it only fades from there
-const int c_DASH_GHOST_SLOTS = 12;      // per seat: 9 a dash, one dash alive at a time
-const int c_DASH_GHOST_RING = 96;       // 8 seats x c_DASH_GHOST_SLOTS
+// Per seat: 15 alive at once (life / every), 13 a dash; the ring reuses
+// the oldest.
+const int c_DASH_GHOST_SLOTS = 24;
+const int c_DASH_GHOST_RING = 192;      // 8 seats x c_DASH_GHOST_SLOTS
 // Freeze: the global time scale and pauses of named anims left the upper
 // body moving (operator 2026-12-05). AnimSetPausedAll is what the stock
 // campaign maps send to freeze a model.
@@ -27,6 +30,8 @@ const string c_DASH_GHOST_FREEZE = "AnimSetPausedAll 1";
 actor[c_DASH_GHOST_RING] gv_dashGhost;
 fixed[c_DASH_GHOST_RING] gv_dashGhostEnd;   // clock at which it is destroyed
 bool[c_DASH_GHOST_RING] gv_dashGhostFresh;  // made this loop: frozen again on the next
+bool[c_DASH_GHOST_RING] gv_dashGhostRise;   // rises to the peak, not yet turned to fade
+const fixed c_DASH_GHOST_PEAK = 1.0;        // bullet time copies: the most opacity at half life
 int[8] gv_dashGhostNext;      // the seat's next ring slot
 fixed[8] gv_dashGhostDue;     // dash time of the next copy
 int[8] gv_dashGhosts;         // copies made (tests)
@@ -40,11 +45,16 @@ void gf_DashGhostKill (int lp_player, int lp_i) {
     ActorSend(gv_dashGhost[lp_i], "Destroy");
     gv_dashGhost[lp_i] = null;
     gv_dashGhostFresh[lp_i] = false;
+    gv_dashGhostRise[lp_i] = false;
     gv_dashGhostsGone[lp_player] += 1;
 }
 
-// A still copy of lp_hero at lp_at, lp_height above the ground.
-void gf_DashGhostSpawn (int lp_player, unit lp_hero, point lp_at, fixed lp_height) {
+// A still copy of lp_hero at lp_at, lp_height above the ground. lp_rise
+// (bullet time, operator 2026-12-16): it is born at opacity 0, blends up to
+// lp_peak (0..1) over the first half of its life and back to 0 over the
+// second; the sweep sends the turn. Else (dash): 0.75 at birth, down to 0
+// over its life; lp_peak is not used.
+void gf_DashGhostMake (int lp_player, unit lp_hero, point lp_at, fixed lp_height, bool lp_rise, fixed lp_peak) {
     int lv_i = lp_player * c_DASH_GHOST_SLOTS + gv_dashGhostNext[lp_player];
     color lv_team = libNtve_gf_ConvertPlayerColorToColor(PlayerGetColorIndex(lp_player, false));
     actor lv_ghost;
@@ -54,7 +64,10 @@ void gf_DashGhostSpawn (int lp_player, unit lp_hero, point lp_at, fixed lp_heigh
     lv_ghost = libNtve_gf_ActorLastCreated();
     ActorSend(lv_ghost, libNtve_gf_ActorMsg1("SetPositionH", libNtve_gf_ConvertXYToString(PointGetX(lp_at), PointGetY(lp_at))));
     ActorSend(lv_ghost, libNtve_gf_SetHeight(lp_height));
-    ActorSend(lv_ghost, libNtve_gf_SetFacing(UnitGetFacing(lp_hero)));
+    // The facing as a forward vector: SetFacing left the copy at 0 degrees
+    // whatever the hero's facing (bullettime run 20261216-120120: R.F 1 0 0
+    // at a facing of 90; operator 2026-12-16: the copies face wrong).
+    ActorSend(lv_ghost, libNtve_gf_SetRotation(Cos(UnitGetFacing(lp_hero)), Sin(UnitGetFacing(lp_hero)), 0.0, 0.0, 0.0, 1.0));
     ActorSend(lv_ghost, libNtve_gf_SetTeamColor(lv_team, lv_team));
     // The pose: the hero actor's whole animation stack, then frozen.
     ActorRefSet(lv_ghost, c_DASH_GHOST_SRC, libNtve_gf_MainActorofUnit(lp_hero));
@@ -62,13 +75,24 @@ void gf_DashGhostSpawn (int lp_player, unit lp_hero, point lp_at, fixed lp_heigh
     ActorSend(lv_ghost, c_DASH_GHOST_FREEZE);
     // No AnimSetTimeScaleGlobal 0: the engine rejects it as an invalid
     // actor msg (ScriptError since 2026-12-05); the pause above freezes.
-    ActorSend(lv_ghost, libNtve_gf_SetOpacity(c_DASH_GHOST_ALPHA, 0.0));
-    ActorSend(lv_ghost, libNtve_gf_SetOpacity(0.0, c_DASH_GHOST_LIFE));
+    if (lp_rise) {
+        ActorSend(lv_ghost, libNtve_gf_SetOpacity(0.0, 0.0));
+        ActorSend(lv_ghost, libNtve_gf_SetOpacity(MinF(c_DASH_GHOST_PEAK, MaxF(0.0, lp_peak)), c_DASH_GHOST_LIFE / 2.0));
+    }
+    else {
+        ActorSend(lv_ghost, libNtve_gf_SetOpacity(c_DASH_GHOST_ALPHA, 0.0));
+        ActorSend(lv_ghost, libNtve_gf_SetOpacity(0.0, c_DASH_GHOST_LIFE));
+    }
     gv_dashGhost[lv_i] = lv_ghost;
     gv_dashGhostFresh[lv_i] = true;
+    gv_dashGhostRise[lv_i] = lp_rise;
     gv_dashGhostEnd[lv_i] = TimerGetElapsed(gv_sCOBA_Clock) + c_DASH_GHOST_LIFE;
     gv_dashGhostNext[lp_player] = ModI(gv_dashGhostNext[lp_player] + 1, c_DASH_GHOST_SLOTS);
     gv_dashGhosts[lp_player] += 1;
+}
+
+void gf_DashGhostSpawn (int lp_player, unit lp_hero, point lp_at, fixed lp_height) {
+    gf_DashGhostMake(lp_player, lp_hero, lp_at, lp_height, false, 0.0);
 }
 
 // At a dash's start: the first copy, where the dash leaves from.
@@ -121,6 +145,11 @@ void gf_DashGhostSweep (int lp_player) {
         if (gv_dashGhostFresh[lv_i] && gv_dashGhostEnd[lv_i] - c_DASH_GHOST_LIFE < lv_now) {
             ActorSend(gv_dashGhost[lv_i], c_DASH_GHOST_FREEZE);
             gv_dashGhostFresh[lv_i] = false;
+        }
+        // A rising copy past half its life: down to 0 by its end.
+        if (gv_dashGhostRise[lv_i] && gv_dashGhostEnd[lv_i] - c_DASH_GHOST_LIFE / 2.0 <= lv_now) {
+            ActorSend(gv_dashGhost[lv_i], libNtve_gf_SetOpacity(0.0, gv_dashGhostEnd[lv_i] - lv_now));
+            gv_dashGhostRise[lv_i] = false;
         }
     }
 }

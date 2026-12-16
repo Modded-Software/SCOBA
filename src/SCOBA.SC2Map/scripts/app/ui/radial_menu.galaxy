@@ -1,0 +1,384 @@
+// Module: ui/radial_menu
+// Radial menu prototype (REQ-RADIAL-MENU, operator 2026-12-15). Tab opens
+// six arcs around the screen centre; Tab, Esc or Space close them. While
+// open: the scene behind blurs (strong near and far DOF, systems/camera/dof),
+// bullet time ramps in (systems/time/bullet_time), the cursor is hidden and
+// the arc closest to the mouse is highlighted. A left click picks that arc
+// and closes the menu; so does key 1 to 6 for arc 1 to 6 (each arc shows
+// its key, ui/keycap). Closing ramps bullet time out. The input is held while the
+// menu is open (core/input_hold), so no other key or click reaches the
+// hero; the pick click stays held until its button is let go. W, A, S, D
+// walk on (operator 2026-12-15, gf_InputMoveHeld).
+// State and close reasons: core/radial_menu.
+
+const int c_RADIAL_KEY = c_keyTab;
+const int c_RADIAL_SIZE = 840;      // dialog and arc image, UI units square
+const int c_RADIAL_TEXT_R = 290;    // screen centre to an arc's text centre
+const int c_RADIAL_TEXT_W = 190;    // text box of one arc: two lines and a cost line
+const int c_RADIAL_TEXT_H = 92;
+const int c_RADIAL_ARC_DEG = 60;    // 360 / c_RADIAL_ARCS; arc 0 at the top, clockwise
+// The highlighted arc is the one in the mouse's direction from the screen
+// centre, by angle: each arc covers 360 / c_RADIAL_ARCS degrees (operator
+// 2026-12-16). Mouse UI positions lie in a 1600 x 1200 space whatever the
+// window (radial probe run 20261216, window 1928 x 1114: centre 800, 585
+// with the title bar; a quarter of the width 401 units, of the height 310),
+// so x and y scale apart: the angle is taken on the screen, with the
+// screen's width over height (c_RADIAL_ASPECT x 100; 16:9 assumed, the
+// script cannot read it). Inside the dead zone the highlight stays.
+const int c_RADIAL_MOUSE_W = 1600;
+const int c_RADIAL_MOUSE_H = 1200;
+const int c_RADIAL_ASPECT = 178;
+const int c_RADIAL_DEAD_ZONE = 30;  // mouse UI units from the centre
+const string c_RADIAL_ARC_IMAGE = "Ico\\ScobaRadialArc.dds";
+// The text box splits into the name (two lines, big) and the cost row
+// below it: the wallet's resource icon and number, no words (operator
+// 2026-12-15). Offsets from the box centre, y down.
+const int c_RADIAL_NAME_H = 62;
+const int c_RADIAL_NAME_DY = -15;
+const int c_RADIAL_COST_H = 30;
+const int c_RADIAL_COST_DY = 31;
+const int c_RADIAL_COST_ICON = 22;  // icon side, = the cost text height
+const string c_RADIAL_NAME_STYLE = "SCOBARadialName";
+// The highlighted arc's name: bold (operator 2026-12-15); the cost row
+// keeps its style.
+const string c_RADIAL_NAME_HOT_STYLE = "SCOBARadialNameHot";
+// Each arc shows the key that picks it, a keycap (ui/keycap) centred
+// above its name (operator 2026-12-15). Offset from the text box centre,
+// y down: the name's top (-46) less the half key and a 2 unit gap.
+const int c_RADIAL_KEYCAP_DY = -64;
+const string c_RADIAL_COST_STYLE = "SCOBARadialCost";
+// Arc tints (percent) and alpha: idle dark, highlighted bright blue.
+// Operator 2026-12-15: a bit more opaque (was 72 and 92).
+const int c_RADIAL_IDLE_ALPHA = 86;
+const int c_RADIAL_HOT_ALPHA = 96;
+
+int gv_radialDialog = c_invalidDialogId;
+int[c_RADIAL_ARCS] gv_radialArcCtl;
+int[c_RADIAL_ARCS] gv_radialNameCtl;
+int[c_RADIAL_ARCS] gv_radialCostCtl;
+int[c_RADIAL_ARCS] gv_radialKeyCtl;       // keycap background
+int[c_RADIAL_ARCS] gv_radialKeyLabelCtl;  // keycap label
+string[c_RADIAL_ARCS] gv_radialKeyLabel;  // keycap label text (tests)
+int[c_RADIAL_ARCS] gv_radialMinerals;  // cost of each option
+int[c_RADIAL_ARCS] gv_radialVespene;
+string[16][c_RADIAL_ARCS] gv_radialCostText;  // cost row last sent (tests)
+bool[16][c_RADIAL_ARCS] gv_radialNameBold;     // name style last sent (tests)
+string[c_RADIAL_ARCS] gv_radialLine1;
+string[c_RADIAL_ARCS] gv_radialLine2;
+
+int[16] gv_radialHot;               // highlighted arc, -1 none
+int[16] gv_radialMouseX;            // last mouse UI position seen
+int[16] gv_radialMouseY;
+bool[16] gv_radialMouseSeen;
+bool[16] gv_radialTabDown;          // Tab down seen, no release yet (key repeat)
+bool[16] gv_radialTabOpened;        // the Tab held now opened the menu
+fixed[16] gv_radialTabDownAt;       // gv_radialClock at that Tab down
+int[16] gv_radialTabHeldMs;         // last release: ms the Tab was held (tests)
+// Tests.
+int[16] gv_radialOpens;
+int[16] gv_radialRefused;           // Tab presses that could not open it
+int[16][c_RADIAL_REASONS] gv_radialCloses;
+int[16] gv_radialLastClose;         // close reason, -1 none yet
+int[16] gv_radialPicked;            // arc of the last pick, -1 none
+int[16] gv_radialPicks;
+int[16] gv_radialMovesOpen;         // mouse moved events while open
+int[16] gv_radialHotChanges;
+int[16] gv_radialBtOnByMenu;        // bullet time ramps the menu started
+int[16] gv_radialBtOffByMenu;
+int[16] gv_radialClickX;            // UI position of the last pick click
+int[16] gv_radialClickY;
+// Raw key timeline (tests): "D<ms> " Tab down, "U<ms> " Tab up, "E<ms> "
+// Esc, real ms on the bullet time clock.
+string[16] gv_radialKeyLog;
+// Menu DOF ramp (tests): "<mix x1000>@<ms> " per ramp tick since the last
+// open or close, and the ms after it when the mix reached its end.
+string[16] gv_radialDofLog;
+int[16] gv_radialDofDoneMs;
+int[16] gv_radialDofTicks;
+
+void gf_RadialDofLogStart (int lp_player) {
+    gv_radialDofLog[lp_player] = "";
+    gv_radialDofDoneMs[lp_player] = -1;
+    gv_radialDofTicks[lp_player] = 0;
+}
+
+void gf_RadialKeyLog (int lp_player, string lp_kind) {
+    if (StringLength(gv_radialKeyLog[lp_player]) < 400) {
+        gv_radialKeyLog[lp_player] = gv_radialKeyLog[lp_player] + lp_kind + IntToString(FixedToInt(TimerGetElapsed(gv_btClock) * 1000.0)) + " ";
+    }
+}
+
+trigger gt_RadialKey;
+trigger gt_RadialKeyUp;
+trigger gt_RadialEsc;
+trigger gt_RadialMouseMove;
+trigger gt_RadialClick;
+trigger gt_RadialRelease;
+trigger gt_RadialNumber;
+trigger gt_RadialDofTick;
+
+// Real-time DOF ticks while the menu DOF mix moves, and one after it ends,
+// so the mix reaches its end on the screen (R-DOF-9).
+bool gt_RadialDofTick_Func (bool testConds, bool runActions) {
+    int lv_p;
+    int lv_ms;
+    fixed lv_m;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        lv_ms = FixedToInt((TimerGetElapsed(gv_radialClock) - gv_radialDofAt[lv_p]) * 1000.0);
+        if (lv_ms <= FixedToInt(c_RADIAL_DOF_RAMP * 1000.0) + 250) {
+            gf_CameraDofApply(lv_p);
+            lv_m = gf_RadialDofMix(lv_p);
+            gv_radialDofTicks[lv_p] += 1;
+            if (StringLength(gv_radialDofLog[lv_p]) < 500) {
+                gv_radialDofLog[lv_p] = gv_radialDofLog[lv_p] + IntToString(FixedToInt(lv_m * 1000.0)) + "@" + IntToString(lv_ms) + " ";
+            }
+            if (gv_radialDofDoneMs[lv_p] < 0 && lv_m == gv_radialDofTo[lv_p]) {
+                gv_radialDofDoneMs[lv_p] = lv_ms;
+            }
+        }
+    }
+    return true;
+}
+
+// Arc i's text centre, as an offset from the screen centre: x right, y down.
+int gf_RadialTextX (int lp_arc) {
+    return FixedToInt(Round(IntToFixed(c_RADIAL_TEXT_R) * Sin(IntToFixed(lp_arc * c_RADIAL_ARC_DEG))));
+}
+
+int gf_RadialTextY (int lp_arc) {
+    return -FixedToInt(Round(IntToFixed(c_RADIAL_TEXT_R) * Cos(IntToFixed(lp_arc * c_RADIAL_ARC_DEG))));
+}
+
+void gf_RadialHotSet (int lp_player, int lp_arc);  // below
+
+// The arc in the direction of a mouse UI position from the screen centre;
+// lp_keep inside the dead zone.
+int gf_RadialClosest (int lp_x, int lp_y, int lp_keep) {
+    int lv_dx = lp_x - c_RADIAL_MOUSE_W / 2;
+    int lv_dy = lp_y - c_RADIAL_MOUSE_H / 2;
+    fixed lv_sx;
+    fixed lv_sy;
+    fixed lv_a;
+
+    if (lv_dx * lv_dx + lv_dy * lv_dy < c_RADIAL_DEAD_ZONE * c_RADIAL_DEAD_ZONE) {
+        return lp_keep;
+    }
+    // On the screen, in half heights: x right, y down.
+    lv_sx = IntToFixed(lv_dx) / IntToFixed(c_RADIAL_MOUSE_W / 2) * IntToFixed(c_RADIAL_ASPECT) / 100.0;
+    lv_sy = IntToFixed(lv_dy) / IntToFixed(c_RADIAL_MOUSE_H / 2);
+    // Degrees clockwise from the top of the screen.
+    lv_a = ATan2(lv_sx, -lv_sy);
+    if (lv_a < 0.0) {
+        lv_a += 360.0;
+    }
+    return ModI(FixedToInt(Round(lv_a / IntToFixed(c_RADIAL_ARC_DEG))), c_RADIAL_ARCS);
+}
+
+// A mouse position of an open menu: the arc in its direction is
+// highlighted.
+void gf_RadialMouseAt (int lp_player, int lp_x, int lp_y) {
+    gf_RadialHotSet(lp_player, gf_RadialClosest(lp_x, lp_y, MaxI(gv_radialHot[lp_player], 0)));
+}
+
+string gf_RadialText (int lp_arc) {
+    return gv_radialLine1[lp_arc] + "<n/>" + gv_radialLine2[lp_arc];
+}
+
+// The cost row of one option for one player: the wallet's icon and
+// number per resource it costs (systems/progress/wallet), no words.
+string gf_RadialCostText (int lp_player, int lp_arc) {
+    string lv_s = "";
+
+    if (gv_radialMinerals[lp_arc] > 0) {
+        lv_s = gf_WalletIcon(c_WALLET_ICON_MINERALS, c_RADIAL_COST_ICON) + " " + IntToString(gv_radialMinerals[lp_arc]);
+    }
+    if (gv_radialVespene[lp_arc] > 0) {
+        if (lv_s != "") {
+            lv_s = lv_s + "   ";
+        }
+        lv_s = lv_s + gf_WalletIcon(gf_WalletGasIcon(lp_player), c_RADIAL_COST_ICON) + " " + IntToString(gv_radialVespene[lp_arc]);
+    }
+    return lv_s;
+}
+
+// The cost rows of one player: set at each open (the gas icon is the race's).
+void gf_RadialCostsSet (int lp_player) {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_RADIAL_ARCS; lv_i += 1) {
+        gv_radialCostText[lp_player][lv_i] = gf_RadialCostText(lp_player, lv_i);
+        libNtve_gf_SetDialogItemText(gv_radialCostCtl[lv_i], StringToText(gv_radialCostText[lp_player][lv_i]), PlayerGroupSingle(lp_player));
+    }
+}
+
+void gf_RadialArcLook (int lp_player, int lp_arc, bool lp_hot) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+
+    if (lp_hot) {
+        libNtve_gf_SetDialogItemColor(gv_radialArcCtl[lp_arc], Color(30.0, 62.0, 100.0), lv_one);
+        DialogControlSetPropertyAsInt(gv_radialArcCtl[lp_arc], c_triggerControlPropertyAlpha, lv_one, c_RADIAL_HOT_ALPHA);
+        libNtve_gf_SetDialogItemStyle(gv_radialNameCtl[lp_arc], c_RADIAL_NAME_HOT_STYLE, lv_one);
+    }
+    else {
+        libNtve_gf_SetDialogItemColor(gv_radialArcCtl[lp_arc], Color(8.0, 11.0, 16.0), lv_one);
+        DialogControlSetPropertyAsInt(gv_radialArcCtl[lp_arc], c_triggerControlPropertyAlpha, lv_one, c_RADIAL_IDLE_ALPHA);
+        libNtve_gf_SetDialogItemStyle(gv_radialNameCtl[lp_arc], c_RADIAL_NAME_STYLE, lv_one);
+    }
+    gv_radialNameBold[lp_player][lp_arc] = lp_hot;
+}
+
+void gf_RadialHotSet (int lp_player, int lp_arc) {
+    int lv_old = gv_radialHot[lp_player];
+
+    if (lv_old == lp_arc) {
+        return;
+    }
+    if (lv_old >= 0) {
+        gf_RadialArcLook(lp_player, lv_old, false);
+    }
+    gv_radialHot[lp_player] = lp_arc;
+    gv_radialHotChanges[lp_player] += 1;
+    if (lp_arc >= 0) {
+        gf_RadialArcLook(lp_player, lp_arc, true);
+    }
+}
+
+void gf_RadialOptionsSet () {
+    gv_radialLine1[0] = "Orbital";
+    gv_radialLine2[0] = "Strike";
+    gv_radialMinerals[0] = 150;
+    gv_radialLine1[1] = "Supply";
+    gv_radialLine2[1] = "Drop";
+    gv_radialMinerals[1] = 100;
+    gv_radialLine1[2] = "Squad";
+    gv_radialLine2[2] = "Reinforce";
+    gv_radialMinerals[2] = 200;
+    gv_radialVespene[2] = 50;
+    gv_radialLine1[3] = "Medic";
+    gv_radialLine2[3] = "Station";
+    gv_radialVespene[3] = 75;
+    gv_radialLine1[4] = "Scanner";
+    gv_radialLine2[4] = "Sweep";
+    gv_radialMinerals[4] = 50;
+    gv_radialVespene[4] = 25;
+    gv_radialLine1[5] = "Auto";
+    gv_radialLine2[5] = "Turret";
+    gv_radialMinerals[5] = 125;
+}
+
+void gf_RadialCreate () {
+    int lv_i;
+    int lv_p;
+
+    gf_RadialOptionsSet();
+    DialogCreate(c_RADIAL_SIZE, c_RADIAL_SIZE, c_anchorCenter, 0, 0, true);
+    gv_radialDialog = DialogLastCreated();
+    DialogSetImageVisible(gv_radialDialog, false);
+    for (lv_i = 0; lv_i < c_RADIAL_ARCS; lv_i += 1) {
+        libNtve_gf_CreateDialogItemImage(gv_radialDialog, c_RADIAL_SIZE, c_RADIAL_SIZE, c_anchorCenter, 0, 0, StringToText(""), c_RADIAL_ARC_IMAGE, c_triggerImageTypeNormal, false, Color(100.0, 100.0, 100.0), c_triggerBlendModeNormal);
+        gv_radialArcCtl[lv_i] = DialogControlLastCreated();
+        // Positive turns clockwise (ui/hurt_overlay); arc 0 stays at the top.
+        libNtve_gf_SetDialogItemRotation(gv_radialArcCtl[lv_i], lv_i * c_RADIAL_ARC_DEG, PlayerGroupAll());
+        libNtve_gf_SetDialogItemRenderPriority(gv_radialArcCtl[lv_i], 600, PlayerGroupAll());
+    }
+    for (lv_i = 0; lv_i < c_RADIAL_ARCS; lv_i += 1) {
+        libNtve_gf_CreateDialogItemLabel(gv_radialDialog, c_RADIAL_TEXT_W, c_RADIAL_NAME_H, c_anchorCenter, gf_RadialTextX(lv_i), gf_RadialTextY(lv_i) + c_RADIAL_NAME_DY, StringToText(gf_RadialText(lv_i)), Color(100.0, 100.0, 100.0), false, 0.0);
+        gv_radialNameCtl[lv_i] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemStyle(gv_radialNameCtl[lv_i], c_RADIAL_NAME_STYLE, PlayerGroupAll());
+        libNtve_gf_SetDialogItemRenderPriority(gv_radialNameCtl[lv_i], 610, PlayerGroupAll());
+        libNtve_gf_CreateDialogItemLabel(gv_radialDialog, c_RADIAL_TEXT_W, c_RADIAL_COST_H, c_anchorCenter, gf_RadialTextX(lv_i), gf_RadialTextY(lv_i) + c_RADIAL_COST_DY, StringToText(""), Color(100.0, 100.0, 100.0), false, 0.0);
+        gv_radialCostCtl[lv_i] = DialogControlLastCreated();
+        libNtve_gf_SetDialogItemStyle(gv_radialCostCtl[lv_i], c_RADIAL_COST_STYLE, PlayerGroupAll());
+        libNtve_gf_SetDialogItemRenderPriority(gv_radialCostCtl[lv_i], 610, PlayerGroupAll());
+        gv_radialKeyLabel[lv_i] = IntToString(lv_i + 1);
+        gv_radialKeyCtl[lv_i] = gf_KeycapCreateKey(gv_radialDialog, c_anchorCenter, gf_RadialTextX(lv_i), gf_RadialTextY(lv_i) + c_RADIAL_KEYCAP_DY, gv_radialKeyLabel[lv_i], 610);
+        gv_radialKeyLabelCtl[lv_i] = gv_keycapLastLabel;
+    }
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_radialHot[lv_p] = -1;
+        gv_radialLastClose[lv_p] = -1;
+        gv_radialPicked[lv_p] = -1;
+        for (lv_i = 0; lv_i < c_RADIAL_ARCS; lv_i += 1) {
+            gf_RadialArcLook(lv_p, lv_i, false);
+        }
+    }
+    DialogSetVisible(gv_radialDialog, PlayerGroupAll(), false);
+}
+
+// The holds of the mouse end when the menu opens: no orbit, aim or
+// two-button walk runs on under it.
+void gf_RadialHoldsClear (int lp_player) {
+    if (gv_aIMACTIVE[lp_player]) {
+        gf_AimEnd(lp_player);
+    }
+    gf_TpsFreeHoldsClear(lp_player);
+    gv_mOUSEFORWARD[lp_player] = false;
+    gv_rOTATECAMERA[lp_player] = false;
+    gv_rOTATEUNIT[lp_player] = false;
+}
+
+bool gf_RadialOpen (int lp_player) {
+    if (gv_radialDialog == c_invalidDialogId || gf_RadialIsOpen(lp_player)) {
+        return false;
+    }
+    if (!gf_IsHeroPlayer(lp_player) || !gf_RosterPlayed(lp_player) || gf_InputSceneHeld(lp_player) || gf_SceneActive(lp_player) || !UnitIsValid(gv_tPSUNIT[lp_player])) {
+        gv_radialRefused[lp_player] += 1;
+        return false;
+    }
+    gf_RadialHoldsClear(lp_player);
+    gv_radialOpen[lp_player] = true;
+    gv_radialSwallow[lp_player] = false;
+    gv_radialOpens[lp_player] += 1;
+    // Arc 0 until the mouse moves: the last position seen may be stale (TPS
+    // mouse look sends none).
+    gf_RadialHotSet(lp_player, -1);
+    gf_RadialHotSet(lp_player, 0);
+    gf_RadialCostsSet(lp_player);
+    DialogSetVisible(gv_radialDialog, PlayerGroupSingle(lp_player), true);
+    // Mouse look off, cursor hidden (systems/controls). A walk on the keys
+    // goes on (gf_InputMoveHeld); the call ends the mouse walk cleared above.
+    gf_ControlForceSend(lp_player);
+    gf_ControlApply(lp_player);
+    gf_MoveKeysChanged(lp_player);
+    gf_RadialDofStart(lp_player, 1.0);
+    gf_RadialDofLogStart(lp_player);
+    gf_CameraDofApply(lp_player);
+    if (!gv_btOn) {
+        gv_radialBtOnByMenu[lp_player] += 1;
+        gf_BtRampBegin(true, lp_player);
+    }
+    return true;
+}
+
+bool gf_RadialClose (int lp_player, int lp_reason) {
+    if (!gf_RadialIsOpen(lp_player)) {
+        return false;
+    }
+    gv_radialOpen[lp_player] = false;
+    gv_radialCloses[lp_player][lp_reason] += 1;
+    gv_radialLastClose[lp_player] = lp_reason;
+    DialogSetVisible(gv_radialDialog, PlayerGroupSingle(lp_player), false);
+    gf_RadialHotSet(lp_player, -1);
+    gf_ControlForceSend(lp_player);
+    gf_ControlApply(lp_player);
+    gf_MoveKeysChanged(lp_player);
+    gf_RadialDofStart(lp_player, 0.0);
+    gf_RadialDofLogStart(lp_player);
+    gf_CameraDofApply(lp_player);
+    if (gv_btOn) {
+        gv_radialBtOffByMenu[lp_player] += 1;
+        gf_BtRampBegin(false, lp_player);
+    }
+    return true;
+}
+
+void gf_RadialPick (int lp_player, int lp_arc) {
+    gv_radialPicked[lp_player] = lp_arc;
+    gv_radialPicks[lp_player] += 1;
+    // A player notice: the error area (operator 2026-12-05).
+    UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText("Picked: " + gv_radialLine1[lp_arc] + " " + gv_radialLine2[lp_arc]));
+}

@@ -79,7 +79,7 @@ States: `[planned]` = not built; `[built]` = code exists, no test passed;
 | --- | --- |
 | `systems/hero_drop` | Per seat: one death trigger for all played seats (`gf_UnitIsHero`); the wave calls `gf_HeroDropGo(p, podA, podB)`; the drop sequence per seat (SPEC-HERO-DROP 3a): scene, zoom, pod, its clock and its camera shot, touchdown. Fixed yaw `c_DROP_YAW`. |
 | `systems/hero_return` | Touchdown: a fresh hero unit of the dead hero's type at the pod; current stat values (`c_unitPropCurrent`) carried, its player's skills put on (`gf_SkillsApply`); the dead unit removed; `gf_HeroBindPlayer(p, unit)`. No `UnitRevive`. |
-| `core/input_hold`, `systems/scene` | `gv_inputHeld[p]`, written only by the scene (`gf_SceneEnter`, `gf_SceneLeave`). Every gated trigger checks `gf_InputHeld(player)` first; no trigger is disabled. |
+| `core/input_hold`, `systems/scene` | `gv_inputHeld[p]`, written only by the scene (`gf_SceneEnter`, `gf_SceneLeave`). Every gated trigger checks `gf_InputHeld(player)` first; no trigger is disabled. The walk (move keys, `gt_AimMoveTick`) checks `gf_InputMoveHeld`, the scene hold only, so it goes on under the radial menu (REQ-RADIAL-MENU R-RAD-9). `scripts/input_gate_check.py` enforces both. |
 | camera guards | No separate owner module. The writers read the seat's own state: `camera_refollow` (intro, pending, pod), `camera_dof` (intro, pod), `camera` clamp (pod), all `[p]`. |
 | `systems/intro`, `intro_flow` | State, prompt, countdown, shot per seat; Space per seat (`EventPlayer`). Scenery (seed units, prompt dialog) once for the game. |
 

@@ -24,10 +24,12 @@ from mapgen.doodad_occlusion import disable_doodad_occlusion, disable_unit_silho
 from mapgen.footprints.build import apply_scaled_footprints
 from mapgen.hero_arrow import apply as apply_hero_arrow
 from mapgen.hurt_textures import apply as apply_hurt_textures
+from mapgen.key_caps import apply as apply_key_caps
 from mapgen.melee_map import apply as apply_melee_map
 from mapgen.minimap_border import apply as apply_minimap_border
 from mapgen.player_slots import apply as apply_player_slots
 from mapgen.props_expand import expand_props
+from mapgen.radial_arc import apply as apply_radial_arc
 from mapgen.reload_icon import apply as apply_reload_icon
 from mapgen.rimfalls.build import apply_rim_falls
 from mapgen.spore_scale import scale_psi_destroyer, scale_spores, slow_psi_destroyer_animations
@@ -215,6 +217,10 @@ ASSETS = Layer(
         Step("minimap border", on_map(apply_minimap_border), writes=("map:Ico/ScobaMinimapBorder.dds",)),
         # R-HURT-9: the blood, crack and arc textures of the damage indicators.
         Step("hurt textures", on_map(apply_hurt_textures), writes=("map:Ico/ScobaHurt*.dds",)),
+        # R-RAD-7: the arc of the radial menu.
+        Step("radial arc", on_map(apply_radial_arc), writes=("map:Ico/ScobaRadialArc.dds",)),
+        # R-RAD-11: the key glyph backgrounds (mapgen/key_caps BACKGROUNDS).
+        Step("key caps", on_map(apply_key_caps), writes=("map:Ico/ScobaKey*.dds",)),
         # R-BLD-20: one extraction for the generators below.
         Step("stock models", lambda ctx: stock.extract(ctx, STOCK_ENTRIES)),
         Step("hero rigs", from_stock(hero_assets.generate), writes=(MODELS, ASSET_FILES)),

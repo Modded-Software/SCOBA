@@ -178,3 +178,6 @@ files:
   res/audio/ScobaBulletTimeVinyl.wav:
     class: binary
     owner: sc2
+  assets/ui/keycap-bg.png:
+    class: binary
+    owner: sc2

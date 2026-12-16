@@ -69,6 +69,8 @@ actions:
                          (rule, income, chat, hk) or the full suite
   hurt [group]           rebuild, build damage indicator test map, run one scenario group
                          (shake, blur, splats, arc, scene) or the full suite
+  radial [group]         rebuild, build radial menu test map, run one scenario group
+                         (keys, pick) or the full suite
   baseai [group]         rebuild, build base AI test map, run one scenario group
                          (probe) or the full suite
   aim                    rebuild, build aim test map, run aim profile

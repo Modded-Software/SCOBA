@@ -39,5 +39,15 @@ Camera distance range: 1 (minimum zoom) to 40 (maximum zoom).
   band around the hero stays sharp. Only that player's camera. A scene
   (intro, hero drop) is left alone.
 
+- R-DOF-9 Radial menu (REQ-RADIAL-MENU). While the menu is open, near
+  DOF is 1.5 and far DOF 10.0 at any camera distance: the far blur starts
+  0.25 and is full 1.2 past the focus (operator 2026-12-15: closer to the
+  hero; was 4.0). The near blur covers
+  the hero (operator 2026-12-15): the focus lies 2.0 past the hero (the aim
+  focus distance) with the aim near falloffs (0.2 to 1.8 before the
+  focus), so full near blur starts 0.2 past the hero. Aim ends when the
+  menu opens. The menu DOF comes in and goes out over 1 real second as a
+  linear mix with the DOF the camera has without the menu.
+
 Verification: the applied state and values are recorded by the test
 harness. How the blur looks is an operator check.

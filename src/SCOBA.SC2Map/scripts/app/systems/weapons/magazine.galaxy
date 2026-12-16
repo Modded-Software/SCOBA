@@ -21,12 +21,18 @@ const string c_MAG_BEHAVIOR = "SCOBAReloading";
 const fixed c_MAG_BLEND = 0.15;
 const fixed c_MAG_TICK = 0.0625;
 // The CS 1.6 reload foley at the cast start (operator 2026-12-12, SoundData
-// ScobaReload). 2D, for the reloading seat.
+// ScobaReload): the reloading seat hears its 2D copy, the other seats the
+// 3D sound on the hero (gf_BtSoundOnHero, operator 2026-12-16); its 30%
+// level is in SoundData. Under bullet time its slowed copy (gf_BtSound,
+// operator 2026-12-16).
 const string c_MAG_RELOAD_SOUND = "ScobaReload";
-const fixed c_MAG_RELOAD_VOLUME = 30.0;
+const fixed c_MAG_RELOAD_HEIGHT = 1.0;
 
 void gf_WeaponsLabelsPulse (int lp_player, bool lp_on);
 void gf_WeaponsLabelsStep (int lp_player);
+
+string[16] gv_magReloadSound;  // the reload sound played last (tests)
+int[16] gv_magReloadSounds;    // reload sounds played (tests)
 
 int[16] gv_magLoaded;
 int[16] gv_magCapacity;
@@ -171,7 +177,9 @@ void gf_MagCast (int lp_player) {
     gv_magCastUntil[lp_player] = gv_magCastAt[lp_player] + c_MAG_CAST;
     UnitBehaviorAdd(gv_tPSUNIT[lp_player], c_MAG_BEHAVIOR, gv_tPSUNIT[lp_player], 1);
     gf_MagBracket(lp_player, true);
-    SoundPlay(SoundLink(c_MAG_RELOAD_SOUND, c_soundIndexAny), PlayerGroupSingle(lp_player), c_MAG_RELOAD_VOLUME, 0.0);
+    gv_magReloadSound[lp_player] = gf_BtSound(c_MAG_RELOAD_SOUND);
+    gv_magReloadSounds[lp_player] += 1;
+    gf_BtSoundOnHero(gv_magReloadSound[lp_player], lp_player, gv_tPSUNIT[lp_player], c_MAG_RELOAD_HEIGHT);
     gf_WeaponsLabelsPulse(lp_player, true);
 }
 

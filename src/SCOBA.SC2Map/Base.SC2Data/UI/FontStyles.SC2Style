@@ -47,4 +47,14 @@
     <Style name="SCOBAWeaponClip" template="TalentTreeButtonText" font="#FontHeader" height="27" hjustify="Left" vjustify="Bottom" styleflags="Shadow|Bold" textcolor="9AFEBD" disabledcolor="9AFEBD" highlightcolor="9AFEBD"/>
     <!-- The grenade cooldown number keeps the old centered bold white count. -->
     <Style name="SCOBAWeaponCount" template="TalentTreeButtonText" height="40" hjustify="Center" vjustify="Middle" styleflags="Shadow|Bold" textcolor="255,255,255,255" outlinecolor="255,0,0,0" outlinewidth="2"/>
+    <!-- Radial menu arc text (REQ-RADIAL-MENU R-RAD-8): two name lines, 26
+         high (operator 2026-12-15: bigger), over a cost row of resource icon
+         and number in the wallet's line style. -->
+    <Style name="SCOBARadialName" template="TalentTreeButtonText" height="26" hjustify="Center" vjustify="Middle" styleflags="Shadow" textcolor="255,255,255,255"/>
+    <!-- The highlighted arc's name: the same, bold (operator 2026-12-15). -->
+    <Style name="SCOBARadialNameHot" template="SCOBARadialName" styleflags="Shadow|Bold"/>
+    <Style name="SCOBARadialCost" template="SCOBAHudLine" height="22" hjustify="Center" vjustify="Middle"/>
+    <!-- Key glyph label (ui/keycap): 16 high, black on the light key
+         background (operator 2026-12-15). -->
+    <Style name="SCOBAKeycap" template="TalentTreeButtonText" height="16" hjustify="Center" vjustify="Middle" styleflags="" textcolor="0,0,0,255"/>
 </StyleFile>

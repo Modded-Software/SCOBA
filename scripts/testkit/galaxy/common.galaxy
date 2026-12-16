@@ -15,6 +15,47 @@ const string c_DBG_BUTTON_COOLDOWN = "Abil/SCOBAAutoAttackStatus";
 bool gf_DbgGroup (string lp_name) {
     return gv_dbgGroup == "all" || gv_dbgGroup == lp_name;
 }
+
+// Walkable ground lp_dist all round lp_at on its cliff level (eight rays).
+bool gf_DbgClear (point lp_at, fixed lp_dist) {
+    int lv_ray;
+    fixed lv_d;
+    point lv_p;
+
+    for (lv_ray = 0; lv_ray < 8; lv_ray += 1) {
+        for (lv_d = 0.0; lv_d <= lp_dist; lv_d += 0.25) {
+            lv_p = PointWithOffsetPolar(lp_at, lv_d, IntToFixed(lv_ray) * 45.0);
+            if (!PointPathingPassable(lv_p) || PointPathingCliffLevel(lv_p) != PointPathingCliffLevel(lp_at)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// The first point near the anchor with open ground lp_dist all round (rings
+// 2 cells apart); the anchor if none, with gv_dbgOpenFound false.
+bool gv_dbgOpenFound;
+point gf_DbgOpen (fixed lp_dist) {
+    int lv_ring;
+    int lv_k;
+    point lv_p;
+
+    gv_dbgOpenFound = true;
+    if (gf_DbgClear(gv_dbgAnchor, lp_dist)) {
+        return gv_dbgAnchor;
+    }
+    for (lv_ring = 1; lv_ring <= 15; lv_ring += 1) {
+        for (lv_k = 0; lv_k < 12; lv_k += 1) {
+            lv_p = PointWithOffsetPolar(gv_dbgAnchor, IntToFixed(lv_ring) * 2.0, IntToFixed(lv_k) * 30.0);
+            if (gf_DbgClear(lv_p, lp_dist)) {
+                return lv_p;
+            }
+        }
+    }
+    gv_dbgOpenFound = false;
+    return gv_dbgAnchor;
+}
 trigger gt_DbgRealClick;
 trigger gt_DbgStatusExec;
 trigger gt_DbgProbeEffect;
@@ -263,14 +304,10 @@ void gf_DbgSnap (string lp_section, string lp_tag) {
     BankSave(gv_dbgBank);
 }
 
-// Shot clocks inside one weapon period. Tosh fires every 0.15 s (operator
-// 2026-11-27; was 0.1, 0.25): a read 0.15 s or later after the shot finds
-// the clocks over. Waits up to 2 s for the next hero shot effect, then reads
-// the hero cooldown, the button clock, the command state and the weapon
-// cooldown time in the loop that saw it: 0 to 62.5 ms after the shot. The
-// old extra loop read up to 125 ms after it. lp_shots:
-// gv_aimShotEffectEvents before the command, so a shot that already came
-// counts. Returns whether it came.
+// Shot clocks inside one 0.15 s weapon period (operator 2026-11-27): waits up
+// to 2 s for the next hero shot, then reads the cooldowns, button clock and
+// command state in the loop that saw it (0 to 62.5 ms after). lp_shots:
+// gv_aimShotEffectEvents before the command. Returns whether it came.
 bool gf_DbgClockRead (string lp_section, string lp_tag, int lp_shots) {
     unit lv_hero;
     int lv_i;

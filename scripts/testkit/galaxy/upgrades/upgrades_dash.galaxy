@@ -22,6 +22,16 @@ void gf_UgdShiftTap (int lp_key) {
     gf_DashShiftSet(1, false);
 }
 
+// An actor's text, "" for none: a null text banks a key without a Value.
+text gf_UgdText (actor lp_a) {
+    text lv_t = ActorGetText(lp_a);
+
+    if (lv_t == null) {
+        return StringToText("");
+    }
+    return lv_t;
+}
+
 // An angle as a turn: -180 to 180.
 fixed gf_UgdTurn (fixed lp_a) {
     fixed lv_a = lp_a;
@@ -66,6 +76,7 @@ void gf_UgdWatch (string lp_s, string lp_t, point lp_from, fixed lp_want) {
     int lv_on = 0;
     int lv_gap = 0;
     int lv_late = 0;
+    int lv_goneLoop = -1;
     int lv_i;
 
     BankValueSetFromFlag(gv_dbgBank, lp_s, lp_t + "OnAtOnce", gv_dashOn[1]);
@@ -84,8 +95,21 @@ void gf_UgdWatch (string lp_s, string lp_t, point lp_from, fixed lp_want) {
         else if (gf_DashOwnsLower(1)) {
             lv_late += 1;
         }
+        // The first loop with no trail copy left (R-UPG-58).
+        if (lv_goneLoop < 0 && gv_dashGhosts[1] > 0 && gv_dashGhosts[1] == gv_dashGhostsGone[1]) {
+            lv_goneLoop = lv_i + 1;
+        }
+        // The first loop: the newest copy's text (R.F, the way it is drawn)
+        // and the hero's facing (operator 2026-12-16: the copies face wrong).
+        if (lv_i == 0) {
+            BankValueSetFromText(gv_dbgBank, lp_s, lp_t + "GhostText", gf_UgdText(gv_dashGhost[c_DASH_GHOST_SLOTS + ModI(gv_dashGhostNext[1] - 1 + c_DASH_GHOST_SLOTS, c_DASH_GHOST_SLOTS)]));
+            BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "GhostFacing", FixedToInt(UnitGetFacing(gv_tPSUNIT[1])));
+        }
         lv_high = MaxF(lv_high, UnitGetHeight(gv_tPSUNIT[1]));
     }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Ghosts", gv_dashGhosts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "GhostsGone", gv_dashGhostsGone[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "GhostsGoneLoop", lv_goneLoop);
     // Loops the dash ran without its legs; loops the legs held after it.
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LegsGap", lv_gap);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "LegsLate", lv_late);
@@ -139,8 +163,8 @@ void gf_UgdDashStrafe (string lp_s, string lp_t, int lp_key) {
 
 // The open start of the group, and the raw facts of it.
 void gf_UgdOpen (string lp_s) {
-    gv_ugdAt = gf_UgOpen(c_UGD_ROOM);
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "openFound", gv_ugOpenFound);
+    gv_ugdAt = gf_DbgOpen(c_UGD_ROOM);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "openFound", gv_dbgOpenFound);
     BankValueSetFromInt(gv_dbgBank, lp_s, "openFromAnchor100", FixedToInt(DistanceBetweenPoints(gv_dbgAnchor, gv_ugdAt) * 100.0));
 }
 
@@ -380,7 +404,58 @@ void gf_UgdBody () {
     BankSave(gv_dbgBank);
 }
 
+// Operator 2026-12-16: dashing with a direction held, the body flips 180 at
+// once. Shift down, then lp_key, as the operator does; from a start facing
+// lp_start off W's way. Each loop: the unit's facing against the dash's way
+// (x100), the clip, the dash flag. Raw first: what the engine did.
+void gf_UgdFaceRun (string lp_s, string lp_t, int lp_key, fixed lp_start) {
+    unit lv_hero = gv_tPSUNIT[1];
+    string lv_log = "";
+    fixed lv_want;
+    int lv_i;
+
+    gf_DashReset(1);
+    gf_UgdPlace();
+    UnitSetFacing(lv_hero, gf_DashAngle(1, c_MOVE_KEY_FWD) + lp_start, 0.0);
+    Wait(c_UG_TICK, c_timeGame);
+    lv_want = gf_DashAngle(1, lp_key);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Start100", FixedToInt(gf_UgdTurn(UnitGetFacing(lv_hero) - lv_want) * 100.0));
+    gf_DashShiftSet(1, true);
+    gf_MoveKeySet(1, lp_key, true);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Clip", gv_dashClipName[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Pick100", FixedToInt(gf_UgdTurn(gv_dashPickFacing[1] - lv_want) * 100.0));
+    for (lv_i = 0; lv_i < 10; lv_i += 1) {
+        Wait(c_UG_TICK, c_timeGame);
+        lv_log = lv_log + IntToString(FixedToInt(gf_UgdTurn(UnitGetFacing(lv_hero) - lv_want))) + ":" + gv_dashClipName[1] + ":";
+        if (gv_dashOn[1]) {
+            lv_log = lv_log + "on ";
+        }
+        else {
+            lv_log = lv_log + "off ";
+        }
+    }
+    gf_DashShiftSet(1, false);
+    gf_MoveKeySet(1, lp_key, false);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_t + "Log", lv_log);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Starts", gv_dashStarts[1]);
+    BankSave(gv_dbgBank);
+    Wait(0.5, c_timeGame);
+}
+
+void gf_UgdFace () {
+    string lv_s = "dash_face";
+
+    gf_UgReset(lv_s);
+    gf_UgdOpen(lv_s);
+    gf_UgRank(1, c_UPG_DASH, 3);
+    gf_UgdFaceRun(lv_s, "fwd", c_MOVE_KEY_FWD, 0.0);
+    gf_UgdFaceRun(lv_s, "fwdRev", c_MOVE_KEY_FWD, 180.0);
+    gf_UgdFaceRun(lv_s, "left", c_MOVE_KEY_LEFT, 0.0);
+    gf_UgdFaceRun(lv_s, "back", c_MOVE_KEY_BACK, 0.0);
+}
+
 void gf_UgDashGroup () {
+    gf_UgdFace();
     gf_UgdRanks();
     gf_UgdOrder();
     gf_UgdNot();

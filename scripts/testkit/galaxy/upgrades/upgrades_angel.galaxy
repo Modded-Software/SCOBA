@@ -118,7 +118,7 @@ void gf_UgaNone () {
     gf_GrenadeKey(1, true);
     Wait(c_GRENADE_TAP + 3.0 * c_UG_TICK, c_timeGame);
     // Shift and W: a dash (R-UPG-50), from open ground so it runs on.
-    UnitSetPosition(gv_tPSUNIT[1], gf_UgOpen(10.0), false);
+    UnitSetPosition(gv_tPSUNIT[1], gf_DbgOpen(10.0), false);
     gf_DashShiftSet(1, true);
     gf_MoveKeySet(1, c_MOVE_KEY_FWD, true);
     gf_MoveKeySet(1, c_MOVE_KEY_FWD, false);

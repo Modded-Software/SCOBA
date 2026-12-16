@@ -3,6 +3,23 @@
 // it starts at attack start (systems/attack_clock); set here, at the shot,
 // it showed what was left, 37 of Tosh's 150 ms (operator 2026-12-10).
 
+// Tosh's rifle shot foley (SoundData ScobaToshShot, the CS 1.6 M4A1, a random
+// variation): the shooter hears its 2D copy, the other seats the 3D sound
+// on the hero at gun height (gf_BtSoundOnHero; operator 2026-12-16: 3D, the
+// shooter heard it at his aim point). Played here, at the shot, so bullet
+// time can pick its slowed copy (gf_BtSound, operator 2026-12-16); the
+// weapon actors have no launch sound.
+const string c_SHOT_SOUND = "ScobaToshShot";
+const fixed c_SHOT_SOUND_HEIGHT = 1.0;
+string[16] gv_shotSound;  // the shot sound played last (tests)
+int[16] gv_shotSounds;    // shot sounds played (tests)
+
+void gf_ShotSound (int lp_player, unit lp_hero) {
+    gv_shotSound[lp_player] = gf_BtSound(c_SHOT_SOUND);
+    gv_shotSounds[lp_player] += 1;
+    gf_BtSoundOnHero(gv_shotSound[lp_player], lp_player, lp_hero, c_SHOT_SOUND_HEIGHT);
+}
+
 string gf_AttackEffectWeapon (string lp_effect) {
     if (lp_effect == c_SCOBA_EFFECT_TOSH || lp_effect == c_SCOBA_EFFECT_TOSH_AIR) {
         return c_SCOBA_WEAPON_TOSH;
@@ -39,6 +56,9 @@ bool gt_CombatAttackEffect_Func (bool testConds, bool runActions) {
     }
     if (gv_aIMACTIVE[lv_player]) {
         gv_aimShots[lv_player] += 1;
+    }
+    if (lv_weapon == c_SCOBA_WEAPON_TOSH) {
+        gf_ShotSound(lv_player, lv_hero);
     }
     gf_AnimAttackStart(lv_player, lv_weapon, EventPlayerEffectUsedUnit(c_effectUnitTarget));
     gf_TpsShotFired(lv_player, EventPlayerEffectUsedUnit(c_effectUnitTarget));

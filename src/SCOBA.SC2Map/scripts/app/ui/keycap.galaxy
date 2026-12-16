@@ -1,0 +1,52 @@
+// Module: ui/keycap
+// Key glyphs: a background image with a number or letter over it (operator
+// 2026-12-15; first use REQ-RADIAL-MENU R-RAD-11). The background, its
+// size and the label style are parameters: a keyboard key now; other key
+// shapes or gamepad buttons are other backgrounds (mapgen/key_caps
+// BACKGROUNDS) and styles (FontStyles.SC2Style).
+
+// The keyboard key: 32 x 32 with a 16 high black label, 2 units above the
+// key's centre (operator 2026-12-15: the bevel's bottom edge is deeper; 4
+// was too much).
+const string c_KEYCAP_BG = "Ico\\ScobaKeycap.dds";
+const int c_KEYCAP_SIZE = 32;
+const string c_KEYCAP_STYLE = "SCOBAKeycap";
+const int c_KEYCAP_LABEL_DY = -2;  // y down
+// Percent. The control's colour tints the style's text colour, so it is set
+// here too: a white control left the text light (operator 2026-12-15).
+const fixed c_KEYCAP_TEXT_R = 0.0;
+const fixed c_KEYCAP_TEXT_G = 0.0;
+const fixed c_KEYCAP_TEXT_B = 0.0;
+
+// The label control of the last glyph made (gf_KeycapCreate returns the
+// background), and what it was given (tests).
+int gv_keycapLastLabel = c_invalidDialogControlId;
+color gv_keycapLastColor;
+int gv_keycapLastLabelDy;
+
+// One glyph in lp_dialog, centred at lp_x, lp_y from lp_anchor: the
+// background lp_bg at lp_size square, the label lp_label over it in style
+// lp_style and colour lp_color, moved lp_labelDy down (negative: up).
+// lp_priority: the background's render priority; the label draws one above
+// it. Returns the background control; the label control is in
+// gv_keycapLastLabel.
+int gf_KeycapCreate (int lp_dialog, int lp_anchor, int lp_x, int lp_y, string lp_label, string lp_bg, int lp_size, string lp_style, color lp_color, int lp_labelDy, int lp_priority) {
+    int lv_bg;
+
+    libNtve_gf_CreateDialogItemImage(lp_dialog, lp_size, lp_size, lp_anchor, lp_x, lp_y, StringToText(""), lp_bg, c_triggerImageTypeNormal, false, Color(100.0, 100.0, 100.0), c_triggerBlendModeNormal);
+    lv_bg = DialogControlLastCreated();
+    libNtve_gf_SetDialogItemRenderPriority(lv_bg, lp_priority, PlayerGroupAll());
+    libNtve_gf_CreateDialogItemLabel(lp_dialog, lp_size, lp_size, lp_anchor, lp_x, lp_y + lp_labelDy, StringToText(lp_label), lp_color, false, 0.0);
+    gv_keycapLastLabel = DialogControlLastCreated();
+    libNtve_gf_SetDialogItemStyle(gv_keycapLastLabel, lp_style, PlayerGroupAll());
+    libNtve_gf_SetDialogItemColor(gv_keycapLastLabel, lp_color, PlayerGroupAll());
+    libNtve_gf_SetDialogItemRenderPriority(gv_keycapLastLabel, lp_priority + 1, PlayerGroupAll());
+    gv_keycapLastColor = lp_color;
+    gv_keycapLastLabelDy = lp_labelDy;
+    return lv_bg;
+}
+
+// The keyboard key with lp_label.
+int gf_KeycapCreateKey (int lp_dialog, int lp_anchor, int lp_x, int lp_y, string lp_label, int lp_priority) {
+    return gf_KeycapCreate(lp_dialog, lp_anchor, lp_x, lp_y, lp_label, c_KEYCAP_BG, c_KEYCAP_SIZE, c_KEYCAP_STYLE, Color(c_KEYCAP_TEXT_R, c_KEYCAP_TEXT_G, c_KEYCAP_TEXT_B), c_KEYCAP_LABEL_DY, lp_priority);
+}

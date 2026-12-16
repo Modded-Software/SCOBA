@@ -22,6 +22,21 @@ class InputGateTest(unittest.TestCase):
         text = source().replace("    if (gf_InputHeld(EventPlayer())) {\n        return true;\n    }\n", "", 1)
         self.assertTrue(input_gate_check.gated(text))
 
+    def test_walk_without_scene_gate_fails(self) -> None:
+        """Negative: the move tick with no gate at all fails."""
+        text = source().replace("if (gf_InputMoveHeld(lv_player)) {\n            continue;\n        }\n", "", 1)
+        self.assertIn("input gate: gt_AimMoveTick_Func does not check gf_InputHeld", input_gate_check.gated(text))
+
+    def test_move_gate_only_for_walk_triggers(self) -> None:
+        """Negative: a trigger outside the walk may not use the walk's gate."""
+        text = source()
+        jump = input_gate_check._body(text, "gt_JumpKey")
+        self.assertIsNotNone(jump)
+        assert jump is not None
+        self.assertIn("gf_InputHeld(", jump)
+        swapped = text.replace(jump, jump.replace("gf_InputHeld(", "gf_InputMoveHeld("), 1)
+        self.assertIn("input gate: gt_JumpKey_Func does not check gf_InputHeld", input_gate_check.gated(swapped))
+
     def test_disable_fails(self) -> None:
         self.assertTrue(input_gate_check.gated(source() + "\nvoid x () { TriggerEnable(gt_JumpKey, false); }\n"))
 

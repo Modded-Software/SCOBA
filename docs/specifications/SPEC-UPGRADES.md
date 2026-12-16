@@ -433,6 +433,17 @@ no button on a unit and no requirement: only the script gives a level.
   ends (a 0.05 s blend), whatever ended it; `gf_DashLegsTick` releases it
   on a death and on a change of body. A jump that takes the bracket keeps
   it.
+- The facing (operator 2026-12-16): the dash never turns the body.
+  `gf_MoveKeySet` applies a pressed key and runs `gf_DashKey` before the
+  walk step, so a dash starts on the facing the hero had. `gf_DashStart`
+  ends any walk order (`gf_MoveStopOrder`): the dash puts him past its
+  target and the engine turned him back to it (177 degrees off the dash,
+  upgrades run `20261216-150948`). While `gf_DashRunning`, `gf_MoveStep`
+  gives no order and no turn; the walk takes over after the dash.
+  `dash_face` (Shift, then W, W from facing away, A, S): the facing stays
+  where it was (0, 180, 90, 180 off the dash's way) every loop the dash
+  runs, and the clip is the way relative to it: upgrades run
+  `20261216-151718`.
 - The clips are baked by `scripts/jumpanim/fling.py` on the held stand
   jump Air pose: both thighs turn at the hip joint about up x the dash way,
   from 0 to the trail angle in 0.08 s (smoothstep), then held to the
@@ -453,24 +464,31 @@ no button on a unit and no requirement: only the script gives a level.
   `gf_JumpAirPress` and `gf_DashStart` call it after their own refusals.
   `scripts/jumpanim/validate.py` checks the sound id is in the map data.
 - The trail (R-UPG-58), `systems/upgrades/dash_ghost.galaxy`: at the
-  start and then each `c_DASH_GHOST_EVERY` (0.03 s) of dash time before
+  start and then each `c_DASH_GHOST_EVERY` (0.02 s, operator 2026-12-16;
+  0.03 s before) of dash time before
   its end, `gf_DashGhostSpawn` makes the model actor `ScobaDashGhost`
   (ActorData: model `ToshSCOBA`, scale 0.675 as `ToshSCOBAUnit`) with
-  the hero's facing and the seat's team color. A game loop is 0.0625 s,
+  the hero's facing, sent as a forward vector (`SetRotation` cos, sin, 0;
+  up 0 0 1), and the seat's team color. `SetFacing` left every copy at 0
+  degrees whatever the facing (bullettime run 20261216-120120: `R.F 1 0 0`
+  at a facing of 90; operator 2026-12-16: the copies faced wrong). A game loop is 0.0625 s,
   so `gf_DashGhostStep` places each copy on the step's straight line at
   its own time, at the arc's height then (`gf_DashArcHeight`): 0 to
-  0.24 s, nine copies a dash, about two a loop; the copies of one loop
+  0.24 s, 13 copies a dash, about three a loop; the copies of one loop
   share that loop's pose. It sets the ref
   `::actor.ScobaDashGhostSrc` to the hero actor, sends `AnimCopy` from
-  it (the whole animation stack), `AnimSetPausedAll 1` and
-  `AnimSetTimeScaleGlobal 0`. The global scale alone, and then pauses
+  it (the whole animation stack) and `AnimSetPausedAll 1`. No
+  `AnimSetTimeScaleGlobal 0`: the engine rejects it as an invalid actor
+  message. The global scale alone, and then pauses
   of the named brackets, left the upper body moving (operator). `AnimSetPausedAll` is what the stock campaign maps send
   to freeze a model. `gf_DashGhostSweep` sends it again on the next
   loop, in case the copied anims land after the first one. Then
   `SetOpacity` 0.75 at once (never fully opaque)
-  and 0 over 0.5 s. A ring of 12 slots per seat
+  and 0 over `c_DASH_GHOST_LIFE` (0.3 s, operator 2026-12-16; 0.5 s
+  before). A ring of 24 slots per seat (15 alive at once at most)
   keeps the copies with their end clock; `gf_DashGhostSweep` (each dash
-  loop) destroys each 0.5 s after the loop it was made in. `gv_dashGhosts` and `gv_dashGhostsGone` count them. Engine
+  loop) destroys each 0.3 s after the loop it was made in. `gv_dashGhosts` and `gv_dashGhostsGone` count them.
+  Bullet time uses the same copies (REQ-BULLET-TIME R-BT-5), born at 0, up to its peak at half life, back to 0 (`gf_DashGhostMake` `lp_rise`, `lp_peak`: the bullet time ramp's cap, 1 when fully on). Engine
   assumption, unmeasured: `AnimCopy` copies the clips' current times as
   well as their names. Actors are client side; no test reads
   the pose. How it looks is O-UPG-12.
@@ -765,7 +783,7 @@ clicks are not checked.
 | `jump_again` | R-UPG-47 | Two flights in a row: the second has its air jumps again. |
 | `jump_body` | R-UPG-13 | Rank 3 bought, Kerrigan bound: no air jump. |
 | `jump_clip` | R-UPG-49 | Rank 2, a walk jump (its takeoff on a walk clip), then two air jumps: each sets the phase back to RISE with the stand base and the takeoff clip (`Jump,Start,Stand,Leg`), and turns to the stand air clip within the takeoff's time (raw: the ms since the rise). The clip log holds two stand takeoffs. Negative: a third press with no air jump left does not start the clip over; the landing ends the stand rule. The walk jump's air base and the landing base follow the gait of their loop: raw only. |
-| `dash_ranks` | R-UPG-50, 51, 52 | Shift, then a tap of W, at ranks 1 to 3, and of S, A, D at rank 1, from open ground (`gf_UgOpen`), the hero facing W's way: one dash, the length by rank, along the key's way, 4 steps; the trail clip held at once and every loop the dash runs (`LegsGap` 0), released the loop it ends (`LegsLate` 0: negative, no dangling legs after the dash). The arc: the most height seen 0.15 to 0.30, 0 at the end. One swoosh. The clip is the way relative to the body at the press (raw: that turn). In free movement the press turns the body to the way: `Fling,Forward,Leg`. S, A, D again in strafe movement (`gf_StrafeHoldSet`), the body still facing W's way: `Fling,Back,Leg`, `Fling,Left,Leg`, `Fling,Right,Leg`. Raw: the way, the distance, the facing. |
+| `dash_ranks` | R-UPG-50, 51, 52, 58 | Shift, then a tap of W, at ranks 1 to 3, and of S, A, D at rank 1, from open ground (`gf_DbgOpen`), the hero facing W's way: one dash, the length by rank, along the key's way, 4 steps; the trail clip held at once and every loop the dash runs (`LegsGap` 0), released the loop it ends (`LegsLate` 0: negative, no dangling legs after the dash). The arc: the most height seen 0.15 to 0.30, 0 at the end. One swoosh. The clip is the way relative to the body at the press (raw: that turn). The press does not turn the body, in free movement too (operator 2026-12-16): S, A, D give `Fling,Back,Leg`, `Fling,Left,Leg`, `Fling,Right,Leg`. S, A, D again in strafe movement (`gf_StrafeHoldSet`), the body still facing W's way: `Fling,Back,Leg`, `Fling,Left,Leg`, `Fling,Right,Leg`. Raw: the way, the distance, the facing. The trail (R-UPG-58), ranks 1 to 3: 12 to 14 copies made, all destroyed, the first loop with none left 7 to 11 (negative: none outlives 0.3 s by more than a loop); the newest copy drawn within 10 degrees of the hero facing (R.F of its actor text). |
 | `dash_order` | R-UPG-50, 51 | W held, then Shift: a dash forward. W and A held, then Shift: a dash 45 degrees left; in free movement `Fling,Forward,Leg`, in strafe movement `Fling,Forward,Left,Leg`. |
 | `dash_not` | R-UPG-50, 16 | Negative, at rank 3: a tap of W alone; Shift alone; with Shift held, repeats of a held A (one dash only); Shift repeats with A held (one Shift down). At rank 0: Shift and W, refused. No dash, no swing. |
 | `dash_chain` | R-UPG-53, 57 | Two dashes in a row, the second 1 s after the first started: both start, none refused. Negative: a press of A one loop into a dash forward starts none (`gv_dashCooling` 1) and the dash goes its whole way forward; a press 0.25 s after the end starts none (`gv_dashCooling` 2). A press 0.6 s after the end: a dash of the whole length. One swoosh per dash started. |
@@ -807,7 +825,8 @@ SPEC-PROGRESSION 9 are not in it.
 | R-UPG-22 | verified to rank 7 (`passive_ammo`). Ranks 8 to 21: implemented, unverified. |
 | R-UPG-30 to R-UPG-41 | verified (`grenade_cycle`, `grenade_blast`, `grenade_stun`, `grenade_burn`, `grenade_pitch`, `grenade_end`). In `angel_none` the grenade part passes. The pose, throw and effects as seen are O-UPG-4 and O-UPG-5. |
 | R-UPG-45 to R-UPG-48 | verified (`jump_air`, `jump_again`, `jump_body`). The look is O-UPG-7. |
-| R-UPG-50 to R-UPG-55 | fails. Every dash ends at once as `Blocked`, after 0.25: `dash_ranks`, `dash_cooldown`, `dash_wall` (also `wallFreeBefore`), `dash_air`, `dash_body` `onBefore`, `angel_none` `dashBefore`. Only the negatives of `dash_not` pass. |
+| R-UPG-50 to R-UPG-55 | verified by group `dash` run `20261216-120814` (`dash_ranks`, `dash_order`, `dash_not`, `dash_chain`, `dash_wall`, `dash_air`, `dash_body` all pass; the run's one failure is `upgrades_end` `ArmyBadTech`, R-UPG-70 below). `angel_none` is in group `angel`; that group was left out of this run. |
+| R-UPG-58 | verified for the counts and the facing by run `20261216-120814` (`dash_ranks` r1 to r3): 13 copies a dash, all 13 gone, none left from game loop 8 after the press (0.5 s life: about loop 12); the newest copy drawn at 90.0 degrees (R.F of its actor text) with the hero facing 90. The look is O-UPG-12. |
 | R-UPG-60 to R-UPG-67 | verified (`angel_fly`, `angel_again`, `angel_body`; `angel_none` pod part). The look is O-UPG-9. |
 | R-UPG-70, R-UPG-71 | fails one check: one army row names an upgrade the catalog lacks (`army_table` `badTech` 1, `upgrades_end` `ArmyBadTech` 1). The rest of `army_table` and `army_panel` pass. |
 | R-UPG-72 to R-UPG-77 | verified (`army_buy`; R-UPG-76 by `save_ranks` and `save_buy`). R-UPG-77: player 2's units are measured; a base AI's are not. |

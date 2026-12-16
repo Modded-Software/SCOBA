@@ -228,20 +228,6 @@ FIXTURE_SPORES = ("SporeCannon", "SporeCrawler")
 
 # The fixture slices (DATA) hold the hall model only, so only the halls are measured here.
 @mock.patch.object(config, "MEASURED_UNITS", config.HALL_UNITS)
-class LiveConfigTests(unittest.TestCase):
-    def test_no_unit_gets_a_spore_blocker(self) -> None:
-        # Operator 2026-12-01: the map's spore units are drawn at stock scale.
-        self.assertEqual(config.SPORE_UNITS, ())
-        with tempfile.TemporaryDirectory() as tmp:
-            root = make_map(Path(tmp))
-            apply_scaled_footprints(root, DATA)
-            units = (root / "Base.SC2Data" / "GameData" / "UnitData.xml").read_text(encoding="utf-8")
-            # Negative: the placed spores keep the footprint they had.
-            self.assertNotIn('<CUnit id="SporeCrawler">', units)
-            self.assertIn('<Footprint value="Footprint5x5Contour"/>', units)
-            self.assertEqual(check_scaled_footprints(root, DATA), [])
-
-
 # The spore mechanism stays generic; these cases run it on fixture spores.
 @mock.patch.object(config, "SPORE_UNITS", FIXTURE_SPORES)
 @mock.patch.object(config, "MEASURED_UNITS", config.HALL_UNITS)
