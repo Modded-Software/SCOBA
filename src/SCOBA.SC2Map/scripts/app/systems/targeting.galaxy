@@ -142,8 +142,9 @@ bool gt_TargetClick_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    // Input hold of this player (systems/input_hold).
-    if (gf_InputHeld(EventPlayer())) {
+    // Input hold of this player (systems/input_hold); a squad targeting
+    // press (systems/squad/squad_orders).
+    if (gf_InputHeld(EventPlayer()) || gf_SquadAimTakes(lv_player, EventMouseClickedButton())) {
         return true;
     }
     if (!gf_IsHeroPlayer(lv_player)) {
@@ -218,8 +219,9 @@ bool gt_TargetRelease_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    // Input hold of this player (systems/input_hold).
-    if (gf_InputHeld(EventPlayer())) {
+    // Input hold of this player (systems/input_hold); a squad targeting
+    // press (systems/squad/squad_orders).
+    if (gf_InputHeld(EventPlayer()) || gf_SquadAimTakes(lv_player, EventMouseClickedButton())) {
         return true;
     }
     if (!gf_IsHeroPlayer(lv_player)) {

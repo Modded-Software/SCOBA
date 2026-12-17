@@ -12,7 +12,7 @@ here is the agent's.
 | R-BT-2 | On: the game speed MUST ramp down to Slower over 1.5 real seconds, in four steps (operator 2026-12-15). Off: the reverse ramp back to Normal (1.0, the top speed) over the same window. |
 | R-BT-3 | On MUST play the operator's `SWOOSH_VINYL_!.wav` only (gain 2.0, +100 %), for the pressing seat; off MUST play the same vinyl reversed. |
 | R-BT-4 | The ramp MUST run in real time, so its length does not change with the game speed it sets. |
-| R-BT-5 | While bullet time is on, Tosh walking MUST leave the dash's copies (REQ-UPGRADES R-UPG-58: the same look and life 0.3 s, facing the way he faces), two per step of his walk (operator 2026-12-16; one per step, and the dash's 0.02 s rate, before). Each copy MUST be born at opacity 0, rise to its peak at half its life and fade back to 0 by its end (operator 2026-12-16; the dash's 0.75 fading to 0 before). The peak MUST follow the toggle's ramp: a cap that goes from 0 at the press to 1 at the ramp's end turning on, and from 1 to 0 turning off; a copy's peak is the cap when it is made (operator 2026-12-16). The way out leaves copies until the cap is 0. Standing still MUST leave none. Another body (Kerrigan) MUST leave none; the copy is Tosh's model, as with the dash. With bullet time off a walk MUST leave none. |
+| R-BT-5 | While bullet time is on, Tosh walking MUST leave the dash's copies (REQ-UPGRADES R-UPG-58: the same look and life 0.3 s, facing the way he faces), two per step of his walk (operator 2026-12-16; one per step, and the dash's 0.02 s rate, before). Each copy MUST be born at opacity 0, rise to its peak at half its life and fade back to 0 by its end (operator 2026-12-16; the dash's 0.75 fading to 0 before). The peak MUST follow the toggle's ramp: a cap that goes from 0 at the press to 1 at the ramp's end turning on, and from 1 to 0 turning off; a copy's peak is 0.4 x the cap when it is made: the most opacity is 40% (operator 2026-12-16, was 100%, then 60%) (operator 2026-12-16). The way out leaves copies until the cap is 0. Standing still MUST leave none. Another body (Kerrigan) MUST leave none; the copy is Tosh's model, as with the dash. With bullet time off a walk MUST leave none. |
 | R-BT-6 | Tosh's shot and reload sounds MUST play a pitched-down copy at each game speed below Normal: one copy per speed, slowed by that speed's factor, Slow 80 % and Slower 60 % (operator 2026-12-16). Pitch and length both scale, as a slowed tape. At Normal the stock sounds play. |
 
 ## 2. Implementation
@@ -44,7 +44,7 @@ here is the agent's.
   or the point half way to the next (0.30, 0.80); `c_BT_GHOST_PER_STEP`
   2. Two per step, about 0.17 s of game time apart. `gv_btGhosts` counts
   its copies and `gv_btGhostGaitLog` the phase at each (tests). A rising
-  copy gets `SetOpacity 0` at once and `SetOpacity <cap>` over half its life;
+  copy gets `SetOpacity 0` at once and `SetOpacity <0.4 x cap>` (`c_DASH_GHOST_PEAK`) over half its life;
   `gf_DashGhostSweep` sends `SetOpacity 0` over the rest of its life the
   first loop past half (`gv_dashGhostRise`).
 - Trail cap (R-BT-5, operator 2026-12-16): `gf_BtTrailCap` runs linearly in

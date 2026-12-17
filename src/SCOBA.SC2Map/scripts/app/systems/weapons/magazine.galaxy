@@ -179,7 +179,7 @@ void gf_MagCast (int lp_player) {
     gf_MagBracket(lp_player, true);
     gv_magReloadSound[lp_player] = gf_BtSound(c_MAG_RELOAD_SOUND);
     gv_magReloadSounds[lp_player] += 1;
-    gf_BtSoundOnHero(gv_magReloadSound[lp_player], lp_player, gv_tPSUNIT[lp_player], c_MAG_RELOAD_HEIGHT);
+    gf_BtSoundOnHero(gv_magReloadSound[lp_player], lp_player, gv_tPSUNIT[lp_player], c_MAG_RELOAD_HEIGHT, 100.0);
     gf_WeaponsLabelsPulse(lp_player, true);
 }
 

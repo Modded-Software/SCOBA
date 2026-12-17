@@ -72,7 +72,8 @@ bool[8] gv_tpsMiddleDown;
 bool[8] gv_cONTROLRELATIVE;
 // The mouse mode last sent to the engine. Each value is sent only when it
 // changes (SPEC-TPS 5.3). Valid false forces the next send.
-bool[8] gv_ctrlSentValid;
+bool[8] gv_ctrlSentValid;     // the mouse look value sent is the engine's
+bool[8] gv_ctrlCursorValid;   // the cursor value sent is the engine's
 bool[8] gv_ctrlSentRelative;
 bool[8] gv_ctrlSentCursor;
 int[8] gv_ctrlRelativeSends;  // for tests
@@ -211,6 +212,8 @@ bool[8] gv_cameraDofCine;      // the cinematic near falloffs are applied (R-DOF
 bool[8] gv_cameraDofRadial;    // the radial menu blur is applied (R-DOF-9)
 fixed[8] gv_cameraDofNearEnd;  // near falloff end applied (tests)
 fixed[8] gv_cameraDofMix;      // radial menu DOF mix applied, 0..1 (R-DOF-9)
+fixed[8] gv_cameraDofBt;       // bullet time DOF mix applied, 0..1 (R-DOF-10)
+fixed[8] gv_cameraDofFarStart; // the far falloff start sent (tests)
 fixed[8] gv_cameraDofFocus;    // focal depth applied (tests)
 fixed[8] gv_cameraDistanceDesired;
 fixed[8] gv_cameraDistanceApplied;
@@ -475,3 +478,11 @@ bool[16][6] gv_squadDead;
 int[16] gv_squadLevelUps;
 int[16] gv_squadDeaths;
 int[16] gv_squadRevives;
+// Squad Controls (systems/squad/squad_orders, R-SQUAD-19 to 26): the
+// members the orders go to, and the radial menus.
+bool[16][6] gv_squadSel;
+int gv_squadMenu = -1;
+int gv_squadSelMenu = -1;
+// Defend or Attack Area waits for its point (R-SQUAD-22): input is held,
+// the cursor shows (systems/controls), the next click is the point.
+bool[16] gv_squadAiming;

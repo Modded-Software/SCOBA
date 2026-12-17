@@ -27,5 +27,8 @@ bool gf_InputHeld (int lp_player) {
     if (lp_player < 0 || lp_player >= 16) {
         return false;
     }
+    // Squad targeting holds no input: it takes only the left and right
+    // presses (gf_SquadAimTakes; operator 2026-12-16: mouse look and the
+    // middle click stay).
     return gv_inputHeld[lp_player] || gv_radialOpen[lp_player] || gv_radialSwallow[lp_player];
 }

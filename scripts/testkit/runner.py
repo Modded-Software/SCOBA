@@ -107,7 +107,7 @@ class PgrepFailed(RuntimeError):
 PGREP_NONE = 1  # pgrep's exit status when no process matches
 
 
-def _sc2_pids() -> list[int]:
+def sc2_pids() -> list[int]:
     try:
         result = subprocess.run(["pgrep", "-f", "SC2_x64.exe"], capture_output=True, text=True, check=True)
     except subprocess.CalledProcessError as error:
@@ -127,16 +127,16 @@ def _signal(pid: int, sig: signal.Signals) -> None:
 
 
 def kill_sc2() -> None:
-    pids = _sc2_pids()
+    pids = sc2_pids()
     if not pids:
         return
     for pid in pids:
         _signal(pid, signal.SIGTERM)
     # Leave as soon as the game is gone. Force it after KILL_GRACE_S.
     deadline = time.time() + KILL_GRACE_S
-    while time.time() < deadline and _sc2_pids():
+    while time.time() < deadline and sc2_pids():
         time.sleep(0.1)
-    for pid in _sc2_pids():
+    for pid in sc2_pids():
         _signal(pid, signal.SIGKILL)
 
 
@@ -183,7 +183,7 @@ class _Liveness:
 
     def gone(self, now: float) -> bool:
         """The game ran and has been missing GONE_S. A launcher that exits before the game starts fails the run."""
-        if _sc2_pids():
+        if sc2_pids():
             self.seen = True
             self.missing_since = None
             return False

@@ -1,16 +1,25 @@
 // Module: core/radial_menu
-// Radial menu state (REQ-RADIAL-MENU). Code: ui/radial_menu. Here, ahead
-// of core/input_hold and the camera DOF, which read it.
+// Radial menu state (REQ-RADIAL-MENU). Code: ui/radial_def (menus),
+// ui/radial_view (controls), ui/radial_menu (open, back, pick),
+// ui/radial_input (keys and mouse). Here, ahead of core/input_hold and the
+// camera DOF, which read it.
 
-const int c_RADIAL_ARCS = 6;
+// A menu has 2 to 8 arcs (R-RAD-12). Menus: registered by features
+// (ui/radial_def); sub-menus nest up to c_RADIAL_DEPTH levels.
+const int c_RADIAL_MIN_ARCS = 2;
+const int c_RADIAL_MAX_ARCS = 8;
+const int c_RADIAL_MENUS = 8;
+const int c_RADIAL_DEPTH = 4;
 // Close reasons, for the tests: the key or the click that closed the menu.
-const int c_RADIAL_BY_TAB = 0;
+const int c_RADIAL_BY_TAB = 0;     // the open key again
 const int c_RADIAL_BY_ESC = 1;
-const int c_RADIAL_BY_SPACE = 2;
+const int c_RADIAL_BY_SPACE = 2;   // Space at the top menu
 const int c_RADIAL_BY_PICK = 3;
-const int c_RADIAL_BY_NUMBER = 4;  // keys 1 to 6 pick arc 0 to 5
-const int c_RADIAL_BY_RELEASE = 5; // Tab let go after a hold (hold mode)
-const int c_RADIAL_REASONS = 6;
+const int c_RADIAL_BY_NUMBER = 4;  // keys 1 to N pick arc 0 to N - 1
+const int c_RADIAL_BY_RELEASE = 5; // the open key let go after a hold (hold mode)
+const int c_RADIAL_BY_BACK = 6;    // right click at the top menu
+const int c_RADIAL_BY_CODE = 7;    // a script closed it
+const int c_RADIAL_REASONS = 8;
 // A Tab that opened the menu and is held this long (real seconds) is hold
 // mode: its release closes the menu. Shorter: toggle mode, the next press
 // closes it (operator 2026-12-16).
@@ -32,8 +41,12 @@ const fixed c_RADIAL_DOF_FOCUS_PAST = 2.0;  // = c_CAM_DOF_AIM_FOCUS
 const fixed c_RADIAL_DOF_RAMP = 1.0;
 
 bool[16] gv_radialOpen;
-// A pick click closed the menu and its button is still down: the input
-// stays held until the release, so the click does nothing in the world.
+int[16] gv_radialRoot;             // the top menu opened, -1 none
+int[16] gv_radialMenu;             // the menu shown now, -1 none
+int[16] gv_radialDepth;            // 0 at the top menu
+// A click (left pick, right back) closed or changed the menu and its
+// button is still down: the input stays held until the release, so the
+// click does nothing in the world.
 bool[16] gv_radialSwallow;
 timer gv_radialClock;              // real time, started at init
 fixed[16] gv_radialDofFrom;        // mix at the last open or close
@@ -72,4 +85,9 @@ bool gf_RadialIsOpen (int lp_player) {
         return false;
     }
     return gv_radialOpen[lp_player];
+}
+
+// The top menu lp_menu is open for lp_player (at any depth).
+bool gf_RadialRootOpen (int lp_player, int lp_menu) {
+    return gf_RadialIsOpen(lp_player) && lp_menu >= 0 && gv_radialRoot[lp_player] == lp_menu;
 }

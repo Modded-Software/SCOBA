@@ -1,0 +1,42 @@
+// Bullettime test, group `dof` (REQ-CAMERA-DOF R-DOF-10, operator
+// 2026-12-16): bullet time sends a strong near blur that covers the hero
+// and a far blur that starts 30 past the focus. Values are the ones
+// gf_CameraDofApply sends (the engine's blur is not readable). Included
+// after bullettime.
+
+void gf_BtDofSnap (string lp_s) {
+    BankValueSetFromInt(gv_dbgBank, lp_s, "arm100", FixedToInt(CameraGetDistance(1) * 100.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "bt100", FixedToInt(gv_cameraDofBt[1] * 100.0 + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "near100", FixedToInt(gv_cameraDofNear[1] * 100.0 + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "far100", FixedToInt(gv_cameraDofFar[1] * 1000.0 + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "focus100", FixedToInt(gv_cameraDofFocus[1] * 100.0 + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "nearEnd100", FixedToInt(gv_cameraDofNearEnd[1] * 100.0 + 0.5));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "farStart100", FixedToInt(MinF(gv_cameraDofFarStart[1], 9999.0) * 100.0 + 0.5));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "btOn", gv_btOn);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "aim", gv_aIMACTIVE[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "radial", gv_cameraDofRadial[1]);
+    BankSave(gv_dbgBank);
+}
+
+void gf_BtGroupDof () {
+    gv_dbgAnchor = UnitGetPosition(gv_tPSUNIT[1]);
+    gf_DbgReset("bd_reset", false, true);
+    if (gv_btOn) {
+        gf_BtRampBegin(false, 1);
+    }
+    Wait(c_BT_RAMP + 0.5, c_timeReal);
+    gf_BtDofSnap("bd_off");
+    gf_BtRampBegin(true, 1);
+    Wait(c_BT_DOF_RAMP * 0.5, c_timeReal);
+    gf_BtDofSnap("bd_mid");
+    // The speed ramp's end (1.5 s): the DOF is still coming in.
+    Wait(c_BT_RAMP - c_BT_DOF_RAMP * 0.5, c_timeReal);
+    gf_BtDofSnap("bd_late");
+    Wait(c_BT_DOF_RAMP - c_BT_RAMP + 0.5, c_timeReal);
+    gf_BtDofSnap("bd_on");
+    gf_BtRampBegin(false, 1);
+    Wait(c_BT_DOF_RAMP * 0.5, c_timeReal);
+    gf_BtDofSnap("bd_out");
+    Wait(c_BT_DOF_RAMP * 0.5 + 0.5, c_timeReal);
+    gf_BtDofSnap("bd_back");
+}

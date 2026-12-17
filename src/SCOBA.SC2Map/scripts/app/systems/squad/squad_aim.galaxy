@@ -1,0 +1,181 @@
+// Module: systems/squad/squad_aim
+// Squad area targeting (REQ-SQUAD R-SQUAD-22): Defend Area and Attack Area
+// wait for their point here. Included after systems/squad/squad_orders.
+
+trigger gt_SquadAimClick;
+trigger gt_SquadAimMinimap;
+
+// R-SQUAD-22 (operator 2026-12-16): the area point by the player's own
+// targeting; the engine's UISetTargetingOrder gave no point in TPS (run
+// 20261216-192533). Input stays live: mouse look, movement and the middle
+// click work while targeting; only the left and right presses are taken
+// (gf_SquadAimTakes). With mouse look the point is the crosshair's ground
+// point; with the cursor freed (middle click) it is the cursor's. A ground
+// marker shows the point. Left click orders; right click, Space or Ctrl+X
+// cancels. The cursor is never switched by targeting.
+const string c_SQO_AIM_MARK = "TerranAOECursorSplat";
+const fixed c_SQO_AIM_TICK = 0.0625;
+actor[16] gv_squadAimMark;
+fixed[16] gv_squadMouseX;          // the cursor's world point, last move
+fixed[16] gv_squadMouseY;
+point[16] gv_squadAimShown;        // where the marker is (tests)
+int[16] gv_squadAimMarks;          // markers made (tests)
+int gv_squadAimCtrlXs;             // Ctrl+X presses seen (tests)
+trigger gt_SquadAimTick;
+trigger gt_SquadAimMouse;
+trigger gt_SquadAimCtrlX;
+
+// The cursor is free: Point & Click, or TPS after a middle click.
+bool gf_SquadAimByCursor (int lp_player) {
+    return !gf_TpsActive(lp_player) || gv_mOUSEMIDDLE[lp_player];
+}
+
+point gf_SquadAimPoint (int lp_player) {
+    if (gf_SquadAimByCursor(lp_player)) {
+        return Point(gv_squadMouseX[lp_player], gv_squadMouseY[lp_player]);
+    }
+    return gf_AimCrosshairPoint(lp_player);
+}
+
+// A left or right press while targeting belongs to the targeting: the
+// mouse triggers (systems/camera, systems/targeting) skip it.
+bool gf_SquadAimTakes (int lp_player, int lp_button) {
+    if (lp_player < 0 || lp_player >= 16 || !gv_squadAiming[lp_player]) {
+        return false;
+    }
+    return lp_button == c_mouseButtonLeft || lp_button == c_mouseButtonRight;
+}
+
+void gf_SquadAimEnd (int lp_player) {
+    gv_squadAiming[lp_player] = false;
+    gv_squadAim[lp_player] = -1;
+    if (gv_squadAimMark[lp_player] != null) {
+        ActorSend(gv_squadAimMark[lp_player], "Destroy");
+        gv_squadAimMark[lp_player] = null;
+    }
+}
+
+void gf_SquadAimStart (int lp_player, int lp_kind) {
+    point lv_at;
+
+    if (UnitGroupCount(gf_SquadOrderGroup(lp_player), c_unitCountAlive) == 0) {
+        gf_SquadNotice(lp_player, c_SQO_WHY_NONE_SELECTED);
+        return;
+    }
+    gv_squadAim[lp_player] = lp_kind;
+    gv_squadAiming[lp_player] = true;
+    gv_squadAimStarts[lp_player] += 1;
+    lv_at = gf_SquadAimPoint(lp_player);
+    gv_squadAimMark[lp_player] = libNtve_gf_CreateModelAtPoint(c_SQO_AIM_MARK, lv_at);
+    gv_squadAimMarks[lp_player] += 1;
+    gv_squadAimShown[lp_player] = lv_at;
+}
+
+// The marker follows the point.
+bool gt_SquadAimTick_Func (bool testConds, bool runActions) {
+    point lv_at;
+    int lv_p;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        if (!gv_squadAiming[lv_p] || gv_squadAimMark[lv_p] == null) {
+            continue;
+        }
+        lv_at = gf_SquadAimPoint(lv_p);
+        gv_squadAimShown[lv_p] = lv_at;
+        ActorSend(gv_squadAimMark[lv_p], libNtve_gf_SetPosition(PointGetX(lv_at), PointGetY(lv_at), WorldHeight(c_heightMapGround, lv_at)));
+    }
+    return true;
+}
+
+bool gt_SquadAimMouse_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (runActions && lv_p >= 0 && lv_p < 16) {
+        gv_squadMouseX[lv_p] = EventMouseMovedPosXWorld();
+        gv_squadMouseY[lv_p] = EventMouseMovedPosYWorld();
+    }
+    return true;
+}
+
+bool gt_SquadAimCtrlX_Func (bool testConds, bool runActions) {
+    if (runActions) {
+        gv_squadAimCtrlXs += 1;
+        gf_SquadAimCancel(EventPlayer());
+    }
+    return true;
+}
+
+// The point came: every orderable member goes there.
+void gf_SquadAimAt (int lp_player, point lp_at) {
+    int lv_kind = gv_squadAim[lp_player];
+
+    gf_SquadAimEnd(lp_player);
+    gv_squadAimDone[lp_player] += 1;
+    gv_squadAimAt[lp_player] = lp_at;
+    gf_SquadIssue(lp_player, lv_kind, OrderTargetingPoint(AbilityCommand("attack", 0), lp_at), lp_at);
+}
+
+// True when an area order was waiting (ui/panels_close: Space).
+bool gf_SquadAimCancel (int lp_player) {
+    if (lp_player < 0 || lp_player >= 16 || !gv_squadAiming[lp_player]) {
+        return false;
+    }
+    gv_squadAimCancels[lp_player] += 1;
+    gf_SquadAimEnd(lp_player);
+    return true;
+}
+
+// Left or right press while aiming. A press the radial menu holds is the
+// pick that started the aim: not the point.
+bool gt_SquadAimClick_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (!runActions || lv_p < 0 || lv_p >= 16 || !gv_squadAiming[lv_p] || gv_radialSwallow[lv_p]) {
+        return true;
+    }
+    // Held until the release (ui/radial_input gt_RadialRelease): the click
+    // must not reach the world.
+    gv_radialSwallow[lv_p] = true;
+    if (EventMouseClickedButton() != c_mouseButtonLeft) {
+        gf_SquadAimCancel(lv_p);
+        return true;
+    }
+    if (gf_SquadAimByCursor(lv_p)) {
+        gf_SquadAimAt(lv_p, Point(EventMouseClickedPosXWorld(), EventMouseClickedPosYWorld()));
+    }
+    else {
+        gf_SquadAimAt(lv_p, gf_AimCrosshairPoint(lv_p));
+    }
+    return true;
+}
+
+// A minimap click moves the camera: its target is the point.
+bool gt_SquadAimMinimap_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (!runActions || lv_p < 0 || lv_p >= 16 || !gv_squadAiming[lv_p]) {
+        return true;
+    }
+    gv_squadAimMinimap[lv_p] += 1;
+    gf_SquadAimAt(lv_p, CameraGetTarget(lv_p));
+    return true;
+}
+
+
+// Called from gf_SquadOrdersInit.
+void gf_SquadAimInit () {
+    gt_SquadAimClick = TriggerCreate("gt_SquadAimClick_Func");
+    TriggerAddEventMouseClicked(gt_SquadAimClick, c_playerAny, c_mouseButtonLeft, true);
+    TriggerAddEventMouseClicked(gt_SquadAimClick, c_playerAny, c_mouseButtonRight, true);
+    gt_SquadAimTick = TriggerCreate("gt_SquadAimTick_Func");
+    TriggerAddEventTimePeriodic(gt_SquadAimTick, c_SQO_AIM_TICK, c_timeReal);
+    gt_SquadAimMouse = TriggerCreate("gt_SquadAimMouse_Func");
+    TriggerAddEventMouseMoved(gt_SquadAimMouse, c_playerAny);
+    gt_SquadAimCtrlX = TriggerCreate("gt_SquadAimCtrlX_Func");
+    TriggerAddEventKeyPressed(gt_SquadAimCtrlX, c_playerAny, c_keyX, true, c_keyModifierStateIgnore, c_keyModifierStateRequire, c_keyModifierStateIgnore);
+    gt_SquadAimMinimap = TriggerCreate("gt_SquadAimMinimap_Func");
+    TriggerAddEventCameraMove(gt_SquadAimMinimap, c_playerAny, c_cameraMoveReasonMinimap);
+}

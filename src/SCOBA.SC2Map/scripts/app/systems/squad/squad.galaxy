@@ -152,6 +152,7 @@ void gf_SquadJoin (int lp_player, unit lp_u) {
     }
     if (lv_slot >= 0) {
         gv_squadMember[lp_player][lv_slot] = lp_u;
+        gv_squadSel[lp_player][lv_slot] = true;  // R-SQUAD-26
         gv_squadJoins[lp_player] += 1;
         gf_SquadRecord(lp_player, lv_slot, lp_u);
         gf_SquadPortraitsApply(lp_player);
@@ -185,6 +186,7 @@ void gf_SquadReplace (int lp_player, int lp_slot) {
     }
     lv_old = gv_squadMember[lp_player][lp_slot];
     gv_squadMember[lp_player][lp_slot] = gv_squadPending[lp_player];
+    gv_squadSel[lp_player][lp_slot] = true;
     gf_SquadRecord(lp_player, lp_slot, gv_squadPending[lp_player]);
     gv_squadPending[lp_player] = null;
     gv_squadAsk[lp_player] = c_SQUAD_ASK_NONE;
@@ -270,6 +272,7 @@ bool gf_SquadUnlock (int lp_player) {
         return false;
     }
     gv_squadMember[lp_player][lv_slot] = gv_squadPending[lp_player];
+    gv_squadSel[lp_player][lv_slot] = true;
     gf_SquadRecord(lp_player, lv_slot, gv_squadPending[lp_player]);
     gv_squadPending[lp_player] = null;
     gv_squadAsk[lp_player] = c_SQUAD_ASK_NONE;
@@ -436,6 +439,8 @@ bool gt_SquadTick_Func (bool testConds, bool runActions) {
     for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
         gf_SquadPortraitsApply(lv_p);
         gf_SquadAttackApply(lv_p);
+        gf_SquadGlowApply(lv_p);
+        gf_SquadDefendTick(lv_p);
     }
     return true;
 }

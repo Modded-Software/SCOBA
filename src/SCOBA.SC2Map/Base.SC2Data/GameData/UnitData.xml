@@ -96,6 +96,9 @@
         </CardLayouts>
     </CUnit>
     <CUnit id="AutoTurret">
+        <!-- Sight past the range 18 (WeaponData.xml): the weapon takes only
+             visible targets; stock sight 7. -->
+        <Sight value="19"/>
         <LifeStart value="2000"/>
         <LifeMax value="2000"/>
         <LifeArmor value="12"/>
@@ -584,6 +587,8 @@
         <Height value="7"/>
     </CUnit>
     <CUnit id="PerditionTurret">
+        <!-- Sight past the flamethrower range 8; stock sight 7. -->
+        <Sight value="9"/>
         <LifeStart value="3500"/>
         <LifeMax value="3500"/>
         <LifeArmor value="20"/>

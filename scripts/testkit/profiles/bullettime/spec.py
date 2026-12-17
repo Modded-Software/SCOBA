@@ -21,6 +21,7 @@ from testkit.bank import BankData
 from testkit.checks import Checks
 from testkit.map_builder import TestMapSpec
 from testkit.profiles.bank_checks import _report
+from testkit.profiles.bullettime.dof import check_dof
 from testkit.profiles.crushtest_sway import angle_gap, forward_of
 from testkit.profiles.registry import PROFILE_BANKS, profile_output
 from testkit.runner import TestContext, TestRunSpec
@@ -43,7 +44,7 @@ def _tap(key: str) -> None:
         input_driver.key_edge(key, False)
 
 
-GROUPS = ("bt", "trail", "sound", "ramp")
+GROUPS = ("bt", "trail", "sound", "ramp", "dof")
 
 
 class UnknownGroup(SystemExit):
@@ -167,14 +168,15 @@ WALKED100 = 50  # the walk really moved the hero, x 100
 FACE_SAMPLES = 3  # c_BT_FACE_SAMPLES
 FACE_SLACK = 10.0  # degrees between a copy and the hero as drawn
 FACE_AWAY = 30.0  # degrees the walk must face from 0 for the check to count
-# Operator 2026-12-16: a bullet time copy is born at 0, rises to 1 and fades
+# Operator 2026-12-16: a bullet time copy is born at 0, rises to 0.4 and fades
 # back to 0. Opacity samples of the first copy, one a game loop.
 OPACITY_SAMPLES = 8  # c_BT_OPACITY_SAMPLES
 OPACITY_RE = re.compile(r"Opacity\[\s*(-?[\d.]+)\]")
 COPY_RE = re.compile(r"CActorModel\[ScobaDashGhost\]")
 BIRTH_MAX = 0.5  # the first sample, in the loop it was made
-PEAK_MIN = 0.95  # the highest sample: 1
-FADE_DROP = 0.3  # a later sample this far under the peak, or the copy gone
+PEAK = 0.4  # c_DASH_GHOST_PEAK (operator 2026-12-16: max 40%)
+PEAK_GAP = 0.05  # the highest sample within this of PEAK
+FADE_DROP = 0.15  # a later sample this far under the peak, or the copy gone
 
 
 def opacity_of(text: str) -> float | None:
@@ -198,7 +200,8 @@ def check_opacity(checks: Checks) -> None:
     _report(checks, f"{s} born near 0", bool(alive) and seen[0] is not None and seen[0] <= BIRTH_MAX, detail)
     peak = max(alive) if alive else None
     at = seen.index(peak) if peak is not None else -1
-    _report(checks, f"{s} rises to about 1", peak is not None and peak >= PEAK_MIN and at > 0, detail)
+    near = peak is not None and abs(peak - PEAK) <= PEAK_GAP
+    _report(checks, f"{s} rises to about {PEAK}, never above", near and at > 0, detail)
     after = seen[at + 1 :] if at >= 0 else []
     fades = any(v is None or (peak is not None and v <= peak - FADE_DROP) for v in after)
     _report(checks, f"{s} fades after the peak", bool(after) and fades, detail)
@@ -252,7 +255,7 @@ def _check_ramp_way(checks: Checks, s: str, t: str, rising: bool) -> None:
     first = checks.num(s, t, "FirstCap")
     peak = _first_copy_peak(checks, s, t)
     detail = f"first cap={first} highest opacity={peak}"
-    ok = first is not None and peak is not None and abs(peak - first / 100.0) <= CAP_OPACITY_GAP
+    ok = first is not None and peak is not None and abs(peak - PEAK * first / 100.0) <= CAP_OPACITY_GAP
     checks.report(s, f"{t} first copy's opacity tops out at its cap", ok, detail)
     checks.gt(s, t, "Moved100", 100)
     if rising:
@@ -281,9 +284,13 @@ RELOAD_KEYS = ("reloading", "reloadSound", "reloadSounds", "reloadData")
 # point when aiming, so the shooter heard his own shot and reload where he
 # pointed. The shooter gets the 2D copy (<sound>Seat); the other seats the
 # 3D sound on the hero. Where it is heard stays an operator check.
-WHO_PARTS = ("Seat", "SeatData", "SeatMode", "Others", "OthersMode", "OthersN")
+WHO_PARTS = ("Seat", "SeatData", "SeatMode", "Others", "OthersMode", "OthersN", "Volume")
 WHO_KEYS = tuple(f"{kind}{k}" for kind in ("shot", "reload") for k in WHO_PARTS)
 OTHER_SEATS_MIN = 1  # the other seats: every player but the shooter
+# Operator 2026-12-16: the trigger shot plays at 60% volume; the reload
+# stays at 100%.
+VOLUME = {"shot": 60.0, "reload": 100.0}
+VOLUME_TOL = 0.5
 
 
 def _check_who(checks: Checks, s: str, kind: str, want: str) -> None:
@@ -298,6 +305,8 @@ def _check_who(checks: Checks, s: str, kind: str, want: str) -> None:
     # Negative: the other seats do not get the 2D copy.
     checks.report(s, f"{kind} others' sound is not 2D", other is not None and other != two_d, detail)
     checks.gt(s, "", f"{kind}OthersN", OTHER_SEATS_MIN - 1)
+    # The shot at 60; negative: the reload is not lowered with it.
+    checks.between(s, "", f"{kind}Volume", VOLUME[kind] - VOLUME_TOL, VOLUME[kind] + VOLUME_TOL)
 
 
 def check_sound(checks: Checks) -> None:
@@ -383,8 +392,13 @@ def map_spec() -> TestMapSpec:
         galaxy_files=(
             ROOT / "scripts" / "testkit" / "galaxy" / "common.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "bullet" / "bullettime.galaxy",
+            ROOT / "scripts" / "testkit" / "galaxy" / "bullet" / "bullettime_dof.galaxy",
         ),
-        galaxy_includes=("scripts/test/bullettime/common", "scripts/test/bullettime/bullettime"),
+        galaxy_includes=(
+            "scripts/test/bullettime/common",
+            "scripts/test/bullettime/bullettime",
+            "scripts/test/bullettime/bullettime_dof",
+        ),
         init_calls=(f'gv_dbgGroup = "{selected_group()}";', "gt_BtTest_Init();"),
     )
 
@@ -403,6 +417,8 @@ def check(ctx: TestContext, data: BankData, checks: Checks) -> None:
         check_sound(checks)
     if _runs("ramp"):
         check_ramp(checks)
+    if _runs("dof"):
+        check_dof(checks)
 
 
 def run_spec(launch_timeout_s: float, case_timeout_s: float, run_root: Path) -> TestRunSpec:

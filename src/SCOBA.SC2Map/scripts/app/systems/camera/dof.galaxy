@@ -27,6 +27,7 @@ void gf_CameraDofApply (int lp_player) {
     fixed lv_ns;  // near falloff start, end
     fixed lv_ne;
     fixed lv_m;   // radial menu DOF mix
+    fixed lv_mb;  // bullet time DOF mix
     fixed lv_b;   // blend time of the values sent
     bool lv_aim;
     bool lv_cine;
@@ -76,6 +77,20 @@ void gf_CameraDofApply (int lp_player) {
         lv_ns = lv_d * (c_CAM_DOF_NEAR_START_FRAC + (c_CAM_DOF_HURT_NEAR_START_FRAC - c_CAM_DOF_NEAR_START_FRAC) * lv_h);
         lv_ne = lv_d * (1.0 - (1.0 - c_CAM_DOF_NEAR_REACH) * lv_k);
     }
+    // Bullet time (R-DOF-10, operator 2026-12-16): a strong near blur that
+    // covers the hero (the radial menu's near: focus past the hero, aim
+    // falloffs) and a far blur that starts c_BT_DOF_FAR_START past the
+    // focus: only the far background blurs. The mix follows the toggle's
+    // ramp (gf_BtDofMix, 2 s eased); the far blends in 1/distance.
+    lv_mb = gf_BtDofMix();
+    gv_cameraDofBt[lp_player] = lv_mb;
+    if (lv_mb > 0.0) {
+        lv_k = lv_k + (c_BT_DOF_NEAR - lv_k) * lv_mb;
+        lv_kf = lv_kf + (c_CAM_DOF_FAR_MAX_START / c_BT_DOF_FAR_START - lv_kf) * lv_mb;
+        lv_fd = lv_fd + (lv_d + c_RADIAL_DOF_FOCUS_PAST - lv_fd) * lv_mb;
+        lv_ns = lv_ns + (c_CAM_DOF_AIM_NEAR_START - lv_ns) * lv_mb;
+        lv_ne = lv_ne + (c_CAM_DOF_AIM_NEAR_END - lv_ne) * lv_mb;
+    }
     // Radial menu (R-DOF-9): strong near and far blur at any arm. The
     // focus lies past the hero with the aim near falloffs, so the near
     // blur covers the hero (operator 2026-12-15). It comes in and goes out
@@ -108,7 +123,9 @@ void gf_CameraDofApply (int lp_player) {
     CameraSetValue(lp_player, c_cameraValueFocalDepth, lv_fd, 0.0, 0.0, 0.0);
     CameraSetValue(lp_player, c_cameraValueFalloffStartNear, lv_ns, lv_b, 0.0, 0.0);
     CameraSetValue(lp_player, c_cameraValueFalloffEndNear, lv_ne, lv_b, 0.0, 0.0);
+    gv_cameraDofFarStart[lp_player] = c_CAM_DOF_FAR_NONE;
     if (lv_kf > 0.0) {
+        gv_cameraDofFarStart[lp_player] = c_CAM_DOF_FAR_MAX_START / lv_kf;
         CameraSetValue(lp_player, c_cameraValueFalloffStart, c_CAM_DOF_FAR_MAX_START / lv_kf, lv_b, 0.0, 0.0);
         CameraSetValue(lp_player, c_cameraValueFalloffEnd, c_CAM_DOF_FAR_MAX_END / lv_kf, lv_b, 0.0, 0.0);
     }

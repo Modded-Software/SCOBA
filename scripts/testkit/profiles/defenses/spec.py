@@ -39,7 +39,7 @@ from testkit.profiles.registry import PROFILE_BANKS, profile_output
 from testkit.runner import TestContext, TestRunSpec
 
 ROOT = project_root()
-GROUPS = ("stats", "sunken", "spore")
+GROUPS = ("stats", "sunken", "spore", "turrets")
 PLACED_SUNKEN = 12
 PLACED_CANNON = 14
 TUNED_LIFE = 2000
@@ -198,6 +198,9 @@ def check_stats(checks: Checks) -> None:
     checks.eq(s, "SporeCannon", "Weapon1Range100", 12800)
     checks.between(s, "SporeCannon", "Weapon1PeriodMs", 3600, 4400)
     checks.eq(s, "SporeCannon", "Footprint", "Footprint3x3Contour")
+    # Operator 2026-12-16: Auto Turret 3x the stock 6, Perdition 2x the stock 4.
+    checks.eq(s, "AutoTurret", "Weapon1Range100", 1800)
+    checks.eq(s, "PerditionTurret", "Weapon1Range100", 800)
     # R-DEF-07: the four defenses carry 2x armor and 10 times cost. The
     # values (3/5/2/1 armor, 100/150/75/100 minerals) would fail here.
     for unit, armor in DEFENSE_ARMOR.items():
@@ -301,7 +304,30 @@ def check_spore(checks: Checks) -> None:
     checks.eq(s, "", "crawlerFarHits", 0)
 
 
-CHECKS = {"stats": check_stats, "sunken": check_sunken, "spore": check_spore}
+def check_turrets(checks: Checks) -> None:
+    """Operator 2026-12-16: Auto Turret range 18 (3x), Perdition Turret 8
+    (2x), the burrowed one rises within 8. A stunned Marine inside takes
+    hits; outside none (negative)."""
+    s = "turrets"
+    print(f"{s} raw: {checks.data.get(s, {})}")
+    checks.raw(s, "", ("flameScaleMax", "spreadLast", "spreadRadius", "unburrowRange"))
+    checks.true(s, "", "spot")
+    # 6 s at period 1: about 6 shots at 15, past the stock 6.
+    checks.gt(s, "", "autoInHits", 2)
+    checks.eq(s, "", "autoOutHits", 0)
+    checks.eq(s, "", "autoOutLost", 0)
+    # 6 s at period 1 at 7, past the stock 4.
+    checks.gt(s, "", "perdInHits", 1)
+    checks.eq(s, "", "perdOutHits", 0)
+    checks.eq(s, "", "perdOutLost", 0)
+    # Burrowed: rises and burns at 7; stays down at 11.
+    checks.gt(s, "", "burInHits", 0)
+    checks.eq(s, "", "burInTypeAfter", "PerditionTurret")
+    checks.eq(s, "", "burOutHits", 0)
+    checks.eq(s, "", "burOutTypeAfter", "PerditionTurretUnderground")
+
+
+CHECKS = {"stats": check_stats, "sunken": check_sunken, "spore": check_spore, "turrets": check_turrets}
 
 
 def check(ctx: TestContext, data: BankData, checks: Checks) -> None:

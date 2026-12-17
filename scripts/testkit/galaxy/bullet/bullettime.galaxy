@@ -3,6 +3,7 @@
 // log and the toggle counters. Group trail: the trail copies, no host input.
 
 trigger gt_BtTest;
+void gf_BtGroupDof ();  // bullettime_dof
 timer gv_btPaceGame;
 timer gv_btPaceReal;
 
@@ -272,6 +273,7 @@ void gf_BtSoundWho (string lp_s, string lp_k) {
     BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "Others", gv_btSoundOthers);
     BankValueSetFromString(gv_dbgBank, lp_s, lp_k + "OthersMode", CatalogFieldValueGet(c_gameCatalogSound, gv_btSoundOthers, "Mode", c_playerAny));
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_k + "OthersN", gv_btSoundOthersN);
+    BankValueSetFromFixed(gv_dbgBank, lp_s, lp_k + "Volume", gv_btSoundVolume);
     BankValueSetFromString(gv_dbgBank, lp_s, "mode2D", CatalogFieldValueGet(c_gameCatalogSound, "ScobaBulletTime", "Mode", c_playerAny));
 }
 
@@ -293,6 +295,7 @@ void gf_BtSoundAt (string lp_s, int lp_speed) {
     gv_btSoundSeat = "";
     gv_btSoundOthers = "";
     gv_btSoundOthersN = -1;
+    gv_btSoundVolume = -1.0;
     lv_enemy = gf_DbgSpawnOne(lp_s, 4.0, 5000.0);
     lv_events = gv_aimShotEffectEvents;
     gf_PncAttack(1, lv_enemy);
@@ -350,6 +353,9 @@ bool gt_BtTest_Func (bool testConds, bool runActions) {
     }
     if (gf_DbgGroup("ramp")) {
         gf_BtGroupRamp();
+    }
+    if (gf_DbgGroup("dof")) {
+        gf_BtGroupDof();
     }
     BankValueSetFromInt(gv_dbgBank, "meta", "realClicks", gv_dbgRealClicks);
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);

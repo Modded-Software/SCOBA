@@ -11,13 +11,16 @@
 // weapon actors have no launch sound.
 const string c_SHOT_SOUND = "ScobaToshShot";
 const fixed c_SHOT_SOUND_HEIGHT = 1.0;
+// Played at 60% volume (operator 2026-12-16); the stock Tosh_Attack sounds
+// are untouched.
+const fixed c_SHOT_SOUND_VOLUME = 60.0;
 string[16] gv_shotSound;  // the shot sound played last (tests)
 int[16] gv_shotSounds;    // shot sounds played (tests)
 
 void gf_ShotSound (int lp_player, unit lp_hero) {
     gv_shotSound[lp_player] = gf_BtSound(c_SHOT_SOUND);
     gv_shotSounds[lp_player] += 1;
-    gf_BtSoundOnHero(gv_shotSound[lp_player], lp_player, lp_hero, c_SHOT_SOUND_HEIGHT);
+    gf_BtSoundOnHero(gv_shotSound[lp_player], lp_player, lp_hero, c_SHOT_SOUND_HEIGHT, c_SHOT_SOUND_VOLUME);
 }
 
 string gf_AttackEffectWeapon (string lp_effect) {

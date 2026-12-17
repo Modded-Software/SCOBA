@@ -217,8 +217,8 @@ ASSETS = Layer(
         Step("minimap border", on_map(apply_minimap_border), writes=("map:Ico/ScobaMinimapBorder.dds",)),
         # R-HURT-9: the blood, crack and arc textures of the damage indicators.
         Step("hurt textures", on_map(apply_hurt_textures), writes=("map:Ico/ScobaHurt*.dds",)),
-        # R-RAD-7: the arc of the radial menu.
-        Step("radial arc", on_map(apply_radial_arc), writes=("map:Ico/ScobaRadialArc.dds",)),
+        # R-RAD-7, R-RAD-12: the arcs of the radial menu, one per arc count.
+        Step("radial arc", on_map(apply_radial_arc), writes=("map:Ico/ScobaRadialArc*.dds",)),
         # R-RAD-11: the key glyph backgrounds (mapgen/key_caps BACKGROUNDS).
         Step("key caps", on_map(apply_key_caps), writes=("map:Ico/ScobaKey*.dds",)),
         # R-BLD-20: one extraction for the generators below.

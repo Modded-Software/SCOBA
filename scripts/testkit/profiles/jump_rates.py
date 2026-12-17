@@ -1,4 +1,5 @@
-"""Jump takeoff burst, clip time scales and landing recovery (R-JUMP-22)."""
+"""Jump takeoff burst, clip time scales and landing recovery (R-JUMP-22),
+and the water splashes (R-JUMP-8, group water)."""
 
 from __future__ import annotations
 
@@ -136,3 +137,61 @@ def _landing(checks: Checks, section: str) -> None:
     want_ms = LAND_MS * 100.0 / scale
     ok = want_ms - LAND_TOL_MS <= took <= want_ms + LAND_TOL_MS
     _report(checks, f"{section} landing recovery is short", ok, f"took={took}ms want={want_ms}")
+
+
+# --- group water (REQ-JUMP R-JUMP-8, operator 2026-12-16: water variants
+# as the footfalls; one splash at the start, one per leg at the touchdown).
+# Harness: testkit/galaxy/jump.galaxy gf_JtWater. The counts are the actor
+# creates the script sends; that the splashes show is an operator check.
+
+WATER_RAW = (
+    "found",
+    "wet",
+    "depth100",
+    "pressOk",
+    "startSplashesAtPress",
+    "splashesAtPress",
+    "starts",
+    "thumps",
+    "thumpsWet",
+    "splashes",
+    "startSplashes",
+    "ripples",
+    "thumpActor",
+)
+
+
+def check_water(checks: Checks) -> None:
+    s = "jump_water"
+    checks.raw(s, "", WATER_RAW)
+    checks.true(s, "", "found")
+    checks.true(s, "", "wet")
+    checks.true(s, "", "pressOk")
+    # The start splash comes with the press, before the touchdown.
+    checks.eq(s, "", "startSplashesAtPress", 1)
+    checks.eq(s, "", "splashesAtPress", 1)
+    checks.eq(s, "", "starts", 1)
+    checks.eq(s, "", "thumps", 1)
+    checks.eq(s, "", "thumpsWet", 1)
+    # One at the start, two at the touchdown (one per leg), one ripple.
+    checks.eq(s, "", "startSplashes", 1)
+    checks.eq(s, "", "splashes", 3)
+    checks.eq(s, "", "ripples", 1)
+    # Negative: no dust in water.
+    checks.false(s, "", "thumpActor")
+
+
+def check_dry(checks: Checks) -> None:
+    """Negative: the same jump on dry ground makes dust and no splash."""
+    s = "jump_dry"
+    checks.raw(s, "", WATER_RAW)
+    checks.true(s, "", "found")
+    checks.false(s, "", "wet")
+    checks.true(s, "", "pressOk")
+    checks.eq(s, "", "starts", 1)
+    checks.eq(s, "", "thumps", 1)
+    checks.eq(s, "", "thumpsWet", 0)
+    checks.eq(s, "", "splashes", 0)
+    checks.eq(s, "", "startSplashes", 0)
+    checks.eq(s, "", "ripples", 0)
+    checks.true(s, "", "thumpActor")

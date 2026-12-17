@@ -1,0 +1,279 @@
+// Module: ui/radial_view
+// The radial menu's controls (REQ-RADIAL-MENU): one dialog with up to
+// c_RADIAL_MAX_ARCS arc slots. Each slot has an arc image, the name (two
+// lines), the cost row, an icon, a toggle box and a keycap. Each player
+// sees the menu shown to them (ui/radial_def gv_radialArcs and the
+// arcs): a slot past the arc count is hidden, the others are turned and
+// placed for N arcs (gf_RadialViewApply).
+
+const int c_RADIAL_SIZE = 840;      // dialog and arc image, UI units square
+const int c_RADIAL_TEXT_R = 290;    // screen centre to an arc's text centre
+// Text box width per arc count: as wide as the arc allows (host test
+// test_radial_arc: every box inside its arc). Titles wrap over two lines
+// (operator 2026-12-16: fit more text, use the room).
+const int c_RADIAL_TEXT_W_5 = 196;  // 2 to 5 arcs (3 and 5 arcs fit 200)
+const int c_RADIAL_TEXT_W_6 = 190;
+const int c_RADIAL_TEXT_W_7 = 194;
+const int c_RADIAL_TEXT_W_8 = 170;
+// The highlighted arc is the one in the mouse's direction from the screen
+// centre, by angle: each arc covers 360 / N degrees (operator
+// 2026-12-16). Mouse UI positions lie in a 1600 x 1200 space whatever the
+// window (radial probe run 20261216, window 1928 x 1114: centre 800, 585
+// with the title bar; a quarter of the width 401 units, of the height 310),
+// so x and y scale apart: the angle is taken on the screen, with the
+// screen's width over height (c_RADIAL_ASPECT x 100; 16:9 assumed, the
+// script cannot read it). Inside the dead zone the highlight stays.
+const int c_RADIAL_MOUSE_W = 1600;
+const int c_RADIAL_MOUSE_H = 1200;
+const int c_RADIAL_ASPECT = 178;
+const int c_RADIAL_DEAD_ZONE = 30;  // mouse UI units from the centre
+// One arc texture per arc count (mapgen/radial_arc).
+const string c_RADIAL_ARC_IMAGE = "Ico\\ScobaRadialArc";
+const string c_RADIAL_WHITE = "Assets\\Textures\\white.dds";
+// The text box splits into the name (up to two lines, big, wrapped) and
+// the cost row below it: the wallet's resource icon and number, no words
+// (operator 2026-12-15). Offsets from the text centre, y down: keycap
+// -86..-54, name -52..24, cost 26..56. The block sits a little inward:
+// there the arc is widest for a level box (host test widths above).
+const int c_RADIAL_NAME_H = 76;
+const int c_RADIAL_NAME_DY = -14;
+const int c_RADIAL_COST_H = 30;
+const int c_RADIAL_COST_DY = 41;
+const int c_RADIAL_COST_ICON = 22;  // icon side, = the cost text height
+const string c_RADIAL_NAME_STYLE = "SCOBARadialName";
+// The highlighted arc's name: bold (operator 2026-12-15); the cost row
+// keeps its style.
+const string c_RADIAL_NAME_HOT_STYLE = "SCOBARadialNameHot";
+const string c_RADIAL_COST_STYLE = "SCOBARadialCost";
+// Each arc shows the key that picks it, a keycap (ui/keycap) centred
+// above its name (operator 2026-12-15). Offset from the text centre, y
+// down: the name's top (-52) less the half key and a 2 unit gap.
+const int c_RADIAL_KEYCAP_DY = -70;
+// An icon arc (R-RAD-17): the icon in place of the name lines, centred on
+// the name box.
+const int c_RADIAL_ICON = 64;
+const int c_RADIAL_ICON_DY = -14;
+// A toggle arc (R-RAD-16): a box right of the keycap, filled when on.
+const int c_RADIAL_BOX = 18;
+const int c_RADIAL_BOX_DX = 30;
+// Arc tints (percent) and alpha: idle dark, highlighted bright blue, a
+// checked toggle green; a disabled arc dim (agent).
+// Operator 2026-12-15: a bit more opaque (was 72 and 92).
+const int c_RADIAL_IDLE_ALPHA = 86;
+const int c_RADIAL_HOT_ALPHA = 96;
+const int c_RADIAL_OFF_ALPHA = 55;
+
+int gv_radialDialog = c_invalidDialogId;
+int[c_RADIAL_MAX_ARCS] gv_radialArcCtl;
+int[c_RADIAL_MAX_ARCS] gv_radialNameCtl;
+int[c_RADIAL_MAX_ARCS] gv_radialCostCtl;
+int[c_RADIAL_MAX_ARCS] gv_radialIconCtl;
+int[c_RADIAL_MAX_ARCS] gv_radialBoxCtl;
+int[c_RADIAL_MAX_ARCS] gv_radialKeyCtl;       // keycap background
+int[c_RADIAL_MAX_ARCS] gv_radialKeyLabelCtl;  // keycap label
+string[c_RADIAL_MAX_ARCS] gv_radialKeyLabel;  // keycap label text (tests)
+// What was last sent to each player (tests).
+string[16][c_RADIAL_MAX_ARCS] gv_radialCostText;
+bool[16][c_RADIAL_MAX_ARCS] gv_radialNameBold;
+string[16] gv_radialArcImage;
+int[16][c_RADIAL_MAX_ARCS] gv_radialArcTurn;
+int[16][c_RADIAL_MAX_ARCS] gv_radialTextX;
+int[16][c_RADIAL_MAX_ARCS] gv_radialTextY;
+int[16] gv_radialHot;               // highlighted arc, -1 none
+
+// The N-arc texture.
+string gf_RadialArcImage (int lp_arcs) {
+    return c_RADIAL_ARC_IMAGE + IntToString(lp_arcs) + ".dds";
+}
+
+// Arc i's turn, whole degrees clockwise: arc 0 at the top.
+int gf_RadialArcTurn (int lp_arc, int lp_arcs) {
+    return FixedToInt(Round(IntToFixed(lp_arc) * 360.0 / IntToFixed(lp_arcs)));
+}
+
+// Arc i's text centre at N arcs, from the screen centre: x right, y down.
+int gf_RadialTextX (int lp_arc, int lp_arcs) {
+    return FixedToInt(Round(IntToFixed(c_RADIAL_TEXT_R) * Sin(IntToFixed(lp_arc) * 360.0 / IntToFixed(lp_arcs))));
+}
+
+int gf_RadialTextY (int lp_arc, int lp_arcs) {
+    return -FixedToInt(Round(IntToFixed(c_RADIAL_TEXT_R) * Cos(IntToFixed(lp_arc) * 360.0 / IntToFixed(lp_arcs))));
+}
+
+int gf_RadialTextW (int lp_arcs) {
+    if (lp_arcs <= 5) {
+        return c_RADIAL_TEXT_W_5;
+    }
+    if (lp_arcs == 6) {
+        return c_RADIAL_TEXT_W_6;
+    }
+    if (lp_arcs == 7) {
+        return c_RADIAL_TEXT_W_7;
+    }
+    return c_RADIAL_TEXT_W_8;
+}
+
+// The title: one line wraps over two in its box; with a second line given,
+// a break between them.
+string gf_RadialText (int lp_player, int lp_arc) {
+    if (gv_radialLine2[lp_player][lp_arc] == "") {
+        return gv_radialLine1[lp_player][lp_arc];
+    }
+    return gv_radialLine1[lp_player][lp_arc] + "<n/>" + gv_radialLine2[lp_player][lp_arc];
+}
+
+// The cost row of one arc for one player: the wallet's icon and number
+// per resource it costs (systems/progress/wallet), no words. Empty: no cost
+// or the menu shows none.
+string gf_RadialCostText (int lp_player, int lp_arc) {
+    string lv_s = "";
+
+    if (!gf_RadialMenuValid(gv_radialMenu[lp_player]) || !gv_rmCost[gv_radialMenu[lp_player]]) {
+        return "";
+    }
+    if (gv_radialMinerals[lp_player][lp_arc] > 0) {
+        lv_s = gf_WalletIcon(c_WALLET_ICON_MINERALS, c_RADIAL_COST_ICON) + " " + IntToString(gv_radialMinerals[lp_player][lp_arc]);
+    }
+    if (gv_radialVespene[lp_player][lp_arc] > 0) {
+        if (lv_s != "") {
+            lv_s = lv_s + "   ";
+        }
+        lv_s = lv_s + gf_WalletIcon(gf_WalletGasIcon(lp_player), c_RADIAL_COST_ICON) + " " + IntToString(gv_radialVespene[lp_player][lp_arc]);
+    }
+    return lv_s;
+}
+
+void gf_RadialArcLook (int lp_player, int lp_arc, bool lp_hot) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_alpha = c_RADIAL_IDLE_ALPHA;
+    color lv_tint = Color(8.0, 11.0, 16.0);
+    // Names, cost rows and icons stay 100 % white on every arc, disabled
+    // ones too: readability (operator 2026-12-16). Only the arc dims.
+    color lv_text = Color(100.0, 100.0, 100.0);
+    string lv_style = c_RADIAL_NAME_STYLE;
+
+    if (gv_radialOn[lp_player][lp_arc]) {
+        lv_tint = Color(10.0, 40.0, 18.0);
+    }
+    if (lp_hot) {
+        lv_tint = Color(30.0, 62.0, 100.0);
+        lv_alpha = c_RADIAL_HOT_ALPHA;
+        lv_style = c_RADIAL_NAME_HOT_STYLE;
+    }
+    if (gv_radialOff[lp_player][lp_arc]) {
+        lv_alpha = c_RADIAL_OFF_ALPHA;
+    }
+    libNtve_gf_SetDialogItemColor(gv_radialArcCtl[lp_arc], lv_tint, lv_one);
+    DialogControlSetPropertyAsInt(gv_radialArcCtl[lp_arc], c_triggerControlPropertyAlpha, lv_one, lv_alpha);
+    libNtve_gf_SetDialogItemStyle(gv_radialNameCtl[lp_arc], lv_style, lv_one);
+    libNtve_gf_SetDialogItemColor(gv_radialNameCtl[lp_arc], lv_text, lv_one);
+    libNtve_gf_SetDialogItemColor(gv_radialIconCtl[lp_arc], lv_text, lv_one);
+    if (gv_radialOn[lp_player][lp_arc]) {
+        libNtve_gf_SetDialogItemColor(gv_radialBoxCtl[lp_arc], Color(30.0, 100.0, 45.0), lv_one);
+    }
+    else {
+        libNtve_gf_SetDialogItemColor(gv_radialBoxCtl[lp_arc], Color(12.0, 14.0, 16.0), lv_one);
+    }
+    gv_radialNameBold[lp_player][lp_arc] = lp_hot;
+}
+
+void gf_RadialPlace (int lp_ctl, playergroup lp_one, int lp_x, int lp_y) {
+    DialogControlSetPosition(lp_ctl, lp_one, c_anchorCenter, lp_x, lp_y);
+}
+
+// One arc slot of one player: shown or hidden, turned, placed and filled.
+void gf_RadialSlotApply (int lp_player, int lp_arc) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    int lv_n = gv_radialArcs[lp_player];
+    bool lv_shown = lp_arc < lv_n;
+    bool lv_icon = lv_shown && gv_radialIcon[lp_player][lp_arc] != "";
+    int lv_x = gf_RadialTextX(lp_arc, lv_n);
+    int lv_y = gf_RadialTextY(lp_arc, lv_n);
+    int lv_w = gf_RadialTextW(lv_n);
+
+    DialogControlSetVisible(gv_radialArcCtl[lp_arc], lv_one, lv_shown);
+    DialogControlSetVisible(gv_radialNameCtl[lp_arc], lv_one, lv_shown && !lv_icon);
+    DialogControlSetVisible(gv_radialCostCtl[lp_arc], lv_one, lv_shown);
+    DialogControlSetVisible(gv_radialIconCtl[lp_arc], lv_one, lv_icon);
+    DialogControlSetVisible(gv_radialBoxCtl[lp_arc], lv_one, lv_shown && gv_radialKind[lp_player][lp_arc] == c_RADIAL_KIND_TOGGLE);
+    lv_shown = lv_shown && gf_RadialMenuValid(gv_radialMenu[lp_player]);
+    DialogControlSetVisible(gv_radialKeyCtl[lp_arc], lv_one, lv_shown && gv_rmNumbers[gv_radialMenu[lp_player]]);
+    DialogControlSetVisible(gv_radialKeyLabelCtl[lp_arc], lv_one, lv_shown && gv_rmNumbers[gv_radialMenu[lp_player]]);
+    if (!lv_shown) {
+        return;
+    }
+    gv_radialArcTurn[lp_player][lp_arc] = gf_RadialArcTurn(lp_arc, lv_n);
+    gv_radialTextX[lp_player][lp_arc] = lv_x;
+    gv_radialTextY[lp_player][lp_arc] = lv_y;
+    libNtve_gf_SetDialogItemImage(gv_radialArcCtl[lp_arc], gf_RadialArcImage(lv_n), lv_one);
+    libNtve_gf_SetDialogItemRotation(gv_radialArcCtl[lp_arc], gv_radialArcTurn[lp_player][lp_arc], lv_one);
+    DialogControlSetSize(gv_radialNameCtl[lp_arc], lv_one, lv_w, c_RADIAL_NAME_H);
+    DialogControlSetSize(gv_radialCostCtl[lp_arc], lv_one, lv_w, c_RADIAL_COST_H);
+    gf_RadialPlace(gv_radialNameCtl[lp_arc], lv_one, lv_x, lv_y + c_RADIAL_NAME_DY);
+    gf_RadialPlace(gv_radialCostCtl[lp_arc], lv_one, lv_x, lv_y + c_RADIAL_COST_DY);
+    gf_RadialPlace(gv_radialIconCtl[lp_arc], lv_one, lv_x, lv_y + c_RADIAL_ICON_DY);
+    gf_RadialPlace(gv_radialKeyCtl[lp_arc], lv_one, lv_x, lv_y + c_RADIAL_KEYCAP_DY);
+    gf_RadialPlace(gv_radialKeyLabelCtl[lp_arc], lv_one, lv_x, lv_y + c_RADIAL_KEYCAP_DY + c_KEYCAP_LABEL_DY);
+    gf_RadialPlace(gv_radialBoxCtl[lp_arc], lv_one, lv_x + c_RADIAL_BOX_DX, lv_y + c_RADIAL_KEYCAP_DY);
+    libNtve_gf_SetDialogItemText(gv_radialNameCtl[lp_arc], StringToText(gf_RadialText(lp_player, lp_arc)), lv_one);
+    gv_radialCostText[lp_player][lp_arc] = gf_RadialCostText(lp_player, lp_arc);
+    // An icon arc with no cost names the arc in the cost row (agent).
+    if (lv_icon && gv_radialCostText[lp_player][lp_arc] == "") {
+        libNtve_gf_SetDialogItemText(gv_radialCostCtl[lp_arc], StringToText(gv_radialLine1[lp_player][lp_arc]), lv_one);
+    }
+    else {
+        libNtve_gf_SetDialogItemText(gv_radialCostCtl[lp_arc], StringToText(gv_radialCostText[lp_player][lp_arc]), lv_one);
+    }
+    if (lv_icon) {
+        libNtve_gf_SetDialogItemImage(gv_radialIconCtl[lp_arc], gv_radialIcon[lp_player][lp_arc], lv_one);
+    }
+    gf_RadialArcLook(lp_player, lp_arc, gv_radialHot[lp_player] == lp_arc);
+}
+
+void gf_RadialViewApply (int lp_player) {
+    int lv_i;
+
+    gv_radialArcImage[lp_player] = gf_RadialArcImage(gv_radialArcs[lp_player]);
+    for (lv_i = 0; lv_i < c_RADIAL_MAX_ARCS; lv_i += 1) {
+        gf_RadialSlotApply(lp_player, lv_i);
+    }
+}
+
+int gf_RadialViewLabel (int lp_w, int lp_h, string lp_style) {
+    libNtve_gf_CreateDialogItemLabel(gv_radialDialog, lp_w, lp_h, c_anchorCenter, 0, 0, StringToText(""), Color(100.0, 100.0, 100.0), false, 0.0);
+    libNtve_gf_SetDialogItemStyle(DialogControlLastCreated(), lp_style, PlayerGroupAll());
+    libNtve_gf_SetDialogItemRenderPriority(DialogControlLastCreated(), 610, PlayerGroupAll());
+    return DialogControlLastCreated();
+}
+
+int gf_RadialViewImage (int lp_size, string lp_image, int lp_priority) {
+    libNtve_gf_CreateDialogItemImage(gv_radialDialog, lp_size, lp_size, c_anchorCenter, 0, 0, StringToText(""), lp_image, c_triggerImageTypeNormal, false, Color(100.0, 100.0, 100.0), c_triggerBlendModeNormal);
+    libNtve_gf_SetDialogItemRenderPriority(DialogControlLastCreated(), lp_priority, PlayerGroupAll());
+    return DialogControlLastCreated();
+}
+
+void gf_RadialViewCreate () {
+    int lv_i;
+    int lv_p;
+
+    DialogCreate(c_RADIAL_SIZE, c_RADIAL_SIZE, c_anchorCenter, 0, 0, true);
+    gv_radialDialog = DialogLastCreated();
+    DialogSetImageVisible(gv_radialDialog, false);
+    for (lv_i = 0; lv_i < c_RADIAL_MAX_ARCS; lv_i += 1) {
+        // Positive turns clockwise (ui/hurt_overlay); arc 0 stays at the top.
+        gv_radialArcCtl[lv_i] = gf_RadialViewImage(c_RADIAL_SIZE, gf_RadialArcImage(c_RADIAL_MAX_ARCS), 600);
+    }
+    for (lv_i = 0; lv_i < c_RADIAL_MAX_ARCS; lv_i += 1) {
+        gv_radialNameCtl[lv_i] = gf_RadialViewLabel(c_RADIAL_TEXT_W_5, c_RADIAL_NAME_H, c_RADIAL_NAME_STYLE);
+        gv_radialCostCtl[lv_i] = gf_RadialViewLabel(c_RADIAL_TEXT_W_5, c_RADIAL_COST_H, c_RADIAL_COST_STYLE);
+        gv_radialIconCtl[lv_i] = gf_RadialViewImage(c_RADIAL_ICON, c_RADIAL_WHITE, 610);
+        gv_radialBoxCtl[lv_i] = gf_RadialViewImage(c_RADIAL_BOX, c_RADIAL_WHITE, 610);
+        gv_radialKeyLabel[lv_i] = IntToString(lv_i + 1);
+        gv_radialKeyCtl[lv_i] = gf_KeycapCreateKey(gv_radialDialog, c_anchorCenter, 0, 0, gv_radialKeyLabel[lv_i], 610);
+        gv_radialKeyLabelCtl[lv_i] = gv_keycapLastLabel;
+    }
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_radialHot[lv_p] = -1;
+    }
+    DialogSetVisible(gv_radialDialog, PlayerGroupAll(), false);
+}

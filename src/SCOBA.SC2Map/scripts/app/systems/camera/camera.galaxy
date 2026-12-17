@@ -254,8 +254,9 @@ bool gt_CursorStart_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    // Input hold of this player (systems/input_hold).
-    if (gf_InputHeld(EventPlayer())) {
+    // Input hold of this player (systems/input_hold); a left or right press
+    // during squad targeting is the targeting's (systems/squad/squad_orders).
+    if (gf_InputHeld(EventPlayer()) || gf_SquadAimTakes(lv_localPlayer, EventMouseClickedButton())) {
         return true;
     }
 
@@ -314,8 +315,9 @@ bool gt_CursorEnd_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    // Input hold of this player (systems/input_hold).
-    if (gf_InputHeld(EventPlayer())) {
+    // Input hold of this player (systems/input_hold); a left or right press
+    // during squad targeting is the targeting's (systems/squad/squad_orders).
+    if (gf_InputHeld(EventPlayer()) || gf_SquadAimTakes(lv_localPlayer, EventMouseClickedButton())) {
         return true;
     }
 
@@ -370,7 +372,6 @@ bool gt_LeftOrbitStart_Func (bool testConds, bool runActions) {
     if ((lv_dx * lv_dx + lv_dy * lv_dy) > (c_SCOBA_LEFT_ORBIT_PIXELS * c_SCOBA_LEFT_ORBIT_PIXELS)) {
         gv_lEFTORBIT[lv_player] = true;
         gv_rOTATECAMERA[lv_player] = true;
-        gf_ControlSendRelative(lv_player, true);
         // Rotate flags and cursor by the mode's rule (TPS free cursor too).
         gf_ControlApply(lv_player);
     }
@@ -406,7 +407,6 @@ bool gt_RightOrbitStart_Func (bool testConds, bool runActions) {
     if ((lv_dx * lv_dx + lv_dy * lv_dy) > (c_SCOBA_RIGHT_ORBIT_PIXELS * c_SCOBA_RIGHT_ORBIT_PIXELS)) {
         gv_rIGHTORBIT[lv_player] = true;
         gv_rOTATEUNIT[lv_player] = true;
-        gf_ControlSendRelative(lv_player, true);
         // Rotate flags and cursor by the mode's rule (TPS free cursor too).
         gf_ControlApply(lv_player);
     }

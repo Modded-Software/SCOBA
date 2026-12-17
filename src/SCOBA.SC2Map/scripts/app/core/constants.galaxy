@@ -261,3 +261,9 @@ const fixed c_CAM_DOF_HURT_FAR = 2.5;
 // x arm) stays past its start.
 const fixed c_CAM_DOF_HURT_NEAR = 1.5;
 const fixed c_CAM_DOF_HURT_NEAR_START_FRAC = 0.03;
+// Bullet time DOF (R-DOF-10, operator 2026-12-16): near as strong as the
+// radial menu's, covering the hero; far blur only from 30 past the focus
+// (agent: 30), full about 144 past it (the far falloff ratio 12 / 2.5).
+const fixed c_BT_DOF_NEAR = 1.5;
+const fixed c_BT_DOF_FAR_START = 30.0;
+const fixed c_BT_DOF_RAMP = 2.0;  // real s, eased (operator 2026-12-16)

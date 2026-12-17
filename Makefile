@@ -152,12 +152,15 @@ clean-precommit: ## Remove pre-commit framework traces
 # =============================================================================
 PLAYTEST := $(REPO_ROOT)/scripts/playtest.sh
 
-.PHONY: map-build map-launch combat aim motion controls pitch
+.PHONY: map-build map-launch reset-data combat aim motion controls pitch
 map-build: ## Rebuild the map fresh and stop
 	$(SCRIPT_BASH) $(PLAYTEST) build
 
 map-launch: ## Rebuild the map fresh, then launch it
 	$(SCRIPT_BASH) $(PLAYTEST) launch
+
+reset-data: ## Archive the player data bank (SCOBAHERO) to $SC2_WORK/bank-archive: the next launch starts blank
+	$(PATHS) $(PYMOD) reset_data
 
 combat: ## Rebuild and run the combat profile
 	$(SCRIPT_BASH) $(PLAYTEST) combat

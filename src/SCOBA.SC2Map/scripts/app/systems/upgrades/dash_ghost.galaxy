@@ -31,7 +31,7 @@ actor[c_DASH_GHOST_RING] gv_dashGhost;
 fixed[c_DASH_GHOST_RING] gv_dashGhostEnd;   // clock at which it is destroyed
 bool[c_DASH_GHOST_RING] gv_dashGhostFresh;  // made this loop: frozen again on the next
 bool[c_DASH_GHOST_RING] gv_dashGhostRise;   // rises to the peak, not yet turned to fade
-const fixed c_DASH_GHOST_PEAK = 1.0;        // bullet time copies: the most opacity at half life
+const fixed c_DASH_GHOST_PEAK = 0.4;        // bullet time copies: the most opacity (operator 2026-12-16: 40%)
 int[8] gv_dashGhostNext;      // the seat's next ring slot
 fixed[8] gv_dashGhostDue;     // dash time of the next copy
 int[8] gv_dashGhosts;         // copies made (tests)
@@ -51,7 +51,7 @@ void gf_DashGhostKill (int lp_player, int lp_i) {
 
 // A still copy of lp_hero at lp_at, lp_height above the ground. lp_rise
 // (bullet time, operator 2026-12-16): it is born at opacity 0, blends up to
-// lp_peak (0..1) over the first half of its life and back to 0 over the
+// c_DASH_GHOST_PEAK x lp_peak (0..1) over the first half of its life and back to 0 over the
 // second; the sweep sends the turn. Else (dash): 0.75 at birth, down to 0
 // over its life; lp_peak is not used.
 void gf_DashGhostMake (int lp_player, unit lp_hero, point lp_at, fixed lp_height, bool lp_rise, fixed lp_peak) {
@@ -77,7 +77,7 @@ void gf_DashGhostMake (int lp_player, unit lp_hero, point lp_at, fixed lp_height
     // actor msg (ScriptError since 2026-12-05); the pause above freezes.
     if (lp_rise) {
         ActorSend(lv_ghost, libNtve_gf_SetOpacity(0.0, 0.0));
-        ActorSend(lv_ghost, libNtve_gf_SetOpacity(MinF(c_DASH_GHOST_PEAK, MaxF(0.0, lp_peak)), c_DASH_GHOST_LIFE / 2.0));
+        ActorSend(lv_ghost, libNtve_gf_SetOpacity(c_DASH_GHOST_PEAK * MinF(1.0, MaxF(0.0, lp_peak)), c_DASH_GHOST_LIFE / 2.0));
     }
     else {
         ActorSend(lv_ghost, libNtve_gf_SetOpacity(c_DASH_GHOST_ALPHA, 0.0));

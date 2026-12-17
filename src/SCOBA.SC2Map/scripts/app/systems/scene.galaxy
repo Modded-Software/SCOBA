@@ -176,6 +176,9 @@ void gf_SceneEnter (int lp_player, int lp_owner) {
     // The hold gives no direction: a hero walking on the keys stops. The
     // keys stay stored (systems/movement).
     gf_MoveKeysChanged(lp_player);
+    // Cinematic and UI mode change the cursor in the engine: both values
+    // are unknown now (systems/controls).
+    gf_ControlForceSend(lp_player);
     gf_ControlSendRelative(lp_player, false);
     CinematicMode(PlayerGroupSingle(lp_player), true, 0.0);
     UISetMode(PlayerGroupSingle(lp_player), c_uiModeFullscreen, 0.0);
@@ -208,6 +211,10 @@ void gf_SceneLeave (int lp_player, int lp_owner) {
     // The bars go with the scene, unless the operator's own box is on.
     gf_CineBoxShow(lp_player, gv_cineOn[lp_player] && gv_cineBox[lp_player]);
     CinematicMode(PlayerGroupSingle(lp_player), false, c_SCENE_LETTERBOX_OUT);
+    // Control goes back with mouse look and the cursor by the mode's rule,
+    // both sent (operator 2026-12-16: the cursor stayed hidden for good).
+    gf_ControlForceSend(lp_player);
+    gf_ControlApply(lp_player);
     // Cinematic mode on: the UI stays hidden (fullscreen, no minimap, no
     // dialogs); F9 brings it back (gf_CineUiShow).
     if (gv_cineOn[lp_player]) {
@@ -319,6 +326,9 @@ void gf_CineUiHide (int lp_player) {
         }
         UISetMode(lv_group, c_uiModeFullscreen, 0.0);
         UISetFrameVisible(lv_group, c_syncFrameTypeMinimapPanel, false);
+        // The UI mode switch changes the cursor in the engine.
+        gf_ControlForceSend(lp_player);
+        gf_ControlApply(lp_player);
     }
     gf_SceneDialogsEnforce(lp_player);
     UISetFrameVisible(lv_group, c_syncFrameTypeTextTag, false);
@@ -340,6 +350,9 @@ void gf_CineUiShow (int lp_player) {
     gf_SceneDialogsRestore(lp_player);
     UISetMode(lv_group, c_uiModeConsole, 0.0);
     UISetFrameVisible(lv_group, c_syncFrameTypeMinimapPanel, true);
+    // The UI mode switch changes the cursor in the engine.
+    gf_ControlForceSend(lp_player);
+    gf_ControlApply(lp_player);
 }
 
 void gf_CineSet (int lp_player, bool lp_on) {

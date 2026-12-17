@@ -140,12 +140,16 @@ include "scripts/app/ui/abilities_dialog_update"
 include "scripts/app/ui/boss_bar"
 include "scripts/app/ui/dialog_helpers"
 include "scripts/app/ui/keycap"
+include "scripts/app/ui/radial_def"
+include "scripts/app/ui/radial_view"
 include "scripts/app/ui/radial_menu"
 include "scripts/app/ui/radial_input"
 include "scripts/app/ui/hud_buttons"
 include "scripts/app/ui/weapons_labels"
 include "scripts/app/ui/player_bars"
 include "scripts/app/ui/squad_portraits"
+include "scripts/app/systems/squad/squad_orders"
+include "scripts/app/systems/squad/squad_aim"
 include "scripts/app/ui/stats_dialog"
 include "scripts/app/ui/unit_selection_dialog"
 include "scripts/app/ui/upgrades_card"
@@ -273,6 +277,7 @@ void main () {
     gt_Wallet_Init();
     gf_BulletTimeInit();
     gf_RadialInit();
+    gf_SquadOrdersInit();
     gt_DamageCleanup_Init();
     gt_DamageFloater_Init();
     gt_FloaterArcTick_Init();

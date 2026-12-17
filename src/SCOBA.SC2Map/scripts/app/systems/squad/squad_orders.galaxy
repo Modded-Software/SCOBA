@@ -1,0 +1,411 @@
+// Module: systems/squad/squad_orders
+// Squad Controls (REQ-SQUAD R-SQUAD-19 to 26): two radial menus
+// (ui/radial_def). Tab opens Squad Controls: 1 Unit Selection (a sub-menu,
+// one toggle per seated member with its portrait), 2 Defend Area and
+// 3 Attack Area (their point: systems/squad/squad_aim),
+// 4 Retreat To Base (the hero's drop zone), 5 Assist Allies (the nearest
+// ally in danger), 6 Revive Selection (their summed revive cost).
+// Orders go to the selected living members, never the one the player
+// drives. The squad bar glows for the selected while the menu is open
+// (ui/squad_portraits gf_SquadGlowApply).
+
+const int c_SQO_SELECT = 0;
+const int c_SQO_DEFEND = 1;
+const int c_SQO_ATTACK = 2;
+const int c_SQO_RETREAT = 3;
+const int c_SQO_ASSIST = 4;
+const int c_SQO_REVIVE = 5;
+const int c_SQO_ARCS = 6;
+const fixed c_SQO_DEFEND_R = 4.0;   // a defender idle farther goes back (agent)
+const fixed c_SQO_DANGER_R = 8.0;   // an enemy this near puts an ally in danger (agent)
+const fixed c_SQO_HIT_S = 5.0;      // damage this recent puts an ally in danger (agent)
+// Unit custom value slot: the game time of the unit's last damage + 1
+// (slot 0 is c_HIRE_MARK). 0: never damaged.
+const int c_SQO_HIT_MARK = 1;
+const string c_SQO_WHY_HIRE = "Hire some units first";
+const string c_SQO_WHY_NONE_SELECTED = "No squad member selected";
+
+trigger gt_SquadMenuPick;
+trigger gt_SquadHit;
+trigger gt_SquadMenuFill;
+trigger gt_SquadSelPick;
+trigger gt_SquadSelFill;
+
+int[16][c_RADIAL_MAX_ARCS] gv_squadSelSlot;   // Unit Selection arc -> seat, -1 none
+int[16] gv_squadAim;               // pending area order: c_SQO_DEFEND, c_SQO_ATTACK, -1 none
+bool[16][6] gv_squadDefending;
+point[16][6] gv_squadDefendAt;
+// Tests.
+int[16] gv_squadAimStarts;
+int[16] gv_squadAimDone;
+int[16] gv_squadAimCancels;
+int[16] gv_squadAimMinimap;        // points from a minimap click
+point[16] gv_squadAimAt;
+int[16] gv_squadOrdersSent;        // member orders issued by the menu
+int[16] gv_squadLastOrder;         // the last menu order, -1 none
+unit[16] gv_squadAssistTarget;
+int[16] gv_squadDefendReturns;
+
+bool gf_SquadSeated (int lp_player, int lp_slot) {
+    return UnitIsValid(gv_squadMember[lp_player][lp_slot]) || gv_squadDead[lp_player][lp_slot];
+}
+
+// A selected living member that takes menu orders (R-SQUAD-26).
+bool gf_SquadOrderable (int lp_player, int lp_slot) {
+    unit lv_u = gv_squadMember[lp_player][lp_slot];
+
+    if (!gv_squadSel[lp_player][lp_slot] || gv_squadDead[lp_player][lp_slot] || !UnitIsValid(lv_u) || !UnitIsAlive(lv_u)) {
+        return false;
+    }
+    return !(gv_squadLimited[lp_player] && gv_tPSUNIT[lp_player] == lv_u);
+}
+
+unitgroup gf_SquadOrderGroup (int lp_player) {
+    unitgroup lv_g = UnitGroupEmpty();
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (gf_SquadOrderable(lp_player, lv_i)) {
+            UnitGroupAdd(lv_g, gv_squadMember[lp_player][lv_i]);
+        }
+    }
+    return lv_g;
+}
+
+// The summed revive cost of the selected dead members (R-SQUAD-25).
+int gf_SquadReviveSum (int lp_player, bool lp_gas) {
+    int lv_sum;
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (gv_squadSel[lp_player][lv_i] && gv_squadDead[lp_player][lv_i] && gv_squadType[lp_player][lv_i] != "") {
+            if (lp_gas) {
+                lv_sum += gf_SquadReviveGas(gv_squadLevel[lp_player][lv_i]);
+            }
+            else {
+                lv_sum += gf_SquadReviveMin(gv_squadLevel[lp_player][lv_i]);
+            }
+        }
+    }
+    return lv_sum;
+}
+
+int gf_SquadReviveCount (int lp_player) {
+    int lv_n;
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (gv_squadSel[lp_player][lv_i] && gv_squadDead[lp_player][lv_i] && gv_squadType[lp_player][lv_i] != "") {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+void gf_SquadNotice (int lp_player, string lp_text) {
+    UIDisplayMessage(PlayerGroupSingle(lp_player), c_messageAreaError, StringToText(lp_text));
+}
+
+// Each orderable member, one order; a defend point is kept only for
+// Defend Area.
+void gf_SquadIssue (int lp_player, int lp_kind, order lp_order, point lp_at) {
+    int lv_i;
+
+    gv_squadLastOrder[lp_player] = lp_kind;
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (gf_SquadOrderable(lp_player, lv_i)) {
+            gv_squadDefending[lp_player][lv_i] = lp_kind == c_SQO_DEFEND;
+            gv_squadDefendAt[lp_player][lv_i] = lp_at;
+            UnitIssueOrder(gv_squadMember[lp_player][lv_i], lp_order, c_orderQueueReplace);
+            gv_squadOrdersSent[lp_player] += 1;
+        }
+    }
+}
+
+// Defend Area: an idle defender farther than c_SQO_DEFEND_R goes back.
+void gf_SquadDefendTick (int lp_player) {
+    unit lv_u;
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        lv_u = gv_squadMember[lp_player][lv_i];
+        if (!gv_squadDefending[lp_player][lv_i] || !UnitIsValid(lv_u) || !UnitIsAlive(lv_u) || UnitOrderCount(lv_u) > 0) {
+            continue;
+        }
+        if (DistanceBetweenPoints(UnitGetPosition(lv_u), gv_squadDefendAt[lp_player][lv_i]) > c_SQO_DEFEND_R) {
+            UnitIssueOrder(lv_u, OrderTargetingPoint(AbilityCommand("attack", 0), gv_squadDefendAt[lp_player][lv_i]), c_orderQueueReplace);
+            gv_squadDefendReturns[lp_player] += 1;
+        }
+    }
+}
+
+// R-SQUAD-23: the hero's drop zone, or the start location before a drop.
+point gf_SquadHome (int lp_player) {
+    if (lp_player >= 0 && lp_player < 8 && gv_dropAt[lp_player] != null) {
+        return gv_dropAt[lp_player];
+    }
+    return PlayerStartLocation(lp_player);
+}
+
+// Stamps every damaged unit with the game time (c_SQO_HIT_MARK).
+bool gt_SquadHit_Func (bool testConds, bool runActions) {
+    if (runActions && UnitIsValid(EventUnit())) {
+        UnitSetCustomValue(EventUnit(), c_SQO_HIT_MARK, GameGetMissionTime() + 1.0);
+    }
+    return true;
+}
+
+// Damaged in the last c_SQO_HIT_S game seconds.
+bool gf_SquadHitLately (unit lp_u) {
+    fixed lv_at = UnitGetCustomValue(lp_u, c_SQO_HIT_MARK);
+
+    return lv_at > 0.0 && GameGetMissionTime() + 1.0 - lv_at <= c_SQO_HIT_S;
+}
+
+// R-SQUAD-24: an allied unit or building outside the squad, other than
+// the hero and the scene set pieces (operator 2026-12-16: the Pride of Augustgrad, run
+// 20261216-191238), under attack: damaged in the last c_SQO_HIT_S, or an
+// enemy within c_SQO_DANGER_R. Low life alone is no danger.
+bool gf_SquadInDanger (int lp_player, unit lp_u) {
+    unitgroup lv_foes;
+
+    if (!UnitIsAlive(lp_u) || gf_SquadSlotOf(lp_player, lp_u) >= 0 || lp_u == gv_tPSUNIT[lp_player] || lp_u == gv_squadHero[lp_player]) {
+        return false;
+    }
+    if (UnitGetCustomValue(lp_u, c_SCENE_MARK) > 0.0) {
+        return false;
+    }
+    if (gf_SquadHitLately(lp_u)) {
+        return true;
+    }
+    lv_foes = UnitGroupAlliance(UnitGetOwner(lp_u), c_unitAllianceEnemy, RegionCircle(UnitGetPosition(lp_u), c_SQO_DANGER_R), UnitFilter(0, 0, (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32))), 1);
+    return UnitGroupCount(lv_foes, c_unitCountAlive) > 0;
+}
+
+// The ally in danger nearest the orderable members, null none.
+unit gf_SquadAssistFind (int lp_player) {
+    unitgroup lv_g = gf_SquadOrderGroup(lp_player);
+    unitgroup lv_allies;
+    point lv_from;
+    unit lv_u;
+    unit lv_best;
+    fixed lv_d;
+    fixed lv_bestD = 100000.0;
+    int lv_i;
+
+    if (UnitGroupCount(lv_g, c_unitCountAlive) == 0) {
+        return null;
+    }
+    lv_from = UnitGroupCenterOfGroup(lv_g);
+    lv_allies = UnitGroupAlliance(lp_player, c_unitAllianceAlly, RegionEntireMap(), UnitFilter(0, 0, (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32))), 0);
+    for (lv_i = 1; lv_i <= UnitGroupCount(lv_allies, c_unitCountAll); lv_i += 1) {
+        lv_u = UnitGroupUnit(lv_allies, lv_i);
+        if (!UnitIsValid(lv_u) || !gf_SquadInDanger(lp_player, lv_u)) {
+            continue;
+        }
+        lv_d = DistanceBetweenPoints(lv_from, UnitGetPosition(lv_u));
+        if (lv_d < lv_bestD) {
+            lv_bestD = lv_d;
+            lv_best = lv_u;
+        }
+    }
+    return lv_best;
+}
+
+void gf_SquadAssist (int lp_player) {
+    unit lv_t = gf_SquadAssistFind(lp_player);
+
+    gv_squadAssistTarget[lp_player] = lv_t;
+    if (lv_t == null) {
+        gf_SquadNotice(lp_player, "No ally in danger");
+        return;
+    }
+    gf_SquadIssue(lp_player, c_SQO_ASSIST, OrderTargetingPoint(AbilityCommand("attack", 0), UnitGetPosition(lv_t)), UnitGetPosition(lv_t));
+}
+
+// R-SQUAD-25: every selected dead member, when the sum is affordable.
+void gf_SquadReviveSelected (int lp_player) {
+    int lv_i;
+
+    if (PlayerGetPropertyInt(lp_player, c_playerPropMinerals) < gf_SquadReviveSum(lp_player, false) || PlayerGetPropertyInt(lp_player, c_playerPropVespene) < gf_SquadReviveSum(lp_player, true)) {
+        gf_SquadNotice(lp_player, "Not enough minerals or gas");
+        return;
+    }
+    gv_squadLastOrder[lp_player] = c_SQO_REVIVE;
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (gv_squadSel[lp_player][lv_i] && gv_squadDead[lp_player][lv_i]) {
+            gf_SquadRevive(lp_player, lv_i);
+        }
+    }
+}
+
+bool gt_SquadMenuPick_Func (bool testConds, bool runActions) {
+    int lv_p = gv_radialEvPlayer;
+    int lv_arc = gv_radialEvArc;
+
+    if (!runActions || lv_p < 0 || lv_p >= 16) {
+        return true;
+    }
+    if (lv_arc == c_SQO_DEFEND || lv_arc == c_SQO_ATTACK) {
+        gf_SquadAimStart(lv_p, lv_arc);
+    }
+    else if (lv_arc == c_SQO_RETREAT && gf_SquadHome(lv_p) != null) {
+        gf_SquadIssue(lv_p, c_SQO_RETREAT, OrderTargetingPoint(AbilityCommand("move", 0), gf_SquadHome(lv_p)), gf_SquadHome(lv_p));
+    }
+    else if (lv_arc == c_SQO_ASSIST) {
+        gf_SquadAssist(lv_p);
+    }
+    else if (lv_arc == c_SQO_REVIVE) {
+        gf_SquadReviveSelected(lv_p);
+    }
+    gf_SquadGlowApply(lv_p);
+    return true;
+}
+
+// The top menu per player: who can be ordered, the revive sum.
+bool gt_SquadMenuFill_Func (bool testConds, bool runActions) {
+    int lv_p = gv_radialEvPlayer;
+    int lv_min;
+    int lv_gas;
+    bool lv_any;
+    bool lv_none = true;
+    string lv_why;
+    int lv_i;
+
+    if (!runActions) {
+        return true;
+    }
+    gf_SquadAimCancel(lv_p);
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        lv_any = lv_any || gf_SquadSeated(lv_p, lv_i);
+        lv_none = lv_none && !gf_SquadOrderable(lv_p, lv_i);
+    }
+    // A disabled arc says why when picked (operator 2026-12-16): no hired
+    // member at all, none selected and alive, no home, no dead to revive,
+    // too poor.
+    lv_why = c_SQO_WHY_NONE_SELECTED;
+    if (!lv_any) {
+        lv_why = c_SQO_WHY_HIRE;
+    }
+    gf_RadialShowOffWhy(lv_p, c_SQO_SELECT, !lv_any, c_SQO_WHY_HIRE);
+    for (lv_i = c_SQO_DEFEND; lv_i <= c_SQO_ASSIST; lv_i += 1) {
+        gf_RadialShowOffWhy(lv_p, lv_i, lv_none, lv_why);
+    }
+    // No drop zone and no start location: nowhere to retreat to (agent).
+    if (!lv_none && gf_SquadHome(lv_p) == null) {
+        gf_RadialShowOffWhy(lv_p, c_SQO_RETREAT, true, "No base to retreat to");
+    }
+    lv_min = gf_SquadReviveSum(lv_p, false);
+    lv_gas = gf_SquadReviveSum(lv_p, true);
+    gf_RadialShowCost(lv_p, c_SQO_REVIVE, lv_min, lv_gas);
+    if (!lv_any) {
+        gf_RadialShowOffWhy(lv_p, c_SQO_REVIVE, true, c_SQO_WHY_HIRE);
+    }
+    else if (gf_SquadReviveCount(lv_p) == 0) {
+        gf_RadialShowOffWhy(lv_p, c_SQO_REVIVE, true, "No selected member to revive");
+    }
+    else if (PlayerGetPropertyInt(lv_p, c_playerPropMinerals) < lv_min || PlayerGetPropertyInt(lv_p, c_playerPropVespene) < lv_gas) {
+        gf_RadialShowOffWhy(lv_p, c_SQO_REVIVE, true, "Not enough minerals or gas");
+    }
+    gf_SquadGlowApply(lv_p);
+    return true;
+}
+
+string gf_SquadTypeIcon (int lp_player, string lp_type) {
+    if (CatalogEntryIsValid(c_gameCatalogActor, lp_type)) {
+        return CatalogFieldValueGet(c_gameCatalogActor, lp_type, "UnitIcon", lp_player);
+    }
+    return "";
+}
+
+// Unit Selection (R-SQUAD-20): one toggle per seated member, in seat
+// order, at least 2 arcs (the spare one disabled).
+bool gt_SquadSelFill_Func (bool testConds, bool runActions) {
+    int lv_p = gv_radialEvPlayer;
+    int lv_n;
+    int lv_i;
+
+    if (!runActions) {
+        return true;
+    }
+    for (lv_i = 0; lv_i < c_RADIAL_MAX_ARCS; lv_i += 1) {
+        gv_squadSelSlot[lv_p][lv_i] = -1;
+    }
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (!gf_SquadSeated(lv_p, lv_i)) {
+            continue;
+        }
+        gv_squadSelSlot[lv_p][lv_n] = lv_i;
+        gf_RadialShowText(lv_p, lv_n, gv_squadType[lv_p][lv_i], "");
+        if (UnitIsValid(gv_squadMember[lv_p][lv_i]) && !gv_squadDead[lv_p][lv_i]) {
+            gf_RadialShowIcon(lv_p, lv_n, gf_SqpUnitIcon(lv_p, gv_squadMember[lv_p][lv_i]));
+        }
+        else {
+            gf_RadialShowIcon(lv_p, lv_n, gf_SquadTypeIcon(lv_p, gv_squadType[lv_p][lv_i]));
+        }
+        gf_RadialShowKind(lv_p, lv_n, c_RADIAL_KIND_TOGGLE);
+        gf_RadialShowOn(lv_p, lv_n, gv_squadSel[lv_p][lv_i]);
+        lv_n += 1;
+    }
+    gf_RadialShowArcs(lv_p, lv_n);
+    for (lv_i = lv_n; lv_i < c_RADIAL_MAX_ARCS; lv_i += 1) {
+        gf_RadialShowText(lv_p, lv_i, "", "");
+        gf_RadialShowKind(lv_p, lv_i, c_RADIAL_KIND_ACTION);
+        gf_RadialShowOff(lv_p, lv_i, true);
+    }
+    gf_SquadGlowApply(lv_p);
+    return true;
+}
+
+bool gt_SquadSelPick_Func (bool testConds, bool runActions) {
+    int lv_p = gv_radialEvPlayer;
+    int lv_slot;
+
+    if (!runActions || lv_p < 0 || lv_p >= 16 || gv_radialEvArc < 0) {
+        return true;
+    }
+    lv_slot = gv_squadSelSlot[lv_p][gv_radialEvArc];
+    if (lv_slot >= 0) {
+        gv_squadSel[lv_p][lv_slot] = gv_radialEvOn;
+    }
+    gf_SquadGlowApply(lv_p);
+    return true;
+}
+
+// After gf_RadialInit: the two menus, Tab with hold mode (R-SQUAD-19).
+void gf_SquadOrdersInit () {
+    int lv_p;
+    int lv_i;
+
+    for (lv_p = 0; lv_p < 16; lv_p += 1) {
+        gv_squadAim[lv_p] = -1;
+        gv_squadLastOrder[lv_p] = -1;
+    }
+    gv_squadSelMenu = gf_RadialMenuCreate("Unit Selection", c_SQUAD_SLOTS);
+    gf_RadialMenuFlags(gv_squadSelMenu, true, true, false, true);
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        gf_RadialArcToggle(gv_squadSelMenu, lv_i);
+    }
+    gt_SquadSelPick = TriggerCreate("gt_SquadSelPick_Func");
+    gt_SquadSelFill = TriggerCreate("gt_SquadSelFill_Func");
+    gf_RadialMenuOnPick(gv_squadSelMenu, gt_SquadSelPick);
+    gf_RadialMenuOnFill(gv_squadSelMenu, gt_SquadSelFill);
+
+    gv_squadMenu = gf_RadialMenuCreate("Squad Controls", c_SQO_ARCS);
+    gf_RadialArcSet(gv_squadMenu, c_SQO_SELECT, "Unit Selection", "");
+    gf_RadialArcSub(gv_squadMenu, c_SQO_SELECT, gv_squadSelMenu);
+    gf_RadialArcSet(gv_squadMenu, c_SQO_DEFEND, "Defend Area", "");
+    gf_RadialArcSet(gv_squadMenu, c_SQO_ATTACK, "Attack Area", "");
+    gf_RadialArcSet(gv_squadMenu, c_SQO_RETREAT, "Retreat To Base", "");
+    gf_RadialArcSet(gv_squadMenu, c_SQO_ASSIST, "Assist Allies", "");
+    gf_RadialArcSet(gv_squadMenu, c_SQO_REVIVE, "Revive Selection", "");
+    gt_SquadMenuPick = TriggerCreate("gt_SquadMenuPick_Func");
+    gt_SquadMenuFill = TriggerCreate("gt_SquadMenuFill_Func");
+    gf_RadialMenuOnPick(gv_squadMenu, gt_SquadMenuPick);
+    gf_RadialMenuOnFill(gv_squadMenu, gt_SquadMenuFill);
+    gf_RadialMenuKey(gv_squadMenu, c_keyTab, true);
+
+    gt_SquadHit = TriggerCreate("gt_SquadHit_Func");
+    TriggerAddEventUnitDamaged(gt_SquadHit, null, c_unitDamageTypeAny, c_unitDamageEither, null);
+    gf_SquadAimInit();
+}

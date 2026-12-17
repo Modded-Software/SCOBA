@@ -1,0 +1,266 @@
+// Module: ui/radial_def
+// Radial menu registry (REQ-RADIAL-MENU R-RAD-12 to R-RAD-18). A feature
+// registers its menus at init: gf_RadialMenuCreate, then its arcs and
+// flags. Each arc is an action (the pick closes the menu), a sub-menu
+// (the pick shows the child in place) or a toggle (the pick flips it and
+// the menu stays). A pick runs the menu's pick trigger with
+// gv_radialEvPlayer, gv_radialEvMenu, gv_radialEvArc, gv_radialEvOn set.
+// A menu's fill trigger runs each time the menu is shown, with
+// gv_radialEvPlayer and gv_radialEvMenu set: it may change that player's
+// shown arcs (gf_RadialShow*) from the registered ones.
+
+const int c_RADIAL_KIND_ACTION = 0;
+const int c_RADIAL_KIND_SUB = 1;
+const int c_RADIAL_KIND_TOGGLE = 2;
+
+int gv_rmCount;
+string[c_RADIAL_MENUS] gv_rmName;
+int[c_RADIAL_MENUS] gv_rmArcs;
+// Top menus only: the open key (c_keyNone: a sub-menu) and hold mode.
+int[c_RADIAL_MENUS] gv_rmKey;
+bool[c_RADIAL_MENUS] gv_rmHold;
+// Per menu (R-RAD-13). Bullet time and blur are the top menu's.
+bool[c_RADIAL_MENUS] gv_rmBt;
+bool[c_RADIAL_MENUS] gv_rmDof;
+bool[c_RADIAL_MENUS] gv_rmCost;
+bool[c_RADIAL_MENUS] gv_rmNumbers;
+trigger[c_RADIAL_MENUS] gv_rmPick;
+trigger[c_RADIAL_MENUS] gv_rmFill;
+string[c_RADIAL_MENUS][c_RADIAL_MAX_ARCS] gv_rmLine1;
+string[c_RADIAL_MENUS][c_RADIAL_MAX_ARCS] gv_rmLine2;
+string[c_RADIAL_MENUS][c_RADIAL_MAX_ARCS] gv_rmIcon;
+int[c_RADIAL_MENUS][c_RADIAL_MAX_ARCS] gv_rmKind;
+int[c_RADIAL_MENUS][c_RADIAL_MAX_ARCS] gv_rmChild;
+int[c_RADIAL_MENUS][c_RADIAL_MAX_ARCS] gv_rmMinerals;
+int[c_RADIAL_MENUS][c_RADIAL_MAX_ARCS] gv_rmVespene;
+
+// The arcs shown to each player now: the registered ones, then the fill.
+int[16] gv_radialArcs;
+string[16][c_RADIAL_MAX_ARCS] gv_radialLine1;
+string[16][c_RADIAL_MAX_ARCS] gv_radialLine2;
+string[16][c_RADIAL_MAX_ARCS] gv_radialIcon;
+int[16][c_RADIAL_MAX_ARCS] gv_radialKind;
+int[16][c_RADIAL_MAX_ARCS] gv_radialChild;
+int[16][c_RADIAL_MAX_ARCS] gv_radialMinerals;
+int[16][c_RADIAL_MAX_ARCS] gv_radialVespene;
+bool[16][c_RADIAL_MAX_ARCS] gv_radialOn;    // toggle checked
+bool[16][c_RADIAL_MAX_ARCS] gv_radialOff;   // disabled: dimmed, no pick
+// Why an arc is disabled: shown as the error when it is picked ("" none).
+string[16][c_RADIAL_MAX_ARCS] gv_radialWhy;
+int[16] gv_radialWhyShown;                   // reasons shown (tests)
+string[16] gv_radialWhyLast;                 // the last reason shown (tests)
+// Each player's toggle states, kept between opens.
+bool[16][c_RADIAL_MENUS][c_RADIAL_MAX_ARCS] gv_radialToggled;
+
+// The event of the trigger run last (pick or fill).
+int gv_radialEvPlayer = -1;
+int gv_radialEvMenu = -1;
+int gv_radialEvArc = -1;
+bool gv_radialEvOn;
+
+bool gf_RadialMenuValid (int lp_menu) {
+    return lp_menu >= 0 && lp_menu < gv_rmCount;
+}
+
+bool gf_RadialArcValid (int lp_menu, int lp_arc) {
+    return gf_RadialMenuValid(lp_menu) && lp_arc >= 0 && lp_arc < c_RADIAL_MAX_ARCS;
+}
+
+int gf_RadialArcsClamp (int lp_arcs) {
+    return MinI(MaxI(lp_arcs, c_RADIAL_MIN_ARCS), c_RADIAL_MAX_ARCS);
+}
+
+// A new menu of lp_arcs arcs (2 to 8), all actions, empty names. Defaults:
+// bullet time, blur, cost row and number keys on; no open key. Returns
+// its id, -1 when the registry is full.
+int gf_RadialMenuCreate (string lp_name, int lp_arcs) {
+    int lv_m = gv_rmCount;
+    int lv_i;
+
+    if (lv_m >= c_RADIAL_MENUS) {
+        return -1;
+    }
+    gv_rmCount += 1;
+    gv_rmName[lv_m] = lp_name;
+    gv_rmArcs[lv_m] = gf_RadialArcsClamp(lp_arcs);
+    gv_rmKey[lv_m] = c_keyNone;
+    gv_rmHold[lv_m] = false;
+    gv_rmBt[lv_m] = true;
+    gv_rmDof[lv_m] = true;
+    gv_rmCost[lv_m] = true;
+    gv_rmNumbers[lv_m] = true;
+    gv_rmPick[lv_m] = null;
+    gv_rmFill[lv_m] = null;
+    for (lv_i = 0; lv_i < c_RADIAL_MAX_ARCS; lv_i += 1) {
+        gv_rmLine1[lv_m][lv_i] = "";
+        gv_rmLine2[lv_m][lv_i] = "";
+        gv_rmIcon[lv_m][lv_i] = "";
+        gv_rmKind[lv_m][lv_i] = c_RADIAL_KIND_ACTION;
+        gv_rmChild[lv_m][lv_i] = -1;
+        gv_rmMinerals[lv_m][lv_i] = 0;
+        gv_rmVespene[lv_m][lv_i] = 0;
+    }
+    return lv_m;
+}
+
+void gf_RadialMenuFlags (int lp_menu, bool lp_bt, bool lp_dof, bool lp_cost, bool lp_numbers) {
+    if (!gf_RadialMenuValid(lp_menu)) {
+        return;
+    }
+    gv_rmBt[lp_menu] = lp_bt;
+    gv_rmDof[lp_menu] = lp_dof;
+    gv_rmCost[lp_menu] = lp_cost;
+    gv_rmNumbers[lp_menu] = lp_numbers;
+}
+
+void gf_RadialKeyAdd (int lp_key);  // ui/radial_input
+
+// The key that opens lp_menu as a top menu; lp_hold: a press held
+// c_RADIAL_HOLD_S or more closes it on release.
+void gf_RadialMenuKey (int lp_menu, int lp_key, bool lp_hold) {
+    if (!gf_RadialMenuValid(lp_menu)) {
+        return;
+    }
+    gv_rmKey[lp_menu] = lp_key;
+    gv_rmHold[lp_menu] = lp_hold;
+    gf_RadialKeyAdd(lp_key);
+}
+
+void gf_RadialMenuOnPick (int lp_menu, trigger lp_t) {
+    if (gf_RadialMenuValid(lp_menu)) {
+        gv_rmPick[lp_menu] = lp_t;
+    }
+}
+
+void gf_RadialMenuOnFill (int lp_menu, trigger lp_t) {
+    if (gf_RadialMenuValid(lp_menu)) {
+        gv_rmFill[lp_menu] = lp_t;
+    }
+}
+
+// An arc's two name lines.
+void gf_RadialArcSet (int lp_menu, int lp_arc, string lp_line1, string lp_line2) {
+    if (gf_RadialArcValid(lp_menu, lp_arc)) {
+        gv_rmLine1[lp_menu][lp_arc] = lp_line1;
+        gv_rmLine2[lp_menu][lp_arc] = lp_line2;
+    }
+}
+
+void gf_RadialArcCost (int lp_menu, int lp_arc, int lp_minerals, int lp_vespene) {
+    if (gf_RadialArcValid(lp_menu, lp_arc)) {
+        gv_rmMinerals[lp_menu][lp_arc] = lp_minerals;
+        gv_rmVespene[lp_menu][lp_arc] = lp_vespene;
+    }
+}
+
+void gf_RadialArcSub (int lp_menu, int lp_arc, int lp_child) {
+    if (gf_RadialArcValid(lp_menu, lp_arc) && gf_RadialMenuValid(lp_child)) {
+        gv_rmKind[lp_menu][lp_arc] = c_RADIAL_KIND_SUB;
+        gv_rmChild[lp_menu][lp_arc] = lp_child;
+    }
+}
+
+void gf_RadialArcToggle (int lp_menu, int lp_arc) {
+    if (gf_RadialArcValid(lp_menu, lp_arc)) {
+        gv_rmKind[lp_menu][lp_arc] = c_RADIAL_KIND_TOGGLE;
+    }
+}
+
+// An icon in place of the name lines.
+void gf_RadialArcIcon (int lp_menu, int lp_arc, string lp_icon) {
+    if (gf_RadialArcValid(lp_menu, lp_arc)) {
+        gv_rmIcon[lp_menu][lp_arc] = lp_icon;
+    }
+}
+
+bool gf_RadialShowValid (int lp_player, int lp_arc) {
+    return lp_player >= 0 && lp_player < 16 && lp_arc >= 0 && lp_arc < c_RADIAL_MAX_ARCS;
+}
+
+// The registered arcs of lp_menu, as shown to lp_player before the fill.
+void gf_RadialShowFromDef (int lp_player, int lp_menu) {
+    int lv_i;
+
+    gv_radialArcs[lp_player] = gv_rmArcs[lp_menu];
+    for (lv_i = 0; lv_i < c_RADIAL_MAX_ARCS; lv_i += 1) {
+        gv_radialLine1[lp_player][lv_i] = gv_rmLine1[lp_menu][lv_i];
+        gv_radialLine2[lp_player][lv_i] = gv_rmLine2[lp_menu][lv_i];
+        gv_radialIcon[lp_player][lv_i] = gv_rmIcon[lp_menu][lv_i];
+        gv_radialKind[lp_player][lv_i] = gv_rmKind[lp_menu][lv_i];
+        gv_radialChild[lp_player][lv_i] = gv_rmChild[lp_menu][lv_i];
+        gv_radialMinerals[lp_player][lv_i] = gv_rmMinerals[lp_menu][lv_i];
+        gv_radialVespene[lp_player][lv_i] = gv_rmVespene[lp_menu][lv_i];
+        gv_radialOn[lp_player][lv_i] = gv_radialToggled[lp_player][lp_menu][lv_i];
+        gv_radialOff[lp_player][lv_i] = false;
+        gv_radialWhy[lp_player][lv_i] = "";
+    }
+}
+
+// The fill API: called from a menu's fill trigger.
+void gf_RadialShowArcs (int lp_player, int lp_arcs) {
+    if (lp_player >= 0 && lp_player < 16) {
+        gv_radialArcs[lp_player] = gf_RadialArcsClamp(lp_arcs);
+    }
+}
+
+void gf_RadialShowText (int lp_player, int lp_arc, string lp_line1, string lp_line2) {
+    if (gf_RadialShowValid(lp_player, lp_arc)) {
+        gv_radialLine1[lp_player][lp_arc] = lp_line1;
+        gv_radialLine2[lp_player][lp_arc] = lp_line2;
+    }
+}
+
+void gf_RadialShowIcon (int lp_player, int lp_arc, string lp_icon) {
+    if (gf_RadialShowValid(lp_player, lp_arc)) {
+        gv_radialIcon[lp_player][lp_arc] = lp_icon;
+    }
+}
+
+void gf_RadialShowCost (int lp_player, int lp_arc, int lp_minerals, int lp_vespene) {
+    if (gf_RadialShowValid(lp_player, lp_arc)) {
+        gv_radialMinerals[lp_player][lp_arc] = lp_minerals;
+        gv_radialVespene[lp_player][lp_arc] = lp_vespene;
+    }
+}
+
+void gf_RadialShowKind (int lp_player, int lp_arc, int lp_kind) {
+    if (gf_RadialShowValid(lp_player, lp_arc)) {
+        gv_radialKind[lp_player][lp_arc] = lp_kind;
+    }
+}
+
+// A toggle's state: shown now and kept for the next show.
+void gf_RadialShowOn (int lp_player, int lp_arc, bool lp_on) {
+    if (gf_RadialShowValid(lp_player, lp_arc)) {
+        gv_radialOn[lp_player][lp_arc] = lp_on;
+        if (gf_RadialMenuValid(gv_radialMenu[lp_player])) {
+            gv_radialToggled[lp_player][gv_radialMenu[lp_player]][lp_arc] = lp_on;
+        }
+    }
+}
+
+void gf_RadialShowOff (int lp_player, int lp_arc, bool lp_off) {
+    if (gf_RadialShowValid(lp_player, lp_arc)) {
+        gv_radialOff[lp_player][lp_arc] = lp_off;
+    }
+}
+
+// A disabled arc with its reason: picking it shows lp_why as the error.
+void gf_RadialShowOffWhy (int lp_player, int lp_arc, bool lp_off, string lp_why) {
+    gf_RadialShowOff(lp_player, lp_arc, lp_off);
+    if (gf_RadialShowValid(lp_player, lp_arc)) {
+        gv_radialWhy[lp_player][lp_arc] = lp_why;
+    }
+}
+
+// Runs lp_t with the event set; waits for it, so the event stays valid.
+void gf_RadialRun (trigger lp_t, int lp_player, int lp_menu, int lp_arc, bool lp_on) {
+    if (lp_t == null) {
+        return;
+    }
+    gv_radialEvPlayer = lp_player;
+    gv_radialEvMenu = lp_menu;
+    gv_radialEvArc = lp_arc;
+    gv_radialEvOn = lp_on;
+    TriggerExecute(lp_t, true, true);
+}

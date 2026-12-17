@@ -326,6 +326,50 @@
         <Model value="WaterSplashLarge"/>
         <Scale value="0.600000"/>
     </CActorModel>
+    <!-- Hero jump in water (REQ-JUMP R-JUMP-8, operator 2026-12-16: water
+         variants as the footfalls): one splash at the jump start, one per
+         leg and a ripple at the touchdown, instead of the dust
+         (systems/jump.galaxy gf_JumpSplash). Built as the footfall
+         splashes (scripts/footfall/build.py), which render: created by the
+         hero actor, held where made, dropped to the water surface. Free
+         actors at a point did not show. Sizes: the agent's, about the small
+         footfalls' 0.75 to 0.9. -->
+    <CActorSiteOpLocalOffset id="SOpScobaJumpHere">
+        <HoldPosition value="1"/>
+        <HoldRotation value="1"/>
+    </CActorSiteOpLocalOffset>
+    <CActorSiteOpLocalOffset id="SOpScobaJumpLegL">
+        <HoldPosition value="1"/>
+        <HoldRotation value="1"/>
+        <LocalOffset value="-0.200000,0.000000,0.000000"/>
+    </CActorSiteOpLocalOffset>
+    <CActorSiteOpLocalOffset id="SOpScobaJumpLegR">
+        <HoldPosition value="1"/>
+        <HoldRotation value="1"/>
+        <LocalOffset value="0.200000,0.000000,0.000000"/>
+    </CActorSiteOpLocalOffset>
+    <!-- Jump start: the stock light splash at 1.0 (operator 2026-12-16:
+         smaller; it was WaterSplashLarge at 0.9). -->
+    <CActorModel id="ScobaJumpSplash" parent="ModelAnimationStyleOneShotUNIT">
+        <Model value="ScobaJumpSplashLight"/>
+        <HostSiteOps Ops="SOpScobaJumpHere SOpHigherOfTerrainAndWater"/>
+        <Scale value="1.000000"/>
+    </CActorModel>
+    <CActorModel id="ScobaJumpSplashL" parent="ModelAnimationStyleOneShotUNIT">
+        <Model value="ScobaJumpSplash"/>
+        <HostSiteOps Ops="SOpScobaJumpLegL SOpHigherOfTerrainAndWater"/>
+        <Scale value="0.800000"/>
+    </CActorModel>
+    <CActorModel id="ScobaJumpSplashR" parent="ModelAnimationStyleOneShotUNIT">
+        <Model value="ScobaJumpSplash"/>
+        <HostSiteOps Ops="SOpScobaJumpLegR SOpHigherOfTerrainAndWater"/>
+        <Scale value="0.800000"/>
+    </CActorModel>
+    <CActorModel id="ScobaJumpRipple" parent="ModelAnimationStyleOneShotUNIT">
+        <Model value="ScobaJumpRipple"/>
+        <HostSiteOps Ops="SOpScobaJumpHere SOpHigherOfTerrainAndWater"/>
+        <Scale value="1.000000"/>
+    </CActorModel>
     <!-- Grenade flight path dot (REQ-WEAPONS R-WPN-57): a small persistent
          marker the script places along the throw arc and moves with the aim.
          systems/upgrades/grenade.galaxy creates and destroys it. -->

@@ -179,23 +179,27 @@ def _check_open(checks: Checks) -> None:
 
 
 def _check_costs(checks: Checks, s: str) -> None:
-    """Cost rows: the wallet's resource icon and number, no words
-    (operator 2026-12-15). Arc 0 minerals, arc 2 both, arc 3 gas."""
-    checks.raw(s, "", ("cost0", "cost2", "cost3"))
-    for key, icons, numbers in (
-        ("cost0", (MINERAL_ICON,), ("150",)),
-        ("cost2", (MINERAL_ICON, GAS_ICON), ("200", "50")),
-        ("cost3", (GAS_ICON,), ("75",)),
-    ):
+    """Negative: with no dead member no Squad Controls arc shows a cost
+    (only Revive has one, R-SQUAD-26)."""
+    keys = tuple(f"cost{i}" for i in range(6))
+    checks.raw(s, "", keys)
+    for key in keys:
         text = checks.text(s, "", key) or ""
-        bare = re.sub(r"<[^>]*>", "", text)
-        ok = (
-            all(icon in text for icon in icons)
-            and bare.split() == list(numbers)
-            # Negative: no letters outside the icon tags.
-            and not re.search(r"[A-Za-z]", bare)
-        )
-        _report(checks, f"{s} {key} icon and number only", ok, f"text={text!r}")
+        _report(checks, f"{s} {key} empty", text == "", f"text={text!r}")
+
+
+def cost_row(checks: Checks, s: str, key: str, icons: tuple[str, ...], numbers: tuple[str, ...]) -> None:
+    """A cost row: the wallet's resource icon and number, no words
+    (operator 2026-12-15)."""
+    text = checks.text(s, "", key) or ""
+    bare = re.sub(r"<[^>]*>", "", text)
+    ok = (
+        all(icon in text for icon in icons)
+        and bare.split() == list(numbers)
+        # Negative: no letters outside the icon tags.
+        and not re.search(r"[A-Za-z]", bare)
+    )
+    _report(checks, f"{s} {key} icon and number only", ok, f"text={text!r}")
 
 
 def _check_close_space(checks: Checks) -> None:
@@ -319,14 +323,35 @@ def _check_aim(checks: Checks) -> None:
     checks.true(s, "", "open")
     # Negative (R-RAD-5): the mouse moves turned no camera.
     _camera_still(checks, "p_open", s)
+    _check_click(checks)
+
+
+def _check_click(checks: Checks) -> None:
+    raw = PICK_RAW
+    s = "p_refused"
+    checks.raw(s, "", (*raw, "pickRefused", "off"))
+    # Negative (R-RAD-17): a click on the disabled Revive arc picks nothing.
+    checks.true(s, "", "came")
+    checks.eq(s, "", "pickRefused", 1)
+    checks.eq(s, "", "off", "000001")
+    # Operator 2026-12-16: the disabled arc's labels stay 100 % white.
+    checks.eq(s, "", "white", "111111")
+    checks.true(s, "", "open")
+    checks.eq(s, "", "picks", 0)
 
     s = "p_pick"
-    checks.raw(s, "", (*raw, "clickX", "clickY", "swallow", "heroOrders", "heroOrder", "heroX100", "heroY100"))
+    raw_pick = ("clickX", "clickY", "swallow", "heroOrders", "heroOrder", "heroX100", "heroY100")
+    checks.raw(s, "", (*raw, *raw_pick, "order0", "order1", "ordersSent", "lastOrder"))
     checks.true(s, "", "came")
     # 0.5 s after the close: the menu DOF is still fading out (R-DOF-9).
     _closed(checks, s, faded=False)
-    checks.eq(s, "", "picked", 5)
+    checks.eq(s, "", "picked", 3)
     checks.eq(s, "", "picks", 1)
+    # Retreat To Base: both members move (R-SQUAD-23).
+    checks.eq(s, "", "lastOrder", 3)
+    checks.eq(s, "", "ordersSent", 2)
+    checks.eq(s, "", "order0", "move")
+    checks.eq(s, "", "order1", "move")
     checks.eq(s, "", "byPick", 1)
     checks.eq(s, "", "lastClose", BY_PICK)
     checks.false(s, "", "swallow")
@@ -338,7 +363,7 @@ def _check_aim(checks: Checks) -> None:
     s = "p_after"
     checks.raw(s, "", raw)
     checks.eq(s, "", "picks", 1)
-    checks.eq(s, "", "picked", 5)
+    checks.eq(s, "", "picked", 3)
     checks.eq(s, "", "opens", 1)
     _closed(checks, s)
     _check_bold(checks)

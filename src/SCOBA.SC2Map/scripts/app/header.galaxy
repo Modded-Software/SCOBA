@@ -1,6 +1,7 @@
 // Module: header
 string gf_BtSound (string lp_sound);
-void gf_BtSoundOnHero (string lp_sound, int lp_player, unit lp_hero, fixed lp_height);
+void gf_BtSoundOnHero (string lp_sound, int lp_player, unit lp_hero, fixed lp_height, fixed lp_volume);
+fixed gf_BtDofMix ();  // systems/time/bullet_time: the DOF ramp, 0..1
 void gf_InitializeLevelingInterface ();
 void gf_MoveLogMarkDeep (string lp_state);
 void gf_PanelCloseButtonsCreate ();

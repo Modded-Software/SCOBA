@@ -37,6 +37,9 @@ const int c_BASE_GAS_MAX = 48;           // gas buildings with a crew at one tim
 
 // Unit custom value index set to 1 on a hired unit (systems/hire).
 const int c_HIRE_MARK = 0;
+// Index 1: systems/squad/squad_orders c_SQO_HIT_MARK. Index 2 set to 1 on
+// a scene set piece (systems/visual_tuning gf_HoldType): Assist skips it.
+const int c_SCENE_MARK = 2;
 
 int gv_baseAiExcluded;                   // gf_BaseAiExclude calls (tests read it)
 bool[c_BASE_AI_PLAYERS] gv_baseAiStarted;

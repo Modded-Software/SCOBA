@@ -48,6 +48,13 @@ int[16] gv_sqpReplaceCancel;
 int[16] gv_sqpKickDlg;
 int[16][8] gv_sqpKickBtn;
 int[16] gv_sqpKickCancel;
+// R-SQUAD-21: a glow behind each seat, shown for a selected member while
+// the Squad Controls menu is open; the state last sent.
+const int c_SQP_Z_GLOW = 513;
+const int c_SQP_GLOW = 6;              // UI units round the button
+const fixed c_SQP_GLOW_TRANSP = 25.0;
+int[16][6] gv_sqpGlow;
+bool[16][6] gv_sqpGlowOn;
 trigger gt_SquadPortraitsClick;
 
 string gf_SqpUnitIcon (int lp_player, unit lp_u) {
@@ -79,6 +86,8 @@ void gf_SquadPortraitsCreate (int lp_player) {
     for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
         lv_y = 4 + lv_i * c_SQP_STEP;
         lv_mid = (c_SQP_SIZE - c_SQP_PLUS_W) / 2;
+        gv_sqpGlow[lp_player][lv_i] = gf_SqpBar(lp_player, c_SQP_SIZE + c_SQP_GLOW, c_SQP_SIZE + c_SQP_GLOW, 4 - c_SQP_GLOW / 2, lv_y - c_SQP_GLOW / 2, Color(100, 82, 20), c_SQP_Z_GLOW, c_SQP_GLOW_TRANSP);
+        DialogControlSetVisible(gv_sqpGlow[lp_player][lv_i], lv_one, false);
         // A dark backing under every seat: the unhovered button has a face.
         gf_SqpBar(lp_player, c_SQP_SIZE - 4, c_SQP_SIZE - 4, 6, lv_y + 2, Color(4, 8, 6), c_SQP_Z_BACK, c_SQP_BACK_TRANSP);
         // The button keeps its default border and hover; the icon and the
@@ -237,6 +246,25 @@ void gf_SquadPortraitsApply (int lp_player) {
         if (lv_icon != "") {
             libNtve_gf_SetDialogItemImage(gv_sqpIconCtl[lp_player][lv_i], lv_icon, lv_one);
             libNtve_gf_SetDialogItemColor(gv_sqpIconCtl[lp_player][lv_i], lv_color, lv_one);
+        }
+    }
+}
+
+// R-SQUAD-21: written only when a seat's glow changes.
+void gf_SquadGlowApply (int lp_player) {
+    playergroup lv_one = PlayerGroupSingle(lp_player);
+    bool lv_menu = gf_RadialRootOpen(lp_player, gv_squadMenu);
+    bool lv_on;
+    int lv_i;
+
+    if (gv_sqpDlg[lp_player] == c_invalidDialogId) {
+        return;
+    }
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        lv_on = lv_menu && gv_squadSel[lp_player][lv_i] && (UnitIsValid(gv_squadMember[lp_player][lv_i]) || gv_squadDead[lp_player][lv_i]);
+        if (lv_on != gv_sqpGlowOn[lp_player][lv_i]) {
+            gv_sqpGlowOn[lp_player][lv_i] = lv_on;
+            DialogControlSetVisible(gv_sqpGlow[lp_player][lv_i], lv_one, lv_on);
         }
     }
 }

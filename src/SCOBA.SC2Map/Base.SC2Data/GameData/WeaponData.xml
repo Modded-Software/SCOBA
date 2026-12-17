@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="us-ascii"?>
 <Catalog>
+    <!-- Auto Turret range 3x the stock 6 (operator 2026-12-16): the unit
+         scale profile gives the map's structures 3x range (R-USC-31), the
+         Missile Turret too; the map turrets were left out (R-USC-30). -->
     <CWeaponLegacy id="AutoTurret">
         <Period value="1"/>
+        <Range value="18"/>
+        <MinScanRange value="18"/>
+    </CWeaponLegacy>
+    <!-- Perdition Turret flamethrower 2x (operator 2026-12-16): range and
+         scan 4 -> 8. Its damage line and flames: EffectData.xml and
+         ModelData.xml. -->
+    <CWeaponLegacy id="PerditionTurretFlamethrower">
+        <Range value="8"/>
+        <MinScanRange value="8"/>
     </CWeaponLegacy>
     <CWeaponLegacy id="BrakkClaws">
         <Range value="0.3"/>

@@ -1,0 +1,423 @@
+// Radial menu engine and Squad Controls tests (REQ-RADIAL-MENU R-RAD-12
+// to 18, REQ-SQUAD R-SQUAD-19 to 26). Groups: nav (direct calls), back
+// (host clicks, right click and Space), squad (direct calls), area (the
+// targeting cursor, host clicks). Shared helpers: galaxy/bullet/radial.
+
+// Two test menus: A has 3 arcs (sub-menu, toggle, action with a cost), no
+// bullet time, no blur, no number keys, key F8. B has 8 actions, arc 7
+// disabled by its fill.
+int gv_rtMenuA = -1;
+int gv_rtMenuB = -1;
+int gv_rtCalls;
+int gv_rtLastArc = -1;
+int gv_rtLastMenu = -1;
+bool gv_rtLastOn;
+int gv_rtFills;
+trigger gt_RtPick;
+trigger gt_RtFillB;
+bool gf_RtWaitSubs (int lp_n, fixed lp_s);   // below
+bool gf_RtWaitBacks (int lp_n, fixed lp_s);
+
+bool gt_RtPick_Func (bool testConds, bool runActions) {
+    gv_rtCalls += 1;
+    gv_rtLastArc = gv_radialEvArc;
+    gv_rtLastMenu = gv_radialEvMenu;
+    gv_rtLastOn = gv_radialEvOn;
+    return true;
+}
+
+bool gt_RtFillB_Func (bool testConds, bool runActions) {
+    gv_rtFills += 1;
+    gf_RadialShowOff(gv_radialEvPlayer, 7, true);
+    return true;
+}
+
+void gf_RtMenusMake () {
+    int lv_i;
+
+    if (gv_rtMenuA >= 0) {
+        return;
+    }
+    gt_RtPick = TriggerCreate("gt_RtPick_Func");
+    gt_RtFillB = TriggerCreate("gt_RtFillB_Func");
+    gv_rtMenuB = gf_RadialMenuCreate("Test B", 8);
+    for (lv_i = 0; lv_i < 8; lv_i += 1) {
+        gf_RadialArcSet(gv_rtMenuB, lv_i, "Bee", "Arc");
+    }
+    gf_RadialMenuOnPick(gv_rtMenuB, gt_RtPick);
+    gf_RadialMenuOnFill(gv_rtMenuB, gt_RtFillB);
+    gv_rtMenuA = gf_RadialMenuCreate("Test A", 3);
+    gf_RadialMenuFlags(gv_rtMenuA, false, false, true, false);
+    gf_RadialArcSet(gv_rtMenuA, 0, "Sub", "Menu");
+    gf_RadialArcSub(gv_rtMenuA, 0, gv_rtMenuB);
+    gf_RadialArcSet(gv_rtMenuA, 1, "Tog", "Gle");
+    gf_RadialArcToggle(gv_rtMenuA, 1);
+    gf_RadialArcSet(gv_rtMenuA, 2, "Act", "Ion");
+    gf_RadialArcCost(gv_rtMenuA, 2, 75, 0);
+    gf_RadialMenuOnPick(gv_rtMenuA, gt_RtPick);
+    gf_RadialMenuKey(gv_rtMenuA, c_keyF8, false);
+}
+
+string gf_RtFlag (bool lp_on) {
+    if (lp_on) {
+        return "1";
+    }
+    return "0";
+}
+
+// The engine's text color of a label for player 1: 100 % white.
+bool gf_RtWhite (int lp_ctl) {
+    color lv_c = DialogControlGetPropertyAsColor(lp_ctl, c_triggerControlPropertyColor, 1);
+
+    return ColorGetComponent(lv_c, c_colorComponentRed) >= 99.0 && ColorGetComponent(lv_c, c_colorComponentGreen) >= 99.0 && ColorGetComponent(lv_c, c_colorComponentBlue) >= 99.0;
+}
+
+// The shown menu: one flag per slot (8), turns and costs of shown arcs.
+void gf_RtSnapArcs (string lp_s) {
+    string lv_vis = "";
+    string lv_key = "";
+    string lv_box = "";
+    string lv_icon = "";
+    string lv_on = "";
+    string lv_off = "";
+    string lv_turn = "";
+    string lv_white = "";
+    bool lv_shown = DialogIsVisible(gv_radialDialog, 1);
+    int lv_i;
+
+    // A control of a hidden dialog has no visibility to read (ScriptError
+    // of run 2026-12-16 18.57.13): the flags read "-" while it is hidden.
+    for (lv_i = 0; lv_i < c_RADIAL_MAX_ARCS; lv_i += 1) {
+        if (lv_shown) {
+            lv_vis = lv_vis + gf_RtFlag(DialogControlIsVisible(gv_radialArcCtl[lv_i], 1));
+            lv_key = lv_key + gf_RtFlag(DialogControlIsVisible(gv_radialKeyCtl[lv_i], 1));
+            lv_box = lv_box + gf_RtFlag(DialogControlIsVisible(gv_radialBoxCtl[lv_i], 1));
+            lv_icon = lv_icon + gf_RtFlag(DialogControlIsVisible(gv_radialIconCtl[lv_i], 1));
+        }
+        else {
+            lv_vis = lv_vis + "-";
+            lv_key = lv_key + "-";
+            lv_box = lv_box + "-";
+            lv_icon = lv_icon + "-";
+        }
+        if (lv_i < gv_radialArcs[1]) {
+            if (lv_shown) {
+                lv_white = lv_white + gf_RtFlag(gf_RtWhite(gv_radialNameCtl[lv_i]) && gf_RtWhite(gv_radialCostCtl[lv_i]));
+            }
+            lv_on = lv_on + gf_RtFlag(gv_radialOn[1][lv_i]);
+            lv_off = lv_off + gf_RtFlag(gv_radialOff[1][lv_i]);
+            lv_turn = lv_turn + IntToString(gv_radialArcTurn[1][lv_i]) + " ";
+            BankValueSetFromString(gv_dbgBank, lp_s, "cost" + IntToString(lv_i), gv_radialCostText[1][lv_i]);
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "arcs", gv_radialArcs[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "menu", gv_radialMenu[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "root", gv_radialRoot[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "depth", gv_radialDepth[1]);
+    BankValueSetFromString(gv_dbgBank, lp_s, "image", gv_radialArcImage[1]);
+    BankValueSetFromString(gv_dbgBank, lp_s, "arcVis", lv_vis);
+    BankValueSetFromString(gv_dbgBank, lp_s, "keyVis", lv_key);
+    BankValueSetFromString(gv_dbgBank, lp_s, "boxVis", lv_box);
+    BankValueSetFromString(gv_dbgBank, lp_s, "iconVis", lv_icon);
+    BankValueSetFromString(gv_dbgBank, lp_s, "on", lv_on);
+    BankValueSetFromString(gv_dbgBank, lp_s, "off", lv_off);
+    BankValueSetFromString(gv_dbgBank, lp_s, "turns", lv_turn);
+    BankValueSetFromString(gv_dbgBank, lp_s, "white", lv_white);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "pickRefused", gv_radialPickRefused[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "subs", gv_radialSubs[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "backs", gv_radialBacks[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "byBack", gv_radialCloses[1][c_RADIAL_BY_BACK]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "calls", gv_rtCalls);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "lastArc", gv_rtLastArc);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "lastMenu", gv_rtLastMenu);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "lastOn", gv_rtLastOn);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "fills", gv_rtFills);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "menuA", gv_rtMenuA);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "menuB", gv_rtMenuB);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "menuSquad", gv_squadMenu);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "menuSel", gv_squadSelMenu);
+}
+
+void gf_RtSquadClear () {
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (UnitIsValid(gv_squadMember[1][lv_i])) {
+            UnitRemove(gv_squadMember[1][lv_i]);
+        }
+        gv_squadMember[1][lv_i] = null;
+        gv_squadDead[1][lv_i] = false;
+        gv_squadType[1][lv_i] = "";
+        gv_squadLevel[1][lv_i] = 0;
+        gv_squadSel[1][lv_i] = false;
+        gv_squadDefending[1][lv_i] = false;
+    }
+    gv_squadOpen[1] = c_SQUAD_OPEN_START;
+    gv_squadAim[1] = -1;
+    gv_squadAimStarts[1] = 0;
+    gv_squadAimDone[1] = 0;
+    gv_squadDefendReturns[1] = 0;
+    gv_squadAssistTarget[1] = null;
+}
+
+// lp_n hired Marines join, 3 apart behind the anchor (seats open first).
+void gf_RtSquadMake (int lp_n) {
+    unit lv_u;
+    int lv_i;
+
+    // The test hero lands by no pod: its drop zone is set here (Retreat).
+    gv_dropAt[1] = PointWithOffset(gv_dbgAnchor, 0.0, -12.0);
+    gv_squadOpen[1] = MaxI(gv_squadOpen[1], lp_n);
+    for (lv_i = 0; lv_i < lp_n; lv_i += 1) {
+        UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, 1, PointWithOffset(gv_dbgAnchor, -4.0, IntToFixed(lv_i) * 3.0 - 3.0), 0.0);
+        lv_u = UnitLastCreated();
+        UnitSetCustomValue(lv_u, c_HIRE_MARK, 1.0);
+        gf_SquadJoin(1, lv_u);
+    }
+    Wait(0.2, c_timeGame);
+}
+
+string gf_RtOrderOf (unit lp_u) {
+    if (!UnitIsValid(lp_u) || UnitOrderCount(lp_u) == 0) {
+        return "";
+    }
+    return AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(lp_u, 0)));
+}
+
+// A point as x10 values; "<tag>Null" is 1 when there is none.
+void gf_RtSnapPoint (string lp_s, string lp_tag, point lp_at) {
+    BankValueSetFromFlag(gv_dbgBank, lp_s, lp_tag + "Null", lp_at == null);
+    if (lp_at == null) {
+        return;
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "X10", FixedToInt(PointGetX(lp_at) * 10.0));
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_tag + "Y10", FixedToInt(PointGetY(lp_at) * 10.0));
+}
+
+// Per seat: selected, dead, valid, order, glow; the menu's order counters.
+void gf_RtSnapSquad (string lp_s) {
+    string lv_k;
+    unit lv_u;
+    point lv_at;
+    int lv_i;
+
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        lv_k = IntToString(lv_i);
+        lv_u = gv_squadMember[1][lv_i];
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "sel" + lv_k, gv_squadSel[1][lv_i]);
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "dead" + lv_k, gv_squadDead[1][lv_i]);
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "alive" + lv_k, UnitIsValid(lv_u) && UnitIsAlive(lv_u));
+        BankValueSetFromString(gv_dbgBank, lp_s, "order" + lv_k, gf_RtOrderOf(lv_u));
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "glow" + lv_k, DialogControlIsVisible(gv_sqpGlow[1][lv_i], 1));
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "defending" + lv_k, gv_squadDefending[1][lv_i]);
+        if (UnitIsValid(lv_u) && UnitOrderCount(lv_u) > 0) {
+            lv_at = OrderGetTargetPosition(UnitOrder(lv_u, 0));
+            if (lv_at != null) {
+                BankValueSetFromInt(gv_dbgBank, lp_s, "orderX10_" + lv_k, FixedToInt(PointGetX(lv_at) * 10.0));
+                BankValueSetFromInt(gv_dbgBank, lp_s, "orderY10_" + lv_k, FixedToInt(PointGetY(lv_at) * 10.0));
+            }
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ordersSent", gv_squadOrdersSent[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "lastOrder", gv_squadLastOrder[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "aimStarts", gv_squadAimStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "aimDone", gv_squadAimDone[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "aim", gv_squadAim[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "defendReturns", gv_squadDefendReturns[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "assistValid", UnitIsValid(gv_squadAssistTarget[1]));
+    if (UnitIsValid(gv_squadAssistTarget[1])) {
+        lv_u = gv_squadAssistTarget[1];
+        BankValueSetFromString(gv_dbgBank, lp_s, "assistType", UnitGetType(lv_u));
+        BankValueSetFromInt(gv_dbgBank, lp_s, "assistOwner", UnitGetOwner(lv_u));
+        BankValueSetFromInt(gv_dbgBank, lp_s, "assistLife", FixedToInt(UnitGetPropertyFixed(lv_u, c_unitPropLife, c_unitPropCurrent)));
+        BankValueSetFromInt(gv_dbgBank, lp_s, "assistLifeMax", FixedToInt(UnitGetPropertyFixed(lv_u, c_unitPropLifeMax, c_unitPropCurrent)));
+        BankValueSetFromInt(gv_dbgBank, lp_s, "assistFoes", UnitGroupCount(UnitGroupAlliance(UnitGetOwner(lv_u), c_unitAllianceEnemy, RegionCircle(UnitGetPosition(lv_u), 8.0), null, 0), c_unitCountAlive));
+        gf_RtSnapPoint(lp_s, "assistAt", UnitGetPosition(lv_u));
+        BankValueSetFromInt(gv_dbgBank, lp_s, "assistHit100", FixedToInt(UnitGetCustomValue(lv_u, c_SQO_HIT_MARK) * 100.0));
+        BankValueSetFromInt(gv_dbgBank, lp_s, "now100", FixedToInt(GameGetMissionTime() * 100.0));
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "minerals", PlayerGetPropertyInt(1, c_playerPropMinerals));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "gas", PlayerGetPropertyInt(1, c_playerPropVespene));
+    BankValueSetFromInt(gv_dbgBank, lp_s, "revives", gv_squadRevives[1]);
+    gf_RtSnapPoint(lp_s, "home", gf_SquadHome(1));
+    gf_RtSnapPoint(lp_s, "aimAt", gv_squadAimAt[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "heroOrders", UnitOrderCount(gv_tPSUNIT[1]));
+    BankSave(gv_dbgBank);
+}
+
+void gf_RtSnapAll (string lp_s) {
+    gf_RtSnap(lp_s);
+    gf_RtSnapSquad(lp_s);
+}
+
+// Direct calls: layout for 3 and 8 arcs, flags, toggle, sub-menu, a
+// disabled arc, back, the toggle kept between opens, an action.
+void gf_RtNav () {
+    gf_RtReset("n_reset");
+    gf_RtMenusMake();
+    gv_rtCalls = 0;
+    gv_rtLastArc = -1;
+    gv_radialToggled[1][gv_rtMenuA][1] = false;
+    BankValueSetFromFlag(gv_dbgBank, "n_open", "opened", gf_RadialOpenMenu(1, gv_rtMenuA));
+    gf_RtSnap("n_open");
+    // Number keys are off on A (negative).
+    BankValueSetFromFlag(gv_dbgBank, "n_num", "took", gf_RadialNumberPick(1, 2));
+    gf_RtSnap("n_num");
+    gf_RadialPickArc(1, 1, c_RADIAL_BY_PICK);
+    gf_RtSnap("n_tog1");
+    gf_RadialPickArc(1, 1, c_RADIAL_BY_PICK);
+    gf_RtSnap("n_tog2");
+    gf_RadialPickArc(1, 0, c_RADIAL_BY_PICK);
+    gf_RtSnap("n_sub");
+    BankValueSetFromFlag(gv_dbgBank, "n_off", "took", gf_RadialPickArc(1, 7, c_RADIAL_BY_PICK));
+    gf_RtSnap("n_off");
+    gf_RadialBack(1, c_RADIAL_BY_BACK);
+    gf_RtSnap("n_back");
+    gf_RadialPickArc(1, 1, c_RADIAL_BY_PICK);
+    gf_RadialBack(1, c_RADIAL_BY_BACK);
+    gf_RtSnap("n_close");
+    gf_RadialOpenMenu(1, gv_rtMenuA);
+    gf_RtSnap("n_again");
+    gf_RadialPickArc(1, 2, c_RADIAL_BY_PICK);
+    gf_RtSnap("n_act");
+}
+
+// Host: F8 opens A; a click on arc 0 shows B; right click back to A;
+// right click closes. F8, click arc 0, Space back, Space closes.
+void gf_RtBack () {
+    gf_RtReset("b_reset");
+    gf_RtMenusMake();
+    // The pick callback's count from the nav group before.
+    gv_rtCalls = 0;
+    gf_RtHostGo("back");
+    BankValueSetFromFlag(gv_dbgBank, "b_open", "came", gf_RtWaitOpens(1, 15.0));
+    gf_RtSnap("b_open");
+    BankValueSetFromFlag(gv_dbgBank, "b_sub", "came", gf_RtWaitSubs(1, 6.0));
+    gf_RtSnap("b_sub");
+    BankValueSetFromFlag(gv_dbgBank, "b_back", "came", gf_RtWaitBacks(1, 6.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnap("b_back");
+    BankValueSetFromFlag(gv_dbgBank, "b_close", "came", gf_RtWaitClosed(6.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnap("b_close");
+    BankValueSetFromFlag(gv_dbgBank, "b_open2", "came", gf_RtWaitOpens(2, 8.0));
+    BankValueSetFromFlag(gv_dbgBank, "b_sub2", "came", gf_RtWaitSubs(2, 6.0));
+    gf_RtSnap("b_sub2");
+    BankValueSetFromFlag(gv_dbgBank, "b_space", "came", gf_RtWaitBacks(2, 6.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnap("b_space");
+    BankValueSetFromFlag(gv_dbgBank, "b_space2", "came", gf_RtWaitClosed(6.0));
+    // Long enough for a jump to show if Space reached it.
+    Wait(1.0, c_timeReal);
+    gf_RtSnap("b_space2");
+}
+
+bool gf_RtWaitSubs (int lp_n, fixed lp_s) {
+    fixed lv_t = 0.0;
+
+    while (gv_radialSubs[1] < lp_n && lv_t < lp_s) {
+        Wait(0.05, c_timeReal);
+        lv_t += 0.05;
+    }
+    return gv_radialSubs[1] >= lp_n;
+}
+
+bool gf_RtWaitBacks (int lp_n, fixed lp_s) {
+    fixed lv_t = 0.0;
+
+    while (gv_radialBacks[1] < lp_n && lv_t < lp_s) {
+        Wait(0.05, c_timeReal);
+        lv_t += 0.05;
+    }
+    return gv_radialBacks[1] >= lp_n;
+}
+
+// The scene's MengskBC units that carry c_SCENE_MARK.
+int gf_RtSceneMarked () {
+    unitgroup lv_g = UnitGroup("MengskBC", c_playerAny, RegionEntireMap(), null, 0);
+    int lv_n;
+    int lv_i;
+
+    for (lv_i = 1; lv_i <= UnitGroupCount(lv_g, c_unitCountAll); lv_i += 1) {
+        if (UnitGetCustomValue(UnitGroupUnit(lv_g, lv_i), c_SCENE_MARK) > 0.0) {
+            lv_n += 1;
+        }
+    }
+    return lv_n;
+}
+
+// Direct calls: three members join selected; member 2 (level 2) dies;
+// the menu's arcs, the glow, Unit Selection toggles, Retreat to the
+// selected only, Assist to a damaged ally, Revive at the summed cost.
+void gf_RtSquad () {
+    unit lv_ally;
+    unit lv_foe;
+    int lv_min;
+    int lv_gas;
+
+    gf_RtReset("s_reset");
+    gf_RtSquadMake(3);
+    gv_squadLevel[1][2] = 2;
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000);
+    UnitKill(gv_squadMember[1][2]);
+    Wait(0.5, c_timeGame);
+    gf_RtSnapAll("s_join");
+    BankValueSetFromFlag(gv_dbgBank, "s_open", "opened", gf_RadialOpenMenu(1, gv_squadMenu));
+    Wait(0.2, c_timeGame);
+    gf_RtSnapAll("s_open");
+    gf_RtSnapNames("s_open");
+    gf_RadialPickArc(1, 0, c_RADIAL_BY_PICK);
+    gf_RtSnapAll("s_sub");
+    gf_RadialPickArc(1, 1, c_RADIAL_BY_PICK);
+    Wait(0.2, c_timeGame);
+    gf_RtSnapAll("s_tog");
+    gf_RadialBack(1, c_RADIAL_BY_BACK);
+    gf_RtSnapAll("s_back");
+    gf_RadialPickArc(1, 3, c_RADIAL_BY_PICK);
+    Wait(0.3, c_timeGame);
+    gf_RtSnapAll("s_retreat");
+    // Negative: an ally at half life, unhit and with no enemy near, is in no
+    // danger (the Pride of Augustgrad case), so Assist gives no order.
+    UnitCreate(1, "Marine", c_unitCreateIgnorePlacement, 1, PointWithOffset(gv_dbgAnchor, 8.0, 0.0), 0.0);
+    lv_ally = UnitLastCreated();
+    UnitSetPropertyFixed(lv_ally, c_unitPropLifePercent, 50.0);
+    gf_RadialOpenMenu(1, gv_squadMenu);
+    gf_RadialPickArc(1, 4, c_RADIAL_BY_PICK);
+    Wait(0.3, c_timeGame);
+    gf_RtSnapAll("s_noassist");
+    BankValueSetFromInt(gv_dbgBank, "s_noassist", "sceneMarked", gf_RtSceneMarked());
+    // Map units may fight by now (full run 20261216-213953: a Medic with
+    // three enemies near): Assist may go there, never to these two.
+    BankValueSetFromFlag(gv_dbgBank, "s_noassist", "assistIsAlly", gv_squadAssistTarget[1] == lv_ally);
+    BankValueSetFromFlag(gv_dbgBank, "s_noassist", "assistScene", UnitIsValid(gv_squadAssistTarget[1]) && UnitGetCustomValue(gv_squadAssistTarget[1], c_SCENE_MARK) > 0.0);
+    // One real hit from an enemy 20 away, which then goes: the hit alone
+    // puts the ally in danger.
+    UnitCreate(1, "Zergling", c_unitCreateIgnorePlacement, 4, PointWithOffset(UnitGetPosition(lv_ally), 20.0, 0.0), 0.0);
+    lv_foe = UnitLastCreated();
+    UnitSetState(lv_foe, c_unitStateStunned, true);
+    UnitDamage(lv_foe, "AutoTurret", lv_ally, 0.0);
+    UnitRemove(lv_foe);
+    Wait(0.2, c_timeGame);
+    gf_RadialOpenMenu(1, gv_squadMenu);
+    gf_RadialPickArc(1, 4, c_RADIAL_BY_PICK);
+    Wait(0.3, c_timeGame);
+    gf_RtSnapAll("s_assist");
+    BankValueSetFromFlag(gv_dbgBank, "s_assist", "assistIsAlly", gv_squadAssistTarget[1] == lv_ally);
+    UnitRemove(lv_ally);
+    lv_min = PlayerGetPropertyInt(1, c_playerPropMinerals);
+    lv_gas = PlayerGetPropertyInt(1, c_playerPropVespene);
+    gf_RadialOpenMenu(1, gv_squadMenu);
+    gf_RadialPickArc(1, 5, c_RADIAL_BY_PICK);
+    Wait(0.3, c_timeGame);
+    gf_RtSnapAll("s_revive");
+    BankValueSetFromInt(gv_dbgBank, "s_revive", "paidMin", lv_min - PlayerGetPropertyInt(1, c_playerPropMinerals));
+    BankValueSetFromInt(gv_dbgBank, "s_revive", "paidGas", lv_gas - PlayerGetPropertyInt(1, c_playerPropVespene));
+    // No selected dead member: Revive is disabled and its pick does nothing.
+    gf_RadialOpenMenu(1, gv_squadMenu);
+    BankValueSetFromFlag(gv_dbgBank, "s_none", "took", gf_RadialPickArc(1, 5, c_RADIAL_BY_PICK));
+    gf_RtSnapAll("s_none");
+    gf_RadialClose(1, c_RADIAL_BY_CODE);
+    Wait(0.2, c_timeGame);
+    gf_RtSnapAll("s_closed");
+}

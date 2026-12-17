@@ -56,11 +56,13 @@ const fixed c_JUMP_WALK_STEP = 0.03;
 // scale) and a light dirt impact sound (SoundData ScobaJumpLand, the stock
 // PhysicsImpactSound_Dirt_Light files; operator 2026-11-20: "a more
 // appropriate small dirt hit or impact". Before: QueenFootstep, stone
-// footsteps; the Goliath sound was too big). No dust in water, as the
-// footfalls.
+// footsteps; the Goliath sound was too big). In water a splash and a
+// ripple instead of the dust, as the footfalls (operator 2026-12-16).
 const string c_JUMP_THUMP_MODEL = "ScobaJumpDust";
 const string c_JUMP_THUMP_SOUND = "ScobaJumpLand";
 const fixed c_JUMP_THUMP_LIFE = 2.0;
+const string c_JUMP_SPLASH_ACTOR = "ScobaJumpSplash";  // + L / R: the legs (ActorData.xml)
+const string c_JUMP_RIPPLE_ACTOR = "ScobaJumpRipple";
 // A swoosh at each jump, air jump and dash start (operator 2026-12-05,
 // REQ-UPGRADES R-UPG-57; SoundData ScobaSwoosh). gv_jumpSwooshes counts them.
 const string c_JUMP_SWOOSH_SOUND = "ScobaSwoosh";
@@ -99,7 +101,10 @@ int[8] gv_jumpRejects;
 actor[8] gv_jumpThumpActor;
 fixed[8] gv_jumpThumpEnd;
 int[8] gv_jumpThumps;       // touchdowns with the thump played
-int[8] gv_jumpThumpsWet;    // of those, in water (sound only)
+int[8] gv_jumpThumpsWet;    // of those, in water (splash and ripple)
+int[8] gv_jumpSplashes;     // splash actors created (tests)
+int[8] gv_jumpRipples;      // ripple actors made (tests)
+int[8] gv_jumpStartSplashes; // of the splashes, at a jump start (tests)
 int[8] gv_jumpThumpMs;      // last touchdown, ms after takeoff
 int[8] gv_jumpThumpH100;    // hero height at the last touchdown, x100
 string[c_ANIM_HERO_COUNT][c_JUMP_PHASES] gv_jumpClip;  // clip name prefix per phase

@@ -48,16 +48,21 @@ void gf_SelectionUIApply (int lp_player) {
     }
 }
 
-// Mouse look and the cursor are sent to the engine only when they change.
-// Operator report 2026-11-16: after some aims a TPS middle click stopped
-// mouse look but left the cursor unusable. Aim start and end re-sent the
-// same values every time. Cause unconfirmed (SPEC-TPS 5.3).
+// The cursor and mouse look are set only by gf_ControlApply (the scene's
+// hold and the intro aside). A value equal to the last one sent is skipped
+// (operator report 2026-11-16: re-sends left the cursor unusable). The
+// engine changes the cursor itself when mouse look switches, in cinematic
+// mode and on a UI mode switch: each of these marks the cursor unknown, and
+// the next apply sends it (operator 2026-12-16: the cursor stayed hidden
+// for good; a radial open had marked an unsent cursor as sent).
 void gf_ControlSendRelative (int lp_player, bool lp_relative) {
     gv_cONTROLRELATIVE[lp_player] = lp_relative;
     if (gv_ctrlSentValid[lp_player] && gv_ctrlSentRelative[lp_player] == lp_relative) {
         return;
     }
     gv_ctrlSentRelative[lp_player] = lp_relative;
+    gv_ctrlSentValid[lp_player] = true;
+    gv_ctrlCursorValid[lp_player] = false;
     gv_ctrlRelativeSends[lp_player] += 1;
     CameraSetMouseRotates(lp_player, lp_relative);
     CameraForceMouseRelative(lp_player, lp_relative);
@@ -67,10 +72,11 @@ void gf_ControlSendCursor (int lp_player, bool lp_visible) {
     playergroup lv_group;
 
     gv_controlCursor[lp_player] = lp_visible;
-    if (gv_ctrlSentValid[lp_player] && gv_ctrlSentCursor[lp_player] == lp_visible) {
+    if (gv_ctrlCursorValid[lp_player] && gv_ctrlSentCursor[lp_player] == lp_visible) {
         return;
     }
     gv_ctrlSentCursor[lp_player] = lp_visible;
+    gv_ctrlCursorValid[lp_player] = true;
     gv_ctrlCursorSends[lp_player] += 1;
     lv_group = PlayerGroupSingle(lp_player);
     UISetCursorVisible(lv_group, lp_visible);
@@ -146,14 +152,15 @@ void gf_TpsFreeHoldsClear (int lp_player) {
     gv_rIGHTORBIT[lp_player] = false;
 }
 
-// The next gf_ControlApply sends every value. Map start and mode switch.
+// The next gf_ControlApply sends every value. Map start, mode switch, a
+// scene's start and end.
 void gf_ControlForceSend (int lp_player) {
     gv_ctrlSentValid[lp_player] = false;
+    gv_ctrlCursorValid[lp_player] = false;
 }
 
 void gf_ControlApply (int lp_player) {
     bool lv_relative;
-    bool lv_force;
 
     if (!gf_IsHeroPlayer(lp_player)) {
         return;
@@ -164,14 +171,12 @@ void gf_ControlApply (int lp_player) {
         // sent here broke the TPS middle-click cursor (operator 2026-12-16,
         // twice; build A with no call kept it working). Relative mouse mode
         // cannot hide it here: it stops the mouse moved events (radial run
-        // 20261215-231422, movesOpen 0).
+        // 20261215-231422, movesOpen 0). The cursor stays unknown, so the
+        // apply after the close sends it.
         gv_rOTATEUNIT[lp_player] = false;
         gv_rOTATECAMERA[lp_player] = false;
-        lv_force = !gv_ctrlSentValid[lp_player];
         gf_ControlSendRelative(lp_player, false);
-        if (lv_force) {
-            gv_ctrlSentValid[lp_player] = true;
-        }
+        gv_ctrlCursorValid[lp_player] = false;
         gf_SelectionUIApply(lp_player);
         gf_HudAuxButtonsUpdate(lp_player);
         return;
@@ -202,12 +207,8 @@ void gf_ControlApply (int lp_player) {
     else {
         lv_relative = (gv_lEFTORBIT[lp_player] || (gv_mOUSERIGHT[lp_player] && gv_rIGHTORBIT[lp_player]) || gv_mOUSEMIDDLE[lp_player]);
     }
-    lv_force = !gv_ctrlSentValid[lp_player];
     gf_ControlSendRelative(lp_player, lv_relative);
     gf_ControlSendCursor(lp_player, gf_ControlCursorWanted(lp_player));
-    if (lv_force) {
-        gv_ctrlSentValid[lp_player] = true;
-    }
     gf_SelectionUIApply(lp_player);
     gf_HudAuxButtonsUpdate(lp_player);
 }

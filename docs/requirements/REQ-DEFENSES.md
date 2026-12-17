@@ -25,6 +25,8 @@ footfall; the Infestor's death time scale.
 | R-DEF-05 | Queen, Spine Crawler and Spore Crawler MUST have their stock values: Queen weapons AcidSpines, Talons, TalonsMissile; Spine Crawler life 300, ImpalerTentacle range 7, period 1.85; Spore Crawler life 400, AcidSpew range 7, period 0.8608. The Infestor and the burrowed Infestor MUST take the unit scale: stock life (90), energy (200), cost (100 minerals, 150 vespene) and supply (2) times 2 (R-USC-40 to 43). |
 | R-DEF-07 | The Auto Turret, Perdition Turret, Sunken Colony and Spore Cannon MUST have armor 12, 20, 8, 4 and cost 1000, 1500, 750, 1000 minerals, 0 gas. |
 | R-DEF-08 | Every destroyed enemy turret or lane defense MUST award 100 minerals and 100 gas. The set: `AutoTurret`, `PerditionTurret`, `KorhalPalaceTurret`, `MissileTurret`, `SunkenColony`, `SporeCannon`, `SpineCrawler`, `SporeCrawler`. The seat whose unit landed the killing shot is paid, hero or not; an allied or own victim pays nothing. The award replaces the cost share for these types and shows as the bounty floater. |
+| R-DEF-09 | The Auto Turret weapon range MUST be 18, 3x the stock 6, as the unit scale profile gives the map's other structures (R-USC-31); its scan range 18 and sight 19 (operator 2026-12-16). |
+| R-DEF-10 | The Perdition Turret flamethrower MUST be 2x: range and scan 8 (stock 4); the damage line 2x long and wide (14 searches, x ±1, y −1 to −7, radius 1.2); the flames model 2x (scale 1.2, 7, 1.3); the burrowed turret rises for an enemy within 8; sight 9 (operator 2026-12-16). |
 
 ## 3. Implementation
 
@@ -39,6 +41,15 @@ footfall; the Infestor's death time scale.
   crawler shot) and stay visible. Both weapons are used only by their own unit,
   so they are tuned in place.
 - `EffectData.xml`: `SunkenColonyDamage` 50.
+- R-DEF-09: `WeaponData.xml` `AutoTurret` range and `MinScanRange` 18;
+  `UnitData.xml` sight 19.
+- R-DEF-10: `WeaponData.xml` `PerditionTurretFlamethrower` range and
+  `MinScanRange` 8; `EffectData.xml`
+  `PerditionTurretFlameThrowerCreatePersistent` offsets and
+  `PerditionTurretFlameThrowerSearchArea` radius 1.2; `ModelData.xml`
+  `PerditionTurretAttackLaunch` (the flames, `FirebatFireSprite`) scale;
+  `AbilData.xml` `PerditionTurretUnburrow` autocast range 8;
+  `UnitData.xml` sight 9.
 - The stock cannon missile is cinematic: mover `SporeCannon` is one `Throw`
   phase straight up, and behavior `SporeCannonMissile` kills it after 5 s.
   It reaches no target. The cannon fires the crawler shot.
@@ -59,7 +70,7 @@ footfall; the Infestor's death time scale.
 
 Profile `defenses` (`scripts/testkit/profiles/defenses/spec.py`,
 `scripts/testkit/galaxy/defenses.galaxy`), groups `stats`, `sunken`,
-`spore`; `placed` always runs. Host test:
+`spore`, `turrets`; `placed` always runs. Host test:
 `scripts/testkit/tests/harness/test_defenses_profile.py`.
 
 | ID | State | Evidence |
@@ -71,6 +82,8 @@ Profile `defenses` (`scripts/testkit/profiles/defenses/spec.py`,
 | R-DEF-05 | verified | every value read from the engine equals stock; periods read from the catalog |
 | R-DEF-07 | verified | `defenses` `stats`: engine armor 12/20/8/4 and catalog cost 1000/1500/750/1000 minerals, 0 gas, for AutoTurret, PerditionTurret, SunkenColony, SporeCannon |
 | R-DEF-08 | verified | `progress` `bounty`: a hero kill of each of the eight types pays 100/100 with the floater; a Marine's kill pays too; a Supply Depot keeps the 30/0 share; an allied turret pays nothing |
+| R-DEF-09 | verified | `stats` 20261216-233339: range 1800/100. `turrets` 20261216-233019: a stunned Marine at 15 takes 6 hits in 6 s; at 22 none, life unchanged |
+| R-DEF-10 | partly | `stats` 20261216-233339: range 800/100. `turrets` 20261216-233019: Marine at 7: 5 hits; at 11: none. Burrowed: rises at 7 (7 hits), stays down at 11 (0 hits). Raw data: flames 1.2,7,1.3, last offset -1,-7, radius 1.2, unburrow 8. The flames' look: operator |
 
 Engine notes from the probes:
 
@@ -88,3 +101,4 @@ Engine notes from the probes:
 - The Sunken Colony attack looks and sounds right.
 - Spore Cannon and Sunken Colony sit right on the ground at stock scale.
 - Whether the cannons should shoot the sky-duel Battlecruisers (range 128).
+- The Perdition Turret flames at 2x reach the 2x damage line (R-DEF-10).

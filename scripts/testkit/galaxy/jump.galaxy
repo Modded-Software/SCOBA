@@ -218,6 +218,8 @@ void gf_JtTrace (string lp_section, bool lp_press, int lp_loops, int lp_act, int
     BankValueSetFromInt(gv_dbgBank, lp_section, "rejects", gv_jumpRejects[1]);
     BankValueSetFromInt(gv_dbgBank, lp_section, "thumps", gv_jumpThumps[1]);
     BankValueSetFromInt(gv_dbgBank, lp_section, "thumpsWet", gv_jumpThumpsWet[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "splashes", gv_jumpSplashes[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "ripples", gv_jumpRipples[1]);
     BankValueSetFromInt(gv_dbgBank, lp_section, "thumpMs", gv_jumpThumpMs[1]);
     BankValueSetFromInt(gv_dbgBank, lp_section, "thumpH100", gv_jumpThumpH100[1]);
     BankValueSetFromFlag(gv_dbgBank, lp_section, "thumpActor", gv_jumpThumpActor[1] != null);
@@ -230,6 +232,59 @@ void gf_JtTrace (string lp_section, bool lp_press, int lp_loops, int lp_act, int
 void gf_JtStand () {
     gf_JtReset("jump_stand");
     gf_JtTrace("jump_stand", true, 24, c_JT_ACT_NONE, 0);
+}
+// R-JUMP-8 in water (operator 2026-12-16): a jump on a shallow,
+// passable wet point: a splash at the start, one per leg and a ripple at
+// the touchdown, no dust. The point is
+// the first one found on a 4 grid over the playable map.
+point gf_JtWetPoint () {
+    region lv_map = RegionPlayableMap();
+    fixed lv_x = PointGetX(RegionGetBoundsMin(lv_map)) + 2.0;
+    fixed lv_y;
+    point lv_p;
+
+    while (lv_x < PointGetX(RegionGetBoundsMax(lv_map)) - 2.0) {
+        lv_y = PointGetY(RegionGetBoundsMin(lv_map)) + 2.0;
+        while (lv_y < PointGetY(RegionGetBoundsMax(lv_map)) - 2.0) {
+            lv_p = Point(lv_x, lv_y);
+            if (gf_QuakeInWater(lv_p) && PointPathingPassable(lv_p) && gf_WaterDepthAt(lv_p) < 1.0) {
+                return lv_p;
+            }
+            lv_y += 4.0;
+        }
+        lv_x += 4.0;
+    }
+    return null;
+}
+void gf_JtWaterThump (string lp_section, point lp_at) {
+    gf_JtReset(lp_section);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, "found", lp_at != null);
+    if (lp_at == null) {
+        BankSave(gv_dbgBank);
+        return;
+    }
+    UnitSetPosition(gv_tPSUNIT[1], lp_at, false);
+    Wait(0.2, c_timeGame);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, "wet", gf_QuakeInWater(UnitGetPosition(gv_tPSUNIT[1])));
+    BankValueSetFromInt(gv_dbgBank, lp_section, "depth100", FixedToInt(gf_WaterDepthAt(lp_at) * 100.0));
+    // A whole jump in place: the start, then the touchdown (about 0.7 s).
+    BankValueSetFromFlag(gv_dbgBank, lp_section, "pressOk", gf_JumpPress(1));
+    BankValueSetFromInt(gv_dbgBank, lp_section, "startSplashesAtPress", gv_jumpStartSplashes[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "splashesAtPress", gv_jumpSplashes[1]);
+    Wait(1.5, c_timeGame);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "starts", gv_jumpStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "thumps", gv_jumpThumps[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "thumpsWet", gv_jumpThumpsWet[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "splashes", gv_jumpSplashes[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "startSplashes", gv_jumpStartSplashes[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_section, "ripples", gv_jumpRipples[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_section, "thumpActor", gv_jumpThumpActor[1] != null);
+    BankSave(gv_dbgBank);
+}
+void gf_JtWater () {
+    gf_JtWaterThump("jump_water", gf_JtWetPoint());
+    // Negative: the same call on dry ground (the arena) makes no splash.
+    gf_JtWaterThump("jump_dry", gv_dbgAnchor);
 }
 // Negative: no press, no height (R-JUMP-5).
 void gf_JtNone () {
@@ -363,6 +418,9 @@ bool gt_JumpTest_Func (bool testConds, bool runActions) {
         gf_JtKerrigan();
         gf_JtKerriganWalk();
         gf_JtKerriganNone();
+    }
+    if (gf_DbgGroup("water")) {
+        gf_JtWater();
     }
     gf_DbgReset("jump_end", false, true);
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);

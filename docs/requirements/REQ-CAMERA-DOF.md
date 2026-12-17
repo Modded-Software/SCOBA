@@ -49,5 +49,16 @@ Camera distance range: 1 (minimum zoom) to 40 (maximum zoom).
   menu opens. The menu DOF comes in and goes out over 1 real second as a
   linear mix with the DOF the camera has without the menu.
 
+- R-DOF-10 Bullet time (operator 2026-12-16). While bullet time is on,
+  a strong near DOF (1.5) covers the hero: the radial menu's near (focus
+  2.0 past the hero, near falloffs 0.2 to 1.8). The far DOF blurs only the
+  far background: it starts 30 past the focus (agent: 30) and is full about
+  144 past it. It comes in and goes out over 2 real seconds from the
+  press, eased in and out (smoothstep; operator 2026-12-16: the 1.5 s
+  linear ramp was abrupt; the easing is the agent's). A press during the
+  ramp turns it round from where it is. The radial menu's DOF mixes over
+  it while the menu is open.
+  Implemented; the run awaits a closed game.
+
 Verification: the applied state and values are recorded by the test
 harness. How the blur looks is an operator check.

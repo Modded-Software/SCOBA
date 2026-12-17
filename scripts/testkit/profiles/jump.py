@@ -21,15 +21,16 @@ from .bank_checks import _report
 from .jump_gait import CYCLE_MS, KERRIGAN_CYCLE_MS, strides_for
 from .jump_gait import check_gait as _gait
 from .jump_gait import check_no_gait as _no_gait
-from .jump_rates import check_rates
+from .jump_rates import check_dry, check_rates, check_water
 from .registry import PROFILE_BANKS, profile_output
 
 ROOT = project_root()
-GROUPS = ("arc", "body", "hero")
+GROUPS = ("arc", "body", "hero", "water")
 SECTIONS = {
     "arc": ("jump_stand", "jump_none", "jump_double", "jump_rejump"),
     "body": ("jump_aimwalk", "jump_stopjump", "jump_freewalk", "jump_keystill"),
     "hero": ("jump_switch", "jump_kerrigan", "jump_kerrigan_walk", "jump_kerrigan_none"),
+    "water": ("jump_water", "jump_dry"),
 }
 # Windows wider than one game loop (62.5 ms) around REQ-JUMP R-JUMP-2, 3.
 # Curve: crouch 150 ms on the ground, rise 300 ms to 0.6, fall 237 ms.
@@ -229,6 +230,8 @@ def _thump(checks: Checks, section: str, count: int) -> None:
     )
     # The test arena is dry: dust plays (a wet arena fails this check).
     checks.eq(section, "", "thumpsWet", 0)
+    checks.eq(section, "", "splashes", 0)
+    checks.eq(section, "", "ripples", 0)
     checks.true(section, "", "thumpActor")
 
 
@@ -453,6 +456,8 @@ CHECKS = {
     "jump_kerrigan": check_kerrigan,
     "jump_kerrigan_walk": check_kerrigan_walk,
     "jump_kerrigan_none": check_kerrigan_none,
+    "jump_water": check_water,
+    "jump_dry": check_dry,
 }
 
 

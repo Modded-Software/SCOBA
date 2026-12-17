@@ -1,49 +1,95 @@
 // Module: ui/radial_input
-// Radial menu input (REQ-RADIAL-MENU): Tab press and hold mode, Esc, mouse
-// move, pick click and release, keys 1 to 6, and the triggers' setup.
-// The menu itself: ui/radial_menu.
+// Radial menu input (REQ-RADIAL-MENU): each top menu's open key and its
+// hold mode, Esc, mouse move, left click (pick) and right click (back)
+// with their releases, keys 1 to 8, and the triggers' setup. The menu
+// engine: ui/radial_menu.
 
+trigger gt_RadialKey;
+trigger gt_RadialKeyUp;
+trigger gt_RadialEsc;
+trigger gt_RadialMouseMove;
+trigger gt_RadialClick;
+trigger gt_RadialRelease;
+trigger gt_RadialRight;
+trigger gt_RadialNumber;
+
+int[16] gv_radialKeyDown;           // open key down, no release yet (key repeat)
+bool[16] gv_radialKeyOpened;        // the key held now opened the menu
+fixed[16] gv_radialKeyDownAt;       // gv_radialClock at that key down
+int[16] gv_radialKeyHeldMs;         // last release: ms the key was held (tests)
+
+// The top menu that lp_key opens, -1 none.
+int gf_RadialMenuOfKey (int lp_key) {
+    int lv_m;
+
+    for (lv_m = 0; lv_m < gv_rmCount; lv_m += 1) {
+        if (gv_rmKey[lv_m] == lp_key) {
+            return lv_m;
+        }
+    }
+    return -1;
+}
+
+// Called by gf_RadialMenuKey: the key's down and up reach the triggers.
+void gf_RadialKeyAdd (int lp_key) {
+    TriggerAddEventKeyPressed(gt_RadialKey, c_playerAny, lp_key, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+    TriggerAddEventKeyPressed(gt_RadialKeyUp, c_playerAny, lp_key, false, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
+}
+
+bool gf_RadialPlayerOk (int lp_p) {
+    return lp_p >= 0 && lp_p < 16;
+}
+
+// An open key: opens its menu, or closes the open one. The same key again
+// closes; another menu's key closes and opens that menu.
 bool gt_RadialKey_Func (bool testConds, bool runActions) {
     int lv_p = EventPlayer();
+    int lv_key = EventKeyPressed();
+    int lv_menu = gf_RadialMenuOfKey(lv_key);
 
-    if (!runActions || lv_p < 0 || lv_p >= 16) {
+    if (!runActions || !gf_RadialPlayerOk(lv_p) || lv_menu < 0) {
         return true;
     }
     gf_RadialKeyLog(lv_p, "D");
-    if (gv_radialTabDown[lv_p]) {
+    if (gv_radialKeyDown[lv_p] == lv_key) {
         return true;
     }
-    gv_radialTabDown[lv_p] = true;
-    gv_radialTabOpened[lv_p] = false;
+    gv_radialKeyDown[lv_p] = lv_key;
+    gv_radialKeyOpened[lv_p] = false;
     if (gf_RadialIsOpen(lv_p)) {
+        if (gv_radialRoot[lv_p] == lv_menu) {
+            gf_RadialClose(lv_p, c_RADIAL_BY_TAB);
+            return true;
+        }
         gf_RadialClose(lv_p, c_RADIAL_BY_TAB);
     }
-    else if (gf_RadialOpen(lv_p)) {
-        gv_radialTabOpened[lv_p] = true;
-        gv_radialTabDownAt[lv_p] = TimerGetElapsed(gv_radialClock);
+    if (gf_RadialOpenMenu(lv_p, lv_menu)) {
+        gv_radialKeyOpened[lv_p] = true;
+        gv_radialKeyDownAt[lv_p] = TimerGetElapsed(gv_radialClock);
     }
     return true;
 }
 
-// Hold mode (operator 2026-12-16): the release of a Tab that opened the
+// Hold mode (operator 2026-12-16): the release of a key that opened its
 // menu and was held c_RADIAL_HOLD_S or more closes it. A shorter one
-// leaves it open (toggle mode).
+// leaves it open (toggle mode). Per top menu (gv_rmHold).
 bool gt_RadialKeyUp_Func (bool testConds, bool runActions) {
     int lv_p = EventPlayer();
+    int lv_menu = gf_RadialMenuOfKey(EventKeyPressed());
     fixed lv_held;
 
-    if (!runActions || lv_p < 0 || lv_p >= 16) {
+    if (!runActions || !gf_RadialPlayerOk(lv_p) || lv_menu < 0) {
         return true;
     }
     gf_RadialKeyLog(lv_p, "U");
-    gv_radialTabDown[lv_p] = false;
-    if (!gv_radialTabOpened[lv_p]) {
+    gv_radialKeyDown[lv_p] = c_keyNone;
+    if (!gv_radialKeyOpened[lv_p]) {
         return true;
     }
-    gv_radialTabOpened[lv_p] = false;
-    lv_held = TimerGetElapsed(gv_radialClock) - gv_radialTabDownAt[lv_p];
-    gv_radialTabHeldMs[lv_p] = FixedToInt(lv_held * 1000.0);
-    if (lv_held >= c_RADIAL_HOLD_S && gf_RadialIsOpen(lv_p)) {
+    gv_radialKeyOpened[lv_p] = false;
+    lv_held = TimerGetElapsed(gv_radialClock) - gv_radialKeyDownAt[lv_p];
+    gv_radialKeyHeldMs[lv_p] = FixedToInt(lv_held * 1000.0);
+    if (gv_rmHold[lv_menu] && lv_held >= c_RADIAL_HOLD_S && gf_RadialRootOpen(lv_p, lv_menu)) {
         gf_RadialClose(lv_p, c_RADIAL_BY_RELEASE);
     }
     return true;
@@ -52,7 +98,7 @@ bool gt_RadialKeyUp_Func (bool testConds, bool runActions) {
 bool gt_RadialEsc_Func (bool testConds, bool runActions) {
     int lv_p = EventPlayer();
 
-    if (runActions && lv_p >= 0 && lv_p < 16) {
+    if (runActions && gf_RadialPlayerOk(lv_p)) {
         gf_RadialKeyLog(lv_p, "E");
         gf_RadialClose(lv_p, c_RADIAL_BY_ESC);
     }
@@ -62,7 +108,7 @@ bool gt_RadialEsc_Func (bool testConds, bool runActions) {
 bool gt_RadialMouseMove_Func (bool testConds, bool runActions) {
     int lv_p = EventPlayer();
 
-    if (!runActions || lv_p < 0 || lv_p >= 16) {
+    if (!runActions || !gf_RadialPlayerOk(lv_p)) {
         return true;
     }
     gv_radialMouseX[lv_p] = EventMouseMovedPosXUI();
@@ -78,7 +124,6 @@ bool gt_RadialMouseMove_Func (bool testConds, bool runActions) {
 
 bool gt_RadialClick_Func (bool testConds, bool runActions) {
     int lv_p = EventPlayer();
-    int lv_arc;
 
     if (!runActions || !gf_RadialIsOpen(lv_p)) {
         return true;
@@ -89,18 +134,28 @@ bool gt_RadialClick_Func (bool testConds, bool runActions) {
     gv_radialMouseY[lv_p] = gv_radialClickY[lv_p];
     gv_radialMouseSeen[lv_p] = true;
     gf_RadialMouseAt(lv_p, gv_radialClickX[lv_p], gv_radialClickY[lv_p]);
-    lv_arc = gv_radialHot[lv_p];
     // Held until the release: the click must not reach the world.
     gv_radialSwallow[lv_p] = true;
-    gf_RadialPick(lv_p, lv_arc);
-    gf_RadialClose(lv_p, c_RADIAL_BY_PICK);
+    gf_RadialPickArc(lv_p, gv_radialHot[lv_p], c_RADIAL_BY_PICK);
+    return true;
+}
+
+// Right click: back one level; at the top, close (R-RAD-14).
+bool gt_RadialRight_Func (bool testConds, bool runActions) {
+    int lv_p = EventPlayer();
+
+    if (!runActions || !gf_RadialIsOpen(lv_p)) {
+        return true;
+    }
+    gv_radialSwallow[lv_p] = true;
+    gf_RadialBack(lv_p, c_RADIAL_BY_BACK);
     return true;
 }
 
 bool gt_RadialRelease_Func (bool testConds, bool runActions) {
     int lv_p = EventPlayer();
 
-    if (!runActions || lv_p < 0 || lv_p >= 16 || !gv_radialSwallow[lv_p]) {
+    if (!runActions || !gf_RadialPlayerOk(lv_p) || !gv_radialSwallow[lv_p]) {
         return true;
     }
     // The other release triggers of this event still see the hold.
@@ -109,7 +164,7 @@ bool gt_RadialRelease_Func (bool testConds, bool runActions) {
     return true;
 }
 
-// The arc a number key picks: key 1 arc 0 to key 6 arc 5; -1 another key.
+// The arc a number key picks: key 1 arc 0 to key 8 arc 7; -1 another key.
 int gf_RadialNumberArc (int lp_key) {
     if (lp_key == c_key1) { return 0; }
     if (lp_key == c_key2) { return 1; }
@@ -117,26 +172,29 @@ int gf_RadialNumberArc (int lp_key) {
     if (lp_key == c_key4) { return 3; }
     if (lp_key == c_key5) { return 4; }
     if (lp_key == c_key6) { return 5; }
+    if (lp_key == c_key7) { return 6; }
+    if (lp_key == c_key8) { return 7; }
     return -1;
 }
 
-// A number key of an open menu: picks its arc and closes the menu, as the
+// A number key of an open menu that takes them: picks its arc, as the
 // click does on the highlighted arc. The arc lights first, so the pick
 // shows on the arc it took.
 bool gf_RadialNumberPick (int lp_player, int lp_arc) {
-    if (!gf_RadialIsOpen(lp_player) || lp_arc < 0 || lp_arc >= c_RADIAL_ARCS) {
+    if (!gf_RadialIsOpen(lp_player) || !gv_rmNumbers[gv_radialMenu[lp_player]]) {
+        return false;
+    }
+    if (lp_arc < 0 || lp_arc >= gv_radialArcs[lp_player]) {
         return false;
     }
     gf_RadialHotSet(lp_player, lp_arc);
-    gf_RadialPick(lp_player, lp_arc);
-    gf_RadialClose(lp_player, c_RADIAL_BY_NUMBER);
-    return true;
+    return gf_RadialPickArc(lp_player, lp_arc, c_RADIAL_BY_NUMBER);
 }
 
 bool gt_RadialNumber_Func (bool testConds, bool runActions) {
     int lv_p = EventPlayer();
 
-    if (!runActions || lv_p < 0 || lv_p >= 16) {
+    if (!runActions || !gf_RadialPlayerOk(lv_p)) {
         return true;
     }
     gf_RadialNumberPick(lv_p, gf_RadialNumberArc(EventKeyPressed()));
@@ -145,20 +203,29 @@ bool gt_RadialNumber_Func (bool testConds, bool runActions) {
 
 void gf_RadialInit () {
     int lv_p;
+    int lv_k;
 
     gv_radialClock = TimerCreate();
     TimerStart(gv_radialClock, 36000.0, false, c_timeReal);
     for (lv_p = 0; lv_p < 16; lv_p += 1) {
         gv_radialDofAt[lv_p] = -10.0;
         gv_radialDofDoneMs[lv_p] = -1;
+        gv_radialRoot[lv_p] = -1;
+        gv_radialMenu[lv_p] = -1;
+        gv_radialLastClose[lv_p] = -1;
+        gv_radialPicked[lv_p] = -1;
+        gv_radialKeyDown[lv_p] = c_keyNone;
+        // A string starts null; StringLength(null) is a script error that
+        // ended gt_RadialKey at the first key (operator 2026-12-16).
+        gv_radialKeyLog[lv_p] = "";
+        gv_radialDofLog[lv_p] = "";
+        gv_radialWhyLast[lv_p] = "";
     }
-    gf_RadialCreate();
+    gf_RadialViewCreate();
     gt_RadialDofTick = TriggerCreate("gt_RadialDofTick_Func");
     TriggerAddEventTimePeriodic(gt_RadialDofTick, 0.0625, c_timeReal);
     gt_RadialKey = TriggerCreate("gt_RadialKey_Func");
-    TriggerAddEventKeyPressed(gt_RadialKey, c_playerAny, c_RADIAL_KEY, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
     gt_RadialKeyUp = TriggerCreate("gt_RadialKeyUp_Func");
-    TriggerAddEventKeyPressed(gt_RadialKeyUp, c_playerAny, c_RADIAL_KEY, false, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
     gt_RadialEsc = TriggerCreate("gt_RadialEsc_Func");
     TriggerAddEventKeyPressed(gt_RadialEsc, c_playerAny, c_keyEscape, true, c_keyModifierStateIgnore, c_keyModifierStateIgnore, c_keyModifierStateIgnore);
     gt_RadialMouseMove = TriggerCreate("gt_RadialMouseMove_Func");
@@ -167,13 +234,13 @@ void gf_RadialInit () {
     TriggerAddEventMouseClicked(gt_RadialClick, c_playerAny, c_mouseButtonLeft, true);
     gt_RadialRelease = TriggerCreate("gt_RadialRelease_Func");
     TriggerAddEventMouseClicked(gt_RadialRelease, c_playerAny, c_mouseButtonLeft, false);
-    // Keys 1 to 6 without Ctrl or Alt: Alt+1 to 4 switch heroes
+    TriggerAddEventMouseClicked(gt_RadialRelease, c_playerAny, c_mouseButtonRight, false);
+    gt_RadialRight = TriggerCreate("gt_RadialRight_Func");
+    TriggerAddEventMouseClicked(gt_RadialRight, c_playerAny, c_mouseButtonRight, true);
+    // Keys 1 to 8 without Ctrl or Alt: Alt+1 to 4 switch heroes
     // (systems/hero_switch).
     gt_RadialNumber = TriggerCreate("gt_RadialNumber_Func");
-    TriggerAddEventKeyPressed(gt_RadialNumber, c_playerAny, c_key1, true, c_keyModifierStateIgnore, c_keyModifierStateExclude, c_keyModifierStateExclude);
-    TriggerAddEventKeyPressed(gt_RadialNumber, c_playerAny, c_key2, true, c_keyModifierStateIgnore, c_keyModifierStateExclude, c_keyModifierStateExclude);
-    TriggerAddEventKeyPressed(gt_RadialNumber, c_playerAny, c_key3, true, c_keyModifierStateIgnore, c_keyModifierStateExclude, c_keyModifierStateExclude);
-    TriggerAddEventKeyPressed(gt_RadialNumber, c_playerAny, c_key4, true, c_keyModifierStateIgnore, c_keyModifierStateExclude, c_keyModifierStateExclude);
-    TriggerAddEventKeyPressed(gt_RadialNumber, c_playerAny, c_key5, true, c_keyModifierStateIgnore, c_keyModifierStateExclude, c_keyModifierStateExclude);
-    TriggerAddEventKeyPressed(gt_RadialNumber, c_playerAny, c_key6, true, c_keyModifierStateIgnore, c_keyModifierStateExclude, c_keyModifierStateExclude);
+    for (lv_k = 0; lv_k < c_RADIAL_MAX_ARCS; lv_k += 1) {
+        TriggerAddEventKeyPressed(gt_RadialNumber, c_playerAny, c_key1 + lv_k, true, c_keyModifierStateIgnore, c_keyModifierStateExclude, c_keyModifierStateExclude);
+    }
 }

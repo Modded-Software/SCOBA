@@ -95,8 +95,14 @@ bool gf_PanelsSpaceTake (int lp_player) {
     if (!gf_PanelSeat(lp_player)) {
         return false;
     }
-    // Space closes the radial menu the same way (REQ-RADIAL-MENU R-RAD-2).
-    if (gf_RadialClose(lp_player, c_RADIAL_BY_SPACE)) {
+    // Space goes back one radial menu level, and closes it at the top
+    // (REQ-RADIAL-MENU R-RAD-2, R-RAD-14). Once per press: three Space
+    // triggers ask here for the same press (run 20261216-191549).
+    if (!gv_panelSpaceHeld[lp_player] && gf_RadialBack(lp_player, c_RADIAL_BY_SPACE)) {
+        gv_panelSpaceHeld[lp_player] = true;
+    }
+    // Space cancels a squad area order that waits for its point (R-SQUAD-22).
+    if (!gv_panelSpaceHeld[lp_player] && gf_SquadAimCancel(lp_player)) {
         gv_panelSpaceHeld[lp_player] = true;
     }
     if (!gv_panelSpaceHeld[lp_player]) {

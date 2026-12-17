@@ -135,6 +135,13 @@ void gf_BrRepair () {
     gf_BrSnap(lv_s, "sensor", lv_sensor);
     UnitRemove(lv_sensor);
 
+    // A damaged turret at the map centre, far from every base: nobody comes.
+    lv_k = gf_BrPlace("AutoTurret", gf_BaseAiCentre());
+    UnitSetPropertyFixed(lv_k, c_unitPropLifePercent, 30.0);
+    Wait(3.0, c_timeGame);
+    gf_BrSnap(lv_s, "far", lv_k);
+    UnitRemove(lv_k);
+
     // Killed during repair: its SCVs go back to the AI.
     lv_k = gf_BrPlace("AutoTurret", PointWithOffset(lv_at, -6.0, 0.0));
     UnitSetPropertyFixed(lv_k, c_unitPropLifePercent, 30.0);

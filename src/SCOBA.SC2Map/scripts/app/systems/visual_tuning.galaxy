@@ -105,6 +105,7 @@ void gf_HoldType (string lp_type) {
         UnitIssueOrder(lv_unit, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
         UnitSetState(lv_unit, c_unitStateMoveSuppressed, true);
         UnitSetState(lv_unit, c_unitStateTurnSuppressed, true);
+        UnitSetCustomValue(lv_unit, c_SCENE_MARK, 1.0);
     }
     UnitGroupLoopEnd();
 }

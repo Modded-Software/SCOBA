@@ -104,6 +104,13 @@
         <Occlusion value="None"/>
         <OccludingOpacity value="1.000000"/>
     </CModel>
+    <!-- Perdition Turret flames 2x the stock 0.6, 3.5, 0.65 (operator
+         2026-12-16), with the 2x range and spread (WeaponData.xml,
+         EffectData.xml). -->
+    <CModel id="PerditionTurretAttackLaunch">
+        <ScaleMax value="1.200000,7.000000,1.300000"/>
+        <ScaleMin value="1.200000,7.000000,1.300000"/>
+    </CModel>
     <CModel id="PsiDecimator">
         <ScaleMax value="3.500000,3.500000,3.500000"/>
         <ScaleMin value="3.500000,3.500000,3.500000"/>
@@ -163,6 +170,21 @@
          impact puff. JumpLandDust was too large even at the Queen scale. -->
     <CModel id="ScobaJumpDust">
         <Model value="Assets\Effects\Other\PhysicsImpactDustLight\PhysicsImpactDustLight.m3"/>
+    </CModel>
+    <!-- Hero jump in water (R-JUMP-8, operator 2026-12-16): the landing's
+         leg splashes use the stock medium splash (operator 2026-12-17; it
+         was the footfalls' WaterSplashLarge); the ripple is the footfalls'
+         (footfall/build.py ScobaFoot<Size>Ripple). -->
+    <CModel id="ScobaJumpSplash" parent="WaterSplashLarge">
+        <Model value="Assets\Doodads\WaterSplashMed\WaterSplashMed.m3"/>
+    </CModel>
+    <!-- The jump start's splash (operator 2026-12-16: smaller): the stock
+         light splash. -->
+    <CModel id="ScobaJumpSplashLight" parent="WaterSplashLarge">
+        <Model value="Assets\Doodads\WaterSplashLight\WaterSplashLight.m3"/>
+    </CModel>
+    <CModel id="ScobaJumpRipple" parent="WaterRippleMedium">
+        <Model value="Assets\Doodads\WaterRippleLarge\WaterRippleLarge.m3"/>
     </CModel>
     <!-- classic skins: written by scripts/classic_skins.py. Do not edit. -->
     <CModel id="BattlecruiserDeath">

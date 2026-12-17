@@ -60,6 +60,12 @@ A value may name `$HOME` and nothing else.
 `scripts/workpaths.py` lists the same names in `NAMES`. A host test checks
 that the two lists agree.
 
+`make reset-data` (`scripts/reset_data.py`) moves every player data bank
+(`SCOBAHERO.SC2Bank`) below `SC2_DOCUMENTS` into
+`SC2_WORK/bank-archive/<time>/`, its path below `SC2_DOCUMENTS` kept: the
+next launch starts blank. It refuses while the game runs. To restore, move
+the file back.
+
 ## 5. The viewer
 
 `webviewer/scripts/paths.sh` sources the resolver, runs the device check,

@@ -23,7 +23,7 @@ def _raw(checks: Checks) -> None:
         f"busyWait={v(S, '', 'busyWait')} orders={v(S, '', 'crewOrders')!r} kCrew={v(S, '', 'kCrew')} "
         f"kCrewScript={v(S, '', 'kCrewScript')} kStuck={v(S, '', 'kStuck')}"
     )
-    for k in ("full", "sent", "mid", "done", "back", "sensor", "kSent", "kBack"):
+    for k in ("full", "sent", "mid", "done", "back", "sensor", "far", "kSent", "kBack"):
         print(
             f"{S} raw {k}: "
             + " ".join(
@@ -47,6 +47,15 @@ def check_repair(checks: Checks) -> None:
     checks.eq(S, "sent", "Ordered", PER_TURRET)
     checks.eq(S, "sent", "Owner11", PER_TURRET)
     checks.eq(S, "sent", "Refused", 0)
+    # Operator 2026-12-16: taken from the AI while they repair, and kept:
+    # still the same two, still ordered, no order sent again (the AI took
+    # them back to mining and every tick sent them again).
+    checks.eq(S, "sent", "Script", PER_TURRET)
+    checks.eq(S, "mid", "Script", PER_TURRET)
+    checks.eq(S, "mid", "Assigned", PER_TURRET)
+    checks.eq(S, "mid", "Ordered", PER_TURRET)
+    checks.eq(S, "mid", "Orders", PER_TURRET)
+    checks.eq(S, "mid", "Returns", 0)
     # The engine repaired it: life rose, then full within the wait.
     checks.gt(S, "mid", "Life100", 3000)
     checks.eq(S, "done", "Life100", 10000)
@@ -59,6 +68,8 @@ def check_repair(checks: Checks) -> None:
     checks.eq(S, "", "crewBusy", PER_TURRET)
     # Negative: a damaged player 7 structure that is no turret.
     checks.eq(S, "sensor", "Assigned", 0)
+    # Negative: a damaged turret far from every base gets nobody (agent: 30).
+    checks.eq(S, "far", "Assigned", 0)
     # Killed during repair: its SCVs go back to the AI; nobody is stuck.
     checks.eq(S, "kSent", "Assigned", PER_TURRET)
     checks.eq(S, "kBack", "Assigned", 0)

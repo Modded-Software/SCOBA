@@ -58,16 +58,18 @@ const string c_BT_SOUND_SEAT = "Seat";
 string gv_btSoundSeat;     // the last copy the shooter heard (tests)
 string gv_btSoundOthers;   // the last sound the other seats heard (tests)
 int gv_btSoundOthersN;     // the seats in that group (tests)
+fixed gv_btSoundVolume;    // the volume of that play, in percent (tests)
 
-void gf_BtSoundOnHero (string lp_sound, int lp_player, unit lp_hero, fixed lp_height) {
+void gf_BtSoundOnHero (string lp_sound, int lp_player, unit lp_hero, fixed lp_height, fixed lp_volume) {
     playergroup lv_others = PlayerGroupCopy(PlayerGroupAll());
 
     PlayerGroupRemove(lv_others, lp_player);
     gv_btSoundSeat = lp_sound + c_BT_SOUND_SEAT;
     gv_btSoundOthers = lp_sound;
     gv_btSoundOthersN = PlayerGroupCount(lv_others);
-    SoundPlay(SoundLink(gv_btSoundSeat, c_soundIndexAny), PlayerGroupSingle(lp_player), 100.0, 0.0);
-    SoundPlayOnUnit(SoundLink(lp_sound, c_soundIndexAny), lv_others, lp_hero, lp_height, 100.0, 0.0);
+    gv_btSoundVolume = lp_volume;
+    SoundPlay(SoundLink(gv_btSoundSeat, c_soundIndexAny), PlayerGroupSingle(lp_player), lp_volume, 0.0);
+    SoundPlayOnUnit(SoundLink(lp_sound, c_soundIndexAny), lv_others, lp_hero, lp_height, lp_volume, 0.0);
 }
 
 // Trail (operator 2026-12-16): while bullet time is on, Tosh walking leaves
@@ -126,6 +128,24 @@ fixed gf_BtTrailCap () {
     return gv_btCapFrom + (gv_btCapTo - gv_btCapFrom) * lv_t;
 }
 
+// The DOF's mix (R-DOF-10, operator 2026-12-16: "quite abrupt" at the
+// 1.5 s speed ramp): its own c_BT_DOF_RAMP real seconds from the press,
+// eased in and out (smoothstep). A press in a ramp turns it round from
+// where it is.
+fixed gv_btDofFrom;
+fixed gv_btDofTo;
+
+fixed gf_BtDofMix () {
+    fixed lv_t;
+
+    if (gv_btClock == null) {
+        return 0.0;
+    }
+    lv_t = MinF(1.0, MaxF(0.0, (TimerGetElapsed(gv_btClock) - gv_btRampStart) / c_BT_DOF_RAMP));
+    lv_t = lv_t * lv_t * (3.0 - 2.0 * lv_t);
+    return gv_btDofFrom + (gv_btDofTo - gv_btDofFrom) * lv_t;
+}
+
 fixed[8] gv_btGhostPeak;      // the cap of the last copy made (tests)
 string[8] gv_btGhostPeakLog;  // the cap x 100 of each copy (tests)
 
@@ -168,8 +188,11 @@ bool gt_BtGhostTick_Func (bool testConds, bool runActions) {
 void gf_BtRampBegin (bool lp_on, int lp_player) {
     gv_btCapFrom = gf_BtTrailCap();
     gv_btCapTo = 0.0;
+    gv_btDofFrom = gf_BtDofMix();
+    gv_btDofTo = 0.0;
     if (lp_on) {
         gv_btCapTo = 1.0;
+        gv_btDofTo = 1.0;
     }
     gv_btOn = lp_on;
     gv_btFrom = GameGetSpeedValue();

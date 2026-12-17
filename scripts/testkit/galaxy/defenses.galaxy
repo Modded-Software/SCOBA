@@ -308,6 +308,45 @@ void gf_DefSpore () {
     gf_DefCleanup();
 }
 
+// One turret of lp_type and a stunned Marine at lp_dx: the watch, the
+// shooter, and the turret's type after (a burrowed one rises to fire).
+void gf_DefTurretAt (string lp_s, string lp_tag, string lp_type, fixed lp_dx, fixed lp_seconds) {
+    unit lv_gun;
+    unit lv_u;
+
+    if (!gf_DefPick(lp_s)) {
+        return;
+    }
+    lv_gun = gf_DefMake(lp_type, c_DEF_OWNER, 0.0);
+    lv_u = gf_DefTarget("Marine", lp_dx);
+    gf_DefWatch(lp_s, lp_tag, lv_u, lp_seconds);
+    gf_DefShooter(lp_s, lp_tag, lv_gun, lv_u);
+    BankValueSetFromString(gv_dbgBank, lp_s, lp_tag + "TypeAfter", UnitGetType(lv_gun));
+    BankSave(gv_dbgBank);
+    gf_DefCleanup();
+}
+
+// Operator 2026-12-16: Auto Turret range 3x (18), Perdition Turret 2x (8),
+// the burrowed one rises within 8. Hits inside, none outside.
+void gf_DefTurrets () {
+    string lv_s = "turrets";
+    string lv_m = "PerditionTurretAttackLaunch";
+    string lv_p = "PerditionTurretFlameThrowerCreatePersistent";
+
+    gf_DefTurretAt(lv_s, "autoIn", "AutoTurret", 15.0, 6.0);
+    gf_DefTurretAt(lv_s, "autoOut", "AutoTurret", 22.0, 6.0);
+    gf_DefTurretAt(lv_s, "perdIn", "PerditionTurret", 7.0, 6.0);
+    gf_DefTurretAt(lv_s, "perdOut", "PerditionTurret", 11.0, 6.0);
+    gf_DefTurretAt(lv_s, "burIn", "PerditionTurretUnderground", 7.0, 8.0);
+    gf_DefTurretAt(lv_s, "burOut", "PerditionTurretUnderground", 11.0, 8.0);
+    // The data as the engine has it (raw; the flames' look is an operator check).
+    BankValueSetFromString(gv_dbgBank, lv_s, "flameScaleMax", CatalogFieldValueGet(c_gameCatalogModel, lv_m, "ScaleMax", c_DEF_OWNER));
+    BankValueSetFromString(gv_dbgBank, lv_s, "spreadLast", CatalogFieldValueGet(c_gameCatalogEffect, lv_p, "PeriodicOffsetArray[13]", c_DEF_OWNER));
+    BankValueSetFromString(gv_dbgBank, lv_s, "spreadRadius", CatalogFieldValueGet(c_gameCatalogEffect, "PerditionTurretFlameThrowerSearchArea", "AreaArray[0].Radius", c_DEF_OWNER));
+    BankValueSetFromString(gv_dbgBank, lv_s, "unburrowRange", CatalogFieldValueGet(c_gameCatalogAbil, "PerditionTurretUnburrow", "AutoCastRange", c_DEF_OWNER));
+    BankSave(gv_dbgBank);
+}
+
 bool gt_DefTest_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
@@ -337,6 +376,9 @@ bool gt_DefTest_Func (bool testConds, bool runActions) {
     }
     if (gf_DbgGroup("spore")) {
         gf_DefSpore();
+    }
+    if (gf_DbgGroup("turrets")) {
+        gf_DefTurrets();
     }
     BankValueSetFromInt(gv_dbgBank, "meta", "realClicks", gv_dbgRealClicks);
     BankValueSetFromInt(gv_dbgBank, "meta", "done", 1);

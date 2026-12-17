@@ -10,6 +10,7 @@
 const fixed c_REPAIR_TICK = 1.0;          // game seconds
 const int c_REPAIR_TURRET_OWNER = 7;
 const int c_REPAIR_PER_TURRET = 2;
+const fixed c_REPAIR_RANGE = 30.0;        // SCVs this near the turret (agent)
 const int c_REPAIR_SLOTS = 64;
 const string c_REPAIR_ABIL = "Repair";
 const string c_REPAIR_GATHER = "SCVHarvest";
@@ -83,8 +84,10 @@ bool gf_RepairFree (unit lp_scv) {
     return UnitOrderHasAbil(lp_scv, c_REPAIR_GATHER);
 }
 
+// Only SCVs near the turret: a base's own (agent 2026-12-16; it took the
+// nearest on the whole map before).
 unit gf_RepairNearestFree (point lp_at) {
-    unitgroup lv_g = UnitGroup("SCV", c_playerAny, RegionEntireMap(), null, 0);
+    unitgroup lv_g = UnitGroup("SCV", c_playerAny, RegionCircle(lp_at, c_REPAIR_RANGE), null, 0);
     unitgroup lv_free = UnitGroupEmpty();
     unit lv_u;
     int lv_i;
@@ -129,6 +132,10 @@ void gf_RepairSend (unit lp_turret) {
         if (lv_i >= c_REPAIR_SLOTS) {
             return;
         }
+        // Taken from the AI for the repair (operator 2026-12-16: the AI took
+        // the SCV back to mining, and every tick sent it again); the release
+        // gives it back.
+        AISetUnitScriptControlled(lv_scv, true);
         if (!UnitIssueOrder(lv_scv, OrderTargetingUnit(AbilityCommand(c_REPAIR_ABIL, 0), lp_turret), c_orderQueueReplace)) {
             // Refused (e.g. the turret is no repair target): stop for this turret.
             AISetUnitScriptControlled(lv_scv, false);

@@ -254,6 +254,11 @@
         </Cost>
         <Range index="0" value="35"/>
     </CAbilEffectTarget>
+    <!-- The burrowed Perdition Turret rises for an enemy within its 2x
+         flamethrower range 8 (operator 2026-12-16; stock 4). -->
+    <CAbilMorph id="PerditionTurretUnburrow">
+        <AutoCastRange value="8"/>
+    </CAbilMorph>
     <CAbilBehavior id="RogueGhostCloak">
         <Cost index="0">
             <Vital index="Energy" value="55"/>

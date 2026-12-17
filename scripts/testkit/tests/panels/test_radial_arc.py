@@ -1,7 +1,8 @@
-"""Host tests for mapgen.radial_arc: the arc texture of the radial menu
-(REQ-RADIAL-MENU R-RAD-7, R-RAD-8). The sizes come from ui/radial_menu.galaxy,
-so the texture and the script cannot drift apart. How the arcs look on the
-screen is an operator check (O-RAD-1)."""
+"""Host tests for mapgen.radial_arc: the arc textures of the radial menu,
+one per arc count (REQ-RADIAL-MENU R-RAD-7, R-RAD-8, R-RAD-12). The sizes
+come from ui/radial_view.galaxy, so the textures and the script cannot
+drift apart. How the arcs look on the screen is an operator check
+(O-RAD-1)."""
 
 from __future__ import annotations
 
@@ -18,14 +19,16 @@ from testkit.tests.tempdirs import temp_dir
 
 SOLID = 250  # an alpha at or above this is inside the arc
 CLEAR = 5  # an alpha at or below this is outside it
-MODULE = project_root() / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "ui" / "radial_menu.galaxy"
-CORE = project_root() / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "core" / "radial_menu.galaxy"
-KEYCAP = project_root() / "src" / "SCOBA.SC2Map" / "scripts" / "app" / "ui" / "keycap.galaxy"
-SAMPLES = 9  # points a side of a text box
+APP = project_root() / "src" / "SCOBA.SC2Map" / "scripts" / "app"
+VIEW = APP / "ui" / "radial_view.galaxy"
+CORE = APP / "core" / "radial_menu.galaxy"
+KEYCAP = APP / "ui" / "keycap.galaxy"
+SAMPLES = 9  # points a side of a box
+NAME_LINE = 26  # SCOBARadialName height (Base.SC2Data/UI/FontStyles.SC2Style)
 
 
 def galaxy_int(name: str) -> int:
-    text = MODULE.read_text(encoding="utf-8") + CORE.read_text(encoding="utf-8")
+    text = VIEW.read_text(encoding="utf-8") + CORE.read_text(encoding="utf-8") + KEYCAP.read_text(encoding="utf-8")
     match = re.search(rf"const int {name} = (-?\d+);", text)
     if match is None:
         raise AssertionError(name)
@@ -42,51 +45,113 @@ def alpha_at(px: np.ndarray, ux: float, uy: float) -> int:
     return int(px[row, col, 3])
 
 
-def unturn(ux: float, uy: float, arc: int) -> tuple[float, float]:
+def turn(arc: int, arcs: int) -> float:
+    return math.radians(arc * 360 / arcs)
+
+
+def unturn(ux: float, uy: float, arc: int, arcs: int) -> tuple[float, float]:
     """A point of arc `arc` turned back to arc 0 (the arcs turn clockwise)."""
-    a = math.radians(arc * galaxy_int("c_RADIAL_ARC_DEG"))
+    a = turn(arc, arcs)
     # Clockwise on the screen (y down) is +a; undo it.
-    x = ux * math.cos(a) + uy * math.sin(a)
-    y = -ux * math.sin(a) + uy * math.cos(a)
-    return x, y
+    return ux * math.cos(a) + uy * math.sin(a), -ux * math.sin(a) + uy * math.cos(a)
 
 
-def keycap_size() -> int:
-    match = re.search(r"const int c_KEYCAP_SIZE = (\d+);", KEYCAP.read_text(encoding="utf-8"))
-    if match is None:
-        raise AssertionError("c_KEYCAP_SIZE")
-    return int(match.group(1))
+def text_w(arcs: int) -> int:
+    """ui/radial_view gf_RadialTextW: one width for 2 to 5 arcs."""
+    return galaxy_int(f"c_RADIAL_TEXT_W_{max(arcs, 5)}")
 
 
-def box(arc: int, dx: float, dy: float, w: float, h: float) -> list[tuple[float, float]]:
-    """Sample points of a w x h box at dx, dy from arc `arc`'s text centre,
-    UI units from the screen centre."""
+def box(arc: int, arcs: int, dy: float, w: float, h: float) -> list[tuple[float, float]]:
+    """Sample points of a w x h box dy below arc `arc`'s text centre, UI
+    units from the screen centre."""
     r = galaxy_int("c_RADIAL_TEXT_R")
-    a = math.radians(arc * galaxy_int("c_RADIAL_ARC_DEG"))
-    cx, cy = r * math.sin(a) + dx, -r * math.cos(a) + dy
+    a = turn(arc, arcs)
+    cx, cy = r * math.sin(a), -r * math.cos(a) + dy
     steps = range(SAMPLES)
     return [(cx - w / 2 + w * i / (SAMPLES - 1), cy - h / 2 + h * j / (SAMPLES - 1)) for i in steps for j in steps]
 
 
-def text_box(arc: int) -> list[tuple[float, float]]:
-    """Sample points of arc `arc`'s text box, UI units from the centre."""
-    return box(arc, 0, 0, galaxy_int("c_RADIAL_TEXT_W"), galaxy_int("c_RADIAL_TEXT_H"))
+def outside(px: np.ndarray, points: list[tuple[float, float]], arc: int, arcs: int) -> list[tuple[float, float]]:
+    """The points of arc `arc` that are not solid in the arc-0 texture."""
+    return [p for p in points if alpha_at(px, *unturn(*p, arc, arcs)) < SOLID]
 
 
 class FileTest(unittest.TestCase):
-    def test_the_dds_decodes_to_the_pixels(self) -> None:
-        data = ra.texture()
-        info = dds.describe(data)
-        self.assertEqual((info.width, info.height), (ra.SIZE, ra.SIZE))
-        level = dds.parse(data).levels[0]
-        got = bc3.decode(data[level.offset : level.offset + level.size], ra.SIZE, ra.SIZE)
-        diff = np.abs(got[..., 3].astype(np.int64) - ra.pixels()[..., 3].astype(np.int64))
-        self.assertLessEqual(int(diff.max()), 20)
+    def test_each_dds_decodes_to_its_pixels(self) -> None:
+        for arcs in ra.COUNTS:
+            with self.subTest(arcs=arcs):
+                data = ra.texture(arcs)
+                info = dds.describe(data)
+                self.assertEqual((info.width, info.height), (ra.SIZE, ra.SIZE))
+                level = dds.parse(data).levels[0]
+                got = bc3.decode(data[level.offset : level.offset + level.size], ra.SIZE, ra.SIZE)
+                want = ra.pixels(arcs)[..., 3].astype(np.int64)
+                self.assertLessEqual(int(np.abs(got[..., 3].astype(np.int64) - want).max()), 20)
+
+    def test_counts_match_the_script(self) -> None:
+        self.assertEqual(ra.COUNTS.start, galaxy_int("c_RADIAL_MIN_ARCS"))
+        self.assertEqual(ra.COUNTS.stop - 1, galaxy_int("c_RADIAL_MAX_ARCS"))
+
+    def test_texture_paths_are_distinct(self) -> None:
+        paths = {ra.texture_path(arcs) for arcs in ra.COUNTS}
+        self.assertEqual(len(paths), len(ra.COUNTS))
+        self.assertEqual(str(ra.texture_path(6)), "Ico/ScobaRadialArc6.dds")
 
     def test_apply_then_check_passes_and_a_change_fails(self) -> None:
         folder = temp_dir(self)
-        self.assertEqual(ra.check(folder), [f"radial arc: missing {ra.TEXTURE}"])
+        self.assertEqual(len(ra.check(folder)), len(ra.COUNTS))
         ra.apply(folder)
         self.assertEqual(ra.check(folder), [])
-        (folder / ra.TEXTURE).write_bytes(b"x")
+        (folder / ra.texture_path(3)).write_bytes(b"x")
         self.assertEqual(len(ra.check(folder)), 1)
+
+
+class GeometryTest(unittest.TestCase):
+    def test_name_and_cost_inside_every_arc(self) -> None:
+        rows = (
+            (galaxy_int("c_RADIAL_NAME_DY"), galaxy_int("c_RADIAL_NAME_H")),
+            (galaxy_int("c_RADIAL_COST_DY"), galaxy_int("c_RADIAL_COST_H")),
+        )
+        for arcs in ra.COUNTS:
+            px = ra.pixels(arcs)
+            for arc in range(arcs):
+                for dy, h in rows:
+                    with self.subTest(arcs=arcs, arc=arc, dy=dy):
+                        self.assertEqual(outside(px, box(arc, arcs, dy, text_w(arcs), h), arc, arcs), [])
+
+    def test_name_holds_two_lines(self) -> None:
+        """Operator 2026-12-16: titles on two lines; the name style's line
+        is 26 high, the box takes two with room between."""
+        self.assertGreaterEqual(galaxy_int("c_RADIAL_NAME_H"), 2 * NAME_LINE + NAME_LINE // 2)
+
+    def test_rows_do_not_overlap(self) -> None:
+        key_bottom = galaxy_int("c_RADIAL_KEYCAP_DY") + galaxy_int("c_KEYCAP_SIZE") // 2
+        name_top = galaxy_int("c_RADIAL_NAME_DY") - galaxy_int("c_RADIAL_NAME_H") // 2
+        name_bottom = galaxy_int("c_RADIAL_NAME_DY") + galaxy_int("c_RADIAL_NAME_H") // 2
+        cost_top = galaxy_int("c_RADIAL_COST_DY") - galaxy_int("c_RADIAL_COST_H") // 2
+        self.assertLessEqual(key_bottom, name_top)
+        self.assertLessEqual(name_bottom, cost_top)
+
+    def test_keycap_inside_every_arc(self) -> None:
+        size = galaxy_int("c_KEYCAP_SIZE")
+        dy = galaxy_int("c_RADIAL_KEYCAP_DY")
+        for arcs in ra.COUNTS:
+            px = ra.pixels(arcs)
+            for arc in range(arcs):
+                with self.subTest(arcs=arcs, arc=arc):
+                    self.assertEqual(outside(px, box(arc, arcs, dy, size, size), arc, arcs), [])
+
+    def test_gap_between_arcs_is_clear(self) -> None:
+        """Negative: the border line between two arcs is not drawn."""
+        r = galaxy_int("c_RADIAL_TEXT_R")
+        for arcs in ra.COUNTS:
+            px = ra.pixels(arcs)
+            a = math.radians(180 / arcs)
+            with self.subTest(arcs=arcs):
+                self.assertLessEqual(alpha_at(px, r * math.sin(a), -r * math.cos(a)), CLEAR)
+                self.assertLessEqual(alpha_at(px, 0, 0), CLEAR)
+
+    def test_half_angle_leaves_the_gap(self) -> None:
+        for arcs in ra.COUNTS:
+            with self.subTest(arcs=arcs):
+                self.assertAlmostEqual(ra.half_angle(arcs), 180 / arcs - ra.GAP)

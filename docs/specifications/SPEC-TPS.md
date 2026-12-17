@@ -46,6 +46,7 @@ No profile asserts `RealClicks`; `tps` and `combat` bank it as raw data.
 | T3 | `SCOBAAttackEnd` ends an attack order after one shot. | [pnc] F2 |
 | T4 | The weapon effects start the `Weapon Attack` button cooldown on every shot. | [pnc] F14 |
 | T5 | `UISetCursorVisible(group, false)` hides the cursor. Galaxy has no getter for it. | [stock] natives |
+| T35 | Assumed, unconfirmed: a mouse look switch (`CameraForceMouseRelative`), `CinematicMode` and `UISetMode` change the cursor in the engine. So `systems/controls` marks the cursor unknown after each, and the next `gf_ControlApply` sends it (`gv_ctrlCursorValid`). Only `gf_ControlApply` sends mouse look and the cursor; the scene's hold and the intro aside (operator 2026-12-16: the cursor stayed hidden for good). | [built]; `radial` `middle` checks a send after each menu close |
 | T13 | The screen-centre ray passes through the point the camera follows at the camera height offset (0.9), along the camera yaw and pitch: the hero at rest, the shoulder proxy while aiming. Engine hover and script pick on a Zergling at 3, 5, 8, 12 agree within 0.1 to 0.8 degrees in pitch and yaw, at rest and in aim. The camera distance does not move the ray. | [probe] (measure), (match) |
 | T33 | The engine hover is dead while `CameraForceMouseRelative` is on. A hidden free cursor still picks. | [probe] |
 | T34 | Mouse down raises `CameraGetPitch`: positive pitch looks down. | [probe] |

@@ -198,7 +198,8 @@ The CS 1.6 foley is copied from the operator's Counter-Strike install
   every Tosh shot (operator 2026-12-16, so bullet time can pick a slowed
   copy): `gf_ShotSound` (`systems/combat_cooldown.galaxy`), from the shot
   effect event (`ToshU`, `SCOBAToshAirU`), through `gf_BtSoundOnHero` at
-  `c_SHOT_SOUND_HEIGHT` 1.0. Until
+  `c_SHOT_SOUND_HEIGHT` 1.0 and `c_SHOT_SOUND_VOLUME` 60% (operator
+  2026-12-16; the reload passes 100%). Until
   2026-12-16 it rode the weapon's launch assets (the muzzle flash).
 - Who hears what (`gf_BtSoundOnHero`, operator 2026-12-16): the shooter's
   seat hears the 2D copy `<sound>Seat` (`ScobaToshShotSeat`,

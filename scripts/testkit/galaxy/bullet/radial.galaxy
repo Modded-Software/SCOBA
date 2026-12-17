@@ -1,6 +1,7 @@
 // Radial menu test (REQ-RADIAL-MENU). Real keys and mouse from the host
 // (profiles/radial/spec.py on_ready); this harness waits for each step in
-// real time and banks engine and script state. Groups: keys, pick.
+// real time and banks engine and script state. Groups: keys, pick, walk,
+// middle, hold, probe here; nav, back, squad, area in radial_menus.
 
 trigger gt_RadialTest;
 
@@ -25,6 +26,16 @@ bool gf_RtWaitClosed (fixed lp_s) {
     return !gv_radialOpen[1];
 }
 
+bool gf_RtWaitRefused (int lp_n, fixed lp_s) {
+    fixed lv_t = 0.0;
+
+    while (gv_radialPickRefused[1] < lp_n && lv_t < lp_s) {
+        Wait(0.05, c_timeReal);
+        lv_t += 0.05;
+    }
+    return gv_radialPickRefused[1] >= lp_n;
+}
+
 bool gf_RtWaitHot (int lp_arc, fixed lp_s) {
     fixed lv_t = 0.0;
 
@@ -36,6 +47,15 @@ bool gf_RtWaitHot (int lp_arc, fixed lp_s) {
 }
 
 string gf_RtBoldFlags ();  // below
+// galaxy/bullet/radial_menus
+void gf_RtSnapArcs (string lp_s);
+void gf_RtSquadClear ();
+void gf_RtSquadMake (int lp_n);
+void gf_RtSnapSquad (string lp_s);
+void gf_RtNav ();
+void gf_RtBack ();
+void gf_RtSquad ();
+void gf_RtArea ();
 
 void gf_RtSnap (string lp_s) {
     unit lv_hero = gv_tPSUNIT[1];
@@ -94,9 +114,7 @@ void gf_RtSnap (string lp_s) {
     }
     BankValueSetFromInt(gv_dbgBank, lp_s, "realClicks", gv_dbgRealClicks);
     BankValueSetFromString(gv_dbgBank, lp_s, "keyLog", gv_radialKeyLog[1]);
-    BankValueSetFromString(gv_dbgBank, lp_s, "cost0", gv_radialCostText[1][0]);
-    BankValueSetFromString(gv_dbgBank, lp_s, "cost2", gv_radialCostText[1][2]);
-    BankValueSetFromString(gv_dbgBank, lp_s, "cost3", gv_radialCostText[1][3]);
+    gf_RtSnapArcs(lp_s);
     BankValueSetFromString(gv_dbgBank, lp_s, "bold", gf_RtBoldFlags());
     BankValueSetFromInt(gv_dbgBank, lp_s, "byNumber", gv_radialCloses[1][c_RADIAL_BY_NUMBER]);
     BankValueSetFromInt(gv_dbgBank, lp_s, "moveSteps", gv_moveSteps[1]);
@@ -104,12 +122,12 @@ void gf_RtSnap (string lp_s) {
     BankSave(gv_dbgBank);
 }
 
-// "1" per arc whose name has the bold style, "0" else; arc 0 first.
+// "1" per shown arc whose name has the bold style, "0" else; arc 0 first.
 string gf_RtBoldFlags () {
     string lv_s = "";
     int lv_i;
 
-    for (lv_i = 0; lv_i < c_RADIAL_ARCS; lv_i += 1) {
+    for (lv_i = 0; lv_i < gv_radialArcs[1]; lv_i += 1) {
         if (gv_radialNameBold[1][lv_i]) {
             lv_s = lv_s + "1";
         }
@@ -120,28 +138,47 @@ string gf_RtBoldFlags () {
     return lv_s;
 }
 
-// The name texts, one section key per arc.
+// The name texts, one section key per shown arc.
 void gf_RtSnapNames (string lp_s) {
     int lv_i;
 
-    for (lv_i = 0; lv_i < c_RADIAL_ARCS; lv_i += 1) {
-        BankValueSetFromString(gv_dbgBank, lp_s, "name" + IntToString(lv_i), gf_RadialText(lv_i));
+    for (lv_i = 0; lv_i < gv_radialArcs[1]; lv_i += 1) {
+        BankValueSetFromString(gv_dbgBank, lp_s, "name" + IntToString(lv_i), gf_RadialText(1, lv_i));
         BankValueSetFromString(gv_dbgBank, lp_s, "key" + IntToString(lv_i), gv_radialKeyLabel[lv_i]);
         BankValueSetFromFlag(gv_dbgBank, lp_s, "keyMade" + IntToString(lv_i), gv_radialKeyCtl[lv_i] != c_invalidDialogControlId && gv_radialKeyLabelCtl[lv_i] != c_invalidDialogControlId && gv_radialKeyCtl[lv_i] != gv_radialKeyLabelCtl[lv_i]);
     }
     BankSave(gv_dbgBank);
 }
 
+// The test logs as the map's init left them, before the first reset clears
+// them: null made StringLength a script error in gt_RadialKey, so no key and
+// no click worked in play (operator 2026-12-16). Galaxy compares "" equal
+// to null (run 20261216-233638), so the read is StringLength itself: on a
+// null log it stops here and the lengths are never banked.
+bool gv_rtInitBanked;
+
+void gf_RtInitLogs () {
+    if (gv_rtInitBanked) {
+        return;
+    }
+    gv_rtInitBanked = true;
+    BankValueSetFromInt(gv_dbgBank, "rt_init", "keyLogLen", StringLength(gv_radialKeyLog[1]));
+    BankValueSetFromInt(gv_dbgBank, "rt_init", "dofLogLen", StringLength(gv_radialDofLog[1]));
+    BankValueSetFromInt(gv_dbgBank, "rt_init", "keyLogLen2", StringLength(gv_radialKeyLog[2]));
+}
+
 // Menu closed, bullet time off, ramp done, hero at the anchor and idle,
-// the menu's test counters at zero.
+// the squad empty, the menu's test counters at zero.
 void gf_RtReset (string lp_s) {
     int lv_r;
 
-    gf_RadialClose(1, c_RADIAL_BY_TAB);
+    gf_RtInitLogs();
+    gf_RadialClose(1, c_RADIAL_BY_CODE);
     if (gv_btOn) {
         gf_BtRampBegin(false, 1);
     }
     Wait(2.0, c_timeReal);
+    gf_RtSquadClear();
     gf_DbgReset(lp_s, false, true);
     gv_radialOpens[1] = 0;
     gv_radialRefused[1] = 0;
@@ -151,6 +188,9 @@ void gf_RtReset (string lp_s) {
     gv_radialLastClose[1] = -1;
     gv_radialPicked[1] = -1;
     gv_radialPicks[1] = 0;
+    gv_radialPickRefused[1] = 0;
+    gv_radialSubs[1] = 0;
+    gv_radialBacks[1] = 0;
     gv_radialMovesOpen[1] = 0;
     gv_radialHotChanges[1] = 0;
     gv_radialBtOnByMenu[1] = 0;
@@ -158,7 +198,9 @@ void gf_RtReset (string lp_s) {
     gv_jumpStarts[1] = 0;
     gv_radialKeyLog[1] = "";
     gv_moveSteps[1] = 0;
-    gv_radialTabHeldMs[1] = 0;
+    gv_radialKeyHeldMs[1] = 0;
+    gv_squadOrdersSent[1] = 0;
+    gv_squadLastOrder[1] = -1;
 }
 
 // Waits for the host: it starts when "waiting" is 1 in lp_s.
@@ -203,10 +245,12 @@ void gf_RtKeys () {
 }
 
 // Host: mouse to the window centre, Tab, a nudge inside the dead zone
-// toward arc 2, the mouse toward arc 2, toward arc 5, a left click there,
+// toward arc 2, the mouse toward arc 2, toward arc 5, a left click there
+// (Revive, disabled: no dead member), a left click on arc 3 (Retreat),
 // then a click with the menu closed.
 void gf_RtPick () {
     gf_RtReset("p_reset");
+    gf_RtSquadMake(2);
     gf_RtSnap("p_before");
     gf_RtHostGo("pick");
     BankValueSetFromFlag(gv_dbgBank, "p_open", "came", gf_RtWaitOpens(1, 15.0));
@@ -219,9 +263,13 @@ void gf_RtPick () {
     gf_RtSnap("p_hot2");
     BankValueSetFromFlag(gv_dbgBank, "p_hot5", "came", gf_RtWaitHot(5, 8.0));
     gf_RtSnap("p_hot5");
+    BankValueSetFromFlag(gv_dbgBank, "p_refused", "came", gf_RtWaitRefused(1, 8.0));
+    Wait(0.3, c_timeReal);
+    gf_RtSnap("p_refused");
     BankValueSetFromFlag(gv_dbgBank, "p_pick", "came", gf_RtWaitClosed(8.0));
     Wait(0.5, c_timeReal);
     gf_RtSnap("p_pick");
+    gf_RtSnapSquad("p_pick");
     // The click after it, with the menu closed: no second pick.
     Wait(3.5, c_timeReal);
     gf_RtSnap("p_after");
@@ -252,6 +300,7 @@ void gf_RtSnapMiddle (string lp_s) {
     BankValueSetFromFlag(gv_dbgBank, lp_s, "middle", gv_mOUSEMIDDLE[1]);
     BankValueSetFromFlag(gv_dbgBank, lp_s, "middleDown", gv_tpsMiddleDown[1]);
     BankValueSetFromFlag(gv_dbgBank, lp_s, "sentValid", gv_ctrlSentValid[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "cursorValid", gv_ctrlCursorValid[1]);
     BankValueSetFromFlag(gv_dbgBank, lp_s, "sentCursor", gv_ctrlSentCursor[1]);
     BankValueSetFromFlag(gv_dbgBank, lp_s, "sentRelative", gv_ctrlSentRelative[1]);
     BankValueSetFromInt(gv_dbgBank, lp_s, "cursorSends", gv_ctrlCursorSends[1]);
@@ -332,8 +381,8 @@ void gf_RtHold () {
 
 void gf_RtSnapHold (string lp_s) {
     BankValueSetFromInt(gv_dbgBank, lp_s, "byRelease", gv_radialCloses[1][c_RADIAL_BY_RELEASE]);
-    BankValueSetFromInt(gv_dbgBank, lp_s, "heldMs", gv_radialTabHeldMs[1]);
-    BankValueSetFromFlag(gv_dbgBank, lp_s, "tabDown", gv_radialTabDown[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "heldMs", gv_radialKeyHeldMs[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "tabDown", gv_radialKeyDown[1] == c_keyTab);
     gf_RtSnap(lp_s);
 }
 
@@ -368,6 +417,7 @@ bool gf_RtWaitKeyW (fixed lp_s) {
 // 6 pick).
 void gf_RtWalk () {
     gf_RtReset("w_reset");
+    gf_RtSquadMake(2);
     gf_RtSnap("w_before");
     gf_RtHostGo("walk");
     BankValueSetFromFlag(gv_dbgBank, "w_open", "came", gf_RtWaitOpens(1, 15.0));
@@ -412,6 +462,18 @@ bool gt_RadialTest_Func (bool testConds, bool runActions) {
     }
     if (gf_DbgGroup("hold")) {
         gf_RtHold();
+    }
+    if (gf_DbgGroup("nav")) {
+        gf_RtNav();
+    }
+    if (gf_DbgGroup("back")) {
+        gf_RtBack();
+    }
+    if (gf_DbgGroup("squad")) {
+        gf_RtSquad();
+    }
+    if (gf_DbgGroup("area")) {
+        gf_RtArea();
     }
     if (gv_dbgGroup == "probe") {
         gf_RtProbe();
