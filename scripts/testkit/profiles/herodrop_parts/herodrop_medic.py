@@ -15,9 +15,12 @@ from testkit.checks import Change, Checks
 TRAIL = 2.5  # c_WAVE_MEDIC_TRAIL
 SLACK = 1.5  # c_WAVE_MEDIC_SLACK
 SAFE = 6.5  # c_WAVE_MEDIC_SAFE
+PATROL = 8.0  # c_MEDIC_PATROL_RADIUS
+ARRIVE = 1.5  # c_MEDIC_ARRIVE
 # The harness's (herodrop_medic.galaxy).
 AHEAD = 9.0  # c_HDM_AHEAD
-NEAR_100 = round((TRAIL + SLACK) * 100)  # a Medic this close stands behind its friend
+NEAR_100 = round((TRAIL + SLACK + 1.0) * 100)  # a Medic this close heals its friend
+PATROL_NEAR_100 = round((PATROL + ARRIVE + 0.5) * 100)  # patrol stays around its anchor
 LEFT_AHEAD_100 = 500  # the Medic left the point ahead by at least this
 HOME_GAIN_100 = 200  # going home: at least this much closer in 3 s
 SAFE_100 = round(SAFE * 100)  # the Medic keeps at least this far from an enemy
@@ -32,7 +35,23 @@ LANE = "medic_lane"
 BACK = "medic_back"
 AVOID = "medic_avoid"
 SPREAD = "medic_spread"
-SNAP_RAW = ("Alive", "Order", "Home100", "Energy", "Listed", "Orders", "HomeOrders", "HurtFollows", "Backs")
+FAR = "medic_far"
+LEASH = "medic_leash"
+START = "medic_start"
+SNAP_RAW = (
+    "Alive",
+    "Order",
+    "Home100",
+    "Energy",
+    "Listed",
+    "Orders",
+    "HomeOrders",
+    "HurtFollows",
+    "Backs",
+    "HealOrders",
+    "PatrolMoves",
+    "TargetSwitches",
+)
 LANE_ORDERS = ("attack", "move")
 
 
@@ -54,9 +73,10 @@ def check_follow(checks: Checks) -> None:
     checks.eq(s, "", "friends0", 0)
     checks.eq(s, "t0", "Listed", 1)
     checks.true(s, "t1", "Alive")
-    checks.at_most(s, "t1", "MarineDist100", NEAR_100)
+    checks.at_most(s, "t1", "MarineDist100", PATROL_NEAR_100)
     checks.true(s, "t1", "MarineLast")
     checks.rose(s, _step("Orders", "t0", "t1"), 0)
+    checks.rose(s, _step("PatrolMoves", "t0", "t1"), 0)
     # Negative: it did not stay ahead, and it did not go home with a friend near.
     checks.at_least(s, "t1", "Ahead100", LEFT_AHEAD_100)
     checks.moved(s, _step("HomeOrders", "t0", "t1"), 0)
@@ -79,7 +99,10 @@ def check_hurt(checks: Checks) -> None:
     checks.true(s, "t1", "HurtLast")
     checks.rose(s, _step("HurtFollows", "t0", "t1"), 0)
     checks.rose(s, _step("HurtLife10", "t0", "t1"), 0)
+    checks.rose(s, _step("HealOrders", "t0", "t1"), 0)
     checks.decrease(s, "t0", "t1", "Energy")
+    # No loiter: one target and a few heal orders over the run, not one per tick.
+    checks.at_most(s, "t1", "TargetSwitches", 4)
     # Negative: the whole Marine's life does not move; the Medic has not
     # the hero skill `heal`.
     checks.moved(s, _step("WholeLife10", "t0", "t1"), 0)
@@ -106,6 +129,7 @@ def check_alone(checks: Checks) -> None:
     checks.gt(s, "", "lane", 0)
     checks.eq(s, "t0", "Listed", 1)
     checks.rose(s, _step("HomeOrders", "t0", "t1"), 0)
+    checks.eq(s, "t1", "HomeOrders", 1)
     checks.eq(s, "t1", "Order", "move")
     home = checks.nums(s, [("t0", "Home100"), ("t1", "Home100")])
     ok = home is not None and home[0] - home[1] >= HOME_GAIN_100
@@ -197,6 +221,42 @@ def check_spread(checks: Checks) -> None:
     checks.rose(s, _step("BLife10", "t0", "t1"), 0)
 
 
+def check_far(checks: Checks) -> None:
+    """A hurt Marine beyond 10 beats a whole one beside the Medic."""
+    s = FAR
+    for tag in ("t0", "t1"):
+        checks.raw(s, tag, (*SNAP_RAW, "WholeDist100", "WholeLife10", "HurtDist100", "HurtLife10", "HurtLast"))
+    checks.true(s, "t1", "HurtLast")
+    checks.at_most(s, "t1", "HurtDist100", NEAR_100)
+    checks.rose(s, _step("HurtLife10", "t0", "t1"), 0)
+    checks.rose(s, _step("HealOrders", "t0", "t1"), 0)
+    # Negative: the whole Marine beside the Medic keeps its life.
+    checks.moved(s, _step("WholeLife10", "t0", "t1"), 0)
+
+
+def check_leash(checks: Checks) -> None:
+    """A hurt Marine 40 from the anchor is outside the 32 chase reach."""
+    s = LEASH
+    for tag in ("t0", "t1"):
+        checks.raw(s, tag, (*SNAP_RAW, "HurtDist100", "HurtLife10", "HurtLast"))
+    checks.raw(s, "t1", ("AnchorDist100",))
+    checks.at_most(s, "t1", "AnchorDist100", PATROL_NEAR_100)
+    # Negative: the distant hurt Marine is not healed or followed.
+    checks.moved(s, _step("HurtLife10", "t0", "t1"), 0)
+    checks.moved(s, _step("HurtFollows", "t0", "t1"), 0)
+
+
+def check_start(checks: Checks) -> None:
+    """The start Medic heals a hurt Marine near the healthy hero."""
+    s = START
+    for tag in ("t0", "t1"):
+        checks.raw(s, tag, (*SNAP_RAW, "HurtDist100", "HurtLife10", "HurtLast"))
+    checks.rose(s, _step("HurtLife10", "t0", "t1"), 0)
+    checks.rose(s, _step("HealOrders", "t0", "t1"), 0)
+    checks.decrease(s, "t0", "t1", "Energy")
+    checks.at_most(s, "t1", "HurtDist100", NEAR_100)
+
+
 def check_medic(checks: Checks) -> None:
     check_lane(checks)
     check_follow(checks)
@@ -206,3 +266,6 @@ def check_medic(checks: Checks) -> None:
     check_avoid(checks)
     check_spread(checks)
     check_alone(checks)
+    check_far(checks)
+    check_leash(checks)
+    check_start(checks)

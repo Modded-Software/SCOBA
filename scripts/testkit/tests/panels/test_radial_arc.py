@@ -106,18 +106,48 @@ class FileTest(unittest.TestCase):
         self.assertEqual(len(ra.check(folder)), 1)
 
 
+def block_dy(cost: bool) -> int:
+    """ui/radial_view gf_RadialBlockDy: the shift down that centres the
+    visible block (keycap, name, and the cost row when it shows)."""
+    top = galaxy_int("c_RADIAL_KEYCAP_DY") - galaxy_int("c_KEYCAP_SIZE") // 2
+    if cost:
+        bottom = galaxy_int("c_RADIAL_COST_DY") + galaxy_int("c_RADIAL_COST_H") // 2
+    else:
+        bottom = galaxy_int("c_RADIAL_NAME_DY") + galaxy_int("c_RADIAL_NAME_H") // 2
+    # Galaxy int division truncates toward 0.
+    return -int((top + bottom) / 2)
+
+
+def block_rows(cost: bool) -> list[tuple[int, int, int]]:
+    """(dy, w, h) of the shown boxes; w 0 is the arc's text width. The keycap
+    row is checked at its own size."""
+    shift = block_dy(cost)
+    rows = [(galaxy_int("c_RADIAL_NAME_DY") + shift, 0, galaxy_int("c_RADIAL_NAME_H"))]
+    if cost:
+        cost_dy = galaxy_int("c_RADIAL_COST_DY") + shift
+        rows.append((cost_dy, galaxy_int("c_RADIAL_COST_W"), galaxy_int("c_RADIAL_COST_H")))
+    return rows
+
+
 class GeometryTest(unittest.TestCase):
     def test_name_and_cost_inside_every_arc(self) -> None:
-        rows = (
-            (galaxy_int("c_RADIAL_NAME_DY"), galaxy_int("c_RADIAL_NAME_H")),
-            (galaxy_int("c_RADIAL_COST_DY"), galaxy_int("c_RADIAL_COST_H")),
-        )
-        for arcs in ra.COUNTS:
-            px = ra.pixels(arcs)
-            for arc in range(arcs):
-                for dy, h in rows:
-                    with self.subTest(arcs=arcs, arc=arc, dy=dy):
-                        self.assertEqual(outside(px, box(arc, arcs, dy, text_w(arcs), h), arc, arcs), [])
+        for cost in (False, True):
+            for arcs in ra.COUNTS:
+                px = ra.pixels(arcs)
+                for arc in range(arcs):
+                    for dy, w, h in block_rows(cost):
+                        with self.subTest(cost=cost, arcs=arcs, arc=arc, dy=dy):
+                            width = min(w, text_w(arcs)) if w else text_w(arcs)
+                            self.assertEqual(outside(px, box(arc, arcs, dy, width, h), arc, arcs), [])
+
+    def test_block_is_centred_on_the_arc(self) -> None:
+        """Operator 2026-12-17: the texts sat off centre with 7 arcs. The
+        shown block's top and bottom are equally far from the arc centre."""
+        top = galaxy_int("c_RADIAL_KEYCAP_DY") - galaxy_int("c_KEYCAP_SIZE") // 2
+        for cost in (False, True):
+            dy, _, h = block_rows(cost)[-1]
+            with self.subTest(cost=cost):
+                self.assertLessEqual(abs((top + block_dy(cost)) + (dy + h // 2)), 1)
 
     def test_name_holds_two_lines(self) -> None:
         """Operator 2026-12-16: titles on two lines; the name style's line
@@ -134,12 +164,13 @@ class GeometryTest(unittest.TestCase):
 
     def test_keycap_inside_every_arc(self) -> None:
         size = galaxy_int("c_KEYCAP_SIZE")
-        dy = galaxy_int("c_RADIAL_KEYCAP_DY")
-        for arcs in ra.COUNTS:
-            px = ra.pixels(arcs)
-            for arc in range(arcs):
-                with self.subTest(arcs=arcs, arc=arc):
-                    self.assertEqual(outside(px, box(arc, arcs, dy, size, size), arc, arcs), [])
+        for cost in (False, True):
+            dy = galaxy_int("c_RADIAL_KEYCAP_DY") + block_dy(cost)
+            for arcs in ra.COUNTS:
+                px = ra.pixels(arcs)
+                for arc in range(arcs):
+                    with self.subTest(cost=cost, arcs=arcs, arc=arc):
+                        self.assertEqual(outside(px, box(arc, arcs, dy, size, size), arc, arcs), [])
 
     def test_gap_between_arcs_is_clear(self) -> None:
         """Negative: the border line between two arcs is not drawn."""

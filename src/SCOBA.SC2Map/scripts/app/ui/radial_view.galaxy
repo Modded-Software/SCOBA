@@ -33,11 +33,14 @@ const string c_RADIAL_WHITE = "Assets\\Textures\\white.dds";
 // The text box splits into the name (up to two lines, big, wrapped) and
 // the cost row below it: the wallet's resource icon and number, no words
 // (operator 2026-12-15). Offsets from the text centre, y down: keycap
-// -86..-54, name -52..24, cost 26..56. The block sits a little inward:
-// there the arc is widest for a level box (host test widths above).
+// -86..-54, name -52..24, cost 26..56. gf_RadialBlockDy then centres the
+// visible block on the arc (host test test_radial_arc: inside every arc).
 const int c_RADIAL_NAME_H = 76;
 const int c_RADIAL_NAME_DY = -14;
 const int c_RADIAL_COST_H = 30;
+// The cost row is one short line (two icons and numbers): a box narrower
+// than the name keeps its corners inside the arc once the block is centred.
+const int c_RADIAL_COST_W = 150;
 const int c_RADIAL_COST_DY = 41;
 const int c_RADIAL_COST_ICON = 22;  // icon side, = the cost text height
 const string c_RADIAL_NAME_STYLE = "SCOBARadialName";
@@ -98,6 +101,20 @@ int gf_RadialTextX (int lp_arc, int lp_arcs) {
 
 int gf_RadialTextY (int lp_arc, int lp_arcs) {
     return -FixedToInt(Round(IntToFixed(c_RADIAL_TEXT_R) * Cos(IntToFixed(lp_arc) * 360.0 / IntToFixed(lp_arcs))));
+}
+
+// The visible block (keycap, name, and the cost row when it shows) is
+// centred on the arc's centre (operator 2026-12-17: with 7 arcs the texts
+// sat off centre; the block hung 31 units above its anchor). Returns the
+// shift down that centres it.
+int gf_RadialBlockDy (bool lp_cost) {
+    int lv_top = c_RADIAL_KEYCAP_DY - c_KEYCAP_SIZE / 2;
+    int lv_bottom = c_RADIAL_NAME_DY + c_RADIAL_NAME_H / 2;
+
+    if (lp_cost) {
+        lv_bottom = c_RADIAL_COST_DY + c_RADIAL_COST_H / 2;
+    }
+    return -(lv_top + lv_bottom) / 2;
 }
 
 int gf_RadialTextW (int lp_arcs) {
@@ -203,12 +220,14 @@ void gf_RadialSlotApply (int lp_player, int lp_arc) {
         return;
     }
     gv_radialArcTurn[lp_player][lp_arc] = gf_RadialArcTurn(lp_arc, lv_n);
+    gv_radialCostText[lp_player][lp_arc] = gf_RadialCostText(lp_player, lp_arc);
+    lv_y += gf_RadialBlockDy(lv_icon || gv_radialCostText[lp_player][lp_arc] != "");
     gv_radialTextX[lp_player][lp_arc] = lv_x;
     gv_radialTextY[lp_player][lp_arc] = lv_y;
     libNtve_gf_SetDialogItemImage(gv_radialArcCtl[lp_arc], gf_RadialArcImage(lv_n), lv_one);
     libNtve_gf_SetDialogItemRotation(gv_radialArcCtl[lp_arc], gv_radialArcTurn[lp_player][lp_arc], lv_one);
     DialogControlSetSize(gv_radialNameCtl[lp_arc], lv_one, lv_w, c_RADIAL_NAME_H);
-    DialogControlSetSize(gv_radialCostCtl[lp_arc], lv_one, lv_w, c_RADIAL_COST_H);
+    DialogControlSetSize(gv_radialCostCtl[lp_arc], lv_one, MinI(lv_w, c_RADIAL_COST_W), c_RADIAL_COST_H);
     gf_RadialPlace(gv_radialNameCtl[lp_arc], lv_one, lv_x, lv_y + c_RADIAL_NAME_DY);
     gf_RadialPlace(gv_radialCostCtl[lp_arc], lv_one, lv_x, lv_y + c_RADIAL_COST_DY);
     gf_RadialPlace(gv_radialIconCtl[lp_arc], lv_one, lv_x, lv_y + c_RADIAL_ICON_DY);
@@ -216,7 +235,6 @@ void gf_RadialSlotApply (int lp_player, int lp_arc) {
     gf_RadialPlace(gv_radialKeyLabelCtl[lp_arc], lv_one, lv_x, lv_y + c_RADIAL_KEYCAP_DY + c_KEYCAP_LABEL_DY);
     gf_RadialPlace(gv_radialBoxCtl[lp_arc], lv_one, lv_x + c_RADIAL_BOX_DX, lv_y + c_RADIAL_KEYCAP_DY);
     libNtve_gf_SetDialogItemText(gv_radialNameCtl[lp_arc], StringToText(gf_RadialText(lp_player, lp_arc)), lv_one);
-    gv_radialCostText[lp_player][lp_arc] = gf_RadialCostText(lp_player, lp_arc);
     // An icon arc with no cost names the arc in the cost row (agent).
     if (lv_icon && gv_radialCostText[lp_player][lp_arc] == "") {
         libNtve_gf_SetDialogItemText(gv_radialCostCtl[lp_arc], StringToText(gv_radialLine1[lp_player][lp_arc]), lv_one);

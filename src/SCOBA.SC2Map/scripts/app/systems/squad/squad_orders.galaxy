@@ -1,10 +1,11 @@
 // Module: systems/squad/squad_orders
-// Squad Controls (REQ-SQUAD R-SQUAD-19 to 26): two radial menus
-// (ui/radial_def). Tab opens Squad Controls: 1 Unit Selection (a sub-menu,
+// Squad Controls (REQ-SQUAD R-SQUAD-19 to 28): two radial menus
+// (ui/radial_def). Squad Controls: 1 Unit Selection (a sub-menu,
 // one toggle per seated member with its portrait), 2 Defend Area and
 // 3 Attack Area (their point: systems/squad/squad_aim),
 // 4 Retreat To Base (the hero's drop zone), 5 Assist Allies (the nearest
-// ally in danger), 6 Revive Selection (their summed revive cost).
+// ally in danger), 6 Revive Selection (their summed revive cost), 7 Follow
+// Me (systems/squad/squad_follow). Ctrl+Tab opens it (operator 2026-12-17).
 // Orders go to the selected living members, never the one the player
 // drives. The squad bar glows for the selected while the menu is open
 // (ui/squad_portraits gf_SquadGlowApply).
@@ -15,7 +16,8 @@ const int c_SQO_ATTACK = 2;
 const int c_SQO_RETREAT = 3;
 const int c_SQO_ASSIST = 4;
 const int c_SQO_REVIVE = 5;
-const int c_SQO_ARCS = 6;
+const int c_SQO_FOLLOW = 6;   // systems/squad/squad_follow (R-SQUAD-28)
+const int c_SQO_ARCS = 7;
 const fixed c_SQO_DEFEND_R = 4.0;   // a defender idle farther goes back (agent)
 const fixed c_SQO_DANGER_R = 8.0;   // an enemy this near puts an ally in danger (agent)
 const fixed c_SQO_HIT_S = 5.0;      // damage this recent puts an ally in danger (agent)
@@ -114,6 +116,8 @@ void gf_SquadIssue (int lp_player, int lp_kind, order lp_order, point lp_at) {
     gv_squadLastOrder[lp_player] = lp_kind;
     for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
         if (gf_SquadOrderable(lp_player, lv_i)) {
+            // Another order ends Follow Me (R-SQUAD-28).
+            gf_SquadFollowEnd(lp_player, lv_i);
             gv_squadDefending[lp_player][lv_i] = lp_kind == c_SQO_DEFEND;
             gv_squadDefendAt[lp_player][lv_i] = lp_at;
             UnitIssueOrder(gv_squadMember[lp_player][lv_i], lp_order, c_orderQueueReplace);
@@ -151,6 +155,7 @@ point gf_SquadHome (int lp_player) {
 bool gt_SquadHit_Func (bool testConds, bool runActions) {
     if (runActions && UnitIsValid(EventUnit())) {
         UnitSetCustomValue(EventUnit(), c_SQO_HIT_MARK, GameGetMissionTime() + 1.0);
+        gf_SquadFollowHit(EventUnit(), EventUnitDamageSourceUnit());
     }
     return true;
 }
@@ -258,6 +263,9 @@ bool gt_SquadMenuPick_Func (bool testConds, bool runActions) {
     else if (lv_arc == c_SQO_REVIVE) {
         gf_SquadReviveSelected(lv_p);
     }
+    else if (lv_arc == c_SQO_FOLLOW) {
+        gf_SquadFollowStart(lv_p);
+    }
     gf_SquadGlowApply(lv_p);
     return true;
 }
@@ -291,6 +299,7 @@ bool gt_SquadMenuFill_Func (bool testConds, bool runActions) {
     for (lv_i = c_SQO_DEFEND; lv_i <= c_SQO_ASSIST; lv_i += 1) {
         gf_RadialShowOffWhy(lv_p, lv_i, lv_none, lv_why);
     }
+    gf_RadialShowOffWhy(lv_p, c_SQO_FOLLOW, lv_none, lv_why);
     // No drop zone and no start location: nowhere to retreat to (agent).
     if (!lv_none && gf_SquadHome(lv_p) == null) {
         gf_RadialShowOffWhy(lv_p, c_SQO_RETREAT, true, "No base to retreat to");
@@ -372,7 +381,7 @@ bool gt_SquadSelPick_Func (bool testConds, bool runActions) {
     return true;
 }
 
-// After gf_RadialInit: the two menus, Tab with hold mode (R-SQUAD-19).
+// After gf_RadialInit: the two menus, Ctrl+Tab with hold mode (R-SQUAD-19).
 void gf_SquadOrdersInit () {
     int lv_p;
     int lv_i;
@@ -399,11 +408,13 @@ void gf_SquadOrdersInit () {
     gf_RadialArcSet(gv_squadMenu, c_SQO_RETREAT, "Retreat To Base", "");
     gf_RadialArcSet(gv_squadMenu, c_SQO_ASSIST, "Assist Allies", "");
     gf_RadialArcSet(gv_squadMenu, c_SQO_REVIVE, "Revive Selection", "");
+    gf_RadialArcSet(gv_squadMenu, c_SQO_FOLLOW, "Follow Me", "");
     gt_SquadMenuPick = TriggerCreate("gt_SquadMenuPick_Func");
     gt_SquadMenuFill = TriggerCreate("gt_SquadMenuFill_Func");
     gf_RadialMenuOnPick(gv_squadMenu, gt_SquadMenuPick);
     gf_RadialMenuOnFill(gv_squadMenu, gt_SquadMenuFill);
     gf_RadialMenuKey(gv_squadMenu, c_keyTab, true);
+    gf_RadialMenuKeyCtrl(gv_squadMenu, true);  // Ctrl+Tab (operator 2026-12-17)
 
     gt_SquadHit = TriggerCreate("gt_SquadHit_Func");
     TriggerAddEventUnitDamaged(gt_SquadHit, null, c_unitDamageTypeAny, c_unitDamageEither, null);

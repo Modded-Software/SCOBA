@@ -17,6 +17,7 @@ int[16] gv_radialKeyDown;           // open key down, no release yet (key repeat
 bool[16] gv_radialKeyOpened;        // the key held now opened the menu
 fixed[16] gv_radialKeyDownAt;       // gv_radialClock at that key down
 int[16] gv_radialKeyHeldMs;         // last release: ms the key was held (tests)
+int[16] gv_radialPlainKeys;         // a Ctrl menu key pressed without Ctrl (tests)
 
 // The top menu that lp_key opens, -1 none.
 int gf_RadialMenuOfKey (int lp_key) {
@@ -48,6 +49,12 @@ bool gt_RadialKey_Func (bool testConds, bool runActions) {
     int lv_menu = gf_RadialMenuOfKey(lv_key);
 
     if (!runActions || !gf_RadialPlayerOk(lv_p) || lv_menu < 0) {
+        return true;
+    }
+    // A Ctrl menu's key without Ctrl: nothing (logged "N" for the tests).
+    if (gv_rmCtrl[lv_menu] && !EventKeyControl()) {
+        gf_RadialKeyLog(lv_p, "N");
+        gv_radialPlainKeys[lv_p] += 1;
         return true;
     }
     gf_RadialKeyLog(lv_p, "D");

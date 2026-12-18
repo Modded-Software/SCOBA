@@ -7,8 +7,8 @@ the wording here is the agent's.
 
 | ID | Requirement |
 |---|---|
-| R-RAD-1 | Tab MUST open the Squad Controls menu (REQ-SQUAD R-SQUAD-19) for the played seat that pressed it. |
-| R-RAD-2 | Tab or Esc MUST close it; Space closes it at the top menu (R-RAD-14). The Space does nothing else (no jump, no climb). |
+| R-RAD-1 | Ctrl+Tab MUST open the Squad Controls menu (REQ-SQUAD R-SQUAD-19) for the played seat that pressed it (operator 2026-12-17; it was Tab). A menu may require Ctrl on its open key (`gf_RadialMenuKeyCtrl`); then the key alone does nothing. |
+| R-RAD-2 | Ctrl+Tab or Esc MUST close it; Space closes it at the top menu (R-RAD-14). The Space does nothing else (no jump, no climb). |
 | R-RAD-3 | While open, the scene behind MUST blur: strong near and far DOF (R-DOF-9). It comes in and goes out over 1 real second. The near blur covers the hero, with the aim camera values (operator 2026-12-15). |
 | R-RAD-4 | Opening MUST turn bullet time on (REQ-BULLET-TIME ramp). Closing MUST turn it off. |
 | R-RAD-5 | While open, the cursor MUST be hidden and the mouse MUST NOT turn the camera. After a close, the TPS middle click MUST still free and hide the cursor (operator 2026-12-15). |
@@ -33,7 +33,7 @@ the wording here is the agent's.
   and depth, menu DOF constants and the 1 s DOF mix (`gf_RadialDofMix`).
 - `ui/radial_def.galaxy`: the menu registry. `gf_RadialMenuCreate(name,
   arcs)`, `gf_RadialMenuFlags(m, bulletTime, blur, cost, numbers)`,
-  `gf_RadialMenuKey(m, key, hold)`, `gf_RadialMenuOnPick/OnFill(m,
+  `gf_RadialMenuKey(m, key, hold)`, `gf_RadialMenuKeyCtrl(m, ctrl)`, `gf_RadialMenuOnPick/OnFill(m,
   trigger)`, `gf_RadialArcSet/Cost/Sub/Toggle/Icon`. The fill trigger sets
   the shown arcs per player (`gf_RadialShowArcs/Text/Icon/Cost/Kind/On/Off`).
   Callbacks read `gv_radialEvPlayer/Menu/Arc/On`. Toggle states are kept per

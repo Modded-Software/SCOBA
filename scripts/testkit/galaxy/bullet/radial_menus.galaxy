@@ -108,6 +108,8 @@ void gf_RtSnapArcs (string lp_s) {
             lv_off = lv_off + gf_RtFlag(gv_radialOff[1][lv_i]);
             lv_turn = lv_turn + IntToString(gv_radialArcTurn[1][lv_i]) + " ";
             BankValueSetFromString(gv_dbgBank, lp_s, "cost" + IntToString(lv_i), gv_radialCostText[1][lv_i]);
+            BankValueSetFromInt(gv_dbgBank, lp_s, "textX" + IntToString(lv_i), gv_radialTextX[1][lv_i]);
+            BankValueSetFromInt(gv_dbgBank, lp_s, "textY" + IntToString(lv_i), gv_radialTextY[1][lv_i]);
         }
     }
     BankValueSetFromInt(gv_dbgBank, lp_s, "arcs", gv_radialArcs[1]);
@@ -151,6 +153,8 @@ void gf_RtSquadClear () {
         gv_squadLevel[1][lv_i] = 0;
         gv_squadSel[1][lv_i] = false;
         gv_squadDefending[1][lv_i] = false;
+        gv_squadFollow[1][lv_i] = false;
+        gv_sqfKind[1][lv_i] = 0;
     }
     gv_squadOpen[1] = c_SQUAD_OPEN_START;
     gv_squadAim[1] = -1;

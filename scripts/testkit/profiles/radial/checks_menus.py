@@ -4,6 +4,8 @@ scripts/testkit/galaxy/bullet/radial_menus.galaxy."""
 
 from __future__ import annotations
 
+import math
+
 from testkit.checks import Checks
 from testkit.profiles.bank_checks import _report
 from testkit.profiles.radial.checks import GAS_ICON, MINERAL_ICON, cost_row
@@ -243,18 +245,37 @@ def _squad_menu(checks: Checks) -> None:
     s = "s_open"
     checks.true(s, "", "opened")
     _menu_is(checks, s, "menuSquad")
-    _layout(checks, s, 6, keys=True, boxes="0" * 8)
-    checks.eq(s, "", "off", "000000")
+    _layout(checks, s, 7, keys=True, boxes="0" * 8)
+    checks.eq(s, "", "off", "0000000")
     checks.eq(s, "", "name0", "Unit Selection")
     # One title, wrapped by its label over two lines (operator 2026-12-16).
     checks.eq(s, "", "name5", "Revive Selection")
+    checks.eq(s, "", "name6", "Follow Me")
     # R-SQUAD-26: the summed cost of the dead selected member, only on Revive.
     cost_row(checks, s, "cost5", (MINERAL_ICON, GAS_ICON), (str(REVIVE_MIN), str(REVIVE_GAS)))
-    for i in range(5):
+    for i in (0, 1, 2, 3, 4, 6):
         text = checks.text(s, "", f"cost{i}") or ""
         _report(checks, f"{s} cost{i} empty", text == "", f"text={text!r}")
     # R-SQUAD-21: the selected members glow while the menu is open.
     _glows(checks, s, "111")
+    _centred(checks, s, 7, cost_arcs=(5,))
+
+
+TEXT_R = 290  # ui/radial_view c_RADIAL_TEXT_R
+BLOCK_DY, BLOCK_DY_COST = 31, 15  # gf_RadialBlockDy: keycap to name, keycap to cost
+
+
+def _centred(checks: Checks, s: str, arcs: int, cost_arcs: tuple[int, ...]) -> None:
+    """Operator 2026-12-17: with 7 arcs the texts sat off centre. Each arc's
+    block centre is its arc centre (on the 290 ring at i x 360 / N), shifted
+    down by half the block that hangs above the anchor."""
+    for i in range(arcs):
+        a = math.radians(i * 360 / arcs)
+        want_x = round(TEXT_R * math.sin(a))
+        want_y = -round(TEXT_R * math.cos(a)) + (BLOCK_DY_COST if i in cost_arcs else BLOCK_DY)
+        got = checks.nums(s, [("", f"textX{i}"), ("", f"textY{i}")])
+        ok = got is not None and abs(got[0] - want_x) <= 1 and abs(got[1] - want_y) <= 1
+        _report(checks, f"{s} arc {i} block centred", ok, f"got={got} want=({want_x}, {want_y})")
 
     s = "s_sub"
     _menu_is(checks, s, "menuSel")
@@ -330,8 +351,8 @@ def _squad_orders(checks: Checks) -> None:
     s = "s_none"
     # Negative (R-SQUAD-26): no dead member, Revive disabled and refused.
     checks.false(s, "", "took")
-    checks.eq(s, "", "off", "000001")
-    checks.eq(s, "", "white", "111111")
+    checks.eq(s, "", "off", "0000010")
+    checks.eq(s, "", "white", "1111111")
     checks.true(s, "", "open")
     _same(checks, s, "minerals", "s_revive", "minerals")
 
@@ -439,9 +460,9 @@ def _check_hire(checks: Checks) -> None:
     """No hired member: each action is refused and says why."""
     s = "a_hire"
     checks.raw(s, "", ("whyLast", "open"))
-    for arc in range(1, 6):
+    for arc in range(1, 7):
         checks.false(s, "", f"took{arc}")
-    checks.eq(s, "", "whyShown", 5)
+    checks.eq(s, "", "whyShown", 6)
     checks.eq(s, "", "whyLast", HIRE_WHY)
     checks.eq(s, "", "aimStarts", 0)
 

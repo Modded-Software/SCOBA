@@ -458,4 +458,11 @@
     <CModel id="ScobaFootprint" parent="Splat">
         <Model value="Assets\Splats\ScobaFootprint\ScobaFootprint.m3"/>
     </CModel>
+    <!-- Psi Barrier bubble (R-PROG-92): the VoodooShield model that the
+         stock VoodooShield actor draws on Behavior.VoodooShield.On.
+         Operator 2026-12-17: x and y 0.1, z 0.2. -->
+    <CModel id="VoodooShield">
+        <ScaleMax value="0.100000,0.100000,0.200000"/>
+        <ScaleMin value="0.100000,0.100000,0.200000"/>
+    </CModel>
 </Catalog>

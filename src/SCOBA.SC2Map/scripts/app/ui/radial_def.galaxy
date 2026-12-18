@@ -19,6 +19,7 @@ int[c_RADIAL_MENUS] gv_rmArcs;
 // Top menus only: the open key (c_keyNone: a sub-menu) and hold mode.
 int[c_RADIAL_MENUS] gv_rmKey;
 bool[c_RADIAL_MENUS] gv_rmHold;
+bool[c_RADIAL_MENUS] gv_rmCtrl;    // the open key needs Ctrl held (R-SQUAD-19)
 // Per menu (R-RAD-13). Bullet time and blur are the top menu's.
 bool[c_RADIAL_MENUS] gv_rmBt;
 bool[c_RADIAL_MENUS] gv_rmDof;
@@ -85,6 +86,7 @@ int gf_RadialMenuCreate (string lp_name, int lp_arcs) {
     gv_rmArcs[lv_m] = gf_RadialArcsClamp(lp_arcs);
     gv_rmKey[lv_m] = c_keyNone;
     gv_rmHold[lv_m] = false;
+    gv_rmCtrl[lv_m] = false;
     gv_rmBt[lv_m] = true;
     gv_rmDof[lv_m] = true;
     gv_rmCost[lv_m] = true;
@@ -124,6 +126,16 @@ void gf_RadialMenuKey (int lp_menu, int lp_key, bool lp_hold) {
     gv_rmKey[lp_menu] = lp_key;
     gv_rmHold[lp_menu] = lp_hold;
     gf_RadialKeyAdd(lp_key);
+}
+
+// The open key of lp_menu needs Ctrl held: Ctrl+key opens and closes it;
+// the key alone does nothing (operator 2026-12-17: Squad Controls on
+// Ctrl+Tab). The release ignores Ctrl, so hold mode works when Ctrl goes
+// up first.
+void gf_RadialMenuKeyCtrl (int lp_menu, bool lp_ctrl) {
+    if (gf_RadialMenuValid(lp_menu)) {
+        gv_rmCtrl[lp_menu] = lp_ctrl;
+    }
 }
 
 void gf_RadialMenuOnPick (int lp_menu, trigger lp_t) {

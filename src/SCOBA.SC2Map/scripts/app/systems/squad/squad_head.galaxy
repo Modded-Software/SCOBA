@@ -13,3 +13,8 @@ bool gf_SquadAimCancel (int lp_player);   // systems/squad/squad_aim
 bool gf_SquadAimTakes (int lp_player, int lp_button);
 void gf_SquadAimStart (int lp_player, int lp_kind);
 void gf_SquadAimInit ();
+void gf_SquadFollowTick (int lp_player);      // systems/squad/squad_follow
+void gf_SquadFollowStart (int lp_player);
+void gf_SquadFollowEnd (int lp_player, int lp_slot);
+void gf_SquadFollowEndUnit (unit lp_u);
+void gf_SquadFollowHit (unit lp_hit, unit lp_by);

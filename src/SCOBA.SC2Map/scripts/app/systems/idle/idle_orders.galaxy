@@ -24,8 +24,8 @@ void gf_IdleOrdersStep (int lp_player) {
     for (lv_i = 1; lv_i <= lv_n; lv_i += 1) {
         lv_u = UnitGroupUnit(lv_all, lv_i);
         gv_idleScanned += 1;
-        // Their own behavior: no order here.
-        if (gf_GateControlled(lv_u) || gf_WaveMedicIs(lv_u) || gf_AirCreepIs(lv_u) || gf_BaseAiUnitIsAi(lv_u) || gf_HireIsHired(lv_u) || gf_SquadHired(lv_u) || gf_SquadInList(lp_player, lv_u)) {
+        // Their own behavior: no order here. Every Medic runs the Medic AI.
+        if (gf_GateControlled(lv_u) || UnitGetType(lv_u) == "Medic" || gf_WaveMedicIs(lv_u) || gf_AirCreepIs(lv_u) || gf_BaseAiUnitIsAi(lv_u) || gf_HireIsHired(lv_u) || gf_SquadHired(lv_u) || gf_SquadInList(lp_player, lv_u)) {
             continue;
         }
         // Only an idle unit: a unit with an order keeps it.

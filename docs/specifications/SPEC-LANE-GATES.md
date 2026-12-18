@@ -44,34 +44,45 @@ Implements REQ-LANE-GATES.
 
 ## Wave Medics (`scripts/app/systems/wave_medic.galaxy`, REQ-LANE-GATES 4)
 
-- `gf_TerranLaneWave` puts its 1 Medic on `gv_waveMedics`
-  (`gf_WaveMedicAdd`), before the lane order.
-  The start Medic is not on it.
-- A tick every 0.5 game seconds steps each listed Medic. A dead or hired
-  Medic leaves the list.
-- A Medic whose current order is neither attack nor move is left alone, so
-  a Heal in progress goes on. A heal whose target is farther than 4 (its
-  range) is not kept: the Medic held such an order and stood still (run).
+- Unified AI (operator 2026-12-17): every `Medic` of a played seat, map-wide
+  within 200 of `gf_BaseAiCentre`, is stepped. Start, drop, wave, Barracks
+  and hired Medics alike. A stunned or hidden Medic is skipped; a hired one
+  is skipped and leaves the wave test list. `gf_TerranLaneWave` still puts
+  its 1 Medic on `gv_waveMedics` (`gf_WaveMedicAdd`) for the lane test.
+- A tick every `c_WAVE_MEDIC_TICK` 0.5 game seconds runs setup.
+  `c_MEDIC_SLOTS` 64 slots hold the unit, target, anchor and patrol state.
 - Friend: same owner, ground, alive, visible; no structure, air,
   missile or Medic. Enemy (`gf_WaveMedicEnemies`): not allied to the owner,
   ground, alive, visible; no structure, air, missile or Medic.
-- Target: the most hurt friend within 10 that no other Medic has claimed
-  this tick; else the nearest unclaimed friend within 16. `gf_WaveMedicTickAll`
-  builds a claim group, pre-claiming the targets of Medics already healing,
-  so different Medics take different hurt units.
-- The Medic goes to a spot `c_WAVE_MEDIC_TRAIL` 2.5 from the friend, on the
-  far side from the nearest enemy within `c_WAVE_MEDIC_THREAT_SEEK` 14
+- Target: a biological non-Medic friend with life below
+  `c_MEDIC_HURT_FULL` 99.5 within `c_MEDIC_SEEK` 32 of the Medic, and within
+  32 of the anchor when one exists. Healthy units are never targets. Score
+  is missing life plus bonuses below 50 % and 25 % life, minus 0.25 per unit
+  of distance, plus 12 for the current target. The most recent reservations
+  claim a target for its Medic; other Medics skip it. The Medic needs energy
+  above 0. Different Medics take different hurt units.
+- Hurt target: within `c_WAVE_MEDIC_HEAL_RANGE` 4 of the friend and at least
+  `c_WAVE_MEDIC_SAFE` 6.5 from the nearest enemy, the Medic issues one
+  explicit `MedivacHeal` on it. Otherwise it moves to a spot
+  `c_WAVE_MEDIC_TRAIL` 2.5 from the friend, on the far side from the nearest
+  enemy within `c_WAVE_MEDIC_THREAT_SEEK` 14
   (`AngleBetweenPoints(enemy, friend)`). With no enemy near, the Medic's own
-  side of the friend, as before; within 2.5 already it stands still. An enemy
-  closer than `c_WAVE_MEDIC_SAFE` 6.5 to the spot pushes it farther back, up
-  to `c_WAVE_MEDIC_SAFE_PUSH` 4 more, so it stays out of weapon range (Marine
-  5, Marauder 6, Roach 4, Queen 5). It keeps healing at range, never flees
-  home while a friend is near. A plain move while the
-  friend is farther than 4, so the autocast cannot stop it short; an
-  attack-move within 4, so it heals. A moving wave walks away from it, so the
-  Medic trails the wave. An impassable spot falls back to the friend's own
-  position. An idle Medic within `c_WAVE_MEDIC_SLACK` 1.5 of the spot gets no
-  order.
+  side of the friend; within 2.5 already it stays. An enemy closer than 6.5
+  to the spot pushes it back in 0.5 steps to `c_MEDIC_BACK_MAX` 3.5, still
+  in heal range (Marine weapon range 5, Marauder 6, Roach 4, Queen 5). An
+  impassable spot falls back to the friend's position. A move already going
+  to the same spot within `c_WAVE_MEDIC_SLACK` 1.5 is kept; arrival stops.
+- No hurt target: the anchor is the bound hero for a non-wave Medic when it
+  is valid, alive and visible; otherwise the nearest friend within 32, kept
+  while within `c_MEDIC_ANCHOR_KEEP` 40. The Medic patrols a passable spot
+  `c_MEDIC_PATROL_RADIUS` 8 around the anchor, changing waypoint every
+  `c_MEDIC_PATROL_PERIOD` 5 seconds, on arrival, or when the anchor moved
+  over `c_MEDIC_ANCHOR_MOVE` 6. Angles turn 90 degrees; a spot within 14 of
+  an enemy is passed over for one at least 6.5 away. This shifts the 32 reach
+  over time.
+- No anchor: a move to the center of its lane's spawn region
+  (`gv_sPAWNLOCATIONS[gf_RosterLaneOf(owner)]`). It goes home once and then
+  holds. No lane order is given.
 - Heal: the stock ability `MedivacHeal`, in the Medic's stock slot 3 and
   button 6 (UnitData `Medic`). Stock
   values (liberty.sc2mod): 9 life a second for 0.33 energy a life,
@@ -89,16 +100,19 @@ Implements REQ-LANE-GATES.
   map's `Medic` actor (ActorData) plays it on
   `Abil.MedivacHeal.SourceChannelStart` and clears it on `...Stop`. How it looks is an operator
   check.
-- No friend within 16: a move order to the center of its lane's spawn
-  region (`gv_sPAWNLOCATIONS[gf_RosterLaneOf(owner)]`).
 - Counters for tests: `gv_waveMedicOrders`, `gv_waveMedicHome`,
   `gv_waveMedicHurt`, `gv_waveMedicBacks` (follows placed behind a friend
-  relative to an enemy), `gv_waveMedicLastFriend`.
+  relative to an enemy), `gv_waveMedicLastFriend`, `gv_medicHealOrders`,
+  `gv_medicPatrolMoves`, `gv_medicTargetSwitches`.
 - In game: `herodrop` group `medic` scenarios `medic_back` (farther from the
   enemy than its friend), `medic_avoid` (keeps ≥ 6.5 from the enemy, still
   heals), `medic_spread` (two Medics, two hurt Marines, distinct targets,
-  both healed), plus lane, follow, cast, hurt, alone. Harness
-  `herodrop_medic.galaxy` and `herodrop_medic_ai.galaxy`.
+  both healed), `medic_far` (hurt past 10 beats a whole one beside it),
+  `medic_leash` (hurt at 40 from the anchor is not chased), `medic_start`
+  (the start Medic heals instead of only following the hero), plus lane,
+  follow, cast, hurt, alone. Harness `herodrop_medic.galaxy` and
+  `herodrop_medic_ai.galaxy`. Run `20261217-155040` passed with
+  `failures: 0`; host tests passed 54 tests.
 
 ## Idle orders (`scripts/app/systems/idle/idle_orders.galaxy`, REQ-LANE-GATES 6)
 

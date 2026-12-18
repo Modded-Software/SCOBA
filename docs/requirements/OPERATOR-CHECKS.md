@@ -60,6 +60,14 @@ see what is drawn.
 | O-PROG-35 | The Reset buttons (R-PROG-68): at the bottom centre of the stats and abilities panels, in a much smaller font, orange, clear of the other items; the hover shows the price; a plain click shows "Ctrl + click Reset to refund." and resets nothing; Ctrl + click does the reset. | pending operator look |
 | O-PROG-36 | The skill values (R-PROG-82, 83): each area model fits its radius (Psionic Storm, Blinding Cloud, Guardian Shield, Time Warp, Vortex, Stunning Blast, Mind Blast, Psionic Shockwave, the Nuke blast); the skills feel right in a fight; sight 32 against range 35 is fine. | pending operator look |
 
+## Lane medics (from REQ-LANE-GATES)
+
+The agent's wording rather than the operator's.
+
+| ID | Check | Verdict |
+| --- | --- | --- |
+| O-LANE-1 | Medics leave the lane to heal hurt allies, stay on the safe side away from enemies, move between waypoints around their anchor when nobody is hurt, and show the heal beam and animation. | pending operator look |
+
 ## Cinematic mode (from REQ-CINEMATIC)
 
 The agent's wording rather than the operator's.
@@ -84,7 +92,7 @@ first values.
 | O-HURT-4 | The hit arc (R-HURT-8): a red arc around the screen centre on the side the attacker is on as the camera sees it (ahead: top; behind: bottom; left and right the right way round); it fades with the shake. | pending operator look |
 | O-BLOOD-1 | Ground blood (R-BLOOD-2): flat splats on the ground around a hit biological unit. The stock weapon hit blood stays. | pending operator look |
 | O-PROG-37 | The HUD bar tints (R-PROG-91): life green at full and red when nearly dead, energy blue at full and black when spent; the steps read as a smooth change, and the numbers stay readable. | closed |
-| O-PSI-1 | The Psi Barrier bubble (R-PROG-92) is 0.325 x its stock size around the hero and still covers it. | open |
+| O-PSI-1 | The Psi Barrier bubble (R-PROG-92) scales 0.1 in x and y and 0.2 in z around the hero and still covers it. | open |
 
 ## UI panels (from REQ-UI-PANELS)
 

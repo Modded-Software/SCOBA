@@ -685,10 +685,10 @@ Status: in work. Order of the work:
    a stock unit name), Mind Blast, Time Warp, Nano Repair, Blink, Psionic
    Storm, Stunning Blast, Berserk, Cloak, Implosion, Vortex, Summon
    Companion, Shadow Veil, Nuclear Strike, Psionic Shockwave.
-   The Psi Barrier bubble (the shield visual of a hero with shields) is
-   0.325 x stock (R-PROG-92): `ActorData.xml` overrides `ProtossShieldFull` and
-   `ProtossShieldFacer` with radius 0.2275..0.65 and damage scale
-   1.625..14.625 (stock 0.7..2.0 and 5..45). The look is O-PSI-1.
+   The Psi Barrier bubble (the `VoodooShield` actor's model, shown on
+   `Behavior.VoodooShield.On`) is 0.1 x 0.1 x 0.2 (R-PROG-92): `ModelData.xml`
+   overrides CModel `VoodooShield` with that scale (stock 0.25 all axes).
+   The look is O-PSI-1.
 5. Command card (R-PROG-88): row N of every tree at row 2, column N-1,
    keys Q E C F V;
    the ultimates at row 1, column 4, key T. Kerrigan's `Apocalypse` sits at

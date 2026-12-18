@@ -1,0 +1,182 @@
+// Radial test, group `follow` (REQ-SQUAD R-SQUAD-28, operator 2026-12-17):
+// Follow Me. Direct calls, no host input. Each scenario resets, makes two
+// hired Marines, picks Follow Me from Squad Controls, acts with the hero
+// and records the members' engine orders, targets and places.
+// Included after radial_area.
+
+unit gv_rtfFoe;
+
+bool gf_RtfTargets (unit lp_u, unit lp_t) {
+    return UnitIsValid(lp_u) && lp_t != null && UnitOrderCount(lp_u) > 0 && OrderGetTargetUnit(UnitOrder(lp_u, 0)) == lp_t;
+}
+
+void gf_RtfSnap (string lp_s) {
+    unit lv_hero = gv_tPSUNIT[1];
+    unit lv_u;
+    string lv_k;
+    int lv_i;
+
+    for (lv_i = 0; lv_i < 2; lv_i += 1) {
+        lv_k = IntToString(lv_i);
+        lv_u = gv_squadMember[1][lv_i];
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "follow" + lv_k, gv_squadFollow[1][lv_i]);
+        BankValueSetFromInt(gv_dbgBank, lp_s, "kind" + lv_k, gv_sqfKind[1][lv_i]);
+        BankValueSetFromString(gv_dbgBank, lp_s, "order" + lv_k, gf_RtOrderOf(lv_u));
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "tgt" + lv_k, gf_RtfTargets(lv_u, gv_rtfFoe));
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "alive" + lv_k, UnitIsValid(lv_u) && UnitIsAlive(lv_u));
+        BankValueSetFromFlag(gv_dbgBank, lp_s, "dead" + lv_k, gv_squadDead[1][lv_i]);
+        if (UnitIsValid(lv_u)) {
+            BankValueSetFromInt(gv_dbgBank, lp_s, "dist100_" + lv_k, FixedToInt(DistanceBetweenPoints(UnitGetPosition(lv_u), UnitGetPosition(lv_hero)) * 100.0));
+        }
+    }
+    BankValueSetFromInt(gv_dbgBank, lp_s, "sends", gv_sqfSends[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "starts", gv_sqfStarts[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "ends", gv_sqfEnds[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "retreatTicks", gv_sqfRetreatTicks[1]);
+    BankValueSetFromInt(gv_dbgBank, lp_s, "lastOrder", gv_squadLastOrder[1]);
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "hitByFoe", gv_rtfFoe != null && gv_sqfHitBy[1] == gv_rtfFoe);
+    BankValueSetFromString(gv_dbgBank, lp_s, "heroOrder", gf_RtOrderOf(lv_hero));
+    BankValueSetFromFlag(gv_dbgBank, lp_s, "foeValid", UnitIsValid(gv_rtfFoe));
+    if (UnitIsValid(gv_rtfFoe)) {
+        BankValueSetFromInt(gv_dbgBank, lp_s, "foeLife", FixedToInt(UnitGetPropertyFixed(gv_rtfFoe, c_unitPropLife, c_unitPropCurrent)));
+    }
+    BankSave(gv_dbgBank);
+}
+
+// Reset, two members, the counters at 0, Follow Me picked.
+void gf_RtfStart (string lp_s, bool lp_pick) {
+    int lv_i;
+
+    gf_RtReset(lp_s);
+    gv_rtfFoe = null;
+    gv_sqfSends[1] = 0;
+    gv_sqfStarts[1] = 0;
+    gv_sqfEnds[1] = 0;
+    gv_sqfRetreatTicks[1] = 0;
+    gv_sqfHitBy[1] = null;
+    gv_sqfRetreatUntil[1] = 0.0;
+    gv_tpsShotTarget[1] = null;
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        gf_SquadFollowEnd(1, lv_i);
+    }
+    gv_sqfEnds[1] = 0;
+    gf_RtSquadMake(2);
+    if (lp_pick) {
+        gf_RadialOpenMenu(1, gv_squadMenu);
+        gf_RadialPickArc(1, c_SQO_FOLLOW, c_RADIAL_BY_PICK);
+    }
+    Wait(0.3, c_timeGame);
+    gf_RtfSnap(lp_s);
+}
+
+// A stunned enemy lp_dx east of the hero with lp_life life.
+unit gf_RtfFoe (fixed lp_dx, fixed lp_life) {
+    UnitCreate(1, "Zergling", c_unitCreateIgnorePlacement, 4, PointWithOffset(UnitGetPosition(gv_tPSUNIT[1]), lp_dx, 0.0), 180.0);
+    gv_rtfFoe = UnitLastCreated();
+    UnitSetState(gv_rtfFoe, c_unitStateStunned, true);
+    UnitSetPropertyFixed(gv_rtfFoe, c_unitPropLifeMax, lp_life);
+    UnitSetPropertyFixed(gv_rtfFoe, c_unitPropLife, lp_life);
+    return gv_rtfFoe;
+}
+
+// The hero walks lp_dx, lp_dy at about walk speed, one step a game loop.
+// A move order is dropped at once (TPS movement owns the hero; run
+// 20261217-180002: heroOrder empty 0.6 s after it), so he is placed.
+void gf_RtfHeroMove (fixed lp_dx, fixed lp_dy) {
+    unit lv_hero = gv_tPSUNIT[1];
+    point lv_from = UnitGetPosition(lv_hero);
+    int lv_steps = FixedToInt(SquareRoot(lp_dx * lp_dx + lp_dy * lp_dy) / 0.15);
+    int lv_i;
+
+    UnitIssueOrder(lv_hero, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    for (lv_i = 1; lv_i <= lv_steps; lv_i += 1) {
+        UnitSetPosition(lv_hero, PointWithOffset(lv_from, lp_dx * IntToFixed(lv_i) / IntToFixed(lv_steps), lp_dy * IntToFixed(lv_i) / IntToFixed(lv_steps)), true);
+        Wait(0.0625, c_timeGame);
+    }
+}
+
+// The hero attacks: the followers attack the same target.
+void gf_RtfAttack () {
+    gf_RtfStart("f_attack_start", true);
+    gf_RtfFoe(6.0, 2000.0);
+    UnitIssueOrder(gv_tPSUNIT[1], OrderTargetingUnit(AbilityCommand("attack", 0), gv_rtfFoe), c_orderQueueReplace);
+    Wait(0.5, c_timeGame);
+    gf_RtfSnap("f_attack");
+    Wait(3.0, c_timeGame);
+    gf_RtfSnap("f_attack_late");
+    // The hero walks away from it: the followers stop and come along.
+    gf_RtfHeroMove(-3.0, 0.0);
+    gf_RtfSnap("f_retreat");
+    gf_RtfHeroMove(-9.0, 0.0);
+    Wait(3.0, c_timeGame);
+    gf_RtfSnap("f_retreat_end");
+}
+
+// An enemy hits the hero, who does not fire: the followers attack it.
+void gf_RtfDefend () {
+    gf_RtfStart("f_defend_start", true);
+    gf_RtfFoe(7.0, 2000.0);
+    UnitDamage(gv_rtfFoe, "AutoTurret", gv_tPSUNIT[1], 0.0);
+    Wait(0.5, c_timeGame);
+    gf_RtfSnap("f_defend");
+}
+
+// No fight: the followers keep near the walking hero.
+void gf_RtfWalk () {
+    gf_RtfStart("f_walk_start", true);
+    gf_RtfHeroMove(0.0, 6.0);
+    gf_RtfSnap("f_walk_mid");
+    gf_RtfHeroMove(0.0, 9.0);
+    Wait(3.0, c_timeGame);
+    gf_RtfSnap("f_walk");
+}
+
+// Another order ends it: Retreat To Base, then a hero attack pulls no one.
+void gf_RtfEnds () {
+    gf_RtfStart("f_ends_start", true);
+    gf_RadialOpenMenu(1, gv_squadMenu);
+    gf_RadialPickArc(1, c_SQO_RETREAT, c_RADIAL_BY_PICK);
+    Wait(0.3, c_timeGame);
+    gf_RtfSnap("f_ends");
+    gf_RtfFoe(6.0, 2000.0);
+    UnitIssueOrder(gv_tPSUNIT[1], OrderTargetingUnit(AbilityCommand("attack", 0), gv_rtfFoe), c_orderQueueReplace);
+    Wait(1.0, c_timeGame);
+    gf_RtfSnap("f_ends_attack");
+}
+
+// A follower dies and is revived: it follows again.
+void gf_RtfRevive () {
+    gf_RtfStart("f_revive_start", true);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000);
+    UnitKill(gv_squadMember[1][0]);
+    Wait(0.5, c_timeGame);
+    gf_RtfSnap("f_revive_dead");
+    BankValueSetFromFlag(gv_dbgBank, "f_revive", "revived", gf_SquadRevive(1, 0));
+    Wait(0.5, c_timeGame);
+    gf_RtfHeroMove(0.0, -12.0);
+    Wait(3.0, c_timeGame);
+    gf_RtfSnap("f_revive");
+}
+
+// Negative: an unselected member does not follow; one with no pick neither.
+void gf_RtfUnselected () {
+    gf_RtfStart("f_unsel_start", false);
+    gv_squadSel[1][1] = false;
+    gf_RadialOpenMenu(1, gv_squadMenu);
+    gf_RadialPickArc(1, c_SQO_FOLLOW, c_RADIAL_BY_PICK);
+    Wait(0.3, c_timeGame);
+    gf_RtfHeroMove(0.0, 15.0);
+    Wait(3.0, c_timeGame);
+    gf_RtfSnap("f_unsel");
+}
+
+void gf_RtFollow () {
+    gf_RtfAttack();
+    gf_RtfDefend();
+    gf_RtfWalk();
+    gf_RtfEnds();
+    gf_RtfRevive();
+    gf_RtfUnselected();
+    gf_RtSquadClear();
+}

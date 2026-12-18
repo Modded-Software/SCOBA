@@ -11,6 +11,7 @@ unit gf_HdmEnemy (string lp_type, point lp_at) {
     UnitGroupAdd(gv_hdmUnits, UnitLastCreated());
     UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLifePercent, 100.0);
     UnitSetState(UnitLastCreated(), c_unitStateStunned, true);
+    UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true);
     return UnitLastCreated();
 }
 
@@ -42,6 +43,7 @@ void gf_HdmBack () {
     lv_enemyAt = PointWithOffsetPolar(lv_at, 8.0, gv_hdmOpenAngle + 180.0);
     lv_start = PointWithOffsetPolar(lv_at, c_HDM_AHEAD, gv_hdmOpenAngle);
     lv_marine = gf_HdmMake("Marine", lv_at, true);
+    UnitSetPropertyFixed(lv_marine, c_unitPropLifePercent, c_HDM_HURT_PCT);
     lv_enemy = gf_HdmEnemy("Zergling", lv_enemyAt);
     lv_medic = gf_HdmMedic(lv_start);
     BankValueSetFromInt(gv_dbgBank, lv_s, "t0MedicEnemy100", gf_HdmUnitDist100(lv_medic, lv_enemy));
@@ -113,13 +115,13 @@ void gf_HdmSpread () {
 
     gf_HdmReset(lv_s);
     lv_at = gf_HdmScene();
-    lv_bAt = gf_HdmAhead(lv_at, -6.0);
+    lv_bAt = gf_HdmAhead(lv_at, -8.0);
     lv_a = gf_HdmMake("Marine", lv_at, false);
     UnitSetPropertyFixed(lv_a, c_unitPropLifePercent, 30.0);
     lv_b = gf_HdmMake("Marine", lv_bAt, false);
-    UnitSetPropertyFixed(lv_b, c_unitPropLifePercent, 40.0);
+    UnitSetPropertyFixed(lv_b, c_unitPropLifePercent, 30.0);
     lv_m1 = gf_HdmMedic(gf_HdmAhead(lv_at, 2.0));
-    lv_m2 = gf_HdmMedic(gf_HdmAhead(lv_at, -4.0));
+    lv_m2 = gf_HdmMedic(gf_HdmAhead(lv_bAt, 2.0));
     BankValueSetFromInt(gv_dbgBank, lv_s, "t0ALife10", FixedToInt(UnitGetPropertyFixed(lv_a, c_unitPropLife, c_unitPropCurrent) * 10.0));
     BankValueSetFromInt(gv_dbgBank, lv_s, "t0BLife10", FixedToInt(UnitGetPropertyFixed(lv_b, c_unitPropLife, c_unitPropCurrent) * 10.0));
     for (lv_i = 1; lv_i <= 6; lv_i += 1) {
@@ -129,13 +131,15 @@ void gf_HdmSpread () {
         BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "M1B100", gf_HdmUnitDist100(lv_m1, lv_b));
         BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "M2A100", gf_HdmUnitDist100(lv_m2, lv_a));
         BankValueSetFromInt(gv_dbgBank, lv_s, lv_k + "M2B100", gf_HdmUnitDist100(lv_m2, lv_b));
+        if (lv_i == 4) {
+            BankValueSetFromInt(gv_dbgBank, lv_s, "t1M1A100", gf_HdmUnitDist100(lv_m1, lv_a));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "t1M1B100", gf_HdmUnitDist100(lv_m1, lv_b));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "t1M2A100", gf_HdmUnitDist100(lv_m2, lv_a));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "t1M2B100", gf_HdmUnitDist100(lv_m2, lv_b));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "t1ALife10", FixedToInt(UnitGetPropertyFixed(lv_a, c_unitPropLife, c_unitPropCurrent) * 10.0));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "t1BLife10", FixedToInt(UnitGetPropertyFixed(lv_b, c_unitPropLife, c_unitPropCurrent) * 10.0));
+            BankValueSetFromInt(gv_dbgBank, lv_s, "t1M1M2100", gf_HdmUnitDist100(lv_m1, lv_m2));
+        }
     }
-    BankValueSetFromInt(gv_dbgBank, lv_s, "t1M1A100", gf_HdmUnitDist100(lv_m1, lv_a));
-    BankValueSetFromInt(gv_dbgBank, lv_s, "t1M1B100", gf_HdmUnitDist100(lv_m1, lv_b));
-    BankValueSetFromInt(gv_dbgBank, lv_s, "t1M2A100", gf_HdmUnitDist100(lv_m2, lv_a));
-    BankValueSetFromInt(gv_dbgBank, lv_s, "t1M2B100", gf_HdmUnitDist100(lv_m2, lv_b));
-    BankValueSetFromInt(gv_dbgBank, lv_s, "t1ALife10", FixedToInt(UnitGetPropertyFixed(lv_a, c_unitPropLife, c_unitPropCurrent) * 10.0));
-    BankValueSetFromInt(gv_dbgBank, lv_s, "t1BLife10", FixedToInt(UnitGetPropertyFixed(lv_b, c_unitPropLife, c_unitPropCurrent) * 10.0));
-    BankValueSetFromInt(gv_dbgBank, lv_s, "t1M1M2100", gf_HdmUnitDist100(lv_m1, lv_m2));
     BankSave(gv_dbgBank);
 }

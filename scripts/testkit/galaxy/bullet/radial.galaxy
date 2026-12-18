@@ -56,6 +56,7 @@ void gf_RtNav ();
 void gf_RtBack ();
 void gf_RtSquad ();
 void gf_RtArea ();
+void gf_RtFollow ();  // radial_follow
 
 void gf_RtSnap (string lp_s) {
     unit lv_hero = gv_tPSUNIT[1];
@@ -211,7 +212,8 @@ void gf_RtHostGo (string lp_s) {
     BankSave(gv_dbgBank);
 }
 
-// Host: Tab, Tab, Tab, Space, Tab held 0.8 s, Tab. No Esc: it also opens
+// Host: Ctrl+Tab x3, Space, Ctrl+Tab held 0.8 s, Ctrl+Tab, then Tab alone
+// (negative). No Esc: it also opens
 // the game menu, which a script cannot stop (operator 2026-12-15).
 void gf_RtKeys () {
     gf_RtReset("k_reset");
@@ -242,6 +244,11 @@ void gf_RtKeys () {
     BankValueSetFromFlag(gv_dbgBank, "k_tab", "came", gf_RtWaitClosed(6.0));
     Wait(2.4, c_timeReal);
     gf_RtSnap("k_tab");
+    // Negative (operator 2026-12-17: Ctrl+Tab): the host taps Tab alone.
+    BankValueSetFromInt(gv_dbgBank, "k_plain", "plainBefore", gv_radialPlainKeys[1]);
+    BankValueSetFromFlag(gv_dbgBank, "k_plain", "opened", gf_RtWaitOpens(4, 4.0));
+    BankValueSetFromInt(gv_dbgBank, "k_plain", "plainKeys", gv_radialPlainKeys[1]);
+    gf_RtSnap("k_plain");
 }
 
 // Host: mouse to the window centre, Tab, a nudge inside the dead zone
@@ -474,6 +481,9 @@ bool gt_RadialTest_Func (bool testConds, bool runActions) {
     }
     if (gf_DbgGroup("area")) {
         gf_RtArea();
+    }
+    if (gf_DbgGroup("follow")) {
+        gf_RtFollow();
     }
     if (gv_dbgGroup == "probe") {
         gf_RtProbe();

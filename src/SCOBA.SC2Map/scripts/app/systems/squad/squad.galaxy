@@ -363,6 +363,7 @@ void gf_SquadControl (int lp_player, unit lp_u) {
     if (gv_squadLimited[lp_player] && gv_tPSUNIT[lp_player] == lp_u) {
         return;
     }
+    gf_SquadFollowEndUnit(lp_u);  // direct control ends Follow Me (R-SQUAD-28)
     if (!gv_squadLimited[lp_player]) {
         gv_squadHero[lp_player] = gv_tPSUNIT[lp_player];
         gv_squadHeroTps[lp_player] = gf_TpsActive(lp_player);
@@ -441,6 +442,7 @@ bool gt_SquadTick_Func (bool testConds, bool runActions) {
         gf_SquadAttackApply(lv_p);
         gf_SquadGlowApply(lv_p);
         gf_SquadDefendTick(lv_p);
+        gf_SquadFollowTick(lv_p);
     }
     return true;
 }

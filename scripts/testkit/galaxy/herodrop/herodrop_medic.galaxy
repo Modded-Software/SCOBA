@@ -130,7 +130,16 @@ void gf_HdmReset (string lp_s) {
     UnitGroupLoopEnd();
     UnitGroupClear(gv_hdmUnits);
     UnitGroupClear(gv_waveMedics);
+    gv_waveMedicOrders = 0;
+    gv_waveMedicHome = 0;
+    gv_waveMedicHurt = 0;
+    gv_waveMedicBacks = 0;
+    gv_waveMedicLastFriend = null;
+    gv_medicHealOrders = 0;
+    gv_medicPatrolMoves = 0;
+    gv_medicTargetSwitches = 0;
     TriggerEnable(gt_WaveMedicTick, true);
+    TriggerEnable(gt_IdleOrdersTick, false);
     Wait(0.25, c_timeGame);
     // Raw: player 1's other units near the scene (any is a friend).
     BankValueSetFromInt(gv_dbgBank, lp_s, "friends0", UnitGroupCount(gf_WaveMedicFriends(1, gf_HdmScene(), c_WAVE_MEDIC_FRIEND_SEEK), c_unitCountAlive));
@@ -201,6 +210,9 @@ void gf_HdmSnap (string lp_s, string lp_t, unit lp_medic) {
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HomeOrders", gv_waveMedicHome);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HurtFollows", gv_waveMedicHurt);
     BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "Backs", gv_waveMedicBacks);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "HealOrders", gv_medicHealOrders);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "PatrolMoves", gv_medicPatrolMoves);
+    BankValueSetFromInt(gv_dbgBank, lp_s, lp_t + "TargetSwitches", gv_medicTargetSwitches);
     BankSave(gv_dbgBank);
 }
 
@@ -399,6 +411,77 @@ void gf_HdmBack ();
 void gf_HdmAvoid ();
 void gf_HdmSpread ();
 
+// A hurt Marine beyond the old 10 radius, a whole one beside the Medic: the
+// hurt one is healed, the whole one keeps its life. Negative: the Medic
+// stays by the whole Marine.
+void gf_HdmFar () {
+    string lv_s = "medic_far";
+    point lv_at;
+    unit lv_whole;
+    unit lv_hurt;
+    unit lv_medic;
+
+    gf_HdmReset(lv_s);
+    lv_at = gf_HdmOpenScene();
+    lv_whole = gf_HdmMake("Marine", lv_at, false);
+    lv_hurt = gf_HdmMake("Marine", PointWithOffsetPolar(lv_at, 9.0, gv_hdmOpenAngle), false);
+    UnitSetPropertyFixed(lv_hurt, c_unitPropLifePercent, c_HDM_HURT_PCT);
+    lv_medic = gf_HdmMedic(PointWithOffsetPolar(lv_at, 3.0, gv_hdmOpenAngle + 180.0));
+    gf_HdmSnap(lv_s, "t0", lv_medic);
+    gf_HdmFriend(lv_s, "t0", "Whole", lv_medic, lv_whole);
+    gf_HdmFriend(lv_s, "t0", "Hurt", lv_medic, lv_hurt);
+    Wait(6.0, c_timeGame);
+    gf_HdmSnap(lv_s, "t1", lv_medic);
+    gf_HdmFriend(lv_s, "t1", "Whole", lv_medic, lv_whole);
+    gf_HdmFriend(lv_s, "t1", "Hurt", lv_medic, lv_hurt);
+}
+
+// A hurt Marine 40 from the anchor, beyond the 32 chase reach: the Medic
+// stays on patrol around the anchor and the hurt one is not healed.
+void gf_HdmLeash () {
+    string lv_s = "medic_leash";
+    point lv_at;
+    unit lv_whole;
+    unit lv_hurt;
+    unit lv_medic;
+
+    gf_HdmReset(lv_s);
+    lv_at = gf_HdmOpenScene();
+    lv_whole = gf_HdmMake("Marine", lv_at, true);
+    lv_hurt = gf_HdmMake("Marine", PointWithOffsetPolar(lv_at, 40.0, gv_hdmOpenAngle), false);
+    UnitSetPropertyFixed(lv_hurt, c_unitPropLifePercent, c_HDM_HURT_PCT);
+    lv_medic = gf_HdmMedic(PointWithOffsetPolar(lv_at, 4.0, gv_hdmOpenAngle));
+    gf_HdmSnap(lv_s, "t0", lv_medic);
+    gf_HdmFriend(lv_s, "t0", "Hurt", lv_medic, lv_hurt);
+    Wait(4.0, c_timeGame);
+    gf_HdmSnap(lv_s, "t1", lv_medic);
+    gf_HdmFriend(lv_s, "t1", "Hurt", lv_medic, lv_hurt);
+    gf_HdmFriend(lv_s, "t1", "Anchor", lv_medic, lv_whole);
+}
+
+// The start Medic (not on the wave list) with the hero up and a hurt Marine
+// near: it heals the Marine instead of only following the healthy hero.
+void gf_HdmStart () {
+    string lv_s = "medic_start";
+    point lv_at;
+    unit lv_hurt;
+    unit lv_medic = gv_sCOBAMedic[1];
+
+    gf_HdmReset(lv_s);
+    UnitSetState(gv_tPSUNIT[1], c_unitStateHidden, false);
+    UnitSetState(lv_medic, c_unitStateStunned, false);
+    UnitSetPropertyFixed(lv_medic, c_unitPropEnergyPercent, 100.0);
+    lv_at = gf_HdmOpenScene();
+    lv_hurt = gf_HdmMake("Marine", lv_at, false);
+    UnitSetPropertyFixed(lv_hurt, c_unitPropLifePercent, c_HDM_HURT_PCT);
+    UnitSetPosition(lv_medic, PointWithOffsetPolar(lv_at, 2.0, gv_hdmOpenAngle), false);
+    gf_HdmSnap(lv_s, "t0", lv_medic);
+    gf_HdmFriend(lv_s, "t0", "Hurt", lv_medic, lv_hurt);
+    Wait(3.0, c_timeGame);
+    gf_HdmSnap(lv_s, "t1", lv_medic);
+    gf_HdmFriend(lv_s, "t1", "Hurt", lv_medic, lv_hurt);
+}
+
 void gf_HdMedicGroups () {
     if (!gf_DbgGroup("medic")) {
         return;
@@ -411,6 +494,10 @@ void gf_HdMedicGroups () {
     gf_HdmAvoid();
     gf_HdmSpread();
     gf_HdmAlone();
+    gf_HdmFar();
+    gf_HdmLeash();
+    gf_HdmStart();
     gf_HdmReset("medic_end");
+    TriggerEnable(gt_IdleOrdersTick, true);
     UnitSetState(gv_tPSUNIT[1], c_unitStateHidden, false);
 }

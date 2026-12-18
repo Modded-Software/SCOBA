@@ -1,9 +1,9 @@
-"""Radial menu profile (REQ-RADIAL-MENU): real Tab, Esc, Space and mouse
+"""Radial menu profile (REQ-RADIAL-MENU): real Ctrl+Tab, Esc, Space and mouse
 input from the host.
 
 Groups: keys (open and close, blur, bullet time, Space and key repeat),
 pick (closest arc, bold name, click pick) and walk (W under the open menu,
-number keys), middle (TPS middle click across the menu), hold (Tab hold
+number keys), middle (TPS middle click across the menu), hold (Ctrl+Tab hold
 mode). Harness: testkit/galaxy/bullet/radial.galaxy. Checks of keys,
 pick, walk and hold: checks.py.
 How the arcs, the blur and the hidden cursor look is an operator check.
@@ -24,16 +24,17 @@ from testkit.checks import Checks
 from testkit.map_builder import TestMapSpec
 from testkit.profiles.bank_checks import _report
 from testkit.profiles.radial.checks import check_hold, check_keys, check_pick, check_walk
+from testkit.profiles.radial.checks_follow import check_follow
 from testkit.profiles.radial.checks_menus import check_area, check_back, check_nav, check_squad
 from testkit.profiles.registry import PROFILE_BANKS, profile_output
 from testkit.runner import TestContext, TestRunSpec
 
 ROOT = project_root()
 PROFILE = "radial"
-GROUPS = ("keys", "pick", "walk", "middle", "hold", "nav", "back", "squad", "area", "probe")
+GROUPS = ("keys", "pick", "walk", "middle", "hold", "nav", "back", "squad", "area", "follow", "probe")
 TAP_S = 0.12
 HOLD_S = 0.8  # a held Tab: the key repeats in this time
-ARC_DEG = 60
+ARC_DEG = 360 / 7  # Squad Controls: 7 arcs (Follow Me, operator 2026-12-17)
 DEAD_PX = 10  # screen pixels: inside the 30 UI unit dead zone
 AIM_PX = 150  # screen pixels: well outside it
 AREA_PX = 200  # screen pixels above the centre: a ground point in the view
@@ -67,6 +68,28 @@ def _tap(key: str) -> None:
         input_driver.key_edge(key, False)
 
 
+def _ctrl_tab() -> None:
+    """Squad Controls' open key (operator 2026-12-17: Ctrl+Tab)."""
+    input_driver.key_down("Control_L")
+    try:
+        _tap("Tab")
+    finally:
+        input_driver.key_up("Control_L")
+
+
+def _ctrl_tab_hold(seconds: float) -> None:
+    """Ctrl+Tab held `seconds`; Tab goes up before Ctrl."""
+    input_driver.key_down("Control_L")
+    try:
+        input_driver.key_edge("Tab", True)
+        try:
+            time.sleep(seconds)
+        finally:
+            input_driver.key_edge("Tab", False)
+    finally:
+        input_driver.key_up("Control_L")
+
+
 def toward(arc: int, px: int) -> tuple[int, int]:
     """Screen pixel `px` from the game window centre in arc `arc`'s
     direction: 0 at the top, clockwise."""
@@ -80,28 +103,27 @@ def toward(arc: int, px: int) -> tuple[int, int]:
 
 def _keys_input() -> None:
     # No Esc: it also opens the game menu (operator 2026-12-15).
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(4.0)
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(4.0)
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(1.0)
     _tap("space")
     time.sleep(2.5)
-    input_driver.key_edge("Tab", True)
-    try:
-        time.sleep(HOLD_S)
-    finally:
-        input_driver.key_edge("Tab", False)
+    _ctrl_tab_hold(HOLD_S)
     time.sleep(1.5)
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(3.5)
+    # Negative (operator 2026-12-17): Tab alone opens nothing.
+    _tap("Tab")
+    time.sleep(3.0)
 
 
 def _pick_input() -> None:
     input_driver.move(*toward(0, 0))
     time.sleep(0.3)
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(1.0)
     # Negative: inside the dead zone the highlight stays on arc 0.
     input_driver.move(*toward(2, DEAD_PX))
@@ -121,16 +143,16 @@ def _pick_input() -> None:
     # Open off the centre toward arc 4, then nudge on the same line.
     input_driver.move(*toward(4, AIM_PX))
     time.sleep(0.3)
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(0.8)
     input_driver.move(*toward(4, AIM_PX + DEAD_PX))
     time.sleep(1.5)
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(1.5)
 
 
 def _walk_input() -> None:
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(1.5)
     input_driver.key_edge("w", True)
     try:
@@ -162,18 +184,18 @@ def _middle_input() -> None:
     # Baseline: the middle click works before the menu.
     _middle()
     _middle()
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(1.5)
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(1.5)
     # After the menu, from mouse look.
     _middle()
     _middle()
     # The free cursor across the menu.
     _middle()
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(1.5)
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(1.5)
     _middle()
     time.sleep(1.0)
@@ -183,15 +205,11 @@ LONG_HOLD_S = 2.2  # over the 1.5 s line (core/radial_menu c_RADIAL_HOLD_S)
 
 
 def _hold_input() -> None:
-    input_driver.key_edge("Tab", True)
-    try:
-        time.sleep(LONG_HOLD_S)
-    finally:
-        input_driver.key_edge("Tab", False)
+    _ctrl_tab_hold(LONG_HOLD_S)
     time.sleep(1.5)
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(2.5)
-    _tap("Tab")
+    _ctrl_tab()
     time.sleep(1.5)
 
 
@@ -270,6 +288,7 @@ INPUTS = {
     "back": _back_input,
     "squad": _none_input,
     "area": _area_input,
+    "follow": _none_input,
 }
 
 
@@ -430,6 +449,7 @@ CHECKS = {
     "back": check_back,
     "squad": check_squad,
     "area": check_area,
+    "follow": check_follow,
 }
 
 
@@ -444,12 +464,14 @@ def map_spec() -> TestMapSpec:
             ROOT / "scripts" / "testkit" / "galaxy" / "bullet" / "radial.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "bullet" / "radial_menus.galaxy",
             ROOT / "scripts" / "testkit" / "galaxy" / "bullet" / "radial_area.galaxy",
+            ROOT / "scripts" / "testkit" / "galaxy" / "bullet" / "radial_follow.galaxy",
         ),
         galaxy_includes=(
             "scripts/test/radial/common",
             "scripts/test/radial/radial",
             "scripts/test/radial/radial_menus",
             "scripts/test/radial/radial_area",
+            "scripts/test/radial/radial_follow",
         ),
         init_calls=(f'gv_dbgGroup = "{selected_group()}";', "gt_RadialTest_Init();"),
     )

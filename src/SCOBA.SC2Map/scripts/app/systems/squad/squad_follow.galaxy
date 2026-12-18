@@ -1,0 +1,237 @@
+// Module: systems/squad/squad_follow
+// Follow Me (REQ-SQUAD R-SQUAD-28, operator 2026-12-17): Squad Controls
+// arc 7. Each selected living member follows the body its player controls
+// (gv_tPSUNIT: the hero, or the member the player drives) and copies it,
+// until another order reaches that member (gf_SquadFollowEnd: a Squad
+// Controls order, an order mode command, direct control). The flag is per
+// seat: a member that dies and is revived follows again. Each squad tick a
+// follower does the first that applies:
+// 1. retreat: the body walks away from the enemies (the nearest enemy
+//    within c_SQF_FOE_R gets farther while it moves): move to the body;
+// 2. attack: the body's target (its shot target, recent, or its attack
+//    order): attack it;
+// 3. defend: the last unit that hit the body, recent: attack it;
+// 4. stay near: farther than c_SQF_LEASH from the body: move to its spot
+//    behind the body (one per seat).
+// An order is sent only when its kind, target or point changes.
+
+const int c_SQF_NONE = 0;
+const int c_SQF_NEAR = 1;
+const int c_SQF_RETREAT = 2;
+const int c_SQF_ATTACK = 3;
+const int c_SQF_DEFEND = 4;
+const fixed c_SQF_FOE_R = 12.0;      // enemies this near count for retreat (agent)
+const fixed c_SQF_RECENT = 3.0;      // a shot or a hit this recent counts, game s (agent)
+const fixed c_SQF_LEASH = 4.0;       // farther than this: back to the body (agent)
+const fixed c_SQF_SPOT_R = 2.0;      // the spot behind the body
+const fixed c_SQF_SPOT_DEG = 30.0;   // between two seats' spots
+const fixed c_SQF_MOVED = 0.05;      // body travel per tick that counts as moving
+const fixed c_SQF_AWAY = 0.05;       // foe distance growth per tick that counts as away
+const fixed c_SQF_RETREAT_HOLD = 1.0;  // retreat holds this long after it was seen
+const fixed c_SQF_REPOINT = 1.5;     // a move point this far off is sent again
+
+bool[16][6] gv_squadFollow;          // the seat follows (kept through death)
+int[16][6] gv_sqfKind;               // the last order sent, c_SQF_*
+unit[16][6] gv_sqfUnit;              // its target unit
+point[16][6] gv_sqfAt;               // its point
+point[16] gv_sqfBodyAt;              // the body's place last tick
+fixed[16] gv_sqfFoeD;                // the nearest foe's distance last tick, -1 none
+fixed[16] gv_sqfRetreatUntil;        // game time the retreat holds to
+unit[16] gv_sqfHitBy;                // the last unit that hit the body
+fixed[16] gv_sqfHitAt;
+// Tests.
+int[16] gv_sqfSends;
+int[16] gv_sqfStarts;
+int[16] gv_sqfEnds;
+int[16] gv_sqfRetreatTicks;
+
+void gf_SquadFollowEnd (int lp_player, int lp_slot) {
+    if (lp_player < 0 || lp_player >= 16 || lp_slot < 0 || lp_slot >= c_SQUAD_SLOTS) {
+        return;
+    }
+    if (gv_squadFollow[lp_player][lp_slot]) {
+        gv_sqfEnds[lp_player] += 1;
+    }
+    gv_squadFollow[lp_player][lp_slot] = false;
+    gv_sqfKind[lp_player][lp_slot] = c_SQF_NONE;
+    gv_sqfUnit[lp_player][lp_slot] = null;
+}
+
+// An order reached lp_u from outside Follow Me: a member stops following.
+void gf_SquadFollowEndUnit (unit lp_u) {
+    int lv_p;
+
+    if (!UnitIsValid(lp_u)) {
+        return;
+    }
+    lv_p = UnitGetOwner(lp_u);
+    if (lv_p >= 0 && lv_p < 16) {
+        gf_SquadFollowEnd(lv_p, gf_SquadSlotOf(lv_p, lp_u));
+    }
+}
+
+// The Follow Me pick: every orderable member follows.
+void gf_SquadFollowStart (int lp_player) {
+    int lv_i;
+
+    gv_squadLastOrder[lp_player] = c_SQO_FOLLOW;
+    gv_sqfStarts[lp_player] += 1;
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        if (gf_SquadOrderable(lp_player, lv_i)) {
+            gv_squadDefending[lp_player][lv_i] = false;
+            gv_squadFollow[lp_player][lv_i] = true;
+            gv_sqfKind[lp_player][lv_i] = c_SQF_NONE;
+            gv_sqfUnit[lp_player][lv_i] = null;
+        }
+    }
+}
+
+// Damage to a player's controlled body: who hit it (gt_SquadHit).
+void gf_SquadFollowHit (unit lp_hit, unit lp_by) {
+    int lv_p;
+
+    if (!UnitIsValid(lp_by)) {
+        return;
+    }
+    for (lv_p = c_SCOBA_HERO_FIRST; lv_p <= c_SCOBA_HERO_LAST; lv_p += 1) {
+        if (gv_tPSUNIT[lv_p] == lp_hit && UnitGetOwner(lp_by) != lv_p) {
+            gv_sqfHitBy[lv_p] = lp_by;
+            gv_sqfHitAt[lv_p] = GameGetMissionTime();
+        }
+    }
+}
+
+bool gf_SqfFoe (int lp_player, unit lp_u) {
+    return UnitIsValid(lp_u) && UnitIsAlive(lp_u) && libNtve_gf_PlayerIsEnemy(lp_player, UnitGetOwner(lp_u), libNtve_ge_PlayerRelation_Enemy);
+}
+
+// The body's target: its shot target (recent), else its attack order's unit.
+unit gf_SqfBodyTarget (int lp_player, unit lp_body) {
+    order lv_o;
+
+    if (lp_player < 8 && gf_SqfFoe(lp_player, gv_tpsShotTarget[lp_player]) && GameGetMissionTime() - gv_tpsShotAt[lp_player] <= c_SQF_RECENT) {
+        return gv_tpsShotTarget[lp_player];
+    }
+    if (UnitOrderCount(lp_body) > 0) {
+        lv_o = UnitOrder(lp_body, 0);
+        if (AbilityCommandGetAbility(OrderGetAbilityCommand(lv_o)) == "attack" && OrderGetTargetType(lv_o) == c_orderTargetUnit && gf_SqfFoe(lp_player, OrderGetTargetUnit(lv_o))) {
+            return OrderGetTargetUnit(lv_o);
+        }
+    }
+    return null;
+}
+
+// The nearest enemy within c_SQF_FOE_R of lp_at, its distance; -1 none.
+fixed gf_SqfFoeDistance (int lp_player, point lp_at) {
+    unitgroup lv_g = UnitGroupAlliance(lp_player, c_unitAllianceEnemy, RegionCircle(lp_at, c_SQF_FOE_R), UnitFilter(0, 0, (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32))), 0);
+    unit lv_u;
+    fixed lv_best = -1.0;
+    fixed lv_d;
+    int lv_i;
+
+    for (lv_i = 1; lv_i <= UnitGroupCount(lv_g, c_unitCountAll); lv_i += 1) {
+        lv_u = UnitGroupUnit(lv_g, lv_i);
+        lv_d = DistanceBetweenPoints(lp_at, UnitGetPosition(lv_u));
+        if (lv_best < 0.0 || lv_d < lv_best) {
+            lv_best = lv_d;
+        }
+    }
+    return lv_best;
+}
+
+// Retreat: the body moved and the nearest enemy got farther; holds
+// c_SQF_RETREAT_HOLD after the last such tick.
+bool gf_SqfRetreating (int lp_player, unit lp_body) {
+    point lv_at = UnitGetPosition(lp_body);
+    fixed lv_d = gf_SqfFoeDistance(lp_player, lv_at);
+    bool lv_moved = gv_sqfBodyAt[lp_player] != null && DistanceBetweenPoints(lv_at, gv_sqfBodyAt[lp_player]) >= c_SQF_MOVED;
+
+    if (lv_moved && lv_d >= 0.0 && gv_sqfFoeD[lp_player] >= 0.0 && lv_d - gv_sqfFoeD[lp_player] >= c_SQF_AWAY) {
+        gv_sqfRetreatUntil[lp_player] = GameGetMissionTime() + c_SQF_RETREAT_HOLD;
+    }
+    gv_sqfBodyAt[lp_player] = lv_at;
+    gv_sqfFoeD[lp_player] = lv_d;
+    return GameGetMissionTime() <= gv_sqfRetreatUntil[lp_player];
+}
+
+// Seat lp_slot's spot behind the body.
+point gf_SqfSpot (unit lp_body, int lp_slot) {
+    fixed lv_a = UnitGetFacing(lp_body) + 180.0 + (IntToFixed(lp_slot) - 2.5) * c_SQF_SPOT_DEG;
+
+    return PointWithOffsetPolar(UnitGetPosition(lp_body), c_SQF_SPOT_R, lv_a);
+}
+
+void gf_SqfSend (int lp_player, int lp_slot, int lp_kind, unit lp_target, point lp_at) {
+    unit lv_u = gv_squadMember[lp_player][lp_slot];
+    bool lv_same = gv_sqfKind[lp_player][lp_slot] == lp_kind && UnitOrderCount(lv_u) > 0;
+
+    if (lp_target != null) {
+        lv_same = lv_same && gv_sqfUnit[lp_player][lp_slot] == lp_target;
+    }
+    else {
+        lv_same = lv_same && gv_sqfAt[lp_player][lp_slot] != null && DistanceBetweenPoints(gv_sqfAt[lp_player][lp_slot], lp_at) < c_SQF_REPOINT;
+    }
+    if (lv_same) {
+        return;
+    }
+    gv_sqfKind[lp_player][lp_slot] = lp_kind;
+    gv_sqfUnit[lp_player][lp_slot] = lp_target;
+    gv_sqfAt[lp_player][lp_slot] = lp_at;
+    if (lp_target != null) {
+        UnitIssueOrder(lv_u, OrderTargetingUnit(AbilityCommand("attack", 0), lp_target), c_orderQueueReplace);
+    }
+    else {
+        UnitIssueOrder(lv_u, OrderTargetingPoint(AbilityCommand("move", 0), lp_at), c_orderQueueReplace);
+    }
+    gv_sqfSends[lp_player] += 1;
+}
+
+// One squad tick of lp_player's followers.
+void gf_SquadFollowTick (int lp_player) {
+    unit lv_body = gv_tPSUNIT[lp_player];
+    unit lv_target;
+    unit lv_u;
+    bool lv_any;
+    bool lv_retreat;
+    int lv_i;
+
+    if (lp_player >= 8 || !UnitIsValid(lv_body) || !UnitIsAlive(lv_body)) {
+        return;
+    }
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        lv_any = lv_any || gv_squadFollow[lp_player][lv_i];
+    }
+    if (!lv_any) {
+        gv_sqfBodyAt[lp_player] = null;
+        return;
+    }
+    lv_retreat = gf_SqfRetreating(lp_player, lv_body);
+    if (lv_retreat) {
+        gv_sqfRetreatTicks[lp_player] += 1;
+    }
+    lv_target = gf_SqfBodyTarget(lp_player, lv_body);
+    for (lv_i = 0; lv_i < c_SQUAD_SLOTS; lv_i += 1) {
+        lv_u = gv_squadMember[lp_player][lv_i];
+        // The driven member is the body; a dead seat waits for its revive.
+        if (!gv_squadFollow[lp_player][lv_i] || lv_u == lv_body || gv_squadDead[lp_player][lv_i] || !UnitIsValid(lv_u) || !UnitIsAlive(lv_u)) {
+            continue;
+        }
+        if (lv_retreat) {
+            gf_SqfSend(lp_player, lv_i, c_SQF_RETREAT, null, gf_SqfSpot(lv_body, lv_i));
+        }
+        else if (lv_target != null) {
+            gf_SqfSend(lp_player, lv_i, c_SQF_ATTACK, lv_target, null);
+        }
+        else if (gf_SqfFoe(lp_player, gv_sqfHitBy[lp_player]) && GameGetMissionTime() - gv_sqfHitAt[lp_player] <= c_SQF_RECENT) {
+            gf_SqfSend(lp_player, lv_i, c_SQF_DEFEND, gv_sqfHitBy[lp_player], null);
+        }
+        else if (DistanceBetweenPoints(UnitGetPosition(lv_u), UnitGetPosition(lv_body)) > c_SQF_LEASH) {
+            gf_SqfSend(lp_player, lv_i, c_SQF_NEAR, null, gf_SqfSpot(lv_body, lv_i));
+        }
+        else if (gv_sqfKind[lp_player][lv_i] != c_SQF_NEAR) {
+            // In reach and no fight to copy: the next fight is sent fresh.
+            gv_sqfKind[lp_player][lv_i] = c_SQF_NONE;
+            gv_sqfUnit[lp_player][lv_i] = null;
+        }
+    }
+}

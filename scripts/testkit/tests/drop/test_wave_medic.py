@@ -24,6 +24,9 @@ def snap(**edits: int | str | bool) -> BankSection:
         "HomeOrders": 0,
         "HurtFollows": 0,
         "Backs": 0,
+        "HealOrders": 0,
+        "PatrolMoves": 0,
+        "TargetSwitches": 0,
     }
     row.update(edits)
     return row
@@ -33,7 +36,7 @@ def follow_rows() -> BankSection:
     return tagged(
         {
             "t0": {**snap(), "MarineDist100": 900, "MarineLife10": 450, "MarineLast": False},
-            "t1": {**snap(Orders=9), "MarineDist100": 250, "MarineLife10": 450, "MarineLast": True},
+            "t1": {**snap(Orders=9, PatrolMoves=2), "MarineDist100": 700, "MarineLife10": 450, "MarineLast": True},
         },
         friends0=0,
         lane=1,
@@ -57,7 +60,10 @@ def hurt_rows() -> BankSection:
     return tagged(
         {
             "t0": {**snap(), **friends(100, 700, 135, False)},
-            "t1": {**snap(Orders=10, HurtFollows=10, Energy=185), **friends(800, 260, 400, True)},
+            "t1": {
+                **snap(Orders=10, HurtFollows=10, HealOrders=2, TargetSwitches=1, Energy=185),
+                **friends(800, 260, 400, True),
+            },
         },
         friends0=0,
         hasWaveHeal=True,
@@ -70,8 +76,8 @@ def alone_rows() -> BankSection:
     return tagged(
         {
             "t0": snap(Order="none", Home100=3000),
-            "t1": snap(Order="move", Home100=2400, HomeOrders=6),
-            "dead": snap(Alive=False, Listed=0, HomeOrders=6),
+            "t1": snap(Order="move", Home100=2400, HomeOrders=1),
+            "dead": snap(Alive=False, Listed=0, HomeOrders=1),
         },
         friends0=0,
         lane=1,
@@ -160,7 +166,7 @@ class FollowTests(SectionCase):
         self.passes(8)
 
     def test_a_medic_that_stays_ahead_fails(self) -> None:
-        got = self.fails(t1Ahead100=0, t1MarineDist100=900)
+        got = self.fails(t1Ahead100=0, t1MarineDist100=2000)
         self.assertIn("t1Ahead100", got)
         self.assertIn("t1MarineDist100", got)
 
@@ -340,6 +346,108 @@ class SpreadTests(SectionCase):
         self.assertEqual(self.fails(t1BLife10=180), ["t0->t1BLife10"])
 
 
+def far_rows() -> BankSection:
+    def friends(whole: int, hurt: int, hurt_life: int, last: bool) -> BankSection:
+        return {
+            "WholeDist100": whole,
+            "WholeLife10": 450,
+            "HurtDist100": hurt,
+            "HurtLife10": hurt_life,
+            "HurtLast": last,
+        }
+
+    return tagged(
+        {
+            "t0": {**snap(), **friends(300, 1200, 135, False)},
+            "t1": {**snap(Orders=8, HurtFollows=12, HealOrders=1, TargetSwitches=1), **friends(900, 300, 400, True)},
+        }
+    )
+
+
+def leash_rows() -> BankSection:
+    return tagged(
+        {
+            "t0": {**snap(), "HurtDist100": 4000, "HurtLife10": 135, "HurtLast": False},
+            "t1": {**snap(), "HurtDist100": 4000, "HurtLife10": 135, "HurtLast": False, "AnchorDist100": 700},
+        }
+    )
+
+
+def start_rows() -> BankSection:
+    return tagged(
+        {
+            "t0": {**snap(), "HurtDist100": 200, "HurtLife10": 135, "HurtLast": False},
+            "t1": {
+                **snap(Orders=4, HurtFollows=10, HealOrders=1, Energy=190),
+                "HurtDist100": 250,
+                "HurtLife10": 400,
+                "HurtLast": True,
+            },
+        }
+    )
+
+
+class FarTests(SectionCase):
+    section = medic.FAR
+
+    def check(self, checks: Checks) -> None:
+        medic.check_far(checks)
+
+    def rows(self) -> BankSection:
+        return far_rows()
+
+    def test_correct_rows_pass(self) -> None:
+        self.passes(5)
+
+    def test_staying_by_the_whole_marine_fails(self) -> None:
+        got = self.fails(t1HurtDist100=1000, t1HurtLast=False, t1HurtLife10=135)
+        self.assertIn("t1HurtDist100", got)
+        self.assertIn("t1HurtLast", got)
+        self.assertIn("t0->t1HurtLife10", got)
+
+    def test_healing_the_whole_marine_fails(self) -> None:
+        self.assertEqual(self.fails(t1WholeLife10=400), ["t0->t1WholeLife10"])
+
+
+class LeashTests(SectionCase):
+    section = medic.LEASH
+
+    def check(self, checks: Checks) -> None:
+        medic.check_leash(checks)
+
+    def rows(self) -> BankSection:
+        return leash_rows()
+
+    def test_correct_rows_pass(self) -> None:
+        self.passes(3)
+
+    def test_chasing_past_32_fails(self) -> None:
+        got = self.fails(t1AnchorDist100=2000, t1HurtLife10=400, t1HurtFollows=3)
+        self.assertIn("t1AnchorDist100", got)
+        self.assertIn("t0->t1HurtLife10", got)
+        self.assertIn("t0->t1HurtFollows", got)
+
+
+class StartTests(SectionCase):
+    section = medic.START
+
+    def check(self, checks: Checks) -> None:
+        medic.check_start(checks)
+
+    def rows(self) -> BankSection:
+        return start_rows()
+
+    def test_correct_rows_pass(self) -> None:
+        self.passes(4)
+
+    def test_following_only_the_hero_fails(self) -> None:
+        got = self.fails(t1HurtLife10=135, t1HealOrders=0, t1Energy=200, t1HurtDist100=800)
+        self.assertIn("t0->t1HurtLife10", got)
+        self.assertIn("t0->t1HealOrders", got)
+        self.assertIn("t0->t1Energy", got)
+        self.assertIn("t1HurtDist100", got)
+
+
 class GroupTests(unittest.TestCase):
     def test_the_group_runs_every_scenario(self) -> None:
         data = {
@@ -351,6 +459,9 @@ class GroupTests(unittest.TestCase):
             medic.BACK: back_rows(),
             medic.AVOID: avoid_rows(),
             medic.SPREAD: spread_rows(),
+            medic.FAR: far_rows(),
+            medic.LEASH: leash_rows(),
+            medic.START: start_rows(),
         }
         checks = run(medic.check_medic, data)
         self.assertEqual(failed(checks), [])

@@ -662,19 +662,4 @@
         <On Terms="Effect.SCOBAGrenadeBurnField.Stop" Send="AnimBracketStop BSD"/>
         <HostSiteOps Ops="SOpShadow"/>
     </CActorModel>
-    <!-- Psi barrier bubble (operator 2026-12-06 half size; 2026-12-09 "60-70%"
-         of that: 65 %): the shield visual of a hero with shields, radius and
-         damage scale at 0.325 x stock. -->
-    <CActorShield id="ProtossShieldFull">
-        <RadiusMin value="0.227500"/>
-        <RadiusMax value="0.650000"/>
-        <ScaleDamageMin value="1.625000"/>
-        <ScaleDamageMax value="14.625000"/>
-    </CActorShield>
-    <CActorShield id="ProtossShieldFacer">
-        <RadiusMin value="0.227500"/>
-        <RadiusMax value="0.650000"/>
-        <ScaleDamageMin value="1.625000"/>
-        <ScaleDamageMax value="14.625000"/>
-    </CActorShield>
 </Catalog>

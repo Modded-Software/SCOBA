@@ -60,7 +60,7 @@ void gf_RtNoHire () {
     gv_radialWhyShown[1] = 0;
     gv_radialWhyLast[1] = "";
     gf_RadialOpenMenu(1, gv_squadMenu);
-    for (lv_arc = 1; lv_arc <= 5; lv_arc += 1) {
+    for (lv_arc = 1; lv_arc <= 6; lv_arc += 1) {
         BankValueSetFromFlag(gv_dbgBank, "a_hire", "took" + IntToString(lv_arc), gf_RadialPickArc(1, lv_arc, c_RADIAL_BY_PICK));
     }
     BankValueSetFromInt(gv_dbgBank, "a_hire", "whyShown", gv_radialWhyShown[1]);

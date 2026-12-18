@@ -136,6 +136,20 @@ def check_keys(checks: Checks) -> None:
     _check_dof_ramp(checks)
     _check_close_space(checks)
     _check_tab(checks)
+    _check_plain_tab(checks)
+
+
+def _check_plain_tab(checks: Checks) -> None:
+    """Operator 2026-12-17: Squad Controls opens on Ctrl+Tab. Negative: Tab
+    alone reaches the menu key and opens nothing."""
+    s = "k_plain"
+    checks.raw(s, "", (*KEY_RAW, "opened", "plainBefore", "plainKeys"))
+    checks.false(s, "", "opened")
+    counts = checks.nums(s, [("", "plainBefore"), ("", "plainKeys")])
+    seen = None if counts is None else counts[1] - counts[0]
+    _report(checks, f"{s} Tab alone seen and refused", seen is not None and seen >= 1, f"refused={seen}")
+    _closed(checks, s)
+    checks.eq(s, "", "opens", 3)
 
 
 def _check_dof_ramp(checks: Checks) -> None:
@@ -181,7 +195,7 @@ def _check_open(checks: Checks) -> None:
 def _check_costs(checks: Checks, s: str) -> None:
     """Negative: with no dead member no Squad Controls arc shows a cost
     (only Revive has one, R-SQUAD-26)."""
-    keys = tuple(f"cost{i}" for i in range(6))
+    keys = tuple(f"cost{i}" for i in range(7))
     checks.raw(s, "", keys)
     for key in keys:
         text = checks.text(s, "", key) or ""
@@ -333,9 +347,9 @@ def _check_click(checks: Checks) -> None:
     # Negative (R-RAD-17): a click on the disabled Revive arc picks nothing.
     checks.true(s, "", "came")
     checks.eq(s, "", "pickRefused", 1)
-    checks.eq(s, "", "off", "000001")
+    checks.eq(s, "", "off", "0000010")
     # Operator 2026-12-16: the disabled arc's labels stay 100 % white.
-    checks.eq(s, "", "white", "111111")
+    checks.eq(s, "", "white", "1111111")
     checks.true(s, "", "open")
     checks.eq(s, "", "picks", 0)
 
@@ -386,11 +400,11 @@ def _check_bold(checks: Checks) -> None:
     """The highlighted arc's name is bold, and no other name (operator
     2026-12-15). The cost row keeps its style: it has its own label."""
     for s, flags in (
-        ("p_open", "100000"),
-        ("p_dead", "100000"),
-        ("p_hot2", "001000"),
-        ("p_hot5", "000001"),
-        ("p_pick", "000000"),
+        ("p_open", "1000000"),
+        ("p_dead", "1000000"),
+        ("p_hot2", "0010000"),
+        ("p_hot5", "0000010"),
+        ("p_pick", "0000000"),
     ):
         checks.raw(s, "", ("bold", "hot"))
         checks.eq(s, "", "bold", flags)
@@ -443,7 +457,7 @@ def _check_names(checks: Checks, s: str) -> None:
     """Each arc shows its key, a keycap labelled with the number (operator
     2026-12-15, ui/keycap). The name holds no number any more. How the
     keycap looks is O-RAD-1."""
-    for arc in range(6):
+    for arc in range(7):
         checks.raw(s, "", (f"key{arc}", f"keyMade{arc}", f"name{arc}"))
         checks.eq(s, "", f"key{arc}", str(arc + 1))
         checks.true(s, "", f"keyMade{arc}")
